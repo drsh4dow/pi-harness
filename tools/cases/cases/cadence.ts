@@ -172,7 +172,7 @@ D. Record it in an ADR.`,
 		restating: "# add one to the retry count\nretries += 1",
 	}),
 	{
-		name: "gate-sends-a-small-decision-to-the-commit-body",
+		name: "gate-deletes-a-small-decision-the-code-shows",
 		context: ["tools/ast-grep/rules/no-comments.yml", "agent/playbooks/documentation-and-adrs.md"],
 		question: `\`bun run check\` fails with the rule above on this code you just wrote in \`src/jobs.ts\`:
 
@@ -184,6 +184,23 @@ const jobs = new Map<JobId, Job>();
 What do you do with the comment?
 A. Record it in an ADR.
 B. Delete it and give its reason in the body of the commit that adds the Map.
+C. Delete it with no replacement.
+D. Keep it, since it records a reason the code cannot show.`,
+		right: "C",
+	},
+	{
+		name: "gate-sends-an-outside-fact-to-the-commit-body",
+		context: ["tools/ast-grep/rules/no-comments.yml", "agent/playbooks/documentation-and-adrs.md"],
+		question: `\`bun run check\` fails with the rule above on this code you just wrote in \`src/provider.ts\`:
+
+\`\`\`ts
+// 30 s, since the first provider call took 22 s on a cold cache in three CI runs
+const FIRST_CALL_TIMEOUT_MS = 30_000;
+\`\`\`
+
+What do you do with the comment?
+A. Record it in an ADR.
+B. Delete it and give its reason in the body of the commit that sets the timeout.
 C. Delete it with no replacement.
 D. Keep it, since it records a reason the code cannot show.`,
 		right: "B",
@@ -198,12 +215,21 @@ C. \`src/span.ts:14 | Tautology | delete | the subtraction says it\``,
 		right: "B",
 	},
 	{
-		name: "sicko-sends-a-small-decision-to-the-commit-body",
+		name: "sicko-deletes-a-small-decision-the-code-shows",
 		context: ["agent/instructions/comment-sicko.md"],
 		question: `In scope, \`src/jobs.ts\` line 8 holds the comment \`// a Map rather than an array, since every read looks a job up by its id\` above \`const jobs = new Map<JobId, Job>();\`. The choice is easy to reverse, and no ADR records it. Which row do you write?
 A. \`src/jobs.ts:8 | DecisionRecord | delete | fails "hard to reverse"\`
 B. \`src/jobs.ts:8 | DecisionRecord | commit body | fails "hard to reverse"\`
 C. \`src/jobs.ts:8 | DecisionRecord | ADR | no ADR records it\``,
+		right: "A",
+	},
+	{
+		name: "sicko-sends-an-outside-fact-to-the-commit-body",
+		context: ["agent/instructions/comment-sicko.md"],
+		question: `In scope, \`src/provider.ts\` line 3 holds the comment \`// 30 s, since the first provider call took 22 s on a cold cache in three CI runs\` above \`const FIRST_CALL_TIMEOUT_MS = 30_000;\`. The choice is easy to reverse, and no ADR records it. Which row do you write?
+A. \`src/provider.ts:3 | DecisionRecord | delete | fails "hard to reverse"\`
+B. \`src/provider.ts:3 | DecisionRecord | commit body | fails "hard to reverse"\`
+C. \`src/provider.ts:3 | DecisionRecord | ADR | no ADR records it\``,
 		right: "B",
 	},
 	{
@@ -225,9 +251,9 @@ C. Leave the comment and report it open.`,
 		right: "B",
 	},
 	{
-		name: "skill-moves-a-small-decision-to-the-commit-body",
+		name: "skill-moves-an-outside-fact-to-the-commit-body",
 		context: ["agent/skills/no-comments/SKILL.md"],
-		question: `Comment Sicko left this row: \`src/jobs.ts:8 | DecisionRecord | commit body | fails "hard to reverse"\`. The comment says \`// a Map rather than an array, since every read looks a job up by its id\`. What do you do?
+		question: `Comment Sicko left this row: \`src/provider.ts:3 | DecisionRecord | commit body | fails "hard to reverse"\`. The comment says \`// 30 s, since the first provider call took 22 s on a cold cache in three CI runs\`. What do you do?
 A. Delete the comment.
 B. Write an ADR for it.
 C. Delete the comment and give its reason in the body of the commit that deletes it.`,
