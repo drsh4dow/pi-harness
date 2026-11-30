@@ -45,7 +45,7 @@ export type Ask<Requirements> = (call: Call) => Effect.Effect<string, { readonly
 
 const trials = 5;
 const passAt = 4;
-const concurrentCalls = 20;
+const concurrentCalls = 40;
 const callTimeout = "30 seconds";
 const answerFormat = "Answer with one letter on the first line, then one line of at most 15 words with your reason.";
 
