@@ -30,6 +30,7 @@ Terms from the prompt feature, which builds every agent's system prompt. The roo
 - **Self-contained skill.** A skill published on skills.sh, which runs in any agent with only its own folder, so no file in it reaches into the harness.
 - **Reference file.** A file a playbook points at, such as a script or a checklist. It is not a playbook, and the prompt never lists it.
 - **Trigger.** The line the model matches a task against: a skill's description, or a principle's or a playbook's when.
+- **Prompt case.** A question with one right answer, put to a model in one bare call under a given prompt text and repeated, to show which way that text steers. Not a **probe**, which reads a Claude account's rate limits.
 
 ## Owned work
 
