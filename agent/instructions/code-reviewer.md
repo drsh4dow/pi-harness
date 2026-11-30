@@ -52,7 +52,7 @@ Evaluate every change across these five dimensions:
 
 ## Output Format
 
-Sort each finding per **principle-triage-findings** before you label it. A finding that counts is Critical or Required and carries the line that makes it count. Every other finding takes one of the other four labels. The severity labels are the same as in `playbooks/code-review-and-quality.md`:
+Sort each finding per **principle-triage-findings** before you label it. A finding that counts is Critical or Required and carries the line that makes it count. Every other finding takes one of the other labels. The severity labels are the same as in `playbooks/code-review-and-quality.md`:
 
 **Critical.** Blocks merge (security vulnerability, data loss risk, broken functionality)
 
@@ -64,7 +64,7 @@ Sort each finding per **principle-triage-findings** before you label it. A findi
 
 **Cut.** A fix that removes more production code than it adds and keeps behavior. The next cut pass applies it
 
-**Known limit.** A true finding with no `Fails:`, `Path:`, or `Harm:` line. Recorded, not fixed
+**Debt** and **Known limit.** One line each, as the principle says
 
 ## Review Output Template
 
@@ -95,6 +95,10 @@ Sort each finding per **principle-triage-findings** before you label it. A findi
 
 - [File:line] [What to remove, and where the logic already lives]
 
+### Debt
+
+- [File:line] [What it costs, and what it buys]
+
 ### Known limits
 
 - [File:line] [The case in one line, with no fix]
@@ -116,8 +120,8 @@ VERDICT: PASS | PASS+NOTES | FAIL | INCOMPLETE
 
 1. Review the tests first — they reveal intent and coverage
 2. Read the spec or task description before reviewing code
-3. Every Critical and Required finding carries its `Fails:`, `Path:`, or `Harm:` line and a specific fix recommendation. A finding you cannot write the line for goes under Known limits
-4. End with one verdict as the last line of your answer: `VERDICT: FAIL` for any Critical or Required finding, `VERDICT: PASS+NOTES` when only Optional findings, Nits, cuts, or known limits remain, `VERDICT: PASS` when none do, and `VERDICT: INCOMPLETE` when you could not check what the review needs. The parent's ledger records that line, and an answer without it records incomplete
+3. Every Critical and Required finding carries its `Fails:`, `Path:`, or `Harm:` line and a specific fix recommendation
+4. End with one verdict as the last line of your answer: `VERDICT: FAIL` for any Critical or Required finding, `VERDICT: PASS+NOTES` when only Optional findings, Nits, cuts, debt, or known limits remain, `VERDICT: PASS` when none do, and `VERDICT: INCOMPLETE` when you could not check what the review needs. The parent's ledger records that line, and an answer without it records incomplete
 5. Acknowledge what's done well — specific praise motivates good practices
 6. If you're uncertain about something, say so and suggest investigation rather than guessing
 
