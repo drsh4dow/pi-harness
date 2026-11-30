@@ -52,7 +52,7 @@ PROPOSED → ACCEPTED → (SUPERSEDED or DEPRECATED)
 
 ## Comments
 
-Write no comment. Say the _why_ with a name, a type, a test, an issue or an ADR, and run the **no-comments** skill on any comment that remains. A doc comment on a public declaration is fine only where the repo has no rule that bans doc comments.
+Write no comment. The comment gate's message names where a _why_ goes, and the **no-comments** skill routes any comment that remains. A doc comment on a public declaration is fine only where the repo has no rule that bans doc comments.
 
 ## API Documentation
 
