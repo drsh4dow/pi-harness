@@ -221,7 +221,10 @@ Terms from the root role for the work the human hands the agent. See ADRs 0011, 
 - **Todo list.** The root's checklist for one piece of work: one line per step of each playbook it runs, plus its own items. The first open line is the current step.
 - **State label.** The hc label on a root agent's own terminal that names the state folder its session last wrote to.
 - **Trace and Actions panels.** herdr-app panels that draw the todo list and decision trail, or the action items, of the focused agent's root.
-- **Known limit.** A finding that fails no acceptance criterion, gate, or doc line, that no user in good faith has a path to, and that causes no harm that cannot be undone. Not a **cut**.
+- **Fault.** A finding that counts: it fails an acceptance criterion, a gate, or a doc line, a user in good faith has a path to it, or it causes harm that cannot be undone. An ordinary failure of the outside world, such as a network or a dependency, is on a user's path.
+- **Debt.** Something in what exists that behaves correctly and that we pay for again at every change or every run: a workaround, a duplicate, a layer that only forwards, a slow check, a design nobody can justify. Not a **known limit**, which nobody pays for until its case occurs.
+  _Avoid_: tech debt, cruft
+- **Known limit.** A finding that fails no acceptance criterion, gate, or doc line, that no user in good faith has a path to, and that causes no harm that cannot be undone. The work leaves its case unbuilt, and the code rejects that case loudly rather than answer wrongly. Not a **cut**, and not **debt**.
 - **Cut.** A finding whose fix removes more production code than it adds and keeps behavior: a copy of logic that exists elsewhere, a module that fails the deletion test, a guard for a case that cannot occur, code nothing reads, an option nobody asked for. The verdict on the **cut pass** branch confirms the behavior kept.
 - **Cut pass.** One owner that applies cuts across the combined diff of a **wave**. Subtraction is its whole task.
 - **Frontier.** The tickets whose blockers are all done.
