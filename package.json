@@ -12,6 +12,7 @@
 		"lint": "oxlint src tools agent/extensions agent/bin",
 		"test": "unset $(git rev-parse --local-env-vars) && bun test --parallel --timeout=30000",
 		"prompts": "bun tools/prompts/index.ts",
+		"cases": "bun tools/cases/index.ts",
 		"usage": "bun tools/usage/index.ts",
 		"check": "oxfmt --check && bun run --parallel lint boundaries sg width knip test",
 		"boundaries": "depcruise src tools agent/extensions agent/bin --output-type err-long",
