@@ -6,6 +6,8 @@ status: proposed
 
 Amends the first rule of ADR 0011.
 
+Amended in part by ADR 0029.
+
 ADR 0011 made a finding that blocks nothing a known limit, and agents still reported most edge cases and fixed them. Three things kept the loop alive. The rule bound only the author, while the reviewer's instructions asked whether edge cases were handled, filed "poor error handling" under Required, and failed the verdict on any Required finding. The merge gate refuses a merge without a pass verdict, so the author had to fix the edge case to merge. The rule also made blocking the default, because "no user would hit it in good faith" asks for proof of a negative. And each fix added code with edge cases of its own, so the work did not converge.
 
 So the harness chose four rules, and the triage-findings principle holds them:
