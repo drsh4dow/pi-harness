@@ -231,6 +231,7 @@ Terms from the root role for the work the human hands the agent. See ADRs 0011, 
 - **Wave.** The slices that were on the frontier together and have landed.
 - **One-way door.** A shape that is costly to undo once other work builds on it: a schema, a wire format, or an interface another slice builds on.
 - **Non-goal.** Something a ticket says its closing PR leaves out.
+- **Dispute.** One fresh reader's challenge to a plan or a brief before anyone builds on it: what in it should not exist, what that costs the people who live with it, and the simplest thing that reaches the goal. Not a review, which checks work against its brief.
 - **Repair round.** A fix pushed after a PR's full review, and the check that judges it.
 - **Decision trail.** The record of each decision the agent made, with its why, evidence, and result.
 - **Action item.** Something the work needs from the human that no agent can do on its own, with its **only-you reason**.
