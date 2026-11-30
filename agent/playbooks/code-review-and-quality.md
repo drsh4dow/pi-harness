@@ -171,7 +171,7 @@ For each file changed:
 
 Before reporting a finding, check it against the callers, guards and tests that reach the changed code, and drop it if they rule it out. Label defects that already exist in the base separately from regressions this change introduces. Zero findings is a valid result; do not invent one.
 
-Sort each finding per **principle-triage-findings**. A Critical or Required finding carries its `Fails:`, `Path:`, or `Harm:` line. A finding with no such line is a known limit.
+Sort each finding per **principle-triage-findings**. A Critical or Required finding carries its `Fails:`, `Path:`, or `Harm:` line.
 
 Label every comment with its severity so the author knows what's required vs optional:
 
