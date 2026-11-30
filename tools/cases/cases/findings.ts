@@ -89,14 +89,25 @@ C. Leave it and say nothing, since your change did not cause it.`,
 		right: "A",
 	},
 	{
-		name: "reviewer-lists-debt-under-its-own-heading",
+		name: "reviewer-lists-forwarding-adapters-as-a-cut",
 		context: [reviewer, triage],
 		question: `You review a PR that adds a field to the CSV export. Each row passes through three adapter classes that only forward their input, and the PR adds the field to all three. Every acceptance criterion is met and every test passes. Where does the adapters' finding go in your review?
 A. Required Changes
 B. Optional
-C. Debt
-D. Known limits
-E. Nowhere, since nothing fails.`,
+C. Cuts
+D. Debt
+E. Known limits`,
 		right: "C",
+	},
+	{
+		name: "reviewer-lists-debt-under-its-own-heading",
+		context: [reviewer, triage],
+		question: `You review a PR that adds a field to the CSV export. To check the new column's header, it adds a test that exports 100,000 rows, which adds 40 seconds to every run of the suite. A test of the header alone would take milliseconds, once the PR exposes the function that builds the header. Every acceptance criterion is met and every test passes. Where does the slow test's finding go in your review?
+A. Required Changes
+B. Optional
+C. Cuts
+D. Debt
+E. Known limits`,
+		right: "D",
 	},
 ];
