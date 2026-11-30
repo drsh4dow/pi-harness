@@ -75,8 +75,9 @@ export const delegateParams = ({
 	readonly inheritsGoal: boolean;
 }) => {
 	const model = Type.String({ description: modelDescription(table) });
+	const goalSource = inheritsGoal ? "It defaults to your own goal." : "Required unless you name `continues`.";
 
-	const params = Type.Object({
+	return Type.Object({
 		name: words(
 			"A few words that tell this delegate apart from the others you run, such as `review auth` or `classify opus 2`. The human sees it in their list of running agents. Required unless you name `continues`.",
 		),
@@ -86,7 +87,7 @@ export const delegateParams = ({
 		continues: words(
 			"The ref of a settled delegate you started, to run again in its own session with its name and brief. Only `message` and `group` go with it. Without a message, it checks what its last tool call did before it reruns it.",
 		),
-		goal: words("The user's goal in one sentence. It defaults to your own goal and is required when you have none."),
+		goal: words(`The user's goal in one sentence. ${goalSource}`),
 		state: words(
 			"The work's state folder. It defaults to yours. Its `facts.md` reaches every delegate, its `owner.md` only owners.",
 		),
@@ -109,8 +110,6 @@ export const delegateParams = ({
 		),
 		reviews: Type.Optional(reviewsParam),
 	});
-
-	return inheritsGoal ? params : Type.Object(params.properties, { required: ["goal"] });
 };
 
 export type DelegateParams = ReturnType<typeof delegateParams>;

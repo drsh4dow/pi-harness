@@ -145,14 +145,10 @@ const rootTools = toolsOf(Self.Root({ role: "root", level: 1 }));
 
 const toolNamed = (wanted: string) => Option.getOrThrow(Arr.findFirst(rootTools, ({ name }) => name === wanted));
 
-test("pi refuses a root's delegate call with no goal, and passes a delegate's, which inherits its own", () => {
-	const call = { name: "review", message: "Review it.", role: "leaf" };
-	const delegates = toolsOf(Self.Delegate({ role: "owner", level: 2, slice: "s" }));
-	const delegatesTool = Option.getOrThrow(Arr.findFirst(delegates, ({ name }) => name === "delegate"));
-
-	expect(validated(toolNamed("delegate"), call)).toThrow();
-	expect(validated(toolNamed("delegate"), { ...call, goal: "Ship the fix." })).not.toThrow();
-	expect(validated(delegatesTool, call)).not.toThrow();
+test("pi passes a root's continuation that names only continues and message", () => {
+	expect(
+		validated(toolNamed("delegate"), { continues: "delegate-1", message: "Also update the docs." }),
+	).not.toThrow();
 });
 
 test.each([
