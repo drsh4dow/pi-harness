@@ -4,6 +4,7 @@ import { cadence } from "./cadence.ts";
 import { checks } from "./checks.ts";
 import { dispute } from "./dispute.ts";
 import { findings } from "./findings.ts";
+import { messages } from "./messages.ts";
 import { statechart } from "./statechart.ts";
 
 export const cases: ReadonlyArray<PromptCase> = [
@@ -12,5 +13,6 @@ export const cases: ReadonlyArray<PromptCase> = [
 	...findings,
 	...cadence,
 	...dispute,
+	...messages,
 	...statechart,
 ];

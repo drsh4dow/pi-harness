@@ -6,7 +6,7 @@ disable-model-invocation: false
 
 # Writing good commits
 
-A commit message is what a maintainer reads in `git log`, `git blame`, and `git bisect` months later, with no PR or chat beside it. The subject names the change. The body says why the change was needed.
+A human or an agent reads a commit months later in `git log`, `git blame`, and `git bisect`, about to change this code or undo it. They have the diff beside it and no PR or chat. The subject names the change, and the diff shows it. The body is the long memory of why, so it holds only the why the code cannot carry.
 
 Edit the prose with the **unslop** skill: read its `SKILL.md` in full and apply it.
 
@@ -30,13 +30,19 @@ Use Conventional Commits, `type(scope): subject`.
 
 ## Body
 
-Leave the body out when the subject says it all. Otherwise, after one blank line, wrap at 72 columns and cover:
+Write the subject and stop. Most commits end there, because the rest has a home already:
 
-- The problem, in the present tense: what the code does without this change.
-- Why this approach, and the rejected alternatives a reader would ask about.
-- The impact a user sees. Back a performance claim with a `before → after` number.
+- The subject names the change and its purpose.
+- The diff shows what the code did before and what it does now, and what it leaves undone by its absence.
+- A test in the diff shows the failure a fix ends, and a name says what a thing is.
+- An ADR weighs the alternatives, when the choice passes the ADR bar.
+- The PR holds the story of the problem, the proof that the change works, the commands you ran, and the review rounds.
 
-Leave the how to the diff. Make the message self-contained: summarize a discussion rather than only linking it, and cite another commit as `abc1234 ("subject")`. Keep the process out: the commands you ran, review rounds, and "v2" notes belong in the PR.
+The body is the home of one thing, the why the code cannot carry. That is a fact from outside the repository that forced the change or decided its shape: a failure seen in a real run that no test reproduces, a number you measured, a dependency's behavior, or a constraint someone set. State it in at most three sentences, and write nothing else in the body.
+
+When you have no such fact, the commit has no body.
+
+Start a body after one blank line and wrap it at 72 columns. Make it self-contained: summarize a discussion rather than only linking it, and cite another commit as `abc1234 ("subject")`.
 
 ## Trailers
 
@@ -50,16 +56,24 @@ Add no `Co-Authored-By` or other attribution trailer. The user is the author of 
 
 ## Example
 
+Most commits are a subject alone:
+
+```text
+refactor(web): move the cache key into its own module
+```
+
+A fact from outside the repository gets a body:
+
 ```text
 fix(owned-work): kill the child tree when the launcher exits
 
-A SIGKILL to the launcher leaves grandchildren running, because
-cleanup runs only on SIGTERM. Put each run in its own process group
-and kill the group from the parent's exit hook. A pidfile sweep was
-rejected because it races with PID reuse.
+A process cannot catch SIGKILL, so cleanup inside the launcher never
+ran.
 
 Closes #142
 ```
+
+The diff shows the process group and the exit hook that kills it, and its test shows the grandchildren left running. Only the signal's behavior is missing from them, so it is the whole body.
 
 The same change written badly:
 
