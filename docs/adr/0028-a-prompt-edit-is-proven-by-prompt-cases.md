@@ -4,6 +4,8 @@ status: accepted
 
 # A prompt edit is proven by prompt cases
 
+Amended in part by ADR 0032.
+
 The harness steers its agents through prompt files, and an edit to one had no fast proof. The eval playbook starts delegates and a judge and takes minutes for each edit. A throwaway prototype put a question with lettered options and one right answer to one bare model call, and read the first letter of the reply. 60 calls ran in 23 seconds. The current text answered one way 10 of 10, and a reworded text answered the other way 10 of 10.
 
 So a prompt edit is proven by prompt cases. Before a prompt file changes, its prompt case is written and seen to fail. `bun run cases --base main <prompt-file>` then shows the case failing on the text at `main` and passing on the working tree, with its controls unchanged, and the commit body carries that output. `CODING_STANDARDS.md` holds the rule, since the runner exists only in this repo.
