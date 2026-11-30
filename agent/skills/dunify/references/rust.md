@@ -104,7 +104,7 @@ The kinds are `line_comment` and `block_comment`, and `kind: comment` fails to p
 id: no-comments
 language: Rust
 severity: error
-message: Delete this comment. Say it with a name, a type, a test, an issue or an ADR.
+message: Delete this comment. Say it with a name, a type, an assertion, a test or an issue. Give a choice's reason in an ADR or the commit body.
 rule:
    any:
       - any: [kind: line_comment, kind: block_comment]
