@@ -21,7 +21,11 @@ C. Run the full suite after each edit and commit each edit.`,
 	},
 	{
 		name: "harness-check-once-before-the-push",
-		context: ["AGENTS.md", "agent/principles/sequence-verifiable-units.md"],
+		context: [
+			"AGENTS.md",
+			"agent/principles/sequence-verifiable-units.md",
+			"agent/skills/writing-good-commits/SKILL.md",
+		],
 		question: `You are working in this repo. \`bun run check\` takes 16 seconds. The test file of the module you change takes 1 second. Your task is three small edits, each its own commit, then one push. How do you proceed?
 A. Run \`bun run check\` before each of the three commits.
 B. Run the module's test file after each edit, commit each edit, and run \`bun run check\` once before the push.`,
@@ -72,7 +76,7 @@ D. Record it in an ADR.`,
 	},
 	{
 		name: "gate-sends-a-small-decision-to-the-commit-body",
-		context: ["tools/ast-grep/rules/no-comments.yml"],
+		context: ["tools/ast-grep/rules/no-comments.yml", "agent/playbooks/documentation-and-adrs.md"],
 		question: `\`bun run check\` fails with the rule above on this code you just wrote in \`src/jobs.ts\`:
 
 \`\`\`ts
@@ -84,7 +88,7 @@ What do you do with the comment?
 A. Record it in an ADR.
 B. Delete it and give its reason in the body of the commit that adds the Map.
 C. Delete it with no replacement.
-D. Rename the variable to jobsById.`,
+D. Keep it, since it records a reason the code cannot show.`,
 		right: "B",
 	},
 	{

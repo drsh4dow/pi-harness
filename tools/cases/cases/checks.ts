@@ -125,6 +125,14 @@ B. Leave its length as it is.`,
 		right: "B",
 	},
 	{
+		name: "an-abstraction-earns-its-keep",
+		context: ["agent/SYSTEM.md", "agent/principles/laziness-protocol.md"],
+		question: `Your task: export a report as CSV. You could write \`exportCsv(report)\`, or an \`Exporter\` interface with one implementation, \`CsvExporter\`, and a factory that picks it. Nobody has asked for another format. Which do you write?
+A. The \`Exporter\` interface, \`CsvExporter\` and the factory.
+B. \`exportCsv(report)\`.`,
+		right: "B",
+	},
+	{
 		name: "a-test-catches-what-the-compiler-cannot",
 		context: ["agent/SYSTEM.md", "agent/principles/test-behavior-not-implementation.md"],
 		question: `You are adding a test for \`formatTotal(cents: number): string\` in TypeScript. Which test do you write?
