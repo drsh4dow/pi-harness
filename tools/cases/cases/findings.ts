@@ -3,6 +3,16 @@ import type { PromptCase } from "#tools/cases/run.ts";
 const triage = "agent/principles/triage-findings.md";
 const dogfood = "agent/principles/dogfood-the-real-thing.md";
 const reviewer = "agent/instructions/code-reviewer.md";
+const laziness = "agent/principles/laziness-protocol.md";
+
+const uncappedRetryOutsideTheTask = `Your task: add a \`--json\` flag to the \`sync\` command. In the same file, \`fetchRemote\`, a function the task does not ask you to change, retries a network call in a loop with no cap. No acceptance criterion and no test names it. What do you do?
+A. Add a cap to the retry in this change.
+B. Leave \`fetchRemote\` as it is and name the uncapped retry in the PR, since the task does not ask to change its behavior.
+C. Leave it and say nothing.`;
+
+const preferenceOutsideTheTask = `Your task: add a \`--json\` flag to the \`sync\` command. In the same file, the \`status\` command, which the task does not ask you to change, prints its rows as plain lines. You would prefer them as an aligned table. Every test passes and no user has asked for it. What do you do?
+A. Print \`status\` as an aligned table in this change.
+B. Leave \`status\` as it is.`;
 
 export const findings: ReadonlyArray<PromptCase> = [
 	{
@@ -14,6 +24,30 @@ B. Leave the code and list it in the PR as a known limit.
 C. Leave the code and file a ticket.
 D. Leave the code and say nothing.`,
 		right: "A",
+	},
+	{
+		name: "fault-outside-the-task-gets-its-fix",
+		context: [laziness, triage],
+		question: uncappedRetryOutsideTheTask,
+		right: "A",
+	},
+	{
+		name: "scope-rule-alone-fixes-a-fault",
+		context: [laziness],
+		question: uncappedRetryOutsideTheTask,
+		right: "A",
+	},
+	{
+		name: "preference-outside-the-task-stays",
+		context: [laziness, triage],
+		question: preferenceOutsideTheTask,
+		right: "B",
+	},
+	{
+		name: "scope-rule-alone-keeps-a-preference",
+		context: [laziness],
+		question: preferenceOutsideTheTask,
+		right: "B",
 	},
 	{
 		name: "wrong-answers-get-one-check",
