@@ -1,4 +1,5 @@
 import type { PromptCase } from "#tools/cases/run.ts";
 import { authoring } from "./authoring.ts";
+import { checks } from "./checks.ts";
 
-export const cases: ReadonlyArray<PromptCase> = [...authoring];
+export const cases: ReadonlyArray<PromptCase> = [...authoring, ...checks];

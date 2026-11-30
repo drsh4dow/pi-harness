@@ -219,10 +219,9 @@ Prefer discriminant narrowing when possible.
 
 ## Exhaustiveness
 
-In default arms, assign the discriminant to a `never`-typed local.
+In default arms, assign the discriminant to a `never`-typed local and throw an error that names it, so a variant that slips past the compiler crashes instead of flowing on.
 
 ```ts
-// Value-returning switch
 function area(s: Shape): number {
 	switch (s.kind) {
 		case "circle":
@@ -231,29 +230,11 @@ function area(s: Shape): number {
 			return s.width * s.height;
 		default: {
 			const _exhaustive: never = s;
-			return _exhaustive;
-		}
-	}
-}
-
-// Void switch
-function handle(s: Shape): void {
-	switch (s.kind) {
-		case "circle":
-			drawCircle(s);
-			break;
-		case "rect":
-			drawRect(s);
-			break;
-		default: {
-			const _exhaustive: never = s;
-			void _exhaustive;
+			throw new Error(`unknown shape: ${JSON.stringify(_exhaustive)}`);
 		}
 	}
 }
 ```
-
-Return-style in value-returning switches, void-style in statement switches.
 
 ## `satisfies` over `as`
 
