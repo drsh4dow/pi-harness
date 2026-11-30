@@ -10,6 +10,7 @@ Make simplification a continual investment. Leave the design slightly simpler an
 
 - Sequence removal before construction
 - Cut before you polish (get to the minimum before investing in quality)
+- Wherever the task's diff reaches, delete dead code and comments the code can carry, once you know why each exists
 - Design for observed usage, not speculative edge cases
 - No speculative validators, parsers, or guards beyond what the spec demands
 - Simplify prompts (remove redundant instructions, excessive templates)
