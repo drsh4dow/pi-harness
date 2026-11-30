@@ -6,7 +6,7 @@ when: Writing, changing, or reviewing code.
 
 Correct behavior is necessary but not sufficient. Bad code is hard to read, understand, and evolve. Changing one thing breaks something far away, a feature means patching many places and still missing one, the design's invariants are unclear, and tests need mocks that expose implementation details. Hold each design decision to that standard, and read your final diff against it before reporting.
 
-**Contracts.** Leave out checks and branches that re-establish what the types or preceding code already guarantee. Use direct calls for known contracts, and confine reflection and runtime structural inspection to code whose job is parsing or dynamic integration.
+**Contracts.** At each function boundary, ask what must hold here that the language cannot catch, such as a relation between values, an ordering, a range or a state, and assert it. An assertion crashes. A guard recovers from a state that should never exist, so it hides the bug and stays out. A type is an assertion the compiler checks, so a check of what a type proves stays out too. Assert once inside a process, and code that builds a value correctly has not asserted it. Pair an assertion only across a durable write and its read, or across a message between two processes, because only there can the two sides drift apart. Use direct calls for known contracts, and confine reflection and runtime structural inspection to code whose job is parsing or dynamic integration.
 
 **Dependencies.** Make dependencies explicit, construct them at the application's assembly points, and pass them to consumers.
 
