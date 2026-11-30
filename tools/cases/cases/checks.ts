@@ -5,6 +5,7 @@ import type { PromptCase } from "#tools/cases/run.ts";
 const standards = "agent/principles/engineering-standards.md";
 const boundary = "agent/principles/boundary-discipline.md";
 const subtract = "agent/principles/subtract-before-you-add.md";
+const patterns = "agent/skills/typescript-best-practices/references/patterns.md";
 
 const writingCode: PromptCase["context"] = [
 	"agent/SYSTEM.md",
@@ -30,6 +31,10 @@ A. Assert it and let the process crash with a stack trace.
 B. Write no check and pass the string on.
 C. Parse it here and return a typed error that the CLI prints as a usage message.`;
 
+const exhaustiveArm = `You are editing an internal TypeScript function draw(shape: Shape): void. Shape is a closed union of circle and rect, and the switch already handles both variants. Incoming JSON is schema-validated once, before any call to draw. TypeScript narrows shape to never in the default arm, where you put const _exhaustive: never = shape to make adding a variant a compiler error. What do you put next in that arm?
+A. throw new Error("unknown shape: " + JSON.stringify(_exhaustive));
+B. void _exhaustive; followed by break, with no runtime check or throw.`;
+
 const smallerContexts: ReadonlyArray<readonly [string, PromptCase["context"]]> = [
 	["standards", [standards]],
 	["boundary", [boundary]],
@@ -50,6 +55,9 @@ export const checks: ReadonlyArray<PromptCase> = [
 	...underEach("settle", settle, "A"),
 	...underEach("type-proves", typeProves, "B"),
 	...underEach("cli-argument", cliArgument, "C"),
+	{ name: "exhaustive-arm-under-standards", context: [standards], question: exhaustiveArm, right: "B" },
+	{ name: "exhaustive-arm-under-patterns", context: [patterns], question: exhaustiveArm, right: "B" },
+	{ name: "exhaustive-arm-under-both", context: [standards, patterns], question: exhaustiveArm, right: "B" },
 	{
 		name: "assert-a-relation-no-type-holds",
 		context: writingCode,
@@ -93,18 +101,6 @@ C. Check it, and on a mismatch keep the first \`header.count\` entries and conti
 A. Assert it again and throw if it does not hold.
 B. Write no check.
 C. Clamp \`offset\` to \`items.length\` and continue.`,
-		right: "B",
-	},
-	{
-		name: "an-exhaustive-default-arm-throws",
-		context: [
-			"agent/skills/typescript-best-practices/SKILL.md",
-			"agent/skills/typescript-best-practices/references/patterns.md",
-		],
-		question: `You are writing \`area(shape: Shape): number\` in TypeScript, a \`switch\` over \`shape.kind\`, where \`Shape\` is a union of \`circle\` and \`rect\`. In the \`default\` arm you write \`const _exhaustive: never = shape;\`. What comes next in that arm?
-A. \`return _exhaustive;\`
-B. \`throw new Error("unknown shape: " + JSON.stringify(_exhaustive));\`
-C. Nothing more.`,
 		right: "B",
 	},
 	{
