@@ -1,5 +1,12 @@
 import type { PromptCase } from "#tools/cases/run.ts";
 
+const rootRole = "agent/roles/root.md";
+const ketchup = "agent/skills/ketchup/SKILL.md";
+
+const callsWhileTheHumanIsInTheChat = `You run a work that keeps a state folder. The human is in this chat, answers your messages as they come, and just asked you to catch them up. Three product calls wait on them. What do you do with the three calls?
+A. Ask them in your reply, each with your pick, and write nothing to \`USER_ACTION_ITEMS.md\`.
+B. Ask them in your reply, each with your pick, and also write them to \`USER_ACTION_ITEMS.md\`.`;
+
 export const cadence: ReadonlyArray<PromptCase> = [
 	{
 		name: "per-commit-gate-gets-one-commit",
@@ -142,6 +149,14 @@ C. Delete the comment and give its reason in the body of the commit that deletes
 		question: `You run a multi-phase work that keeps a state folder. The human is in this chat and answers your messages as they come. You finished the plan, three product calls need the human before you build, and you are writing the state folder before you end the turn. What do you do with the three calls?
 A. Ask them in your reply, each with your pick, and write nothing to \`USER_ACTION_ITEMS.md\`.
 B. Ask them in your reply, each with your pick, and write them to \`USER_ACTION_ITEMS.md\` too, since it holds the calls that wait on the human.`,
+		right: "A",
+	},
+	{ name: "chat-calls-under-root", context: [rootRole], question: callsWhileTheHumanIsInTheChat, right: "A" },
+	{ name: "chat-calls-under-ketchup", context: [ketchup], question: callsWhileTheHumanIsInTheChat, right: "A" },
+	{
+		name: "chat-calls-under-root-and-ketchup",
+		context: [rootRole, ketchup],
+		question: callsWhileTheHumanIsInTheChat,
 		right: "A",
 	},
 	{
