@@ -128,13 +128,13 @@ Scan for these patterns — each one is a concrete signal, not a vague smell:
 
 **Structural complexity:**
 
-| Pattern                 | Signal                             | Simplification                                            |
-| ----------------------- | ---------------------------------- | --------------------------------------------------------- |
-| Deep nesting            | Hard to follow control flow        | Fix the state model; moving code to helpers doesn't count |
-| Long functions          | Multiple responsibilities          | Split into focused functions with descriptive names       |
-| Nested ternaries        | Requires mental stack to parse     | Replace with if/else chains, switch, or lookup objects    |
-| Boolean parameter flags | `doThing(true, false, true)`       | Replace with options objects or separate functions        |
-| Repeated conditionals   | Same `if` check in multiple places | Extract to a well-named predicate function                |
+| Pattern                 | Signal                             | Simplification                                         |
+| ----------------------- | ---------------------------------- | ------------------------------------------------------ |
+| Deep nesting            | Hard to follow control flow        | Per **principle-engineering-standards**                |
+| Long functions          | Multiple responsibilities          | Split into focused functions with descriptive names    |
+| Nested ternaries        | Requires mental stack to parse     | Replace with if/else chains, switch, or lookup objects |
+| Boolean parameter flags | `doThing(true, false, true)`       | Replace with options objects or separate functions     |
+| Repeated conditionals   | Same `if` check in multiple places | Extract to a well-named predicate function             |
 
 **Naming and readability:**
 
