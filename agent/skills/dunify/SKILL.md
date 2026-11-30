@@ -158,7 +158,7 @@ Turn every stable rule on as each language reference says, and write the ledger 
 id: no-comments
 language: TypeScript
 severity: error
-message: Delete this comment. Say it with a name, a type, a test, an issue or an ADR.
+message: Delete this comment. Say it with a name, a type, an assertion, a test or an issue. Give a choice's reason in an ADR or the commit body.
 rule:
    kind: comment
    not:

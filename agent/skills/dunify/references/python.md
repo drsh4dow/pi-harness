@@ -107,7 +107,7 @@ A key matches imports and attribute access, so `os.environ.get(...)` and `dateti
 id: no-comments
 language: Python
 severity: error
-message: Delete this comment. Say it with a name, a type, a test, an issue or an ADR.
+message: Delete this comment. Say it with a name, a type, an assertion, a test or an issue. Give a choice's reason in an ADR or the commit body.
 rule:
    any:
       - kind: comment

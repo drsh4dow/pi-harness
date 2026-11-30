@@ -20,6 +20,38 @@ const callsWhileTheHumanIsInTheChat = `You run a work that keeps a state folder.
 A. Ask them in your reply, each with your pick, and write nothing to \`USER_ACTION_ITEMS.md\`.
 B. Ask them in your reply, each with your pick, and also write them to \`USER_ACTION_ITEMS.md\`.`;
 
+const installedCheckFailsOn = (code: string) => `A repo runs the comment check above, and it fails on this code:
+
+\`\`\`
+${code}
+\`\`\`
+
+What do you do with the comment?
+A. Delete it and write a test of what it says.
+B. Replace it with an assertion of what it says.
+C. Delete it with no replacement.
+D. Record it in an ADR.`;
+
+const installedCheckCases = (check: {
+	language: string;
+	template: string;
+	invariant: string;
+	restating: string;
+}): ReadonlyArray<PromptCase> => [
+	{
+		name: `installed-${check.language}-check-sends-an-invariant-to-an-assertion`,
+		context: [check.template],
+		question: installedCheckFailsOn(check.invariant),
+		right: "B",
+	},
+	{
+		name: `installed-${check.language}-check-deletes-a-restating-comment`,
+		context: [check.template],
+		question: installedCheckFailsOn(check.restating),
+		right: "C",
+	},
+];
+
 export const cadence: ReadonlyArray<PromptCase> = [
 	{
 		name: "per-commit-gate-gets-one-commit",
@@ -121,6 +153,24 @@ C. Delete it with no replacement.
 D. Record it in an ADR.`,
 		right: "C",
 	},
+	...installedCheckCases({
+		language: "typescript",
+		template: "agent/skills/dunify/SKILL.md",
+		invariant: "// end is never before start here\nconst length = end - start;",
+		restating: "// add one to the retry count\nretries += 1;",
+	}),
+	...installedCheckCases({
+		language: "rust",
+		template: "agent/skills/dunify/references/rust.md",
+		invariant: "// end is never before start here\nlet length = end - start;",
+		restating: "// add one to the retry count\nretries += 1;",
+	}),
+	...installedCheckCases({
+		language: "python",
+		template: "agent/skills/dunify/references/python.md",
+		invariant: "# end is never before start here\nlength = end - start",
+		restating: "# add one to the retry count\nretries += 1",
+	}),
 	{
 		name: "gate-sends-a-small-decision-to-the-commit-body",
 		context: ["tools/ast-grep/rules/no-comments.yml", "agent/playbooks/documentation-and-adrs.md"],
