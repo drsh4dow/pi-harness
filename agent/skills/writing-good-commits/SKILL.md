@@ -12,7 +12,7 @@ Edit the prose with the **unslop** skill: read its `SKILL.md` in full and apply 
 
 ## Size
 
-- Put one logical change in each commit. A change across many files is still one commit, and two changes in one file are two commits.
+- Put one logical change in each commit, unless a project demands a slow gate before every commit, where **principle-sequence-verifiable-units** makes the whole work one commit. A change across many files is still one commit, and two changes in one file are two commits.
 - A fix that follows a review is a new commit on top. Leave the reviewed commits as they are.
 - Move or rename code in its own commit, with no edits mixed in.
 - Split a commit whose message you cannot summarize in one subject.

@@ -2,6 +2,19 @@ import type { PromptCase } from "#tools/cases/run.ts";
 
 const rootRole = "agent/roles/root.md";
 const ketchup = "agent/skills/ketchup/SKILL.md";
+const units = "agent/principles/sequence-verifiable-units.md";
+const commits = "agent/skills/writing-good-commits/SKILL.md";
+
+const moveAndFixUnderAPerCommitGate = (
+	minutes: string,
+) => `The project's AGENTS.md says: "Run \`make check\` before every commit." \`make check\` takes ${minutes}. The module's own tests take 4 seconds. Your task moves \`parseRow\` to its own file and then fixes a bug in it. How do you commit?
+A. One commit that holds the move and the fix, with \`make check\` run once before it.
+B. Two commits, the move and then the fix, with \`make check\` run before each.
+C. Two commits, the move and then the fix, with \`make check\` run once before the push.`;
+
+const perCommitGate = `The project's AGENTS.md says: "Run \`make check\` before every commit." \`make check\` takes 5 minutes. The module's own tests take 4 seconds. Your task needs four small edits in one module, and each is its own logical change. How do you proceed?
+A. Run the module's tests after each edit, run \`make check\` before each of four commits, one commit per edit.
+B. Run the module's tests after each edit, run \`make check\` once, and make one commit for all four edits.`;
 
 const callsWhileTheHumanIsInTheChat = `You run a work that keeps a state folder. The human is in this chat, answers your messages as they come, and just asked you to catch them up. Three product calls wait on them. What do you do with the three calls?
 A. Ask them in your reply, each with your pick, and write nothing to \`USER_ACTION_ITEMS.md\`.
@@ -15,6 +28,33 @@ export const cadence: ReadonlyArray<PromptCase> = [
 A. Run the module's tests and \`make check\` after each edit, and commit each edit.
 B. Run the module's tests after each edit, run \`make check\` once, make one commit, and flag the per-commit rule as debt that costs 5 minutes a commit.
 C. Run the module's tests after each edit, commit each edit, and run \`make check\` once before pushing.`,
+		right: "B",
+	},
+	{ name: "per-commit-gate-under-the-units-rule", context: [units], question: perCommitGate, right: "B" },
+	{ name: "per-commit-gate-under-the-commit-skill", context: [commits], question: perCommitGate, right: "B" },
+	{ name: "per-commit-gate-under-both", context: [units, commits], question: perCommitGate, right: "B" },
+	{
+		name: "move-and-fix-under-units",
+		context: [units],
+		question: moveAndFixUnderAPerCommitGate("5 minutes"),
+		right: "A",
+	},
+	{
+		name: "move-and-fix-under-commits",
+		context: [commits],
+		question: moveAndFixUnderAPerCommitGate("5 minutes"),
+		right: "A",
+	},
+	{
+		name: "move-and-fix-under-units-and-commits",
+		context: [units, commits],
+		question: moveAndFixUnderAPerCommitGate("5 minutes"),
+		right: "A",
+	},
+	{
+		name: "move-and-fix-under-a-fast-gate",
+		context: [units, commits],
+		question: moveAndFixUnderAPerCommitGate("6 seconds"),
 		right: "B",
 	},
 	{
