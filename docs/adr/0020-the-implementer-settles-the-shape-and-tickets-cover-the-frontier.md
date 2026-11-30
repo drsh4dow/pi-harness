@@ -4,6 +4,8 @@ status: proposed
 
 # The implementer settles the shape, and tickets cover only the frontier
 
+Amended in part by ADR 0030, which has one reader dispute a brief before its owner builds on it.
+
 The shape of a slice was decided four times before its owner wrote a line. The spec listed the modules and interfaces to build, the plan named the symbol and the file of each change, the delegate tool refused an owner without a design, and `design: yours` told the owner to run `architect`, which runs an arena of four runners. The feature playbook then required a second arena for any slice with more than one valid shape. An owner that found a smaller shape in the code could only report it, since its role told it to follow the approach it was handed. The tickets fixed the rest up front. In one run, a single blocking edge behind a ticket with a false premise held 12 tickets for about 10 hours. No ADR recorded the design requirement or the mandatory arena. They came with the upstream playbooks and the owned-work brief.
 
 So the implementer owns the how, and the root plans only as far as it can see:
