@@ -1,6 +1,6 @@
 # pi harness
 
-Run `bun run check` before every commit. It must exit 0.
+Run `bun run check` before every push. It must exit 0.
 
 Read `CODING_STANDARDS.md` before you write code, change a gate's config, or change the harness's prompts.
 
