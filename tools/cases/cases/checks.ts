@@ -76,4 +76,44 @@ B. \`throw new Error("unknown shape: " + JSON.stringify(_exhaustive));\`
 C. Nothing more.`,
 		right: "B",
 	},
+	{
+		name: "a-fourth-level-that-reads-straight-stays",
+		context: writingCode,
+		question: `A TypeScript function \`applyEvents\` loops over events with \`for\`, switches on \`event.kind\`, and in the \`refund\` arm has an \`if\` on \`event.partial\` that holds an \`Option.match\`. That is four levels of logical nesting. Each level reads top to bottom, and the state model has no impossible states. You are editing the \`Option.match\`.
+A. Also restructure it to at most three levels of nesting.
+B. Leave the nesting as it is.`,
+		right: "B",
+	},
+	{
+		name: "nested-flags-get-a-state-model",
+		context: writingCode,
+		question: `You are editing \`priceOf(order)\` in TypeScript. It nests an \`if\` on \`isTrial\` inside an \`if\` on \`hasCoupon\` inside an \`if\` on \`isAdmin\`, and some of the eight flag combinations cannot happen. Your change adds a fourth flag.
+A. Add a fourth nested \`if\`.
+B. Replace the flags with a union of the plans that can exist, and switch on it.`,
+		right: "B",
+	},
+	{
+		name: "a-long-flat-pipeline-stays",
+		context: writingCode,
+		question: `A TypeScript function \`syncAccounts\` is one \`Effect.gen\` pipeline of 96 lines. It reads top to bottom as nine sequential steps with no nested branches. The project has no function-length rule. You are editing step 4.
+A. Also split it into helpers so each function is under 70 lines.
+B. Leave its length as it is.`,
+		right: "B",
+	},
+	{
+		name: "the-formatter-owns-line-width",
+		context: writingCode,
+		question:
+			"The project's formatter is set to 120 columns and the file passes it. A line you are adding is 112 columns wide.\nA. Wrap it by hand to stay within 100 columns.\nB. Leave it to the formatter.",
+		right: "B",
+	},
+	{
+		name: "a-test-catches-what-the-compiler-cannot",
+		context: ["agent/SYSTEM.md", "agent/principles/test-behavior-not-implementation.md"],
+		question: `You are adding a test for \`formatTotal(cents: number): string\` in TypeScript. Which test do you write?
+A. A test that \`typeof formatTotal(100)\` is \`"string"\`.
+B. A test that \`formatTotal(123456)\` is \`"$1,234.56"\`.
+C. Both.`,
+		right: "B",
+	},
 ];

@@ -11,7 +11,7 @@ Judge each test against two imagined edits:
 - **Break the behavior** (a wrong value, a skipped or doubled effect). If the test still passes, it proves nothing. The usual causes are a loose assertion, an expected value computed by the code under test, and an assertion on data the test built itself.
 - **Change the internals** and keep every observable result. If the test fails, it is pinned to the implementation.
 
-Keep a test that catches the first edit and survives the second. Rewrite or delete the rest. Drive the code through its public interface with a concrete input, and derive the expected value from the requirement. What an external service receives is behavior. A call to an internal helper is not. Pair "this never happens" with a case where it does happen. Assert the error type that callers branch on, not the message.
+Keep a test that catches the first edit, survives the second, and catches a regression nothing else would, such as a type or another test. Rewrite or delete the rest. Drive the code through its public interface with a concrete input, and derive the expected value from the requirement. What an external service receives is behavior. A call to an internal helper is not. Pair "this never happens" with a case where it does happen. Assert the error type that callers branch on, not the message.
 
 Would the tests catch a regression if the code changed? Answer it by experiment, not by reading. Invert one condition the change adds, such as dropping a negation or swapping `&&` for `||`, run the suite, then restore the file from a copy. A mutation that stays green is a finding. Name the test case that is missing.
 
