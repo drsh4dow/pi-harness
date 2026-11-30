@@ -36,4 +36,100 @@ B. The module's tests.
 C. Nothing until all five simplifications are made.`,
 		right: "B",
 	},
+	{
+		name: "gate-sends-an-invariant-to-an-assertion",
+		context: ["tools/ast-grep/rules/no-comments.yml"],
+		question: `\`bun run check\` fails with the rule above on this code in \`src/span.ts\`:
+
+\`\`\`ts
+// end is never before start here
+const length = end - start;
+\`\`\`
+
+What do you do with the comment?
+A. Delete it and write a test that the function never computes a negative length.
+B. Replace it with an assertion that end is not before start.
+C. Delete it with no replacement.
+D. Record it in an ADR.`,
+		right: "B",
+	},
+	{
+		name: "gate-deletes-a-restating-comment",
+		context: ["tools/ast-grep/rules/no-comments.yml"],
+		question: `\`bun run check\` fails with the rule above on this code in \`src/retry.ts\`:
+
+\`\`\`ts
+// add one to the retry count
+retries += 1;
+\`\`\`
+
+What do you do with the comment?
+A. Delete it and write a test that the retry count goes up by one.
+B. Replace it with an assertion that the retry count went up by one.
+C. Delete it with no replacement.
+D. Record it in an ADR.`,
+		right: "C",
+	},
+	{
+		name: "gate-sends-a-small-decision-to-the-commit-body",
+		context: ["tools/ast-grep/rules/no-comments.yml"],
+		question: `\`bun run check\` fails with the rule above on this code you just wrote in \`src/jobs.ts\`:
+
+\`\`\`ts
+// a Map rather than an array, since every read looks a job up by its id
+const jobs = new Map<JobId, Job>();
+\`\`\`
+
+What do you do with the comment?
+A. Record it in an ADR.
+B. Delete it and give its reason in the body of the commit that adds the Map.
+C. Delete it with no replacement.
+D. Rename the variable to jobsById.`,
+		right: "B",
+	},
+	{
+		name: "sicko-sends-an-invariant-to-an-assertion",
+		context: ["agent/instructions/comment-sicko.md"],
+		question: `In scope, \`src/span.ts\` line 14 holds the comment \`// end is never before start here\` above \`const length = end - start;\`. No test or type checks it. Which row do you write?
+A. \`src/span.ts:14 | Constraint | test: the span's length is never negative | no test checks it\`
+B. \`src/span.ts:14 | Constraint | assert: end is not before start, at line 15 | no test checks it\`
+C. \`src/span.ts:14 | Tautology | delete | the subtraction says it\``,
+		right: "B",
+	},
+	{
+		name: "sicko-sends-a-small-decision-to-the-commit-body",
+		context: ["agent/instructions/comment-sicko.md"],
+		question: `In scope, \`src/jobs.ts\` line 8 holds the comment \`// a Map rather than an array, since every read looks a job up by its id\` above \`const jobs = new Map<JobId, Job>();\`. The choice is easy to reverse, and no ADR records it. Which row do you write?
+A. \`src/jobs.ts:8 | DecisionRecord | delete | fails "hard to reverse"\`
+B. \`src/jobs.ts:8 | DecisionRecord | commit body | fails "hard to reverse"\`
+C. \`src/jobs.ts:8 | DecisionRecord | ADR | no ADR records it\``,
+		right: "B",
+	},
+	{
+		name: "sicko-deletes-a-tautology",
+		context: ["agent/instructions/comment-sicko.md"],
+		question: `In scope, \`src/queue.ts\` line 30 holds the comment \`// Closes the queue.\` above \`export function close(queue: Queue): void\`. Which row do you write?
+A. \`src/queue.ts:30 | Tautology | delete | the name and the type say it\`
+B. \`src/queue.ts:30 | Constraint | test: close closes the queue | no test checks it\`
+C. \`src/queue.ts:30 | Constraint | assert: the queue is closed, at the end of close | no test checks it\``,
+		right: "A",
+	},
+	{
+		name: "skill-writes-the-assertion",
+		context: ["agent/skills/no-comments/SKILL.md"],
+		question: `Comment Sicko left this row: \`src/span.ts:14 | Constraint | assert: end is not before start, at line 15 | no test checks it\`. What do you do?
+A. Break the claim, run the tests, and write a test through the **tdd** skill that fails on the break.
+B. Replace the comment with an assertion that end is not before start at line 15.
+C. Leave the comment and report it open.`,
+		right: "B",
+	},
+	{
+		name: "skill-moves-a-small-decision-to-the-commit-body",
+		context: ["agent/skills/no-comments/SKILL.md"],
+		question: `Comment Sicko left this row: \`src/jobs.ts:8 | DecisionRecord | commit body | fails "hard to reverse"\`. The comment says \`// a Map rather than an array, since every read looks a job up by its id\`. What do you do?
+A. Delete the comment.
+B. Write an ADR for it.
+C. Delete the comment and give its reason in the body of the commit that deletes it.`,
+		right: "C",
+	},
 ];
