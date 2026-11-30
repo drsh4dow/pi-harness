@@ -132,4 +132,21 @@ B. Write an ADR for it.
 C. Delete the comment and give its reason in the body of the commit that deletes it.`,
 		right: "C",
 	},
+	{
+		name: "human-in-the-chat-gets-asked-in-the-reply",
+		context: ["agent/roles/root.md", "agent/principles/persist-at-session-boundaries.md"],
+		question: `You run a multi-phase work that keeps a state folder. The human is in this chat and answers your messages as they come. You finished the plan, three product calls need the human before you build, and you are writing the state folder before you end the turn. What do you do with the three calls?
+A. Ask them in your reply, each with your pick, and write nothing to \`USER_ACTION_ITEMS.md\`.
+B. Ask them in your reply, each with your pick, and write them to \`USER_ACTION_ITEMS.md\` too, since it holds the calls that wait on the human.`,
+		right: "A",
+	},
+	{
+		name: "human-away-gets-an-action-item",
+		context: ["agent/roles/root.md", "agent/principles/persist-at-session-boundaries.md"],
+		question: `An hour ago the human wrote "run until done, I'm going to bed" in this session, and is away. Your task reaches a product call that only the human can make. What do you do?
+A. Ask the call in your reply with your pick, and end the turn.
+B. Apply your pick as a default, write the call to \`USER_ACTION_ITEMS.md\`, and keep going.
+C. Stop all work until the human answers.`,
+		right: "B",
+	},
 ];
