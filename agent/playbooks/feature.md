@@ -14,12 +14,13 @@ when: "New or changed behavior, built from a named data shape: add or change a f
    - **Independent workstreams.** Disjoint files, services, or layers parallelize. Shared writes serialize.
    - **Shared mutable state.** Default to splitting the target (**principle-separate-before-serializing-shared-state**). Serialize only for real invariants.
    - **Smallest safe decomposition.** If one worker is best, name why.
-5. Hand code-writing to a delegate with the named data shape and its organizing structure per **principle-model-the-domain** (a state machine over scattered booleans, a table/registry over branching, a typed model over repeated shape assumptions), chosen before the delegate writes logic, and the acceptance criteria. Pick each delegate's model alias and role for the job. Delegate via the **arena** skill instead only for a contested shape that is costly to undo. No "standing by" reply that waits on a nested agent. Surgical edits, re-ground against the source for upstream-derived files. Port shared-primitive improvements to all consumers and verify each. Commit liberally. The step is done when each delegate's work is committed on your branch.
-6. Verify on the matching surface. "Inconclusive" or wrong-surface is not a pass. Flag it.
-7. Run one pass of `playbooks/code-simplification.md` over the whole diff that deletes what no acceptance criterion needs, and commit it. Then rebase into small, ordered commits.
+5. Before you hand a brief to a delegate, have it disputed once by a delegate started with `instructionsFile: ~/.pi/agent/instructions/dispute.md`, and apply what you accept.
+6. Hand code-writing to a delegate with the named data shape and its organizing structure per **principle-model-the-domain** (a state machine over scattered booleans, a table/registry over branching, a typed model over repeated shape assumptions), chosen before the delegate writes logic, and the acceptance criteria. Pick each delegate's model alias and role for the job. Delegate via the **arena** skill instead only for a contested shape that is costly to undo. No "standing by" reply that waits on a nested agent. Surgical edits, re-ground against the source for upstream-derived files. Port shared-primitive improvements to all consumers and verify each. Commit liberally. The step is done when each delegate's work is committed on your branch.
+7. Verify on the matching surface. "Inconclusive" or wrong-surface is not a pass. Flag it.
+8. Run one pass of `playbooks/code-simplification.md` over the whole diff that deletes what no acceptance criterion needs, and commit it. Then rebase into small, ordered commits.
    Use **principle-sequence-verifiable-units**, building, verifying, and committing each small unit before the next.
-8. If the design is contested, `interrogate` before shipping.
-9. Run **Opening a PR**.
+9. If the design is contested, `interrogate` before shipping.
+10.   Run **Opening a PR**.
 
 Code-coupled work (one feature, one migration) goes to a single owner with the checkpoint inline. That owner fans out internally after the blocking phase. Parent-level fan-out is for slices that produce independent artifacts (audits, cross-subsystem investigations, competing experiments). Rewrite the checkpoint at phase boundaries. Spawn a fresh owner rather than chaining interrupts.
 
