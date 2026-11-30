@@ -1,7 +1,7 @@
 id: no-comments
 language: TypeScript
 severity: error
-message: Delete this comment. Say it with a name, a type, a test, an issue or an ADR.
+message: Delete this comment. Say it with a name, a type, an assertion, a test or an issue. Give a choice's reason in an ADR or the commit body.
 ignores:
    - tools/oxlint/anti-slop/**
    - tools/oxlint/fixtures/**
@@ -19,7 +19,7 @@ rule:
 id: no-comments-tsx
 language: Tsx
 severity: error
-message: Delete this comment. Say it with a name, a type, a test, an issue or an ADR.
+message: Delete this comment. Say it with a name, a type, an assertion, a test or an issue. Give a choice's reason in an ADR or the commit body.
 ignores:
    - tools/oxlint/anti-slop/**
    - tools/oxlint/fixtures/**
