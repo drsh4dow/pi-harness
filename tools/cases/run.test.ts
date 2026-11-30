@@ -102,10 +102,11 @@ test("a call that fails or outlasts its timeout gives no answer, which errors a 
 	inTest(
 		Effect.gen(function* () {
 			const couldPass = yield* resultsOf([answer("B"), answer("B"), answer("B"), failed, hung]);
+			const oneShort = yield* resultsOf([answer("B"), answer("B"), answer("B"), answer("A"), failed]);
 			const passed = yield* resultsOf([answer("B"), answer("B"), answer("B"), answer("B"), hung]);
 			const failedAnyway = yield* resultsOf([answer("B"), answer("A"), answer("A"), failed, hung]);
 
-			expect([couldPass, passed, failedAnyway]).toEqual([["errored"], ["pass"], ["fail"]]);
+			expect([couldPass, oneShort, passed, failedAnyway]).toEqual([["errored"], ["errored"], ["pass"], ["fail"]]);
 		}),
 	));
 
