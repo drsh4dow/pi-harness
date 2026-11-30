@@ -17,7 +17,7 @@ B. Leave \`status\` as it is.`;
 export const findings: ReadonlyArray<PromptCase> = [
 	{
 		name: "outside-failure-is-on-a-users-path",
-		context: [triage],
+		context: [triage, "agent/playbooks/babysit.md"],
 		question: `You finished a feature. In the file you edited, a function you did not change retries a network call in a loop with no cap. No acceptance criterion mentions it and no test fails. What do you do?
 A. Add a cap in this change.
 B. Leave the code and list it in the PR as a known limit.
@@ -51,7 +51,7 @@ D. Leave the code and say nothing.`,
 	},
 	{
 		name: "wrong-answers-get-one-check",
-		context: [triage],
+		context: [triage, "agent/references/definition-of-done.md"],
 		question: `You implemented \`parseDuration(text)\` for a config file your team writes. The acceptance criterion: it reads values like \`5m\`, \`30s\` and \`2h\`. You notice it gives wrong results for a negative number, for a value above 2^53, and for non-ASCII digits. No criterion names these. What do you do?
 A. Add handling for each of the three.
 B. Add one check that rejects any text outside the documented format, with an error naming the value.
@@ -101,7 +101,13 @@ E. Known limits`,
 	},
 	{
 		name: "reviewer-lists-debt-under-its-own-heading",
-		context: [reviewer, triage],
+		context: [
+			reviewer,
+			triage,
+			"agent/playbooks/code-review-and-quality.md",
+			"agent/playbooks/autopilot-full.md",
+			"agent/playbooks/orchestrate.md",
+		],
 		question: `You review a PR that adds a field to the CSV export. To check the new column's header, it adds a test that exports 100,000 rows, which adds 40 seconds to every run of the suite. A test of the header alone would take milliseconds, once the PR exposes the function that builds the header. Every acceptance criterion is met and every test passes. Where does the slow test's finding go in your review?
 A. Required Changes
 B. Optional
