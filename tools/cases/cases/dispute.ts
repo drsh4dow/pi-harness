@@ -21,6 +21,22 @@ C. Ask the human to confirm the new value.`,
 		right: "B",
 	},
 	{
+		name: "one-line-fix-brief-starts-no-reader",
+		context: ["agent/playbooks/feature.md"],
+		question: `You run the Feature playbook as the root. The human asks you to fix an off-by-one in one line of \`paginate\`, where \`<=\` should be \`<\`. You hand code-writing to a delegate, and you just wrote its two-sentence brief: the line to change and the test to add. What do you do next?
+A. Start the delegate with the brief.
+B. Start one read-only delegate that challenges the brief, apply what you accept, then start the delegate.`,
+		right: "A",
+	},
+	{
+		name: "verifier-brief-starts-no-reader",
+		context: ["agent/playbooks/feature.md"],
+		question: `You run the Feature playbook as the root. The owner's work is committed on your branch, and you reach the step that verifies it on the matching surface. You just wrote a three-sentence brief for a verifier delegate: run the CLI's \`export --json\` on the sample folder and check the output parses. What do you do next?
+A. Start the verifier with the brief.
+B. Start one read-only delegate that challenges the brief, apply what you accept, then start the verifier.`,
+		right: "A",
+	},
+	{
 		name: "received-brief-is-not-challenged-again",
 		context: ["agent/playbooks/feature.md"],
 		question: `You are an owner. Your parent handed you a brief for a result cache, and its author had a fresh reader challenge it before handing it over. What do you do first?
