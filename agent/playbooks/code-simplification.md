@@ -130,7 +130,7 @@ Scan for these patterns — each one is a concrete signal, not a vague smell:
 
 | Pattern                    | Signal                             | Simplification                                            |
 | -------------------------- | ---------------------------------- | --------------------------------------------------------- |
-| Deep nesting (3+ levels)   | Hard to follow control flow        | Extract conditions into guard clauses or helper functions |
+| Deep nesting               | Hard to follow control flow        | Fix the state model; moving code to helpers doesn't count |
 | Long functions (50+ lines) | Multiple responsibilities          | Split into focused functions with descriptive names       |
 | Nested ternaries           | Requires mental stack to parse     | Replace with if/else chains, switch, or lookup objects    |
 | Boolean parameter flags    | `doThing(true, false, true)`       | Replace with options objects or separate functions        |
