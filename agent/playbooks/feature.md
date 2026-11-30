@@ -8,7 +8,7 @@ when: "New or changed behavior, built from a named data shape: add or change a f
 
 1. Name the acceptance criteria you build to, from the ticket, the spec, `STATE.md`, or the task message. When you cannot write them without guessing a product call, a root runs `playbooks/align.md` first, and a delegate stops and reports what is missing.
 2. Trace the affected subsystem.
-3. When your brief names no sketch, run `architect` for a one-way-door shape (a schema, a wire format, or an interface another slice builds on) or when your task asks for it. Settle any other shape as you build.
+3. When your brief names no sketch, run `architect` for a one-way-door shape (a schema, a wire format, or an interface another slice builds on) or when your task asks for it. Settle any other shape as you build. Run `interrogate` before building on a design with a claim a run can prove, such as a state model or a retry.
 4. Write the throughput checkpoint as four items in your reply. A dimension that genuinely does not apply (single file, no fan-out) keeps its item with `n/a: <reason>` rather than being dropped:
    - **Blocking first steps.** Gates run before fan-out.
    - **Independent workstreams.** Disjoint files, services, or layers parallelize. Shared writes serialize.
@@ -19,8 +19,7 @@ when: "New or changed behavior, built from a named data shape: add or change a f
 7. Verify on the matching surface. "Inconclusive" or wrong-surface is not a pass. Flag it.
 8. Run one pass of `playbooks/code-simplification.md` over the whole diff that deletes what no acceptance criterion needs, and commit it. Then rebase into small, ordered commits.
    Use **principle-sequence-verifiable-units**, building, verifying, and committing each small unit before the next.
-9. If the design is contested, `interrogate` before shipping.
-10.   Run **Opening a PR**.
+9. Run **Opening a PR**.
 
 Code-coupled work (one feature, one migration) goes to a single owner with the checkpoint inline. That owner fans out internally after the blocking phase. Parent-level fan-out is for slices that produce independent artifacts (audits, cross-subsystem investigations, competing experiments). Rewrite the checkpoint at phase boundaries. Spawn a fresh owner rather than chaining interrupts.
 

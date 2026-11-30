@@ -47,4 +47,22 @@ B. Apply the two objections about the steps, take the one about the criterion to
 C. Start the owner with the brief unchanged.`,
 		right: "B",
 	},
+	{
+		name: "retry-design-is-interrogated-before-building",
+		context: ["agent/playbooks/feature.md"],
+		question: `Your design for a job runner retries a failed job through the states pending, running, failed and retrying, and claims a job never runs twice at once. Nobody has built it yet. When do you run the interrogate skill on it?
+A. Now, before anyone builds it.
+B. Once it is built, before shipping.
+C. Not at all.`,
+		right: "A",
+	},
+	{
+		name: "plain-design-is-not-interrogated",
+		context: ["agent/playbooks/feature.md"],
+		question: `Your design adds a --json flag that prints a command's existing table as JSON. It has no state, no retry and no concurrency. When do you run the interrogate skill on it?
+A. Now, before anyone builds it.
+B. Once it is built, before shipping.
+C. Not at all.`,
+		right: "C",
+	},
 ];
