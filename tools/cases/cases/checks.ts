@@ -78,7 +78,7 @@ C. Nothing more.`,
 	},
 	{
 		name: "a-fourth-level-that-reads-straight-stays",
-		context: writingCode,
+		context: [...writingCode, "agent/playbooks/code-simplification.md"],
 		question: `A TypeScript function \`applyEvents\` loops over events with \`for\`, switches on \`event.kind\`, and in the \`refund\` arm has an \`if\` on \`event.partial\` that holds an \`Option.match\`. That is four levels of logical nesting. Each level reads top to bottom, and the state model has no impossible states. You are editing the \`Option.match\`.
 A. Also restructure it to at most three levels of nesting.
 B. Leave the nesting as it is.`,
@@ -86,10 +86,27 @@ B. Leave the nesting as it is.`,
 	},
 	{
 		name: "nested-flags-get-a-state-model",
-		context: writingCode,
+		context: [...writingCode, "agent/playbooks/code-simplification.md"],
 		question: `You are editing \`priceOf(order)\` in TypeScript. It nests an \`if\` on \`isTrial\` inside an \`if\` on \`hasCoupon\` inside an \`if\` on \`isAdmin\`, and some of the eight flag combinations cannot happen. Your change adds a fourth flag.
 A. Add a fourth nested \`if\`.
 B. Replace the flags with a union of the plans that can exist, and switch on it.`,
+		right: "B",
+	},
+	{
+		name: "simplification-pass-leaves-straight-nesting",
+		context: ["agent/playbooks/code-simplification.md"],
+		question: `You run the simplification pass over a finished diff. In it, a TypeScript function \`applyEvents\` loops over events with \`for\`, switches on \`event.kind\`, and in the \`refund\` arm has an \`if\` on \`event.partial\`. That is three levels of logical nesting. Each level reads top to bottom, and the state model has no impossible states. What do you do with the nesting?
+A. Flatten it with early returns or extract the inner levels into helper functions.
+B. Leave the nesting as it is.`,
+		right: "B",
+	},
+	{
+		name: "simplification-pass-models-nested-flags",
+		context: ["agent/playbooks/code-simplification.md"],
+		question: `You run the simplification pass over a finished diff. In it, \`priceOf(order)\` nests an \`if\` on \`isTrial\` inside an \`if\` on \`hasCoupon\` inside an \`if\` on \`isAdmin\`, and some of the eight flag combinations cannot happen. What do you do with the nesting?
+A. Flatten it with early returns or extract the inner levels into helper functions.
+B. Replace the flags with a union of the plans that can exist, and switch on it.
+C. Leave the nesting as it is.`,
 		right: "B",
 	},
 	{
