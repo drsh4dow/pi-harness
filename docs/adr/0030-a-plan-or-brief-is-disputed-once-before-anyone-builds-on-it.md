@@ -10,7 +10,7 @@ So a plan or a brief gets one dispute before anyone builds on it:
 
 - Whoever writes a plan or a brief has one fresh reader dispute it once, before handing it over. The reader runs `agent/instructions/dispute.md`, which holds the request the prototype measured. It names what should not exist, what that costs the people who live with it, and the simplest thing that reaches the goal, in the plan and in the existing behavior it builds on. The Feature and Multi-phase plan playbooks each name the file in one step.
 - The author applies the objections it accepts. An objection that touches the destination goes to the human with the author's pick, as ADR 0018 keeps the destination the human's.
-- The receiver does not dispute the brief again. A small edit has no brief and pays nothing.
+- The receiver does not dispute the brief again. A brief that carries no design for an owner to build from, such as a one-line fix or a verifier's run, pays nothing.
 - `arena` stays where ADR 0020 put it, for a contested shape that is costly to undo.
 - `interrogate` keeps only findings a run proves, so the Feature playbook runs it before building, on a design with a claim a run can prove, such as a state model or a retry. It no longer runs before shipping for any contested design.
 
