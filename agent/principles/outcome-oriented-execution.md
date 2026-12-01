@@ -1,5 +1,5 @@
 ---
-when: Planning or running a rewrite or migration with explicit phase boundaries, or tempted to write compatibility code only to keep an intermediate state working.
+when: Planning, proposing, or running a migration, upgrade, or rewrite, in code or in a document such as a roadmap or proposal, or tempted to add an interim version, stepping-stone architecture, or compatibility code to keep an intermediate state working.
 ---
 
 # Outcome-Oriented Execution
@@ -10,6 +10,7 @@ Optimize for the intended, verifiable end state rather than preserving smooth in
 
 **Core rule:**
 
+- Plan the move straight to the target. Never propose an interim stop on an old version, a stepping-stone architecture, or infrastructure you expect to remove later. Failure seen: a migration plan that first shipped an old framework version on the old architecture plus a self-built update server, when the operator wanted one release on the current version.
 - Prioritize end-state integrity over transitional stability
 - Intermediate breakage is acceptable inside a phase when it is planned, scoped, and reversible. Commit at the phase boundary, where the checks pass.
 
