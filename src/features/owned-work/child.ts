@@ -103,6 +103,7 @@ export const childExtensions: ReadonlyArray<string> = [
 	`${extensionsFolder}/compaction/index.ts`,
 	`${extensionsFolder}/cache/index.ts`,
 	`${extensionsFolder}/loaded/index.ts`,
+	`${extensionsFolder}/guide-gate/index.ts`,
 ];
 
 interface BriefCommon extends Omit<ChildPi, "session" | "brief"> {
