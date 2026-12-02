@@ -1,4 +1,5 @@
 import cloudflare from "@cloudflare/oxlint-config";
+import { matchesGlob } from "node:path";
 import { defineConfig } from "oxlint";
 import type { DummyRule, DummyRuleMap, OxlintOverride } from "oxlint";
 
@@ -156,10 +157,15 @@ const restrictions = (kept: readonly Ban[]): DummyRuleMap => {
 	};
 };
 
+const ownsAny = (ban: Ban, files: readonly string[]): boolean =>
+	files.some((file) => matchesGlob(file, ban.owner));
+
 const exempt = (exemption: Exemption): OxlintOverride => ({
 	files: [...exemption.files],
 	rules: {
-		...restrictions(bans.filter((ban) => !exemption.bans.includes(ban.owner))),
+		...restrictions(
+			bans.filter((ban) => !exemption.bans.includes(ban.owner) && !ownsAny(ban, exemption.files)),
+		),
 		...Object.fromEntries(exemption.offs.map((rule) => [rule, "off"])),
 	},
 });
