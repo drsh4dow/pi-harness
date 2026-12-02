@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 
 const repo = `${import.meta.dirname}/../..`;
 const bin = `${repo}/node_modules/.bin`;
+const oxlintConfig = Bun.pathToFileURL(`${repo}/oxlint.config.ts`).href;
 const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/gates-test-${process.pid}`;
 
 const copyOf = (fixture: string, gate: string): Effect.Effect<string> =>
@@ -20,9 +21,7 @@ const copyOf = (fixture: string, gate: string): Effect.Effect<string> =>
 				`{ "type": "module", "imports": { "#src/*": "./src/*", "#tools/*": "./tools/*" } }\n`,
 			),
 		);
-		yield* Effect.promise(() =>
-			Bun.write(`${dir}/oxlint.config.ts`, `export { default } from "${repo}/oxlint.config.ts";\n`),
-		);
+		yield* Effect.promise(() => Bun.write(`${dir}/oxlint.config.ts`, `export { default } from "${oxlintConfig}";\n`));
 
 		return dir;
 	});
