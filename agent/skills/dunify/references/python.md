@@ -1,10 +1,12 @@
 # Python
 
-The dunify reference for Python, used with [`../SKILL.md`](../SKILL.md). Checked on ruff 0.17.6, basedpyright 1.40.2, import-linter 2.17, ast-grep 0.51.3 and uv 0.13.8.
+Checked on ruff 0.17.6, basedpyright 1.40.2, import-linter 2.17, ast-grep 0.51.3 and uv 0.13.8.
 
 ## Source root and edge file
 
 The source root is `src/<package>/` and a feature's edge file is its `__init__.py`. A runtime directory is a subpackage, such as `src/app/server/`. Runtimes that deploy apart become uv workspace members at `packages/<runtime>/src/<runtime>/`, with the contract as one more member. Re-export a feature's names from its edge file through `__all__`, which ruff and basedpyright both accept, and import those names. Inside a feature, a client module or a module of `primitives/`, name every module and package but the edge file with a leading underscore, such as `_summary.py` or `_totals/`, at every depth. `from app.server.features.billing import total` records an import of `billing.total` when `total` is a module, and the boundary gate rejects it.
+
+Python has no discovery the ceiling accepts. A registry built from `pkgutil.iter_modules` and `importlib.import_module` fails basedpyright with `reportAny`, and import-linter records only an import of the parent package. Write the registry generator in Python. The registry it writes imports each feature through its edge file, such as `from app.server.features import billing, notes`, since `private_modules` rejects an import of `billing._route` from outside `billing`. A feature whose `__init__.py` lacks the name fails basedpyright with `reportAttributeAccessIssue`. The generator pipes its text through `ruff format --stdin-filename <registry path> -`, so `--check` compares formatted text.
 
 ## Ceiling
 
@@ -27,7 +29,7 @@ typeCheckingMode = "all"
 - Put this in `pyproject.toml` and pin every tool exactly in the `dev` dependency group, since `ALL` gains rules on each ruff upgrade. `ALL` holds every plugin ruff implements, framework groups such as `DJ`, `FAST` and `PD` included. Leave `preview` unset.
 - List ruff's rules with `uv run ruff rule --all --output-format json` and keep the entries whose `status` key is `Stable`, because `"preview": false` also matches removed rules. `uv run ruff check --show-settings` prints the resolved set under `linter.rules.enabled`.
 - basedpyright has no command that lists rules. `all` sets every rule in the table on its configuration docs page to error, except the ones that table marks discouraged.
-- `PLR0915` is the only rule that caps a function's statements, and no rule caps its lines or a module's lines. `C901`, `PLR0912`, `PLR0913`, `PLR0917` and `PLR0911` stay on at their defaults, 10, 12, 5, 5 and 6. The nesting rule `PLR1702` is preview, so the ceiling has no nesting cap. The check holds the file cap with the file cap command from `SKILL.md`, with the extension `py`.
+- `PLR0915` is the only rule that caps a function's statements, and no rule caps its lines or a module's lines. `C901`, `PLR0912`, `PLR0913`, `PLR0917` and `PLR0911` stay on at their defaults, 10, 12, 5, 5 and 6. The nesting rule `PLR1702` is preview, so the ceiling has no nesting cap. The check holds the file cap with the [file cap command](gates.md#the-ceiling), with the extension `py`.
 - `CPY001` is stable and wants a `# Copyright <year> <owner>` line atop every file, empty `__init__.py` included. An SPDX line alone fails it.
 
 ## Known collisions
@@ -135,4 +137,4 @@ Add `ast-grep-cli` to the `dev` group so `uv run ast-grep` runs the pinned versi
 
 ## Check command
 
-`uv check` runs ty, not this stack. Where the repo has no task runner, add a `Makefile` whose `check` target runs, in order: `uv run ruff format --check .`, `uv run ruff check .`, `uv run basedpyright`, `uv run lint-imports`, the naming gate, `uv run ast-grep scan --rule no-comments.yml src tests`, the file cap command, `sh tools/width.sh size-limits.txt src`, and `uv run pytest -q`. Keep gate fixtures in a top-level `gate_fixtures/`, listed in ruff's `extend-exclude` and basedpyright's `exclude`. Each gate test runs its tool on the fixture by path, such as `ruff check --select TID251 gate_fixtures/ban.py`. import-linter reads only the installed package, so the boundary test copies its fixture into `src/` and deletes it afterward.
+`uv check` runs ty, not this stack. Where the repo has no task runner, add a `Makefile` whose `check` target runs, in order: `uv run ruff format --check .`, `uv run ruff check .`, `uv run basedpyright`, `uv run lint-imports`, the naming gate, `uv run ast-grep scan --rule no-comments.yml src tests`, the file cap command, `sh tools/width.sh size-limits.txt src`, the registry generator with `--check`, `sh tools/expiry.sh size-limits.txt pyproject.toml`, `sh tools/markdown.sh markdown-paths.txt`, and `uv run pytest -q`. Keep gate fixtures in a top-level `gate_fixtures/`, listed in ruff's `extend-exclude` and basedpyright's `exclude`. Each gate test runs its tool on the fixture by path, such as `ruff check --select TID251 gate_fixtures/ban.py`. import-linter reads only the installed package, so the boundary test copies its fixture into `src/` and deletes it afterward.

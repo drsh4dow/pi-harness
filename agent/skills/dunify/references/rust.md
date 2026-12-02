@@ -1,10 +1,12 @@
 # Rust
 
-The dunify reference for Rust. Checked on stable Rust 1.99.1 with clippy and rustfmt 1.10.0, cargo-deny 0.20.2, cargo-machete 0.9.2 and ast-grep 0.51.3, and the size rules and the edge-file rule on nightly 1.101 with clippy 0.1.101. Lint lists differ by toolchain, so run every command here on the toolchain the repo pins.
+Checked on stable Rust 1.99.1 with clippy and rustfmt 1.10.0, cargo-deny 0.20.2, cargo-machete 0.9.2 and ast-grep 0.51.3, and the size rules and the edge-file rule on nightly 1.101 with clippy 0.1.101. Lint lists differ by toolchain, so run every command here on the toolchain the repo pins.
 
 ## Source root and edge file
 
 The source root is the crate's `src/`. With two runtimes, make a Cargo workspace. Each runtime directory is a binary crate at the workspace root, and `shared` is a library crate both depend on. A binary crate cannot be a dependency, so an import between runtimes fails with `E0432`. In `shared/src/lib.rs`, declare each contract with `pub mod`, since clippy `pub_use` rejects `pub use`. Inside a crate, `features/`, `client/` and `primitives/` are modules, and each folder's `mod.rs` is its edge file. Their own `mod.rs` files declare each child with `pub(crate) mod`. Every folder below them, at any depth, declares its inner modules with plain `mod summary;` and re-exports with `pub(crate) use summary::summarize;`. Mark items in inner files `pub(crate)`. A plain `mod` is private to its parent, so another feature reaching `reports::summary::summarize`, or a sibling reaching `summary::totals::sum`, fails with `E0603`. clippy `definition_in_module_root` keeps every `mod.rs` down to `mod` lines and re-exports.
+
+No Rust tool discovers files, so `src/features/mod.rs` is a registry. A folder under `features/` with no `mod` line still passes `cargo clippy -- -D warnings` and `cargo fmt --check`, since neither reads it. Write the registry generator as a binary in the `xtask` crate. It writes one `pub(crate) mod` line per folder under `features/` and pipes the text through `rustfmt --edition <edition> --emit stdout`, which reads stdin and sorts `mod` lines as `cargo fmt --check` expects, so `--check` compares formatted text.
 
 ## Ceiling
 
@@ -38,7 +40,7 @@ Set every level to `warn`. The check turns warnings into errors with `-D warning
 rustc -W help | awk '$2 == "allow" && $1 !~ /^(dead-code-pub-in-binary|missing-docs|unused-crate-dependencies)$/ { gsub("-", "_", $1); print $1 " = \"warn\"" }'
 ```
 
-No lint caps a file's lines or a function's statements, so `too_many_lines` is the only size rule off. `too_many_arguments` in `all` and `cognitive_complexity` in `restriction` stay on at their defaults, 7 and 25. `excessive_nesting` in `all` stays silent until the root `clippy.toml` sets `excessive-nesting-threshold = 5`, which rejects the fifth block nested in a function body. The check holds the file cap with the file cap command from `SKILL.md`, run on each member's `src` with the extension `rs`.
+No lint caps a file's lines or a function's statements, so `too_many_lines` is the only size rule off. `too_many_arguments` in `all` and `cognitive_complexity` in `restriction` stay on at their defaults, 7 and 25. `excessive_nesting` in `all` stays silent until the root `clippy.toml` sets `excessive-nesting-threshold = 5`, which rejects the fifth block nested in a function body. The check holds the file cap with the [file cap command](gates.md#the-ceiling), run on each member's `src` with the extension `rs`.
 
 ## Known collisions
 
@@ -94,7 +96,7 @@ disallowed-types = [{ path = "std::fs::File", reason = "Call the client/ functio
 disallowed-macros = [{ path = "std::thread_local", reason = "Keep durable state in client/." }]
 ```
 
-Clippy config has no path scope. Exempt the owner with `#![expect(clippy::disallowed_methods, reason = "client::scheduler owns std::thread::sleep")]` at the top of its file, and list that file under `ignores` in `lint-levels-live-in-cargo-toml`. The check fails with `unfulfilled_lint_expectations` once the owner stops calling the API. The attribute exempts the file from every entry of that lint, so give each owner its own file. A ban's fixture is its own crate under `gates/fixtures/`, with an empty `[workspace]` table and `disallowed_methods = "deny"` under `[lints.clippy]`. Clippy finds the root `clippy.toml` from there, and the gate test runs `cargo clippy --manifest-path` on it.
+Clippy config has no path scope. Exempt the owner with `#![expect(clippy::disallowed_methods, reason = "client::scheduler owns std::thread::sleep")]` at the top of its file, and list that file under `ignores` in `lint-levels-live-in-cargo-toml`. The check fails with `unfulfilled_lint_expectations` once the owner stops calling the API. The attribute exempts the file from every entry of that lint, so give each owner its own file. A rule off for one file is the same attribute and `ignores` entry. Write `ignores` as a block list with the exception's reason and date as a YAML comment on its line, such as `- server/src/report.rs # the user's approval, until 2027-03-01`, which ast-grep still honors and `expiry.sh` reads. A ban's fixture is its own crate under `gates/fixtures/`, with an empty `[workspace]` table and `disallowed_methods = "deny"` under `[lints.clippy]`. Clippy finds the root `clippy.toml` from there, and the gate test runs `cargo clippy --manifest-path` on it.
 
 ## Comment check
 
@@ -123,6 +125,6 @@ Clippy, rustc and ast-grep have no baseline. Write the budget script as a binary
 
 ## Check command
 
-Cargo ignores an alias named `check`, because the built-in command wins. Where the repo has no runner, write a `justfile` whose `check` recipe runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `ast-grep scan --rule no-comments.yml` and `ast-grep scan --rule boundaries.yml` on the member folders, the file cap command, `sh tools/width.sh size-limits.txt` on each member's `src`, `cargo deny check`, `cargo machete` and `cargo test --workspace`. `cargo fmt --check` and `cargo machete` exit 1 on a diff or an unused dependency. `cargo deny check` rejects the workspace's own crates under licenses until `deny.toml` sets `ignore = true` under `[licenses.private]`.
+Cargo ignores an alias named `check`, because the built-in command wins. Where the repo has no runner, write a `justfile` whose `check` recipe runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `ast-grep scan --rule no-comments.yml` and `ast-grep scan --rule boundaries.yml` on the member folders, the file cap command, `sh tools/width.sh size-limits.txt` on each member's `src`, the registry generator with `--check`, `sh tools/expiry.sh size-limits.txt boundaries.yml`, `sh tools/markdown.sh markdown-paths.txt`, `cargo deny check`, `cargo machete` and `cargo test --workspace`. `cargo fmt --check` and `cargo machete` exit 1 on a diff or an unused dependency. `cargo deny check` rejects the workspace's own crates under licenses until `deny.toml` sets `ignore = true` under `[licenses.private]`.
 
 Run `cargo deny check advisories` in step 1. Put each advisory it reports in the questions of step 2, with the upgrade that clears it. Upgrade only what the user approves. Each advisory the user accepts goes in `deny.toml` as `ignore = [{ id = "RUSTSEC-2026-0009", reason = "..." }]` under `[advisories]`, with the user's reason.

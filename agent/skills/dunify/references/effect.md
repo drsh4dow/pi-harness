@@ -1,10 +1,10 @@
 # Effect
 
-The dunify reference for a repo with `effect` as a dependency. It adds to [`typescript.md`](typescript.md), so read that first. Checked on `@effect/tsgo` 0.69.0, oxlint 1.93.0, oxlint-tsgolint 7.0.2007, TypeScript 7.0.2, effect 4.1.4 and ast-grep 0.51.3.
+It adds to [`typescript.md`](typescript.md), so read that first. Checked on `@effect/tsgo` 0.69.0, oxlint 1.93.0, oxlint-tsgolint 7.0.2007, TypeScript 7.0.2, effect 4.1.4 and ast-grep 0.51.3.
 
 ## Source root and edge file
 
-`typescript.md` applies. Place Effect code by these rows:
+Place Effect code by these rows:
 
 - `shared/` holds `Schema` definitions, the `Schema.TaggedError` classes that type each failure, and `effect/rpc` groups.
 - Each `client/` file is one `Context.Service` and its `Layer`. A feature reaches it with `yield*`.
@@ -65,10 +65,6 @@ Effect idioms also trip stock rules. These are not collisions, so each goes to t
 - `import/no-named-export`, `import/group-exports`, `import/exports-last` and `import/prefer-default-export`, since Effect modules export each value by name, inline.
 - `effecttsgo/unstable-api-usage` and `effecttsgo/api-stability-leak` on Effect's unstable modules, such as `effect/http`. Offer `allowedUnstableApis` with the modules the repo uses before either rule goes off.
 
-## Boundaries
-
-`typescript.md` applies.
-
 ## Bans
 
 Ban an Effect function with `eslint/no-restricted-properties` and `property` alone. Effect code calls it through a namespace whose local name varies, such as `Effect.runPromise` or `E.runPromise`. Ban an Effect module with `no-restricted-imports`, as `typescript.md` shows. Turn the ban off in the owner's override. Where the rule also carries bans for other owners, repeat it there with every entry but the owner's.
@@ -106,8 +102,8 @@ The `effecttsgo` rules `global-*`, `process-env*`, `node-builtin-import` and `ne
 
 ## Baseline
 
-`typescript.md` applies. Effect rules land in the same `oxlint --format=json` output with `code` set to `effecttsgo(<rule>)`, so its budget script counts them.
+Effect rules land in the same `oxlint --format=json` output with `code` set to `effecttsgo(<rule>)`, so its budget script counts them.
 
 ## Check command
 
-`typescript.md` applies. The patched `oxlint` reports the Effect rules and the compiler errors in one run, so the check has no `tsc` step. Install with lifecycle scripts on in CI, so `prepare` runs before the check.
+The patched `oxlint` reports the Effect rules and the compiler errors in one run, so the check has no `tsc` step. Install with lifecycle scripts on in CI, so `prepare` runs before the check.

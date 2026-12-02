@@ -155,7 +155,7 @@ D. Record it in an ADR.`,
 	},
 	...installedCheckCases({
 		language: "typescript",
-		template: "agent/skills/dunify/SKILL.md",
+		template: "agent/skills/dunify/references/gates.md",
 		invariant: "// end is never before start here\nconst length = end - start;",
 		restating: "// add one to the retry count\nretries += 1;",
 	}),
