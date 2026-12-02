@@ -5,7 +5,7 @@ PHI may reach only accounts under a BAA, and the personal Claude subscriptions c
 So:
 
 - A session is protected when it runs on a `phi` model, and only then.
-- A delegate stays inside its parent's boundary, and keeps the model its alias names unless no account inside that boundary carries it. A delegate of a parent on a BAA provider never runs where phi-router could route it to an open account.
+- A delegate stays inside its parent's boundary, and keeps the model its alias names unless no account inside that boundary carries it. A delegate of a held parent never runs where phi-router could route it to an open account. ADR 0035 says which sessions are held.
 - A codemode script in a protected session may not call `models`, since those calls bypass phi-router.
 - `openai` is a BAA account, because the human ruled that OpenAI chat models can handle sealed content.
 - The human picks the model, and a switch away from a `phi` model breaks the seal. The human ruled that both are his choice.
