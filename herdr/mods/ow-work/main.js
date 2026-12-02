@@ -1,12 +1,13 @@
 import { View, div, svg, list } from "gpui-kit";
 import { v_flex, h_flex, TextView, Scrollbar } from "gpui-base";
 import { theme, props, layout, readTextFile } from "herdr";
-import { stateFolder, parseTodo, parseTrail, parseActions } from "./work.js";
+import { stateFolder } from "./work.js";
+import { steps, trail, waiting } from "./state.js";
 
 // One copy per panel: props().view is "trace" or "actions".
 const VIEWS = {
-  trace: { title: "Trace", icon: "mods/ow-work/trace.svg", files: ["TODO.md", "decisions.tsv"] },
-  actions: { title: "Actions", icon: "mods/ow-work/actions.svg", files: ["USER_ACTION_ITEMS.md"] },
+  trace: { title: "Trace", icon: "mods/ow-work/trace.svg", files: ["STATE.md", "decisions.tsv"] },
+  actions: { title: "Actions", icon: "mods/ow-work/actions.svg", files: ["STATE.md"] },
 };
 const POLL = 2000;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -25,9 +26,9 @@ function when(ts) {
 const ROW_GAP = { section: 18, progress: 8, group: 8, todo: 1, start: 4, row: 4, text: 4 };
 
 // The Trace panel's rows in order, one list entry each, keyed so a row keeps its key as the files grow.
-function traceRows(todoText, trailText) {
+function traceRows(stateText, trailText) {
   const rows = [];
-  const todo = todoText ? parseTodo(todoText) : null;
+  const todo = stateText ? steps(stateText) : null;
   if (todo?.groups.length) {
     rows.push({ key: "todo", kind: "section", title: "Todo", right: `${todo.resolved} of ${todo.total}` });
     rows.push({ key: "progress", kind: "progress", share: todo.total === 0 ? 0 : todo.resolved / todo.total });
@@ -36,11 +37,11 @@ function traceRows(todoText, trailText) {
       group.items.forEach((item, i) => rows.push({ key: `todo-${g}-${i}`, kind: "todo", item }));
     });
   }
-  const trail = trailText ? parseTrail(trailText) : [];
-  if (trail.length > 0) {
-    const decisions = trail.filter((r) => r.kind === "row").length;
+  const rowsOfTrail = trailText ? trail(trailText) : [];
+  if (rowsOfTrail.length > 0) {
+    const decisions = rowsOfTrail.filter((r) => r.kind === "row").length;
     rows.push({ key: "decisions", kind: "section", title: "Decisions", right: plural(decisions, "decision") });
-    for (const r of trail) rows.push({ ...r, key: `line-${r.line}` });
+    for (const r of rowsOfTrail) rows.push({ ...r, key: `line-${r.line}` });
   }
   return rows;
 }
@@ -199,7 +200,7 @@ export default class Work extends View {
       this.rows = traceRows(this.texts[0], this.texts[1]);
     }
     const rows = this.rows;
-    if (rows.length === 0) return this.empty(t, "Nothing traced yet", "The todo list and the decisions show here once the agent writes TODO.md or decisions.tsv.");
+    if (rows.length === 0) return this.empty(t, "Nothing traced yet", "The todo list and the decisions show here once the agent writes ## Steps in STATE.md, or decisions.tsv.");
     return div().relative().flex_1().min_h(0)
       .child(list("trace-list", rows.length, (i) => rows[i].key, (i) => div().px(12)
         .pt(i === 0 ? 12 : ROW_GAP[rows[i].kind])
@@ -208,8 +209,8 @@ export default class Work extends View {
       .child(Scrollbar.vertical("trace-list").absolute().inset_0());
   }
 
-  actionsBody(t, actions) {
-    if (actions.items.length === 0) return this.empty(t, "Nothing waits on you", actions.note || "Calls the agent leaves for you show here.");
+  actionsBody(t, items) {
+    if (items.length === 0) return this.empty(t, "Nothing waits on you", "Calls the agent leaves for you show here.");
     const card = (item, i) => v_flex().id(`item-${i}`).gap(8).p(12).rounded(8).bg(t.surface).border_1().border_color(t.border)
       .child(h_flex().items_start().gap(10)
         .child(div().size(20).flex_none().rounded(10).bg(t.blocked).text_color(t.background).text_size(11).font_semibold()
@@ -217,8 +218,7 @@ export default class Work extends View {
         .child(div().flex_1().min_w(0).pt(1).font_semibold().text_color(t.foreground).child(item.title)))
       .when(Boolean(item.body), (el) => el.child(div().pl(30).text_size(12.5).text_color(t.muted).child(TextView.markdown(`body-${i}`, item.body).selectable(true))));
     return v_flex().id("actions-list").flex_1().min_h(0).overflow_y_scrollbar().p(12).gap(10)
-      .when(Boolean(actions.note), (el) => el.child(div().text_size(12).text_color(t.dim).child(actions.note)))
-      .children(actions.items.map(card));
+      .children(items.map(card));
   }
 
   render(cx) {
@@ -232,9 +232,9 @@ export default class Work extends View {
     } else if (this.view === "trace") {
       body = this.traceBody(t);
     } else {
-      const actions = parseActions(this.texts[0] ?? "");
-      if (actions.items.length > 0) right = `${actions.items.length} waiting`;
-      body = this.actionsBody(t, actions);
+      const items = waiting(this.texts[0] ?? "");
+      if (items.length > 0) right = `${items.length} waiting`;
+      body = this.actionsBody(t, items);
     }
     return v_flex().id("work").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border)
       .text_color(t.foreground).text_size(13)

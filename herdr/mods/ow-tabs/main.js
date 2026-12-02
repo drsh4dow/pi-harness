@@ -1,6 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, terminals, focused, run, openOverlay, theme, window, layout, settings, readTextFile } from "herdr";
+import { waitingCount } from "./waiting.js";
 
 const PANELS = [
   { id: "skills", label: "Skills", icon: "mods/ow-skills/skill.svg" },
@@ -8,8 +9,7 @@ const PANELS = [
   { id: "actions", label: "Actions", icon: "mods/ow-work/actions.svg" },
 ];
 
-// Copies of stateFolder and actionLines in mods/ow-work/work.js, which a mod cannot import: the Actions button counts
-// the items the Actions panel shows.
+// A copy of stateFolder in mods/ow-work/work.js, which a mod cannot import.
 function stateFolder() {
   const f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
@@ -17,16 +17,6 @@ function stateFolder() {
   let folder = null;
   for (let t = byAddress.get(pane?.terminal ?? f?.terminal ?? f?.agent); t; t = byAddress.get(t.parent)) folder = t.labels?.["pi.state"] || folder;
   return folder;
-}
-function actionLines(text) {
-  let fence = null;
-  return text.split("\n").map((line) => {
-    const match = line.match(/^\s*(`{3,}|~{3,})\s*(.*)$/);
-    const fenced = fence !== null || match !== null;
-    if (fence === null && match) fence = match[1];
-    else if (fence !== null && match && match[2] === "" && match[1].startsWith(fence)) fence = null;
-    return { line, fenced, startsItem: !fenced && line.startsWith("## ") };
-  });
 }
 
 function find(node, id) {
@@ -81,11 +71,11 @@ export default class Tabs extends View {
       // A failed read keeps the last count: the badge never drops to nothing because the file could not be read.
       let text = null;
       try {
-        text = folder ? await readTextFile(`${folder}/USER_ACTION_ITEMS.md`) : null;
+        text = folder ? await readTextFile(`${folder}/STATE.md`) : null;
       } catch {
         return;
       }
-      const count = text ? actionLines(text).filter((l) => l.startsItem).length : 0;
+      const count = text ? waitingCount(text) : 0;
       if (folder !== this.folder || count === this.actions) return;
       this.actions = count;
       cx.notify();
