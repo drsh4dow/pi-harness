@@ -16,6 +16,7 @@ import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { Gh, GhError } from "#src/client/github/index.ts";
 import { type Design, piHost } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
+import { LineageStanding, type Standing } from "#src/features/phi/index.ts";
 import type { DelegateParams } from "./brief/index.ts";
 import type { Brief, ChildRole } from "./child.ts";
 import { continueMessage, Ledger } from "./ledger/index.ts";
@@ -117,6 +118,7 @@ const ledger = Layer.mock(Ledger)({
 						destinationFile: Option.none(),
 						sharedDocuments: [],
 						instructions: Option.none(),
+						lineage: "open",
 					},
 					childSession: { id: request.ref, cwd: "/", dir: "/d" },
 					group: request.group,
@@ -154,7 +156,17 @@ const gh = Layer.succeed(
 
 const noMeters = Layer.mock(ClaudeUsage)({});
 
-const services = Layer.mergeAll(Layer.provideMerge(briefSourcesLayer, NodeServices.layer), ledger, home, gh, noMeters);
+export const servicesIn = (lineage: Standing) =>
+	Layer.mergeAll(
+		Layer.provideMerge(briefSourcesLayer, NodeServices.layer),
+		ledger,
+		home,
+		gh,
+		noMeters,
+		Layer.succeed(LineageStanding, lineage),
+	);
+
+const services = servicesIn("open");
 
 export const runtime = ManagedRuntime.make(services);
 

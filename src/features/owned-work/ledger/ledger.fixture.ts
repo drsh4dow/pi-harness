@@ -57,7 +57,16 @@ const briefOf = (world: World, act: Data.TaggedEnum.Value<Act, "Start">) => {
 	const name = act.name ?? `Review ${String(world.delegatesStarted)}`;
 	const message = act.messageKiB === undefined ? "Review it." : Str.repeat(act.messageKiB * 1024)("x");
 	const text = act.instructionsKiB === undefined ? "Review." : Str.repeat(act.instructionsKiB * 1024)("p");
-	const fixed = { name, role: "leaf", model: "a/b", goal: "Cap the retries.", readOnly: false } as const;
+
+	const fixed = {
+		name,
+		role: "leaf",
+		model: "a/b",
+		goal: "Cap the retries.",
+		readOnly: false,
+		lineage: "open",
+	} as const;
+
 	const none = Option.none();
 	const unset = { thinking: none, state: none, facts: none, destinationFile: none, sharedDocuments: [] };
 

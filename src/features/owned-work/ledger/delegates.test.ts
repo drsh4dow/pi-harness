@@ -148,6 +148,7 @@ const brief = {
 	destinationFile: Option.none(),
 	sharedDocuments: [],
 	instructions: Option.none(),
+	lineage: "open" as const,
 };
 
 interface Launched {
@@ -205,7 +206,7 @@ const launchRows = [
 			tools: ["+codemode"],
 			excluded: [],
 			thinking: ["high"],
-			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner" },
+			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner", PHI_STANDING: "open" },
 		},
 	},
 	{
@@ -217,7 +218,7 @@ const launchRows = [
 			tools: ["+codemode"],
 			excluded: ["edit,write"],
 			thinking: [],
-			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "4", PI_OWNED_WORK_ROLE: "leaf" },
+			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "4", PI_OWNED_WORK_ROLE: "leaf", PHI_STANDING: "open" },
 		},
 	},
 	{
@@ -229,7 +230,7 @@ const launchRows = [
 			tools: ["+codemode"],
 			excluded: [],
 			thinking: [],
-			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_ROLE: "owner" },
+			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_ROLE: "owner", PHI_STANDING: "open" },
 		},
 	},
 	{
