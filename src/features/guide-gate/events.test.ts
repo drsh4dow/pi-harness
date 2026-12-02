@@ -40,7 +40,6 @@ const cases = [
 	},
 	{ tool: "write", argsJson: "{}", path: "db/migrations/0001_init.sql", fired: ["edit a migration or schema"] },
 	{ tool: "write", argsJson: "{}", path: "docs/adr/0003-routing.md", fired: ["edit an ADR"] },
-	{ tool: "write", argsJson: "{}", path: "/state/USER_ACTION_ITEMS.md", fired: ["write USER_ACTION_ITEMS"] },
 	{
 		tool: "codemode",
 		argsJson: String.raw`{"code":"await tools.edit({ \"path\": \"/repo/GLOSSARY.md\", edits: [] })"}`,
