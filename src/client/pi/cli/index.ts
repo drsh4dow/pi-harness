@@ -32,6 +32,7 @@ export const StagedBrief = Schema.Union([
 		...briefFields,
 		ownerRules: Schema.OptionFromOptionalKey(Schema.String),
 		design: Design,
+		stepsFile: Schema.String,
 	}),
 	Schema.Struct({
 		role: Schema.Literal("leaf"),

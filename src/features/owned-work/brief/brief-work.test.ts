@@ -190,6 +190,7 @@ test("an owner's staged brief carries the root's goal, state folder, owner rules
 					goal,
 					ownerRules: Option.some(`${ownerRules}\n`),
 					design: Design.cases.Sketch.make({ path: `${root}/sketch.md` }),
+					stepsFile: `${owner.dir}/${owner.id}.steps.md`,
 					instructions: Option.none(),
 				},
 				{ ...work, role: "leaf", goal, instructions: Option.none() },
