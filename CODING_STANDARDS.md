@@ -114,6 +114,7 @@ What is left is what the callers use, and it stays in `index.ts`.
 ## Rules that need judgment
 
 - **A gate that fails caught something.** Fix the code. When a rule is wrong for this repo, such as an Effect or pi idiom it rejects, take it to the user with what it flags and your pick. A rule goes off only with their approval, or when files prove that no spelling satisfies it and another rule together. Its off line in `oxlint.config.ts` names the reason, and the idiom joins `tools/oxlint/fixtures/effect-pi-idioms.ts`. An exception for one file is an override in `oxlint.config.ts` or a line in `size-limits.txt`, with its reason.
+- `React Hook "use" is called in function ...` on an Effect service means: get the service with `yield* <Service>` inside `Effect.gen`.
 - **Each durable value has one writer.** A new file, store or label gets its folder in `src/client/` before a feature writes it, and every writer calls that client.
 - **New product work adds a folder.** A new piece of behavior goes in `src/features/<name>/`, with its entry file in `agent/extensions/<name>/index.ts` or `agent/bin/<name>.ts`.
 - **Tests run in parallel workers.** A test shares no fixed path, port or process with another file.
