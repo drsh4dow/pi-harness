@@ -1,10 +1,11 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionContext, ModelRegistry } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
+import * as Result from "effect/Result";
 import * as Str from "effect/String";
 
 import { accountOf, type PlanReader, roomiestAccount } from "#src/features/claude-accounts/index.ts";
@@ -92,7 +93,7 @@ const panel: ReadonlyArray<keyof typeof aliases> = ["fable", "worker", "investig
 export const modelTable: ModelTable = { aliases, panel };
 
 export type ModelCaller = Pick<ExtensionContext, "model" | "cwd"> & {
-	readonly modelRegistry: PlanReader;
+	readonly modelRegistry: PlanReader & Pick<ModelRegistry, "hasConfiguredAuth">;
 	readonly sessionManager: Pick<ExtensionContext["sessionManager"], "getEntries">;
 };
 
@@ -253,18 +254,31 @@ export const modelOf = Effect.fn("modelOf")(function* (ctx: ModelCaller, table: 
 	const placement =
 		standing === "open" ? yield* openPlacement(ctx, resolved) : yield* protectedPlacement(ctx, standing, resolved);
 
-	if (!isRegistered(ctx)(placement.model)) {
+	const key = modelKeyOf(placement.model);
+	const registry = ctx.modelRegistry.getAll();
+	const { provider } = placement.model;
+
+	const registered = yield* Effect.fromOption(Arr.findFirst(registry, sameEntry(placement.model)), () =>
+		BadDelegate.make({ why: `model ${key}${placement.whyClause} is not in the model registry` }),
+	);
+
+	const twins = Arr.dedupe(
+		Arr.filterMap(registry, (model) =>
+			model.provider !== provider && Str.toLowerCase(model.provider) === Str.toLowerCase(provider)
+				? Result.succeed(model.provider)
+				: Result.failVoid,
+		),
+	);
+
+	if (Arr.isReadonlyArrayNonEmpty(twins)) {
 		return yield* BadDelegate.make({
-			why: `model ${modelKeyOf(placement.model)}${placement.whyClause} is not in the model registry`,
+			why: `model ${key}${placement.whyClause} runs on provider ${provider}, but the model registry also holds provider ${Arr.join(twins, ", ")}, and pi's --provider cannot tell provider ids apart that differ only in case: rename one in models.json or name another model`,
 		});
 	}
 
-	const { provider } = placement.model;
-	const login = yield* Effect.promise(() => ctx.modelRegistry.getApiKeyForProvider(provider));
-
-	if (login === undefined) {
+	if (!ctx.modelRegistry.hasConfiguredAuth(registered)) {
 		return yield* BadDelegate.make({
-			why: `model ${modelKeyOf(placement.model)}${placement.whyClause} has no login on this machine, so its delegate could not start: log in to ${provider} or name another model`,
+			why: `model ${key}${placement.whyClause} has no login on this machine, so its delegate could not start: log in to ${provider} or name another model`,
 		});
 	}
 

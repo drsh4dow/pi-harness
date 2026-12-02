@@ -191,6 +191,7 @@ export const callerOf = (
 			getAll: () => [...getAll()],
 			getApiKeyForProvider: (provider: string) =>
 				Promise.resolve(Arr.some(getAll(), (model) => model.provider === provider) ? provider : undefined),
+			hasConfiguredAuth: (model: Model<Api>) => Arr.some(getAll(), ({ provider }) => provider === model.provider),
 		},
 		sessionManager: { getBranch: () => [], getEntries: () => [], getSessionId: () => "parent" },
 	};
