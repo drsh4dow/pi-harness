@@ -4,8 +4,8 @@ The harness used to hold every session on a BAA provider. So a root the human st
 
 So:
 
-- A session's standing is the stricter of its lineage's standing and its own model's. `phi/sealed` is held, any other `phi` model is routing, and every other model is open.
-- `launch` writes the parent's standing into the child's environment as `PHI_STANDING` on every launch, open included, after the inherited variables. The parent computes it in `modelOf` at each start and each continuation.
+- A session's standing is the strictest of its lineage's standing and the standing of every model its branch has run on. `phi/sealed` is held, any other `phi` model is routing, and every other model is open. `modelOf` reads the models from the branch's `model_change` entries, so a `/model` switch from `phi/auto` to `ent` keeps the session routing.
+- `launch` writes the parent's standing into the child's environment as `PHI_STANDING` on every launch, open included, after the inherited variables. The parent computes it in `modelOf` at each start and each continuation. `launch` writes the stricter of that standing and the inherited `PHI_STANDING`, so no caller can loosen what it inherited.
 - A session reads `PHI_STANDING` once at session start. No variable means open. Any value other than `open`, `routing` or `held` means held.
 - A root reads it too. A `pi` started from a protected delegate's shell, or a fork of its session into a tab, stays protected.
 - When a held or routing placement finds no carrier and `phi/sealed` is not registered, the delegate is refused. The error names the lineage's standing and the provider the wanted model would leave the boundary for.
