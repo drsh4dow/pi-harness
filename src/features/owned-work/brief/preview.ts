@@ -16,7 +16,7 @@ import {
 	launch,
 	levels,
 } from "#src/features/owned-work/child.ts";
-import { type Alias, aliases, ModelName, modelTable } from "#src/features/owned-work/models.ts";
+import { aliases, ModelName, modelTable, splitAtFirstSlash } from "#src/features/owned-work/models.ts";
 import { roleFieldsFor, workFilesOf } from "./brief.ts";
 import { parseProfile } from "./profile.ts";
 
@@ -30,12 +30,14 @@ export interface StagedLaunch {
 
 const instructionsFolder = `${import.meta.dirname}/../../../../agent/instructions`;
 
-const keyOf = ({ provider, id }: Alias) => `${provider}/${id}`;
-
-const stagedModel = (name: ModelName) =>
+const stagedModel = (file: string, name: ModelName) =>
 	ModelName.$match(name, {
-		Spelled: ({ key }) => key,
-		Alias: ({ alias }) => Option.match(Rec.get(modelTable.aliases, alias), { onNone: () => alias, onSome: keyOf }),
+		Spelled: ({ key }) => Effect.succeed(splitAtFirstSlash(key)),
+		Alias: ({ alias }) =>
+			Effect.fromOption(
+				Rec.get(modelTable.aliases, alias),
+				() => `instructions file ${file} names ${alias}, which is not an alias`,
+			),
 	});
 
 const goal = "Capture the system prompt each delegate gets.";
@@ -51,7 +53,7 @@ const bare = ({ name, role, level, design }: Pick<Staged, "name" | "role" | "lev
 	role,
 	level,
 	design,
-	model: keyOf(aliases.judgment),
+	model: aliases.judgment,
 	thinking: Option.none(),
 	readOnly: false,
 	instructions: Option.none(),
@@ -67,14 +69,15 @@ const onInstructionsFile = Effect.fn("onInstructionsFile")(function* (file: stri
 	const sources = yield* BriefSources;
 	const profile = yield* Effect.flatMap(sources.read(`${instructionsFolder}/${file}`), parseProfile);
 	const role = yield* Effect.fromOption(profile.role, () => `instructions file ${file} names no role`);
-	const model = yield* Effect.fromOption(profile.model, () => `instructions file ${file} names no model`);
+	const named = yield* Effect.fromOption(profile.model, () => `instructions file ${file} names no model`);
+	const model = yield* stagedModel(file, named);
 
 	const staged: Staged = {
 		name: Str.replace(/\.md$/u, "")(file),
 		role,
 		level: 2,
 		design: role === "owner" ? Option.some("yours") : Option.none(),
-		model: stagedModel(model),
+		model,
 		thinking: profile.thinking,
 		readOnly: profile.readOnly,
 		instructions: Option.some({ file, text: profile.text }),

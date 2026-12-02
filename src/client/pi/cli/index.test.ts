@@ -35,7 +35,7 @@ const childOf = (session: SessionAddress) => ({
 	session,
 	name: "n",
 	message: "m",
-	model: "a/b",
+	model: { provider: "a", id: "b" },
 	thinking: Option.none(),
 	readOnly: false,
 	brief: ownerBrief,

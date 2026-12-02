@@ -7,6 +7,7 @@ import { Type } from "typebox";
 
 import type { Gh } from "#src/client/github/index.ts";
 import type { Brief } from "#src/features/owned-work/child.ts";
+import { modelKeyOf } from "#src/features/owned-work/models.ts";
 import type { LedgerState } from "#src/features/owned-work/step.ts";
 import { BadDelegate, Outcome, type Reviewed, Work, type WorkRef } from "#src/features/owned-work/work.ts";
 import { pin, type ReviewTarget, VerdictResult } from "#src/features/pr/index.ts";
@@ -89,7 +90,7 @@ const reviewedOf = ({ state, ref, text, file }: Reply): Option.Option<Reviewed> 
 	return Option.flatMap(delegate, ({ brief, childSession }) =>
 		Option.map(Option.fromUndefinedOr(brief.review), (target) => {
 			const result = Option.getOrElse(lastLineVerdict(text), (): VerdictResult => "incomplete");
-			const verifier = { name: brief.name, session: childSession.id, model: brief.model };
+			const verifier = { name: brief.name, session: childSession.id, model: modelKeyOf(brief.model) };
 			const fails = result === "fail" ? Arr.filter([...state.work.values()], isFailOn(target)).length + 1 : 0;
 
 			return { record: { ...target, result, verifier, answer: file }, escalation: escalationOf(fails, target) };

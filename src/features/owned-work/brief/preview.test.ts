@@ -89,6 +89,12 @@ test("each staged launch's environment starts a child that knows its role and le
 		}),
 	));
 
+const valueAfter = (argv: ReadonlyArray<string>, flag: string) =>
+	Option.flatMap(
+		Arr.findFirstIndex(argv, (word) => word === flag),
+		(at) => Arr.get(argv, at + 1),
+	);
+
 test("every staged delegate runs a model the table gives, on that model's own provider", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
@@ -96,9 +102,10 @@ test("every staged delegate runs a model the table gives, on that model's own pr
 			const tableModels = Arr.map(Rec.values(aliases), ({ provider, id }) => `${provider}/${id}`);
 
 			const models = Arr.map(launches, ({ argv }) =>
-				Option.flatMap(
-					Arr.findFirstIndex(argv, (word) => word === "--model"),
-					(at) => Arr.get(argv, at + 1),
+				Option.zipWith(
+					valueAfter(argv, "--provider"),
+					valueAfter(argv, "--model"),
+					(provider, id) => `${provider}/${id}`,
 				),
 			);
 

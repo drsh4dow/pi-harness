@@ -141,7 +141,10 @@ const outcomeOf = (call: Static<DelegateParams>) =>
 				message: Option.getOrUndefined(message),
 				group: Option.getOrUndefined(group),
 			})),
-			started: Arr.map(started.splice(0), ({ brief: { model, message } }) => ({ model, message })),
+			started: Arr.map(started.splice(0), ({ brief: { model, message } }) => ({
+				model: `${model.provider}/${model.id}`,
+				message,
+			})),
 		}),
 	);
 

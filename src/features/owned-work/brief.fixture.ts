@@ -15,11 +15,12 @@ import type { Static } from "typebox";
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { Gh, GhError } from "#src/client/github/index.ts";
 import { type Design, piHost } from "#src/client/pi/index.ts";
-import { ClaudeUsage } from "#src/client/providers/index.ts";
+import { ClaudeUsage, ClaudeUsageError } from "#src/client/providers/index.ts";
 import { LineageStanding, type Standing } from "#src/features/phi/index.ts";
 import type { DelegateParams } from "./brief/index.ts";
 import type { Brief, ChildRole } from "./child.ts";
 import { continueMessage, Ledger } from "./ledger/index.ts";
+import { modelKeyOf } from "./models.ts";
 import { Tools } from "./session/index.ts";
 import { type ContinueRequest, type Handle, StartRequest, UnknownRef, WorkRef } from "./work.ts";
 
@@ -83,10 +84,10 @@ const handle: Handle = {
 };
 
 const settledOn = new Map([
-	["delegate-1", "openai/gpt-6-luna"],
-	["delegate-2", "ultra-a/claude-opus-5-5"],
-	["delegate-3", "openai/gpt-6.1-sol"],
-	["delegate-4", "opencode-go/glm-5.3-flash"],
+	["delegate-1", { provider: "openai", id: "gpt-6-luna" }],
+	["delegate-2", { provider: "ultra-a", id: "claude-opus-5-5" }],
+	["delegate-3", { provider: "openai", id: "gpt-6.1-sol" }],
+	["delegate-4", { provider: "opencode-go", id: "glm-5.3-flash" }],
 ]);
 
 const ledger = Layer.mock(Ledger)({
@@ -154,7 +155,9 @@ const gh = Layer.succeed(
 	}),
 );
 
-const noMeters = Layer.mock(ClaudeUsage)({});
+const unread = Effect.fail(ClaudeUsageError.make({ message: "this test reads no meters" }));
+
+const noMeters = Layer.mock(ClaudeUsage)({ plan: () => unread, probe: () => unread });
 
 export const servicesIn = (lineage: Standing) =>
 	Layer.mergeAll(
@@ -177,8 +180,6 @@ const delegateStarting = (roles: ReadonlyArray<ChildRole>) =>
 
 export const delegate = delegateStarting(["owner", "leaf"]);
 
-const logins = new Map<string, string>();
-
 export const callerOf = (
 	getAll: () => ReadonlyArray<Model<Api>> = () => [luna, opus, proxied],
 ): Parameters<typeof delegate.execute>[4] => {
@@ -188,7 +189,8 @@ export const callerOf = (
 		thinkingLevel: "low",
 		modelRegistry: {
 			getAll: () => [...getAll()],
-			getApiKeyForProvider: (provider: string) => Promise.resolve(logins.get(provider)),
+			getApiKeyForProvider: (provider: string) =>
+				Promise.resolve(Arr.some(getAll(), (model) => model.provider === provider) ? provider : undefined),
 		},
 		sessionManager: { getBranch: () => [], getEntries: () => [], getSessionId: () => "parent" },
 	};
@@ -253,7 +255,7 @@ export const runBriefRow = (row: BriefRow) =>
 			const shown = Arr.map(started.splice(0), ({ brief, cwd }) => ({
 				name: brief.name,
 				role: brief.role,
-				model: brief.model,
+				model: modelKeyOf(brief.model),
 				thinking: Option.getOrUndefined(brief.thinking),
 				readOnly: brief.readOnly,
 				instructions: Option.getOrUndefined(brief.instructions),

@@ -11,7 +11,7 @@ import { type PiCli, piHost } from "#src/client/pi/index.ts";
 import { LineageStanding, lineageFromEnv, type Standing } from "#src/features/phi/index.ts";
 import { callerOf, continued, delegate, runtime, servicesIn, started } from "./brief.fixture.ts";
 import { type Brief, inheritedEnv, launch } from "./child.ts";
-import { modelNameOf, modelOf, modelTable } from "./models.ts";
+import { modelKeyOf, modelNameOf, modelOf, modelTable } from "./models.ts";
 import { Tools } from "./session/index.ts";
 
 const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
@@ -84,8 +84,8 @@ const delegateModel = (row: Row) =>
 				onFailure: (): Runs => "refused",
 				onSuccess: ({ model, substitution }): Runs =>
 					Option.match(substitution, {
-						onNone: () => model,
-						onSome: (substituted) => ({ model, substituted }),
+						onNone: () => modelKeyOf(model),
+						onSome: (substituted) => ({ model: modelKeyOf(model), substituted }),
 					}),
 			}),
 		),
@@ -234,7 +234,7 @@ const calledFrom = (parent: Model<Api>, call: DelegateCall) => {
 		({ isError, details }) => {
 			continued.splice(0);
 
-			return { isError, details, started: Arr.map(started.splice(0), ({ brief }) => brief.model) };
+			return { isError, details, started: Arr.map(started.splice(0), ({ brief }) => modelKeyOf(brief.model)) };
 		},
 	);
 };
@@ -461,7 +461,7 @@ const startOne = (tool: Tool, caller: ReturnType<typeof sessionOn>, call: Delega
 
 		const { brief } = yield* Effect.fromNullishOr(started.splice(0)[0]);
 
-		return { shown: { isError, details, started: [brief.model] }, brief };
+		return { shown: { isError, details, started: [modelKeyOf(brief.model)] }, brief };
 	});
 
 interface LineageRow {
