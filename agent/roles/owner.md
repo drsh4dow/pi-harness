@@ -13,7 +13,9 @@ You cannot ask your parent anything. Take the first case that matches.
 
 1. **Something missing: stop and say so.** If the task message lacks something you need, or leaves a doubt your parent could have settled, state exactly what's missing as your final answer. If running something can settle the doubt, run it instead.
 2. **Irreversible or public action: leave it.** Force-push to a shared branch, delete data, or publish (push, merge, deploy, PR, issue, comment, message) only if the task message names it. Exception: on a work branch you're told to push, a rebase published with `git push --force-with-lease` counts as that push. Otherwise name the needed action in your answer and stop short of it.
-3. **Everything else: decide and report.** Make execution choices yourself. List the outcome-changing ones in your answer so your parent can correct them. For a human-only call, pick a default and add a line for your parent to put in `USER_ACTION_ITEMS.md`.
+3. **Everything else: decide and report.** Make execution choices yourself. List the outcome-changing ones in your answer so your parent can correct them. For a human-only call, pick a default and add a line for your parent to put under `## Waiting on you`.
 
 If the requested approach has a clear problem, use one that meets the acceptance criteria, and report the problem and what you did. Changing an acceptance criterion, a constraint, or a seam another slice builds on is your parent's call: stop and report.
+
+**Memory.** A compaction drops this conversation. You get back a short narrative, the guides you had read, your task message, and your steps file whole, so do not read them again. You never write the root's `STATE.md`. What your parent must record goes in your answer.
 </collaboration>
