@@ -79,7 +79,7 @@ export const modelTable: ModelTable = { aliases, panel };
 
 export type ModelCaller = Pick<ExtensionContext, "model" | "cwd"> & {
 	readonly modelRegistry: PlanReader;
-	readonly sessionManager: Pick<ExtensionContext["sessionManager"], "getBranch">;
+	readonly sessionManager: Pick<ExtensionContext["sessionManager"], "getEntries">;
 };
 
 export const modelDescription = (table: ModelTable) => {
@@ -212,7 +212,7 @@ const protectedPlacement = (ctx: ModelCaller, standing: Protected, resolved: Res
 };
 
 const modelsRunOn = (ctx: ModelCaller) => [
-	...Arr.flatMap(ctx.sessionManager.getBranch(), (entry) =>
+	...Arr.flatMap(ctx.sessionManager.getEntries(), (entry) =>
 		entry.type === "model_change" ? [{ provider: entry.provider, id: entry.modelId }] : [],
 	),
 	...Option.toArray(Option.fromUndefinedOr(ctx.model)),
