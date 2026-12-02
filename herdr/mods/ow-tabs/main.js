@@ -9,8 +9,7 @@ const PANELS = [
   { id: "actions", label: "Actions", icon: "mods/ow-work/actions.svg" },
 ];
 
-// A copy of stateFolder in mods/ow-work/work.js, which a mod cannot import.
-function stateFolder() {
+export function stateFolder() {
   const f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
   const byAddress = new Map(terminals().map((t) => [t.address, t]));
