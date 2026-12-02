@@ -4,7 +4,7 @@ The harness used to hold every session on a BAA provider. So a root the human st
 
 So:
 
-- A session's standing is the strictest of its lineage's standing and the standing of every model its branch has run on. `phi/sealed` is held, any other `phi` model is routing, and every other model is open. `modelOf` reads the models from the branch's `model_change` entries, so a `/model` switch from `phi/auto` to `ent` keeps the session routing.
+- A session's standing is the strictest of its lineage's standing and the standing of every model the session has run on. `phi/sealed` is held, any other `phi` model is routing, and every other model is open. `modelOf` reads the models from every `model_change` entry of the session, on any branch. A `/model` switch from `phi/auto` to `ent` keeps the session routing, and a `/tree` move back to before a `phi/sealed` pick keeps it held. A session's standing never drops while it lives.
 - `launch` writes the parent's standing into the child's environment as `PHI_STANDING` on every launch, open included, after the inherited variables. The parent computes it in `modelOf` at each start and each continuation. `launch` writes the stricter of that standing and the inherited `PHI_STANDING`, so no caller can loosen what it inherited.
 - A session reads `PHI_STANDING` once at session start. No variable means open. Any value other than `open`, `routing` or `held` means held.
 - A root reads it too. A `pi` started from a protected delegate's shell, or a fork of its session into a tab, stays protected.
