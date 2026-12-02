@@ -1,6 +1,6 @@
 # ADR Format
 
-A repo's existing ADR convention (its directory, numbering, file names, and headings) wins over this format. Without one, ADRs live in `docs/adr/` and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc.
+A repo's existing ADR convention (its directory, numbering, file names, headings, and how it retires an ADR) wins over this format. Without one, ADRs live in `docs/adr/` and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc.
 
 Create the `docs/adr/` directory lazily: only when the first ADR is needed.
 
@@ -18,9 +18,12 @@ That's it. An ADR can be a single paragraph. The value is in recording _that_ a 
 
 Only include these when they add genuine value. Most ADRs won't need them.
 
-- **Status** frontmatter (`proposed | accepted | deprecated | superseded by ADR-NNNN`): useful when decisions are revisited
 - **Considered Options**: only when the rejected alternatives are worth remembering
 - **Consequences**: only when non-obvious downstream effects need to be called out
+
+## When a decision changes
+
+The code says _what_ the app does, and stays the source of truth for it. An ADR adds _why_. When the code moves on from an ADR, write a new ADR for the new decision, list the old approach in its Considered Options ("we did this, and dropped it, because..."), and delete the old ADR. Git keeps it. Also delete any ADR that fails the bar below.
 
 ## Numbering
 
