@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # A prompt edit is proven by prompt cases
 
 Amended in part by ADR 0032.

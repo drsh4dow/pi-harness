@@ -1,8 +1,3 @@
----
-status: accepted
-supersedes: 0001
----
-
 # Harness code lives in src/ by Dune's names, and dependency-cruiser, lint bans and an ast-grep check hold it
 
 0001 split the code into entrypoints, `features/` and `clients/`, and held the import graph with a lint plugin of our own. The dunify skill asks for more: folder names that carry rules, one writer per durable value, and bans on APIs that take judgment. So the code moved under `src/`:

@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # The codemode guard covers only a session on a phi model
 
 ADR 0021 kept one routing rule in the harness: a codemode script in a protected session may not call `models`. A protected session then meant a session on a `phi` model or a BAA provider, so the guard blocked scripts in every `openai` session, where `investigator` runs, even in a repo with no patient data. In five days it blocked 104 scripts, all in `openai/gpt-6.1-sol` sessions and none in `phi` sessions. The sampled blocks named `models` only inside strings such as `models.py`. The human ruled that a session is protected when it runs on a `phi` model, and only then.

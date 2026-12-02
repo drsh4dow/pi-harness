@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # A plan or a brief is disputed once before anyone builds on it
 
 Reviews check work against its brief, so nothing questioned the brief. Objections to a design came hours into long runs that already had a plan, after the agent had spent those hours optimizing inside a design without asking whether it should exist. A prototype replayed four past plans. Asked for next steps, or asked to review the plan against its goal, a model under the current principles raised the objection that came later in 0 of 24 replies. Asked to dispute the plan, it raised it clearly in 2 of 4, at a mean score of 0.38 against 0.04.

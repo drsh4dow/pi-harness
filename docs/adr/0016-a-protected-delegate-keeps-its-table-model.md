@@ -1,7 +1,3 @@
----
-status: superseded by 0021
----
-
 # A protected delegate keeps its table model
 
 A delegate of a `phi/auto` session ran on `phi/auto` whatever alias or model it named, and `phi/auto` always dispatched `settings.model`, Opus by default. A delegate of a held or `ent` parent fell back to `ent/<settings.model>` when `ent` lacked the id, and nothing said so. So `fable`, `investigator` and `divergent` all became Opus. The model choice and the account choice were one decision in three places: the delegate gate, the dispatch, and the border. The human also ruled that "openai chat models can handle sealed content", so OpenAI may receive PHI as `ent` does.

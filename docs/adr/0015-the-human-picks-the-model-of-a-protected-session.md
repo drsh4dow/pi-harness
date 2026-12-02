@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # The human picks the model of a protected session
 
 ADR 0012 listed model switches among the paths that must stay inside the BAA boundary, so `selection.ts` put every switch away from `phi/auto` or `ent` back on a protected model, and did the same when a session resumed on a personal one. In practice it locked the human out of their own model picker: each `/model` pick in an `ent` session was reverted with a warning to start a new session. The human ruled that the choice of model is theirs to make, and that the harness must not overrule it.

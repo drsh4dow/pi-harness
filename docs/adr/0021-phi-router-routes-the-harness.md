@@ -1,8 +1,3 @@
----
-status: proposed
-supersedes: 0013, 0016, 0017
----
-
 # phi-router routes the harness, and owned-work maps an alias to a phi model or a BAA provider
 
 Amended in part by ADR 0027, which limits the codemode guard, and the term protected session, to a session on a `phi` model. The delegate rules below still cover a session on a BAA provider as a held parent.

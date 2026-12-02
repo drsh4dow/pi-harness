@@ -1,7 +1,3 @@
----
-status: proposed
----
-
 # architect sketches two shapes and runs arena only for a large or contested design
 
 ADR 0018 rejected re-syncing `architect` with pstack's upstream, because ours grounds on the glossary and the ADRs and upstream's does not. Our `architect` then ran five phases and always ran `arena` in its sketch phase. Each run started four runners, one per panel model plus one on `divergent`, and a cross-judge, even for a shape one agent could sketch twice. ADR 0020 limited `arena` in the feature playbook to a contested shape that is costly to undo, but left the arena inside `architect`.

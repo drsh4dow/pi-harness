@@ -1,7 +1,3 @@
----
-status: proposed
----
-
 # A finding is a fault, debt or a known limit, sorted by who pays
 
 Amends ADR 0011 and ADR 0022.

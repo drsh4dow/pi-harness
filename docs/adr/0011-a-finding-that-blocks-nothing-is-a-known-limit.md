@@ -1,7 +1,3 @@
----
-status: proposed
----
-
 # A finding that blocks nothing is a known limit, and a pull request gets two repair rounds
 
 Amended in part by ADR 0019, which takes a cut out of the first rule and moves the size report of the fourth to a tool, and by ADR 0022, which has the reporter of a finding write the line that makes it count.

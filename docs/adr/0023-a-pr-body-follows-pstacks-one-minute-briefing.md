@@ -1,7 +1,3 @@
----
-status: proposed
----
-
 # A PR body follows pstack's one-minute briefing
 
 Commits 522fcbb2 ("a PR body proves its outcome without a clone") and 5b116583 ("prove each claim for an expert who must own it") put the proof inside the PR body, so a reviewer could trust a change without cloning it. Each claim got a witness run at the PR's head with its output before and after, an Evidence `<details>` block answered the questions an expert would ask, What changed needed a visual, and a cold-reader delegate checked the body. A retro of 1,666 sessions measured the cost. The median body had 877 words, six times pstack's one-minute briefing. 245 of 470 body edits had no code change behind them, most of them witnesses rewritten for a new head. Half the PRs got a cold read, and check-body ran 658 times with 105 failures.

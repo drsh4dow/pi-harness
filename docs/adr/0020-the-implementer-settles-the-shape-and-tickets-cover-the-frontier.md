@@ -1,7 +1,3 @@
----
-status: proposed
----
-
 # The implementer settles the shape, and tickets cover only the frontier
 
 Amended in part by ADR 0030, which has one reader dispute a brief before its owner builds on it.

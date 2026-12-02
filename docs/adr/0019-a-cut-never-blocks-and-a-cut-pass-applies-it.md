@@ -1,7 +1,3 @@
----
-status: proposed
----
-
 # A cut never blocks, and a cut pass applies it
 
 ADR 0011 made a finding that blocks nothing a known limit with no fix, so agents stop looping on edge cases. That rule also left structural findings with no path to a fix. A copy of logic, a module that fails the deletion test, or 300 lines where 80 would do fails no acceptance criterion, gate or doc line, so a reviewer could only record it. Each author graded its own simplification pass, and no step read the combined diff of parallel slices. A retro of long autonomous runs read 29 review findings and found none about size, duplication or design. In 4 of its pull requests, about 13% of the added production lines were judged unnecessary, and review fix rounds added 140 of them.

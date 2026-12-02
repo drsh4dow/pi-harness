@@ -1,7 +1,3 @@
----
-status: proposed
----
-
 # A merge needs a verdict at the pull request's head, and a local `gh` wrapper checks it
 
 A delegate's "done" was free text, so in two 24-hour sessions with 507 delegates, partial evidence passed for a pass and merges outran reviews. Root A merged two PRs "without reading the source myself", merged a third with changes requested, and got a fourth's verdict after the merge. Root B merged six PRs with review exceptions at the merged head.

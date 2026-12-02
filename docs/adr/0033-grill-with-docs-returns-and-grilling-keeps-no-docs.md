@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # grill-with-docs returns, and grilling keeps no docs
 
 Amends ADR 0018.
