@@ -51,6 +51,12 @@ export default defineConfig({
 		"anti-slop-effect/no-manual-tag-comparison": "error",
 		"anti-slop-effect/no-manual-tagged-construction": "error",
 		"anti-slop-effect/no-service-constructor-imports": "error",
+		// oxlint's default options, which the preset loosens; loosening a rule needs the user's approval
+		"eslint/no-unused-vars": "error",
+		"eslint/no-warning-comments": "error",
+		"eslint/prefer-arrow-callback": "error",
+		"typescript/await-thenable": "error",
+		"typescript/return-await": "error",
 		// Bans: each names the one owner allowed to use the API, which the overrides below exempt
 		"eslint/no-restricted-imports": [
 			"error",
