@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
+import { SessionManager } from "@earendil-works/pi-coding-agent";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -54,7 +55,7 @@ const modelRegistry = {
 };
 
 const startsOn = ({ parent, name, starts }: { parent: string; name: string; starts: string }) => {
-	const caller = { model: onAccount(parent), cwd: "/", modelRegistry, sessionManager: { getBranch: () => [] } };
+	const caller = { model: onAccount(parent), cwd: "/", modelRegistry, sessionManager: SessionManager.inMemory("/") };
 	const placed = Effect.provideService(modelOf(caller, modelTable, modelNameOf(name)), LineageStanding, "open");
 
 	return host.run(
