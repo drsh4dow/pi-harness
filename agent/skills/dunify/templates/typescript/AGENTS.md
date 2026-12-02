@@ -1,4 +1,4 @@
-# links-api
+# <fill-repo-name>
 
 Run `bun run check` before every commit. It must exit 0.
 

@@ -1,0 +1,13 @@
+{
+	"<fill-repo-name>": "links-api",
+	"<fill-features>": "`links`, `health`",
+	"<fill-fetch-owner>": "link-check",
+	"<fill-fetch-function>": "isReachable",
+	"<fill-config-owner>": "config",
+	"<fill-config-function>": "readConfig",
+	"<fill-store-owner>": "links-store",
+	"<fill-store-functions>": "readLinks or addLink",
+	"<fill-store-file>": "links.json",
+	"<fill-server-owner>": "http-server",
+	"<fill-server-function>": "startServer"
+}

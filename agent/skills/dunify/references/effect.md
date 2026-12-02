@@ -100,7 +100,7 @@ The `effecttsgo` rules `global-*`, `process-env*`, `node-builtin-import` and `ne
 
 ## Baseline
 
-Effect rules land in the same `oxlint --format=json` output with `code` set to `effecttsgo(<rule>)`, so its budget script counts them.
+Effect rules land in the same `oxlint` output with the code `effecttsgo(<rule>)`. `tools/budget.ts` counts each one oxlint's suppressions leave out in `budget.txt`, as it counts the `typescript(TS…)` codes.
 
 ## Check command
 

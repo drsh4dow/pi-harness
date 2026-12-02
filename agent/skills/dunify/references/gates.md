@@ -59,7 +59,7 @@ Every message names the owner, the edge file, the folder rule or the function to
 
 ## The baseline
 
-Record a **baseline**, a committed count of the violations left, per file and rule, that may only fall. Use the tool's own baseline where the language reference names one. Where it names none, write a budget script in the project's language:
+Record a **baseline**, a committed count of the violations left, per file and rule, that may only fall. Use the tool's own baseline where the language reference names one. Where it names none and its kit ships no budget script, write one in the project's language:
 
 - it reads the tool's JSON output and counts violations per file and rule;
 - it fails when any count is above the committed one;
