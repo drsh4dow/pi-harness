@@ -114,7 +114,11 @@ export const slicesLayer = ({
 		Effect.gen(function* () {
 			const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 
-			yield* Effect.orDie(Effect.forEach(Option.toArray(rootPid), (pid) => watchRoot(spawner, slice, pid)));
+			yield* rootPid.pipe(
+				Option.toArray,
+				Effect.forEach((pid) => watchRoot(spawner, slice, pid)),
+				Effect.orDie,
+			);
 
 			return Slices.of({
 				wrap: (spec) => {

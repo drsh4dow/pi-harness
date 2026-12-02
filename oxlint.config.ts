@@ -255,7 +255,6 @@ export default defineConfig({
 		"@nkzw/no-instanceof": "off", // 2
 		"effecttsgo/promise-all-in-effect": "off", // 2
 		"react/rules-of-hooks": "off", // 1
-		"effecttsgo/missed-pipeable-opportunity": "off", // 1
 	},
 	overrides: [
 		{
