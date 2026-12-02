@@ -15,13 +15,13 @@ cd <repo> && bun install && node_modules/.bin/oxfmt
 
 The kit ships the values of a small links API, its test sample. Replace each one with the repo's own:
 
-| File                                    | Values                                                                                                                                                                                                                                                    |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tools/bans.ts`                         | one entry per ban: the owner's glob, the function to `use` instead, and the `globals`, `properties`, `importMeta` and `imports` it bans. `offs` names a ceiling rule the owner may break, such as `node/no-process-env` for the owner of the environment. |
-| top of `oxlint.config.ts`               | `ignorePaths`, and the user's approvals: `approvedOffs`, `approvedNarrowings` and `approvedExemptions`, whose reasons name the approval. A one-file exemption ends with `until <YYYY-MM-DD>`. Delete the shipped approvals the user has not given.        |
-| top of `tools/registry.ts`              | the registry's path, the reserved file, the export each one holds, and that export's type and module. With no registry to replace, delete the file, its `--check` call in `check` and its case in `tools/gates.test.ts`.                                  |
-| `CODING_STANDARDS.md`, `AGENTS.md`      | the layout map's rows, the reserved file, the ban row and the repo's name. Keep the gate table.                                                                                                                                                           |
-| `markdown-paths.txt`, `size-limits.txt` | the paths the repo adds and the exceptions the user grants.                                                                                                                                                                                               |
+| File                                    | Values                                                                                                                                                                                                                                                                                                               |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools/bans.ts`                         | one entry per ban: the owner's glob, the function to `use` instead, and the `globals`, `properties` and `imports` it bans. `offs` names a ceiling rule the owner may break, such as `node/no-process-env` for the owner of the environment.                                                                          |
+| top of `oxlint.config.ts`               | `ignorePaths`, and the approvals `approvedOffs`, `approvedNarrowings` and `approvedExemptions`. The kit ships each reason bare and no exemption, so a run writes its own approval into a reason at step 2. A one-file exemption ends with `until <YYYY-MM-DD>`. Delete the shipped approvals the user has not given. |
+| top of `tools/registry.ts`              | the registry's path, the reserved file, the export each one holds, and that export's type and module. With no registry to replace, delete the file, its `--check` call in `check` and its case in `tools/gates.test.ts`.                                                                                             |
+| `CODING_STANDARDS.md`, `AGENTS.md`      | the layout map's rows, the reserved file, the ban row and the repo's name. Keep the gate table.                                                                                                                                                                                                                      |
+| `markdown-paths.txt`, `size-limits.txt` | the paths the repo adds and the exceptions the user grants.                                                                                                                                                                                                                                                          |
 
 Step 2's rules off are the ledger's own records, so list them from it with `n/a` for the count: `collisions` and `narrowedCollisions`, proven below, `standingChoices`, and the 17 correctness rules the preset turns off in `.ts` files because the compiler reports them, `constructor-super`, `getter-return`, `no-class-assign`, `no-const-assign`, `no-dupe-class-members`, `no-dupe-keys`, `no-func-assign`, `no-import-assign`, `no-new-native-nonconstructor`, `no-obj-calls`, `no-redeclare`, `no-setter-return`, `no-this-before-super`, `no-undef`, `no-unreachable`, `no-unsafe-negation` and `no-with`. Add the rules the repo's own config had off, with their counts from `measure.ts`.
 
@@ -30,7 +30,7 @@ Two kept values recur on a JSON API:
 - `eslint/sort-keys` reorders the keys of an object the program serializes, which changes its bytes. Keep the old order with a dated `approvedExemptions` entry that turns `eslint/sort-keys` off for that one file.
 - A schema at a boundary accepts every value the old code accepted, a stored record included, so a parse never turns a request the old code took into a 400, or a stored value into a new one.
 
-`tools/gates.test.ts` writes one fixture per ban from `tools/bans.ts`, using every spelling the entry lists, so a new ban needs only its entry. The check passes raw on the kit's sample in 8 s.
+`tools/gates.test.ts` runs each gate on a temp copy of the repo, so a killed run leaves no fixture in it. It writes one fixture per ban from `tools/bans.ts`, using every spelling the entry lists, so a new ban needs only its entry. The check passes raw on the kit's sample in 8 s.
 
 ## Source root and edge file
 
@@ -52,7 +52,7 @@ Of anti-slop's rules, the preset's `quality` plugin covers twelve. The kit turns
 
 `oxlint --rules --format=json` lists every rule with its `scope` and `category`. `number_of_rules` from `oxlint --format=json src` is 653 on the sample: the 635 non-nursery rules of the nine plugins, the preset's 15 JS rules and 5 nursery rules, and the five anti-slop rules, less the 7 that are off. `usesEffect` adds 4. Before you turn a rule off, confirm the count still adds up.
 
-The size rules are in the ledger. `eslint/max-lines` is 600. `eslint/max-lines-per-function` and `eslint/max-statements` are off as the user's standing choice. `eslint/complexity`, `eslint/max-depth` and `eslint/max-params` stay on at 20, 4 and 3. A file cap exception is an `approvedExemptions` entry for that one file that sets `eslint/max-lines` to its line count.
+The size rules are in the ledger. `eslint/max-lines` is 600. `eslint/max-lines-per-function` and `eslint/max-statements` are off as a standing choice, since the file cap, `eslint/complexity` and `eslint/max-depth` bound a function. `eslint/complexity`, `eslint/max-depth` and `eslint/max-params` stay on at 20, 4 and 3. A file cap exception is an `approvedExemptions` entry for that one file that sets `eslint/max-lines` to its line count.
 
 Add `react`, `react-perf` and `jsx-a11y` rules for React and `nextjs` or `vue` for those. Under Vite, give `vitest` to test files instead of `jest`.
 
@@ -148,7 +148,7 @@ Seed these bans for a React stack:
 - `setTimeout`, `setInterval`, `requestAnimationFrame` and `requestIdleCallback` as globals. `unicorn/prefer-global-this` already turns `window.` into `globalThis.`.
 - `fetch` the same way, and `ipcRenderer` from `electron` through `importNames`.
 
-`eslint/no-restricted-properties` cannot name `import.meta` as an object, so a property in a ban's `importMeta`, such as `env`, is banned on every object. Rename a field that the ban catches by accident.
+`eslint/no-restricted-properties` cannot name `import.meta` as an object, so the kit's `rules/no-import-meta-env.yml` bans `import.meta.env`, `const { env } = import.meta` and `const { env: name } = import.meta` outside `src/client/config/`, with the config ban's message. A field named `env` on any other object passes. Give each other `import.meta` property a ban the same way.
 
 ## Comment check
 
@@ -161,12 +161,12 @@ A directive is a comment, so the check rejects `@ts-expect-error`, `@ts-ignore` 
 - oxlint has a native baseline behind flags that `--help` hides. `oxlint --suppress-all` writes counts per file and rule to `oxlint-suppressions.json` in the working directory. The next run exits 1 on a new violation, and on a fall with `There are suppressions that do not occur anymore`, so the check runs plain `oxlint` once no compiler error is left. An owner who lowers a count runs `oxlint --prune-suppressions`, which writes the lower counts, and commits the file.
 - The compiler has none. `--suppress-all` skips the `typescript(TS…)` codes and still exits 0. The budget script reads `oxlint --prune-suppressions --format=json`, which lists only what the suppressions miss. It exits 1 while any compiler error remains, so judge from the JSON, and run the budget script in place of plain `oxlint` until the TS codes are gone. Any other code there is a new violation and fails, and the TS codes count against the budget.
 - dependency-cruiser has a native baseline. `depcruise src --baseline` writes `.dependency-cruiser-known-violations.json`, and `depcruise src --ignore-known` fails only on new edges. Put `src` first, since `--ignore-known` takes an optional file name, swallows `src`, prints help and exits 0. A fall passes silently, so the check also runs `depcruise src --baseline --baseline-mode shrink-only` and `git diff --exit-code .dependency-cruiser-known-violations.json`.
-- The comment check has none. The budget script reads `ast-grep scan --rule rules/no-comments.yml --json=stream src`, one match per line.
+- ast-grep has none. The budget script reads `ast-grep scan --rule rules/no-comments.yml --json=stream src` and the same for `rules/no-import-meta-env.yml`, one match per line.
 - oxfmt needs none, since `oxfmt` rewrites every file.
 - `oxlint-suppressions.json` and the budget script's counts key each entry by file path, and `.dependency-cruiser-known-violations.json` by the paths of both ends of an edge, so a move renames the file in all three.
 
 ## Check command
 
-The kit's `package.json` holds `check`, which runs oxfmt, oxlint, dependency-cruiser, the comment check, width, expiry, markdown, the registry's `--check` and `bun test`. Put the repo's own test command in place of `bun test`.
+The kit's `package.json` holds `check`, which runs oxfmt, oxlint, dependency-cruiser, the comment check, the `import.meta.env` rule, width, expiry, markdown, the registry's `--check` and `bun test`. Put the repo's own test command in place of `bun test`.
 
-During the burn-down, swap the `depcruise` call and the ast-grep call for the baseline steps above, keep `oxlint-suppressions.json` beside `oxlint`, and run the budget script in place of `oxlint` while a compiler error is left. `@swc/core` and `@ast-grep/cli` fetch their binaries in postinstall scripts, so the kit lists both in `trustedDependencies`.
+During the burn-down, swap the `depcruise` call and the two ast-grep calls for the baseline steps above, keep `oxlint-suppressions.json` beside `oxlint`, and run the budget script in place of `oxlint` while a compiler error is left. `@swc/core` and `@ast-grep/cli` fetch their binaries in postinstall scripts, so the kit lists both in `trustedDependencies`.

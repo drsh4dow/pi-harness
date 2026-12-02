@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const sample = join(import.meta.dir, "fixtures", "typescript", "sample");
+const sampleExemptions = join(import.meta.dir, "fixtures", "typescript", "sample-exemptions.txt");
+const noExemptions = "const approvedExemptions: readonly Exemption[] = [];\n";
 const kit = join(import.meta.dir, "..", "scripts", "kit.ts");
 
 const run = (command: string[], cwd: string) => {
@@ -25,11 +27,14 @@ test(
 			expect(run(["bun", kit, "typescript", repo], repo).output).not.toMatch(/^(copied|merged|kept) /mu);
 
 			const ledger = join(repo, "oxlint.config.ts");
+			const shipped = readFileSync(ledger, "utf8");
+			expect(shipped).toContain(noExemptions);
 			const inThirtyDays = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
-			writeFileSync(ledger, readFileSync(ledger, "utf8").replaceAll(/until \d{4}-\d{2}-\d{2}/gu, `until ${inThirtyDays}`));
+			const exemptions = readFileSync(sampleExemptions, "utf8").replace("UNTIL", inThirtyDays);
+			writeFileSync(ledger, shipped.replace(noExemptions, exemptions));
 
 			expect(run(["bun", "install"], repo).code).toBe(0);
-			expect(run(["node_modules/.bin/oxfmt", "package.json", "tsconfig.json"], repo).code).toBe(0);
+			expect(run(["node_modules/.bin/oxfmt", "package.json", "tsconfig.json", "oxlint.config.ts"], repo).code).toBe(0);
 			run(["git", "add", "-A"], repo);
 
 			const check = run(["bun", "run", "check"], repo);

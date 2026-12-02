@@ -31,7 +31,7 @@ pattern_type_mismatch = "allow" # collides with ref_patterns
 pub_with_shorthand = "allow" # collides with pub_without_shorthand
 semicolon_outside_block = "allow" # collides with semicolon_inside_block
 separated_literal_suffix = "allow" # collides with unseparated_literal_suffix
-too_many_lines = "allow" # the user's standing choice
+too_many_lines = "allow" # a standing choice
 ```
 
 Set every level to `warn`. The check turns warnings into errors with `-D warnings`, while `cargo build`, `cargo test` and a release image still pass on a baselined violation. Keep groups at priority -1 so a single-lint line at the default 0 overrides them, since clippy `lint_groups_priority` rejects a tie. Leaving `nursery` out keeps it at allow. Append rustc's allow-by-default lints to `[workspace.lints.rust]` with this command, then delete each line `cargo clippy` reports as `unknown lint`, since the list includes unstable lints:

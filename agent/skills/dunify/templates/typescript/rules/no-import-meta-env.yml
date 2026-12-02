@@ -1,0 +1,51 @@
+id: no-import-meta-env
+language: TypeScript
+severity: error
+message: Call readConfig from src/client/config/index.ts.
+ignores: ["src/client/config/**"]
+rule:
+  any:
+    - pattern: import.meta.env
+    - kind: subscript_expression
+      all:
+        - has: { field: object, pattern: import.meta }
+        - has: { field: index, regex: ^\Wenv\W$ }
+    - kind: variable_declarator
+      all:
+        - has: { field: value, pattern: import.meta }
+        - has:
+            field: name
+            kind: object_pattern
+            has:
+              any:
+                - { kind: shorthand_property_identifier_pattern, regex: ^env$ }
+                - kind: object_assignment_pattern
+                  has: { field: left, regex: ^env$ }
+                - kind: pair_pattern
+                  has: { field: key, regex: ^\W?env\W?$ }
+---
+id: no-import-meta-env-tsx
+language: Tsx
+severity: error
+message: Call readConfig from src/client/config/index.ts.
+ignores: ["src/client/config/**"]
+rule:
+  any:
+    - pattern: import.meta.env
+    - kind: subscript_expression
+      all:
+        - has: { field: object, pattern: import.meta }
+        - has: { field: index, regex: ^\Wenv\W$ }
+    - kind: variable_declarator
+      all:
+        - has: { field: value, pattern: import.meta }
+        - has:
+            field: name
+            kind: object_pattern
+            has:
+              any:
+                - { kind: shorthand_property_identifier_pattern, regex: ^env$ }
+                - kind: object_assignment_pattern
+                  has: { field: left, regex: ^env$ }
+                - kind: pair_pattern
+                  has: { field: key, regex: ^\W?env\W?$ }

@@ -1,7 +1,10 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
+import { mkdtemp, rm, symlink } from "node:fs/promises";
+import { $ } from "bun";
 import type { Ban } from "./bans.ts";
 import { bans } from "./bans.ts";
-import { rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 
 const reservedFile = "src/features/gate-fixture/route.ts";
 
@@ -19,8 +22,30 @@ const linesOverFileCap = 601;
 const gateTimeoutMs = 60_000;
 const entriesOverFolderCap = 21;
 const singleFile = "src/gate-fixture.ts";
-const oxlint = ["node_modules/.bin/oxlint", singleFile];
-const depcruise = ["node_modules/.bin/depcruise", "src", "--output-type", "err-long"];
+const repo = path.join(import.meta.dir, "..");
+const bin = (name: string): string => path.join(repo, "node_modules", ".bin", name);
+const oxlint = [bin("oxlint"), singleFile];
+const depcruise = [bin("depcruise"), "src", "--output-type", "err-long"];
+
+const importMetaEnv = [
+	bin("ast-grep"),
+	"scan",
+	"--rule",
+	"rules/no-import-meta-env.yml",
+	singleFile,
+];
+
+const configMessage = "Call readConfig from src/client/config/index.ts.";
+
+const envReads = [
+	"import.meta.env;",
+	'import.meta["env"];',
+	...["const", "let"].flatMap((keyword) =>
+		["{ env }", "{ env: renamed }", "{ env, url }", "{ url, env: renamed }"].map(
+			(pattern) => `${keyword} ${pattern} = import.meta;`,
+		),
+	),
+];
 
 const importSpellings = ([module, names]: BannedImport): Array<string> => {
 	if (names) {
@@ -40,10 +65,6 @@ const banGate = (ban: Ban): Gate => {
 		...(ban.properties ?? []).flatMap(([object, property]) => [
 			`${object}.${property};`,
 			`const { ${property}: _ } = ${object};`,
-		]),
-		...(ban.importMeta ?? []).flatMap((property) => [
-			`import.meta.${property};`,
-			`const { ${property}: _ } = import.meta;`,
 		]),
 	];
 
@@ -73,7 +94,7 @@ const wideFolder = Object.fromEntries(
 
 const gates: ReadonlyArray<Gate> = [
 	{
-		command: ["node_modules/.bin/oxfmt", "--check", singleFile],
+		command: [bin("oxfmt"), "--check", singleFile],
 		files: { [singleFile]: "const   badlyFormatted =   1\nexport { badlyFormatted }\n" },
 		messages: ["Format issues found"],
 		name: "the formatter rejects unformatted code",
@@ -104,7 +125,13 @@ const gates: ReadonlyArray<Gate> = [
 	},
 	...bans.map((ban) => banGate(ban)),
 	{
-		command: ["node_modules/.bin/ast-grep", "scan", "--rule", "rules/no-comments.yml", singleFile],
+		command: importMetaEnv,
+		files: { [singleFile]: envReads.map((read) => `{\n\t${read}\n}\n`).join("") },
+		messages: envReads.map(() => configMessage),
+		name: `the import.meta.env rule rejects ${envReads.join(" ")}`,
+	},
+	{
+		command: [bin("ast-grep"), "scan", "--rule", "rules/no-comments.yml", singleFile],
 		files: {
 			[singleFile]:
 				"// a line comment\nconst commented = 1;\n\n/** a doc comment */\nexport { commented };\n",
@@ -167,15 +194,41 @@ const gates: ReadonlyArray<Gate> = [
 	},
 ];
 
-const placed = new Set<string>();
+const scratch = await mkdtemp(path.join(os.tmpdir(), "gates-"));
+const listed = await $`git ls-files -z -co --exclude-standard`.cwd(repo).text();
+const repoFiles = listed.split("\0").filter((file) => file !== "");
 
-const fixtureRoot = (path: string): string =>
-	path.replace(/(?<root>gate-fixture[^/]*).*$/u, "$<root>");
+const copyOfRepo = async (): Promise<string> => {
+	const copy = await mkdtemp(path.join(scratch, "gate-"));
 
-const runGate = async (
+	await Promise.all(
+		repoFiles.map(async (file) => {
+			const source = Bun.file(path.join(repo, file));
+
+			if (await source.exists()) {
+				await Bun.write(path.join(copy, file), source);
+			}
+		}),
+	);
+	await symlink(path.join(repo, "node_modules"), path.join(copy, "node_modules"));
+	await $`git init -q`.cwd(copy);
+
+	return copy;
+};
+
+const runInCopy = async (
+	files: Readonly<Record<string, string>>,
 	command: ReadonlyArray<string>,
 ): Promise<{ code: number; output: string }> => {
-	const gate = Bun.spawn([...command], { stderr: "pipe", stdout: "pipe" });
+	const copy = await copyOfRepo();
+
+	await Promise.all(
+		Object.entries(files).map(async ([file, text]: readonly [string, string]) => {
+			await Bun.write(path.join(copy, file), text);
+		}),
+	);
+
+	const gate = Bun.spawn([...command], { cwd: copy, stderr: "pipe", stdout: "pipe" });
 	const stdout = await new Response(gate.stdout).text();
 	const stderr = await new Response(gate.stderr).text();
 
@@ -185,28 +238,14 @@ const runGate = async (
 const linesWith = (output: string, message: string): Array<string> =>
 	output.split("\n").filter((line) => line.includes(message));
 
-afterEach(async () => {
-	const paths = [...placed];
-
-	placed.clear();
-	await Promise.all(
-		paths.map(async (path) => {
-			await rm(path, { force: true, recursive: true });
-		}),
-	);
+afterAll(async () => {
+	await rm(scratch, { force: true, recursive: true });
 });
 
 test.each(gates)(
 	"$name",
 	async (gate: Gate) => {
-		await Promise.all(
-			Object.entries(gate.files).map(async ([path, text]: readonly [string, string]) => {
-				placed.add(fixtureRoot(path));
-				await Bun.write(path, text);
-			}),
-		);
-
-		const { code, output } = await runGate(gate.command);
+		const { code, output } = await runInCopy(gate.files, gate.command);
 
 		expect(code).not.toBe(exitSuccess);
 
@@ -215,6 +254,25 @@ test.each(gates)(
 				gate.messages.filter((expected) => expected === message).length,
 			);
 		}
+	},
+	gateTimeoutMs,
+);
+
+test(
+	"the import.meta.env rule passes an env field on another object and other import.meta fields",
+	async () => {
+		const { code, output } = await runInCopy(
+			{
+				[singleFile]:
+					'const deployment = { env: "prod" };\n\nexport const target = deployment.env;\n\nconst { url } = import.meta;\n',
+			},
+			importMetaEnv,
+		);
+
+		expect({ code, matches: linesWith(output, configMessage) }).toEqual({
+			code: exitSuccess,
+			matches: [],
+		});
 	},
 	gateTimeoutMs,
 );

@@ -49,6 +49,7 @@ Add `src/features/<name>/route.ts` exporting `routes`, and `src/features/<name>/
 | A folder holds at most 20 entries.                                                                                                    | `sh tools/width.sh size-limits.txt src`                                                                         |
 | `src/` holds only the rows of the map, each row imports only its Imports column, and outside code enters a folder through `index.ts`. | `depcruise src`, rules `folders-by-row`, `feature-imports`, `client-imports`, `primitives-imports`, `edge-file` |
 | Each API in the bans table belongs to its owner.                                                                                      | `bans` in `tools/bans.ts`, whose messages name the function to call                                             |
+| `import.meta.env` belongs to `src/client/config/`.                                                                                    | `ast-grep scan --rule rules/no-import-meta-env.yml src`                                                         |
 | No comments in `src/`.                                                                                                                | `ast-grep scan --rule rules/no-comments.yml src`                                                                |
 | The registry matches the reserved files.                                                                                              | `bun tools/registry.ts --check`                                                                                 |
 | An exception ends by its `until` date.                                                                                                | `sh tools/expiry.sh size-limits.txt oxlint.config.ts`                                                           |
@@ -61,4 +62,4 @@ Add `src/features/<name>/route.ts` exporting `routes`, and `src/features/<name>/
 - A new outside system or durable value gets its own client with a named function, and a ban in `tools/bans.ts` that names it.
 - Tests assert what a caller sees through the program's interface or a client's.
 - `React Hook "use"` on an Effect service means: get the service with `yield* <Service>` inside `Effect.gen`.
-- An exception carries a reason, the user's approval and an `until` date at most 90 days out.
+- An exception carries its reason and an `until` date at most 90 days out.

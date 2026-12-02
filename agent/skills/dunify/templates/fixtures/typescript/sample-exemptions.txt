@@ -1,0 +1,9 @@
+const approvedExemptions: readonly Exemption[] = [
+	{
+		bans: ["src/client/link-check/**", "src/client/config/**", "src/client/links-store/**"],
+		files: ["src/links-api.test.ts"],
+		offs: ["node/no-process-env"],
+		reason:
+			"the end-to-end test sets LINKS_FILE, drives the server over real HTTP and removes its links folder, until UNTIL",
+	},
+];
