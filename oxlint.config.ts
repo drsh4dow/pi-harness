@@ -279,6 +279,9 @@ export default defineConfig({
 		{
 			files: ["**/*.test.ts"],
 			plugins: ["jest"],
+		},
+		{
+			files: ["**/*.{test,spec,integration,e2e}.{ts,tsx,mts,cts}", "**/__tests__/**/*.{ts,tsx,mts,cts}"],
 			// the preset lets tests skip these, and this repo's tests held them before it
 			rules: {
 				"typescript/no-explicit-any": "error",
