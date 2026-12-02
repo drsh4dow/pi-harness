@@ -7,7 +7,6 @@ ignores:
    - "**/*.test.ts"
    - "**/*.fixture.ts"
    - "**/*.scenario.ts"
-   - tools/oxlint/anti-slop/**
    - tools/oxlint/fixtures/**
    - tools/gates/fixtures/**
 rule:

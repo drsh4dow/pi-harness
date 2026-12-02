@@ -3,7 +3,6 @@ language: TypeScript
 severity: error
 message: Delete this comment. Say it with a name, a type, an assertion, a test or an issue. A choice that passes the ADR bar goes in an ADR, and a fact from outside the repository goes in the commit body.
 ignores:
-   - tools/oxlint/anti-slop/**
    - tools/oxlint/fixtures/**
    - tools/gates/fixtures/**
 rule:
@@ -21,7 +20,6 @@ language: Tsx
 severity: error
 message: Delete this comment. Say it with a name, a type, an assertion, a test or an issue. A choice that passes the ADR bar goes in an ADR, and a fact from outside the repository goes in the commit body.
 ignores:
-   - tools/oxlint/anti-slop/**
    - tools/oxlint/fixtures/**
    - tools/gates/fixtures/**
 rule:
