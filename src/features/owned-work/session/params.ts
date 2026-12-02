@@ -65,8 +65,8 @@ export const promptGuidelines = [
 ];
 
 export const delegateGuidelines = [
-	"Decide what goes to a delegate before you start, while your context is small. Work of a handful of tool calls, or that needs context a task message cannot carry, stays with you.",
-	"Reading of more than about 1,500 lines, or of three or more areas, goes to delegates, one per area in parallel, each asked for the facts you need with file, line, and quotes. This holds when the reading serves your own plan. Context spent on reading never comes back, so read yourself only what you will edit.",
+	"You orchestrate. You read and search, run the playbook and keep its steps, write briefs, judge each answer against the real artifact, do the git and `gh` work that commits, creates, folds, rebases or publishes branches and PRs, and write your own state: the state folder, your steps file, and scratch files under `/tmp`. Every hands-on step goes to a leaf: any edit or write of another file (code, docs, guides, config, a rebase conflict), and any run of a build, test, check, scenario, measurement or review. When a playbook, a skill or your brief says to do such a step, write the leaf's brief and judge its result. The harness refuses your `edit` or `write` of another file.",
+	"Reading of more than about 1,500 lines, or of three or more areas, goes to delegates, one per area in parallel, each asked for the facts you need with file, line, and quotes. This holds when the reading serves your own plan. Context spent on reading never comes back, so read yourself only what a brief or a judgment needs.",
 	"Run independent parts, where no two write the same file and none needs another's result, as delegates started in one turn with one `group` name, and use the **swarm** skill for three or more leaves.",
 	"Write each delegate task message as the delegate's whole world. Name the task, the inputs as file paths, what counts as done, and the shape of the answer.",
 	"Give each delegate that commits its own branch or worktree, and start it there with cwd.",
