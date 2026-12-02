@@ -160,7 +160,7 @@ Terms for the harness's side of PHI routing. phi-router routes each request of a
 - **`phi` model.** A model of the `phi` provider that phi-router's pi package registers: `phi/auto`, `phi/sealed`, and `phi/<id>` for each Anthropic model of pi's catalog.
 - **BAA provider.** A pi provider whose models may read PHI, so it runs outside phi-router: `ent`, then `openai`.
 - **Protected session.** A session on a `phi` model. Its codemode scripts may not call models.
-- **Standing.** Where a session's delegates may run: `open`, `routing` or `held`, from loosest to strictest. A session's standing is the stricter of its lineage's standing and its own model's. `phi/sealed` is held, any other `phi` model is routing, and every other model is open, BAA provider or not.
+- **Standing.** Where a session's delegates may run: `open`, `routing` or `held`, from loosest to strictest. A session's standing is the strictest of its lineage's standing and the standing of every model its branch has run on, the current one included. `phi/sealed` is held, any other `phi` model is routing, and every other model is open, BAA provider or not. A launch never loosens the `PHI_STANDING` it inherited.
 - **Protected lineage.** A root started on a `phi` model and every delegate under it, at any depth. Each delegate gets its parent's standing in `PHI_STANDING`, so a delegate that runs on a BAA provider stays routing or held.
 - **Held parent.** A session whose standing is held. Its delegates run on a BAA provider or `phi/sealed`, never on `phi/<id>`.
 - **Routing parent.** A session whose standing is routing. Its delegates run on `phi/<id>` when phi-router carries the id.
