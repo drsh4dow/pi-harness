@@ -1,0 +1,22 @@
+{
+	"type": "module",
+	"scripts": {
+		"check": "oxfmt --check && oxlint && depcruise src --output-type err-long && ast-grep scan --rule rules/no-comments.yml src && sh tools/width.sh size-limits.txt src && sh tools/expiry.sh size-limits.txt oxlint.config.ts && sh tools/markdown.sh markdown-paths.txt && bun tools/registry.ts --check && bun test"
+	},
+	"devDependencies": {
+		"@ast-grep/cli": "0.51.3",
+		"@cloudflare/oxlint-config": "0.2.0",
+		"@oxlint/plugins": "1.96.0",
+		"@swc/core": "1.16.22",
+		"@types/bun": "1.4.5",
+		"dependency-cruiser": "18.9.0",
+		"oxfmt": "0.81.0",
+		"oxlint": "1.96.0",
+		"oxlint-tsgolint": "7.0.2009",
+		"typescript": "7.0.2"
+	},
+	"trustedDependencies": [
+		"@ast-grep/cli",
+		"@swc/core"
+	]
+}

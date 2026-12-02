@@ -1,0 +1,10 @@
+{
+	"name": "links-api",
+	"type": "module",
+	"imports": {
+		"#src/*": "./src/*"
+	},
+	"dependencies": {
+		"zod": "4.6.7"
+	}
+}

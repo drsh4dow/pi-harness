@@ -1,0 +1,5 @@
+# links-api
+
+Run `bun run check` before every commit. It must exit 0.
+
+Read `CODING_STANDARDS.md` before you add, move or name a file, and when the check names a ban, a boundary or the folder rule.

@@ -1,0 +1,5 @@
+README.md
+AGENTS.md
+CODING_STANDARDS.md
+docs/adr/*
+tools/oxlint/anti-slop/*
