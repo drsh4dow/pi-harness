@@ -39,7 +39,7 @@ const roleOf = (block: string): Role => {
 		return "root";
 	}
 
-	if (Str.includes("an owner")(opening)) {
+	if (Str.startsWith("You own")(opening) || Str.includes("an owner")(opening)) {
 		return "owner";
 	}
 
