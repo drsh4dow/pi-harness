@@ -33,6 +33,8 @@ interface LayerSources {
 
 export const layersOf = Effect.fn("layersOf")(function* ({ agentDir, role, brief, loaded }: LayerSources) {
 	const roleText = yield* agentFileText(`${agentDir}/roles/${role}.md`);
+	const guides = yield* agentFileText(`${import.meta.dirname}/guides.md`);
+	const triggers = yield* agentFileText(`${import.meta.dirname}/triggers.md`);
 	const principles = yield* indexOf("principles", agentDir, role);
 	const playbooks = yield* indexOf("playbooks", agentDir, role);
 	const skills = yield* skillsFor({ role, skills: loaded });
@@ -40,6 +42,8 @@ export const layersOf = Effect.fn("layersOf")(function* ({ agentDir, role, brief
 	return {
 		layers: {
 			roleFile: roleText,
+			guides,
+			triggers,
 			brief,
 			principlesIndex: principles.index,
 			playbooksIndex: playbooks.index,

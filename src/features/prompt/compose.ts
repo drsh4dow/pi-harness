@@ -8,6 +8,8 @@ import { skillsSection } from "./skills.ts";
 
 export interface Layers {
 	readonly roleFile: string;
+	readonly guides: string;
+	readonly triggers: string;
 	readonly brief: Option.Option<StagedBrief>;
 	readonly principlesIndex: Option.Option<string>;
 	readonly playbooksIndex: Option.Option<string>;
@@ -40,7 +42,7 @@ const rulesSection = (options: NormalizedBuildSystemPromptOptions) => {
 export const playbooksWorkflow = `<playbooks-workflow>
 Playbooks, listed under \`<playbooks>\` as \`name: when\`, are the workflows for each kind of work. A playbook's file is \`<name>.md\` in the \`dir\` that \`<playbooks>\` names, and \`playbooks/<name>.md\` in any skill or playbook is that file.
 
-- Before you act, read the file of every playbook whose \`when\` matches the task. Several can match, and a step can send you to another playbook. When the work changes kind, such as an investigation that turns into a bug fix, read the playbook for the new kind then.
+- Several playbooks can match a task, and a step can send you to another playbook. When the work changes kind, such as an investigation that turns into a bug fix, read the playbook for the new kind then.
 - A playbook is the base of your workflow for that work. Run its steps in order, each to its check, and add what the task needs around them.
 - A large or cross-cutting effort (a migration across many call sites, an ambitious multi-part change), or work the user steps away from to trust later, routes to the **figure-it-out** skill even when a narrower playbook like Feature fits. Use **figure-it-out** whenever no playbook fits work that needs a process. It designs a bespoke, rigorous playbook for the task. A standing project-scale program (multi-day, many stacked PRs, a fleet of delegates under one coordinator) routes to \`playbooks/orchestrate.md\` instead. A chore, a quick question, or a fully specified small edit needs no playbook.
 - When your role keeps a \`TODO.md\`, it is the record of your playbooks. On reading one, add \`## <playbook name>\` and a line per numbered step, \`- [ ] <n>. <the step's opening sentence>\`. Your own items go under \`## task\`. Mark a step \`- [x]\` once its check passes, or \`- [-]\` with \`skip: <reason>\` after the sentence when you do not run it as written. Before your final reply, mark every step you finished or passed over, so a line still open is work that goes on.
@@ -48,6 +50,27 @@ Playbooks, listed under \`<playbooks>\` as \`name: when\`, are the workflows for
 </playbooks-workflow>`;
 
 const block = (tag: string, body: string) => `<${tag}>\n${Str.trim(body)}\n</${tag}>`;
+
+const designTriggers = [
+	{ skill: "architect", line: "A one-way-door shape: `architect`." },
+	{ skill: "arena", line: "A bakeoff: `arena`." },
+	{ skill: "interrogate", line: "A contested design: `interrogate`." },
+];
+
+const triggersBlock = (triggers: string, skills: ReadonlyArray<Skill>) => {
+	const listed = Arr.filter(designTriggers, ({ skill }) =>
+		Arr.some(skills, ({ name, disableModelInvocation }) => name === skill && !disableModelInvocation),
+	);
+
+	const design = Arr.join(
+		Arr.map(listed, ({ line }) => line),
+		" ",
+	);
+
+	const lines = Str.isNonEmpty(design) ? [triggers, `- ${design}`] : [triggers];
+
+	return block("triggers", Arr.join(Arr.map(lines, Str.trim), "\n"));
+};
 
 const designLine = Design.match({
 	Sketch: ({ path }) =>
@@ -96,6 +119,8 @@ export const compose = (layers: Layers) => (event: BeforeAgentStartEvent) => {
 		options.customPrompt ?? "",
 		layers.roleFile,
 		...Option.toArray(Option.map(layers.brief, briefBlocks)),
+		block("guides", layers.guides),
+		triggersBlock(layers.triggers, layers.skillsForRole),
 		...Option.toArray(layers.principlesIndex),
 		...Option.toArray(Option.map(layers.playbooksIndex, (index) => `${playbooksWorkflow}\n\n${index}`)),
 	];
