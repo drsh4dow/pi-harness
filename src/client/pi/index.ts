@@ -22,4 +22,5 @@ export {
 	sessionFileById,
 	type SessionUnwritable,
 	spendSince,
+	stepsFileOf,
 } from "./sessions/index.ts";

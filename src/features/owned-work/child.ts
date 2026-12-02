@@ -7,7 +7,14 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import type { ChildPi, Design, PiCli, SessionAddress, StagedBrief } from "#src/client/pi/index.ts";
+import {
+	type ChildPi,
+	type Design,
+	type PiCli,
+	type SessionAddress,
+	type StagedBrief,
+	stepsFileOf,
+} from "#src/client/pi/index.ts";
 import { type RunSpec, terminalNameOf } from "#src/client/terminals/index.ts";
 import { isRootSessionVariable } from "#src/features/phi/index.ts";
 import type { ReviewTarget } from "#src/features/pr/index.ts";
@@ -128,7 +135,7 @@ export type Brief =
 			readonly review?: ReviewTarget;
 	  });
 
-const stagedOf = (brief: Brief): StagedBrief => {
+const stagedOf = (brief: Brief, session: ChildSession): StagedBrief => {
 	const common = {
 		goal: brief.goal,
 		state: brief.state,
@@ -139,7 +146,13 @@ const stagedOf = (brief: Brief): StagedBrief => {
 	};
 
 	if (brief.role === "owner") {
-		return { role: "owner", ...common, ownerRules: brief.ownerRules, design: brief.design };
+		return {
+			role: "owner",
+			...common,
+			ownerRules: brief.ownerRules,
+			design: brief.design,
+			stepsFile: stepsFileOf(session),
+		};
 	}
 
 	if (brief.review === undefined) {
@@ -162,7 +175,11 @@ export const launch = (cli: (typeof PiCli)["Service"]) => (request: LaunchReques
 	const { oomScoreAdj, env } = atLevel({ level: request.level, role: request.brief.role });
 
 	return Effect.map(
-		cli.launch({ ...request.brief, session: request.childSession, brief: stagedOf(request.brief) }),
+		cli.launch({
+			...request.brief,
+			session: request.childSession,
+			brief: stagedOf(request.brief, request.childSession),
+		}),
 		(argv): Pick<RunSpec, "name" | "argv" | "env"> => ({
 			name: terminalNameOf(request.brief.name),
 			argv: ["choom", "-n", oomScoreAdj, "--", ...argv],

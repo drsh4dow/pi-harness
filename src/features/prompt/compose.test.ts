@@ -74,13 +74,14 @@ const preambleRows: ReadonlyArray<{ name: string; shared: string; layers: Layers
 				sharedDocuments: [],
 				ownerRules: Option.some("\nPush only to work branches.\n"),
 				design: Design.cases.Sketch.make({ path: "/state/work/sketch.md" }),
+				stepsFile: "/sessions/owner.steps.md",
 				instructions: Option.some("Review one diff.\n"),
 			}),
 			principlesIndex: Option.some("<principles>\n…\n</principles>"),
 			playbooksIndex: Option.some("<playbooks>\n…\n</playbooks>"),
 			skillsForRole: [],
 		},
-		expect: `you are a coding agent.\n\n<role>\nowner\n</role>\n\n<work>\nThe user's goal: Cap the retries.\nThe work's state folder: /state/work\nBuild to the sketch /state/work/sketch.md. Where the code shows a smaller shape that meets the same acceptance criteria, build that, and say in your answer what the sketch got wrong.\n</work>\n\n<project-facts>\nBuild with make.\n</project-facts>\n\n<owner-rules>\nPush only to work branches.\n</owner-rules>\n\n<instructions>\nReview one diff.\n</instructions>\n\n${guideBlocks}\n\n<principles>\n…\n</principles>\n\n${playbooksWorkflow}\n\n<playbooks>\n…\n</playbooks>`,
+		expect: `you are a coding agent.\n\n<role>\nowner\n</role>\n\n<work>\nThe user's goal: Cap the retries.\nThe work's state folder: /state/work\nBuild to the sketch /state/work/sketch.md. Where the code shows a smaller shape that meets the same acceptance criteria, build that, and say in your answer what the sketch got wrong.\nYour steps file: /sessions/owner.steps.md. Keep \`## Steps\` there and nothing else.\n</work>\n\n<project-facts>\nBuild with make.\n</project-facts>\n\n<owner-rules>\nPush only to work branches.\n</owner-rules>\n\n<instructions>\nReview one diff.\n</instructions>\n\n${guideBlocks}\n\n<principles>\n…\n</principles>\n\n${playbooksWorkflow}\n\n<playbooks>\n…\n</playbooks>`,
 	},
 	{
 		name: "a leaf with project facts and no state folder reads its goal and the facts, and no owner rules",
@@ -145,11 +146,12 @@ test("an owner handed its own design reads that it settles the shape, with archi
 		sharedDocuments: [],
 		ownerRules: Option.none(),
 		design: Design.cases.Yours.make({}),
+		stepsFile: "/sessions/owner.steps.md",
 		instructions: Option.none(),
 	} as const;
 
 	expect(briefBlocks(brief)).toBe(
-		"<work>\nThe user's goal: Cap the retries.\nYour design is yours to settle as you build. Run the `architect` skill first for a one-way-door shape (a schema, a wire format, or an interface another slice builds on) or when your task asks for it.\n</work>",
+		"<work>\nThe user's goal: Cap the retries.\nYour design is yours to settle as you build. Run the `architect` skill first for a one-way-door shape (a schema, a wire format, or an interface another slice builds on) or when your task asks for it.\nYour steps file: /sessions/owner.steps.md. Keep `## Steps` there and nothing else.\n</work>",
 	);
 });
 

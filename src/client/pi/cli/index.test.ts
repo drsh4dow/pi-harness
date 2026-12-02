@@ -28,6 +28,7 @@ const ownerBrief: StagedBrief = {
 	instructions: Option.some("Review."),
 	ownerRules: Option.some("Push only to work branches."),
 	design: Design.cases.Sketch.make({ path: "/state/work/sketch.md" }),
+	stepsFile: "/sessions/owner.steps.md",
 };
 
 const childOf = (session: SessionAddress) => ({

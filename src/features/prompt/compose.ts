@@ -45,8 +45,8 @@ Playbooks, listed under \`<playbooks>\` as \`name: when\`, are the workflows for
 - Several playbooks can match a task, and a step can send you to another playbook. When the work changes kind, such as an investigation that turns into a bug fix, read the playbook for the new kind then.
 - A playbook is the base of your workflow for that work. Run its steps in order, each to its check, and add what the task needs around them.
 - A large or cross-cutting effort (a migration across many call sites, an ambitious multi-part change), or work the user steps away from to trust later, routes to the **figure-it-out** skill even when a narrower playbook like Feature fits. Use **figure-it-out** whenever no playbook fits work that needs a process. It designs a bespoke, rigorous playbook for the task. A standing project-scale program (multi-day, many stacked PRs, a fleet of delegates under one coordinator) routes to \`playbooks/orchestrate.md\` instead. A chore, a quick question, or a fully specified small edit needs no playbook.
-- When your role keeps a \`TODO.md\`, it is the record of your playbooks. On reading one, add \`## <playbook name>\` and a line per numbered step, \`- [ ] <n>. <the step's opening sentence>\`. Your own items go under \`## task\`. Mark a step \`- [x]\` once its check passes, or \`- [-]\` with \`skip: <reason>\` after the sentence when you do not run it as written. Before your final reply, mark every step you finished or passed over, so a line still open is work that goes on.
-- End with the reply the playbook asks for. Before you send it, walk the playbook's numbered steps, and give each step you did not run as written a one-line \`skip: <reason>\` that names the step, taken from \`TODO.md\` when you keep one.
+- Keep the steps of your playbooks under \`## Steps\`: in \`STATE.md\` for a root, in your steps file for an owner. On reading a playbook, add \`### <playbook name>\` and a line per numbered step, \`- [ ] <n>. <the step's opening sentence>\`. Your own items go under \`### task\`. Mark a step \`- [x]\` once its check passes, or \`- [-]\` with \`skip: <reason>\` after the sentence when you do not run it as written. Before your final reply, mark every step you finished or passed over, so a line still open is work that goes on.
+- End with the reply the playbook asks for. Before you send it, walk the playbook's numbered steps, and give each step you did not run as written a one-line \`skip: <reason>\` that names the step, taken from \`## Steps\`.
 </playbooks-workflow>`;
 
 const block = (tag: string, body: string) => `<${tag}>\n${Str.trim(body)}\n</${tag}>`;
@@ -85,7 +85,9 @@ export const briefBlocks = (brief: StagedBrief): string => {
 		...Option.toArray(
 			Option.map(brief.destinationFile, (file) => `The work's destination and acceptance criteria live in ${file}.`),
 		),
-		...(brief.role === "owner" ? [designLine(brief.design)] : []),
+		...(brief.role === "owner"
+			? [designLine(brief.design), `Your steps file: ${brief.stepsFile}. Keep \`## Steps\` there and nothing else.`]
+			: []),
 		...(Arr.isReadonlyArrayNonEmpty(brief.sharedDocuments)
 			? [
 					`Your repo's shared documents: ${Arr.join(brief.sharedDocuments, ", ")}`,
