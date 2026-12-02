@@ -34,7 +34,7 @@ Terms from the prompt feature, which builds every agent's system prompt. The roo
 
 ## Owned work
 
-Terms from the owned-work feature. See ADRs 0002, 0006, 0008 and 0020.
+Terms from the owned-work feature. See ADRs 0002, 0006, 0008, 0020 and 0034.
 
 - **Owned work.** Every delegate, serve, watch and group a pi process started. It survives a reload, and stops when the process quits or leaves its session.
 - **Handover.** What a reload passes from one load of the owned-work extension to the next in the same process, so the work keeps running.
@@ -58,7 +58,8 @@ Terms from the owned-work feature. See ADRs 0002, 0006, 0008 and 0020.
 - **Claude account.** One Claude login as its own provider, with Anthropic's models and its own credential: the personal subscriptions ultra-a and ultra-b, and ent, the **BAA account**.
 - **Limited account.** A Claude account that answered 429, until the reset that reply names. A session that hits a 429 moves to an account that is not limited, or waits for the first one back.
 - **Role.** What an agent is for: root, owner or leaf. The root is the pi at the human's terminal, and a delegate's parent names its role. A prompt file's frontmatter `for` lists the roles it fits.
-- **Owner.** A delegate handed one slice and its **design**, to build, verify, commit and report on. It can hand parts of its slice to delegates of its own.
+- **Orchestrator.** A root or an **owner**. It reads, runs the playbook, writes briefs, judges answers, does the git work and writes its own state, and hands every hands-on step, an edit of any other file or a run of a build, test, check or review, to a **leaf**.
+- **Owner.** A delegate handed one slice and its **design**, which it orchestrates to verified commits on its branch and reports on.
 - **Design.** Who settled the shape of an owner's slice: a sketch made before the hand-off, which the owner builds to, or the owner itself as it builds.
 - **Leaf.** A delegate handed one bounded task, such as a search, a review, a verification lane or a scoped edit, that starts no delegates.
 - **Read-only delegate.** A delegate started without the edit and write tools. Read-only is apart from the **role**: a leaf can edit what its task scopes.
