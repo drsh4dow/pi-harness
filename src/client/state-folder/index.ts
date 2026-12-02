@@ -13,7 +13,6 @@ export class StateFolder extends Context.Service<
 		readonly fingerprint: (folder: string) => Effect.Effect<Fingerprint>;
 		readonly bytes: (path: string) => Effect.Effect<Uint8Array, PlatformError.PlatformError>;
 		readonly text: (path: string) => Effect.Effect<string, PlatformError.PlatformError>;
-		readonly isFile: (path: string) => Effect.Effect<boolean>;
 	}
 >()("pi-harness/client/state-folder/StateFolder") {}
 
@@ -40,11 +39,6 @@ export const stateFolderLayer: Layer.Layer<StateFolder, never, FileSystem.FileSy
 			}),
 			bytes: (path) => fs.readFile(path),
 			text: (path) => fs.readFileString(path),
-			isFile: (path) =>
-				fs.stat(path).pipe(
-					Effect.map(({ type }) => type === "File"),
-					Effect.orElseSucceed(() => false),
-				),
 		}),
 	),
 );
