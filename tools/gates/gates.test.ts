@@ -20,7 +20,9 @@ const copyOf = (fixture: string, gate: string): Effect.Effect<string> =>
 				`{ "type": "module", "imports": { "#src/*": "./src/*", "#tools/*": "./tools/*" } }\n`,
 			),
 		);
-		yield* Effect.promise(() => Bun.write(`${dir}/.oxlintrc.json`, `{ "extends": ["${repo}/.oxlintrc.jsonc"] }\n`));
+		yield* Effect.promise(() =>
+			Bun.write(`${dir}/oxlint.config.ts`, `export { default } from "${repo}/oxlint.config.ts";\n`),
+		);
 
 		return dir;
 	});
