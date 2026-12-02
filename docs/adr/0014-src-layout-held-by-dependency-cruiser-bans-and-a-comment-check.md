@@ -1,15 +1,8 @@
 # Harness code lives in src/ by Dune's names, and dependency-cruiser, lint bans and an ast-grep check hold it
 
-The dunify skill asks for folder names that carry rules, one writer per durable value, and bans on APIs that take judgment. So the code lives under `src/`:
+Agents copy the nearest example and take the shortest path that compiles, so a layout rule that lives only in prose drifts. The dunify skill asks for folder names that carry rules, one writer per durable value, and bans on APIs that take judgment.
 
-- `src/features/<name>/` holds one piece of product work. Its `index.ts` is the only file another feature imports.
-- `src/client/<system>/` is the one writer of each durable value and the only code that touches disk, HTTP or a child process. `src/client/pi/host/` is the one place that runs an Effect.
-- `src/primitives/` holds building blocks that know no feature and own no state, such as `eventually`, the one way test code waits.
-- Imports across folders use the `#src/*` and `#tools/*` subpaths in `package.json`.
-
-Two places stay where pi loads them, outside `src/`, as entry files: `agent/extensions/<name>/index.ts` and `agent/bin/<name>.ts`. An entry file imports only a feature's or a client's `index.ts`. Herdr-App and Herdr-Core stay outside the map, under their own rules.
-
-`.dependency-cruiser.json` holds the boundaries, `.oxlintrc.jsonc` the bans with messages that name each owner, and `tools/ast-grep/rules/` the rules a lint cannot state, such as the comment check. `tools/gates/gates.test.ts` proves each gate fails on a fixture.
+So harness code lives under `src/` in folders whose names carry those rules, and gates hold them instead of prose. dependency-cruiser holds the import graph, lint bans hold the APIs that need an owner, and ast-grep holds what a lint cannot state. Entry files stay outside `src/`, where pi loads them by path.
 
 ## Considered options
 
@@ -17,5 +10,4 @@ Two places stay where pi loads them, outside `src/`, as entry files: `agent/exte
 
 ## Consequences
 
-- A new durable value gets a folder in `src/client/` before any feature writes it.
-- dependency-cruiser cannot use TypeScript 7.0, so it parses with swc and prints a `missing-tsc-transpiler` warning. `gates.test.ts` proves swc still sees type-only imports.
+- dependency-cruiser cannot use TypeScript 7.0, so it parses with swc and prints a `missing-tsc-transpiler` warning.
