@@ -1,7 +1,3 @@
----
-status: proposed
----
-
 # Every owner can delegate, and an owner at the last level starts leaves only
 
 Amended in part by ADR 0020, which has an owner handed its design settle the shape as it builds.

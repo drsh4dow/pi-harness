@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # A driver run lives in one systemd user service
 
 A scenario run starts pi, its delegates and a terminal core, and none of them may outlive the run or write under the human's session and state folders. `bun <file>` starts the driver again as the main process of one transient `systemd-run --user` service, its stdin a pipe from the process the human started. However that process ends, the pipe closes and the driver ends the run as if interrupted. Once the driver in the service exits, systemd kills every process left in the service's cgroup. The service mounts the human's `~/.pi/agent/sessions/` and `~/.local/state/` read-only. The driver signals only its own children through Effect's spawner, before it has waited for them, so no other process can hold their pids.

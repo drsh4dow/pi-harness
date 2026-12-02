@@ -1,7 +1,3 @@
----
-status: proposed
----
-
 # A wait call delivers results in its reply
 
 Results reached an agent only at the end of a turn, by a wake while idle, or in a `cancel` reply. An agent that held a watch or a delegate and wanted to keep its turn had no call that waits for them, so it ran `sleep 900; cat log`, and a result that settled meanwhile sat behind the sleep. A retro of 1,666 sessions counted 25.8 h a week of this oversleep, and 202 waits where the model said it would end its turn and slept anyway. The warning that pi printed after such a call (`polling.ts`) changed nothing: 166 sessions ran 502 more waits after their first warning.

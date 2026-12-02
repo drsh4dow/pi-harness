@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Code holds no comments, and each why has a home outside the code
 
 Amended in part by ADR 0032.

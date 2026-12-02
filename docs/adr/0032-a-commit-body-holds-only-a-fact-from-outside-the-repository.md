@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # A commit body holds only a fact from outside the repository
 
 Amends ADR 0028 and ADR 0031.

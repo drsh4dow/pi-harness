@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Settle the destination in align, then run on your own
 
 Amended in part by ADR 0025, which re-syncs architect with pstack's upstream and drops its opt-in checkpoint, and by ADR 0033, which brings back `grill-with-docs`.

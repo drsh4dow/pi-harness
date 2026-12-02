@@ -1,7 +1,3 @@
----
-status: superseded by 0021
----
-
 # A switch away from a phi model breaks the seal
 
 ADR 0015 let the human switch a protected session to any model, but the border kept guarding a process whose branch had ever selected `phi/auto`. After a switch to a raw personal model, the border still stubbed sealed and unjudged parts and refused a request whose tool list never cleared. No router ran on the new selection to clear anything, so the session stopped with `phi border refused: tools-not-cleared`. The human ruled that breaking the seal is their choice, and that the harness must not enforce it.

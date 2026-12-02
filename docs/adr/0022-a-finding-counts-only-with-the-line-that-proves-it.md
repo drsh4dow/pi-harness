@@ -1,7 +1,3 @@
----
-status: proposed
----
-
 # A finding counts only when its reporter writes the line that proves it
 
 Amends the first rule of ADR 0011.

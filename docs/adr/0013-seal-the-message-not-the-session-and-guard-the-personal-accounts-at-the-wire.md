@@ -1,8 +1,3 @@
----
-status: superseded by 0021
-supersedes: 0012
----
-
 # Seal the message, not the session, and guard the personal accounts where the bytes leave
 
 ADR 0012 latched a branch to `ent` for good once any request in it carried PHI. A replay of 635 real sessions with per-message sealing in place of the latch moved 72.4% of the `ent` spend to the personal subscriptions. Judge cost cut that to 61.0% net, because the judge saw the whole cleared conversation on every request. The goal is 80% net. The human agreed a narrower policy in `plan-v2.md`. Only a complete direct identifier of a real patient or member seals content. Internal ids, health facts tied to an internal id, schema, staff contacts, fragments and counts do not.

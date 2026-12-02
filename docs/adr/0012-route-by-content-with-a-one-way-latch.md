@@ -1,7 +1,3 @@
----
-status: superseded by 0013
----
-
 # Route each request by its content, and latch a branch to the BAA account for good
 
 Most coding sessions carry no PHI, and the personal Claude subscriptions cost far less than the Enterprise account that the Anthropic BAA covers. So `phi/auto` sends a request to a personal account only when a policy engine judges everything it carries clean. Deterministic rules run first and OpenAI Decisions judges the rest. A phi verdict, or content the engine cannot read, latches the branch to `ent` for good. A Decisions error sends that request to `ent` and leaves the branch as it was. The release gate is zero PHI on the wire to a personal account, proved by a scenario that runs the real `pi` against mock endpoints and searches every captured body for planted canaries.

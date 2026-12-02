@@ -1,7 +1,3 @@
----
-status: proposed
----
-
 # Compaction writes its own summary, and the summary carries the guides that were in context
 
 A compaction drops every guide body the agent had read, and nothing put them back. The retro replayed the loaded feature's in-context check over two 24-hour sessions with 507 delegates. It found 188 guides in context before 11 root compactions and 1 after, and 861 before 54 delegate compactions and 15 after. Root A ran about 13.8 hours with 0 or 1 guide in context. A "reload after compaction" line at the top of `STATE.md` failed at the next compaction in both sessions. pi's own summary prompt also carries every earlier summary into the next ("PRESERVE all existing information from the previous summary"), and Root A's summary grew from 27,134 to 193,845 characters.
