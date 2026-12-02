@@ -185,6 +185,8 @@ export default defineConfig({
 		"typescript/array-type": ["error", { default: "generic", readonly: "generic" }],
 		// the preset lets a default case stand in for a union member a switch leaves out
 		"typescript/switch-exhaustiveness-check": ["error", { considerDefaultExhaustiveForUnions: false }],
+		// an entry file runs its program with NodeRuntime.runMain, and a scenario file registers itself with scenario
+		"vitest/require-hook": ["error", { allowedFunctionCalls: ["NodeRuntime.runMain", "scenario"] }],
 		"eslint/max-lines": ["error", { max: 600 }],
 		"eslint/max-lines-per-function": "off", // the user's standing choice
 		"eslint/max-statements": "off", // the user's standing choice
@@ -251,7 +253,6 @@ export default defineConfig({
 		"unicorn/number-literal-case": "off",
 		// Off until a commit of its own decides it: @cloudflare/oxlint-config or @effect/tsgo 0.74 turned it on, and it fails on this many places
 		"effecttsgo/missing-concurrency-option": "off", // 170
-		"vitest/require-hook": "off", // 58
 	},
 	overrides: [
 		{
