@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -72,6 +72,66 @@ test(
 				fetch: 1,
 				store: 0,
 			});
+		} finally {
+			rmSync(repo, { force: true, recursive: true });
+		}
+	},
+	{ timeout: 240_000 },
+);
+
+const linksScenario = `env PORT={port}
+env LINKS_FILE={dir}/links.json
+serve http://localhost:{port} bun src/index.ts
+header content-type
+mask [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+http POST /links {"url":"http://localhost:{port}/health"}
+http POST /links {"url":"not a url"}
+http GET /links
+read {dir}/links.json
+`;
+
+const linkJson = String.raw`{\"id\":\"{masked}\",\"reachable\":true,\"url\":\"http://localhost:{port}/health\"}`;
+
+const linksPin = `step 1: http POST /links {"url":"http://localhost:{port}/health"}
+status 201
+header content-type "application/json;charset=utf-8"
+body "${linkJson}"
+step 2: http POST /links {"url":"not a url"}
+status 400
+header content-type "text/plain;charset=utf-8"
+body "url required"
+step 3: http GET /links
+status 200
+header content-type "application/json;charset=utf-8"
+body "[${linkJson}]"
+step 4: read {dir}/links.json
+bytes "[${linkJson}]"
+`;
+
+test(
+	"tools/pin.ts records what a scenario's steps return and fails compare on one changed byte, naming the step",
+	() => {
+		const repo = kitOnSample();
+		const route = join(repo, "src/features/links/route.ts");
+		const pin = (verb: string) => run(["bun", "tools/pin.ts", verb, "pins/links.scenario"], repo);
+		try {
+			mkdirSync(join(repo, "pins"));
+			writeFileSync(join(repo, "pins/links.scenario"), linksScenario);
+
+			expect(pin("record").code).toBe(0);
+			expect(readFileSync(join(repo, "pins/links.pin"), "utf8")).toBe(linksPin);
+			expect(pin("compare")).toMatchObject({ code: 0, output: "pins/links.pin matches, byte for byte\n" });
+
+			const source = readFileSync(route, "utf8");
+			writeFileSync(route, source.replace('"url required"', '"url Required"'));
+			expect(pin("compare")).toMatchObject({
+				code: 1,
+				output: expect.stringContaining('line 8, column 11, in step 2: http POST /links {"url":"not a url"}'),
+			});
+
+			writeFileSync(route, source);
+			expect(pin("compare").code).toBe(0);
+			expect(run(["bun", "run", "check"], repo)).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
 		} finally {
 			rmSync(repo, { force: true, recursive: true });
 		}

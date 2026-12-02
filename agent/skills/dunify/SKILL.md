@@ -72,7 +72,8 @@ Give each module one owner, a delegate in its own worktree on its own branch. Th
 
 - Edit your module's files, and lower its baseline counts with the record command, `bun tools/budget.ts record` for TypeScript. Outside it, change only the lines that name a moved file or a renamed export, in importers, the build's module list, baseline files and CI coverage lists, with one scripted rewrite. Report any other change you need, and the root makes it. The ledger, gate rules, check command, `CODING_STANDARDS.md`, ADRs and glossary are the root's.
 - Fix each violation with no suppression, and place each part by the placement order and the folder rule of codebase-design.
-- Keep every value the program stores, sends or prints, proven by comparing the outputs before and after, byte for byte except generated ids and clock times. When no value-keeping fix satisfies a rule, report the file, the rule and the kept value. The root turns the rule off for that one file with a dated ledger line that names the kept value, and adds a line under `## Waiting on you` unless the stop approved that kept value.
+- Keep every value the program stores, sends or prints, proven by comparing the outputs before and after, byte for byte except generated ids and clock times. For TypeScript, record a pin with `bun tools/pin.ts record` before the move and `compare` after, and write no pin by hand. When no value-keeping fix satisfies a rule, report the file, the rule and the kept value. The root turns the rule off for that one file with a dated ledger line that names the kept value, and adds a line under `## Waiting on you` unless the stop approved that kept value.
+- Start in one turn every leaf that waits on no other leaf's result, and record the pin before any leaf edits your module's source.
 - Remove comments through the **no-comments** skill, so what each says reaches its destination first. Accept a directive it keeps open with its issue, and fix the violation under each directive it removes. Keep or move a comment that a file the comment check skips holds as the only record of what the file does.
 - File each excuse issue in the repo's tracker, and fix and close it in the module where the fix lands. An issue is never the home of a baseline entry.
 - Keep every assertion of a test you reshape.
@@ -81,7 +82,7 @@ Give each module one owner, a delegate in its own worktree on its own branch. Th
 - Rerun a test that fails with a timeout or `EADDRINUSE` once alone before you call it failed, and keep both logs.
 - Each commit passes the check on its own. Done when your module's counts are zero, except each directive the no-comments skill keeps open with its issue, and the check passes on your branch.
 
-An owner's answer is a claim. Read its diff and run the check on its branch before you accept it. In a rebase, regenerate baseline files from the tool, such as with `record`, which refuses a raised count, send a real source conflict back to its owner, and confirm that every budget only fell. Run the runtime scenarios on the merged tip, and prove that each commit passes the check.
+An owner's answer is a claim. Read its diff and run the check on its branch before you accept it. In a rebase, regenerate baseline files from the tool, such as with `record`, which refuses a raised count, send a real source conflict back to its owner, and confirm that every budget only fell. Run each pin's `compare`, or the runtime scenarios outside TypeScript, on the merged tip, and prove that each commit passes the check.
 
 Once every module has moved, run the copy scan of [`COPY-SCAN.md`](../codebase-design/COPY-SCAN.md) on the whole source root, with the map's modules.
 

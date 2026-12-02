@@ -170,6 +170,17 @@ const gates: ReadonlyArray<Gate> = [
 		"src/client/gate-fixture/inner.ts": "export {};\n",
 		"src/gate-fixture.ts": 'export * from "#src/client/gate-fixture/inner.ts";\n',
 	}),
+	boundaryGate("root-files", {
+		[singleFile]: 'export { join } from "node:path";\n',
+	}),
+	boundaryGate("root-imports", {
+		"src/gate-fixture-app.ts": "export {};\n",
+		"src/index.ts": 'export * from "#src/gate-fixture-app.ts";\n',
+	}),
+	boundaryGate("no-circular", {
+		"src/gate-fixture-app.ts": 'export * from "#src/gate-fixture-routes.ts";\n',
+		"src/gate-fixture-routes.ts": 'export * from "#src/gate-fixture-app.ts";\n',
+	}),
 	boundaryGate("folders-by-row", {
 		"src/gate-fixture-utils/helper.ts": "export {};\n",
 		"src/gate-fixture.ts": 'export * from "#src/gate-fixture-utils/helper.ts";\n',

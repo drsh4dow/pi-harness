@@ -22,6 +22,7 @@ The kit marks each value the layout map of step 2 decides with a `<fill-…>` pl
 | top of `tools/registry.ts`              | `<fill-server-owner>`, the client whose `index.ts` exports the entry type, and the registry's path, the reserved file, the export each one holds and that export's type. The kit's `src/registry.ts` is the empty registry of a repo with no feature yet. With no registry to replace, delete both files, the `--check` call in `check` and its case in `tools/gates.test.ts`.                                  |
 | `CODING_STANDARDS.md`, `AGENTS.md`      | `<fill-repo-name>`, `<fill-features>`, `<fill-store-owner>`, `<fill-store-file>`, `<fill-config-owner>` and every other row of the layout map. Keep the gate table.                                                                                                                                                                                                                                             |
 | top of `oxlint.config.ts`               | `ignorePaths`, and the approvals `approvedOffs`, `approvedNarrowings` and `approvedExemptions`. The kit ships each reason bare and no exemption, so a run writes its own approval into a reason at step 2. A one-file exemption ends with `until <YYYY-MM-DD>`. Delete the shipped approvals the user has not given.                                                                                            |
+| `.dependency-cruiser.json`              | the entry `src/index.ts` and the registry `src/registry.ts` in `root-files` and `root-imports`, when the map names other files.                                                                                                                                                                                                                                                                                 |
 | `markdown-paths.txt`, `size-limits.txt` | the paths the repo adds and the exceptions the user grants.                                                                                                                                                                                                                                                                                                                                                     |
 
 Step 2's rules off are the ledger's own records, so list them from it with `n/a` for the count: `collisions` and `narrowedCollisions`, proven below, `standingChoices`, and the 17 correctness rules the preset turns off in `.ts` files because the compiler reports them, `constructor-super`, `getter-return`, `no-class-assign`, `no-const-assign`, `no-dupe-class-members`, `no-dupe-keys`, `no-func-assign`, `no-import-assign`, `no-new-native-nonconstructor`, `no-obj-calls`, `no-redeclare`, `no-setter-return`, `no-this-before-super`, `no-undef`, `no-unreachable`, `no-unsafe-negation` and `no-with`. Add the rules the repo's own config had off, with their counts from `measure.ts`.
@@ -80,7 +81,7 @@ A collision you find later gets its proof folder and its ledger entry together, 
 
 ## Boundaries
 
-The kit's `.dependency-cruiser.json` holds the rows of one runtime: `folders-by-row`, `feature-imports`, `client-imports`, `primitives-imports` and `edge-file`. For several runtimes, add the rules below. dependency-cruiser parses TypeScript through the compiler API of TypeScript 6 and older. Under TypeScript 7 it cruises 0 modules and exits 0 unless `parser` is `"swc"`, so confirm its summary counts your modules. Write one `forbidden` rule per layout row, with the row's Imports column in `to.pathNot`. `$1` reuses the runtime directory that `from.path` captured, which is `src/` itself for a project with one runtime, and the rule catches `import type` edges too. Run it as `depcruise src --output-type err-long`, which prints each rule's `comment` under its violation and exits with the violation count. The rows for a runtime directory, the contract and `client/` in `.dependency-cruiser.json`, a format the ceiling does not lint, hold for one runtime and for several:
+The kit's `.dependency-cruiser.json` holds the rows of one runtime: `folders-by-row`, `root-files`, `root-imports`, `feature-imports`, `client-imports`, `primitives-imports` and `edge-file`, and `no-circular` rejects every cycle. `root-files` lets only the entry, the registry and tests sit directly in `src/`, and `root-imports` lets them import only the registry and the edge files of features, `client/` and `primitives/`. For several runtimes, add the rules below. dependency-cruiser parses TypeScript through the compiler API of TypeScript 6 and older. Under TypeScript 7 it cruises 0 modules and exits 0 unless `parser` is `"swc"`, so confirm its summary counts your modules. Write one `forbidden` rule per layout row, with the row's Imports column in `to.pathNot`. `$1` reuses the runtime directory that `from.path` captured, which is `src/` itself for a project with one runtime, and the rule catches `import type` edges too. Run it as `depcruise src --output-type err-long`, which prints each rule's `comment` under its violation and exits with the violation count. The rows for a runtime directory, the contract and `client/` in `.dependency-cruiser.json`, a format the ceiling does not lint, hold for one runtime and for several:
 
 ```json
 {
@@ -166,6 +167,35 @@ The kit's `tools/budget.ts` holds the baseline. Each verb reads the tools' own o
 - `bun tools/budget.ts finish`, at step 6, exits 1 while any count is left. Then it deletes the three baseline files and itself, and restores the raw tool calls in `check`.
 
 oxfmt needs no baseline, since `oxfmt` rewrites every file. `oxlint-suppressions.json` and `budget.txt` key each entry by file path, and `.dependency-cruiser-known-violations.json` by the paths of both ends of an edge, so a move renames the path in all three with the same scripted rewrite as its importers.
+
+## Behavior pin
+
+The kit's `tools/pin.ts` proves that a change keeps every value the program stores, sends or prints. Write a scenario, such as `pins/links.scenario`, then run `bun tools/pin.ts record pins/links.scenario` before the move and `bun tools/pin.ts compare pins/links.scenario` after. `record` writes `pins/links.pin`. `compare` runs the scenario again and exits 1 on any byte that differs from the pin, printing the first differing line with its column and its step. Write no pin by hand, and commit both files, so `compare` reruns on the merged tip.
+
+A scenario holds one line per setting or step, and runs its steps in order:
+
+| Line                             | What it does                                                                                                            |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `env NAME=value`                 | sets a variable for the serve command and each `run` step                                                               |
+| `serve <url> <command>`          | starts the program once as `exec <command>`, waits until `<url>` answers, and stops it after the last step. At most one |
+| `header <name>`                  | a response header that each `http` step pins                                                                            |
+| `mask <regex>`                   | turns each match in a pinned value into `{masked}`. Mask only generated ids and clock times                             |
+| `http <METHOD> </path> [<body>]` | sends a request to the serve URL, and pins its status, the `header` names and its body                                  |
+| `run <command>`                  | runs the command with `sh -c`, and pins its exit code and stdout                                                        |
+| `read <path>`                    | pins the file's bytes, or `missing`                                                                                     |
+
+`{dir}` in a line becomes a fresh empty folder for each run, and `{port}` a free port. `tools/pin.ts` writes both back as `{dir}` and `{port}` in each pinned value, and normalizes nothing else, so point every file the program writes into `{dir}`. A value that is not UTF-8 stops the run. The pin holds `step <n>: <scenario line>` for each step, then that step's `status`, `header`, `body`, `exit`, `stdout` or `bytes` lines, each value one JSON string. The sample's scenario:
+
+```text
+env PORT={port}
+env LINKS_FILE={dir}/links.json
+serve http://localhost:{port} bun src/index.ts
+header content-type
+mask [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+http POST /links {"url":"http://localhost:{port}/health"}
+http GET /links
+read {dir}/links.json
+```
 
 ## Check command
 

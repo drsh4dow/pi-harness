@@ -15,6 +15,33 @@
 			"to": { "path": "^src/" }
 		},
 		{
+			"name": "root-files",
+			"severity": "error",
+			"comment": "Directly in src/ sit only the entry index.ts, the registry registry.ts and tests. Place this file in a feature, a client or primitives/ by the placement order in CODING_STANDARDS.md.",
+			"from": {
+				"path": "^src/[^/]+$",
+				"pathNot": ["^src/(index|registry)\\.ts$", "\\.test\\.ts$"]
+			},
+			"to": {}
+		},
+		{
+			"name": "root-imports",
+			"severity": "error",
+			"comment": "A file directly in src/ imports only src/registry.ts and the edge files of features, client/ and primitives/. Move what it imports into a feature, a client or primitives/ by the placement order in CODING_STANDARDS.md.",
+			"from": { "path": "^src/[^/]+$" },
+			"to": {
+				"path": "^src/",
+				"pathNot": ["^src/(features|client|primitives)/", "^src/registry\\.ts$"]
+			}
+		},
+		{
+			"name": "no-circular",
+			"severity": "error",
+			"comment": "This import closes a cycle. Move what both sides need into the module both may import, by the placement order in CODING_STANDARDS.md.",
+			"from": {},
+			"to": { "circular": true }
+		},
+		{
 			"name": "feature-imports",
 			"severity": "error",
 			"comment": "A feature imports only its own files and the edge files of features, client/ and primitives/. Move what the runtime root holds into a client or a primitive.",
