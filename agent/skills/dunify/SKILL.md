@@ -15,13 +15,9 @@ A new repo stops twice, at step 1 for the stack and at step 2. An existing repo 
 
 For a new repo, ask the user for the language, the app kind and any framework already chosen, and pick none yourself. Then gather the questions of each reference their answer calls for.
 
-For an existing repo, measure by command before you read code, and write one list with a number or a path for each item:
+For an existing repo, measure before you read code, with `bun <this skill>/scripts/measure.ts <repo> --root src --ceiling <this skill>/templates/typescript --run '<CI build>' --run '<CI test>'`. It prints lines per module, production import edges, 90-day commits, files over 600 lines, folders over 20 entries, each command's exit code and seconds, and each rule's count from two runs of a scratch copy of the ceiling outside the repo. Outside TypeScript, leave out `--ceiling` and count the rules as the language reference says. A rule in `unstableRules` goes to the user with both counts and is never baselined. Keep the JSON in the state folder, then write one list with a number or a path for each item the script cannot know:
 
-- lines of source per module, production import edges, and commits of the last 90 days;
-- the CI build and test commands, each with pass or fail and its duration;
-- each folder over 20 entries and each file over 600 lines;
-- each ceiling rule's violation count from a scratch config outside the repo, run twice. A rule whose counts differ goes to the user with both runs and is never baselined;
-- each rule already off, with its count;
+- each rule already off in the repo's config, with its count from the JSON;
 - the writer of each durable value, the caller of each outside system, each registry a new feature must edit, each API that takes nuance and that the code calls today, and each mistake the history shows fixed twice;
 - each question a language reference asks, such as a schema library or a dependency advisory;
 - where two runtimes share a contract, proof that each runtime's build imports it;
@@ -44,7 +40,7 @@ The Writer column names the durable values the row writes, or none. Every existi
 - each registry, with the reserved file that replaces it. A registry stays, named here, when the compiler rejects a missing entry, such as a record keyed by a union, or when the stack has no discovery;
 - the five rules, each with the row or gate that holds it, and a rule with none named as a gap;
 - the rules off, built from the installed tool's own rule list, the rules already off included, each with its step 1 count, what it flags here and your pick. End with the total for the rules that stay on and the path of a per-rule count table in the state folder;
-- the value changes, each rule whose fix would change a value the program stores, sends or prints. Approving a value change approves the one-file exception step 5 makes to keep it;
+- the kept values, each rule whose fix would change a value the program stores, sends or prints, such as an order, a status or a stored field, with the one-file exception that keeps the value. Approving this list approves those exceptions, never a changed value;
 - each language reference's questions, each file cap exception you ask for, and the open PRs a move would conflict with;
 - for a new repo, the example feature of step 3.
 
@@ -56,7 +52,7 @@ Done when the user has approved the map and every list under it, and `CODING_STA
 
 ## 3. Raise the ceiling and build the gates
 
-Raise the ceiling and build every gate as `gates.md` and the language reference say. Prove each collision with files outside the repo before any auto-fix runs, since a fix settles a collision by deleting code. Settle a collision found later the same way, and log it. In an existing repo, the ceiling, the gates, the baseline and the check all land before any file moves.
+Raise the ceiling and build every gate as `gates.md` and the language reference say. For TypeScript, copy the kit with `bun <this skill>/scripts/kit.ts typescript <repo>` and fill in its values as [`typescript.md`](references/typescript.md#kit) says. Its collisions are proven at its pinned versions. Prove each other collision with files outside the repo before any auto-fix runs, since a fix settles a collision by deleting code. Settle a collision found later the same way, and log it. In an existing repo, the ceiling, the gates, the baseline and the check all land before any file moves.
 
 For a new repo, create the tree from the map and write one small example feature that calls `client/`, and that crosses a contract edge when there are two runtimes. Later features copy it.
 
@@ -64,19 +60,19 @@ Done when every gate in `gates.md` exists, a real run of each fails on its fixtu
 
 ## 4. Record the baseline and wire the check
 
-Record the baseline and the one check command as `gates.md` says. The check runs every gate there, registry drift, expiry and markdown included.
+Record the baseline and the one check command as `gates.md` says. The check runs every gate there, registry drift, expiry and markdown included. Below about 2,000 lines of source, record no baseline. Wire the check raw, and go on to step 5, whose done line is this step's too.
 
 Done when the work is committed, and the check exits 0 on a clean checkout after its install step and fails after one added violation of a baselined rule, or of any rule in a new repo.
 
 ## 5. Burn the baseline down
 
-A new repo goes on to step 6. Up to about 20,000 lines of source, run under the autonomous-run playbook, with this step's done line as the exit. Past that, run under orchestrate with the slices of `large-repo.md`. There an integration owner makes the edits reserved for you, and you still read each diff and run the check.
+A new repo goes on to step 6. Below about 2,000 lines of source, you are the one owner. Make the moves and fixes the brief below names yourself, start no delegate, and commit the gates with the moved code once the check passes. Up to about 20,000 lines, run under the autonomous-run playbook, with this step's done line as the exit. Past that, run under orchestrate with the slices of `large-repo.md`. There an integration owner makes the edits reserved for you, and you still read each diff and run the check.
 
 Give each module one owner, a delegate in its own worktree on its own branch. The owners of `primitives/` and `client/` run first, since features' parts move into them. Modules with no import between them run in parallel, and you settle a shared importer's lines, such as the entry file's, when you rebase the later branch. Each owner's brief says:
 
 - Edit your module's files and its baseline counts. Outside it, change only the lines that name a moved file or a renamed export, in importers, the build's module list, baseline files and CI coverage lists, with one scripted rewrite. Report any other change you need, and the root makes it. The ledger, gate rules, check command, `CODING_STANDARDS.md`, ADRs and glossary are the root's.
 - Fix each violation with no suppression, and place each part by the placement order and the folder rule of codebase-design.
-- Keep every value the program stores, sends or prints, proven by a before-and-after byte comparison of the outputs. When no value-keeping fix satisfies a rule, report the file, the rule and the kept value. The root turns the rule off for that one file with a dated ledger line that names the kept value, and adds a line under `## Waiting on you` unless the stop approved that value change.
+- Keep every value the program stores, sends or prints, proven by comparing the outputs before and after, byte for byte except generated ids and clock times. When no value-keeping fix satisfies a rule, report the file, the rule and the kept value. The root turns the rule off for that one file with a dated ledger line that names the kept value, and adds a line under `## Waiting on you` unless the stop approved that kept value.
 - Remove comments through the **no-comments** skill, so what each says reaches its destination first. Accept a directive it keeps open with its issue, and fix the violation under each directive it removes. Keep or move a comment that a file the comment check skips holds as the only record of what the file does.
 - File each excuse issue in the repo's tracker, and fix and close it in the module where the fix lands. An issue is never the home of a baseline entry.
 - Keep every assertion of a test you reshape.
@@ -93,7 +89,7 @@ Done when every baseline count is zero, `size-limits.txt` holds no baseline line
 
 ## 6. Hand back
 
-Delete the baseline files and the budget script, so the check runs each tool raw. `AGENTS.md` holds the check command and when to read `CODING_STANDARDS.md`. `CODING_STANDARDS.md` holds the layout map, the folder rule, the placement order, a table pairing each rule with its gate, and the rules that need judgment. Fold an existing `AGENTS.md` into the two. Delete each line a gate or config now states or that contradicts the ledger, and give each checkable prose rule a gate.
+When another skill has the run reviewed before you hand back, start that review once the check passes on the moved code, and do this step while it runs. Delete the baseline files and the budget script, so the check runs each tool raw. `AGENTS.md` holds the check command and when to read `CODING_STANDARDS.md`. `CODING_STANDARDS.md` holds the layout map, the folder rule, the placement order, a table pairing each rule with its gate, and the rules that need judgment. Fold an existing `AGENTS.md` into the two. Delete each line a gate or config now states or that contradicts the ledger, and give each checkable prose rule a gate.
 
 Report bugs outside the run's scope with evidence, and file them as issues once the user approves. A branch of more than 100 commits cannot land through GitHub's rebase merge, so name the landing path and wait for the user before a fast-forward push.
 
