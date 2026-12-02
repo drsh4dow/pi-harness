@@ -6,4 +6,10 @@ const approvedExemptions: readonly Exemption[] = [
 		reason:
 			"the end-to-end test sets LINKS_FILE, drives the server over real HTTP and removes its links folder, until UNTIL",
 	},
+	{
+		bans: [],
+		files: ["src/client/links-store/index.ts"],
+		offs: ["eslint/sort-keys"],
+		reason: "links.json keeps the key order it has on disk, until UNTIL",
+	},
 ];
