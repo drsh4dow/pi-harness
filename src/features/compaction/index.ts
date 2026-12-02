@@ -59,12 +59,9 @@ interface Caller {
 const stepsOf = Effect.fn("stepsOf")(function* (sessionManager: Caller["sessionManager"]) {
 	const stateFolder = yield* StateFolder;
 	const path = stepsFileOf({ dir: sessionManager.getSessionDir(), id: sessionManager.getSessionId() });
+	const text = yield* Effect.option(stateFolder.text(path));
 
-	if (!(yield* stateFolder.isFile(path))) {
-		return Option.none();
-	}
-
-	return Option.some({ path, text: yield* stateFolder.text(path) });
+	return Option.map(text, (found) => ({ path, text: found }));
 });
 
 const anchorOf = Effect.fn("anchorOf")(
