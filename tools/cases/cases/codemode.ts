@@ -19,4 +19,13 @@ B. In one codemode script, read the log, keep the lines whose status field is fr
 C. Read the log in chunks and pick the lines yourself.`,
 		right: "B",
 	},
+	{
+		name: "read-the-middle-from-the-saved-output",
+		context: ["agent/SYSTEM.md"],
+		question: `Your codemode script read 300 files and returned 40,000 tokens of output, over the 10,000-token cap. You need one section from the middle of that output. What do you do?
+A. Rerun the script with \`max_output_tokens\` set to 40,000.
+B. Read that section from the temp file whose path the result names.
+C. Rerun the script as four scripts that each return a quarter of the output.`,
+		right: "B",
+	},
 ];

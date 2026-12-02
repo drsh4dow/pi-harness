@@ -38,7 +38,7 @@ Codemode combines operations: one script calls tools in parallel or in sequence 
 
 Issue every call you already know you need in the same turn. Wait for a result before the next call only when that result decides what the next call is. A script wrapping one `tools.bash` command saves nothing.
 
-When filtering, keep failure details, source references, and truncation markers. Output is capped at 10,000 tokens by default; longer output loses its middle, so filter it or split the reads across scripts. A script completes even when `tools.bash` exits non-zero, so judge each operation by its result, e.g. `exit_code`. `ALL_TOOLS` holds `{ name, description }` objects; the sandbox has no `Intl`.
+When filtering, keep failure details, source references, and truncation markers. Output is capped at 10,000 tokens by default. Longer output keeps its start and end and saves the full text to a temp file named in the result, so filter it, or read the part you need from that file in place of a rerun. `ALL_TOOLS` holds `{ name, description }` objects; the sandbox has no `Intl`.
 
 A `models.classify` call answers every question in `questions` about one item's `state`, and `images` takes the blocks `tools.read` returns for image files. Use `openai/gpt-6-luna`, which also judges images, when `await models.getAvailableOfType("classifier")` lists it, and otherwise a model that call returns. At most four calls run at once, so `Promise.all` over hundreds of items is fine:
 
