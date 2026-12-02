@@ -86,31 +86,32 @@ const callTools = new Set(["bash", "codemode", "watch", "serve", "write"]);
 const codemodeEdit = /tools\.(?:edit|write)\(\{\s*\\?"?path\\?"?:\s*[\\"'`]+(?<path>[^"'`\\]+)/gu;
 
 const jsonOf = Schema.encodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
-const pathOf = Schema.decodeUnknownOption(Schema.Struct({ path: Schema.String }));
 
-const delegateArgsOf = Schema.decodeUnknownOption(
-	Schema.Struct({
-		role: Schema.optional(Schema.String),
-		group: Schema.optional(Schema.String),
-		continues: Schema.optional(Schema.Unknown),
-	}),
-);
+export const stringArg = (key: string) => {
+	const decode = Schema.decodeUnknownOption(Schema.Struct({ [key]: Schema.String }));
+
+	return (args: Args) => Option.getOrUndefined(Option.flatMapNullishOr(decode(args), (found) => found[key]));
+};
+
+const pathOf = stringArg("path");
+const roleOf = stringArg("role");
+const groupOf = stringArg("group");
+const continuesOf = Schema.decodeUnknownOption(Schema.Struct({ continues: Schema.optional(Schema.Unknown) }));
 
 export const callOf = ({ tool, args }: { readonly tool: string; readonly args: Args }): Call => ({
 	tool,
 	argsJson: Option.getOrElse(jsonOf(args), () => "{}"),
-	path: Option.getOrUndefined(Option.map(pathOf(args), ({ path }) => path)),
+	path: pathOf(args),
 });
 
-export const delegateCallOf = (args: Args): DelegateCall =>
-	Option.match(delegateArgsOf(args), {
-		onNone: () => ({ role: undefined, group: undefined, continues: false }),
-		onSome: ({ role, group, continues }) => ({
-			role,
-			group,
-			continues: continues !== undefined && continues !== null && continues !== "",
-		}),
-	});
+export const delegateCallOf = (args: Args): DelegateCall => ({
+	role: roleOf(args),
+	group: groupOf(args),
+	continues: Option.exists(
+		continuesOf(args),
+		({ continues }) => continues !== undefined && continues !== null && continues !== "",
+	),
+});
 
 export const editedPaths = ({ tool, argsJson, path }: Call) => {
 	if (tool === "edit" || tool === "write") {
