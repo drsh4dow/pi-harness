@@ -1,3 +1,4 @@
+import type { Api, Model } from "@earendil-works/pi-ai";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -51,7 +52,7 @@ export interface ChildPi {
 	readonly session: SessionAddress;
 	readonly name: string;
 	readonly message: string;
-	readonly model: string;
+	readonly model: Pick<Model<Api>, "provider" | "id">;
 	readonly thinking: Option.Option<string>;
 	readonly readOnly: boolean;
 	readonly brief: StagedBrief;
@@ -83,8 +84,10 @@ const argvOf = (
 ) =>
 	[
 		"pi",
+		"--provider",
+		model.provider,
 		"--model",
-		model,
+		model.id,
 		...Arr.flatMap(Option.toArray(thinking), (level) => ["--thinking", level]),
 		"--session-id",
 		session.id,

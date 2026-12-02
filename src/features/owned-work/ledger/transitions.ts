@@ -7,6 +7,7 @@ import * as Result from "effect/Result";
 import type { ChildReply } from "#src/client/pi/index.ts";
 import { type TerminalAddress, TerminalEnd, type TerminalSnapshot } from "#src/client/terminals/index.ts";
 import type { Role } from "#src/features/owned-work/child.ts";
+import { modelKeyOf } from "#src/features/owned-work/models.ts";
 import { doneOf } from "#src/features/owned-work/review/index.ts";
 import {
 	Command,
@@ -51,7 +52,7 @@ const startedOf = (request: TimedRequest, ref: WorkRef, now: MonotonicNanos): St
 			WorkEntry.DelegateStarted({
 				handle: ref,
 				name: brief.name,
-				model: brief.model,
+				model: modelKeyOf(brief.model),
 				instructionsFile: Option.map(brief.instructions, ({ file }) => file),
 				childSessionId: childSession.id,
 			}),

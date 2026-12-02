@@ -141,7 +141,7 @@ const parentEnv = inheritedEnv({
 const brief = {
 	name: "Review the retry cap, again!",
 	message: "Do it.",
-	model: "a/b",
+	model: { provider: "a", id: "b" },
 	goal: "Cap the retries.",
 	state: Option.none(),
 	facts: Option.none(),

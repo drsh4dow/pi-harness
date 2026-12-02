@@ -108,7 +108,14 @@ const launchesOf = (run: Run, delegates: ReadonlyArray<Session>) =>
 				return {
 					terminal: name,
 					standing: restart_env["PHI_STANDING"] ?? "unset",
-					model: Option.getOrElse(flagValue(argv, "--model"), () => "none"),
+					model: Option.getOrElse(
+						Option.zipWith(
+							flagValue(argv, "--provider"),
+							flagValue(argv, "--model"),
+							(provider, id) => `${provider}/${id}`,
+						),
+						() => "none",
+					),
 					ranOn: Option.getOrElse(
 						Option.map(
 							Option.flatMap(ran, ({ loaded }) => loaded),

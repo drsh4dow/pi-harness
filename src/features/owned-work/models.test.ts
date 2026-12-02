@@ -10,7 +10,8 @@ import * as Rec from "effect/Record";
 import { piHost } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
 import { LineageStanding } from "#src/features/phi/index.ts";
-import { modelNameOf, modelOf, modelTable } from "./models.ts";
+import { modelKeyOf, modelNameOf, modelOf, modelTable } from "./models.ts";
+import { BadDelegate } from "./work.ts";
 
 const arena = Bun.file(new URL("../../../agent/skills/arena/SKILL.md", import.meta.url));
 
@@ -50,6 +51,8 @@ const modelRegistry = {
 		onAccount("ultra-b", "claude-fable-5-2"),
 		onAccount("openai", "gpt-6.1-sol"),
 		onAccount("opencode-go", "glm-5.3-flash"),
+		onAccount("proxy", "openai/x"),
+		onAccount("proxy/openai", "x"),
 	],
 	getApiKeyForProvider: (provider: string) => Promise.resolve(provider),
 };
@@ -64,7 +67,7 @@ const startsOn = ({ parent, name, starts }: { parent: string; name: string; star
 				expect(`refused: ${why}`).toBe(starts);
 			},
 			onSuccess: ({ model }) => {
-				expect(model).toBe(starts);
+				expect(modelKeyOf(model)).toBe(starts);
 			},
 		}),
 	);
@@ -82,4 +85,37 @@ test.each([
 	{ parent: "openai", name: "divergent", starts: "opencode-go/glm-5.3-flash" },
 	{ parent: "ultra-a", name: "fable", starts: "ultra-b/claude-fable-5-2" },
 	{ parent: "ultra-a", name: "divergent", starts: "opencode-go/glm-5.3-flash" },
+	{
+		parent: "ultra-a",
+		name: "proxy/openai/x",
+		starts:
+			"refused: The model `proxy/openai/x` matches more than one model in the registry, so it names no one provider: provider `proxy` id `openai/x`, provider `proxy/openai` id `x`",
+	},
 ])("a delegate of a $parent parent named $name starts on $starts", startsOn);
+
+test("a delegate placed on a provider that has no login is refused with BadDelegate naming that provider", () => {
+	const caller = {
+		model: onAccount("ent"),
+		cwd: "/",
+		modelRegistry: {
+			...modelRegistry,
+			getApiKeyForProvider: (provider: string) => Promise.resolve(provider === "openai" ? undefined : provider),
+		},
+		sessionManager: SessionManager.inMemory("/"),
+	};
+
+	const placed = Effect.provideService(
+		modelOf(caller, modelTable, modelNameOf("investigator")),
+		LineageStanding,
+		"held",
+	);
+
+	return host.run(
+		Effect.map(Effect.flip(placed), (refusal) => {
+			expect(refusal).toBeInstanceOf(BadDelegate);
+			expect(refusal.why).toBe(
+				"model openai/gpt-6.1-sol has no login on this machine, so its delegate could not start: log in to openai or name another model",
+			);
+		}),
+	);
+});

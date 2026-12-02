@@ -87,7 +87,7 @@ const unstagedCli: (typeof PiCli)["Service"] = {
 const leafWith = (lineage: Standing): Brief => ({
 	name: "scout",
 	role: "leaf",
-	model: "ent/claude-opus-5-5",
+	model: { provider: "ent", id: "claude-opus-5-5" },
 	message: "Read it.",
 	goal: "Cap the retries.",
 	thinking: Option.none(),

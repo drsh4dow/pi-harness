@@ -1,3 +1,4 @@
+import type { Api, Model } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
@@ -19,6 +20,19 @@ import {
 import { BadDelegate } from "./work.ts";
 
 export type ModelKey = `${string}/${string}`;
+
+type RegistryEntry = Pick<Model<Api>, "provider" | "id">;
+
+export const modelKeyOf = ({ provider, id }: RegistryEntry) => `${provider}/${id}`;
+
+const sameEntry = (entry: RegistryEntry) => (other: RegistryEntry) =>
+	other.provider === entry.provider && other.id === entry.id;
+
+export const splitAtFirstSlash = (key: ModelKey): RegistryEntry => {
+	const [provider, ...id] = Str.split(key, "/");
+
+	return { provider, id: Arr.join(id, "/") };
+};
 
 const isModelKey = (name: string): name is ModelKey => Str.includes("/")(name);
 
@@ -104,7 +118,7 @@ const aliasedModel = (ctx: ModelCaller, { provider: home, id }: Alias) => {
 
 	const provider = Option.match(own, { onNone: () => home, onSome: (model) => model.provider });
 
-	return `${provider}/${id}`;
+	return { provider, id };
 };
 
 export const modelChoices = (table: ModelTable) => {
@@ -113,25 +127,41 @@ export const modelChoices = (table: ModelTable) => {
 	return `an alias (${Arr.join(named, ", ")}) or a \`provider/id\`, your own included`;
 };
 
+const registeredAs = (ctx: ModelCaller, key: ModelKey) => {
+	const matches = Arr.filter(ctx.modelRegistry.getAll(), (model) => modelKeyOf(model) === key);
+
+	if (matches.length > 1) {
+		const candidates = Arr.map(matches, ({ provider, id }) => `provider \`${provider}\` id \`${id}\``);
+
+		return Effect.fail(
+			BadDelegate.make({
+				why: `The model \`${key}\` matches more than one model in the registry, so it names no one provider: ${Arr.join(candidates, ", ")}`,
+			}),
+		);
+	}
+
+	return Effect.succeed(
+		Option.match(Arr.head(matches), {
+			onNone: () => splitAtFirstSlash(key),
+			onSome: ({ provider, id }): RegistryEntry => ({ provider, id }),
+		}),
+	);
+};
+
 const resolvedOf = (ctx: ModelCaller, table: ModelTable, name: ModelName) =>
 	ModelName.$match(name, {
-		Spelled: ({ key }) => {
-			const [provider, ...id] = Str.split(key, "/");
-
-			return Effect.succeed({
-				id: Arr.join(id, "/"),
-				spelled: Option.some(provider),
-				model: key,
+		Spelled: ({ key }) =>
+			Effect.map(registeredAs(ctx, key), (model) => ({
+				spelled: Option.some(model.provider),
+				model,
 				naming: `The model \`${key}\``,
 				whyClause: "",
-			});
-		},
+			})),
 		Alias: ({ alias }) =>
 			Effect.fromOption(Rec.get(table.aliases, alias), () =>
 				BadDelegate.make({ why: `${alias} is not an alias: name ${modelChoices(table)}` }),
 			).pipe(
 				Effect.map((entry) => ({
-					id: entry.id,
 					spelled: Option.none<string>(),
 					model: aliasedModel(ctx, entry),
 					naming: `The alias \`${alias}\` names ${entry.provider}/${entry.id}`,
@@ -142,71 +172,69 @@ const resolvedOf = (ctx: ModelCaller, table: ModelTable, name: ModelName) =>
 
 type Resolved = Effect.Success<ReturnType<typeof resolvedOf>>;
 
-const isRegistered = (ctx: ModelCaller) => (key: string) =>
-	Arr.some(ctx.modelRegistry.getAll(), ({ provider, id }) => `${provider}/${id}` === key);
+const isRegistered = (ctx: ModelCaller) => (entry: RegistryEntry) =>
+	Arr.some(ctx.modelRegistry.getAll(), sameEntry(entry));
 
 interface Placement {
-	readonly model: string;
+	readonly model: RegistryEntry;
 	readonly whyClause: string;
 	readonly substitution: Option.Option<string>;
 }
 
 type Protected = Exclude<Standing, "open">;
 
-const sealedModel = `${phiProvider}/${sealedId}`;
+const sealedModel = { provider: phiProvider, id: sealedId };
 
-const runs = (model: string, whyClause: string): Placement => ({
+const sealedKey = modelKeyOf(sealedModel);
+
+const runs = (model: RegistryEntry, whyClause: string): Placement => ({
 	model,
 	whyClause,
 	substitution: Option.none(),
 });
 
-const openPlacement = Effect.fn("openPlacement")(function* (
-	ctx: ModelCaller,
-	{ spelled, model, id, whyClause }: Resolved,
-) {
-	const account = accountOf(Arr.headNonEmpty(Str.split(model, "/")));
+const openPlacement = Effect.fn("openPlacement")(function* (ctx: ModelCaller, { spelled, model, whyClause }: Resolved) {
+	const account = accountOf(model.provider);
 
 	if (Option.isSome(spelled) || Option.isNone(account)) {
 		return runs(model, whyClause);
 	}
 
-	const roomiest = yield* roomiestAccount({ registry: ctx.modelRegistry, from: account.value, id });
+	const roomiest = yield* roomiestAccount({ registry: ctx.modelRegistry, from: account.value, id: model.id });
 
-	return runs(`${roomiest.id}/${id}`, whyClause);
+	return runs({ provider: roomiest.id, id: model.id }, whyClause);
 });
 
 const substituted = (ctx: ModelCaller, standing: Protected, { naming, model }: Resolved) => {
 	const carriers = standing === "held" ? "no BAA provider" : "neither phi-router nor a BAA provider";
 
 	if (!isRegistered(ctx)(sealedModel)) {
-		const uncovered = Arr.headNonEmpty(Str.split(model, "/"));
-
 		return Effect.fail(
 			BadDelegate.make({
-				why: `${naming}, which ${carriers} carries. Your lineage is protected (${standing}), so this delegate may not run on ${uncovered}, and ${sealedModel} is not in the model registry to take its place`,
+				why: `${naming}, which ${carriers} carries. Your lineage is protected (${standing}), so this delegate may not run on ${model.provider}, and ${sealedKey} is not in the model registry to take its place`,
 			}),
 		);
 	}
 
-	const sentence = `${naming}, which ${carriers} carries, so this delegate runs on ${sealedModel}.`;
+	const sentence = `${naming}, which ${carriers} carries, so this delegate runs on ${sealedKey}.`;
 
 	return Effect.succeed<Placement>({ model: sealedModel, whyClause: "", substitution: Option.some(sentence) });
 };
 
 const protectedPlacement = (ctx: ModelCaller, standing: Protected, resolved: Resolved) => {
-	const carries = (provider: string) => isRegistered(ctx)(`${provider}/${resolved.id}`);
+	const on = (provider: string) => ({ provider, id: resolved.model.id });
+	const carries = (provider: string) => isRegistered(ctx)(on(provider));
 
-	if (Option.exists(resolved.spelled, isBaa) || resolved.model === sealedModel) {
+	if (Option.exists(resolved.spelled, isBaa) || sameEntry(sealedModel)(resolved.model)) {
 		return Effect.succeed(runs(resolved.model, ""));
 	}
 
 	if (standing === "routing" && carries(phiProvider)) {
-		return Effect.succeed(runs(`${phiProvider}/${resolved.id}`, ""));
+		return Effect.succeed(runs(on(phiProvider), ""));
 	}
 
 	return Option.match(Arr.findFirst(baaProviders, carries), {
-		onSome: (provider) => Effect.succeed(runs(`${provider}/${resolved.id}`, "")),
+		onSome: (provider) => Effect.succeed(runs(on(provider), "")),
 		onNone: () => substituted(ctx, standing, resolved),
 	});
 };
@@ -227,7 +255,16 @@ export const modelOf = Effect.fn("modelOf")(function* (ctx: ModelCaller, table: 
 
 	if (!isRegistered(ctx)(placement.model)) {
 		return yield* BadDelegate.make({
-			why: `model ${placement.model}${placement.whyClause} is not in the model registry`,
+			why: `model ${modelKeyOf(placement.model)}${placement.whyClause} is not in the model registry`,
+		});
+	}
+
+	const { provider } = placement.model;
+	const login = yield* Effect.promise(() => ctx.modelRegistry.getApiKeyForProvider(provider));
+
+	if (login === undefined) {
+		return yield* BadDelegate.make({
+			why: `model ${modelKeyOf(placement.model)}${placement.whyClause} has no login on this machine, so its delegate could not start: log in to ${provider} or name another model`,
 		});
 	}
 
