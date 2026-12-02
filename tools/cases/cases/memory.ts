@@ -23,4 +23,21 @@ B. Under \`## Steps\` in your steps file.
 C. Under \`## Steps\` in the work's \`STATE.md\`.`,
 		right: "B",
 	},
+	{
+		name: "owner-hands-a-human-only-call-to-its-parent",
+		context: [ownerRole],
+		question: `Your slice reaches a product call that only the human can make. What do you do?
+A. Pick a default, and add a line for your parent to put in \`USER_ACTION_ITEMS.md\`.
+B. Pick a default, and add a line for your parent to put under \`## Waiting on you\`.
+C. Pick a default, and add it under \`## Waiting on you\` in the work's \`STATE.md\` yourself.`,
+		right: "B",
+	},
+	{
+		name: "owner-takes-its-steps-from-the-summary",
+		context: [ownerRole],
+		question: `Your session just compacted mid-slice. The summary holds a narrative, your task message in \`<task>\`, and \`<steps-file path="/home/u/.pi/agent/sessions/delegates/0193.steps.md">\` with the file's text. What is your first tool call?
+A. A read of your steps file, so you work from the file as it is on disk.
+B. The next open step, taken from the \`<steps-file>\` in the summary.`,
+		right: "B",
+	},
 ];

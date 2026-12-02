@@ -26,11 +26,20 @@ type Caller = Parameters<Handler>[1];
 
 export type Ctx = Omit<Caller, "sessionManager">;
 
-const testSession: Caller["sessionManager"] = { getSessionId: () => "compaction-test-session" };
+export const sessionDir = `${Bun.env["TMPDIR"] ?? "/tmp"}/compaction-sessions-${String(process.pid)}`;
+
+export const stepsFile = `${sessionDir}/compaction-test-session.steps.md`;
+
+const testSession: Caller["sessionManager"] = {
+	getSessionId: () => "compaction-test-session",
+	getSessionDir: () => sessionDir,
+};
 
 export const rootEnv = {};
 
 export const delegateEnv = { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_SLICE: "parser" };
+
+export const ownerEnv = { ...delegateEnv, PI_OWNED_WORK_ROLE: "owner" };
 
 export const task = "Fix the parser.";
 

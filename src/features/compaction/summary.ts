@@ -20,9 +20,14 @@ export type Details = typeof Details.Type;
 
 type Files = Omit<Details, "narrative">;
 
+export interface StepsFile {
+	readonly path: string;
+	readonly text: string;
+}
+
 export type Anchor = Data.TaggedEnum<{
 	State: { readonly path: string; readonly text: string };
-	Task: { readonly text: string };
+	Task: { readonly text: string; readonly steps: Option.Option<StepsFile> };
 }>;
 
 export const Anchor = Data.taggedEnum<Anchor>();
@@ -43,6 +48,8 @@ export interface Parts {
 
 export const narrativeCap = 12_000;
 
+export const stepsCap = 8000;
+
 export const carriedNote = "The harness could not write a new narrative at this compaction";
 
 const narrativeBlock = Narrative.$match({
@@ -55,12 +62,23 @@ const narrativeBlock = Narrative.$match({
 		}),
 });
 
+const stepsBody = ({ text }: StepsFile) =>
+	text.length > stepsCap
+		? `This file runs ${String(text.length)} characters, over the ${String(stepsCap)} this summary carries. Read it before you go on.`
+		: text;
+
+const stepsBlock = (steps: Option.Option<StepsFile>) =>
+	Option.match(steps, {
+		onNone: () => "",
+		onSome: (file) => `\n\n<steps-file path="${file.path}">\n${stepsBody(file)}\n</steps-file>`,
+	});
+
 const anchorBlock = (anchor: Option.Option<Anchor>) =>
 	Option.match(anchor, {
 		onNone: () => "",
 		onSome: Anchor.$match({
 			State: ({ path, text }) => `<state-file path="${path}">\n${text}\n</state-file>`,
-			Task: ({ text }) => `<task>\n${text}\n</task>`,
+			Task: ({ text, steps }) => `<task>\n${text}\n</task>${stepsBlock(steps)}`,
 		}),
 	});
 
@@ -156,20 +174,18 @@ export const filesOf = ({ prior, fileOps }: { readonly prior: Files; readonly fi
 	};
 };
 
-export const taskOf = (branch: ReadonlyArray<SessionEntry>): Option.Option<Anchor> => {
+export const taskOf = (branch: ReadonlyArray<SessionEntry>): Option.Option<string> => {
 	const content = Arr.findFirst(branch, (entry) =>
 		entry.type === "message" && entry.message.role === "user" ? Option.some(entry.message.content) : Option.none(),
 	);
 
 	return Option.map(content, (found) =>
-		Anchor.Task({
-			text: Predicate.isString(found)
-				? found
-				: Arr.join(
-						Arr.flatMap(found, (block) => (block.type === "text" ? [block.text] : [])),
-						"\n",
-					),
-		}),
+		Predicate.isString(found)
+			? found
+			: Arr.join(
+					Arr.flatMap(found, (block) => (block.type === "text" ? [block.text] : [])),
+					"\n",
+				),
 	);
 };
 
@@ -182,8 +198,10 @@ const historyLine = (anchor: Option.Option<Anchor>) =>
 		onSome: Anchor.$match({
 			State: () =>
 				"Drop finished history, since the session file and the decision trail, decisions.tsv beside STATE.md, keep it. Do not restate STATE.md, which the summary carries whole after the narrative.",
-			Task: () =>
-				"Drop finished history, since the session file keeps it. Do not restate the task message, which the summary carries whole after the narrative.",
+			Task: ({ steps }) =>
+				Option.isSome(steps)
+					? "Drop finished history, since the session file keeps it. Do not restate the task message or the steps file, which the summary carries whole after the narrative."
+					: "Drop finished history, since the session file keeps it. Do not restate the task message, which the summary carries whole after the narrative.",
 		}),
 	});
 

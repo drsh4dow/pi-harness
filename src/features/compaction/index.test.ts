@@ -13,14 +13,18 @@ import {
 	delegateEnv,
 	eventFor,
 	ops,
+	ownerEnv,
 	readA,
 	record,
 	reply,
 	rootEnv,
 	run,
+	sessionDir,
 	sessionWithTask,
+	stepsFile,
 	task,
 } from "./session.fixture.ts";
+import { stepsCap } from "./summary.ts";
 
 const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/compaction-test-${String(process.pid)}`;
 
@@ -86,6 +90,58 @@ test.each(["manual", "overflow"] as const)("a delegate's %s compaction gets the 
 	),
 );
 
+const steps = "## Steps\n### feature\n- [x] 1. Name the acceptance criteria.\n- [ ] 2. Trace the affected subsystem.";
+const longSteps = Str.padEnd(stepsCap + 1, ".")(steps);
+
+const stepsRows = [
+	{
+		name: "an owner carries its task message, then its steps file whole",
+		steps: Option.some(steps),
+		anchor: `<task>\n${task}\n</task>\n\n<steps-file path="${stepsFile}">\n${steps}\n</steps-file>`,
+		told: "Do not restate the task message or the steps file",
+	},
+	{
+		name: "an owner whose steps file is over the cap carries its path and the line to read it",
+		steps: Option.some(longSteps),
+		anchor: `<task>\n${task}\n</task>\n\n<steps-file path="${stepsFile}">\nThis file runs ${String(longSteps.length)} characters, over the ${String(stepsCap)} this summary carries. Read it before you go on.\n</steps-file>`,
+		told: "Do not restate the task message or the steps file",
+	},
+	{
+		name: "an owner with no steps file carries its task message",
+		steps: Option.none<string>(),
+		anchor: `<task>\n${task}\n</task>`,
+		told: "Do not restate the task message, which",
+	},
+];
+
+test.each(stepsRows)("$name", (row) =>
+	run(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+
+			yield* fs.remove(sessionDir, { recursive: true, force: true });
+			yield* fs.makeDirectory(sessionDir, { recursive: true });
+
+			for (const text of Option.toArray(row.steps)) {
+				yield* fs.writeFileString(stepsFile, text);
+			}
+
+			const { prompts, ctx } = answering(reply({ text: "Narrative." }));
+
+			const { summary } = yield* compact({
+				env: ownerEnv,
+				event: eventFor({ session: sessionWithTask(), fileOps: readA }),
+				ctx,
+			});
+
+			expect({ summary, told: Arr.map(prompts, Str.includes(row.told)) }).toEqual({
+				summary: `Narrative.\n\n${row.anchor}\n\n<read-files>\nsrc/a.ts\n</read-files>`,
+				told: [true],
+			});
+		}),
+	),
+);
+
 const fed = (narrative: string) => `<previous-narrative>\n${narrative}\n</previous-narrative>`;
 
 test("three compactions keep the union of their file lists and feed each narrative, alone, to the next", () =>
@@ -136,5 +192,9 @@ test("three compactions keep the union of their file lists and feed each narrati
 	));
 
 afterAll(() =>
-	run(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(scratch, { recursive: true, force: true }))),
+	run(
+		Effect.flatMap(FileSystem.FileSystem, (fs) =>
+			Effect.forEach([scratch, sessionDir], (folder) => fs.remove(folder, { recursive: true, force: true })),
+		),
+	),
 );

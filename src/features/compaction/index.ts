@@ -14,7 +14,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { piHost } from "#src/client/pi/index.ts";
+import { piHost, stepsFileOf } from "#src/client/pi/index.ts";
 import { StateFolder, stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { guideFiles, readGuides } from "#src/features/loaded/index.ts";
 import { selfFromEnv } from "#src/features/owned-work/index.ts";
@@ -50,18 +50,31 @@ type Compacted = Required<Pick<SessionBeforeCompactResult, "compaction">>;
 
 interface Caller {
 	readonly model: Model<Api> | undefined;
-	readonly sessionManager: Pick<ExtensionContext["sessionManager"], "getSessionId">;
+	readonly sessionManager: Pick<ExtensionContext["sessionManager"], "getSessionId" | "getSessionDir">;
 	readonly modelRegistry: {
 		readonly streamSimple: (...args: Parameters<StreamSimple>) => Pick<ReturnType<StreamSimple>, "result">;
 	};
 }
 
+const stepsOf = Effect.fn("stepsOf")(function* (sessionManager: Caller["sessionManager"]) {
+	const stateFolder = yield* StateFolder;
+	const path = stepsFileOf({ dir: sessionManager.getSessionDir(), id: sessionManager.getSessionId() });
+
+	if (!(yield* stateFolder.isFile(path))) {
+		return Option.none();
+	}
+
+	return Option.some({ path, text: yield* stateFolder.text(path) });
+});
+
 const anchorOf = Effect.fn("anchorOf")(
-	function* (env: Env, branch: ReadonlyArray<SessionEntry>) {
+	function* (env: Env, ctx: Caller, branch: ReadonlyArray<SessionEntry>) {
 		const { role } = yield* selfFromEnv(env);
 
 		if (role !== "root") {
-			return taskOf(branch);
+			const steps = role === "owner" ? yield* stepsOf(ctx.sessionManager) : Option.none();
+
+			return Option.map(taskOf(branch), (text) => Anchor.Task({ text, steps }));
 		}
 
 		const folder = lastFolder(branch);
@@ -210,7 +223,7 @@ const compact = Effect.fn("compact")(function* ({
 }) {
 	const { preparation, branchEntries } = event;
 	const prior = priorOf({ branch: branchEntries, previousSummary: preparation.previousSummary });
-	const anchor = yield* anchorOf(env, branchEntries);
+	const anchor = yield* anchorOf(env, ctx, branchEntries);
 	const guides = yield* guidesFor(commands, event);
 	const { reply, usage } = yield* narrativeCall({ event, ctx, prior, anchor });
 	const narrative = narrativeFrom({ reply, prior: prior.narrative });
