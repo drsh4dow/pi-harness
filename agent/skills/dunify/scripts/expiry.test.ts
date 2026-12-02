@@ -23,8 +23,16 @@ test("an exception past its date fails and names the line", () => {
 	expect(output).toContain("size-limits.txt:1 expired on 2000-01-31. Fix the cause");
 });
 
+const daysOut = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
 test("an exception before its date and a line with no date pass", () => {
-	expect(runExpiry("src/a.ts 700 one parser until 2999-01-31\nsrc/wide 40 baseline\n").status).toBe(0);
+	expect(runExpiry(`src/a.ts 700 one parser until ${daysOut(30)}\nsrc/wide 40 baseline\n`).status).toBe(0);
+});
+
+test("an exception dated more than 90 days out fails", () => {
+	const { status, output } = runExpiry(`src/a.ts 700 one parser until ${daysOut(120)}\n`);
+	expect(status).toBe(1);
+	expect(output).toContain("An exception lasts at most 90 days");
 });
 
 test("a missing file fails with the usage", () => {
