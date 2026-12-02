@@ -7,12 +7,14 @@ It adds to [`typescript.md`](typescript.md), so read that first. Checked on `@ef
 Place Effect code by these rows:
 
 - `shared/` holds `Schema` definitions, the `Schema.TaggedError` classes that type each failure, and `effect/rpc` groups.
-- Each `client/` file is one `Context.Service` and its `Layer`. A feature reaches it with `yield*`.
+- Each `client/` file is one `Context.Service` and its `Layer`. Effect code gets a service with `yield* Service` inside `Effect.gen`, never `Service.use(...)`, which `react/rules-of-hooks` rejects.
 - The runtime directory's entry file provides the layers and runs the program. It owns the `run*` ban below.
 
 ## Ceiling
 
 `@effect/tsgo` patches the installed oxlint, oxlint-tsgolint and TypeScript so that oxlint carries the Effect rules as `effecttsgo/*`. Read the supported versions from the table between the `supported-components` markers in `node_modules/@effect/tsgo/README.md`. Pin `oxlint`, `oxlint-tsgolint` and `typescript` to exact versions from it, since they often trail npm `latest`. Add `"prepare": "effect-tsgo patch --oxlint"` to the `package.json` scripts.
+
+Set `usesEffect` to `true` at the top of `oxlint.config.ts`, which turns on anti-slop's four Effect rules.
 
 Turn every Effect rule on by name, since the `strict` preset holds only the rules that are on by default. Generate the list from the patched oxlint after every `@effect/tsgo` upgrade:
 
