@@ -199,9 +199,7 @@ const historyLine = (anchor: Option.Option<Anchor>) =>
 			State: () =>
 				"Drop finished history, since the session file and the decision trail, decisions.tsv beside STATE.md, keep it. Do not restate STATE.md, which the summary carries whole after the narrative.",
 			Task: ({ steps }) =>
-				Option.isSome(steps)
-					? "Drop finished history, since the session file keeps it. Do not restate the task message or the steps file, which the summary carries whole after the narrative."
-					: "Drop finished history, since the session file keeps it. Do not restate the task message, which the summary carries whole after the narrative.",
+				`Drop finished history, since the session file keeps it. Do not restate the task message${Option.isSome(steps) ? " or the steps file" : ""}, which the summary carries whole after the narrative.`,
 		}),
 	});
 
