@@ -11,7 +11,7 @@
 		"fmt": "oxfmt",
 		"lint": "oxlint src tools agent/extensions agent/bin",
 		"types": "tsc --noEmit -p .",
-		"test": "unset $(git rev-parse --local-env-vars) && bun test --parallel --timeout=30000",
+		"test": "sh tools/test.sh",
 		"prompts": "bun tools/prompts/index.ts",
 		"cases": "bun tools/cases/index.ts",
 		"usage": "bun tools/usage/index.ts",
