@@ -70,7 +70,7 @@ A file holds at most 600 lines, and a folder holds at most 20 entries, counting 
 
 **The folder rule.** A file over the cap becomes a folder named for its concept. What its callers use moves to the folder's `index.ts`, and its parts become modules inside. It never becomes a suffixed sibling such as `report-utils.ts`. A folder over the cap groups its files into such folders, one per concept. The tests of an `index.ts` count like any other file, and when they crowd the folder they go into folders named for the behavior they exercise.
 
-**The split order.** Place each part of a file or folder over its cap by the first question that fits:
+**The placement order.** Place each part of a file or folder over its cap by the first question that fits:
 
 1. Does it know no feature and no outside system, and own no state? It goes to `src/primitives/`.
 2. Does it write a durable value or know an outside system? It goes to `src/client/`.

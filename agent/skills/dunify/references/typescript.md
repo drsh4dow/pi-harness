@@ -1,12 +1,14 @@
 # TypeScript
 
-The dunify reference for TypeScript. Checked on TypeScript 7.0.2, oxlint 1.94.0, oxlint-tsgolint 7.0.2007, oxfmt 0.79.0, dependency-cruiser 18.8.0, ast-grep 0.51.3 and Vite 8.3.8.
+Checked on TypeScript 7.0.2, oxlint 1.94.0, oxlint-tsgolint 7.0.2007, oxfmt 0.79.0, dependency-cruiser 18.8.0, ast-grep 0.51.3 and Vite 8.3.8. The registry facts were checked on Vite 8.4.1, dependency-cruiser 18.9.0, oxfmt 0.81.0, Bun 1.4.5 and Node 26.14.
 
 ## Source root and edge file
 
 The source root is `src/`. A folder's edge file is `index.ts`, or `index.tsx` when it holds JSX, at every depth inside a feature, a client or `primitives/`. The ceiling's `import/no-relative-parent-imports` rejects every `../` import, so cross folders with package.json subpath imports, one entry for `shared` and one per runtime directory, such as `"imports": { "#shared/*": "./src/shared/*", "#web/*": "./src/web/*" }`. Write the extension in each import, and set `allowImportingTsExtensions` with `noEmit` in the tsconfig. The compiler, oxlint, dependency-cruiser and Vite all resolve them.
 
-For a hot spot, replace the registry with Vite's `import.meta.glob("./features/*/index.tsx", { eager: true })`, a path relative to the calling file, and add `"types": ["vite/client"]` to the tsconfig so the compiler knows `glob`.
+Under Vite, replace each registry with `import.meta.glob("./features/*/route.tsx", { eager: true })`, a path relative to the calling file, and add `"types": ["vite/client"]` to the tsconfig so the compiler knows `glob`. dependency-cruiser records no edge for the call, so the glob may name a reserved file that the edge-file rule rejects in a static import.
+
+Bun and Node have no `import.meta.glob`. Both throw `TypeError` at run time, and `bun build` leaves the call in place. Without Vite, write the registry generator in TypeScript. The registry it writes imports each feature's edge file, and the generator pipes its text through `oxfmt --stdin-filepath <registry path>`, so `--check` compares formatted text.
 
 A contract's schemas need a schema library, since anti-slop's `no-runtime-typeof` rejects a hand-written type guard. Where the repo has none, put the pick of one in the questions of step 2.
 
@@ -34,7 +36,7 @@ Install `oxlint`, `oxlint-tsgolint` and `oxfmt`. Turn on every stable category i
 - `plugins` replaces the default set, so keep `eslint` and `oxc` in it. Add `node` for a runtime on Node, `react`, `react-perf` and `jsx-a11y` for React, and `nextjs` or `vue` for those. Give `vitest` or `jest` to test files only, as above, since `vitest/require-hook` fires on app code.
 - List the rules with `oxlint --rules --format=json`. Each entry has `scope`, `category` and `type_aware`, and `scope` spells `jsx_a11y` and `react_perf` with underscores. Before you add JS plugins or turn a rule off, `number_of_rules` from `oxlint --format=json src` equals the non-nursery rule count of your plugins.
 - With `typeCheck` on, oxlint reports compiler errors as codes such as `typescript(TS2322)`, so the check needs no separate `tsc` run.
-- Fetch https://raw.githubusercontent.com/dmmulroy/anti-slop/main/skills/install-anti-slop/SKILL.md on every run and follow it. Add its vendored path to `ignorePatterns` in `.oxfmtrc.json` as well, or `oxfmt --check` fails on it.
+- Fetch https://raw.githubusercontent.com/dmmulroy/anti-slop/main/skills/install-anti-slop/SKILL.md on every run and follow it. Add its vendored path to `ignorePatterns` in `.oxfmtrc.json` as well, or `oxfmt --check` fails on it. Add `tools/oxlint/anti-slop/*` to `markdown-paths.txt`, since the install script copies `vendor/eslint-stylistic/UPSTREAM.md` there.
 
 TypeScript 7 already defaults `strict`, `noUncheckedSideEffectImports` and `forceConsistentCasingInFileNames` to true. Add the rest to `compilerOptions`:
 
@@ -199,7 +201,7 @@ Seed these bans for a React stack:
 
 ## Comment check
 
-Write the rule file as two YAML documents split by `---`. The first is the rule in step 3 of [`../SKILL.md`](../SKILL.md). The second repeats its body with its own `id` and `language: Tsx`, since each language scans only its own extensions and an anchor does not cross documents. Both grammars name every comment `comment`, JSX `{/* */}` included, and a shebang is no comment node.
+Write the rule file as two YAML documents split by `---`. The first is the rule in [`gates.md`](gates.md#the-comment-check). The second repeats its body with its own `id` and `language: Tsx`, since each language scans only its own extensions and an anchor does not cross documents. Both grammars name every comment `comment`, JSX `{/* */}` included, and a shebang is no comment node.
 
 A directive is a comment, so the check rejects `@ts-expect-error`, `@ts-ignore` and every `oxlint-` and `oxfmt-` directive. Turn a rule off for some files with an `overrides` entry in the ledger instead, once the user approves it in step 2 or step 5 of `SKILL.md` calls for it.
 
@@ -217,9 +219,9 @@ A directive is a comment, so the check rejects `@ts-expect-error`, `@ts-ignore` 
 Use a package.json script. In a new repo, and in an existing one once the burn-down ends:
 
 ```json
-"check": "oxfmt --check && oxlint && depcruise src --output-type err-long && ast-grep scan --rule rules/no-comments.yml src && sh tools/width.sh size-limits.txt src && vitest run"
+"check": "oxfmt --check && oxlint && depcruise src --output-type err-long && ast-grep scan --rule rules/no-comments.yml src && sh tools/width.sh size-limits.txt src && sh tools/expiry.sh size-limits.txt .oxlintrc.json && sh tools/markdown.sh markdown-paths.txt && vitest run"
 ```
 
-Put the repo's own test command in place of `vitest run`.
+Put the repo's own test command in place of `vitest run`. Without Vite, add the registry generator's `--check` run before the tests.
 
 During the burn-down, swap the `depcruise` call and the ast-grep call for the baseline steps above, keep `oxlint-suppressions.json` beside `oxlint`, and run the budget script in place of `oxlint` while a compiler error is left. `@swc/core` and `@ast-grep/cli` fetch their binaries in postinstall scripts, so allow both where the package manager asks, as bun does with `trustedDependencies`.

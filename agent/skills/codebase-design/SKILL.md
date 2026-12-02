@@ -1,99 +1,99 @@
 ---
 name: codebase-design
-description: "Deep-module vocabulary. Designing or deepening a module: its interface, where a seam goes, making code more testable or AI-navigable, or another skill needs the vocabulary."
+description: "Dune's layout and deep-module words. Deciding where new or moved code goes, designing a module's interface or seam, or another skill needs these words."
 user-invocable: false
 ---
 
-# Codebase Design
+# Codebase design
 
-Design **deep modules**: a lot of behaviour behind a small interface, placed at a clean seam, testable through that interface. Use this language and these principles wherever code is being designed or restructured. The aim is leverage for callers, locality for maintainers, and testability for everyone.
+## The contributor model
 
-## Glossary
+Dune, Lauren Tan's client framework for agents, assumes each contributor arrives with a narrow prompt and a few nearby files. Such an agent will:
 
-Use these terms exactly: don't substitute "component," "service," "API," or "boundary." Consistent language is the whole point.
+- "copy the nearest working pattern;"
+- "edit the file already open;"
+- "choose the shortest path that compiles;"
+- "avoid deleting code whose callers are not visible;"
+- "follow the requested implementation even when it conflicts with a system invariant."
 
-**Module**: anything with an interface and an implementation. Deliberately scale-agnostic: a function, class, package, or tier-spanning slice. _Avoid_: unit, component, service.
+Your change is the nearest pattern the next such agent copies. For each habit, ask what that agent writes beside your change, and shape the layout until the answer is the correct change. Dune's aim is "the locally obvious change the globally correct change."
 
-**Interface**: everything a caller must know to use the module correctly: the type signature, but also invariants, ordering constraints, error modes, required configuration, and performance characteristics. _Avoid_: API, signature (too narrow, they refer only to the type-level surface).
+## The five rules
 
-**Implementation**: what's inside a module, its body of code. Distinct from **Adapter**: a thing can be a small adapter with a large implementation (a Postgres repo) or a large adapter with a small implementation (an in-memory fake). Reach for "adapter" when the seam is the topic; "implementation" otherwise.
+1. "The conventional path requires fewer decisions than a shortcut."
+2. "Forbidden dependencies fail mechanically."
+3. "Every durable value has one obvious writer."
+4. "New product work adds isolated files rather than branches in shared roots."
+5. "Exceptions are narrow, explicit, and reviewed as architecture changes."
 
-**Depth**: leverage at the interface. The amount of behaviour a caller (or test) can exercise per unit of interface they have to learn. A module is **deep** when a large amount of behaviour sits behind a small interface, **shallow** when the interface is nearly as complex as the implementation.
+A durable value outlives the process, such as a file, a stored row, a setting or a label in another system.
 
-**Seam**: a place where you can alter behaviour without editing in that place; the _location_ at which a module's interface lives. Where to put the seam is its own design decision, distinct from what goes behind it. _Avoid_: boundary (overloaded with DDD's bounded context).
+## The nouns
 
-**Adapter**: a concrete thing that satisfies an interface at a seam. Describes _role_ (what slot it fills), not substance (what's inside).
+| Noun              | Place                                                         | Holds                                                                                               | May import                                                                        |
+| ----------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Runtime directory | named for where its code runs                                 | everything that runs there                                                                          | its own files and `shared/`, never another runtime, "not even types"              |
+| Contract          | `shared/`                                                     | types and schemas only                                                                              | `shared/`                                                                         |
+| Feature           | `features/<name>/`                                            | one owned folder of product work                                                                    | its own files, the edge files of features, `client/` and `primitives/`, `shared/` |
+| Reserved file     | inside a feature, such as `route.tsx`                         | a filename the stack discovers, so new work edits no shared registry                                | as its feature                                                                    |
+| Client            | `client/<name>/`                                              | the one writer of each durable value and the adapter to each outside system, behind named functions | its own files, the edge files of other clients and `primitives/`, `shared/`       |
+| Primitives        | `primitives/`                                                 | code that knows no feature and no outside system, and owns no state                                 | its own files                                                                     |
+| Edge file         | `index.ts`, `mod.rs`, `__init__.py`                           | the one file of a folder that outside code may import, at every depth, type-only imports included   | as its folder                                                                     |
+| Inner module      | any folder in a feature, a client or `primitives/`, any depth | a concept with its own edge file                                                                    | its own files and what its parent may import                                      |
 
-**Leverage**: what callers get from depth. More capability per unit of interface they learn. One implementation pays back across N call sites and M tests.
+A runtime's entry file imports edge files like any other code. A repo's own names for these nouns come from its layout map in `CODING_STANDARDS.md`, and Dune's slide tree is the worked example:
 
-**Locality**: what maintainers get from depth. Change, bugs, knowledge, and verification concentrate in one place rather than spreading across callers. Fix once, fixed everywhere.
+```text
+electron-renderer/    runtime directory
+	features/
+	client/
+	primitives/
+electron-main/        runtime directory
+	startup/
+	notifications/
+	update/
+shared/               the contract, "shared types"
+```
 
-## Deep vs shallow
+## Placement
 
-**Deep module** = small interface + lots of implementation.
+The layout map decides where code goes. Without one, place new files by the order below, follow the nearest consistent convention where one exists, move no existing code, and say in one line of your reply that the map is missing.
 
-**Shallow module** = large interface + little implementation (avoid).
+Place any new or moved code by the first question that fits. This is the **placement order**:
 
-When designing an interface, ask:
+1. Does it know no feature and no outside system, and own no state? It goes in `primitives/`.
+2. Does it write a durable value or know an outside system? It goes in `client/`, in the client that already owns that value or system when one exists.
+3. Is it a concept with its own interface? It becomes its own module, with its tests inside.
 
-- Can I reduce the number of methods?
-- Can I simplify the parameters?
-- Can I hide more complexity inside?
+The rest stays in its feature, and what callers use sits in its edge file. The pi harness, not Dune, sets the caps. A file holds at most 600 lines, and a folder at most 20 entries, counting the files and folders directly in it.
 
-## Principles
+**The folder rule.** A file over the cap becomes a folder named for its concept, with what callers use in its edge file and its parts placed by the placement order, never a suffixed sibling such as `report-utils.ts`. A folder over the cap groups its entries into such folders, related features into a group with its own edge file, crowded tests into folders named for the behavior they exercise. A file stays whole past the cap only with an exception.
 
-- **Depth is a property of the interface, not the implementation.** A deep module can be internally composed of small, mockable, swappable parts; they just aren't part of the interface. A module can have **internal seams** (private to its implementation, used by its own tests) as well as the **external seam** at its interface.
-- **The deletion test.** Imagine deleting the module. If complexity vanishes, it was a pass-through. If complexity reappears across N callers, it was earning its keep.
-- **The interface is the test surface.** Callers and tests cross the same seam. If you want to test _past_ the interface, the module is probably the wrong shape.
-- **One adapter means a hypothetical seam. Two adapters means a real one.** Don't introduce a seam unless something actually varies across it.
+## Bans
 
-## Designing for testability
+An API that takes nuance to use well, such as an effect hook, a raw timer or a transport call, gets one owner in `client/` or `primitives/`. The owner wraps it in a named function, so the owner never imports a feature, and the ban's message names that function. When you need a banned API, call that function, and add it to the owner when it has none.
 
-Good interfaces make testing natural:
+## Exceptions
 
-1. **Accept dependencies, don't create them.**
+An exception, such as a file over the cap or a rule off for one file, is narrow and explicit. It carries a reason, the user's approval and an expiry date, in the form [`gates.md`](../dunify/references/gates.md) gives, and is reviewed as an architecture change. Without all three, follow the rule. A spelling whose only job is to pass a rule, such as `const oneNote = 1` for a magic number or `Bun.env` for a banned `process.env`, is a suppression. Name what the value means, or call the owner's function.
 
-   ```typescript
-   // Testable
-   function processOrder(order, paymentGateway) {}
+## Why lives in code
 
-   // Hard to test
-   function processOrder(order) {
-   	const gateway = new StripeGateway();
-   }
-   ```
+Say each reason with a name, a type, an assertion, a test or an issue. A choice that passes the ADR bar goes in an ADR, and a fact from outside the repo goes in the commit body. Leave an existing comment in place until the no-comments skill, which a root or an owner runs, moves its reason to one of those homes and deletes it.
 
-2. **Return results, don't produce side effects.**
+## Deep modules
 
-   ```typescript
-   // Testable
-   function calculateDiscount(cart): Discount {}
+- **Module.** Anything with an interface and an implementation. Here, a folder and its edge file.
+- **Interface.** Everything a caller must know: exports, types, invariants, errors and ordering.
+- **Implementation.** The code behind the interface.
+- **Depth.** How much behavior sits behind how small an interface. A shallow module's interface is nearly as large as its implementation.
+- **Seam.** A place where behavior can change without an edit in place, such as an interface.
+- **Adapter.** A concrete thing that fills a seam. A client is the adapter to its outside system.
+- **Leverage.** What callers get per unit of interface they learn.
+- **Locality.** What maintainers get when a change, a bug and its knowledge sit in one place.
+- **The deletion test.** Imagine deleting the module. When its complexity vanishes, it only forwarded, so merge it into its callers. When the complexity reappears across its callers, it earns its place.
+- **The interface is the test surface.** Tests assert outcomes through it and survive a new implementation. Once a deepened module has them, delete the old tests of the shallow modules it absorbed.
+- **One adapter means a hypothetical seam, two mean a real one.** Keep a seam with one adapter inside the implementation, out of the interface. Give a seam a port in the interface once two adapters exist, such as production and test. A dependency with a local stand-in keeps its seam inside, with no port.
+- **Test across the seam by the dependency's kind.** Test in-process code through the merged interface, and a dependency with a local stand-in, such as PGLite, with the stand-in. Your own remote service and a third-party service each get a port, with the production adapter in `client/` and an in-memory or mock adapter for tests.
 
-   // Hard to test
-   function applyDiscount(cart): void {
-   	cart.total -= discount;
-   }
-   ```
-
-3. **Small surface area.** Fewer methods = fewer tests needed. Fewer params = simpler test setup.
-
-## Relationships
-
-- A **Module** has exactly one **Interface** (the surface it presents to callers and tests).
-- **Depth** is a property of a **Module**, measured against its **Interface**.
-- A **Seam** is where a **Module**'s **Interface** lives.
-- An **Adapter** sits at a **Seam** and satisfies the **Interface**.
-- **Depth** produces **Leverage** for callers and **Locality** for maintainers.
-
-## Rejected framings
-
-- **Depth as ratio of implementation-lines to interface-lines**: rewards padding the implementation. We use depth-as-leverage instead.
-- **"Interface" as the TypeScript `interface` keyword or a class's public methods**: too narrow: interface here includes every fact a caller must know.
-- **"Boundary"**: overloaded with DDD's bounded context. Say **seam** or **interface**.
-
-## Going deeper
-
-- **Deepening a cluster given its dependencies**, see [DEEPENING.md](DEEPENING.md): dependency categories, seam discipline, and replace-don't-layer testing.
-- **Finding shallow modules from the import graph**, see [SHALLOW-SIGNALS.md](SHALLOW-SIGNALS.md): four signals that nominate, and what each is for.
-- **Finding copies of logic across modules**, see [COPY-SCAN.md](COPY-SCAN.md): the names and clones that nominate a copy, and how each gets one home.
-- **Exploring alternative interfaces**, see [DESIGN-IT-TWICE.md](DESIGN-IT-TWICE.md): start parallel delegates to design the interface several radically different ways, then compare on depth, locality, and seam placement.
+Read [`SHALLOW-SIGNALS.md`](SHALLOW-SIGNALS.md) when you hunt shallow modules or draw the groups a wide folder splits into. Read [`COPY-SCAN.md`](COPY-SCAN.md) when logic may live in two modules, and give each real copy one home by the placement order.
