@@ -10,8 +10,6 @@ So a plan or a brief gets one dispute before anyone builds on it:
 - `arena` stays where ADR 0020 put it, for a contested shape that is costly to undo.
 - `interrogate` keeps only findings a run proves, so the Feature playbook runs it before building, on a design with a claim a run can prove, such as a state model or a retry. It no longer runs before shipping for any contested design.
 
-This amends ADR 0020's consequence that the verdict swarm and the cut pass are the second readers of a shape nobody sketched. The brief that shape is built from now has a reader before the owner starts.
-
 ## Considered options
 
 - **A review of the plan against its goal.** Rejected. It raised the later objection in 0 of 24 replies, since it checks the plan's fit to its goal and not whether the plan should exist.
