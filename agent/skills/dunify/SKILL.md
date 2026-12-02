@@ -60,13 +60,13 @@ Done when every gate in `gates.md` exists, a real run of each fails on its fixtu
 
 ## 4. Record the baseline and wire the check
 
-Record the baseline and the one check command as `gates.md` says. The check runs every gate there, registry drift, expiry and markdown included. Below about 2,000 lines of source, record no baseline. Wire the check raw, and go on to step 5, whose done line is this step's too.
+Record the baseline and the one check command as `gates.md` says. The check runs every gate there, registry drift, expiry and markdown included.
 
 Done when the work is committed, and the check exits 0 on a clean checkout after its install step and fails after one added violation of a baselined rule, or of any rule in a new repo.
 
 ## 5. Burn the baseline down
 
-A new repo goes on to step 6. Below about 2,000 lines of source, you are the one owner. Make the moves and fixes the brief below names yourself, start no delegate, and commit the gates with the moved code once the check passes. Up to about 20,000 lines, run under the autonomous-run playbook, with this step's done line as the exit. Past that, run under orchestrate with the slices of `large-repo.md`. There an integration owner makes the edits reserved for you, and you still read each diff and run the check.
+A new repo goes on to step 6. Up to about 20,000 lines of source, run under the autonomous-run playbook, with this step's done line as the exit. Past that, run under orchestrate with the slices of `large-repo.md`. There an integration owner makes the edits reserved for you, and you still read each diff and run the check.
 
 Give each module one owner, a delegate in its own worktree on its own branch. The owners of `primitives/` and `client/` run first, since features' parts move into them. Modules with no import between them run in parallel, and you settle a shared importer's lines, such as the entry file's, when you rebase the later branch. Each owner's brief says:
 
