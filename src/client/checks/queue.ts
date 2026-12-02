@@ -43,7 +43,7 @@ const liveIn = (folder: string) =>
 		const names = yield* fs.readDirectory(folder);
 		const dead = Arr.filter(names, (name) => !isAlive(pidOf(name)));
 
-		yield* Effect.forEach(dead, (name) => Effect.ignore(fs.remove(`${folder}/${name}`)));
+		yield* Effect.forEach(dead, (name) => Effect.ignore(fs.remove(`${folder}/${name}`)), { concurrency: 1 });
 
 		return Arr.difference(names, dead);
 	});
@@ -58,7 +58,7 @@ const holdersIn = (folder: string, tickets: ReadonlyArray<string>) =>
 				Effect.flatMap(fs.readFileString(`${folder}/${ticket}`), Schema.decodeUnknownEffect(holderJson)),
 			);
 
-		return Effect.map(Effect.forEach(tickets, holderIn), Arr.getSomes);
+		return Effect.map(Effect.forEach(tickets, holderIn, { concurrency: 1 }), Arr.getSomes);
 	});
 
 interface Place {

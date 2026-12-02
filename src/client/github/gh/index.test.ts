@@ -65,7 +65,7 @@ afterAll(() =>
 test("the patch identity holds across moved lines, and changes with whitespace or a changed line of context", () =>
 	runtime.runPromise(
 		Effect.gen(function* () {
-			const [base, ...others] = yield* Effect.forEach(diffs, patchIdOf);
+			const [base, ...others] = yield* Effect.forEach(diffs, patchIdOf, { concurrency: 1 });
 
 			expect(Arr.map(others, (id) => id === base)).toEqual([true, false, false]);
 		}),

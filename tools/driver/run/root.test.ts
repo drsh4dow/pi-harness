@@ -103,8 +103,10 @@ const fakeWorld = (env: Readonly<Record<string, string>>) =>
 		const tmp = yield* fs.makeTempDirectoryScoped();
 		const layout = layoutOf({ tmp, name: "fake", stamp: "20260514-101010", pid: 42, tag: "0abc12" });
 
-		yield* Effect.forEach([layout.bin, layout.project, layout.sessions], (dir) =>
-			fs.makeDirectory(dir, { recursive: true }),
+		yield* Effect.forEach(
+			[layout.bin, layout.project, layout.sessions],
+			(dir) => fs.makeDirectory(dir, { recursive: true }),
+			{ concurrency: 1 },
 		);
 		yield* fs.writeFileString(`${layout.bin}/pi`, fakePi, { mode: 0o755 });
 
@@ -203,6 +205,7 @@ test("once the root pi exits, every call to it fails at once with its exit code"
 			const failures = yield* Effect.forEach(
 				[root.prompt("hi"), root.steer("hi"), root.compact, root.exited],
 				Effect.flip,
+				{ concurrency: 1 },
 			);
 
 			expect(Arr.map(failures, (failure) => failure.message)).toEqual(

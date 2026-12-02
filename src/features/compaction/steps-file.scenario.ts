@@ -50,8 +50,10 @@ scenario({
 			const marker = `steps-marker-${seed.toString(36)}`;
 			const files = Arr.makeBy(8, (index) => `filler-${String(index + 1)}.txt`);
 
-			yield* Effect.forEach(files, (file, index) =>
-				fs.writeFileString(`${project}/${file}`, `${denseFiller(`f${String(index)}x`)}\n`),
+			yield* Effect.forEach(
+				files,
+				(file, index) => fs.writeFileString(`${project}/${file}`, `${denseFiller(`f${String(index)}x`)}\n`),
+				{ concurrency: 1 },
 			);
 			yield* run.root.prompt(
 				Arr.join(

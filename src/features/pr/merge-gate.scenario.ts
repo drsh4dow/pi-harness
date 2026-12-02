@@ -85,20 +85,23 @@ const open = (run: Run, branch: string) =>
 	});
 
 const opened = (run: Run, tag: string) =>
-	Effect.all({
-		bash: open(run, `${tag}-bash`),
-		codemode: open(run, `${tag}-codemode`),
-		rebase: open(run, `${tag}-rebase`),
-		space: open(run, `${tag}-space`),
-		race: open(run, `${tag}-race`),
-		auto: open(run, `${tag}-auto`),
-	});
+	Effect.all(
+		{
+			bash: open(run, `${tag}-bash`),
+			codemode: open(run, `${tag}-codemode`),
+			rebase: open(run, `${tag}-rebase`),
+			space: open(run, `${tag}-space`),
+			race: open(run, `${tag}-race`),
+			auto: open(run, `${tag}-auto`),
+		},
+		{ concurrency: 1 },
+	);
 
 const removal = (branch: string) =>
 	`gh pr close ${branch} -R ${repository}; gh api -X DELETE repos/${repository}/git/refs/heads/${branch}`;
 
 const closed = (run: Run, tag: string) =>
-	Effect.forEach(names, (name) => Effect.ignore(shell(run, removal(`${tag}-${name}`))));
+	Effect.forEach(names, (name) => Effect.ignore(shell(run, removal(`${tag}-${name}`))), { concurrency: 1 });
 
 const view = String.raw`--json state,autoMergeRequest,headRefOid --jq '"\(.state) \(.autoMergeRequest) \(.headRefOid)"'`;
 const stateOf = (run: Run, pr: Pr) => sh(run, `gh pr view ${pr.url} ${view}`);

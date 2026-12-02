@@ -37,11 +37,14 @@ const homeIn = (root: string, linked: boolean) =>
 		yield* fs.makeDirectory(`${root}/home/.local`, { recursive: true });
 		yield* fs.makeDirectory(state, { recursive: true });
 		yield* linked ? fs.symlink(state, `${root}/home/.local/state`) : Effect.void;
-		yield* Effect.forEach(written, (file) =>
-			Effect.andThen(
-				fs.makeDirectory(`${root}/home/${Str.replace(/\/[^/]+$/u, "")(file)}`, { recursive: true }),
-				fs.writeFileString(`${root}/home/${file}`, "x"),
-			),
+		yield* Effect.forEach(
+			written,
+			(file) =>
+				Effect.andThen(
+					fs.makeDirectory(`${root}/home/${Str.replace(/\/[^/]+$/u, "")(file)}`, { recursive: true }),
+					fs.writeFileString(`${root}/home/${file}`, "x"),
+				),
+			{ concurrency: 1 },
 		);
 
 		return `${root}/home`;
@@ -105,7 +108,9 @@ test.each(leftAloneRows)("leftAlone: $name", ({ refused, made, expected }) =>
 
 			yield* fs.makeDirectory(layout.folder, { recursive: true });
 			yield* fs.writeFileString(layout.refused, refused);
-			yield* Effect.forEach(made, (folder) => fs.makeDirectory(`${home}/${folder}`, { recursive: true }));
+			yield* Effect.forEach(made, (folder) => fs.makeDirectory(`${home}/${folder}`, { recursive: true }), {
+				concurrency: 1,
+			});
 
 			const config = ConfigProvider.fromUnknown({ HOME: home, PATH: Bun.env["PATH"] });
 

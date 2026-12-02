@@ -120,11 +120,17 @@ const stackOf = (run: Run, { bottomBranch, topBranch }: Branches) =>
 	});
 
 const closed = (run: Run, { bottomBranch, topBranch }: Branches) =>
-	Effect.forEach([topBranch, bottomBranch], (branch) =>
-		Effect.all([
-			Effect.ignore(run.exec(["gh", "pr", "close", branch, "-R", repository])),
-			Effect.ignore(run.exec(["gh", "api", "-X", "DELETE", `repos/${repository}/git/refs/heads/${branch}`])),
-		]),
+	Effect.forEach(
+		[topBranch, bottomBranch],
+		(branch) =>
+			Effect.all(
+				[
+					Effect.ignore(run.exec(["gh", "pr", "close", branch, "-R", repository])),
+					Effect.ignore(run.exec(["gh", "api", "-X", "DELETE", `repos/${repository}/git/refs/heads/${branch}`])),
+				],
+				{ concurrency: 1 },
+			),
+		{ concurrency: 1 },
 	);
 
 const mergeAndRebase = (run: Run, { bottomBranch, topBranch, bottom, top }: Stack) =>

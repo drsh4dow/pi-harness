@@ -28,8 +28,10 @@ const staged = Effect.gen(function* () {
 	const whileStaged = Effect.gen(function* () {
 		const launches = yield* stagedLaunches({ cwd: state, dir: `${state}/delegates`, message, state, env: {} });
 
-		const messages = yield* Effect.forEach(launches, (launch) =>
-			Effect.flatMap(messageFileOf(launch), fs.readFileString),
+		const messages = yield* Effect.forEach(
+			launches,
+			(launch) => Effect.flatMap(messageFileOf(launch), fs.readFileString),
+			{ concurrency: 1 },
 		);
 
 		return { launches, messages };
@@ -78,11 +80,14 @@ test("each staged launch's environment starts a child that knows its role and le
 		Effect.gen(function* () {
 			const { launches } = yield* shown;
 
-			const selves = yield* Effect.forEach(launches, ({ env }) =>
-				Effect.map(
-					Effect.option(selfFromEnv(env)),
-					Option.map(({ role, level }) => ({ role, level })),
-				),
+			const selves = yield* Effect.forEach(
+				launches,
+				({ env }) =>
+					Effect.map(
+						Effect.option(selfFromEnv(env)),
+						Option.map(({ role, level }) => ({ role, level })),
+					),
+				{ concurrency: 1 },
 			);
 
 			expect(selves).toEqual(Arr.map(launches, ({ role, level }) => Option.some({ role, level })));

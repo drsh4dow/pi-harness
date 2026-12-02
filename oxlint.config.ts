@@ -251,8 +251,6 @@ export default defineConfig({
 		"oxc/no-rest-spread-properties": "off",
 		// collides with oxfmt, which lowercases a hex literal's digits
 		"unicorn/number-literal-case": "off",
-		// Off until a commit of its own decides it: @cloudflare/oxlint-config or @effect/tsgo 0.74 turned it on, and it fails on this many places
-		"effecttsgo/missing-concurrency-option": "off", // 170
 	},
 	overrides: [
 		{

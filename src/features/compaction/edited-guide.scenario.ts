@@ -33,8 +33,10 @@ const labels = (run: Run) =>
 		const listed = yield* run.exec(["hc", "ls", "--json"]);
 		const terminals = Option.getOrElse(decodeTerminals(listed.output), () => ({ terminals: [] }));
 
-		const shown = yield* Effect.forEach(terminals.terminals, ({ address }) =>
-			run.exec(["hc", "get", address, "--json"]),
+		const shown = yield* Effect.forEach(
+			terminals.terminals,
+			({ address }) => run.exec(["hc", "get", address, "--json"]),
+			{ concurrency: 1 },
 		);
 
 		return Arr.flatMap(shown, ({ output }) =>
@@ -71,8 +73,11 @@ const startLeaf = (run: Run) =>
 		const project = Str.trim((yield* run.exec(["pwd"])).output);
 		const files = Arr.makeBy(10, (index) => `filler-${String(index + 1)}.txt`);
 
-		yield* Effect.forEach(files, (file, index) =>
-			fs.writeFileString(`${project}/${file}`, `${denseFiller({ seed: `f${String(index)}x`, words: 1500 })}\n`),
+		yield* Effect.forEach(
+			files,
+			(file, index) =>
+				fs.writeFileString(`${project}/${file}`, `${denseFiller({ seed: `f${String(index)}x`, words: 1500 })}\n`),
+			{ concurrency: 1 },
 		);
 		yield* run.root.prompt(
 			Arr.join(

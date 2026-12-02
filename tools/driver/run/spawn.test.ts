@@ -30,10 +30,14 @@ const fakeRun = (agentFiles: Readonly<Record<string, string>>) =>
 		const tmp = yield* fs.makeTempDirectoryScoped();
 		const layout = layoutOf({ tmp, name: "fake", stamp: "20260514-101010", pid: 42, tag: "0abc12" });
 
-		yield* Effect.forEach([layout.bin, layout.agent], (dir) => fs.makeDirectory(dir, { recursive: true }));
+		yield* Effect.forEach([layout.bin, layout.agent], (dir) => fs.makeDirectory(dir, { recursive: true }), {
+			concurrency: 1,
+		});
 		yield* fs.writeFileString(`${layout.bin}/pi`, fakePi, { mode: 0o755 });
-		yield* Effect.forEach(Rec.toEntries(agentFiles), ([name, text]) =>
-			fs.writeFileString(`${layout.agent}/${name}`, text),
+		yield* Effect.forEach(
+			Rec.toEntries(agentFiles),
+			([name, text]) => fs.writeFileString(`${layout.agent}/${name}`, text),
+			{ concurrency: 1 },
 		);
 
 		return {
@@ -84,7 +88,9 @@ test("a spawned pi's agent folder links the run's entries but models.json, and d
 
 			const linked = yield* Effect.scoped(
 				Effect.andThen(spawn({ name: "a", providers: { swapped: { baseUrl: "new" } } }), () =>
-					Effect.all([fs.readLink(`${agent}/settings.json`), fs.readLink(`${agent}/auth.json`)]),
+					Effect.all([fs.readLink(`${agent}/settings.json`), fs.readLink(`${agent}/auth.json`)], {
+						concurrency: 1,
+					}),
 				),
 			);
 

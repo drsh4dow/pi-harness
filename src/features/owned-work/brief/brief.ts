@@ -42,7 +42,7 @@ export const workFilesOf = Effect.fn("workFilesOf")(
 		);
 
 		const destinationFile = yield* firstFound(stateFile);
-		const found = yield* Effect.forEach(documents, firstFound);
+		const found = yield* Effect.forEach(documents, firstFound, { concurrency: 1 });
 
 		return { destinationFile, sharedDocuments: Arr.getSomes(found) };
 	},

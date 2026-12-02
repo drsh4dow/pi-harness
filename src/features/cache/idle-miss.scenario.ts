@@ -29,13 +29,16 @@ scenario({
 
 			yield* run.check(filler.code === 0, `the filler file was written (exit ${String(filler.code)})`);
 
-			yield* Effect.forEach(["filler-1.txt", "filler-2.txt"], (file) =>
-				Effect.flatMap(run.exec(["stat", "-c", "%s", file]), ({ output }) =>
-					run.check(
-						Number(output) < DEFAULT_MAX_BYTES,
-						`${file} fits one read call of at most ${String(DEFAULT_MAX_BYTES)} bytes (it holds ${Str.trim(output)})`,
+			yield* Effect.forEach(
+				["filler-1.txt", "filler-2.txt"],
+				(file) =>
+					Effect.flatMap(run.exec(["stat", "-c", "%s", file]), ({ output }) =>
+						run.check(
+							Number(output) < DEFAULT_MAX_BYTES,
+							`${file} fits one read call of at most ${String(DEFAULT_MAX_BYTES)} bytes (it holds ${Str.trim(output)})`,
+						),
 					),
-				),
+				{ concurrency: 1 },
 			);
 
 			yield* run.root.prompt(

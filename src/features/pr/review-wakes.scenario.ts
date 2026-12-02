@@ -75,8 +75,10 @@ scenario({
 			const quiet = yield* openPullRequest(run, `${tag}-quiet`);
 			const reviewed = yield* openPullRequest(run, `${tag}-reviewed`);
 
-			const close = Effect.forEach([quiet, reviewed], (url) =>
-				Effect.ignore(run.exec(["gh", "pr", "close", url, "--delete-branch"])),
+			const close = Effect.forEach(
+				[quiet, reviewed],
+				(url) => Effect.ignore(run.exec(["gh", "pr", "close", url, "--delete-branch"])),
+				{ concurrency: 1 },
 			);
 
 			yield* Effect.gen(function* () {

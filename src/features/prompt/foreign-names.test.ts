@@ -44,18 +44,23 @@ const isPromptFile = (file: string) => Str.endsWith(".md")(file) && !Str.include
 const hitsUnder = Effect.fn("hitsUnder")(function* (root: string) {
 	const fs = yield* FileSystem.FileSystem;
 
-	const listed = yield* Effect.forEach(promptFolders, (folder) =>
-		Effect.gen(function* () {
-			const files = (yield* fs.exists(`${root}${folder}`))
-				? yield* fs.readDirectory(`${root}${folder}`, { recursive: true })
-				: [];
+	const listed = yield* Effect.forEach(
+		promptFolders,
+		(folder) =>
+			Effect.gen(function* () {
+				const files = (yield* fs.exists(`${root}${folder}`))
+					? yield* fs.readDirectory(`${root}${folder}`, { recursive: true })
+					: [];
 
-			return Arr.map(Arr.filter(files, isPromptFile), (file) => `${folder}/${file}`);
-		}),
+				return Arr.map(Arr.filter(files, isPromptFile), (file) => `${folder}/${file}`);
+			}),
+		{ concurrency: 1 },
 	);
 
-	const hits = yield* Effect.forEach(Arr.sort(Arr.flatten(listed), Order.String), (file) =>
-		Effect.map(fs.readFileString(`${root}${file}`), (text) => hitsIn(file, text)),
+	const hits = yield* Effect.forEach(
+		Arr.sort(Arr.flatten(listed), Order.String),
+		(file) => Effect.map(fs.readFileString(`${root}${file}`), (text) => hitsIn(file, text)),
+		{ concurrency: 1 },
 	);
 
 	return Arr.flatten(hits);

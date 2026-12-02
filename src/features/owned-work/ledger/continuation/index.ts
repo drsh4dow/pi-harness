@@ -26,11 +26,14 @@ const required = (value: string | undefined, field: string) =>
 	);
 
 export const freshCall = (call: Static<DelegateParams>) =>
-	Effect.map(Effect.all([required(call.name, "name"), required(call.message, "message")]), ([name, message]) => ({
-		...call,
-		name,
-		message,
-	}));
+	Effect.map(
+		Effect.all([required(call.name, "name"), required(call.message, "message")], { concurrency: 1 }),
+		([name, message]) => ({
+			...call,
+			name,
+			message,
+		}),
+	);
 
 const keptByContinuation = [
 	"name",

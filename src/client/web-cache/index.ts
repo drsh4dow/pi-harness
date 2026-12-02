@@ -79,7 +79,7 @@ const saveWith = (fs: FileSystem.FileSystem, root: string) => {
 			};
 
 			yield* fs.makeDirectory(folder, { recursive: true, mode: ownerOnly.folder });
-			yield* Effect.forEach([root, folder], (made) => fs.chmod(made, ownerOnly.folder));
+			yield* Effect.forEach([root, folder], (made) => fs.chmod(made, ownerOnly.folder), { concurrency: 1 });
 
 			return yield* Match.valueTags(page.body, {
 				Markdown: ({ text }) =>
@@ -113,7 +113,9 @@ const pruneWith = (fs: FileSystem.FileSystem, root: string) =>
 		const names = yield* fs.readDirectory(root);
 		const stale = Arr.filter(names, (name) => datedFolder.test(name) && name < cutoff);
 
-		yield* Effect.forEach(stale, (name) => Effect.ignore(fs.remove(`${root}/${name}`, { recursive: true })));
+		yield* Effect.forEach(stale, (name) => Effect.ignore(fs.remove(`${root}/${name}`, { recursive: true })), {
+			concurrency: 1,
+		});
 	}).pipe(Effect.ignore);
 
 type Env = Readonly<Record<string, string | undefined>>;

@@ -62,7 +62,7 @@ const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 
 const sseOf = (frames: ReadonlyArray<Schema.JsonObject & { readonly type?: string }>) =>
 	Effect.map(
-		Effect.forEach(frames, (frame) => encodeJson(frame)),
+		Effect.forEach(frames, (frame) => encodeJson(frame), { concurrency: 1 }),
 		(lines) =>
 			Arr.join(
 				Arr.map(lines, (json) => `data: ${json}\n\n`),

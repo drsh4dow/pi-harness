@@ -54,14 +54,17 @@ test("the codemode guard in a phi/auto session: a script that only calls tools i
 const scriptIn = (model: ReturnType<typeof phiModel>) =>
 	Effect.promise(() => guardCodemode({ event: codemode("models.x"), ctx: { model } }));
 
-const sessions = Effect.all([
-	scriptIn(phiModel("claude-fable-5-2")),
-	scriptIn(phiModel("sealed")),
-	scriptIn(onAccount("ent")),
-	scriptIn(onAccount("openai")),
-	scriptIn(onAccount("ultra-a")),
-	scriptIn(onAccount("opencode-go")),
-]);
+const sessions = Effect.all(
+	[
+		scriptIn(phiModel("claude-fable-5-2")),
+		scriptIn(phiModel("sealed")),
+		scriptIn(onAccount("ent")),
+		scriptIn(onAccount("openai")),
+		scriptIn(onAccount("ultra-a")),
+		scriptIn(onAccount("opencode-go")),
+	],
+	{ concurrency: 1 },
+);
 
 test("the codemode guard covers a phi/<id> and a phi/sealed session, and leaves a BAA-provider or open one alone", () =>
 	Effect.runPromise(

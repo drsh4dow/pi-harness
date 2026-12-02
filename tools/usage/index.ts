@@ -101,7 +101,10 @@ const skillFilesIn = Effect.fn("skillFilesIn")(function* (dir: string) {
 });
 
 const todayGuides = Effect.gen(function* () {
-	const skills = yield* Effect.forEach([`${root}/agent/skills`, `${root}/src/features/web`], skillFilesIn);
+	const skills = yield* Effect.forEach([`${root}/agent/skills`, `${root}/src/features/web`], skillFilesIn, {
+		concurrency: 1,
+	});
+
 	const principles = yield* guideFilesIn("principle", `${root}/agent/principles`);
 	const playbooks = yield* guideFilesIn("playbook", `${root}/agent/playbooks`);
 

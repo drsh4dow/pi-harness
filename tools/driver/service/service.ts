@@ -48,7 +48,10 @@ const serviceArgv = (command: {
 const failureOf = (argv: Array<string>) =>
 	Effect.try({ try: () => Bun.spawn(argv, { stdout: "ignore", stderr: "pipe" }), catch: String }).pipe(
 		Effect.flatMap((probe) =>
-			Effect.all({ code: Effect.promise(() => probe.exited), stderr: Effect.promise(() => probe.stderr.text()) }),
+			Effect.all(
+				{ code: Effect.promise(() => probe.exited), stderr: Effect.promise(() => probe.stderr.text()) },
+				{ concurrency: 1 },
+			),
 		),
 		Effect.filterOrFail(
 			({ code }) => code === 0,

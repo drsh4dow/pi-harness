@@ -165,7 +165,7 @@ const waitForOutput = (socket: string) => (terminal: TerminalAddress, pattern: s
 		Effect.map(({ reason }) => reason === "output"),
 	);
 
-const makeFeed = Effect.all({ notices: Queue.unbounded<HcNotice>(), subscribed: Latch.make() });
+const makeFeed = Effect.all({ notices: Queue.unbounded<HcNotice>(), subscribed: Latch.make() }, { concurrency: 1 });
 
 type Feed = Effect.Success<typeof makeFeed>;
 

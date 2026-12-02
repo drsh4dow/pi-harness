@@ -125,7 +125,7 @@ type Fake = Effect.Success<ReturnType<typeof fakeHc>>;
 
 const sent = (fake: Fake, method: string) =>
 	Effect.map(
-		Effect.forEach(fake.lines, (line) => Schema.decodeEffect(Request)(line)),
+		Effect.forEach(fake.lines, (line) => Schema.decodeEffect(Request)(line), { concurrency: 1 }),
 		(requests) =>
 			Arr.filterMap(requests, (request) =>
 				request.method === method ? Result.succeed(request.params) : Result.failVoid,

@@ -114,11 +114,14 @@ export const runCases = <Requirements>({
 	Effect.gen(function* () {
 		const pairs = Arr.flatMap(cases, (promptCase) => Arr.map(sides, (side) => ({ promptCase, side })));
 
-		const calls = yield* Effect.forEach(pairs, ({ promptCase, side }) =>
-			Effect.map(Effect.forEach(promptCase.context, textAt(root, side)), (texts): Call => ({
-				systemPrompt: Arr.join(texts, "\n\n"),
-				question: `${promptCase.question}\n\n${answerFormat}`,
-			})),
+		const calls = yield* Effect.forEach(
+			pairs,
+			({ promptCase, side }) =>
+				Effect.map(Effect.forEach(promptCase.context, textAt(root, side), { concurrency: 1 }), (texts): Call => ({
+					systemPrompt: Arr.join(texts, "\n\n"),
+					question: `${promptCase.question}\n\n${answerFormat}`,
+				})),
+			{ concurrency: 1 },
 		);
 
 		const outcomes = yield* Effect.forEach(Arr.flatMap(calls, Arr.replicate(trials)), (call) => trial(ask, call), {

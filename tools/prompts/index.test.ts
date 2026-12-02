@@ -28,14 +28,18 @@ const scratchHarness = (tmp: string) =>
 
 		yield* fs.makeDirectory(`${root}/tools/prompts`, { recursive: true });
 		yield* fs.makeDirectory(`${root}/agent`);
-		yield* Effect.forEach(["index.ts", "capture.ts", "render.ts"], (file) =>
-			fs.copyFile(`${import.meta.dirname}/${file}`, `${root}/tools/prompts/${file}`),
+		yield* Effect.forEach(
+			["index.ts", "capture.ts", "render.ts"],
+			(file) => fs.copyFile(`${import.meta.dirname}/${file}`, `${root}/tools/prompts/${file}`),
+			{ concurrency: 1 },
 		);
-		yield* Effect.forEach(linked, (entry) => fs.symlink(`${repo}/${entry}`, `${root}/${entry}`));
+		yield* Effect.forEach(linked, (entry) => fs.symlink(`${repo}/${entry}`, `${root}/${entry}`), { concurrency: 1 });
 
 		const entries = yield* fs.readDirectory(`${repo}/agent`);
 
-		yield* Effect.forEach(entries, (entry) => fs.symlink(`${repo}/agent/${entry}`, `${root}/agent/${entry}`));
+		yield* Effect.forEach(entries, (entry) => fs.symlink(`${repo}/agent/${entry}`, `${root}/agent/${entry}`), {
+			concurrency: 1,
+		});
 
 		return root;
 	});
@@ -46,9 +50,13 @@ const captured = Effect.gen(function* () {
 	const root = yield* scratchHarness(tmp);
 	const userAgent = `${tmp}/user-agent`;
 
-	yield* Effect.forEach([`${tmp}/bin`, `${tmp}/project`, userAgent], (folder) => fs.makeDirectory(folder));
+	yield* Effect.forEach([`${tmp}/bin`, `${tmp}/project`, userAgent], (folder) => fs.makeDirectory(folder), {
+		concurrency: 1,
+	});
 	yield* fs.writeFileString(`${tmp}/bin/pi`, fakePi, { mode: 0o755 });
-	yield* Effect.forEach(["borrowed.json", "SYSTEM.md"], (entry) => fs.writeFileString(`${userAgent}/${entry}`, "x"));
+	yield* Effect.forEach(["borrowed.json", "SYSTEM.md"], (entry) => fs.writeFileString(`${userAgent}/${entry}`, "x"), {
+		concurrency: 1,
+	});
 
 	const path = Arr.join([`${repo}/node_modules/.bin`, `${tmp}/bin`, Bun.env["PATH"] ?? ""], ":");
 

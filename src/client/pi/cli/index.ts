@@ -112,9 +112,9 @@ export const piCliLayer = (childExtensions: ReadonlyArray<string>): Layer.Layer<
 			const forget = (file: string) => Effect.sync(() => staged.delete(file));
 
 			const remove = (files: Iterable<string>) =>
-				Effect.forEach(files, (file) => Effect.andThen(forget(file), fs.remove(file, { force: true }))).pipe(
-					Effect.ignore({ log: "Warn" }),
-				);
+				Effect.forEach(files, (file) => Effect.andThen(forget(file), fs.remove(file, { force: true })), {
+					concurrency: 1,
+				}).pipe(Effect.ignore({ log: "Warn" }));
 
 			yield* Effect.addFinalizer(() => remove(staged));
 
@@ -123,13 +123,16 @@ export const piCliLayer = (childExtensions: ReadonlyArray<string>): Layer.Layer<
 					const files = stagedFiles(child.session);
 					const write = (file: string, text: string) => fs.writeFileString(file, text, { mode: ownerOnly });
 
-					return Effect.all([
-						fs.makeDirectory(child.session.dir, { recursive: true, mode: 0o700 }),
-						fs.chmod(child.session.dir, 0o700),
-						Effect.sync(() => staged.add(files.message).add(files.brief)),
-						write(files.message, child.message),
-						Effect.flatMap(encodeBrief(child.brief), (json) => write(files.brief, json)),
-					]).pipe(Effect.as(argvOf(childExtensions, child, files)));
+					return Effect.all(
+						[
+							fs.makeDirectory(child.session.dir, { recursive: true, mode: 0o700 }),
+							fs.chmod(child.session.dir, 0o700),
+							Effect.sync(() => staged.add(files.message).add(files.brief)),
+							write(files.message, child.message),
+							Effect.flatMap(encodeBrief(child.brief), (json) => write(files.brief, json)),
+						],
+						{ concurrency: 1 },
+					).pipe(Effect.as(argvOf(childExtensions, child, files)));
 				},
 				unstage: (session) => remove(Rec.values(stagedFiles(session))),
 				release: Effect.sync(() => {

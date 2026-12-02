@@ -208,7 +208,7 @@ test.each(allowedRows)("the merge gate $name", (row) => {
 	const root = `${scratch}/${row.name}`;
 
 	const check = Effect.gen(function* () {
-		yield* Effect.forEach(row.world.verdicts, recordVerdict(root));
+		yield* Effect.forEach(row.world.verdicts, recordVerdict(root), { concurrency: 1 });
 
 		const request = Option.getOrThrow(mergeRequestOf(row.argv));
 		const authorization = yield* gate(root)(request);
@@ -225,7 +225,7 @@ test.each(refusedRows)("the merge gate $name", (row) => {
 	const root = `${scratch}/${row.name}`;
 
 	const check = Effect.gen(function* () {
-		yield* Effect.forEach(row.world.verdicts, recordVerdict(root));
+		yield* Effect.forEach(row.world.verdicts, recordVerdict(root), { concurrency: 1 });
 
 		const request = Option.getOrThrow(mergeRequestOf(row.argv));
 		const authorization = yield* gate(root)(request);
