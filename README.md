@@ -50,7 +50,7 @@ The agent restates your goal, suggests what an expert would add, and lists the c
 1. agree. 2. agree. Run autonomously until done, and dogfood it.
 ```
 
-"Dogfood it" means use the result like a real user would. The agent works in its own git worktree, hands parts to helper agents, checks each part, and opens one pull request for you. A question only you can answer becomes a card in the Actions panel, and the agent carries on with its best guess. Come back and ask "what are my action items?".
+"Dogfood it" means use the result like a real user would. The agent works in its own git worktree, hands parts to helper agents, checks each part, and opens one pull request for you. A question only you can answer becomes a card in the Actions panel, and the agent carries on with its best guess. Come back and ask "what is waiting on me?".
 
 ### Review through pull requests
 
@@ -84,7 +84,7 @@ The Trace panel, in the screenshot at the top, lists the steps of each workflow 
 
 ![The Actions panel shows one card: the call, the agent's pick, what it changes, and what you could say instead.](docs/media/actions.png)
 
-The badge on the Actions button counts the cards.
+Each card is one bullet under `## Waiting on you` in the work's `STATE.md`, titled with its bold lead. The badge on the Actions button counts the cards.
 
 ### Commands
 

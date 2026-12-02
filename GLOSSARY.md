@@ -167,7 +167,7 @@ Terms for the harness's side of PHI routing. phi-router routes each request of a
 Terms for what an agent keeps when pi compacts its session. See ADR 0010.
 
 - **Compaction summary.** The text the harness writes, in the root and in every delegate, to stand in for the turns a compaction drops. It holds the **anchor**, the **narrative**, the **restored guides**, and the names of the **listed guides**.
-- **Anchor.** The document a compaction summary carries whole: a root's state file, or a delegate's task message.
+- **Anchor.** The document a compaction summary carries whole: a root's state file, or a delegate's task message, with an owner's **steps file** after it.
 - **Narrative.** The part of a compaction summary that tells the work so far: the goal, the constraints still in force, the open work and the next steps.
 - **Guide budget.** How much guide text one compaction summary restores.
 - **Restored guide.** A guide that was **in context** before a compaction and fits in the guide budget, whose body the compaction summary carries. Not a reload, which restarts pi's extensions.
@@ -218,10 +218,13 @@ Terms from the root role for the work the human hands the agent. See ADRs 0011, 
 - **Shared branch.** In the human's words, "a branch that is used by multiple people, for example staging or prod", or main. The agent's work reaches one only through PRs.
 - **Trunk.** The shared branch a PR targets. Not to be confused with main: a PR against staging has staging as its trunk.
 - **Work branch.** A branch that is not shared. It is the agent's own to create, rebase, stack, and merge PRs between.
-- **State folder.** The folder where work that outlives a turn keeps its state, its todo list, its decision trail, and its action items: `~/.local/state/pi-agent/<project>/<work>`. Agents write it through their tools.
-- **Todo list.** The root's checklist for one piece of work: one line per step of each playbook it runs, plus its own items. The first open line is the current step.
+- **State folder.** The folder where work that outlives a turn keeps its state file and its decision trail: `~/.local/state/pi-agent/<project>/<work>`. Agents write it through their tools.
+- **State file.** A work's `STATE.md`, its one memory file, which every root compaction carries whole. See ADR 0033.
+- **Steps.** The checklist of the playbooks an agent runs: one line per step, plus its own items, under `## Steps`. The first open line is the current step.
+  _Avoid_: todo list
+- **Steps file.** An owner's own file for its **steps**, keyed by its session id beside its answer, named in its brief and carried by its compaction.
 - **State label.** The hc label on a root agent's own terminal that names the state folder its session last wrote to.
-- **Trace and Actions panels.** herdr-app panels that draw the todo list and decision trail, or the action items, of the focused agent's root.
+- **Trace and Actions panels.** herdr-app panels that draw the steps and decision trail, or the waiting items, of the focused agent's root.
 - **Fault.** A finding that counts: it fails an acceptance criterion, a gate, or a doc line, a user in good faith has a path to it, or it causes harm that cannot be undone. An ordinary failure of the outside world, such as a network or a dependency, is on a user's path.
 - **Debt.** Something in what exists that behaves correctly and that we pay for again at every change or every run: a workaround, a duplicate, a layer that only forwards, a slow check, a design nobody can justify. Not a **known limit**, which nobody pays for until its case occurs.
   _Avoid_: tech debt, cruft
@@ -235,8 +238,7 @@ Terms from the root role for the work the human hands the agent. See ADRs 0011, 
 - **Dispute.** One fresh reader's challenge to a plan or a brief before anyone builds on it: what in it should not exist, what that costs the people who live with it, and the simplest thing that reaches the goal. Not a review, which checks work against its brief.
 - **Repair round.** A fix pushed after a PR's full review, and the check that judges it.
 - **Decision trail.** The record of each decision the agent made, with its why, evidence, and result.
-- **Action item.** Something the work needs from the human that no agent can do on its own, with its **only-you reason**.
-- **Only-you reason.** The line of an action item that says why only the human can do it, as one of these kinds: a decision, an approval, an irreversible action, or access the agent lacks.
+- **Waiting item.** Something the work needs from the human that no agent can do on its own: a bullet under `## Waiting on you` in the state file, its bold lead what the human must do.
 
 ## Driver
 
