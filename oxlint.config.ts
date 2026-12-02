@@ -277,6 +277,30 @@ export default defineConfig({
 	},
 	overrides: [
 		{
+			// the presets turn these off in TypeScript files, most on the theory that the compiler catches them
+			files: ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],
+			rules: {
+				// the pinned tsc accepts a derived constructor that calls super() on only some paths, and `new` then throws
+				"eslint/constructor-super": "error",
+				"eslint/no-class-assign": "off", // tsc reports this as TS2629
+				"eslint/no-const-assign": "off", // tsc reports this as TS2588
+				"eslint/no-dupe-keys": "off", // tsc reports this as TS1117
+				"eslint/no-func-assign": "off", // tsc reports this as TS2630
+				"eslint/no-import-assign": "off", // tsc reports this as TS2540
+				"eslint/no-new-native-nonconstructor": "off", // tsc reports this as TS7009
+				"eslint/no-obj-calls": "off", // tsc reports this as TS2349
+				"eslint/no-setter-return": "off", // tsc reports this as TS2408
+				"eslint/no-this-before-super": "off", // tsc reports this as TS17009
+				"eslint/no-unreachable": "off", // tsc reports this as TS7027, since tsconfig.json sets allowUnreachableCode to false
+				"eslint/no-unsafe-negation": "off", // tsc reports this as TS2322, and oxfmt's parentheses hide it from the rule
+				"eslint/no-undef": "off", // tsc reports this as TS2304
+				"eslint/getter-return": "off", // oxlint skips it in TypeScript files, and tsc reports this as TS2378
+				"eslint/no-dupe-class-members": "off", // oxlint skips it in TypeScript files, and tsc reports this as TS2393
+				"eslint/no-with": "off", // a module is strict, so the parser rejects it first, and tsc reports this as TS1101
+				"eslint/no-throw-literal": "off", // typescript/only-throw-error, which the preset turns on, reports this
+			},
+		},
+		{
 			files: ["**/*.test.ts"],
 			plugins: ["jest"],
 		},
