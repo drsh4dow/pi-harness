@@ -72,7 +72,6 @@ export const guideEvents: ReadonlyArray<GuideEvent> = [
 	{ name: "edit GLOSSARY", guides: ["domain-modeling"], trigger: edit(/GLOSSARY[^/]*\.md$/u), blocks: false },
 	{ name: "edit an ADR", guides: ["documentation-and-adrs"], trigger: edit(/\/adr\/[^/]+\.md$/u), blocks: false },
 	{ name: "group of 3+ leaves", guides: ["swarm"], trigger: { kind: "group", size: 3 }, blocks: true },
-	{ name: "write USER_ACTION_ITEMS", guides: ["wizard"], trigger: edit(/USER_ACTION_ITEMS\.md$/u), blocks: false },
 	{
 		name: "media reference",
 		guides: ["dumpfile"],
