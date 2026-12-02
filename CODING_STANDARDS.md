@@ -61,7 +61,7 @@ Each durable value has one writer:
 These registries stay, since each is a selection, or a tool fails on a missing entry:
 
 - `childExtensions` in `src/features/owned-work/child.ts` picks the extensions delegates load.
-- `knip.jsonc` entries and the default-export override in `.oxlintrc.jsonc` list the files pi loads by path.
+- `knip.jsonc` entries and the default-export override in `oxlint.config.ts` list the files pi loads by path.
 - A new top-level source folder needs a place in the `lint`, `boundaries` and `width` scripts of `package.json`, in `include` of `tsconfig.json` and in `project` of `knip.jsonc`. Nothing catches a folder left out.
 
 ## Growth
@@ -86,7 +86,7 @@ What is left is what the callers use, and it stays in `index.ts`.
 | Rule                                                                                                                                                 | Gate                                                                                        |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Code is formatted                                                                                                                                    | `oxfmt --check`                                                                             |
-| Every stable oxlint rule holds, and each rule that is off has its reason beside it                                                                   | `bun run lint`, `.oxlintrc.jsonc`, `oxlint-effect.json`                                     |
+| Every stable oxlint rule and every `@cloudflare/oxlint-config` rule holds, and each rule that is off has its reason beside it                        | `bun run lint`, `oxlint.config.ts`, `oxlint-effect.json`                                    |
 | Types are strict, and TypeScript syntax is erasable                                                                                                  | `bun run lint`, which reports compiler errors as `typescript(TS…)`, `tsconfig.json`         |
 | A file holds at most 600 lines                                                                                                                       | oxlint `eslint/max-lines`                                                                   |
 | A function takes at most 3 parameters, and pi's handlers in `src/features/owned-work/session/tools.ts` and `src/features/skill-menu/index.ts` take 5 | oxlint `eslint/max-params`                                                                  |
@@ -113,7 +113,7 @@ What is left is what the callers use, and it stays in `index.ts`.
 
 ## Rules that need judgment
 
-- **A gate that fails caught something.** Fix the code. When a rule is wrong for this repo, such as an Effect or pi idiom it rejects, take it to the user with what it flags and your pick. A rule goes off only with their approval, or when files prove that no spelling satisfies it and another rule together. Its off line in `.oxlintrc.jsonc` names the reason, and the idiom joins `tools/oxlint/fixtures/effect-pi-idioms.ts`. An exception for one file is an override in `.oxlintrc.jsonc` or a line in `size-limits.txt`, with its reason.
+- **A gate that fails caught something.** Fix the code. When a rule is wrong for this repo, such as an Effect or pi idiom it rejects, take it to the user with what it flags and your pick. A rule goes off only with their approval, or when files prove that no spelling satisfies it and another rule together. Its off line in `oxlint.config.ts` names the reason, and the idiom joins `tools/oxlint/fixtures/effect-pi-idioms.ts`. An exception for one file is an override in `oxlint.config.ts` or a line in `size-limits.txt`, with its reason.
 - **Each durable value has one writer.** A new file, store or label gets its folder in `src/client/` before a feature writes it, and every writer calls that client.
 - **New product work adds a folder.** A new piece of behavior goes in `src/features/<name>/`, with its entry file in `agent/extensions/<name>/index.ts` or `agent/bin/<name>.ts`.
 - **Tests run in parallel workers.** A test shares no fixed path, port or process with another file.
