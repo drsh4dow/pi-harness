@@ -194,9 +194,7 @@ test("three compactions keep the union of their file lists and feed each narrati
 afterAll(() =>
 	run(
 		Effect.flatMap(FileSystem.FileSystem, (fs) =>
-			Effect.forEach([scratch, sessionDir], (folder) => fs.remove(folder, { recursive: true, force: true }), {
-				concurrency: 1,
-			}),
+			Effect.forEach([scratch, sessionDir], (folder) => fs.remove(folder, { recursive: true, force: true })),
 		),
 	),
 );

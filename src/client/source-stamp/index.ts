@@ -18,7 +18,7 @@ export const sourceStampLayer: Layer.Layer<SourceStamp, never, FileSystem.FileSy
 	Effect.map(FileSystem.FileSystem, (fs) =>
 		SourceStamp.of({
 			of: (files) =>
-				Effect.forEach(files, (file) => fs.readFileString(file), { concurrency: 1 }).pipe(
+				Effect.forEach(files, (file) => fs.readFileString(file)).pipe(
 					Effect.map((texts) => Hash.string(Arr.join(texts, "\n"))),
 					Effect.orElseSucceed(() => Hash.string(uuidv7())),
 				),

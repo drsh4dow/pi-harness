@@ -120,15 +120,11 @@ const budgetRows = [
 test.each(Arr.map(budgetRows, (row, rowAt) => ({ ...row, rowAt })))("$name", (row) =>
 	run(
 		Effect.gen(function* () {
-			const skills = yield* Effect.forEach(
-				row.sizes,
-				(size, at) => {
-					const name = `budget-${String(row.rowAt)}-${String(row.sizes.length - at)}`;
+			const skills = yield* Effect.forEach(row.sizes, (size, at) => {
+				const name = `budget-${String(row.rowAt)}-${String(row.sizes.length - at)}`;
 
-					return writeSkill(name, skillText(name, size));
-				},
-				{ concurrency: 1 },
-			);
+				return writeSkill(name, skillText(name, size));
+			});
 
 			const { entry } = yield* compactAfterReading({ read: Arr.map(skills, ({ text }) => text), skills });
 			const paths = Arr.map(skills, ({ path }) => path);

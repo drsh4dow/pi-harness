@@ -141,14 +141,11 @@ const openWire = Effect.fn("openWire")(function* (root: { readonly world: World;
 	const { layout } = root.world;
 	const ids = yield* Ref.make(0);
 
-	const channels = yield* Effect.all(
-		{
-			input: Queue.unbounded<string, Cause.Done>(),
-			stdoutRecords: PubSub.unbounded<Inbound>(),
-			ended: Deferred.make<number>(),
-		},
-		{ concurrency: 1 },
-	);
+	const channels = yield* Effect.all({
+		input: Queue.unbounded<string, Cause.Done>(),
+		stdoutRecords: PubSub.unbounded<Inbound>(),
+		ended: Deferred.make<number>(),
+	});
 
 	yield* spawned({ ...root, channels });
 

@@ -125,9 +125,7 @@ const linkAgent = Effect.fn("linkAgent")(function* (layout: Layout, humanAgent: 
 	const gitignore = yield* fs.readFileString(`${worktree}/.gitignore`);
 	const shipped = yield* Effect.filter(harnessEntries(gitignore), (entry) => fs.exists(`${worktree}/agent/${entry}`));
 
-	yield* Effect.forEach(shipped, (entry) => fs.symlink(`${worktree}/agent/${entry}`, `${layout.agent}/${entry}`), {
-		concurrency: 1,
-	});
+	yield* Effect.forEach(shipped, (entry) => fs.symlink(`${worktree}/agent/${entry}`, `${layout.agent}/${entry}`));
 	yield* fs.symlink(`${humanAgent}/auth.json`, `${layout.agent}/auth.json`);
 	yield* Effect.addFinalizer(() => Effect.ignore(fs.remove(`${layout.agent}/auth.json`)));
 
@@ -169,17 +167,14 @@ const writeConfig = Effect.fn("writeConfig")(function* (layout: Layout, setup: R
 const writeFiles = Effect.fn("writeFiles")(function* (layout: Layout, setup: RunSetup) {
 	const fs = yield* FileSystem.FileSystem;
 
-	yield* Effect.forEach(
-		Rec.toEntries(setup.files?.(layout) ?? {}),
-		([file, json]) =>
-			Effect.gen(function* () {
-				const path = `${layout.home}/${file}`;
-				const text = yield* encodeJson(json);
+	yield* Effect.forEach(Rec.toEntries(setup.files?.(layout) ?? {}), ([file, json]) =>
+		Effect.gen(function* () {
+			const path = `${layout.home}/${file}`;
+			const text = yield* encodeJson(json);
 
-				yield* fs.makeDirectory(Str.replace(/\/[^/]*$/u, "")(path), { recursive: true, mode: 0o700 });
-				yield* fs.writeFileString(path, text, { mode: 0o600 });
-			}),
-		{ concurrency: 1 },
+			yield* fs.makeDirectory(Str.replace(/\/[^/]*$/u, "")(path), { recursive: true, mode: 0o700 });
+			yield* fs.writeFileString(path, text, { mode: 0o600 });
+		}),
 	);
 });
 
@@ -252,10 +247,8 @@ export const openWorld = (input: {
 		const { humanHome, env: isolated } = yield* envOf(layout, input.own);
 		const env = { ...isolated, ...input.setup.rootEnv };
 
-		yield* Effect.forEach(
-			[layout.agent, layout.bin, layout.probe, layout.project, layout.sessions],
-			(folder) => fs.makeDirectory(folder, { recursive: true }),
-			{ concurrency: 1 },
+		yield* Effect.forEach([layout.agent, layout.bin, layout.probe, layout.project, layout.sessions], (folder) =>
+			fs.makeDirectory(folder, { recursive: true }),
 		);
 
 		const pi = yield* resolvePi(layout, env);

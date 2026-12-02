@@ -116,7 +116,7 @@ export const slicesLayer = ({
 
 			yield* rootPid.pipe(
 				Option.toArray,
-				Effect.forEach((pid) => watchRoot(spawner, slice, pid), { concurrency: 1 }),
+				Effect.forEach((pid) => watchRoot(spawner, slice, pid)),
 				Effect.orDie,
 			);
 

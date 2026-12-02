@@ -58,10 +58,8 @@ export const watchCall = Effect.fn("watchCall")(function* (
 ) {
 	const stateFolder = yield* StateFolder;
 
-	const seen = yield* Effect.forEach(
-		foldersIn({ home, input }),
-		(folder) => Effect.map(stateFolder.fingerprint(folder), (before) => [folder, before] as const),
-		{ concurrency: 1 },
+	const seen = yield* Effect.forEach(foldersIn({ home, input }), (folder) =>
+		Effect.map(stateFolder.fingerprint(folder), (before) => [folder, before] as const),
 	);
 
 	if (seen.length > 0) {
@@ -113,19 +111,14 @@ export const finishCall = Effect.fn("finishCall")(function* (
 
 	watched.delete(result.toolCallId);
 
-	const changes = yield* Effect.forEach(
-		seen,
-		([folder, before]) =>
-			Effect.map(stateFolder.fingerprint(folder), (after) => ({ folder, names: changedNames(before, after) })),
-		{ concurrency: 1 },
+	const changes = yield* Effect.forEach(seen, ([folder, before]) =>
+		Effect.map(stateFolder.fingerprint(folder), (after) => ({ folder, names: changedNames(before, after) })),
 	);
 
 	const changed = Arr.filter(changes, ({ names }) => names.length > 0);
 
-	const reports = yield* Effect.forEach(
-		changed,
-		({ folder, names }) => Effect.forEach(names, (name) => reportOn(folder, name), { concurrency: 1 }),
-		{ concurrency: 1 },
+	const reports = yield* Effect.forEach(changed, ({ folder, names }) =>
+		Effect.forEach(names, (name) => reportOn(folder, name)),
 	);
 
 	const checked = Arr.match(Arr.getSomes(Arr.flatten(reports)), {

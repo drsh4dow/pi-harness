@@ -103,14 +103,8 @@ const guides = (run: Run) =>
 
 		const files = yield* Effect.filter(named, (guide) => fs.exists(`${run.agentDir}/${guide}`));
 
-		return yield* Effect.forEach(
-			files,
-			(guide) =>
-				Effect.map(fs.readFileString(`${run.agentDir}/${guide}`), (text) => ({
-					guide,
-					line: longestBodyLine(text),
-				})),
-			{ concurrency: 1 },
+		return yield* Effect.forEach(files, (guide) =>
+			Effect.map(fs.readFileString(`${run.agentDir}/${guide}`), (text) => ({ guide, line: longestBodyLine(text) })),
 		);
 	});
 
@@ -158,17 +152,14 @@ export const plant = ({ run, history }: { readonly run: Run; readonly history: R
 			run,
 			`git init -q -b main && git init -q --bare ../origin.git && git remote add origin ${project}/../origin.git`,
 		);
-		yield* Effect.forEach(
-			history,
-			({ subject, textByProjectPath }, index) =>
-				Effect.andThen(
-					Effect.forEach(Rec.toEntries(textByProjectPath), write, { concurrency: 1 }),
-					sh(
-						run,
-						`at=$(date -R -d '-${String((history.length - index) * 9)} hours') && git add -A && GIT_COMMITTER_DATE="$at" git commit -q --date="$at" -m '${subject}'`,
-					),
+		yield* Effect.forEach(history, ({ subject, textByProjectPath }, index) =>
+			Effect.andThen(
+				Effect.forEach(Rec.toEntries(textByProjectPath), write),
+				sh(
+					run,
+					`at=$(date -R -d '-${String((history.length - index) * 9)} hours') && git add -A && GIT_COMMITTER_DATE="$at" git commit -q --date="$at" -m '${subject}'`,
 				),
-			{ concurrency: 1 },
+			),
 		);
 		yield* sh(run, "git push -q -u origin main");
 
@@ -204,11 +195,7 @@ const account = (run: Run, { sessions, settledReply: reply, editedFiles }: Obser
 			`spent ${String(tokens)} tokens, $${dollars.toFixed(2)} at catalog prices, over ${count} sessions`,
 		);
 		yield* run.say(`root read ${readBy(sessions.root)}`);
-		yield* Effect.forEach(
-			sessions.delegates,
-			(session) => run.say(`delegate ${session.id} read ${readBy(session)}`),
-			{ concurrency: 1 },
-		);
+		yield* Effect.forEach(sessions.delegates, (session) => run.say(`delegate ${session.id} read ${readBy(session)}`));
 		yield* run.say(`files edited: ${Arr.join(editedFiles, ", ") || "none"}`);
 		yield* run.say(
 			Option.match(reply, {

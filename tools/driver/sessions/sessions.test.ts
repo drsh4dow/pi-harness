@@ -38,13 +38,10 @@ const read = (files: Readonly<Record<string, string>>) =>
 		const path = yield* Path.Path;
 		const tmp = yield* fs.makeTempDirectoryScoped();
 
-		yield* Effect.forEach(
-			Rec.toEntries(files),
-			([name, text]) =>
-				Effect.andThen(fs.makeDirectory(path.dirname(`${tmp}/${name}`), { recursive: true }), () =>
-					fs.writeFileString(`${tmp}/${name}`, text),
-				),
-			{ concurrency: 1 },
+		yield* Effect.forEach(Rec.toEntries(files), ([name, text]) =>
+			Effect.andThen(fs.makeDirectory(path.dirname(`${tmp}/${name}`), { recursive: true }), () =>
+				fs.writeFileString(`${tmp}/${name}`, text),
+			),
 		);
 
 		const sessions = yield* readSessions({

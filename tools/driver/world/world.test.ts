@@ -183,10 +183,8 @@ exec sleep 600
 const fakesIn = Effect.fn("fakesIn")(function* (tmp: string) {
 	const fs = yield* FileSystem.FileSystem;
 
-	yield* Effect.forEach(
-		[`${tmp}/human/.pi/agent`, `${tmp}/fakes`, `${tmp}/real`, `${tmp}/pi-driver`],
-		(folder) => fs.makeDirectory(folder, { recursive: true }),
-		{ concurrency: 1 },
+	yield* Effect.forEach([`${tmp}/human/.pi/agent`, `${tmp}/fakes`, `${tmp}/real`, `${tmp}/pi-driver`], (folder) =>
+		fs.makeDirectory(folder, { recursive: true }),
 	);
 	yield* fs.writeFileString(`${tmp}/human/.pi/agent/auth.json`, "{}");
 	yield* fs.writeFileString(`${tmp}/human/.gitconfig`, "");
@@ -243,11 +241,8 @@ test("openWorld: the agent folder links into agentDir, but auth.json, which link
 			const { seen, world, tmp } = yield* inWorld({
 				during: ({ layout: { agent } }) =>
 					Effect.flatMap(fs.readDirectory(agent), (names) =>
-						Effect.forEach(
-							names,
-							(name) =>
-								Effect.map(Effect.option(fs.readLink(`${agent}/${name}`)), (target) => [name, target] as const),
-							{ concurrency: 1 },
+						Effect.forEach(names, (name) =>
+							Effect.map(Effect.option(fs.readLink(`${agent}/${name}`)), (target) => [name, target] as const),
 						),
 					),
 			});
@@ -268,15 +263,12 @@ test("openWorld: closing the world removes the auth.json link and runtime folder
 			const { world, tmp } = yield* inWorld({ during: () => Effect.void });
 			const core = yield* Effect.map(fs.readFileString(`${tmp}/core.pid`), Number);
 
-			const after = yield* Effect.all(
-				{
-					link: fs.exists(`${world.layout.agent}/auth.json`),
-					humanAuth: fs.exists(`${tmp}/human/.pi/agent/auth.json`),
-					runtime: fs.exists(world.layout.runtime),
-					folder: fs.exists(world.layout.folder),
-				},
-				{ concurrency: 1 },
-			);
+			const after = yield* Effect.all({
+				link: fs.exists(`${world.layout.agent}/auth.json`),
+				humanAuth: fs.exists(`${tmp}/human/.pi/agent/auth.json`),
+				runtime: fs.exists(world.layout.runtime),
+				folder: fs.exists(world.layout.folder),
+			});
 
 			expect({ ...after, core: isAlive(core) }).toEqual({
 				link: false,
@@ -305,7 +297,7 @@ test("openWorld: pi in the run folder runs the real pi with the probe", () =>
 
 			const { seen } = yield* inWorld({
 				during: ({ exec, layout: { project } }) =>
-					Effect.all({ ran: exec(["pi", "a"]), cwd: fs.realPath(project) }, { concurrency: 1 }),
+					Effect.all({ ran: exec(["pi", "a"]), cwd: fs.realPath(project) }),
 			});
 
 			expect(seen.ran).toEqual({ code: 0, output: `{"argv":["-e","${probe}","a"],"cwd":"${seen.cwd}"}\n` });
@@ -319,14 +311,11 @@ test("openWorld: pi outside the run folder exits 2 without starting, and each re
 
 			const { seen, world } = yield* inWorld({
 				during: ({ exec }) =>
-					Effect.forEach(
-						["/", "/tmp"],
-						(outside) =>
-							Effect.map(exec(["sh", "-c", 'cd "$1" && pi a', "sh", outside]), ({ code, output }) => ({
-								code,
-								started: Str.includes('"argv"')(output),
-							})),
-						{ concurrency: 1 },
+					Effect.forEach(["/", "/tmp"], (outside) =>
+						Effect.map(exec(["sh", "-c", 'cd "$1" && pi a', "sh", outside]), ({ code, output }) => ({
+							code,
+							started: Str.includes('"argv"')(output),
+						})),
 					),
 			});
 
@@ -391,10 +380,7 @@ test("openWorld: the setup's settings and models land in the run's agent folder"
 			const { seen } = yield* inWorld({
 				setup: { settings: { compaction: { enabled: false } }, models: { "ultra-a": override } },
 				during: ({ layout: { agent } }) =>
-					Effect.all(
-						{ settings: readJson(`${agent}/settings.json`), models: readJson(`${agent}/models.json`) },
-						{ concurrency: 1 },
-					),
+					Effect.all({ settings: readJson(`${agent}/settings.json`), models: readJson(`${agent}/models.json`) }),
 			});
 
 			expect(seen).toEqual({
@@ -417,10 +403,7 @@ test.each(configRows)("openWorld: settings.json, and $name", ({ setup, models })
 			const { seen } = yield* inWorld({
 				setup,
 				during: ({ layout: { agent } }) =>
-					Effect.all(
-						{ settings: fs.exists(`${agent}/settings.json`), models: fs.exists(`${agent}/models.json`) },
-						{ concurrency: 1 },
-					),
+					Effect.all({ settings: fs.exists(`${agent}/settings.json`), models: fs.exists(`${agent}/models.json`) }),
 			});
 
 			expect(seen).toEqual({ settings: true, models });
@@ -437,20 +420,14 @@ test("openWorld: a setup file lands under HOME by its path, owner-only, in owner
 			const { seen, world } = yield* inWorld({
 				setup: { files: ({ home }) => ({ ".config/fake/config.json": { home } }) },
 				during: ({ layout: { home } }) =>
-					Effect.all(
-						{
-							json: readJson(`${home}/.config/fake/config.json`),
-							modes: Effect.all(
-								[
-									modeOf(`${home}/.config`),
-									modeOf(`${home}/.config/fake`),
-									modeOf(`${home}/.config/fake/config.json`),
-								],
-								{ concurrency: 1 },
-							),
-						},
-						{ concurrency: 1 },
-					),
+					Effect.all({
+						json: readJson(`${home}/.config/fake/config.json`),
+						modes: Effect.all([
+							modeOf(`${home}/.config`),
+							modeOf(`${home}/.config/fake`),
+							modeOf(`${home}/.config/fake/config.json`),
+						]),
+					}),
 			});
 
 			expect(seen).toEqual({ json: { home: world.layout.home }, modes: ["40700", "40700", "100600"] });

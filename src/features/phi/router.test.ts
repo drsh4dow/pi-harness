@@ -106,7 +106,7 @@ test("an account no mock stands for gets an endpoint that refuses a connection",
 		Effect.gen(function* () {
 			const all = yield* accounts;
 			const unmocked = Arr.filter(all, (account) => Option.isNone(mockOf(account)));
-			const refused = yield* Effect.forEach(unmocked, ({ endpoint }) => refuses(endpoint), { concurrency: 1 });
+			const refused = yield* Effect.forEach(unmocked, ({ endpoint }) => refuses(endpoint));
 
 			expect(Arr.map(unmocked, ({ name }) => name)).toEqual(["ultra-b", "codex", "openai"]);
 			expect(refused).toEqual([true, true, true]);
@@ -118,10 +118,8 @@ test("a Claude account's login folder sits in the run's HOME and holds a fake .c
 		Effect.gen(function* () {
 			const folders = yield* loginFoldersOf("anthropic");
 
-			const logins = yield* Effect.forEach(
-				folders,
-				(folder) => Schema.decodeUnknownEffect(ClaudeLogin)(fileAt(`${inHome(folder)}/.credentials.json`)),
-				{ concurrency: 1 },
+			const logins = yield* Effect.forEach(folders, (folder) =>
+				Schema.decodeUnknownEffect(ClaudeLogin)(fileAt(`${inHome(folder)}/.credentials.json`)),
 			);
 
 			expect(folders).toEqual([`${home}/.local/share/fake-logins/ultra-a`, `${home}/.local/share/fake-logins/ent`]);
@@ -137,10 +135,8 @@ test("a Codex account's login folder sits in the run's HOME and holds an auth.js
 		Effect.gen(function* () {
 			const folders = yield* loginFoldersOf("openai");
 
-			const logins = yield* Effect.forEach(
-				folders,
-				(folder) => Schema.decodeUnknownEffect(CodexLogin)(fileAt(`${inHome(folder)}/auth.json`)),
-				{ concurrency: 1 },
+			const logins = yield* Effect.forEach(folders, (folder) =>
+				Schema.decodeUnknownEffect(CodexLogin)(fileAt(`${inHome(folder)}/auth.json`)),
 			);
 
 			expect(folders).toEqual([`${home}/.local/share/fake-logins/codex`]);

@@ -95,7 +95,7 @@ const loaded = (pi: ExtensionAPI, ctx: ExtensionContext) =>
 		}
 
 		const fs = yield* FileSystem.FileSystem;
-		const extensions = yield* Effect.forEach(extensionFilesOf(pi), (file) => fs.realPath(file), { concurrency: 1 });
+		const extensions = yield* Effect.forEach(extensionFilesOf(pi), (file) => fs.realPath(file));
 		const settings = yield* asJsonObject(pi.getSettings());
 		const socket = yield* Config.option(Config.String("HC_TERMINAL_SOCKET"));
 

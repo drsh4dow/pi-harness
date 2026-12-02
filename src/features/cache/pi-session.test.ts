@@ -130,14 +130,12 @@ const sessionEntries = (runs: ReadonlyArray<ReadonlyArray<string>>) =>
 					}).exited,
 			);
 
-		yield* Effect.forEach(runs, prompt, { concurrency: 1 });
+		yield* Effect.forEach(runs, prompt);
 
 		const [file = ""] = yield* fs.readDirectory(sessions);
 		const lines = yield* fs.readFileString(`${sessions}/${file}`);
 
-		return yield* Effect.forEach(Arr.filter(Str.split(lines, "\n"), Str.isNonEmpty), (line) => decodeLine(line), {
-			concurrency: 1,
-		});
+		return yield* Effect.forEach(Arr.filter(Str.split(lines, "\n"), Str.isNonEmpty), (line) => decodeLine(line));
 	}).pipe(Effect.scoped);
 
 test("in pi, a reply that misses the cache gets its entry right before it, and the first reply none", () =>
@@ -148,10 +146,7 @@ test("in pi, a reply that misses the cache gets its entry right before it, and t
 				["-c", "--", second],
 			]);
 
-			const kinds = yield* Effect.forEach(entries, (entry) => Effect.map(decodeEntry(entry), kindOf), {
-				concurrency: 1,
-			});
-
+			const kinds = yield* Effect.forEach(entries, (entry) => Effect.map(decodeEntry(entry), kindOf));
 			const replies = Arr.filter(kinds, isReplyOrMiss);
 
 			expect(replies).toEqual(["assistant", entryKind, "assistant"]);

@@ -101,7 +101,7 @@ const openInTab = ({ plan, manager, source, space, cwd, env }: TabRequest) =>
 			return sessions.branch({ source, dir: manager.getSessionDir(), leaf, note });
 		};
 
-		const session = yield* Effect.forEach(Option.toArray(plan.leaf), branch, { concurrency: 1 });
+		const session = yield* Effect.forEach(Option.toArray(plan.leaf), branch);
 
 		const draft = Option.match(plan.draft, { onNone: () => ({}), onSome: (text) => ({ [draftVariable]: text }) });
 

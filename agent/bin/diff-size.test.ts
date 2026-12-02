@@ -16,10 +16,8 @@ const git = (...args: ReadonlyArray<string>) =>
 
 const commitFiles = (files: Readonly<Record<string, string | Uint8Array>>) =>
 	Effect.gen(function* () {
-		yield* Effect.forEach(
-			Rec.toEntries(files),
-			([path, body]) => Effect.promise(() => Bun.write(`${repo}/${path}`, body)),
-			{ concurrency: 1 },
+		yield* Effect.forEach(Rec.toEntries(files), ([path, body]) =>
+			Effect.promise(() => Bun.write(`${repo}/${path}`, body)),
 		);
 		yield* git("add", ".");
 		yield* git("commit", "-q", "-m", "files");
@@ -75,14 +73,11 @@ const diffSize = (cwd: string, args: ReadonlyArray<string>) =>
 			stderr: "pipe",
 		});
 
-		const { code, stdout, stderr } = yield* Effect.all(
-			{
-				code: Effect.promise(() => run.exited),
-				stdout: Effect.promise(() => new Response(run.stdout).text()),
-				stderr: Effect.promise(() => new Response(run.stderr).text()),
-			},
-			{ concurrency: 1 },
-		);
+		const { code, stdout, stderr } = yield* Effect.all({
+			code: Effect.promise(() => run.exited),
+			stdout: Effect.promise(() => new Response(run.stdout).text()),
+			stderr: Effect.promise(() => new Response(run.stderr).text()),
+		});
 
 		const lines = Arr.filter(Str.split(`${stdout}${stderr}`, "\n"), Str.isNonEmpty);
 

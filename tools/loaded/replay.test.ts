@@ -82,18 +82,13 @@ const replayed = Effect.gen(function* () {
 	yield* Effect.forEach(
 		[`${root}/tools/loaded`, `${root}/agent/skills`, `${root}/agent/principles`, sessions],
 		(dir) => fs.makeDirectory(dir, { recursive: true }),
-		{ concurrency: 1 },
 	);
 	yield* fs.copyFile(`${import.meta.dirname}/replay.ts`, `${root}/tools/loaded/replay.ts`);
-	yield* Effect.forEach(
-		["package.json", "node_modules", "src"],
-		(entry) => fs.symlink(`${repo}/${entry}`, `${root}/${entry}`),
-		{ concurrency: 1 },
+	yield* Effect.forEach(["package.json", "node_modules", "src"], (entry) =>
+		fs.symlink(`${repo}/${entry}`, `${root}/${entry}`),
 	);
-	yield* Effect.forEach(
-		guides,
-		(name) => fs.writeFileString(`${root}/agent/principles/${name}.md`, `# ${name}\n\n${bodyOf(name)}\n`),
-		{ concurrency: 1 },
+	yield* Effect.forEach(guides, (name) =>
+		fs.writeFileString(`${root}/agent/principles/${name}.md`, `# ${name}\n\n${bodyOf(name)}\n`),
 	);
 
 	writeSession({ root, sessions });

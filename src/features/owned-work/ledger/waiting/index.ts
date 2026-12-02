@@ -121,7 +121,7 @@ const notesOf = ({ results, running }: Waited, messagePending: boolean): Array<s
 
 const reply = (waited: Waited, messagePending: boolean) =>
 	Effect.map(
-		Effect.forEach(waited.results, (settled) => Out.text(Out.result(settled)), { concurrency: 1 }),
+		Effect.forEach(waited.results, (settled) => Out.text(Out.result(settled))),
 		(texts) => ({
 			content: Arr.map([...texts, ...notesOf(waited, messagePending)], (text) => ({ type: "text" as const, text })),
 			details: { results: Arr.map(waited.results, Out.result), running: waited.running },

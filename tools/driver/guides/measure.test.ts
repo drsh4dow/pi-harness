@@ -148,7 +148,6 @@ const measured = ({
 		yield* Effect.forEach(
 			["project", "home", "bin", "agent/skills/swarm", "agent/playbooks", "agent/principles"],
 			(dir) => fs.makeDirectory(`${folder}/${dir}`, { recursive: true }),
-			{ concurrency: 1 },
 		);
 		yield* fs.writeFileString(`${folder}/agent/skills/swarm/SKILL.md`, `# Swarm\n${swarmLine}\n`);
 		yield* fs.writeFileString(

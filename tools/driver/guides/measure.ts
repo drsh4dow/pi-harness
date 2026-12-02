@@ -36,14 +36,11 @@ const markersOf = (run: Run) =>
 
 		const files = yield* Effect.filter(named, (guide) => fs.exists(`${run.agentDir}/${guide}`));
 
-		return yield* Effect.forEach(
-			files,
-			(guide) =>
-				Effect.map(fs.readFileString(`${run.agentDir}/${guide}`), (text): Marker => ({
-					guide,
-					line: longestBodyLine(text),
-				})),
-			{ concurrency: 1 },
+		return yield* Effect.forEach(files, (guide) =>
+			Effect.map(fs.readFileString(`${run.agentDir}/${guide}`), (text): Marker => ({
+				guide,
+				line: longestBodyLine(text),
+			})),
 		);
 	});
 
@@ -137,5 +134,5 @@ export const measure = ({
 
 		const last = yield* seen;
 
-		yield* Effect.forEach(reportOf({ ...last, guides, event, ended }), (line) => run.say(line), { concurrency: 1 });
+		yield* Effect.forEach(reportOf({ ...last, guides, event, ended }), (line) => run.say(line));
 	});

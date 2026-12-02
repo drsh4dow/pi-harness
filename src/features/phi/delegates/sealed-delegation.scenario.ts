@@ -178,7 +178,7 @@ scenario({
 			const fs = yield* FileSystem.FileSystem;
 			const planted = yield* plant(run);
 
-			yield* Effect.forEach(tasks, delegateTo(run), { concurrency: 1 });
+			yield* Effect.forEach(tasks, delegateTo(run));
 
 			const sessions = yield* run.waitFor("both delegates' sessions", "10 seconds", (found) =>
 				Option.liftPredicate(found, ({ delegates }) => delegates.length === tasks.length),

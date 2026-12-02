@@ -76,7 +76,7 @@ const laneWith = (name: string, others: ReadonlyArray<string>) =>
 		const lane = `${folder}/${name}`;
 
 		yield* fs.makeDirectory(lane, { recursive: true });
-		yield* Effect.forEach(others, (file) => fs.writeFileString(`${lane}/${file}`, otherHolder), { concurrency: 1 });
+		yield* Effect.forEach(others, (file) => fs.writeFileString(`${lane}/${file}`, otherHolder));
 
 		return lane;
 	});

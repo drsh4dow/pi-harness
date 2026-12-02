@@ -262,14 +262,8 @@ const fakeHc = (socket: string) =>
 	);
 
 const labelsSent = (requests: ReadonlyArray<string>) =>
-	Effect.forEach(
-		requests,
-		(line) =>
-			Effect.map(Schema.decodeEffect(LabelRequest)(line), ({ params }) => [
-				params.terminal,
-				params.labels["pi.state"],
-			]),
-		{ concurrency: 1 },
+	Effect.forEach(requests, (line) =>
+		Effect.map(Schema.decodeEffect(LabelRequest)(line), ({ params }) => [params.terminal, params.labels["pi.state"]]),
 	);
 
 const withExtension = <Value, Failure, Needs>(

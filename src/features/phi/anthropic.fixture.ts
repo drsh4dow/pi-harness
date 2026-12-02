@@ -122,10 +122,8 @@ const eventsOf = Effect.fn("eventsOf")(function* (reply: Reply, model: string, i
 const sseOf = Effect.fn("sseOf")(function* (reply: Reply, model: string, id: string) {
 	const events = yield* eventsOf(reply, model, id);
 
-	const frames = yield* Effect.forEach(
-		events,
-		(event) => Effect.map(encodeJson(event), (json) => `event: ${event.type}\ndata: ${json}\n\n`),
-		{ concurrency: 1 },
+	const frames = yield* Effect.forEach(events, (event) =>
+		Effect.map(encodeJson(event), (json) => `event: ${event.type}\ndata: ${json}\n\n`),
 	);
 
 	return Arr.join(frames, "");

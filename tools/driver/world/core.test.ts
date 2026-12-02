@@ -160,10 +160,8 @@ const coreIn = (tmp: string) => {
 	return Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 
-		yield* Effect.forEach(
-			[layout.folder, layout.home, layout.runtime],
-			(folder) => fs.makeDirectory(folder, { recursive: true }),
-			{ concurrency: 1 },
+		yield* Effect.forEach([layout.folder, layout.home, layout.runtime], (folder) =>
+			fs.makeDirectory(folder, { recursive: true }),
 		);
 
 		return { layout, env };

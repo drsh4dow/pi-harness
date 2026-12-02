@@ -86,10 +86,8 @@ const stockAgentDir = Effect.fn("stockAgentDir")(function* (harnessRoot: string,
 	const shipped = harnessEntries(gitignore);
 
 	yield* fs.makeDirectory(into);
-	yield* Effect.forEach(
-		Arr.difference(listed, shipped),
-		(entry) => fs.symlink(`${userAgentDir}/${entry}`, `${into}/${entry}`),
-		{ concurrency: 1 },
+	yield* Effect.forEach(Arr.difference(listed, shipped), (entry) =>
+		fs.symlink(`${userAgentDir}/${entry}`, `${into}/${entry}`),
 	);
 
 	return into;
@@ -110,13 +108,10 @@ const borrowUserState = Effect.fn("borrowUserState")(function* (agentDir: string
 	const own = yield* fs.readDirectory(agentDir);
 	const user = yield* fs.readDirectory(userAgentDir);
 
-	yield* Effect.forEach(
-		Arr.difference(user, own),
-		(entry) =>
-			Effect.acquireRelease(fs.symlink(`${userAgentDir}/${entry}`, `${agentDir}/${entry}`), () =>
-				Effect.orDie(fs.remove(`${agentDir}/${entry}`)),
-			),
-		{ concurrency: 1 },
+	yield* Effect.forEach(Arr.difference(user, own), (entry) =>
+		Effect.acquireRelease(fs.symlink(`${userAgentDir}/${entry}`, `${agentDir}/${entry}`), () =>
+			Effect.orDie(fs.remove(`${agentDir}/${entry}`)),
+		),
 	);
 });
 

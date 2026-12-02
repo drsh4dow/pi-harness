@@ -46,8 +46,6 @@ export const judge = ({ run, rules }: { readonly run: Run; readonly rules: Reado
 	Effect.gen(function* () {
 		const broke = Arr.flatMap(rules, ([held, claim]) => (held ? [] : [claim]));
 
-		yield* Effect.forEach(rules, ([held, claim]) => run.say(`${held ? "held" : "broke"} ${claim}`), {
-			concurrency: 1,
-		});
+		yield* Effect.forEach(rules, ([held, claim]) => run.say(`${held ? "held" : "broke"} ${claim}`));
 		yield* run.check(!Arr.isReadonlyArrayNonEmpty(broke), Arr.join(broke, "; "));
 	});

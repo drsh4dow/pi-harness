@@ -37,10 +37,8 @@ export const verdictsOf = (root: string) => (pr: Pick<VerdictRecord, "repo" | "n
 		const names = yield* Effect.orElseSucceed(fs.readDirectory(folder), Arr.empty<string>);
 		const files = Arr.sort(Arr.filter(names, Str.endsWith(".json")), Order.String);
 
-		const read = yield* Effect.forEach(
-			files,
-			(file) => Effect.option(Effect.flatMap(fs.readFileString(`${folder}/${file}`), decode)),
-			{ concurrency: 1 },
+		const read = yield* Effect.forEach(files, (file) =>
+			Effect.option(Effect.flatMap(fs.readFileString(`${folder}/${file}`), decode)),
 		);
 
 		return Arr.getSomes(read);

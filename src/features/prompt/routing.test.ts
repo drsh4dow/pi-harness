@@ -38,26 +38,23 @@ const modelSkills = Effect.fn("modelSkills")(function* (skillsDir: string) {
 	const fs = yield* FileSystem.FileSystem;
 	const dirs = yield* fs.readDirectory(skillsDir);
 
-	const found = yield* Effect.forEach(
-		dirs,
-		(dir) =>
-			fs.readFileString(`${skillsDir}/${dir}/SKILL.md`).pipe(
-				Effect.flatMap((text) => Schema.decodeUnknownEffect(SkillFrontmatter)(parseFrontmatter(text).frontmatter)),
-				Effect.map((fields) =>
-					fields["disable-model-invocation"] === true
-						? []
-						: [{ name: fields.name, description: Str.trim(fields.description) }],
-				),
-				Effect.catchTag("PlatformError", () => Effect.succeed([])),
+	const found = yield* Effect.forEach(dirs, (dir) =>
+		fs.readFileString(`${skillsDir}/${dir}/SKILL.md`).pipe(
+			Effect.flatMap((text) => Schema.decodeUnknownEffect(SkillFrontmatter)(parseFrontmatter(text).frontmatter)),
+			Effect.map((fields) =>
+				fields["disable-model-invocation"] === true
+					? []
+					: [{ name: fields.name, description: Str.trim(fields.description) }],
 			),
-		{ concurrency: 1 },
+			Effect.catchTag("PlatformError", () => Effect.succeed([])),
+		),
 	);
 
 	return Arr.flatten(found);
 });
 
 const modelTriggers = Effect.fn("modelTriggers")(function* (dir: string, ...skillDirs: ReadonlyArray<string>) {
-	const skills = yield* Effect.forEach([`${dir}/skills`, ...skillDirs], modelSkills, { concurrency: 1 });
+	const skills = yield* Effect.forEach([`${dir}/skills`, ...skillDirs], modelSkills);
 	const { entries } = yield* loadEntries("playbooks", `${dir}/playbooks`);
 
 	return [...Arr.flatten(skills), ...Arr.map(entries, ({ name, when }) => ({ name, description: when }))];
@@ -137,14 +134,11 @@ test("a playbook whose trigger reads like a skill's description, or that shares 
 				["playbooks/release-notes.md", "---\nwhen: Cut a version and tag it.\n---\nBody."],
 			] as const;
 
-			yield* Effect.forEach(
-				files,
-				([file, text]) =>
-					Effect.andThen(
-						fs.makeDirectory(Str.replace(/\/[^/]*$/u, "")(`${scratch}/${file}`), { recursive: true }),
-						fs.writeFileString(`${scratch}/${file}`, text),
-					),
-				{ concurrency: 1 },
+			yield* Effect.forEach(files, ([file, text]) =>
+				Effect.andThen(
+					fs.makeDirectory(Str.replace(/\/[^/]*$/u, "")(`${scratch}/${file}`), { recursive: true }),
+					fs.writeFileString(`${scratch}/${file}`, text),
+				),
 			);
 
 			const triggers = yield* modelTriggers(scratch);

@@ -45,9 +45,7 @@ const folderWith = Effect.fn("folderWith")(function* (files: Readonly<Record<str
 	const fs = yield* FileSystem.FileSystem;
 	const root = yield* fs.makeTempDirectoryScoped();
 
-	yield* Effect.forEach(Rec.toEntries(files), ([file, text]) => fs.writeFileString(`${root}/${file}`, text), {
-		concurrency: 1,
-	});
+	yield* Effect.forEach(Rec.toEntries(files), ([file, text]) => fs.writeFileString(`${root}/${file}`, text));
 
 	return root;
 });
