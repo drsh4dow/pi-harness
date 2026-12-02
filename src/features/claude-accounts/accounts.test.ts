@@ -228,7 +228,10 @@ const sent = Effect.fn("sent")(function* ({
 
 	globalThis.fetch = Object.assign(
 		(...[url, init]: Parameters<typeof fetch>) => {
-			requests.push({ url: url instanceof Request ? url.url : url.toString(), headers: new Headers(init?.headers) });
+			requests.push({
+				url: Predicate.isString(url) || "href" in url ? url.toString() : url.url,
+				headers: new Headers(init?.headers),
+			});
 
 			return Promise.resolve(reply());
 		},

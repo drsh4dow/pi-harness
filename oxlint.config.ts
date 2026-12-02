@@ -252,7 +252,6 @@ export default defineConfig({
 		// Off until a commit of its own decides it: @cloudflare/oxlint-config or @effect/tsgo 0.74 turned it on, and it fails on this many places
 		"effecttsgo/missing-concurrency-option": "off", // 170
 		"vitest/require-hook": "off", // 58
-		"@nkzw/no-instanceof": "off", // 2
 		"react/rules-of-hooks": "off", // 1
 	},
 	overrides: [
