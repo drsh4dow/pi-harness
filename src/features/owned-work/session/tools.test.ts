@@ -19,6 +19,7 @@ import { Self } from "#src/features/owned-work/child.ts";
 import { Ledger } from "#src/features/owned-work/ledger/index.ts";
 import { modelTable } from "#src/features/owned-work/models.ts";
 import { type Handle, StartRequest, WorkRef } from "#src/features/owned-work/work.ts";
+import { LineageStanding } from "#src/features/phi/index.ts";
 import { Tools } from "./tools.ts";
 
 const runtime = piHost(
@@ -27,6 +28,7 @@ const runtime = piHost(
 		Layer.mock(Ledger)({}),
 		Layer.mock(Gh)({}),
 		Layer.mock(ClaudeUsage)({}),
+		Layer.succeed(LineageStanding, "open"),
 	),
 );
 
@@ -191,6 +193,7 @@ const commandRuntime = piHost(
 		}),
 		Layer.mock(Gh)({}),
 		Layer.mock(ClaudeUsage)({}),
+		Layer.succeed(LineageStanding, "open"),
 	),
 );
 
