@@ -21,7 +21,7 @@ import * as Str from "effect/String";
 import { piHost } from "#src/client/pi/index.ts";
 import { type Fingerprint, StateFolder, stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { labelTerminal, ownTerminal } from "#src/client/terminals/index.ts";
-import { checks, type FormatProblem } from "./checks.ts";
+import { type FormatProblem, stateCheck } from "./checks.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -75,9 +75,8 @@ const byLine = Order.mapInput(Order.Number, ({ line }: FormatProblem) => line);
 const reportOn = Effect.fn("reportOn")(function* (folder: string, name: string) {
 	const stateFolder = yield* StateFolder;
 	const path = `${folder}/${name}`;
-	const check = checks.get(name);
 
-	if (check === undefined) {
+	if (name !== "STATE.md") {
 		return Option.none<string>();
 	}
 
@@ -87,7 +86,7 @@ const reportOn = Effect.fn("reportOn")(function* (folder: string, name: string) 
 		return Option.none<string>();
 	}
 
-	return Arr.match(Arr.sort(check.problems(file.value), byLine), {
+	return Arr.match(Arr.sort(stateCheck.problems(file.value), byLine), {
 		onEmpty: () => Option.none<string>(),
 		onNonEmpty: (found) =>
 			Option.some(
@@ -95,7 +94,7 @@ const reportOn = Effect.fn("reportOn")(function* (folder: string, name: string) 
 					[
 						`${path} changed on disk, so the call went through, but the file breaks its rules. Fix the file rather than redo the call.`,
 						...Arr.map(found, ({ line, message }) => `line ${String(line)}: ${message}`),
-						check.fix,
+						stateCheck.fix,
 					],
 					"\n",
 				),

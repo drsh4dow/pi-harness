@@ -3,9 +3,9 @@ import { expect, test } from "bun:test";
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 
-import { checks } from "./checks.ts";
+import { stateCheck } from "./checks.ts";
 
-const problemsOf = (file: Uint8Array) => checks.get("STATE.md")?.problems(file) ?? [];
+const problemsOf = stateCheck.problems;
 const linesOf = (text: string) => Arr.map(problemsOf(new TextEncoder().encode(text)), ({ line }) => line);
 
 const fullFile = `${Arr.join(Arr.replicate(Str.repeat(999)("x"), 24), "\n")}\n`;

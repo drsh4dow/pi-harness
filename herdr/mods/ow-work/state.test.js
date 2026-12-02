@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { checks } from "../../../src/features/state-folder/checks.ts";
+import { stateCheck } from "../../../src/features/state-folder/checks.ts";
 import { waitingCount } from "../ow-tabs/waiting.js";
 import { steps, waiting } from "./state.js";
 
 const fixture = (name) => Bun.file(`${import.meta.dir}/fixtures/${name}`).text();
-const check = (text) => checks.get("STATE.md").problems(new TextEncoder().encode(text)).map(({ line }) => line);
+const check = (text) => stateCheck.problems(new TextEncoder().encode(text)).map(({ line }) => line);
 const stepStates = (text) => steps(text).groups.map((g) => [g.name, g.items.map((i) => i.state)]);
 
 test.each([

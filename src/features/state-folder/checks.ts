@@ -9,11 +9,6 @@ export interface FormatProblem {
 	readonly message: string;
 }
 
-export interface Check {
-	readonly problems: (file: Uint8Array) => ReadonlyArray<FormatProblem>;
-	readonly fix: string;
-}
-
 interface Line {
 	readonly number: number;
 	readonly text: string;
@@ -96,16 +91,11 @@ const waitingProblems = (lines: ReadonlyArray<Line>) =>
 		message: `"${Str.trim(text)}" is a bullet under ${waitingSection} with no bold lead`,
 	}));
 
-export const checks = new Map<string, Check>([
-	[
-		"STATE.md",
-		{
-			problems: (file) => {
-				const lines = linesOf(file);
+export const stateCheck = {
+	problems: (file: Uint8Array): ReadonlyArray<FormatProblem> => {
+		const lines = linesOf(file);
 
-				return [...sizeProblems(file), ...datedProblems(lines), ...waitingProblems(lines)];
-			},
-			fix: `STATE.md holds at most ${bytes(stateCap)}, because you take the whole file back at every compaction. Dated history and settled decisions go to the decision trail, decisions.tsv. Under ${waitingSection}, every top-level bullet is one item that opens with a bold lead: "- **<what the human must do>.** <what you did meanwhile, and what the human can say to change it>". Indent a line to keep it inside the item above.`,
-		},
-	],
-]);
+		return [...sizeProblems(file), ...datedProblems(lines), ...waitingProblems(lines)];
+	},
+	fix: `STATE.md holds at most ${bytes(stateCap)}, because you take the whole file back at every compaction. Dated history and settled decisions go to the decision trail, decisions.tsv. Under ${waitingSection}, every top-level bullet is one item that opens with a bold lead: "- **<what the human must do>.** <what you did meanwhile, and what the human can say to change it>". Indent a line to keep it inside the item above.`,
+};
