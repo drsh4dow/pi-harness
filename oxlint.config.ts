@@ -253,7 +253,6 @@ export default defineConfig({
 		"effecttsgo/missing-concurrency-option": "off", // 170
 		"vitest/require-hook": "off", // 58
 		"@nkzw/no-instanceof": "off", // 2
-		"effecttsgo/promise-all-in-effect": "off", // 2
 		"react/rules-of-hooks": "off", // 1
 	},
 	overrides: [
