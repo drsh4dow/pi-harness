@@ -140,7 +140,7 @@
 			"path": "node_modules"
 		},
 		"exclude": {
-			"path": "^tools/(oxlint/fixtures|gates/fixtures)/"
+			"path": "^tools/(oxlint/anti-slop|oxlint/fixtures|gates/fixtures)/"
 		}
 	}
 }
