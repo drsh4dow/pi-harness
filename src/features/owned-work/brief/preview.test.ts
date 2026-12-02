@@ -102,10 +102,8 @@ test("every staged delegate runs a model the table gives, on that model's own pr
 			const tableModels = Arr.map(Rec.values(aliases), ({ provider, id }) => `${provider}/${id}`);
 
 			const models = Arr.map(launches, ({ argv }) =>
-				Option.zipWith(
-					valueAfter(argv, "--provider"),
-					valueAfter(argv, "--model"),
-					(provider, id) => `${provider}/${id}`,
+				Option.flatMap(valueAfter(argv, "--provider"), (provider) =>
+					Option.filter(valueAfter(argv, "--model"), Str.startsWith(`${provider}/`)),
 				),
 			);
 

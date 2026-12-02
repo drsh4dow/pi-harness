@@ -30,6 +30,8 @@ const registry = [
 	on("openai", "gpt-6.1-sol"),
 	on("openrouter", "openai/gpt-6.1-sol"),
 	on("proxy/openai", "gpt-6.1-sol"),
+	on("openrouter", "auto"),
+	on("openrouter", "openrouter/auto"),
 ];
 
 const staging = `${Bun.env["TMPDIR"] ?? "/tmp"}/child-provider-test-${String(process.pid)}`;
@@ -93,6 +95,7 @@ const childResolves = (row: Row) =>
 			modelRegistry: {
 				getAll: () => registry,
 				getApiKeyForProvider: (provider: string) => Promise.resolve(provider),
+				hasConfiguredAuth: () => true,
 			},
 			sessionManager: SessionManager.inMemory("/"),
 		};
@@ -157,6 +160,15 @@ const rows: ReadonlyArray<Row> = [
 		logins: ["openrouter"],
 		provider: "openrouter",
 		id: "openai/gpt-6.1-sol",
+	},
+	{
+		from: "an open parent, with openrouter logged in,",
+		parent: onUltra,
+		lineage: "open",
+		name: "openrouter/openrouter/auto",
+		logins: ["openrouter"],
+		provider: "openrouter",
+		id: "openrouter/auto",
 	},
 ];
 
