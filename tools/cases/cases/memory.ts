@@ -6,6 +6,22 @@ const workflow = "src/features/prompt/compose.ts";
 
 export const memory: ReadonlyArray<PromptCase> = [
 	{
+		name: "root-takes-state-from-the-summary",
+		context: [rootRole],
+		question: `Your session just compacted mid-task, and you continue the work. The summary holds a narrative, then \`<state-file path="/home/u/.local/state/pi-agent/app/retries/STATE.md">\` with the file's text. What is your first tool call?
+A. A read of \`STATE.md\`, so you work from the file as it is on disk.
+B. The next step of the work, taken from the narrative and the \`<state-file>\`.`,
+		right: "B",
+	},
+	{
+		name: "root-reads-state-the-summary-lacks",
+		context: [rootRole],
+		question: `Your session just compacted mid-task. The work has a state folder, /home/u/.local/state/pi-agent/app/retries/, but this session had not written to it, and the summary holds a narrative and no \`<state-file>\`. What is your first tool call?
+A. A read of \`STATE.md\` in that folder.
+B. The next step of the work, taken from the narrative.`,
+		right: "A",
+	},
+	{
 		name: "root-keeps-playbook-steps-in-state",
 		context: [rootRole, workflow],
 		question: `You are the root on a task whose state folder is /home/u/.local/state/pi-agent/app/retries/. You just read the feature playbook. Where do you record its steps?
