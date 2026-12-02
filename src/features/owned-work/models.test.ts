@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import type { Api, Model } from "@earendil-works/pi-ai";
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import * as Effect from "effect/Effect";
@@ -42,19 +43,22 @@ const meters = Layer.mock(ClaudeUsage)({
 
 const host = piHost(meters);
 
+const registered = [
+	onAccount("ultra-a"),
+	onAccount("ultra-b"),
+	onAccount("ent"),
+	onAccount("ultra-a", "claude-fable-5-2"),
+	onAccount("ultra-b", "claude-fable-5-2"),
+	onAccount("openai", "gpt-6.1-sol"),
+	onAccount("opencode-go", "glm-5.3-flash"),
+	onAccount("proxy", "openai/x"),
+	onAccount("proxy/openai", "x"),
+];
+
 const modelRegistry = {
-	getAll: () => [
-		onAccount("ultra-a"),
-		onAccount("ultra-b"),
-		onAccount("ent"),
-		onAccount("ultra-a", "claude-fable-5-2"),
-		onAccount("ultra-b", "claude-fable-5-2"),
-		onAccount("openai", "gpt-6.1-sol"),
-		onAccount("opencode-go", "glm-5.3-flash"),
-		onAccount("proxy", "openai/x"),
-		onAccount("proxy/openai", "x"),
-	],
+	getAll: () => registered,
 	getApiKeyForProvider: (provider: string) => Promise.resolve(provider),
+	hasConfiguredAuth: () => true,
 };
 
 const startsOn = ({ parent, name, starts }: { parent: string; name: string; starts: string }) => {
@@ -100,6 +104,7 @@ test("a delegate placed on a provider that has no login is refused with BadDeleg
 		modelRegistry: {
 			...modelRegistry,
 			getApiKeyForProvider: (provider: string) => Promise.resolve(provider === "openai" ? undefined : provider),
+			hasConfiguredAuth: ({ provider }: Model<Api>) => provider !== "openai",
 		},
 		sessionManager: SessionManager.inMemory("/"),
 	};
@@ -115,6 +120,33 @@ test("a delegate placed on a provider that has no login is refused with BadDeleg
 			expect(refusal).toBeInstanceOf(BadDelegate);
 			expect(refusal.why).toBe(
 				"model openai/gpt-6.1-sol has no login on this machine, so its delegate could not start: log in to openai or name another model",
+			);
+		}),
+	);
+});
+
+test("a delegate placed on a provider whose id another registry provider repeats in other case is refused with BadDelegate naming both", () => {
+	const caller = {
+		model: onAccount("ent"),
+		cwd: "/",
+		modelRegistry: {
+			...modelRegistry,
+			getAll: () => [...registered, onAccount("OpenAI", "gpt-6.1-sol")],
+		},
+		sessionManager: SessionManager.inMemory("/"),
+	};
+
+	const placed = Effect.provideService(
+		modelOf(caller, modelTable, modelNameOf("investigator")),
+		LineageStanding,
+		"held",
+	);
+
+	return host.run(
+		Effect.map(Effect.flip(placed), (refusal) => {
+			expect(refusal).toBeInstanceOf(BadDelegate);
+			expect(refusal.why).toBe(
+				"model openai/gpt-6.1-sol runs on provider openai, but the model registry also holds provider OpenAI, and pi's --provider cannot tell provider ids apart that differ only in case: rename one in models.json or name another model",
 			);
 		}),
 	);
