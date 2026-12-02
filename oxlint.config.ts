@@ -47,6 +47,7 @@ export default defineConfig({
 		"anti-slop/no-shape-in-symbol-names": "error",
 		"anti-slop/no-unknown-parameters": "error",
 		"anti-slop/require-readable-spacing": "error",
+		"anti-slop/require-safety-comment-for-type-assertion": "error",
 		"anti-slop-effect/no-manual-effect-error-tag": "error",
 		"anti-slop-effect/no-manual-tag-comparison": "error",
 		"anti-slop-effect/no-manual-tagged-construction": "error",
