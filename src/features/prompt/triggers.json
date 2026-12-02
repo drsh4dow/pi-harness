@@ -1085,7 +1085,7 @@
 				"prompt": "The cutover needs me to click through the Cloudflare dashboard, guide me step by step"
 			},
 			{
-				"prompt": "Write the access item in USER_ACTION_ITEMS.md for the production deploy key"
+				"prompt": "Add the access item for the production deploy key under Waiting on you"
 			}
 		],
 		"negative": [

@@ -7,5 +7,5 @@ for: [root]
 
 A fresh session is safe at a completed task boundary, not at an arbitrary token count.
 
-- Before leaving the current session, persist in the state folder, `~/.local/state/pi-agent/<project>/<work>/`. It is the only place a handoff note lives. `STATE.md` holds the destination and the human's standing instructions in their words, the accepted scope, the current task status and the next pending task, the files changed and the working-tree state, the exact verification commands and outcomes, and unresolved questions and risks. `TODO.md` holds the playbook steps, done, skipped and open. `decisions.tsv` holds the decisions. `USER_ACTION_ITEMS.md` holds the approvals and calls that wait on the human.
-- In the fresh session, read the rules, the state folder's four files, and actual `git status` before acting.
+- Before leaving the current session, persist in the state folder, `~/.local/state/pi-agent/<project>/<work>/`. It is the only place a handoff note lives. `STATE.md` holds the destination and the human's standing instructions in their words, what waits on the human, the decisions in force, the playbook steps done, skipped and open, and under `## Status` the current task and the next one, the files changed and the working-tree state, the exact verification commands and outcomes, and unresolved questions and risks. `decisions.tsv` holds the decision trail.
+- In the fresh session, read the rules, `STATE.md`, and actual `git status` before acting.

@@ -1,6 +1,6 @@
 ---
 name: wizard
-description: "About to write an access or irreversible-action item in `USER_ACTION_ITEMS.md`, or to tell the human to run commands themselves: hand them a guided bash script. Credentials, CI secrets, provisioning, a third-party dashboard, a one-off cutover."
+description: "About to add an access or irreversible-action item under `## Waiting on you`, or to tell the human to run commands themselves: hand them a guided bash script. Credentials, CI secrets, provisioning, a third-party dashboard, a one-off cutover."
 user-invocable: false
 for: [root]
 ---
