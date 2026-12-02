@@ -178,15 +178,12 @@ const attempt = <Reply, Failure>(
 			const step = yield* Effect.fromResult(transition({ ...current, now }));
 
 			yield* SubscriptionRef.set(kit.state, step.state);
-			yield* Effect.forEach(
-				step.commands,
-				(command) =>
-					Command.$is("Append")(command) ||
-					Command.$is("ArmDeadline")(command) ||
-					Command.$is("RecordVerdict")(command)
-						? run(kit, command)
-						: runOutsideLock(kit, command),
-				{ concurrency: 1 },
+			yield* Effect.forEach(step.commands, (command) =>
+				Command.$is("Append")(command) ||
+				Command.$is("ArmDeadline")(command) ||
+				Command.$is("RecordVerdict")(command)
+					? run(kit, command)
+					: runOutsideLock(kit, command),
 			);
 
 			return step.reply;
@@ -269,13 +266,8 @@ export const ledgerLayer = (
 				deadlines: yield* FiberMap.make<WorkRef>(),
 			};
 
-			yield* Effect.forEach(
-				Option.toArray(options.handover),
-				(state) =>
-					Effect.all([kit.hc.follow, kit.cli.adopt(liveDelegates(state)), apply(kit, Transitions.carried)], {
-						concurrency: 1,
-					}),
-				{ concurrency: 1 },
+			yield* Effect.forEach(Option.toArray(options.handover), (state) =>
+				Effect.all([kit.hc.follow, kit.cli.adopt(liveDelegates(state)), apply(kit, Transitions.carried)]),
 			);
 			yield* Effect.forkScoped(follow(kit));
 

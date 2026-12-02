@@ -235,14 +235,13 @@ const answerFiles = (world: World) =>
 	Effect.forEach(
 		Arr.flatMap(world.delivered, ({ outcome }) => (Outcome.$is("Done")(outcome) ? [outcome.answer.file] : [])),
 		(file) => world.fs.readFileString(file),
-		{ concurrency: 1 },
 	);
 
 const staged = (world: World, terminal: string) => {
 	const { id, dir } = world.sessions.get(terminal) ?? { id: "none", dir: "none" };
 	const read = (suffix: string) => world.fs.readFileString(`${dir}/${id}.${suffix}`);
 
-	return Effect.map(Effect.all([read("brief.json"), read("message")], { concurrency: 1 }), ([brief, message]) => ({
+	return Effect.map(Effect.all([read("brief.json"), read("message")]), ([brief, message]) => ({
 		session: id,
 		brief,
 		message,
@@ -302,7 +301,7 @@ export const runRow = (row: Row) =>
 		Effect.gen(function* () {
 			const world: World = yield* worldOf(pacing)(row.role);
 
-			yield* Effect.forEach(row.acts, (act) => perform(world, act), { concurrency: 1, discard: true });
+			yield* Effect.forEach(row.acts, (act) => perform(world, act), { discard: true });
 			yield* Scope.close(world.scope, Exit.void);
 			checkRules(world);
 		}),

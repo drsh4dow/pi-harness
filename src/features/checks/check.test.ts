@@ -229,10 +229,7 @@ test(
 			Effect.gen(function* () {
 				const { home, repo } = yield* world("usage");
 				const calls = [[], ["--"], ["--bogus", "--", "true"]];
-
-				const ran = yield* Effect.forEach(calls, (args) => spawned([checkBin, ...args], { cwd: repo, home }), {
-					concurrency: 1,
-				});
+				const ran = yield* Effect.forEach(calls, (args) => spawned([checkBin, ...args], { cwd: repo, home }));
 
 				expect(Arr.map(ran, ({ code, err }) => ({ code, err }))).toEqual(
 					Arr.map(calls, () => ({ code: 2, err: "usage: check [--nice] [--fresh] -- <command>...\n" })),

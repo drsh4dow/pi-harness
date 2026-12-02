@@ -35,7 +35,7 @@ test("the web entry gives pi web_search, web_fetch and the folder holding both s
 				`${path}/deep-research/SKILL.md`,
 			]);
 
-			const present = yield* Effect.forEach(skillFiles, (file) => fs.exists(file), { concurrency: 1 });
+			const present = yield* Effect.forEach(skillFiles, (file) => fs.exists(file));
 
 			yield* Effect.promise(feature.shutdown);
 			expect({ names: Arr.map(tools, (tool) => tool.name), present }).toEqual({

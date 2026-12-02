@@ -132,7 +132,7 @@ const sessionOf = (pi: ExtensionAPI, start: Start) =>
 export const exitsWhenPromptResolves = (mode: ExtensionContext["mode"]): boolean => mode === "print" || mode === "json";
 
 const continued = (event: AgentBeforeSettleEvent, results: ReadonlyArray<Settled>) =>
-	Effect.map(Effect.forEach(results, messageOf, { concurrency: 1 }), (messages) => ({
+	Effect.map(Effect.forEach(results, messageOf), (messages) => ({
 		entries: [...event.entries, ...Arr.map(messages, (message) => ({ type: "custom_message" as const, ...message }))],
 		continue: true,
 	}));

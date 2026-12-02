@@ -117,9 +117,7 @@ const gatedWorld = (root: string, verdict: boolean) =>
 		yield* fs.writeFileString(`${root}/real/gh`, fakeGh, { mode: 0o755 });
 		yield* fs.symlink(import.meta.dirname, `${root}/bin`);
 		yield* fs.symlink(process.execPath, `${root}/tools/bun`);
-		yield* Effect.forEach(Rec.toEntries(tools), ([name, path]) => fs.symlink(path, `${root}/tools/${name}`), {
-			concurrency: 1,
-		});
+		yield* Effect.forEach(Rec.toEntries(tools), ([name, path]) => fs.symlink(path, `${root}/tools/${name}`));
 
 		if (verdict) {
 			yield* passIn(`${root}/home`);

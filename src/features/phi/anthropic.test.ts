@@ -92,7 +92,7 @@ test("the mock records each request body, and the last message's text is the use
 				},
 			]);
 
-			const lastTexts = yield* Effect.forEach(mock.bodies(), lastMessageText, { concurrency: 1 });
+			const lastTexts = yield* Effect.forEach(mock.bodies(), lastMessageText);
 
 			expect(lastTexts).toEqual(["use the tool", "sunny, 21 C"]);
 		}),

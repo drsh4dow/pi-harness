@@ -56,9 +56,7 @@ test("pruning deletes date folders older than 7 days and keeps the rest", () =>
 			const fs = yield* FileSystem.FileSystem;
 			const names = [daysAgo(8), daysAgo(7), daysAgo(6), "notes"];
 
-			yield* Effect.forEach(names, (name) => fs.makeDirectory(`${root}/${name}`, { recursive: true }), {
-				concurrency: 1,
-			});
+			yield* Effect.forEach(names, (name) => fs.makeDirectory(`${root}/${name}`, { recursive: true }));
 			yield* Effect.flatMap(Store, ({ prune }) => prune);
 			yield* Effect.flatMap(Store, ({ prune }) => prune);
 
@@ -89,14 +87,12 @@ test("the same page saved twice gets two files, readable only by the user, even 
 			const folder = `${root}/${daysAgo(0)}`;
 
 			yield* fs.makeDirectory(folder, { recursive: true });
-			yield* Effect.forEach([root, folder], (open) => fs.chmod(open, 0o755), { concurrency: 1 });
+			yield* Effect.forEach([root, folder], (open) => fs.chmod(open, 0o755));
 
-			const paths = yield* Effect.all([savedPath, savedPath], { concurrency: 1 });
+			const paths = yield* Effect.all([savedPath, savedPath]);
 
-			const modes = yield* Effect.forEach(
-				[...paths, folder, root],
-				(path) => Effect.map(fs.stat(path), ({ mode }) => (mode % 0o1000).toString(8)),
-				{ concurrency: 1 },
+			const modes = yield* Effect.forEach([...paths, folder, root], (path) =>
+				Effect.map(fs.stat(path), ({ mode }) => (mode % 0o1000).toString(8)),
 			);
 
 			expect({ distinct: paths[0] !== paths[1], modes }).toEqual({

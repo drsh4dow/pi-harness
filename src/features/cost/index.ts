@@ -83,17 +83,14 @@ export const treeReader = (files: SessionTreeFiles) => {
 		started: ReadonlyArray<StartedDelegate>,
 	): Effect.Effect<CostLabel["delegates"], PlatformError.PlatformError, Effect.Services<ReturnType<typeof locate>>> =>
 		Effect.map(
-			Effect.forEach(
-				started,
-				(delegate) =>
-					Effect.gen(function* () {
-						const path = yield* locate(located, files.delegates, delegate);
-						const tally = Option.isSome(path) ? yield* advance(path.value) : emptyTally;
-						const below = yield* spentBelow(tally.started);
+			Effect.forEach(started, (delegate) =>
+				Effect.gen(function* () {
+					const path = yield* locate(located, files.delegates, delegate);
+					const tally = Option.isSome(path) ? yield* advance(path.value) : emptyTally;
+					const below = yield* spentBelow(tally.started);
 
-						return [{ name: delegate.name, usd: usd(tally.usd) }, ...below];
-					}),
-				{ concurrency: 1 },
+					return [{ name: delegate.name, usd: usd(tally.usd) }, ...below];
+				}),
 			),
 			Arr.flatten,
 		);

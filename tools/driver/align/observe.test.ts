@@ -264,7 +264,6 @@ test("a guide counts as read once the root's or any delegate's requests hold its
 			const reads = yield* Effect.forEach(
 				[holding(), { ...holding(), delegates: [delegate] }, holding(line)],
 				(sessions) => read({ run, sessions, guide: "skills/swarm/SKILL.md" }),
-				{ concurrency: 1 },
 			);
 
 			expect(reads).toEqual([false, true, true]);

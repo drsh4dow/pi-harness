@@ -154,16 +154,13 @@ const isMarkdown = (file: string) => Str.endsWith(".md")(file) && !Str.includes(
 const listPromptFiles = Effect.fn("listPromptFiles")(function* (root: string) {
 	const fs = yield* FileSystem.FileSystem;
 
-	const listed = yield* Effect.forEach(
-		promptFolders,
-		(folder) =>
-			Effect.gen(function* () {
-				const found = yield* fs.exists(`${root}${folder}`);
-				const files = found ? yield* fs.readDirectory(`${root}${folder}`, { recursive: true }) : [];
+	const listed = yield* Effect.forEach(promptFolders, (folder) =>
+		Effect.gen(function* () {
+			const found = yield* fs.exists(`${root}${folder}`);
+			const files = found ? yield* fs.readDirectory(`${root}${folder}`, { recursive: true }) : [];
 
-				return Arr.map(Arr.filter(files, isMarkdown), (file) => `${folder}/${file}`);
-			}),
-		{ concurrency: 1 },
+			return Arr.map(Arr.filter(files, isMarkdown), (file) => `${folder}/${file}`);
+		}),
 	);
 
 	const loose = yield* Effect.filter(looseFiles, (file) => fs.exists(`${root}${file}`));
@@ -182,24 +179,18 @@ const skillAt = Effect.fn("skillAt")(function* (root: string, dir: string) {
 const listSkills = Effect.fn("listSkills")(function* (root: string) {
 	const fs = yield* FileSystem.FileSystem;
 
-	const found = yield* Effect.forEach(
-		skillFolders,
-		(folder) =>
-			Effect.gen(function* () {
-				const present = yield* fs.exists(`${root}${folder}`);
-				const names = present ? yield* fs.readDirectory(`${root}${folder}`) : [];
+	const found = yield* Effect.forEach(skillFolders, (folder) =>
+		Effect.gen(function* () {
+			const present = yield* fs.exists(`${root}${folder}`);
+			const names = present ? yield* fs.readDirectory(`${root}${folder}`) : [];
 
-				return yield* Effect.forEach(
-					names,
-					(name) =>
-						skillAt(root, `${folder}/${name}/`).pipe(
-							Effect.map((skill) => [[name, skill] as const]),
-							Effect.catchTag("PlatformError", () => Effect.succeed([])),
-						),
-					{ concurrency: 1 },
-				);
-			}),
-		{ concurrency: 1 },
+			return yield* Effect.forEach(names, (name) =>
+				skillAt(root, `${folder}/${name}/`).pipe(
+					Effect.map((skill) => [[name, skill] as const]),
+					Effect.catchTag("PlatformError", () => Effect.succeed([])),
+				),
+			);
+		}),
 	);
 
 	return new Map(Arr.flatten(Arr.flatten(found)));
@@ -252,18 +243,13 @@ const brokenReferences = Effect.fn("brokenReferences")(function* (root: string) 
 	const files = yield* listPromptFiles(root);
 	const hiddenDirs = Arr.flatMap([...skills.values()], ({ dir, hidden }) => (hidden ? [dir] : []));
 
-	const broken = yield* Effect.forEach(
-		files,
-		(file) =>
-			Effect.gen(function* () {
-				const text = yield* fs.readFileString(`${root}${file}`);
-				const audience: Audience = Arr.some(hiddenDirs, (dir) => Str.startsWith(dir)(file)) ? "human" : "model";
+	const broken = yield* Effect.forEach(files, (file) =>
+		Effect.gen(function* () {
+			const text = yield* fs.readFileString(`${root}${file}`);
+			const audience: Audience = Arr.some(hiddenDirs, (dir) => Str.startsWith(dir)(file)) ? "human" : "model";
 
-				return yield* Effect.forEach(referencesIn(file, text), problemsOf(root, skills, audience), {
-					concurrency: 1,
-				});
-			}),
-		{ concurrency: 1 },
+			return yield* Effect.forEach(referencesIn(file, text), problemsOf(root, skills, audience));
+		}),
 	);
 
 	return Arr.flatten(Arr.flatten(broken));

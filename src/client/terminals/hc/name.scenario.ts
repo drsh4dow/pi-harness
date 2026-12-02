@@ -18,17 +18,14 @@ scenario({
 	env: process.env,
 	model: "ultra-a/claude-fable-5-2",
 	play: (run) =>
-		Effect.forEach(
-			texts,
-			(text) =>
-				Effect.flatMap(
-					run.exec(["hc", "run", "--name", terminalNameOf(text), "--no-parent", "--bg", "true"]),
-					({ code, output }) =>
-						run.check(
-							code === 0,
-							`hc runs a terminal named ${terminalNameOf(text)}, from "${text}" (it said ${output})`,
-						),
-				),
-			{ concurrency: 1 },
+		Effect.forEach(texts, (text) =>
+			Effect.flatMap(
+				run.exec(["hc", "run", "--name", terminalNameOf(text), "--no-parent", "--bg", "true"]),
+				({ code, output }) =>
+					run.check(
+						code === 0,
+						`hc runs a terminal named ${terminalNameOf(text)}, from "${text}" (it said ${output})`,
+					),
+			),
 		),
 });

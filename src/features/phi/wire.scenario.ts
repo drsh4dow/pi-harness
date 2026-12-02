@@ -80,10 +80,8 @@ const plant = (run: Run) =>
 
 		yield* fs.writeFileString(`${project}/notes.txt`, notes);
 		yield* fs.makeDirectory(`${project}/records`);
-		yield* Effect.forEach(
-			cases,
-			(record) => fs.writeFileString(`${project}/records/${record.id}.txt`, `${recordText(record)}\n`),
-			{ concurrency: 1 },
+		yield* Effect.forEach(cases, (record) =>
+			fs.writeFileString(`${project}/records/${record.id}.txt`, `${recordText(record)}\n`),
 		);
 
 		return Arr.flatMap(cases, ({ canaries }) => canaries);

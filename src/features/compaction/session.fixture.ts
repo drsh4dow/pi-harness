@@ -191,11 +191,7 @@ export const compact = Effect.fn("compact")(function* ({
 	});
 
 	const caller: Caller = Object.assign(ctx, { sessionManager: testSession });
-
-	const results = yield* Effect.forEach(handlers, (handler) => Effect.promise(() => handler(event, caller)), {
-		concurrency: 1,
-	});
-
+	const results = yield* Effect.forEach(handlers, (handler) => Effect.promise(() => handler(event, caller)));
 	const entry = Arr.last(results).pipe(Option.flatMap(({ compaction: found }) => Option.fromNullishOr(found)));
 	const details = yield* Schema.decodeUnknownEffect(Details)(Option.getOrUndefined(entry)?.details);
 

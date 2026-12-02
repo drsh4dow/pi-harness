@@ -14,11 +14,8 @@ scenario({
 	contextWindow: 40_000,
 	play: (run) =>
 		Effect.gen(function* () {
-			yield* Effect.forEach(
-				[1, 2, 3],
-				(turn) =>
-					run.root.prompt(`Inert filler for a compaction test, turn ${String(turn)}. Reply only ok.\n${filler}`),
-				{ concurrency: 1 },
+			yield* Effect.forEach([1, 2, 3], (turn) =>
+				run.root.prompt(`Inert filler for a compaction test, turn ${String(turn)}. Reply only ok.\n${filler}`),
 			);
 
 			const compaction = yield* run.waitFor("the root's compaction", "30 seconds", ({ root }) =>

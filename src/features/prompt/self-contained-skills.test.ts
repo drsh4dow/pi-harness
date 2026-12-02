@@ -37,7 +37,7 @@ const hitsInTextFiles = Effect.fn("hitsInTextFiles")(function* (skill: string) {
 	const fs = yield* FileSystem.FileSystem;
 	const entries = yield* fs.readDirectory(`${skills}${skill}`, { recursive: true });
 	const textEntries = Arr.map(Arr.filter(entries, isText), (entry) => `${skill}/${entry}`);
-	const hits = yield* Effect.forEach(Arr.sort(textEntries, Order.String), hitsInEntry, { concurrency: 1 });
+	const hits = yield* Effect.forEach(Arr.sort(textEntries, Order.String), hitsInEntry);
 
 	return Arr.flatten(hits);
 });
@@ -60,7 +60,7 @@ test("a harness path, a pi tool field, a pi command or a cited skill is a hit, a
 test("no file in a self-contained skill reaches outside its folder into the harness", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const hits = yield* Effect.forEach(selfContained, hitsInTextFiles, { concurrency: 1 });
+			const hits = yield* Effect.forEach(selfContained, hitsInTextFiles);
 
 			expect(Arr.flatten(hits)).toEqual([]);
 		}).pipe(Effect.provide(NodeServices.layer)),

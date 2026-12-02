@@ -271,6 +271,8 @@ export default defineConfig({
 		"oxc/no-rest-spread-properties": "off",
 		// collides with oxfmt, which lowercases a hex literal's digits
 		"unicorn/number-literal-case": "off",
+		// Off with the user's approval (2026-12-02): it states Effect's default, since Effect.forEach and Effect.all run one effect at a time unless told otherwise
+		"effecttsgo/missing-concurrency-option": "off",
 	},
 	overrides: [
 		{

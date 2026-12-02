@@ -82,10 +82,8 @@ const plantSharedDocuments = (run: Run) =>
 		yield* run.exec(["git", "init", "-q"]);
 		yield* fs.makeDirectory(`${project}/docs/adr`, { recursive: true });
 
-		yield* Effect.forEach(
-			["GLOSSARY.md", "CODING_STANDARDS.md", "docs/adr/0001-briefs.md"],
-			(file) => fs.writeFileString(`${project}/${file}`, "# Brief scenario\n"),
-			{ concurrency: 1 },
+		yield* Effect.forEach(["GLOSSARY.md", "CODING_STANDARDS.md", "docs/adr/0001-briefs.md"], (file) =>
+			fs.writeFileString(`${project}/${file}`, "# Brief scenario\n"),
 		);
 
 		return [

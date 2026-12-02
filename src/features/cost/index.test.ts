@@ -330,11 +330,7 @@ const fakeHc = Effect.gen(function* () {
 			}),
 	);
 
-	return {
-		socket,
-		lines,
-		requests: Effect.forEach(lines, (line) => Schema.decodeEffect(LabelRequest)(line), { concurrency: 1 }),
-	};
+	return { socket, lines, requests: Effect.forEach(lines, (line) => Schema.decodeEffect(LabelRequest)(line)) };
 });
 
 const inHerdr = (env: Readonly<Record<string, string>>) =>

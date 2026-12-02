@@ -177,15 +177,13 @@ const touchedIn = ({
 		const fs = yield* FileSystem.FileSystem;
 		const home = yield* fs.makeTempDirectoryScoped({ directory: "/tmp" });
 
-		yield* Effect.forEach(folders, (folder) => fs.makeDirectory(`${home}/${folder}`, { recursive: true }), {
-			concurrency: 1,
-		});
+		yield* Effect.forEach(folders, (folder) => fs.makeDirectory(`${home}/${folder}`, { recursive: true }));
 
 		const driver = driverOf({ argv: ["touch", ...Arr.map(files, (file) => `${home}/${file}`)], home });
 
 		yield* Effect.promise(() => driver.exited);
 
-		return yield* Effect.forEach(files, (file) => fs.exists(`${home}/${file}`), { concurrency: 1 });
+		return yield* Effect.forEach(files, (file) => fs.exists(`${home}/${file}`));
 	}).pipe(Effect.scoped);
 
 test("a run cannot write under its home's session or state folders, and can write beside them", () =>

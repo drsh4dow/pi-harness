@@ -93,15 +93,13 @@ export const readSessions = ({
 			Effect.flatMap(fs.exists(file), (exists) => (exists ? fs.readFileString(file) : Effect.succeed("")));
 
 		const probeFiles = yield* jsonlIn(probeDir);
-		const probeTexts = yield* Effect.forEach(probeFiles, textOf, { concurrency: 1 });
+		const probeTexts = yield* Effect.forEach(probeFiles, textOf);
 		const probed = Arr.flatMap(probeTexts, probedIn);
 		const rootText = yield* textOf(root.file);
 		const delegateFiles = yield* jsonlIn(`${sessionDir}/delegates`);
 
-		const delegates = yield* Effect.forEach(
-			Arr.sort(delegateFiles, byName),
-			(file) => Effect.map(textOf(file), (text) => sessionIn({ file, text, probed })),
-			{ concurrency: 1 },
+		const delegates = yield* Effect.forEach(Arr.sort(delegateFiles, byName), (file) =>
+			Effect.map(textOf(file), (text) => sessionIn({ file, text, probed })),
 		);
 
 		return {

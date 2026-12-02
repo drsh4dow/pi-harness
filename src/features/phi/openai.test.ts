@@ -138,18 +138,15 @@ const pieceOf = (body: string) => Effect.map(Schema.decodeEffect(DecisionsReques
 
 test("the judge's Decisions call answers that a piece holds an identifier exactly when it is sealed, of no kind", () =>
 	withMock((mock) =>
-		Effect.map(
-			Effect.all([decide(mock, `ssn ${ssn}`), decide(mock, "The build uses bun.")], { concurrency: 1 }),
-			(answers) => {
-				const kindOfNone = { ...question.choice, choice: "none", probabilities: [], confidence: 1 };
-				const usage = { input_tokens: 1, output_tokens: 1 };
+		Effect.map(Effect.all([decide(mock, `ssn ${ssn}`), decide(mock, "The build uses bun.")]), (answers) => {
+			const kindOfNone = { ...question.choice, choice: "none", probabilities: [], confidence: 1 };
+			const usage = { input_tokens: 1, output_tokens: 1 };
 
-				expect(answers).toEqual([
-					{ answers: [{ ...question.predicate, probability: 1 }, kindOfNone], usage },
-					{ answers: [{ ...question.predicate, probability: 0 }, kindOfNone], usage },
-				]);
-			},
-		),
+			expect(answers).toEqual([
+				{ answers: [{ ...question.predicate, probability: 1 }, kindOfNone], usage },
+				{ answers: [{ ...question.predicate, probability: 0 }, kindOfNone], usage },
+			]);
+		}),
 	));
 
 test("the mock keeps chat bodies and Decisions bodies apart, each oldest first", () =>
@@ -166,7 +163,7 @@ test("the mock keeps chat bodies and Decisions bodies apart, each oldest first",
 				[true, false],
 				[false, true],
 			]);
-			const pieces = yield* Effect.forEach(mock.decisions(), pieceOf, { concurrency: 1 });
+			const pieces = yield* Effect.forEach(mock.decisions(), pieceOf);
 
 			expect(pieces).toEqual(["one", "two"]);
 		}),
