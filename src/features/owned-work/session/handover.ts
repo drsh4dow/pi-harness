@@ -1,5 +1,6 @@
 import { uuidv7 } from "@earendil-works/pi-ai";
 import type { ExtensionContext, SessionShutdownEvent, SessionStartEvent } from "@earendil-works/pi-coding-agent";
+import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -24,8 +25,20 @@ declare global {
 	var piOwnedWorkHandover: Handover | undefined;
 }
 
+const ledgerTypeFiles = [
+	"../work.ts",
+	"../step.ts",
+	"../child.ts",
+	"../../../client/pi/cli/index.ts",
+	"../../../client/pi/sessions/index.ts",
+	"../../../client/terminals/hc/index.ts",
+	"../../../client/github/verdicts/index.ts",
+	"../../pr/verdict.ts",
+	"../../phi/protection.ts",
+];
+
 export const ledgerStamp = Effect.flatMap(SourceStamp, (stamp) =>
-	stamp.of([`${import.meta.dirname}/../work.ts`, `${import.meta.dirname}/../step.ts`]),
+	stamp.of(Arr.map(ledgerTypeFiles, (file) => `${import.meta.dirname}/${file}`)),
 );
 
 export const take = (): Option.Option<Handover> => {
