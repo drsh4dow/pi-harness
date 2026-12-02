@@ -58,18 +58,14 @@ const designTriggers = [
 ];
 
 const triggersBlock = (triggers: string, skills: ReadonlyArray<Skill>) => {
-	const listed = Arr.filter(designTriggers, ({ skill }) =>
-		Arr.some(skills, ({ name, disableModelInvocation }) => name === skill && !disableModelInvocation),
+	const design = Arr.flatMap(designTriggers, ({ skill, line }) =>
+		Arr.some(skills, ({ name, disableModelInvocation }) => name === skill && !disableModelInvocation) ? [line] : [],
 	);
 
-	const design = Arr.join(
-		Arr.map(listed, ({ line }) => line),
-		" ",
+	return block(
+		"triggers",
+		Arr.isArrayNonEmpty(design) ? `${Str.trim(triggers)}\n- ${Arr.join(design, " ")}` : triggers,
 	);
-
-	const lines = Str.isNonEmpty(design) ? [triggers, `- ${design}`] : [triggers];
-
-	return block("triggers", Arr.join(Arr.map(lines, Str.trim), "\n"));
 };
 
 const designLine = Design.match({
