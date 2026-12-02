@@ -28,14 +28,14 @@ bun src/features/owned-work/brief/brief.scenario.ts
 
 Run the scenario the feature file names. This one proves each delegate gets its brief by role. The driver builds a scratch world on this worktree's `agent/` and tears it down. It is up once it prints `agent <path>`.
 
-**Headless root.** Pin the commit under test, so an edit mid-run cannot change the prompts the run reads:
+**Headless root.** Pin the commit under test with `pin-checkout.sh`, so an edit mid-run cannot change the prompts the run reads. The pin is its own repo with no remote, so a root's `git branch` or `git push` lands there and `$repo` stays as it was:
 
 ```sh
 repo=$(git rev-parse --show-toplevel)
 skill=$repo/.pi/skills/verify-pi-harness
 run=/tmp/verify-pi-harness/$(date +%Y%m%d-%H%M%S)
 mkdir -p "$run/project"
-git -C "$repo" worktree add --detach "$run/checkout" HEAD
+"$skill/scripts/pin-checkout.sh" "$repo" HEAD "$run/checkout"
 (cd "$run/checkout" && bun install)
 "$skill/scripts/make-agent-dir.sh" "$run/checkout" "$run/agent"
 git -C "$run/project" init -q -b main
@@ -73,7 +73,7 @@ bun "$skill/scripts/snapshot.ts" check "$skill/evals/dunify.json" <snapshot-dir>
 "$skill/scripts/doctor.sh" "$run/checkout" "$run/agent"
 ```
 
-Every line reads `ok` and it exits 0. It checks that the agent folder runs the pinned checkout, that `bun install` ran there, that `auth.json` resolves, that `herdr-core` and `hc` are on PATH and that the systemd user manager answers. Its last two lines name the pi version and the pinned commit. For a scenario the driver is its own doctor. Its exit 2 means it could not build the run, and nothing was tested.
+Every line reads `ok` and it exits 0. It checks that the agent folder runs the pinned checkout, that the checkout is its own repo with no remote, that `bun install` ran there, that `auth.json` resolves, that `herdr-core` and `hc` are on PATH and that the systemd user manager answers. Its last two lines name the pi version and the pinned commit. For a scenario the driver is its own doctor. Its exit 2 means it could not build the run, and nothing was tested.
 
 ## Drive
 
@@ -105,9 +105,8 @@ Prove a claim with a session entry, never with the root's reply saying it happen
 ## Cleanup
 
 ```sh
-git -C "$repo" worktree remove --force "$run/checkout"
 mv "$run/home/.local/state/pi-agent" "$run/state" 2>/dev/null
-rm -rf "$run/home" "$run/agent"
+rm -rf "$run/home" "$run/agent" "$run/checkout"
 systemctl --user list-units --plain --no-legend 'pi-ow-*' | diff "$run/units.before" -
 ```
 
@@ -117,6 +116,7 @@ systemctl --user list-units --plain --no-legend 'pi-ow-*' | diff "$run/units.bef
 
 | Script | Invocation | What it does |
 | --- | --- | --- |
+| `scripts/pin-checkout.sh` | `pin-checkout.sh <repo> <commit> <dir>` | Fetches the commit into a new repo at `<dir>`, detached, with no remote. The only way to make a run's checkout. |
 | `scripts/make-agent-dir.sh` | `make-agent-dir.sh <checkout> <agent-dir>` | Links each `agent/` entry the checkout ships, links your `auth.json` and copies your `settings.json`, `models.json` and `models-store.json`. |
 | `scripts/doctor.sh` | `doctor.sh <checkout> <agent-dir>` | The read-only check above. |
 | `scripts/headless-root.sh` | `headless-root.sh <agent-dir> <project-dir> <prompt-file> <run-dir> <deadline-seconds> [provider/id]` | Runs `pi -p` on the agent folder in the project, with a scratch HOME, a private terminal core and every `PI_*` and `HC_*` variable of the caller unset. Every run shares one bun install cache, `~/.cache/pi-verify-pi-harness/bun-install`. Stops it with SIGINT at the deadline. |
@@ -128,4 +128,5 @@ systemctl --user list-units --plain --no-legend 'pi-ow-*' | diff "$run/units.bef
 
 - `headless-root.sh` drops every `~/.pi` folder and `node_modules/.bin` from PATH. Two harness `agent/bin` folders on one PATH make their `gh` wrappers call each other forever.
 - Stop a root with SIGINT. A SIGKILL during an OAuth refresh can empty your real `auth.json`, which the run reaches through a link.
+- The scratch HOME hides nothing. A root runs as you, so it can still read your real home and `~/.pi`, for example with `find /`. Nothing sandboxes it.
 - This skill loads only in a trusted project. Your `settings.json` sets `defaultProjectTrust`, and `make-agent-dir.sh` copies it into every run.
