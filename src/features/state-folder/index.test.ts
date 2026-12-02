@@ -46,7 +46,7 @@ const finish = Effect.fn("finish")(function* (watched: Watched, toolCallId: stri
 
 	const result = { toolCallId, content: [{ type: "text" as const, text: "ran" }], structuredContent: { ran: true } };
 
-	return yield* finishCall(watched, { home, result });
+	return yield* finishCall(watched, result);
 });
 
 const resolve = Effect.fn("resolve")(function* (calls: ReadonlyArray<Call>) {
@@ -77,7 +77,7 @@ beforeAll(() =>
 				yield* fs.writeFileString(`${folder(work)}/STATE.md`, `# ${work}\n`);
 			}
 
-			yield* fs.writeFileString(`${folder("delta")}/STATE.md`, `# delta\n${Str.repeat(20_000)("x")}\n`);
+			yield* fs.writeFileString(`${folder("delta")}/STATE.md`, `# delta\n${Str.repeat(30_000)("x")}\n`);
 		}),
 	),
 );
@@ -129,9 +129,9 @@ test("a bash call that appends a decision through log.sh, with the folder writte
 test("a codemode script that writes a file in a folder it names moves to that folder", () =>
 	runTest(
 		Effect.gen(function* () {
-			const path = `${folder("gamma")}/TODO.md`;
-			const code = `const state = await tools.read({ path: '${folder("alpha")}/STATE.md' });\\nawait tools.write({ path: '${path}', content: '# Todo' });`;
-			const script: Call = { input: `{"code":"${code}"}`, run: write(path, "# Todo\n") };
+			const path = `${folder("gamma")}/notes.md`;
+			const code = `const state = await tools.read({ path: '${folder("alpha")}/STATE.md' });\\nawait tools.write({ path: '${path}', content: '# Notes' });`;
+			const script: Call = { input: `{"code":"${code}"}`, run: write(path, "# Notes\n") };
 
 			const resolved = yield* resolve([writeState("beta"), script]);
 
@@ -165,71 +165,42 @@ const textsOf = (checked: Option.Option<ToolResultEventResult>) => {
 	return Arr.map(result.content ?? [], (part) => (part.type === "text" ? part.text : ""));
 };
 
-const writeActionItems = Effect.fn("writeActionItems")(function* (work: string, text: string) {
-	const path = `${folder(work)}/USER_ACTION_ITEMS.md`;
-	const { checked } = yield* finish(new Map(), "0", writeFile(path, text));
+const writeStateText = Effect.fn("writeStateText")(function* (work: string, text: string) {
+	const { checked } = yield* finish(new Map(), "0", writeFile(`${folder(work)}/STATE.md`, text));
 
 	return checked;
 });
 
-const onlyYou = "**Only you.** A decision. Merge or wait.\n";
-
-test("a write of USER_ACTION_ITEMS.md with an item that bullets its labels comes back as an error naming each line", () =>
+test("a write of STATE.md with a bullet under ## Waiting on you that has no bold lead comes back as an error at that line", () =>
 	runTest(
 		Effect.gen(function* () {
-			const checked = yield* writeActionItems(
+			const checked = yield* writeStateText(
 				"alpha",
-				`# Needs\n\n## Merge PR 3\n- **The call.** Merge it.\n**My pick.** Merge.\n**What it changes.** Ships.\n**Evidence.** Green.\n**Risk.** Low.\n${onlyYou}`,
+				"# alpha\n\n## Waiting on you\n- **Merge PR 3.** I wait.\n- Rotate the key.\n## Status\nGoing.\n",
 			);
 
 			const texts = textsOf(checked);
 
 			expect(texts).toHaveLength(2);
 			expect(texts[0]).toBe("ran");
-			expect(texts[1]).toContain("line 4: ");
+			expect(texts[1]).toContain("line 5: ");
+			expect(texts[1]).toContain("- **<what the human must do>.**");
 		}),
 	));
 
-test("a write of USER_ACTION_ITEMS.md with an item that has no **Only you.** line comes back as an error at the item", () =>
+test("a write of a STATE.md whose waiting items all open with a bold lead leaves the result as it was", () =>
 	runTest(
 		Effect.gen(function* () {
-			const checked = yield* writeActionItems(
-				"gamma",
-				"# Needs\n\n## Merge PR 3\n**The call.** Merge it.\n**My pick.** Merge.\n**What it changes.** Ships.\n**Evidence.** Green.\n**Risk.** Low.\n",
-			);
-
-			const texts = textsOf(checked);
-
-			expect(texts[1]).toContain("line 3: ");
-			expect(texts[1]).toContain("**Only you.**");
-		}),
-	));
-
-test("a write of a valid USER_ACTION_ITEMS.md leaves the result as it was", () =>
-	runTest(
-		Effect.gen(function* () {
-			const checked = yield* writeActionItems(
+			const checked = yield* writeStateText(
 				"beta",
-				`# Needs\n\n## Merge PR 3\n**The call.** Merge it.\n**My pick.** Merge.\n**What it changes.** Ships.\n**Evidence.** Green.\n**Risk.** Low.\n${onlyYou}`,
+				"# beta\n\n## Waiting on you\n- **Merge PR 3.** I wait.\n  - a detail\n## Steps\n### task\n- [ ] Ship.\n",
 			);
 
 			expect(checked).toEqual(Option.none());
 		}),
 	));
 
-test("a call that names another file in a folder whose USER_ACTION_ITEMS.md is broken leaves the result as it was", () =>
-	runTest(
-		Effect.gen(function* () {
-			yield* write(`${folder("gamma")}/USER_ACTION_ITEMS.md`, "# Needs\n\n- **The call.** Merge it.\n");
-
-			const command = `cp ${folder("beta")}/STATE.md ${folder("gamma")}/STATE.md`;
-			const { checked } = yield* finish(new Map(), "0", runBash(command));
-
-			expect(checked).toEqual(Option.none());
-		}),
-	));
-
-test("a read of a 20 KB STATE.md leaves the result as it was and does not move the folder", () =>
+test("a read of a 30 KB STATE.md leaves the result as it was and does not move the folder", () =>
 	runTest(
 		Effect.gen(function* () {
 			const finished = yield* finish(new Map(), "0", readState("delta"));
@@ -238,11 +209,11 @@ test("a read of a 20 KB STATE.md leaves the result as it was and does not move t
 		}),
 	));
 
-test("a write of TODO.md in a folder whose STATE.md is over the cap leaves the result as it was", () =>
+test("a write of another file in a folder whose STATE.md is over the cap leaves the result as it was", () =>
 	runTest(
 		Effect.gen(function* () {
-			const path = `${folder("delta")}/TODO.md`;
-			const finished = yield* finish(new Map(), "0", writeFile(path, "# Todo\n"));
+			const path = `${folder("delta")}/notes.md`;
+			const finished = yield* finish(new Map(), "0", writeFile(path, "# Notes\n"));
 
 			expect(finished).toEqual({ wrote: Option.some(folder("delta")), checked: Option.none() });
 		}),
@@ -251,12 +222,12 @@ test("a write of TODO.md in a folder whose STATE.md is over the cap leaves the r
 test("a bash heredoc that grows STATE.md past the cap comes back as an error naming the cap and the decision trail", () =>
 	runTest(
 		Effect.gen(function* () {
-			const command = `cat > ${folder("epsilon")}/STATE.md <<EOF\n# epsilon\n${Str.repeat(17_000)("x")}\nEOF`;
+			const command = `cat > ${folder("epsilon")}/STATE.md <<EOF\n# epsilon\n${Str.repeat(25_000)("x")}\nEOF`;
 			const { checked } = yield* finish(new Map(), "0", runBash(command));
 
 			const texts = textsOf(checked);
 
-			expect(texts[1]).toContain("16,384");
+			expect(texts[1]).toContain("24,000");
 			expect(texts[1]).toContain("decisions.tsv");
 		}),
 	));
