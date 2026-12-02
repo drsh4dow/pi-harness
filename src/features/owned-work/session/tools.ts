@@ -32,6 +32,7 @@ import {
 import { modelNameOf, modelOf, type ModelTable, modelTable } from "#src/features/owned-work/models.ts";
 import { withReview } from "#src/features/owned-work/review/index.ts";
 import { BadDelegate, StartRequest, WorkRef } from "#src/features/owned-work/work.ts";
+import type { LineageStanding } from "#src/features/phi/index.ts";
 import {
 	delegateGuidelines,
 	GroupParams,
@@ -55,7 +56,7 @@ const resultOf = (json: JsonValue, isError: boolean) =>
 		isError,
 	}));
 
-type CallServices = ToolServices | NodeServices.NodeServices;
+type CallServices = ToolServices | LineageStanding | NodeServices.NodeServices;
 
 type Runtime = PiHost<Ledger | CallServices, never>;
 
@@ -102,8 +103,8 @@ const relaunched = Effect.fn("relaunched")(function* ({
 }) {
 	const request = yield* parseContinuation(ref, call);
 	const continuation = yield* ledger.continuation(request);
-	const { model, substitution } = yield* modelOf(ctx, table, modelNameOf(continuation.brief.model));
-	const handle = yield* ledger.start({ ...continuation, brief: { ...continuation.brief, model } });
+	const { model, substitution, standing } = yield* modelOf(ctx, table, modelNameOf(continuation.brief.model));
+	const handle = yield* ledger.start({ ...continuation, brief: { ...continuation.brief, model, lineage: standing } });
 
 	return { handle, substitution };
 });

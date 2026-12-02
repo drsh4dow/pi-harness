@@ -16,7 +16,7 @@ import {
 	stepsFileOf,
 } from "#src/client/pi/index.ts";
 import { type RunSpec, terminalNameOf } from "#src/client/terminals/index.ts";
-import { isRootSessionVariable } from "#src/features/phi/index.ts";
+import { isRootSessionVariable, lineageEnv, type Standing } from "#src/features/phi/index.ts";
 import type { ReviewTarget } from "#src/features/pr/index.ts";
 
 export const levels = 3;
@@ -121,6 +121,7 @@ interface BriefCommon extends Omit<ChildPi, "session" | "brief"> {
 	readonly destinationFile: Option.Option<string>;
 	readonly sharedDocuments: ReadonlyArray<string>;
 	readonly instructions: Option.Option<{ readonly file: string; readonly text: string }>;
+	readonly lineage: Standing;
 }
 
 export type Brief =
@@ -184,7 +185,7 @@ export const launch = (cli: (typeof PiCli)["Service"]) => (request: LaunchReques
 		(argv): Pick<RunSpec, "name" | "argv" | "env"> => ({
 			name: terminalNameOf(request.brief.name),
 			argv: ["choom", "-n", oomScoreAdj, "--", ...argv],
-			env: { ...request.passEnv, ...env },
+			env: { ...request.passEnv, ...env, ...lineageEnv(request.brief.lineage) },
 		}),
 	);
 };

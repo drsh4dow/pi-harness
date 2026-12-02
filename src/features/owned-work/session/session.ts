@@ -45,13 +45,22 @@ import { inheritedEnv, Self, selfFromEnv, withAgentBin } from "#src/features/own
 import { Ledger, ledgerLayer } from "#src/features/owned-work/ledger/index.ts";
 import { firstRefAfter } from "#src/features/owned-work/recorded.ts";
 import type { Settled } from "#src/features/owned-work/work.ts";
-import { rootSessionEnv } from "#src/features/phi/index.ts";
+import { LineageStanding, lineageFromEnv, rootSessionEnv } from "#src/features/phi/index.ts";
 import { forkInTab, restoreDraft } from "./fork.ts";
 import * as Handover from "./handover.ts";
 import { hostLayer, messageOf, type Relay } from "./host.ts";
 import { Tools, type ToolServices } from "./tools.ts";
 
-type RuntimeServices = Ledger | ToolServices | Hc | Slices | PiCli | PiSessions | HerdrApp | NodeServices.NodeServices;
+type RuntimeServices =
+	| Ledger
+	| ToolServices
+	| LineageStanding
+	| Hc
+	| Slices
+	| PiCli
+	| PiSessions
+	| HerdrApp
+	| NodeServices.NodeServices;
 
 interface Session {
 	readonly host: PiHost<RuntimeServices, never>;
@@ -94,7 +103,8 @@ const runtimeOf = (pi: ExtensionAPI, { ctx, env, childExtensions, inheritance, s
 		? slicesLayer({ slice: sliceOf(agentKey), rootPid: Option.some(process.pid) })
 		: slicesLayer({ slice: self.slice, rootPid: Option.none() });
 
-	const services = servicesOf(pi, { agentKey, parent, relay, slices, childExtensions });
+	const standing = Layer.succeed(LineageStanding, lineageFromEnv(env));
+	const services = Layer.merge(servicesOf(pi, { agentKey, parent, relay, slices, childExtensions }), standing);
 	const host = piHost(Layer.provideMerge(ledger, services));
 
 	return { host, lineage: { agentKey, stamp }, relay, ownTerminal: parent, passEnv };

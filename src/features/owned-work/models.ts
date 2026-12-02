@@ -7,7 +7,15 @@ import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
 import { accountOf, type PlanReader, roomiestAccount } from "#src/features/claude-accounts/index.ts";
-import { baaProviders, isBaa, isPhi, phiProvider, sealedId } from "#src/features/phi/index.ts";
+import {
+	baaProviders,
+	isBaa,
+	LineageStanding,
+	phiProvider,
+	sealedId,
+	sessionStanding,
+	type Standing,
+} from "#src/features/phi/index.ts";
 import { BadDelegate } from "./work.ts";
 
 export type ModelKey = `${string}/${string}`;
@@ -136,27 +144,13 @@ type Resolved = Effect.Success<ReturnType<typeof resolvedOf>>;
 const isRegistered = (ctx: ModelCaller) => (key: string) =>
 	Arr.some(ctx.modelRegistry.getAll(), ({ provider, id }) => `${provider}/${id}` === key);
 
-type Standing = "open" | "routing" | "held";
-
-const standingOf = (parent: ModelCaller["model"]): Standing => {
-	if (parent !== undefined && isBaa(parent.provider)) {
-		return "held";
-	}
-
-	if (!isPhi(parent)) {
-		return "open";
-	}
-
-	return parent?.id === sealedId ? "held" : "routing";
-};
-
 interface Placement {
 	readonly model: string;
 	readonly whyClause: string;
 	readonly substitution: Option.Option<string>;
 }
 
-const routerPicks = ", which phi-router picks,";
+type Protected = Exclude<Standing, "open">;
 
 const sealedModel = `${phiProvider}/${sealedId}`;
 
@@ -181,36 +175,47 @@ const openPlacement = Effect.fn("openPlacement")(function* (
 	return runs(`${roomiest.id}/${id}`, whyClause);
 });
 
-const substituted = (naming: string, standing: Exclude<Standing, "open">): Placement => {
+const substituted = (ctx: ModelCaller, standing: Protected, { naming, model }: Resolved) => {
 	const carriers = standing === "held" ? "no BAA provider" : "neither phi-router nor a BAA provider";
+
+	if (!isRegistered(ctx)(sealedModel)) {
+		const uncovered = Arr.headNonEmpty(Str.split(model, "/"));
+
+		return Effect.fail(
+			BadDelegate.make({
+				why: `${naming}, which ${carriers} carries. Your lineage is protected (${standing}), so this delegate may not run on ${uncovered}, and ${sealedModel} is not in the model registry to take its place`,
+			}),
+		);
+	}
+
 	const sentence = `${naming}, which ${carriers} carries, so this delegate runs on ${sealedModel}.`;
 
-	return { model: sealedModel, whyClause: routerPicks, substitution: Option.some(sentence) };
+	return Effect.succeed<Placement>({ model: sealedModel, whyClause: "", substitution: Option.some(sentence) });
 };
 
-const protectedPlacement = (ctx: ModelCaller, standing: Exclude<Standing, "open">, resolved: Resolved): Placement => {
+const protectedPlacement = (ctx: ModelCaller, standing: Protected, resolved: Resolved) => {
 	const carries = (provider: string) => isRegistered(ctx)(`${provider}/${resolved.id}`);
 
 	if (Option.exists(resolved.spelled, isBaa) || resolved.model === sealedModel) {
-		return runs(resolved.model, "");
+		return Effect.succeed(runs(resolved.model, ""));
 	}
 
 	if (standing === "routing" && carries(phiProvider)) {
-		return runs(`${phiProvider}/${resolved.id}`, routerPicks);
+		return Effect.succeed(runs(`${phiProvider}/${resolved.id}`, ""));
 	}
 
 	return Option.match(Arr.findFirst(baaProviders, carries), {
-		onSome: (provider) => runs(`${provider}/${resolved.id}`, routerPicks),
-		onNone: () => substituted(resolved.naming, standing),
+		onSome: (provider) => Effect.succeed(runs(`${provider}/${resolved.id}`, "")),
+		onNone: () => substituted(ctx, standing, resolved),
 	});
 };
 
 export const modelOf = Effect.fn("modelOf")(function* (ctx: ModelCaller, table: ModelTable, name: ModelName) {
 	const resolved = yield* resolvedOf(ctx, table, name);
-	const standing = standingOf(ctx.model);
+	const standing = sessionStanding({ lineage: yield* LineageStanding, model: ctx.model });
 
 	const placement =
-		standing === "open" ? yield* openPlacement(ctx, resolved) : protectedPlacement(ctx, standing, resolved);
+		standing === "open" ? yield* openPlacement(ctx, resolved) : yield* protectedPlacement(ctx, standing, resolved);
 
 	if (!isRegistered(ctx)(placement.model)) {
 		return yield* BadDelegate.make({
@@ -218,5 +223,5 @@ export const modelOf = Effect.fn("modelOf")(function* (ctx: ModelCaller, table: 
 		});
 	}
 
-	return placement;
+	return { ...placement, standing };
 });

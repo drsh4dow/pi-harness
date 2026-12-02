@@ -102,7 +102,16 @@ export const stagedLaunches = Effect.fn("stagedLaunches")(function* ({ cwd, dir,
 	const launches = Effect.forEach([...withInstructions, ...bareDelegates], ({ level, role, design, ...staged }) =>
 		Effect.gen(function* () {
 			const roleFields = yield* roleFieldsFor({ cwd: state, state: Option.some(state), role, design });
-			const brief: Brief = { ...staged, message, goal, state: Option.some(state), ...workFiles, ...roleFields };
+
+			const brief: Brief = {
+				...staged,
+				message,
+				goal,
+				state: Option.some(state),
+				...workFiles,
+				...roleFields,
+				lineage: "open",
+			};
 
 			const spec = yield* launch(cli)({
 				brief,
