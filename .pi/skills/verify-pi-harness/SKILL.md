@@ -52,6 +52,21 @@ Write the prompt to `$run/prompt.txt`. Run Doctor, then start the root with the 
 
 It prints `exit <code> after <s> s` once the root ends. `0` is a finished run, `124` is the deadline, `2` is a terminal core that never came up. A sixth argument `provider/id` replaces the default model from your `settings.json`. A cheaper root changes the behavior you measure, so use one only for a mechanism check.
 
+## Staged runs
+
+A staged run starts a headless root at a stage boundary of a multi-step skill, so it runs only the next stage. A snapshot is a folder holding `project.bundle` (the project's `main`), `state/` (the work's state folder), `prompt.txt` (the resume prompt, which stops at the next stage's done line) and `key.json`. The key hashes every file the stages up to that boundary read, listed per stage in a manifest such as [`evals/dunify.json`](evals/dunify.json). A snapshot whose key differs from the checkout's is stale.
+
+```sh
+bun "$skill/scripts/snapshot-key.ts" "$skill/evals/dunify.json" S2 --repo "$run/checkout"
+bun "$skill/scripts/snapshot.ts" save "$skill/evals/dunify.json" S4 "$run/project" "$run/state/<project>/<work>" next-prompt.txt <snapshot-dir> --repo "$run/checkout"
+bun "$skill/scripts/snapshot.ts" check "$skill/evals/dunify.json" <snapshot-dir> --repo "$run/checkout"
+"$skill/scripts/seed-root.sh" [--dry-run] <snapshot-dir> "$run/agent" "$run" 900
+```
+
+- Save once the stage's done line holds and `main` is committed, since `save` refuses a dirty project. The state folder's last two segments, `<project>/<work>`, are where a seeded root finds it, so the resume prompt names `~/.local/state/pi-agent/<project>/<work>/`.
+- `seed-root.sh` takes the place of the Launch block's `git init` lines and the `headless-root.sh` call, in a fresh run folder. It checks the key against the checkout the agent folder runs and exits 3 on a stale snapshot, naming each changed file. Then it clones the bundle to `$run/project` on `main` with no remote, copies `state/` to `$run/home/.local/state/pi-agent/<project>/<work>/` and runs `headless-root.sh` with `prompt.txt`. `--dry-run` stops before `pi`.
+- A snapshot stale only through files the steps before its boundary never read keeps its run: `snapshot.ts rekey <manifest> <stage> <snapshot-dir> --repo <checkout>` prints the changed files and stores the new key. Any other stale snapshot is rebuilt from a run seeded at the stage before it.
+
 ## Doctor
 
 ```sh
@@ -104,7 +119,10 @@ systemctl --user list-units --plain --no-legend 'pi-ow-*' | diff "$run/units.bef
 | --- | --- | --- |
 | `scripts/make-agent-dir.sh` | `make-agent-dir.sh <checkout> <agent-dir>` | Links each `agent/` entry the checkout ships, links your `auth.json` and copies your `settings.json`, `models.json` and `models-store.json`. |
 | `scripts/doctor.sh` | `doctor.sh <checkout> <agent-dir>` | The read-only check above. |
-| `scripts/headless-root.sh` | `headless-root.sh <agent-dir> <project-dir> <prompt-file> <run-dir> <deadline-seconds> [provider/id]` | Runs `pi -p` on the agent folder in the project, with a scratch HOME, a private terminal core and every `PI_*` and `HC_*` variable of the caller unset. Stops it with SIGINT at the deadline. |
+| `scripts/headless-root.sh` | `headless-root.sh <agent-dir> <project-dir> <prompt-file> <run-dir> <deadline-seconds> [provider/id]` | Runs `pi -p` on the agent folder in the project, with a scratch HOME, a private terminal core and every `PI_*` and `HC_*` variable of the caller unset. Every run shares one bun install cache, `~/.cache/pi-verify-pi-harness/bun-install`. Stops it with SIGINT at the deadline. |
+| `scripts/seed-root.sh` | `seed-root.sh [--dry-run] <snapshot-dir> <agent-dir> <run-dir> <deadline-seconds> [provider/id]` | Starts a headless root from a snapshot, as Staged runs says. |
+| `scripts/snapshot.ts` | `bun snapshot.ts save\|check\|rekey ...`, usage on no argument | Writes, checks and rekeys a snapshot. |
+| `scripts/snapshot-key.ts` | `bun snapshot-key.ts <manifest> <stage> [--repo <dir>]` | Prints a stage's key and the hash of each file it covers. |
 
 ## Gotchas
 

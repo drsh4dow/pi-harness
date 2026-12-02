@@ -1,0 +1,128 @@
+import { afterEach, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const repo = join(import.meta.dir, "..", "..", "..", "..");
+const manifest = join(import.meta.dir, "..", "evals", "dunify.json");
+const snapshotScript = join(import.meta.dir, "snapshot.ts");
+const seedScript = join(import.meta.dir, "seed-root.sh");
+const gates = "agent/skills/dunify/references/gates.md";
+const folders: string[] = [];
+
+const run = (command: string, args: readonly string[], cwd?: string) => {
+	const done = spawnSync(command, args, { cwd, encoding: "utf8" });
+	return { status: done.status, output: done.stdout + done.stderr };
+};
+
+const git = (dir: string, ...args: string[]) =>
+	run("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args]);
+
+const world = () => {
+	const root = mkdtempSync(join(tmpdir(), "snapshot-"));
+	folders.push(root);
+	const checkout = join(root, "checkout");
+	for (const path of ["agent/skills/dunify", "agent/skills/codebase-design"]) {
+		cpSync(join(repo, path), join(checkout, path), { recursive: true });
+	}
+	const project = join(root, "project");
+	mkdirSync(project);
+	git(project, "init", "-q", "-b", "main");
+	writeFileSync(join(project, "a.txt"), "a\n");
+	git(project, "add", "a.txt");
+	git(project, "commit", "-qm", "start");
+	const state = join(root, "from", "notes-api", "dunify");
+	mkdirSync(state, { recursive: true });
+	writeFileSync(join(state, "STATE.md"), "# notes-api: dunify\n");
+	writeFileSync(join(root, "prompt.txt"), "/skill:dunify\n");
+	const agent = join(root, "agent");
+	mkdirSync(agent);
+	symlinkSync(join(checkout, "agent", "skills"), join(agent, "skills"));
+	return { root, checkout, project, state, agent, snapshot: join(root, "snapshot") };
+};
+
+const save = (w: ReturnType<typeof world>) =>
+	run("bun", [
+		snapshotScript,
+		"save",
+		manifest,
+		"S2",
+		w.project,
+		w.state,
+		join(w.root, "prompt.txt"),
+		w.snapshot,
+		"--repo",
+		w.checkout,
+	]);
+
+const check = (w: ReturnType<typeof world>) =>
+	run("bun", [snapshotScript, "check", manifest, w.snapshot, "--repo", w.checkout]);
+
+const seed = (w: ReturnType<typeof world>, runDir: string) =>
+	run("sh", [seedScript, "--dry-run", w.snapshot, w.agent, runDir, "60"]);
+
+afterEach(() => {
+	for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
+test("a saved snapshot is fresh, goes stale naming the changed file, and is fresh again once rekeyed", () => {
+	const w = world();
+	expect(save(w).status).toBe(0);
+	const key = JSON.parse(readFileSync(join(w.snapshot, "key.json"), "utf8"));
+	expect(key).toMatchObject({ stage: "S2", state: "notes-api/dunify", manifest: ".pi/skills/verify-pi-harness/evals/dunify.json" });
+	expect(check(w).status).toBe(0);
+
+	appendFileSync(join(w.checkout, gates), "\nedited\n");
+	const stale = check(w);
+	expect(stale.status).toBe(1);
+	expect(stale.output).toContain(`changed ${gates}`);
+
+	const rekeyed = run("bun", [snapshotScript, "rekey", manifest, "S2", w.snapshot, "--repo", w.checkout]);
+	expect(rekeyed.output).toContain(`changed ${gates}`);
+	expect(check(w).status).toBe(0);
+});
+
+test("a key edited by hand is stale", () => {
+	const w = world();
+	save(w);
+	const path = join(w.snapshot, "key.json");
+	writeFileSync(path, readFileSync(path, "utf8").replace(/"key": "[0-9a-f]+"/u, `"key": "${"0".repeat(64)}"`));
+	const stale = check(w);
+	expect(stale.status).toBe(1);
+	expect(stale.output).toContain("edited by hand");
+});
+
+test("a project with uncommitted changes is not saved", () => {
+	const w = world();
+	writeFileSync(join(w.project, "a.txt"), "changed\n");
+	const saved = save(w);
+	expect(saved.status).toBe(2);
+	expect(saved.output).toContain("uncommitted changes");
+});
+
+test("a seeded run holds the project's main, no remote, and the state where a root reads it, every time", () => {
+	const w = world();
+	save(w);
+	const runDir = join(w.root, "run");
+	for (const _ of [1, 2]) {
+		expect(seed(w, runDir).status).toBe(0);
+		expect(git(join(runDir, "project"), "rev-parse", "HEAD").output).toBe(git(w.project, "rev-parse", "main").output);
+		expect(git(join(runDir, "project"), "remote").output).toBe("");
+		expect(readFileSync(join(runDir, "home/.local/state/pi-agent/notes-api/dunify/STATE.md"), "utf8")).toBe(
+			"# notes-api: dunify\n",
+		);
+		expect(readFileSync(join(runDir, "prompt.txt"), "utf8")).toBe("/skill:dunify\n");
+	}
+});
+
+test("a stale snapshot is refused before anything is seeded", () => {
+	const w = world();
+	save(w);
+	appendFileSync(join(w.checkout, gates), "\nedited\n");
+	const runDir = join(w.root, "run");
+	const seeded = seed(w, runDir);
+	expect(seeded.status).toBe(3);
+	expect(seeded.output).toContain(`changed ${gates}`);
+	expect(run("ls", [runDir]).status).not.toBe(0);
+});

@@ -15,6 +15,7 @@ ln -s "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/systemd" "$runtime/systemd"
 export GIT_CONFIG_GLOBAL="$HOME/.gitconfig"
 export GH_CONFIG_DIR="$HOME/.config/gh"
 export GH_HOST=github.invalid
+export BUN_INSTALL_CACHE_DIR="$HOME/.cache/pi-verify-pi-harness/bun-install"
 export PATH="$(printf %s "$PATH" | tr : '\n' | grep -v -e "^$HOME/\.pi\(/\|$\)" -e '/node_modules/\.bin/\{0,1\}$' | paste -sd:)"
 export HOME="$run/home"
 export XDG_RUNTIME_DIR="$runtime"

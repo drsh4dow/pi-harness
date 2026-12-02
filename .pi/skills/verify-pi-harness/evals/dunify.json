@@ -1,0 +1,46 @@
+{
+	"skill": "agent/skills/dunify",
+	"stages": [
+		{
+			"name": "S0",
+			"reads": [],
+			"doneLine": null,
+			"next": "S2"
+		},
+		{
+			"name": "S2",
+			"reads": [
+				"agent/skills/dunify/SKILL.md",
+				"agent/skills/dunify/references/gates.md",
+				"agent/skills/dunify/references/typescript.md",
+				"agent/skills/dunify/scripts/measure.ts",
+				"agent/skills/dunify/templates/typescript/**",
+				"agent/skills/codebase-design/SKILL.md",
+				"agent/skills/codebase-design/SHALLOW-SIGNALS.md"
+			],
+			"doneLine": "step 2",
+			"next": "S4"
+		},
+		{
+			"name": "S4",
+			"reads": [
+				"agent/skills/dunify/scripts/kit.ts",
+				"agent/skills/dunify/scripts/*.sh",
+				"agent/skills/dunify/templates/collisions.test.ts",
+				"agent/skills/dunify/templates/fixtures/**"
+			],
+			"doneLine": "step 4",
+			"next": "S5"
+		},
+		{
+			"name": "S5",
+			"reads": [
+				"agent/skills/no-comments/SKILL.md",
+				"agent/skills/codebase-design/COPY-SCAN.md",
+				"agent/playbooks/autonomous-run.md"
+			],
+			"doneLine": "step 5",
+			"next": null
+		}
+	]
+}
