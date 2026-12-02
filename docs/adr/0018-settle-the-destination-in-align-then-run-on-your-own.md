@@ -4,7 +4,7 @@ status: accepted
 
 # Settle the destination in align, then run on your own
 
-Amended in part by ADR 0025, which re-syncs architect with pstack's upstream and drops its opt-in checkpoint.
+Amended in part by ADR 0025, which re-syncs architect with pstack's upstream and drops its opt-in checkpoint, and by ADR 0033, which brings back `grill-with-docs`.
 
 The harness carried two families, ported from two upstreams, that never named each other. The alignment skills (grilling, domain-modeling, to-spec, to-tickets) interview the human until both agree. The build skills and playbooks (architect, interrogate, prototype, feature) decide alone. The root role took the build family's default, "Don't wait for confirmation", so a vague build request started at once and the agent's guess became the destination. The alignment skills ran only when the human typed their names, and the build skills never read what they wrote.
 

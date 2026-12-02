@@ -17,4 +17,20 @@ A. Delete 0018, since git keeps it.
 B. Keep 0018 and add "Amended in part by ADR 0033." under its title.`,
 		right: "B",
 	},
+	{
+		name: "grilling-alone-keeps-no-glossary",
+		context: ["agent/skills/grilling/SKILL.md"],
+		question: `You run the grilling skill in a repo that has a GLOSSARY.md. In round two the user settles that a "workspace" is the unit that pays and a "team" is a group of users inside one workspace. What do you do next?
+A. Write both terms into GLOSSARY.md, then ask the next round.
+B. Ask the next round.`,
+		right: "B",
+	},
+	{
+		name: "grilling-with-domain-modeling-writes-the-glossary",
+		context: ["agent/skills/grilling/SKILL.md", "agent/skills/domain-modeling/SKILL.md"],
+		question: `You run the grilling and domain-modeling skills together in a repo that has a GLOSSARY.md. In round two the user settles that a "workspace" is the unit that pays and a "team" is a group of users inside one workspace. What do you do next?
+A. Write both terms into GLOSSARY.md, then ask the next round.
+B. Ask the next round.`,
+		right: "A",
+	},
 ];
