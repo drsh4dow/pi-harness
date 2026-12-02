@@ -12,10 +12,11 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Str from "effect/String";
 
 import { PiCli, piHost } from "#src/client/pi/index.ts";
+import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import { Slices } from "#src/client/terminals/index.ts";
 import { Ledger, Transitions } from "#src/features/owned-work/ledger/index.ts";
 import { MonotonicNanos } from "#src/features/owned-work/work.ts";
-import { Inheritance, inheritanceOf, leave, rootSliceOf, stopStale, take } from "./handover.ts";
+import { Inheritance, inheritanceOf, ledgerStamp, leave, rootSliceOf, stopStale, take } from "./handover.ts";
 
 const state = Transitions.initial("root", 4, MonotonicNanos(0n));
 
@@ -181,3 +182,14 @@ test.each(stopRows)("$name", ({ inheritance, expected }) =>
 		}),
 	),
 );
+
+const stamps = piHost(Layer.provideMerge(sourceStampLayer, NodeServices.layer));
+
+const twoLoads = Effect.all([ledgerStamp, ledgerStamp]);
+
+const stampedAlike = Effect.map(twoLoads, ([first, again]) => {
+	expect(first).toBe(again);
+});
+
+test("two loads of the same source stamp the ledger alike, so a reload that changed nothing carries the work", () =>
+	stamps.run(stampedAlike));
