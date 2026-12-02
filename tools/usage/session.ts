@@ -6,7 +6,14 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Call, editedPaths, firedBy, firedByGroups, type GuideEvent } from "./events.ts";
+import {
+	type Call,
+	callOf,
+	editedPaths,
+	firedBy,
+	firedByDelegates,
+	type GuideEvent,
+} from "#src/features/guide-gate/index.ts";
 import type { GuideOnDisk, Library } from "./guides.ts";
 import { noOffer, type Offer, offerOf, type Role } from "./offer.ts";
 
@@ -133,7 +140,6 @@ const see = (scan: Scan, shown: string) => {
 };
 
 const isText = Schema.is(Schema.String);
-const jsonOf = Schema.encodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 const stringArg = (args: ToolCall["arguments"], key: string) => {
 	const value = args[key];
@@ -176,7 +182,7 @@ const nameGuides = (scan: Scan, each: Call) => {
 };
 
 const call = (scan: Scan, tool: string, args: ToolCall["arguments"]) => {
-	const each: Call = { tool, argsJson: Option.getOrElse(jsonOf(args), () => "{}"), path: stringArg(args, "path") };
+	const each = callOf({ tool, args });
 
 	for (const event of firedBy(each)) {
 		scan.events.add(event);
@@ -242,9 +248,6 @@ const loadedOf = ({ seen, named }: Scan) => {
 	return loaded;
 };
 
-const startedGroups = (calls: ReadonlyArray<DelegateCall>) =>
-	Arr.flatMap(calls, ({ group, continues }) => (continues || group === undefined || group === "" ? [] : [group]));
-
 const factsFrom = (scan: Scan): SessionFacts => {
 	const { listed, role } = Option.getOrElse(scan.offer, () => noOffer);
 
@@ -254,7 +257,7 @@ const factsFrom = (scan: Scan): SessionFacts => {
 		scope: scopeOf(scan.header.cwd),
 		listed,
 		loaded: loadedOf(scan),
-		events: new Set([...scan.events, ...firedByGroups(startedGroups(scan.delegateCalls))]),
+		events: new Set([...scan.events, ...firedByDelegates(scan.delegateCalls)]),
 		delegateCalls: scan.delegateCalls,
 	};
 };

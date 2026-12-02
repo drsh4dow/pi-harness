@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 
-import type { GuideEvent } from "./events.ts";
+import type { GuideEvent } from "#src/features/guide-gate/index.ts";
 import { type GuideOnDisk, libraryOf } from "./guides.ts";
 import { factsOf, startOf } from "./session.ts";
 
@@ -209,11 +209,11 @@ test("a session lists the principles, playbooks and skills its system prompt nam
 	]);
 });
 
-const started: ToolUse = ["delegate", { group: "audit", message: "m" }];
-const continued: ToolUse = ["delegate", { group: "audit", continues: "delegate-1" }];
+const started: ToolUse = ["delegate", { role: "leaf", group: "audit", message: "m" }];
+const continued: ToolUse = ["delegate", { role: "leaf", group: "audit", continues: "delegate-1" }];
 
-test("three new delegates in one group fire the swarm event", () => {
-	expect(eventsIn([calls(started, started, started)])).toEqual(["group of 3+ delegates"]);
+test("three new leaves in one group fire the swarm event", () => {
+	expect(eventsIn([calls(started, started, started)])).toEqual(["group of 3+ leaves"]);
 });
 
 test("a continuation is not a new delegate", () => {
@@ -227,7 +227,7 @@ test("delegates a codemode script started count as delegate calls and fire the s
 
 	expect([facts.delegateCalls.length, Arr.map([...facts.events], ({ name }) => name)]).toEqual([
 		3,
-		["group of 3+ delegates"],
+		["group of 3+ leaves"],
 	]);
 });
 

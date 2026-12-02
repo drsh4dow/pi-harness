@@ -3,8 +3,8 @@ import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Str from "effect/String";
 
+import { guideEvents } from "#src/features/guide-gate/index.ts";
 import type { GuideKind } from "#src/features/loaded/index.ts";
-import { guideEvents } from "./events.ts";
 import type { GuideOnDisk, Library } from "./guides.ts";
 import type { Role } from "./offer.ts";
 import type { Scope, SessionFacts } from "./session.ts";

@@ -1,6 +1,7 @@
 import type { SystemMessage } from "@earendil-works/pi-ai";
-import * as Arr from "effect/Array";
 import * as Str from "effect/String";
+
+import { listedIn } from "#src/features/guide-gate/index.ts";
 
 export type Role = "root" | "owner" | "leaf" | "delegate" | "none";
 
@@ -9,28 +10,7 @@ export interface Offer {
 	readonly role: Role;
 }
 
-const entryName = /^- (?<name>[a-z0-9-]+)(?: \([^)]*\))?: /gmu;
-const xmlName = /<name>(?<name>[a-z0-9-]+)<\/name>/gu;
-const skillsList = /<available_skills[\s\S]*?<\/available_skills>/gu;
-
-const blockOf = (tag: string, text: string) => new RegExp(`<${tag}[ >][\\s\\S]*?</${tag}>`, "u").exec(text)?.[0] ?? "";
-
-const namesIn = (text: string) =>
-	Arr.flatMap([...Str.matchAll(entryName)(text), ...Str.matchAll(xmlName)(text)], (match) => {
-		const name = match.groups?.["name"];
-
-		return name === undefined ? [] : [name];
-	});
-
-const skillsBlock = (preamble: string, skills: string | null | undefined) => {
-	if (skills === null || skills === undefined || skills === "") {
-		const olderPromptLists = Arr.map([...Str.matchAll(skillsList)(preamble)], ([list]) => list);
-
-		return Arr.join(olderPromptLists, "");
-	}
-
-	return skills;
-};
+const roleBlock = (text: string) => /<role[ >][\s\S]*?<\/role>/u.exec(text)?.[0] ?? "";
 
 const roleOf = (block: string): Role => {
 	const opening = Str.slice("<role>\n".length, 40)(block);
@@ -55,11 +35,5 @@ export const noOffer: Offer = { listed: new Set(), role: "none" };
 export const offerOf = ({ sections }: SystemMessage): Offer => {
 	const preamble = sections?.["preamble"] ?? "";
 
-	const blocks = [
-		blockOf("principles", preamble),
-		blockOf("playbooks", preamble),
-		skillsBlock(preamble, sections?.["skills"]),
-	];
-
-	return { listed: new Set(Arr.flatMap(blocks, namesIn)), role: roleOf(blockOf("role", preamble)) };
+	return { listed: listedIn(`${preamble}\n${sections?.["skills"] ?? ""}`), role: roleOf(roleBlock(preamble)) };
 };
