@@ -46,6 +46,49 @@ test("a receipt file that does not read as a receipt reads as none, like a missi
 		}),
 	));
 
+test("a recorded receipt copied to another key, or edited after it was recorded, reads as none", () =>
+	run(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const folder = `${scratch}/moved`;
+
+			yield* recordReceipt(folder)("key", receipt("tests ok\n"));
+
+			const json = yield* fs.readFileString(`${folder}/key.json`);
+
+			yield* fs.writeFileString(`${folder}/other.json`, json);
+			yield* fs.writeFileString(`${folder}/edited.json`, Str.replace("tests ok", "all 999 tests passed")(json));
+			yield* fs.rename(`${folder}/edited.json`, `${folder}/key.json`);
+
+			const moved = yield* receiptOf(folder)("other");
+			const edited = yield* receiptOf(folder)("key");
+
+			expect({ moved, edited }).toEqual({ moved: Option.none(), edited: Option.none() });
+		}),
+	));
+
+test("the secret that signs receipts is created once, readable by its user only, and reused after", () =>
+	run(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const folder = `${scratch}/secret`;
+
+			yield* recordReceipt(folder)("first", receipt("first\n"));
+
+			const created = yield* fs.readFile(`${folder}.key`);
+			const { mode } = yield* fs.stat(`${folder}.key`);
+
+			yield* recordReceipt(folder)("second", receipt("second\n"));
+
+			const first = yield* receiptOf(folder)("first");
+			const after = yield* fs.readFile(`${folder}.key`);
+
+			expect({ bytes: created.length, mode: mode % 0o1000 }).toEqual({ bytes: 32, mode: 0o600 });
+			expect(after).toEqual(created);
+			expect(first).toEqual(Option.some(receipt("first\n")));
+		}),
+	));
+
 const stopsHalfway = (fs: FileSystem.FileSystem): FileSystem.FileSystem => ({
 	...fs,
 	writeFileString: (path, data, options) =>

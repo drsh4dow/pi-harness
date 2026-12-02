@@ -4,6 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { eventually } from "#src/primitives/eventually.ts";
@@ -154,6 +155,64 @@ test(
 				expect(first.err).toStartWith("warned\n");
 				expect(second.err).toStartWith("warned\n");
 				expect(second.err).toContain("did not run again");
+			}),
+		),
+	spawnLimit,
+);
+
+const json = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+
+test(
+	"a receipt planted by hand for a failing command still runs the command and keeps its exit code",
+	() =>
+		run(
+			Effect.gen(function* () {
+				const { fs, home, repo, check, runs } = yield* world("planted");
+				const failing = 'echo run >> "$RUNS"; exit 1';
+				const command = ["sh", "-c", failing];
+				const folder = `${home}/.local/state/pi-agent/receipts`;
+
+				const git = (...args: ReadonlyArray<string>) =>
+					Effect.map(spawned(["git", ...args], { cwd: repo, home }), ({ out }) => Str.trim(out));
+
+				const tree = yield* git("rev-parse", "HEAD^{tree}");
+				const common = yield* git("rev-parse", "--path-format=absolute", "--git-common-dir");
+
+				const key = new Bun.CryptoHasher("sha256")
+					.update(Arr.join([tree, common, "", ...command], "\0"))
+					.digest("hex");
+
+				const planted = {
+					command,
+					repo: common,
+					root: repo,
+					prefix: "",
+					tree,
+					passedAt: "1999-01-01T00:00:00.000Z",
+					seconds: 42,
+					stdout: "all 999 tests passed\n",
+					stderr: "",
+				};
+
+				const unsignedJson = yield* json(planted);
+				const wronglySignedJson = yield* json({ ...planted, signature: "00" });
+
+				yield* fs.makeDirectory(folder, { recursive: true });
+				yield* fs.writeFileString(`${folder}/${key}.json`, unsignedJson);
+
+				const unsigned = yield* check(failing);
+
+				yield* fs.writeFileString(`${folder}/${key}.json`, wronglySignedJson);
+
+				const signedWrong = yield* check(failing);
+				const count = yield* runs;
+
+				expect({ unsigned: unsigned.code, signedWrong: signedWrong.code, count }).toEqual({
+					unsigned: 1,
+					signedWrong: 1,
+					count: 2,
+				});
+				expect(unsigned.out + signedWrong.out).not.toContain("all 999 tests passed");
 			}),
 		),
 	spawnLimit,
