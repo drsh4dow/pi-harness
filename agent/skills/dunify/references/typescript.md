@@ -1,6 +1,36 @@
 # TypeScript
 
-Checked on TypeScript 7.0.2, oxlint 1.94.0, oxlint-tsgolint 7.0.2007, oxfmt 0.79.0, dependency-cruiser 18.8.0, ast-grep 0.51.3 and Vite 8.3.8. The registry facts were checked on Vite 8.4.1, dependency-cruiser 18.9.0, oxfmt 0.81.0, Bun 1.4.5 and Node 26.14.
+The kit was checked on TypeScript 7.0.2, oxlint 1.96.0, oxlint-tsgolint 7.0.2009, `@cloudflare/oxlint-config` 0.2.0, oxfmt 0.81.0, dependency-cruiser 18.9.0, ast-grep 0.51.3, Bun 1.4.5 and Node 26. The Vite facts were checked on Vite 8.4.1.
+
+## Kit
+
+The kit in [`templates/typescript/`](../templates/typescript/) holds every config and gate of a one-runtime Bun or Node repo, at the versions above. Copy it, fill in the repo's values, and author nothing it already holds:
+
+```sh
+bun <this skill>/scripts/kit.ts typescript <repo>
+cd <repo> && bun install && node_modules/.bin/oxfmt
+```
+
+`kit.ts` copies each kit file, `tools/width.sh`, `tools/expiry.sh` and `tools/markdown.sh` among them, and merges `package.json` and `tsconfig.json` into the repo's own, the kit's keys winning. A file the repo already has stays, and the script prints `kept <path>` with the kit's path, so fold that one in by hand. A second run changes nothing. oxfmt orders the merged `package.json` keys, and formats the sources once before any move. The kit's collisions are proven, so once the code has moved, `node_modules/.bin/oxlint --fix` may apply oxlint's safe fixes before you fix the rest by hand.
+
+The kit ships the values of a small links API, its test sample. Replace each one with the repo's own:
+
+| File                                    | Values                                                                                                                                                                                                                                             |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools/bans.ts`                         | one entry per ban: the owner's glob, the function to `use` instead, and the `globals`, `properties` and `imports` it bans. `offs` names a ceiling rule the owner may break, such as `node/no-process-env` for the owner of the environment.        |
+| top of `oxlint.config.ts`               | `ignorePaths`, and the user's approvals: `approvedOffs`, `approvedNarrowings` and `approvedExemptions`, whose reasons name the approval. A one-file exemption ends with `until <YYYY-MM-DD>`. Delete the shipped approvals the user has not given. |
+| top of `tools/registry.ts`              | the registry's path, the reserved file, the export each one holds, and that export's type and module. With no registry to replace, delete the file, its `--check` call in `check` and its case in `tools/gates.test.ts`.                           |
+| `CODING_STANDARDS.md`, `AGENTS.md`      | the layout map's rows, the reserved file, the ban row and the repo's name. Keep the gate table.                                                                                                                                                    |
+| `markdown-paths.txt`, `size-limits.txt` | the paths the repo adds and the exceptions the user grants.                                                                                                                                                                                        |
+
+Step 2's rules off are the ledger's own records, so list them from it with `n/a` for the count: `collisions` and `narrowedCollisions`, proven below, `standingChoices`, and the 17 correctness rules the preset turns off in `.ts` files because the compiler reports them, `constructor-super`, `getter-return`, `no-class-assign`, `no-const-assign`, `no-dupe-class-members`, `no-dupe-keys`, `no-func-assign`, `no-import-assign`, `no-new-native-nonconstructor`, `no-obj-calls`, `no-redeclare`, `no-setter-return`, `no-this-before-super`, `no-undef`, `no-unreachable`, `no-unsafe-negation` and `no-with`. Add the rules the repo's own config had off, with their counts from `measure.ts`.
+
+Two kept values recur on a JSON API:
+
+- `eslint/sort-keys` reorders the keys of an object the program serializes, which changes its bytes. Keep the old order with a dated `approvedExemptions` entry that turns `eslint/sort-keys` off for that one file.
+- A schema at a boundary accepts every value the old code accepted, a stored record included, so a parse never turns a request the old code took into a 400, or a stored value into a new one.
+
+`tools/gates.test.ts` writes one fixture per ban from `tools/bans.ts`, using every spelling the entry lists, so a new ban needs only its entry. The check passes raw on the kit's sample in 8 s.
 
 ## Source root and edge file
 
@@ -8,82 +38,46 @@ The source root is `src/`. A folder's edge file is `index.ts`, or `index.tsx` wh
 
 Under Vite, replace each registry with `import.meta.glob("./features/*/route.tsx", { eager: true })`, a path relative to the calling file, and add `"types": ["vite/client"]` to the tsconfig so the compiler knows `glob`. dependency-cruiser records no edge for the call, so the glob may name a reserved file that the edge-file rule rejects in a static import.
 
-Bun and Node have no `import.meta.glob`. Both throw `TypeError` at run time, and `bun build` leaves the call in place. Without Vite, write the registry generator in TypeScript. The registry it writes imports each feature's edge file, and the generator pipes its text through `oxfmt --stdin-filepath <registry path>`, so `--check` compares formatted text.
+Bun and Node have no `import.meta.glob`. Both throw `TypeError` at run time, and `bun build` leaves the call in place. Without Vite, the kit's `tools/registry.ts` writes the registry from the reserved files. The registry imports each feature's edge file, and the generator pipes its text through `oxfmt --stdin-filepath <registry path>`, so `--check` compares formatted text.
 
-A contract's schemas need a schema library, since anti-slop's `no-runtime-typeof` rejects a hand-written type guard. Where the repo has none, put the pick of one in the questions of step 2.
+A contract's schemas need a schema library, so a parse proves each value. Where the repo has none, put the pick of one in the questions of step 2.
 
 ## Ceiling
 
-Install `oxlint`, `oxlint-tsgolint` and `oxfmt`. Turn on every stable category in `.oxlintrc.json`:
+`oxlint.config.ts` is the ledger. It extends `@cloudflare/oxlint-config`, turns every stable category on at error, adds the `node` plugin, and gives `jest` to `**/*.test.ts` only, since bun's test API is jest's. Bun and Node have no Vite, so the preset's `vitest` plugin is dropped: `vitest/require-hook` fires on app code. It runs `typeAware` and `typeCheck` through `oxlint-tsgolint`, so compiler errors arrive as `typescript(TS2322)` and the check needs no `tsc` run. `tsrs`, the preset's optional backend, gives the same diagnostics on TypeScript 7.1 beta. `tsconfig.json` holds the strict options that TypeScript 7 does not default to.
 
-```json
-{
-	"$schema": "./node_modules/oxlint/configuration_schema.json",
-	"plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "promise"],
-	"categories": {
-		"correctness": "error",
-		"suspicious": "error",
-		"pedantic": "error",
-		"perf": "error",
-		"style": "error",
-		"restriction": "error"
-	},
-	"options": { "typeAware": true, "typeCheck": true, "reportUnusedDisableDirectives": "error" },
-	"overrides": [{ "files": ["**/*.test.ts"], "plugins": ["vitest"] }]
-}
-```
+The ledger keeps each reason as data: `collisions`, `narrowedCollisions` and the approvals map each rule to its reason, and the config turns them into rule settings, so it holds no comment. It undoes the preset's loosenings, in `presetLooseningsUndone`, such as `considerDefaultExhaustiveForUnions` on `typescript/switch-exhaustiveness-check` and the seven rules it turns off in tests. `oxlint.config.ts` is in its own ignore list, since oxlint loads only a default export, which `import/no-default-export` rejects.
 
-- `plugins` replaces the default set, so keep `eslint` and `oxc` in it. Add `node` for a runtime on Node, `react`, `react-perf` and `jsx-a11y` for React, and `nextjs` or `vue` for those. Give `vitest` or `jest` to test files only, as above, since `vitest/require-hook` fires on app code.
-- List the rules with `oxlint --rules --format=json`. Each entry has `scope`, `category` and `type_aware`, and `scope` spells `jsx_a11y` and `react_perf` with underscores. Before you add JS plugins or turn a rule off, `number_of_rules` from `oxlint --format=json src` equals the non-nursery rule count of your plugins.
-- With `typeCheck` on, oxlint reports compiler errors as codes such as `typescript(TS2322)`, so the check needs no separate `tsc` run.
-- Fetch https://raw.githubusercontent.com/dmmulroy/anti-slop/main/skills/install-anti-slop/SKILL.md on every run and follow it. Add its vendored path to `ignorePatterns` in `.oxfmtrc.json` as well, or `oxfmt --check` fails on it. Add `tools/oxlint/anti-slop/*` to `markdown-paths.txt`, since the install script copies `vendor/eslint-stylistic/UPSTREAM.md` there.
+Of anti-slop's rules, the preset's `quality` plugin covers twelve, and `typescript/no-unsafe-type-assertion` catches each unsafe `as`. The kit turns on only `anti-slop/require-readable-spacing`, the one rule with no cover that caught something, vendored in `tools/oxlint/anti-slop/` at the commit its `UPSTREAM.md` records. A repo that depends on `effect` measures anti-slop's Effect rules again.
 
-TypeScript 7 already defaults `strict`, `noUncheckedSideEffectImports` and `forceConsistentCasingInFileNames` to true. Add the rest to `compilerOptions`:
+`oxlint --rules --format=json` lists every rule with its `scope` and `category`. `number_of_rules` from `oxlint --format=json src` is 649 on the sample: the 635 non-nursery rules of the nine plugins, the preset's 15 JS rules and 5 nursery rules, and the one anti-slop rule, less the 7 that are off. Before you turn a rule off, confirm the count still adds up.
 
-```json
-"noUncheckedIndexedAccess": true, "exactOptionalPropertyTypes": true, "noPropertyAccessFromIndexSignature": true,
-"noImplicitOverride": true, "noImplicitReturns": true, "noFallthroughCasesInSwitch": true,
-"noUnusedLocals": true, "noUnusedParameters": true, "allowUnreachableCode": false, "allowUnusedLabels": false,
-"verbatimModuleSyntax": true, "isolatedModules": true, "erasableSyntaxOnly": true
-```
+The size rules are in the ledger. `eslint/max-lines` is 600. `eslint/max-lines-per-function` and `eslint/max-statements` are off as the user's standing choice. `eslint/complexity`, `eslint/max-depth` and `eslint/max-params` stay on at 20, 4 and 3. A file cap exception is an `approvedExemptions` entry for that one file that sets `eslint/max-lines` to its line count.
 
-oxlint reads `//` comments in `.oxlintrc.json`, so write each ledger reason beside its rule, as in `"oxc/no-async-await": "off", // collides with promise/prefer-await-to-then`. The ledger starts with the size rules:
-
-```jsonc
-"rules": {
-	"eslint/max-lines": ["error", { "max": 600 }],
-	"eslint/max-lines-per-function": "off", // the user's standing choice
-	"eslint/max-statements": "off", // the user's standing choice
-}
-```
-
-`eslint/complexity`, `eslint/max-depth` and `eslint/max-params` stay on at their defaults, 20, 4 and 3. A file cap exception is an `overrides` entry for that one file that sets `eslint/max-lines` to its line count, with the reason.
+Add `react`, `react-perf` and `jsx-a11y` rules for React and `nextjs` or `vue` for those. Under Vite, give `vitest` to test files instead of `jest`.
 
 ## Known collisions
 
-Each pair below failed on a file at the versions above. Treat the list as a start, and prove each pair with a file before you turn a side off.
+Each pair has a folder in [`templates/fixtures/typescript/collisions/`](../templates/fixtures/typescript/collisions/), named `<off side>--<kept side>`, with one file per spelling. [`templates/collisions.test.ts`](../templates/collisions.test.ts) turns both sides on, lints each spelling, and expects each to fail a side. It also expects the ledger's `collisions` and `narrowedCollisions` to match the folders one to one. Do not prove these again at the kit's versions:
 
-- `import/no-default-export` with `import/no-named-export` and `import/prefer-default-export`.
-- `oxc/no-async-await` with `typescript/promise-function-async` and `promise/prefer-await-to-then`.
-- `oxc/no-rest-spread-properties` with `eslint/prefer-object-spread`.
-- `unicorn/number-literal-case` with oxfmt, which writes `0xFF` as `0xff`.
-- `vitest/prefer-called-once` with `vitest/prefer-called-times`.
-- `vitest/prefer-strict-boolean-matchers` with `vitest/prefer-to-be-truthy` and `vitest/prefer-to-be-falsy`.
-- `vitest/no-importing-vitest-globals` with `vitest/prefer-importing-vitest-globals`.
-- `vitest/require-test-timeout`, which demands a numeric literal, with `eslint/no-magic-numbers`.
-- `eslint/func-style` with `react/function-component-definition`.
-- `react/jsx-no-literals` with `react/jsx-curly-brace-presence`.
-- `eslint/no-void` with `typescript/no-floating-promises`, `typescript/no-misused-promises` and `promise/prefer-await-to-then`, on a promise started where nothing awaits it.
+- `import/no-named-export` with `import/no-default-export`, and `import/prefer-default-export` with `import/no-default-export`. Both are off.
+- `oxc/no-async-await` with `typescript/promise-function-async` and `promise/prefer-await-to-then`. The first is off.
+- `node/no-top-level-await` with `unicorn/prefer-top-level-await`. The first is off.
+- `eslint/no-duplicate-imports` with `import/consistent-type-specifier-style` at the preset's `prefer-top-level`, on a module imported for a type and a value. The first is narrowed with `{ "allowSeparateTypeImports": true }`.
 
-`anti-slop/require-safety-comment-for-type-assertion` and the comment check together reject every `as`. That is a ban and no collision, so both stay on unless the user says otherwise.
+A collision you find later gets its proof folder and its ledger entry together, and the test fails until both exist. These pairs no longer collide, since one spelling passes both, so both sides stay on:
 
-No oxlint rule demands a doc comment. The `jsdoc` rules check only blocks that the comment check rejects, so leave the `jsdoc` plugin out.
+- `eslint/no-void` with the floating-promise rules. Keep the promise, `lastDelivery = deliver(note)`, and await it in a function the caller can wait on.
+- `typescript/prefer-readonly-parameter-types` with `Bun.serve`'s `fetch`. Type the parameter `Readonly<Pick<Request, "json" | "url">>`.
+- `oxc/no-rest-spread-properties` with `eslint/prefer-object-spread`. Copy the properties by name, or use `Object.assign(structuredClone(value), { text })`.
+- `unicorn/number-literal-case` with oxfmt. Write the number in decimal.
+- `eslint/no-ternary` with `unicorn/prefer-ternary`, by an early return. `unicorn/no-nested-ternary` with oxfmt. `eslint/sort-imports` with oxfmt without `sortImports`. `typescript/dot-notation` with `noPropertyAccessFromIndexSignature`.
 
-Keep both sides of these pairs on, since one file passes both: `eslint/no-ternary` and `unicorn/prefer-ternary` with an early return, `unicorn/no-nested-ternary` and oxfmt, which keeps the parentheses, `eslint/sort-imports` and oxfmt without `sortImports`, and `typescript/dot-notation` and `noPropertyAccessFromIndexSignature`. `eslint/no-duplicate-imports` and `import/consistent-type-specifier-style` pass together once the first has `{ "allowSeparateTypeImports": true }`.
+`eslint/no-undefined` with `eqeqeq`, `unicorn/no-typeof-undefined`, `unicorn/no-null` and `typescript/strict-boolean-expressions` passes only `value === globalThis.undefined`. That is no collision, so it goes on the list of step 2 with that spelling. Run 2's vitest and React pairs were not proven again. No oxlint rule demands a doc comment, so leave the `jsdoc` plugin out.
 
 ## Boundaries
 
-Install `dependency-cruiser` and `@swc/core`. dependency-cruiser parses TypeScript through the compiler API of TypeScript 6 and older. Under TypeScript 7 it cruises 0 modules and exits 0 unless `parser` is `"swc"`, so confirm its summary counts your modules. Write one `forbidden` rule per layout row, with the row's Imports column in `to.pathNot`. `$1` reuses the runtime directory that `from.path` captured, which is `src/` itself for a project with one runtime, and the rule catches `import type` edges too. Run it as `depcruise src --output-type err-long`, which prints each rule's `comment` under its violation and exits with the violation count. The rows for a runtime directory, the contract and `client/` in `.dependency-cruiser.json`, a format the ceiling does not lint, hold for one runtime and for several:
+The kit's `.dependency-cruiser.json` holds the rows of one runtime: `folders-by-row`, `feature-imports`, `client-imports`, `primitives-imports` and `edge-file`. For several runtimes, add the rules below. dependency-cruiser parses TypeScript through the compiler API of TypeScript 6 and older. Under TypeScript 7 it cruises 0 modules and exits 0 unless `parser` is `"swc"`, so confirm its summary counts your modules. Write one `forbidden` rule per layout row, with the row's Imports column in `to.pathNot`. `$1` reuses the runtime directory that `from.path` captured, which is `src/` itself for a project with one runtime, and the rule catches `import type` edges too. Run it as `depcruise src --output-type err-long`, which prints each rule's `comment` under its violation and exits with the violation count. The rows for a runtime directory, the contract and `client/` in `.dependency-cruiser.json`, a format the ceiling does not lint, hold for one runtime and for several:
 
 ```json
 {
@@ -144,66 +138,21 @@ dependency-cruiser pastes each captured folder name into `pathNot` as regex, and
 
 ## Bans
 
-Use oxlint's `eslint/no-restricted-imports`, `eslint/no-restricted-globals` and `eslint/no-restricted-properties`, which print each entry's `message` as help. Put each runtime's bans in an `overrides` entry for its runtime directory. Exempt the owner with a later entry. An override replaces the rule's options, so restate there every ban the owner does not own:
-
-```jsonc
-{
-	"overrides": [
-		{
-			"files": ["src/electron-renderer/**"],
-			"rules": {
-				"eslint/no-restricted-imports": [
-					"error",
-					{
-						"paths": [
-							{
-								"name": "react",
-								"importNames": ["useEffect", "useLayoutEffect", "useInsertionEffect"],
-								"message": "Call useStoreValue from src/electron-renderer/client/store.ts.",
-							},
-						],
-					},
-				],
-				"eslint/no-restricted-globals": [
-					"error",
-					{ "name": "setTimeout", "message": "Call schedule from src/electron-renderer/client/schedule.ts." },
-					{ "name": "fetch", "message": "Call the functions in src/electron-renderer/client/rpc.ts." },
-				],
-				"eslint/no-restricted-properties": [
-					"error",
-					{
-						"object": "globalThis",
-						"property": "setTimeout",
-						"message": "Call schedule from src/electron-renderer/client/schedule.ts.",
-					},
-				],
-			},
-		},
-		{
-			"files": ["src/electron-renderer/client/schedule.ts"],
-			"rules": {
-				"eslint/no-restricted-globals": [
-					"error",
-					{ "name": "fetch", "message": "Call the functions in src/electron-renderer/client/rpc.ts." },
-				],
-				"eslint/no-restricted-properties": "off", // schedule.ts owns the timers
-			},
-		},
-	],
-}
-```
+The ledger builds every ban from `tools/bans.ts` into `eslint/no-restricted-imports`, `eslint/no-restricted-globals` and `eslint/no-restricted-properties` on `src/**`, which print each message as help. A banned global is banned as a `globalThis` property too. Each owner gets an override that restates every ban but its own, since an override replaces a rule's options. For several runtimes, give each runtime directory its own file of bans.
 
 Seed these bans for a React stack:
 
 - `useEffect`, `useLayoutEffect` and `useInsertionEffect` from `react`, and the same names on `"object": "React"`. A restricted `importNames` also rejects `import * as React`.
-- `setTimeout`, `setInterval`, `requestAnimationFrame` and `requestIdleCallback` as globals and as `globalThis` properties. `unicorn/prefer-global-this` already turns `window.` into `globalThis.`.
+- `setTimeout`, `setInterval`, `requestAnimationFrame` and `requestIdleCallback` as globals. `unicorn/prefer-global-this` already turns `window.` into `globalThis.`.
 - `fetch` the same way, and `ipcRenderer` from `electron` through `importNames`.
+
+`import.meta.env`, Bun's alias of `process.env`, gets past the environment ban.
 
 ## Comment check
 
-Write the rule file as two YAML documents split by `---`. The first is the rule in [`gates.md`](gates.md#the-comment-check). The second repeats its body with its own `id` and `language: Tsx`, since each language scans only its own extensions and an anchor does not cross documents. Both grammars name every comment `comment`, JSX `{/* */}` included, and a shebang is no comment node.
+The kit's `rules/no-comments.yml` is the rule of [`gates.md`](gates.md#the-comment-check) as two YAML documents, one for `TypeScript` and one for `Tsx`, since each language scans only its own extensions. Both grammars name every comment `comment`, JSX `{/* */}` included, and a shebang is no comment node.
 
-A directive is a comment, so the check rejects `@ts-expect-error`, `@ts-ignore` and every `oxlint-` and `oxfmt-` directive. Turn a rule off for some files with an `overrides` entry in the ledger instead, once the user approves it in step 2 or step 5 of `SKILL.md` calls for it.
+A directive is a comment, so the check rejects `@ts-expect-error`, `@ts-ignore` and every `oxlint-` and `oxfmt-` directive. Turn a rule off for some files with an `approvedExemptions` entry instead, once the user approves it in step 2 or step 5 of `SKILL.md` calls for it.
 
 ## Baseline
 
@@ -216,12 +165,6 @@ A directive is a comment, so the check rejects `@ts-expect-error`, `@ts-ignore` 
 
 ## Check command
 
-Use a package.json script. In a new repo, and in an existing one once the burn-down ends:
+The kit's `package.json` holds `check`, which runs oxfmt, oxlint, dependency-cruiser, the comment check, width, expiry, markdown, the registry's `--check` and `bun test`. Put the repo's own test command in place of `bun test`.
 
-```json
-"check": "oxfmt --check && oxlint && depcruise src --output-type err-long && ast-grep scan --rule rules/no-comments.yml src && sh tools/width.sh size-limits.txt src && sh tools/expiry.sh size-limits.txt .oxlintrc.json && sh tools/markdown.sh markdown-paths.txt && vitest run"
-```
-
-Put the repo's own test command in place of `vitest run`. Without Vite, add the registry generator's `--check` run before the tests.
-
-During the burn-down, swap the `depcruise` call and the ast-grep call for the baseline steps above, keep `oxlint-suppressions.json` beside `oxlint`, and run the budget script in place of `oxlint` while a compiler error is left. `@swc/core` and `@ast-grep/cli` fetch their binaries in postinstall scripts, so allow both where the package manager asks, as bun does with `trustedDependencies`.
+During the burn-down, swap the `depcruise` call and the ast-grep call for the baseline steps above, keep `oxlint-suppressions.json` beside `oxlint`, and run the budget script in place of `oxlint` while a compiler error is left. `@swc/core` and `@ast-grep/cli` fetch their binaries in postinstall scripts, so the kit lists both in `trustedDependencies`.
