@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import type * as Headers from "effect/http/Headers";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
@@ -25,7 +26,7 @@ const charsetOf = (headers: Headers.Headers) =>
 
 const isEncoding = (label: string): label is Bun.Encoding =>
 	Option.getOrElse(
-		Option.liftThrowable(() => Reflect.construct(TextDecoder, [label]) instanceof TextDecoder)(),
+		Option.liftThrowable(() => Predicate.isObject(Reflect.construct(TextDecoder, [label])))(),
 		() => false,
 	);
 
