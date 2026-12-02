@@ -21,12 +21,14 @@ import { listedIn } from "./listed.ts";
 export {
 	type Call,
 	callOf,
+	type DelegateCall,
 	delegateCallOf,
 	editedPaths,
 	firedBy,
 	firedByDelegates,
 	type GuideEvent,
 	guideEvents,
+	stringArg,
 } from "./events.ts";
 
 export { listedIn } from "./listed.ts";

@@ -3,16 +3,18 @@ import { contentText, type ToolCall } from "@earendil-works/pi-ai";
 import { type FileEntry, parseSessionEntries } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import {
 	type Call,
 	callOf,
+	type DelegateCall as GateDelegateCall,
+	delegateCallOf,
 	editedPaths,
 	firedBy,
 	firedByDelegates,
 	type GuideEvent,
+	stringArg,
 } from "#src/features/guide-gate/index.ts";
 import type { GuideOnDisk, Library } from "./guides.ts";
 import { noOffer, type Offer, offerOf, type Role } from "./offer.ts";
@@ -21,12 +23,9 @@ export type Scope = "product" | "harness" | "trial";
 
 type LoadedBy = "lines" | "path";
 
-interface DelegateCall {
-	readonly role: string | undefined;
+interface DelegateCall extends GateDelegateCall {
 	readonly model: string | undefined;
 	readonly instructionsFile: string | undefined;
-	readonly group: string | undefined;
-	readonly continues: boolean;
 }
 
 export interface SessionFacts {
@@ -139,20 +138,13 @@ const see = (scan: Scan, shown: string) => {
 	}
 };
 
-const isText = Schema.is(Schema.String);
+const modelOf = stringArg("model");
+const instructionsFileOf = stringArg("instructionsFile");
 
-const stringArg = (args: ToolCall["arguments"], key: string) => {
-	const value = args[key];
-
-	return isText(value) ? value : undefined;
-};
-
-const delegateCallOf = (args: ToolCall["arguments"]): DelegateCall => ({
-	role: stringArg(args, "role"),
-	model: stringArg(args, "model"),
-	instructionsFile: stringArg(args, "instructionsFile"),
-	group: stringArg(args, "group"),
-	continues: args["continues"] !== undefined && args["continues"] !== null && args["continues"] !== "",
+const delegateOf = (args: ToolCall["arguments"]): DelegateCall => ({
+	...delegateCallOf(args),
+	model: modelOf(args),
+	instructionsFile: instructionsFileOf(args),
 });
 
 const guidesNamedIn = (scan: Scan, text: string) =>
@@ -191,7 +183,7 @@ const call = (scan: Scan, tool: string, args: ToolCall["arguments"]) => {
 	nameGuides(scan, each);
 
 	if (tool === "delegate") {
-		scan.delegateCalls.push(delegateCallOf(args));
+		scan.delegateCalls.push(delegateOf(args));
 	}
 };
 
