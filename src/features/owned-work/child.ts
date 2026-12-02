@@ -185,7 +185,11 @@ export const launch = (cli: (typeof PiCli)["Service"]) => (request: LaunchReques
 		(argv): Pick<RunSpec, "name" | "argv" | "env"> => ({
 			name: terminalNameOf(request.brief.name),
 			argv: ["choom", "-n", oomScoreAdj, "--", ...argv],
-			env: { ...request.passEnv, ...env, ...lineageEnv(request.brief.lineage) },
+			env: {
+				...request.passEnv,
+				...env,
+				...lineageEnv({ inherited: request.passEnv, lineage: request.brief.lineage }),
+			},
 		}),
 	);
 };

@@ -27,21 +27,21 @@ export type Standing = (typeof standings)[number];
 const stricter = (left: Standing, right: Standing): Standing =>
 	standings.indexOf(left) >= standings.indexOf(right) ? left : right;
 
-const modelStanding = (model: Selection | undefined): Standing => {
+const modelStanding = (model: Selection): Standing => {
 	if (!isPhi(model)) {
 		return "open";
 	}
 
-	return model?.id === sealedId ? "held" : "routing";
+	return model.id === sealedId ? "held" : "routing";
 };
 
 export const sessionStanding = ({
 	lineage,
-	model,
+	models,
 }: {
 	readonly lineage: Standing;
-	readonly model: Selection | undefined;
-}): Standing => stricter(lineage, modelStanding(model));
+	readonly models: ReadonlyArray<Selection>;
+}): Standing => Arr.reduce(models, lineage, (standing, model) => stricter(standing, modelStanding(model)));
 
 export class LineageStanding extends Context.Service<LineageStanding, Standing>()(
 	"pi-harness/features/phi/protection/LineageStanding",
@@ -49,9 +49,9 @@ export class LineageStanding extends Context.Service<LineageStanding, Standing>(
 
 const standingVariable = "PHI_STANDING";
 
-export const lineageEnv = (lineage: Standing) => ({ [standingVariable]: lineage });
+type Env = Readonly<Record<string, string | undefined>>;
 
-export const lineageFromEnv = (env: Readonly<Record<string, string | undefined>>): Standing => {
+export const lineageFromEnv = (env: Env): Standing => {
 	const value = env[standingVariable];
 
 	if (value === undefined) {
@@ -63,3 +63,7 @@ export const lineageFromEnv = (env: Readonly<Record<string, string | undefined>>
 		() => "held",
 	);
 };
+
+export const lineageEnv = ({ inherited, lineage }: { readonly inherited: Env; readonly lineage: Standing }) => ({
+	[standingVariable]: stricter(lineageFromEnv(inherited), lineage),
+});

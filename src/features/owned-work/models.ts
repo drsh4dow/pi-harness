@@ -79,6 +79,7 @@ export const modelTable: ModelTable = { aliases, panel };
 
 export type ModelCaller = Pick<ExtensionContext, "model" | "cwd"> & {
 	readonly modelRegistry: PlanReader;
+	readonly sessionManager: Pick<ExtensionContext["sessionManager"], "getBranch">;
 };
 
 export const modelDescription = (table: ModelTable) => {
@@ -210,9 +211,16 @@ const protectedPlacement = (ctx: ModelCaller, standing: Protected, resolved: Res
 	});
 };
 
+const modelsRunOn = (ctx: ModelCaller) => [
+	...Arr.flatMap(ctx.sessionManager.getBranch(), (entry) =>
+		entry.type === "model_change" ? [{ provider: entry.provider, id: entry.modelId }] : [],
+	),
+	...Option.toArray(Option.fromUndefinedOr(ctx.model)),
+];
+
 export const modelOf = Effect.fn("modelOf")(function* (ctx: ModelCaller, table: ModelTable, name: ModelName) {
 	const resolved = yield* resolvedOf(ctx, table, name);
-	const standing = sessionStanding({ lineage: yield* LineageStanding, model: ctx.model });
+	const standing = sessionStanding({ lineage: yield* LineageStanding, models: modelsRunOn(ctx) });
 
 	const placement =
 		standing === "open" ? yield* openPlacement(ctx, resolved) : yield* protectedPlacement(ctx, standing, resolved);
