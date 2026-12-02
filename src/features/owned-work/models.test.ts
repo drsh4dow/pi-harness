@@ -54,7 +54,7 @@ const modelRegistry = {
 };
 
 const startsOn = ({ parent, name, starts }: { parent: string; name: string; starts: string }) => {
-	const caller = { model: onAccount(parent), cwd: "/", modelRegistry };
+	const caller = { model: onAccount(parent), cwd: "/", modelRegistry, sessionManager: { getBranch: () => [] } };
 	const placed = Effect.provideService(modelOf(caller, modelTable, modelNameOf(name)), LineageStanding, "open");
 
 	return host.run(

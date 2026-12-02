@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
+import { SessionManager } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -44,12 +45,34 @@ interface Row {
 	readonly parent: Model<Api>;
 	readonly lineage?: Standing;
 	readonly models?: ReadonlyArray<Model<Api>>;
+	readonly branch?: ReadonlyArray<Model<Api>>;
 	readonly name: string;
 	readonly runs: Runs;
 }
 
-const placed = ({ parent, lineage = "open", models = registry, name }: Omit<Row, "from" | "runs">) => {
-	const caller = { model: parent, cwd: "/", modelRegistry: callerOf(() => models).modelRegistry };
+const ranOn = (branch: ReadonlyArray<Model<Api>>) => {
+	const session = SessionManager.inMemory("/");
+
+	for (const { provider, id } of branch) {
+		session.appendModelChange(provider, id);
+	}
+
+	return session.getBranch();
+};
+
+const placed = ({
+	parent,
+	lineage = "open",
+	models = registry,
+	branch = [parent],
+	name,
+}: Omit<Row, "from" | "runs">) => {
+	const caller = {
+		model: parent,
+		cwd: "/",
+		modelRegistry: callerOf(() => models).modelRegistry,
+		sessionManager: { getBranch: () => ranOn(branch) },
+	};
 
 	return Effect.provideService(modelOf(caller, modelTable, modelNameOf(name)), LineageStanding, lineage);
 };
@@ -146,7 +169,32 @@ const openRows = (from: Pick<Row, "from" | "parent" | "models">, own: string): R
 
 const onUltra = on("ultra-a", opus.id);
 
+const phiToEnt = { from: "a phi/auto root switched to ent", parent: onEnt, branch: [phiAuto, onEnt] };
+
+const sealedToEnt = { from: "a phi/sealed root switched to ent", parent: onEnt, branch: [onSealedParent, onEnt] };
+
+const entAndBack = {
+	from: "an ent root switched to phi/auto and back to ent",
+	parent: onEnt,
+	branch: [onEnt, phiAuto, onEnt],
+};
+
+const onlyEnt = { from: "an ent root whose branch shows only ent", parent: onEnt, branch: [onEnt] };
+
+const onlyUltra = { from: "an ultra-a root whose branch shows only ultra-a", parent: onUltra, branch: [onUltra] };
+
+const switchedRows: ReadonlyArray<Row> = [
+	{ ...phiToEnt, name: "judgment", runs: "phi/claude-opus-5-5" },
+	{ ...phiToEnt, name: "divergent", runs: divergent },
+	{ ...sealedToEnt, name: "fable", runs: heldOnSealed("The alias `fable` names ultra-a/claude-fable-5-2") },
+	{ ...sealedToEnt, name: "divergent", runs: heldOnSealed("The alias `divergent` names opencode-go/glm-5.3-flash") },
+	{ ...entAndBack, name: "judgment", runs: "phi/claude-opus-5-5" },
+	{ ...onlyEnt, name: "divergent", runs: "opencode-go/glm-5.3-flash" },
+	{ ...onlyUltra, name: "fable", runs: "ultra-a/claude-fable-5-2" },
+];
+
 const rows: ReadonlyArray<Row> = [
+	...switchedRows,
 	...routingRows({ from: "a routing phi/auto parent", parent: phiAuto }),
 	...routingRows({ from: "a routing phi/claude-fable-5-2 parent", parent: on("phi", fable) }),
 	...routingRows({ from: "an ent delegate of a routing lineage", parent: onEnt, lineage: "routing" }),
@@ -295,6 +343,7 @@ const refusals = [
 		standing: "held",
 		uncovered: "opencode-go",
 	},
+	{ ...phiToEnt, name: "divergent", standing: "routing", uncovered: "opencode-go" },
 ] as const;
 
 const refusalOf = (row: (typeof refusals)[number]) => Effect.flip(placed({ ...row, models: withoutSealed }));
@@ -396,10 +445,14 @@ const launchedEnv = (brief: Brief, passEnv: Readonly<Record<string, string>>) =>
 		({ env }) => env,
 	);
 
-const startOne = (tool: Tool, parent: Model<Api>, call: DelegateCall) =>
-	Effect.gen(function* () {
-		const caller = { ...callerOf(() => registry), model: parent };
+const sessionOn = (model: Model<Api>, branch: ReadonlyArray<Model<Api>> = [model]) => ({
+	...callerOf(() => registry),
+	model,
+	sessionManager: { getBranch: () => ranOn(branch), getSessionId: () => "parent" },
+});
 
+const startOne = (tool: Tool, caller: ReturnType<typeof sessionOn>, call: DelegateCall) =>
+	Effect.gen(function* () {
 		const { isError, details } = yield* Effect.promise(() =>
 			tool.execute("call", call, undefined, undefined, caller),
 		);
@@ -459,13 +512,13 @@ const lineageRows: ReadonlyArray<LineageRow> = [
 test.each(lineageRows)("$title, and the standing passes on to the next launch", (row) =>
 	runtime.runPromise(
 		Effect.gen(function* () {
-			const handed = yield* startOne(delegate, row.root, fresh("ent/claude-opus-5-5"));
+			const handed = yield* startOne(delegate, sessionOn(row.root), fresh("ent/claude-opus-5-5"));
 			const env = yield* launchedEnv(handed.brief, { PATH: "/bin", PHI_STANDING: "open" });
 
 			expect(handed.shown).toEqual(relaunched("ent/claude-opus-5-5"));
 			expect(env["PHI_STANDING"]).toBe(row.standing);
 
-			const child = yield* startOne(childTool(lineageFromEnv(env)), onEnt, row.childCall);
+			const child = yield* startOne(childTool(lineageFromEnv(env)), sessionOn(onEnt), row.childCall);
 			const childEnv = yield* launchedEnv(child.brief, inheritedEnv(env));
 
 			expect(child.shown).toEqual(row.childStarts);
@@ -484,10 +537,38 @@ test.each(continuations)(
 	(row) =>
 		runtime.runPromise(
 			Effect.gen(function* () {
-				const again = yield* startOne(delegate, row.parent, { continues: "delegate-3" });
+				const again = yield* startOne(delegate, sessionOn(row.parent), { continues: "delegate-3" });
 				const env = yield* launchedEnv(again.brief, {});
 
 				expect(env["PHI_STANDING"]).toBe(row.standing);
 			}),
 		),
 );
+
+const switchedToEnt = sessionOn(onEnt, phiToEnt.branch);
+
+test("a phi/auto root switched to ent launches a fresh delegate with PHI_STANDING routing", () =>
+	runtime.runPromise(
+		Effect.gen(function* () {
+			const handed = yield* startOne(delegate, switchedToEnt, fresh("ent/claude-opus-5-5"));
+			const env = yield* launchedEnv(handed.brief, {});
+
+			expect(handed.shown).toEqual(relaunched("ent/claude-opus-5-5"));
+			expect(env["PHI_STANDING"]).toBe("routing");
+		}),
+	));
+
+test("a phi/auto root switched to ent continues its openai delegate under routing, and that delegate's divergent delegate stays off opencode-go", () =>
+	runtime.runPromise(
+		Effect.gen(function* () {
+			const again = yield* startOne(delegate, switchedToEnt, { continues: "delegate-3" });
+			const env = yield* launchedEnv(again.brief, {});
+
+			expect(again.shown).toEqual(relaunched("openai/gpt-6.1-sol"));
+			expect(env["PHI_STANDING"]).toBe("routing");
+
+			const child = yield* startOne(childTool(lineageFromEnv(env)), sessionOn(onOpenai), fresh("divergent"));
+
+			expect(child.shown).toEqual(substitutedOn("phi/sealed", divergent.substituted));
+		}),
+	));
