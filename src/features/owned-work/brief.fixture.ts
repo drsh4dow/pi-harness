@@ -190,7 +190,7 @@ export const callerOf = (
 			getAll: () => [...getAll()],
 			getApiKeyForProvider: (provider: string) => Promise.resolve(logins.get(provider)),
 		},
-		sessionManager: { getBranch: () => [], getSessionId: () => "parent" },
+		sessionManager: { getBranch: () => [], getEntries: () => [], getSessionId: () => "parent" },
 	};
 
 	return caller;

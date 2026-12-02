@@ -50,14 +50,14 @@ interface Row {
 	readonly runs: Runs;
 }
 
-const ranOn = (branch: ReadonlyArray<Model<Api>>) => {
+const sessionRanOn = (branch: ReadonlyArray<Model<Api>>) => {
 	const session = SessionManager.inMemory("/");
 
 	for (const { provider, id } of branch) {
 		session.appendModelChange(provider, id);
 	}
 
-	return session.getBranch();
+	return session;
 };
 
 const placed = ({
@@ -71,7 +71,7 @@ const placed = ({
 		model: parent,
 		cwd: "/",
 		modelRegistry: callerOf(() => models).modelRegistry,
-		sessionManager: { getBranch: () => ranOn(branch) },
+		sessionManager: sessionRanOn(branch),
 	};
 
 	return Effect.provideService(modelOf(caller, modelTable, modelNameOf(name)), LineageStanding, lineage);
@@ -448,7 +448,7 @@ const launchedEnv = (brief: Brief, passEnv: Readonly<Record<string, string>>) =>
 const sessionOn = (model: Model<Api>, branch: ReadonlyArray<Model<Api>> = [model]) => ({
 	...callerOf(() => registry),
 	model,
-	sessionManager: { getBranch: () => ranOn(branch), getSessionId: () => "parent" },
+	sessionManager: sessionRanOn(branch),
 });
 
 const startOne = (tool: Tool, caller: ReturnType<typeof sessionOn>, call: DelegateCall) =>
@@ -570,5 +570,31 @@ test("a phi/auto root switched to ent continues its openai delegate under routin
 			const child = yield* startOne(childTool(lineageFromEnv(env)), sessionOn(onOpenai), fresh("divergent"));
 
 			expect(child.shown).toEqual(substitutedOn("phi/sealed", divergent.substituted));
+		}),
+	));
+
+const sealedFable = substitutedOn(
+	"phi/sealed",
+	heldOnSealed("The alias `fable` names ultra-a/claude-fable-5-2").substituted,
+);
+
+test("a delegate a phi/sealed root started on ent is continued held after the root navigates its tree back before phi/sealed and picks ent, and its fable goes to phi/sealed", () =>
+	runtime.runPromise(
+		Effect.gen(function* () {
+			const session = sessionRanOn([phiAuto]);
+			const beforeSealed = session.appendMessage({ role: "user", content: "Read the intake notes.", timestamp: 1 });
+
+			session.appendModelChange("phi", "sealed");
+
+			const root = { ...sessionOn(onEnt), sessionManager: session };
+			const first = yield* launchedEnv((yield* startOne(delegate, root, fresh("ent/claude-opus-5-5"))).brief, {});
+
+			session.branch(beforeSealed);
+			session.appendModelChange("ent", opus.id);
+
+			const again = yield* launchedEnv((yield* startOne(delegate, root, { continues: "delegate-3" })).brief, {});
+			const child = yield* startOne(childTool(lineageFromEnv(again)), sessionOn(onOpenai), fresh("fable"));
+
+			expect([first["PHI_STANDING"], again["PHI_STANDING"], child.shown]).toEqual(["held", "held", sealedFable]);
 		}),
 	));
