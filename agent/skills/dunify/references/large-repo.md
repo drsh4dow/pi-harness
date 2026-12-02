@@ -34,8 +34,8 @@ The formatter has no baseline, so run its fix on the whole repo here, in one com
 
 ## Step 5. Run every slice
 
-Each slice gets one owner, as step 5 of `SKILL.md` gives each module one. Add to its brief the slice's build and test command, run on the untouched slice first and after each move, and auto-fix on the slice. A slice owner draws the slice's inner rows, reports them in its answer, and may give each module in it an owner of its own. It names each noun of the project's own that it finds, with the row it gave it. The integration owner adds the inner rows to the layout map in `CODING_STANDARDS.md`, and adds each new noun's row to `USER_ACTION_ITEMS.md` as well.
+Each slice gets one owner, as step 5 of `SKILL.md` gives each module one. Add to its brief the slice's build and test command, run on the untouched slice first and after each move, and auto-fix on the slice. A slice owner draws the slice's inner rows, reports them in its answer, and may give each module in it an owner of its own. It names each noun of the project's own that it finds, with the row it gave it. The integration owner adds the inner rows to the layout map in `CODING_STANDARDS.md`, and adds each new noun's row under `## Waiting on you` as well.
 
-Run the pilot alone first. Where it shows a row of the map wrong, have the integration owner change the row before another slice starts, and add the change to `USER_ACTION_ITEMS.md`. Then give the remaining slices owners in the plan's order, with the pilot's rows and commits as the pattern to copy.
+Run the pilot alone first. Where it shows a row of the map wrong, have the integration owner change the row before another slice starts, and add the change under `## Waiting on you`. Then give the remaining slices owners in the plan's order, with the pilot's rows and commits as the pattern to copy.
 
 Done when the done line of step 5 in `SKILL.md` holds on the tip that holds every slice.

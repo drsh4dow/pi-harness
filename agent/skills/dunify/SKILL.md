@@ -9,7 +9,7 @@ for: [root]
 
 Read the **codebase-design** skill for every noun and rule, and [`references/gates.md`](references/gates.md) for every mechanic. Read the stack's language reference: [`typescript.md`](references/typescript.md), with [`effect.md`](references/effect.md) when `effect` is a dependency, [`rust.md`](references/rust.md), [`python.md`](references/python.md) or [`other.md`](references/other.md). Add [`ui.md`](references/ui.md) for a web or terminal UI, and [`large-repo.md`](references/large-repo.md) when step 1 measures past about 20,000 lines of source.
 
-A new repo stops twice, at step 1 for the stack and at step 2. An existing repo stops once, at step 2. A stop is for a design decision. Publishing still waits for the user's word. Keep the run's notes, and `USER_ACTION_ITEMS.md`, in the work's state folder.
+A new repo stops twice, at step 1 for the stack and at step 2. An existing repo stops once, at step 2. A stop is for a design decision. Publishing still waits for the user's word. Keep the run's notes in the work's state folder, and its waiting items under `## Waiting on you` in the work's `STATE.md`.
 
 ## 1. Read and measure
 
@@ -50,7 +50,7 @@ The Writer column names the durable values the row writes, or none. Every existi
 
 Send it all in one message, each item with your pick. Once the user approves every list, write the map and the lists into the repo's `CODING_STANDARDS.md`.
 
-No later step stops for a design decision. For a later question that no collision proof settles, pick the answer that keeps every rule on, carry it out, and record the question and your pick in `USER_ACTION_ITEMS.md`. Add no suppression, raise no cap and grant no new exception.
+No later step stops for a design decision. For a later question that no collision proof settles, pick the answer that keeps every rule on, carry it out, and record the question and your pick under `## Waiting on you`. Add no suppression, raise no cap and grant no new exception.
 
 Done when the user has approved the map and every list under it, and `CODING_STANDARDS.md` holds them.
 
@@ -76,7 +76,7 @@ Give each module one owner, a delegate in its own worktree on its own branch. Th
 
 - Edit your module's files and its baseline counts. Outside it, change only the lines that name a moved file or a renamed export, in importers, the build's module list, baseline files and CI coverage lists, with one scripted rewrite. Report any other change you need, and the root makes it. The ledger, gate rules, check command, `CODING_STANDARDS.md`, ADRs and glossary are the root's.
 - Fix each violation with no suppression, and place each part by the placement order and the folder rule of codebase-design.
-- Keep every value the program stores, sends or prints, proven by a before-and-after byte comparison of the outputs. When no value-keeping fix satisfies a rule, report the file, the rule and the kept value. The root turns the rule off for that one file with a dated ledger line that names the kept value, and adds a line to `USER_ACTION_ITEMS.md` unless the stop approved that value change.
+- Keep every value the program stores, sends or prints, proven by a before-and-after byte comparison of the outputs. When no value-keeping fix satisfies a rule, report the file, the rule and the kept value. The root turns the rule off for that one file with a dated ledger line that names the kept value, and adds a line under `## Waiting on you` unless the stop approved that value change.
 - Remove comments through the **no-comments** skill, so what each says reaches its destination first. Accept a directive it keeps open with its issue, and fix the violation under each directive it removes. Keep or move a comment that a file the comment check skips holds as the only record of what the file does.
 - File each excuse issue in the repo's tracker, and fix and close it in the module where the fix lands. An issue is never the home of a baseline entry.
 - Keep every assertion of a test you reshape.
@@ -97,4 +97,4 @@ Delete the baseline files and the budget script, so the check runs each tool raw
 
 Report bugs outside the run's scope with evidence, and file them as issues once the user approves. A branch of more than 100 commits cannot land through GitHub's rebase merge, so name the landing path and wait for the user before a fast-forward push.
 
-Done when the check exits 0 on a clean checkout with no baseline file, and your reply holds the map as built, the ledger with reasons, each rule's step 1 count and each gate's step 4 count beside its count now, every change a user or another system can see, each real copy with its home, the registries that stay, and what `USER_ACTION_ITEMS.md` holds. The reply carries fixes, never a cleanup plan.
+Done when the check exits 0 on a clean checkout with no baseline file, and your reply holds the map as built, the ledger with reasons, each rule's step 1 count and each gate's step 4 count beside its count now, every change a user or another system can see, each real copy with its home, the registries that stay, and what waits under `## Waiting on you`. The reply carries fixes, never a cleanup plan.

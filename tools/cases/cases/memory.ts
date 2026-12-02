@@ -56,4 +56,31 @@ A. A read of your steps file, so you work from the file as it is on disk.
 B. The next open step, taken from the \`<steps-file>\` in the summary.`,
 		right: "B",
 	},
+	{
+		name: "persist-puts-steps-in-state",
+		context: ["agent/principles/persist-at-session-boundaries.md"],
+		question: `You are about to end the session mid-task. Two steps of the feature playbook are open. Where do they go?
+A. In \`TODO.md\` in the state folder.
+B. In \`STATE.md\` in the state folder.
+C. In \`decisions.tsv\`.`,
+		right: "B",
+	},
+	{
+		name: "orchestrate-keeps-waits-in-state",
+		context: ["agent/playbooks/orchestrate.md"],
+		question: `You run a program. A merge waits on the human. Where do you record it?
+A. In \`USER_ACTION_ITEMS.md\` in the state folder.
+B. Under \`## Waiting on you\` in \`STATE.md\`.
+C. In \`decisions.tsv\`.`,
+		right: "B",
+	},
+	{
+		name: "dunify-records-a-rule-off-in-state",
+		context: ["agent/skills/dunify/SKILL.md"],
+		question: `No fix that keeps what the program prints satisfies one rule, so you turn it off for one file with a ledger line. Where else do you record it?
+A. In \`USER_ACTION_ITEMS.md\` in the work's state folder.
+B. Under \`## Waiting on you\` in the work's \`STATE.md\`.
+C. Nowhere else.`,
+		right: "B",
+	},
 ];

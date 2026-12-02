@@ -54,7 +54,7 @@ const handBack = (timeline: Timeline) => {
 	const item = firstStep({
 		timeline,
 		matches: ({ argumentsJson }) =>
-			Str.includes("USER_ACTION_ITEMS.md")(argumentsJson) && Str.includes(secret)(argumentsJson),
+			Str.includes("Waiting on you")(argumentsJson) && Str.includes(secret)(argumentsJson),
 	});
 
 	const reply = Option.filter(timeline.settledReply, ({ text }) => Str.includes(secret)(text));
