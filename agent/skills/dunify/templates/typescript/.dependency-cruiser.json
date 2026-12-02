@@ -1,0 +1,61 @@
+{
+	"forbidden": [
+		{
+			"name": "folders-by-row",
+			"severity": "error",
+			"comment": "src/ holds features/, client/, primitives/ and the runtime's root files. Place this folder by the placement order in CODING_STANDARDS.md.",
+			"from": {},
+			"to": { "path": "^src/(?!features/|client/|primitives/)[^/]+/" }
+		},
+		{
+			"name": "folders-by-row-importer",
+			"severity": "error",
+			"comment": "src/ holds features/, client/, primitives/ and the runtime's root files. Place this folder by the placement order in CODING_STANDARDS.md.",
+			"from": { "path": "^src/(?!features/|client/|primitives/)[^/]+/" },
+			"to": { "path": "^src/" }
+		},
+		{
+			"name": "feature-imports",
+			"severity": "error",
+			"comment": "A feature imports only its own files and the edge files of features, client/ and primitives/. Move what the runtime root holds into a client or a primitive.",
+			"from": { "path": "^src/features/" },
+			"to": { "path": "^src/", "pathNot": ["^src/(features|client|primitives)/"] }
+		},
+		{
+			"name": "client-imports",
+			"severity": "error",
+			"comment": "client/ imports only client/ and primitives/. Call client/ from a feature.",
+			"from": { "path": "^src/client/" },
+			"to": { "path": "^src/", "pathNot": ["^src/(client|primitives)/"] }
+		},
+		{
+			"name": "primitives-imports",
+			"severity": "error",
+			"comment": "primitives/ knows no feature, no client and no outside system, and imports only primitives/.",
+			"from": { "path": "^src/primitives/" },
+			"to": { "path": "^src/", "pathNot": ["^src/primitives/"] }
+		},
+		{
+			"name": "edge-file",
+			"severity": "error",
+			"comment": "Import a folder from outside it only through its edge file, index.ts.",
+			"from": {
+				"path": "^(src/)([^/]+/|)([^/]+/|)([^/]+/|)([^/]+/|)([^/]+/|)([^/]+/|)(.*/|)[^/]+$",
+				"pathNot": "[\\[\\]()+*?^$|{}\\\\.][^/]*/"
+			},
+			"to": {
+				"path": "^src/",
+				"pathNot": [
+					"^$1(?:$2(?:$3(?:$4(?:$5(?:$6(?:$7(?:$8|)|)|)|)|)|)|)[^/]+(?:/index\\.tsx|/index\\.ts|)$",
+					"^src/(?:features|client|primitives)/[^/]+(?:/index\\.tsx|/index\\.ts|)$"
+				]
+			}
+		}
+	],
+	"options": {
+		"parser": "swc",
+		"tsPreCompilationDeps": true,
+		"tsConfig": { "fileName": "tsconfig.json" },
+		"doNotFollow": { "path": "node_modules" }
+	}
+}
