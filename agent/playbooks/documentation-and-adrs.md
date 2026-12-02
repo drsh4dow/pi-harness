@@ -41,15 +41,6 @@ If the available evidence conflicts, surface the conflict rather than silently i
 
 Write the ADR in the format of `~/.pi/agent/skills/domain-modeling/ADR-FORMAT.md`.
 
-### ADR Lifecycle
-
-```
-PROPOSED → ACCEPTED → (SUPERSEDED or DEPRECATED)
-```
-
-- **Don't delete old ADRs.** They capture historical context.
-- When a decision changes, write a new ADR that references and supersedes the old one.
-
 ## Comments
 
 Write no comment. The comment gate's message names where a _why_ goes, and the **no-comments** skill routes any comment that remains. A doc comment on a public declaration is fine only where the repo has no rule that bans doc comments.
