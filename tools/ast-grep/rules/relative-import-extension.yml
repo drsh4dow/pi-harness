@@ -3,6 +3,7 @@ language: TypeScript
 severity: error
 message: End a relative import in .ts, or .json for a JSON file, the file Bun and tsc load.
 ignores:
+   - tools/oxlint/anti-slop/**
    - tools/oxlint/fixtures/**
    - tools/gates/fixtures/**
 rule:

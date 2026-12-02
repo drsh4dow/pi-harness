@@ -34,9 +34,23 @@ export default defineConfig({
 		".pi/**",
 		".roo/**",
 		".windsurf/**",
+		"tools/oxlint/anti-slop/**",
 		"tools/gates/fixtures/**",
 	],
+	jsPlugins: [
+		{ name: "anti-slop", specifier: import.meta.resolve("./tools/oxlint/anti-slop/index.ts") },
+		{ name: "anti-slop-effect", specifier: import.meta.resolve("./tools/oxlint/anti-slop/effect/index.ts") },
+	],
 	rules: {
+		// anti-slop rules @cloudflare/oxlint-config does not cover; its quality/* rules carry the other twelve
+		"anti-slop/no-runtime-typeof": "error",
+		"anti-slop/no-shape-in-symbol-names": "error",
+		"anti-slop/no-unknown-parameters": "error",
+		"anti-slop/require-readable-spacing": "error",
+		"anti-slop-effect/no-manual-effect-error-tag": "error",
+		"anti-slop-effect/no-manual-tag-comparison": "error",
+		"anti-slop-effect/no-manual-tagged-construction": "error",
+		"anti-slop-effect/no-service-constructor-imports": "error",
 		// Bans: each names the one owner allowed to use the API, which the overrides below exempt
 		"eslint/no-restricted-imports": [
 			"error",
