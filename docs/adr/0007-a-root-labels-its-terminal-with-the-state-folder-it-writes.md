@@ -1,6 +1,6 @@
 # A root labels its terminal with the state folder it writes
 
-herdr-app's Trace and Actions panels show the focused agent's state files. Those files live in the work's state folder, and nothing outside the agent knows which folder that is.
+herdr-app's Trace and Actions panels show the focused agent's `STATE.md` and `decisions.tsv` (ADR 0033). Those files live in the work's state folder, and nothing outside the agent knows which folder that is.
 
 So the harness infers it. A state folder whose entries change during one of the session's tool calls is the one the session writes, and the root's terminal label carries it.
 
