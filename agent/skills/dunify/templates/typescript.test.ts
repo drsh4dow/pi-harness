@@ -34,7 +34,7 @@ const kitOnSample = (): string => {
 	const shipped = readFileSync(ledger, "utf8");
 	expect(shipped).toContain(noExemptions);
 	const inThirtyDays = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
-	const exemptions = readFileSync(sampleExemptions, "utf8").replace("UNTIL", inThirtyDays);
+	const exemptions = readFileSync(sampleExemptions, "utf8").replaceAll("UNTIL", inThirtyDays);
 	writeFileSync(ledger, shipped.replace(noExemptions, exemptions));
 
 	expect(run(["bun", "install"], repo).code).toBe(0);
@@ -51,6 +51,27 @@ test(
 		try {
 			const check = run(["bun", "run", "check"], repo);
 			expect(check).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
+		} finally {
+			rmSync(repo, { force: true, recursive: true });
+		}
+	},
+	{ timeout: 240_000 },
+);
+
+test(
+	"an exemption on an owner's file keeps that owner's API allowed there and still bans the other owners' APIs",
+	() => {
+		const repo = kitOnSample();
+		const store = "src/client/links-store/index.ts";
+		try {
+			writeFileSync(join(repo, store), `${readFileSync(join(repo, store), "utf8")}\nexport const probe = fetch;\n`);
+			const lint = run(["node_modules/.bin/oxlint", store], repo);
+			const reports = (use: string) => lint.output.split("\n").filter((line) => line.includes(`Call ${use}`)).length;
+			expect({ code: lint.code, fetch: reports("isReachable"), store: reports("readLinks or addLink") }).toEqual({
+				code: 1,
+				fetch: 1,
+				store: 0,
+			});
 		} finally {
 			rmSync(repo, { force: true, recursive: true });
 		}
