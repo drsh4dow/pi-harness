@@ -30,26 +30,18 @@ const usesEffect = false;
 
 const approvedOffs: Reasons = {
 	"import/no-nodejs-modules":
-		"the user approved at step 2 on 2026-12-02: Bun runs node: modules natively, and the file-system ban owned by src/client/links-store/ holds the one-writer rule",
+		"Bun runs node: modules natively, and the file-system ban owned by src/client/links-store/ holds the one-writer rule",
 };
 
 const approvedNarrowings: Readonly<Record<string, Narrowing>> = {
 	"eslint/one-var": {
 		reason:
-			'the user approved "never" at step 2 on 2026-12-02: "always" merges every const of a scope into one statement, so a guard between two values reorders work',
+			'"never", since "always" merges every const of a scope into one statement, so a guard between two values reorders work',
 		setting: ["error", "never"],
 	},
 };
 
-const approvedExemptions: readonly Exemption[] = [
-	{
-		bans: ["src/client/link-check/**", "src/client/config/**", "src/client/links-store/**"],
-		files: ["src/links-api.test.ts"],
-		offs: ["node/no-process-env"],
-		reason:
-			"the user approved at step 2 on 2026-12-02: the end-to-end test sets LINKS_FILE, drives the server over real HTTP and removes its links folder, until 2027-03-01",
-	},
-];
+const approvedExemptions: readonly Exemption[] = [];
 
 export const collisions: Reasons = {
 	"import/no-named-export":
@@ -71,8 +63,10 @@ export const narrowedCollisions: Readonly<Record<string, Narrowing>> = {
 };
 
 const standingChoices: Reasons = {
-	"eslint/max-lines-per-function": "the user's standing choice",
-	"eslint/max-statements": "the user's standing choice",
+	"eslint/max-lines-per-function":
+		"a standing choice: the file cap, eslint/complexity and eslint/max-depth bound a function",
+	"eslint/max-statements":
+		"a standing choice: the file cap, eslint/complexity and eslint/max-depth bound a function",
 };
 
 const presetLooseningsUndone: readonly string[] = [
@@ -131,19 +125,6 @@ const set = (narrowings: Readonly<Record<string, Narrowing>>): DummyRuleMap =>
 
 const message = (ban: Ban): string => `Call ${ban.use}.`;
 
-const restrictedProperties = (
-	ban: Ban,
-): Array<{ readonly message: string; readonly object?: string; readonly property: string }> => {
-	const onEveryObject = ban.importMeta ?? [];
-
-	return [
-		...onEveryObject.map((property) => ({ message: message(ban), property })),
-		...(ban.properties ?? [])
-			.filter(([, property]) => !onEveryObject.includes(property))
-			.map(([object, property]) => ({ message: message(ban), object, property })),
-	];
-};
-
 const restrictions = (kept: readonly Ban[]): DummyRuleMap => {
 	const globals = kept.flatMap((ban) =>
 		(ban.globals ?? []).map((name) => ({ message: message(ban), name })),
@@ -154,7 +135,11 @@ const restrictions = (kept: readonly Ban[]): DummyRuleMap => {
 			object: "globalThis",
 			property,
 		})),
-		...restrictedProperties(ban),
+		...(ban.properties ?? []).map(([object, property]) => ({
+			message: message(ban),
+			object,
+			property,
+		})),
 	]);
 	const paths = kept.flatMap((ban) =>
 		(ban.imports ?? []).map(([name, importNames]) =>

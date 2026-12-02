@@ -16,7 +16,7 @@ select = ["ALL"]
 ignore = [
 	"COM812", # collision: ruff format writes code COM812 rejects
 	"D", # collision: the comment check rejects every docstring
-	"PLR0915", # the user's standing choice
+	"PLR0915", # a standing choice
 ]
 flake8-bandit.check-typed-exception = true
 flake8-implicit-str-concat.allow-multiline = false
