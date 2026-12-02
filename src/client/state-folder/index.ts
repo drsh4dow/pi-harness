@@ -23,16 +23,19 @@ export const stateFolderLayer: Layer.Layer<StateFolder, never, FileSystem.FileSy
 			fingerprint: Effect.fn("fingerprint")(function* (folder: string) {
 				const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
 
-				const stamps = yield* Effect.forEach(names, (name) =>
-					fs.stat(`${folder}/${name}`).pipe(
-						Effect.map((info) => {
-							const mtime = Option.getOrUndefined(Option.map(info.mtime, (date) => date.getTime()));
+				const stamps = yield* Effect.forEach(
+					names,
+					(name) =>
+						fs.stat(`${folder}/${name}`).pipe(
+							Effect.map((info) => {
+								const mtime = Option.getOrUndefined(Option.map(info.mtime, (date) => date.getTime()));
 
-							return `${String(info.size)} ${String(mtime)}`;
-						}),
-						Effect.orElseSucceed(() => ""),
-						Effect.map((stamp) => [name, stamp] as const),
-					),
+								return `${String(info.size)} ${String(mtime)}`;
+							}),
+							Effect.orElseSucceed(() => ""),
+							Effect.map((stamp) => [name, stamp] as const),
+						),
+					{ concurrency: 1 },
 				);
 
 				return new Map(stamps);

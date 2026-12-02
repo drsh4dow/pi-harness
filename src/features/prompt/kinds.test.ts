@@ -184,14 +184,19 @@ const promptTexts = (folders: ReadonlyArray<string>) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 
-		const listed = yield* Effect.forEach(folders, (folder) =>
-			Effect.map(fs.readDirectory(`${agentDir}/${folder}`, { recursive: true }), (files) =>
-				Arr.map(Arr.filter(files, Str.endsWith(".md")), (file) => `${folder}/${file}`),
-			),
+		const listed = yield* Effect.forEach(
+			folders,
+			(folder) =>
+				Effect.map(fs.readDirectory(`${agentDir}/${folder}`, { recursive: true }), (files) =>
+					Arr.map(Arr.filter(files, Str.endsWith(".md")), (file) => `${folder}/${file}`),
+				),
+			{ concurrency: 1 },
 		);
 
-		return yield* Effect.forEach(["SYSTEM.md", ...Arr.flatten(listed)], (file) =>
-			fs.readFileString(`${agentDir}/${file}`),
+		return yield* Effect.forEach(
+			["SYSTEM.md", ...Arr.flatten(listed)],
+			(file) => fs.readFileString(`${agentDir}/${file}`),
+			{ concurrency: 1 },
 		);
 	});
 
@@ -233,8 +238,11 @@ test("a principle stands alone: none names a principle as principle-<name> or pr
 			const dir = `${agentDir}/principles`;
 			const files = yield* fs.readDirectory(dir);
 
-			const named = yield* Effect.forEach(files, (file) =>
-				Effect.map(fs.readFileString(`${dir}/${file}`), (text) => ({ file, names: principleReferences(text) })),
+			const named = yield* Effect.forEach(
+				files,
+				(file) =>
+					Effect.map(fs.readFileString(`${dir}/${file}`), (text) => ({ file, names: principleReferences(text) })),
+				{ concurrency: 1 },
 			);
 
 			expect(Arr.filter(named, ({ names }) => Arr.isReadonlyArrayNonEmpty(names))).toEqual([]);

@@ -55,12 +55,15 @@ test.each(Arr.map(rows, (row, index) => ({ ...row, index })))("$name", ({ index,
 			yield* fs.makeDirectory(`${scratch}/${String(index)}`, { recursive: true });
 			yield* fs.writeFileString(filePath, row.text);
 
-			const seen = yield* Effect.forEach(every, (role) =>
-				Effect.map(skillsFor({ role, skills: [{ filePath }] }), ({ skills, problems }) => ({
-					role,
-					fits: Arr.isReadonlyArrayNonEmpty(skills),
-					problems: problems.length,
-				})),
+			const seen = yield* Effect.forEach(
+				every,
+				(role) =>
+					Effect.map(skillsFor({ role, skills: [{ filePath }] }), ({ skills, problems }) => ({
+						role,
+						fits: Arr.isReadonlyArrayNonEmpty(skills),
+						problems: problems.length,
+					})),
+				{ concurrency: 1 },
 			);
 
 			expect(seen).toEqual(
@@ -115,8 +118,11 @@ const everyDocInSkillFolder = (filePath: string) =>
 		const dir = dirOf(filePath);
 		const entries = yield* fs.readDirectory(dir, { recursive: true });
 
-		return yield* Effect.forEach(Arr.filter(entries, Str.endsWith(".md")), (doc) =>
-			Effect.map(fs.readFileString(`${dir}/${doc}`), (text) => ({ doc: `${nameOf(filePath)}/${doc}`, text })),
+		return yield* Effect.forEach(
+			Arr.filter(entries, Str.endsWith(".md")),
+			(doc) =>
+				Effect.map(fs.readFileString(`${dir}/${doc}`), (text) => ({ doc: `${nameOf(filePath)}/${doc}`, text })),
+			{ concurrency: 1 },
 		);
 	});
 
@@ -139,31 +145,37 @@ test("no skill an owner or a leaf loads points it at a skill hidden from its rol
 			const skills = yield* shippedSkills;
 			const forRoot = yield* skillsFor({ role: "root", skills });
 
-			const pointers = yield* Effect.forEach(childRoles, (role) =>
-				Effect.gen(function* () {
-					const forRole = yield* skillsFor({ role, skills });
+			const pointers = yield* Effect.forEach(
+				childRoles,
+				(role) =>
+					Effect.gen(function* () {
+						const forRole = yield* skillsFor({ role, skills });
 
-					const hidden = Arr.difference(
-						Arr.map(forRoot.skills, ({ filePath }) => nameOf(filePath)),
-						Arr.map(forRole.skills, ({ filePath }) => nameOf(filePath)),
-					);
+						const hidden = Arr.difference(
+							Arr.map(forRoot.skills, ({ filePath }) => nameOf(filePath)),
+							Arr.map(forRole.skills, ({ filePath }) => nameOf(filePath)),
+						);
 
-					const modelLoads = yield* Effect.filter(forRole.skills, ({ filePath }) =>
-						Effect.map(fs.readFileString(filePath), (skillText) => !hiddenFromModel.test(skillText)),
-					);
+						const modelLoads = yield* Effect.filter(forRole.skills, ({ filePath }) =>
+							Effect.map(fs.readFileString(filePath), (skillText) => !hiddenFromModel.test(skillText)),
+						);
 
-					return yield* Effect.forEach(modelLoads, ({ filePath }) =>
-						Effect.gen(function* () {
-							const docs = yield* everyDocInSkillFolder(filePath);
-							const texts = Arr.map(docs, ({ text }) => text);
+						return yield* Effect.forEach(
+							modelLoads,
+							({ filePath }) =>
+								Effect.gen(function* () {
+									const docs = yield* everyDocInSkillFolder(filePath);
+									const texts = Arr.map(docs, ({ text }) => text);
 
-							return Arr.map(
-								pointsAt(Arr.join(texts, "\n"), hidden),
-								(name) => `${role}: ${nameOf(filePath)} → ${name}`,
-							);
-						}),
-					);
-				}),
+									return Arr.map(
+										pointsAt(Arr.join(texts, "\n"), hidden),
+										(name) => `${role}: ${nameOf(filePath)} → ${name}`,
+									);
+								}),
+							{ concurrency: 1 },
+						);
+					}),
+				{ concurrency: 1 },
 			);
 
 			expect(Arr.flatten(Arr.flatten(pointers))).toEqual([]);
@@ -224,21 +236,27 @@ test("no skill contradicts a rule the always-on prompt owns", () =>
 	run(
 		Effect.gen(function* () {
 			const skills = yield* shippedSkills;
-			const forDelegates = yield* Effect.forEach(childRoles, (role) => skillsFor({ role, skills }));
+
+			const forDelegates = yield* Effect.forEach(childRoles, (role) => skillsFor({ role, skills }), {
+				concurrency: 1,
+			});
 
 			const delegateSees = new Set(
 				Arr.flatMap(forDelegates, (each) => Arr.map(each.skills, ({ filePath }) => filePath)),
 			);
 
-			const found = yield* Effect.forEach(skills, ({ filePath }) =>
-				Effect.map(everyDocInSkillFolder(filePath), (docs) =>
-					Arr.flatMap(docs, ({ doc, text }) =>
-						Arr.map(
-							contradictedRules({ text, seenByDelegate: delegateSees.has(filePath) }),
-							(rule) => `${doc}: ${rule}`,
+			const found = yield* Effect.forEach(
+				skills,
+				({ filePath }) =>
+					Effect.map(everyDocInSkillFolder(filePath), (docs) =>
+						Arr.flatMap(docs, ({ doc, text }) =>
+							Arr.map(
+								contradictedRules({ text, seenByDelegate: delegateSees.has(filePath) }),
+								(rule) => `${doc}: ${rule}`,
+							),
 						),
 					),
-				),
+				{ concurrency: 1 },
 			);
 
 			expect(Arr.flatten(found)).toEqual([]);

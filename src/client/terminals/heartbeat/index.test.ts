@@ -64,7 +64,7 @@ const relayed = (steps: ReadonlyArray<Step>) =>
 			Effect.provideService(teeWithHeartbeats(log), Stdio.Stdio, stdioOf(input, parts)),
 		);
 
-		yield* Effect.forEach(steps, fed(input, parts), { discard: true });
+		yield* Effect.forEach(steps, fed(input, parts), { concurrency: 1, discard: true });
 		yield* Queue.end(input);
 		yield* Fiber.join(running);
 

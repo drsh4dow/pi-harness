@@ -40,7 +40,7 @@ export const hostLayer = ({
 		wake: (results) =>
 			Option.match(relay.waiter, {
 				onSome: (waiter) => handOver(waiter, results),
-				onNone: () => Effect.asVoid(Effect.forEach(results, send)),
+				onNone: () => Effect.asVoid(Effect.forEach(results, send, { concurrency: 1 })),
 			}),
 		append: (entry) =>
 			Effect.sync(() => {

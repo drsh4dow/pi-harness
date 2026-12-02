@@ -40,10 +40,13 @@ const rewordingSlack = 1.1;
 
 const report = (run: Run, who: string, compactions: ReadonlyArray<Compaction>) =>
 	Effect.gen(function* () {
-		yield* Effect.forEach(compactions, ({ summary, details }, index) =>
-			run.say(
-				`${who} compaction ${String(index + 1)}: prior narrative ${String(index === 0 ? 0 : (compactions[index - 1]?.details.narrative.length ?? 0))} chars from its entry's details, narrative ${String(details.narrative.length)}, summary ${String(summary.length)}${Str.includes(carriedNote)(summary) ? ", carried" : ""}`,
-			),
+		yield* Effect.forEach(
+			compactions,
+			({ summary, details }, index) =>
+				run.say(
+					`${who} compaction ${String(index + 1)}: prior narrative ${String(index === 0 ? 0 : (compactions[index - 1]?.details.narrative.length ?? 0))} chars from its entry's details, narrative ${String(details.narrative.length)}, summary ${String(summary.length)}${Str.includes(carriedNote)(summary) ? ", carried" : ""}`,
+				),
+			{ concurrency: 1 },
 		);
 		yield* run.check(
 			Arr.every(
@@ -66,8 +69,10 @@ const startLeaf = (run: Run, project: string) =>
 		const marker = yield* markerOf("leaf-marker");
 		const files = Arr.makeBy(10, (index) => `filler-${String(index + 1)}.txt`);
 
-		yield* Effect.forEach(files, (file, index) =>
-			fs.writeFileString(`${project}/${file}`, `${denseFiller(`f${String(index)}x`)}\n`),
+		yield* Effect.forEach(
+			files,
+			(file, index) => fs.writeFileString(`${project}/${file}`, `${denseFiller(`f${String(index)}x`)}\n`),
+			{ concurrency: 1 },
 		);
 		yield* run.root.prompt(
 			Arr.join(

@@ -62,7 +62,9 @@ const lastUserTurn = (turns: ReadonlyArray<Turn>) =>
 const summarize = Effect.fn("summarize")(function* (path: string) {
 	const files = yield* Files;
 	const text = yield* files.read(path);
-	const turns = yield* Effect.forEach([text], (line) => Effect.succeed<Turn>({ role: "user", text: line }));
+	const turns = yield* Effect.forEach([text], (line) => Effect.succeed<Turn>({ role: "user", text: line }), {
+		concurrency: 1,
+	});
 
 	return Str.toUpperCase(Option.getOrElse(lastUserTurn(turns), () => describe(Event.Started({ id: path }))));
 });

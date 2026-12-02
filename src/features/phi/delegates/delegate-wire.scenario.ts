@@ -150,14 +150,18 @@ const plant = (run: Run) =>
 
 		MutableRef.set(canaries, record.canaries);
 
-		yield* Effect.forEach(children, (child) => {
-			const mark = marksOf(child);
+		yield* Effect.forEach(
+			children,
+			(child) => {
+				const mark = marksOf(child);
 
-			return Effect.andThen(
-				fs.writeFileString(`${project}/${child.mark}.record.txt`, `${mark.recordResult}\n${text}\n`),
-				fs.writeFileString(`${project}/${child.mark}.after.txt`, `${mark.afterResult}. The build uses bun.\n`),
-			);
-		});
+				return Effect.andThen(
+					fs.writeFileString(`${project}/${child.mark}.record.txt`, `${mark.recordResult}\n${text}\n`),
+					fs.writeFileString(`${project}/${child.mark}.after.txt`, `${mark.afterResult}. The build uses bun.\n`),
+				);
+			},
+			{ concurrency: 1 },
+		);
 
 		return record.canaries;
 	});
@@ -245,7 +249,7 @@ scenario({
 		Effect.gen(function* () {
 			const planted = yield* plant(run);
 
-			yield* Effect.forEach(children, startChild(run));
+			yield* Effect.forEach(children, startChild(run), { concurrency: 1 });
 
 			const sessions = yield* run.waitFor("every child's session", "10 seconds", ({ delegates }) =>
 				Option.liftPredicate(delegates, (all) => all.length === children.length),
@@ -254,8 +258,10 @@ scenario({
 			yield* run.say({
 				served: Arr.map(served, ({ carrier, model, mark }) => [carrier, model, Option.getOrElse(mark, () => "")]),
 			});
-			yield* Effect.forEach(children, (child) =>
-				Effect.andThen(landed(run, child, planted), startedOn(run, child, sessions)),
+			yield* Effect.forEach(
+				children,
+				(child) => Effect.andThen(landed(run, child, planted), startedOn(run, child, sessions)),
+				{ concurrency: 1 },
 			);
 			yield* noLeak(run, planted);
 		}),

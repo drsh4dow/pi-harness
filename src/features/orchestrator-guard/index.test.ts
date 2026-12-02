@@ -46,10 +46,13 @@ const expectRefused = (call: Call, refused: { readonly tool: "edit" | "write"; r
 
 const expectThrough = (calls: ReadonlyArray<Call>) =>
 	Effect.runPromise(
-		Effect.forEach(calls, (call) =>
-			Effect.map(guarded(call), (result) => {
-				expect(result).toBeUndefined();
-			}),
+		Effect.forEach(
+			calls,
+			(call) =>
+				Effect.map(guarded(call), (result) => {
+					expect(result).toBeUndefined();
+				}),
+			{ concurrency: 1 },
 		),
 	);
 

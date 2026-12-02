@@ -93,7 +93,9 @@ const started = (written: Written, prepare: Prepare = () => Effect.void) =>
 		const fake = yield* fs.makeTempDirectoryScoped();
 		const file = `${fake}/${written.name}.scenario.ts`;
 
-		yield* Effect.forEach(["bin", "human", "runtime"], (folder) => fs.makeDirectory(`${fake}/${folder}`));
+		yield* Effect.forEach(["bin", "human", "runtime"], (folder) => fs.makeDirectory(`${fake}/${folder}`), {
+			concurrency: 1,
+		});
 		yield* fs.writeFileString(`${fake}/pi.js`, fakePi, { mode: 0o755 });
 		yield* fs.symlink(`${fake}/pi.js`, `${fake}/bin/pi`);
 		yield* fs.writeFileString(`${fake}/bin/herdr-core`, fakeCore, { mode: 0o755 });
@@ -235,8 +237,10 @@ const passingRun = Effect.gen(function* () {
 
 	const probes = yield* fs.readDirectory(`${run.folder}/probe`);
 
-	const probed = yield* Effect.forEach(probes, (probe) =>
-		fs.readFileString(`${run.folder}/probe/${probe}`).pipe(Effect.flatMap(decodeProbed)),
+	const probed = yield* Effect.forEach(
+		probes,
+		(probe) => fs.readFileString(`${run.folder}/probe/${probe}`).pipe(Effect.flatMap(decodeProbed)),
+		{ concurrency: 1 },
 	);
 
 	const piPath = yield* fs.realPath(`${run.fake}/pi.js`);

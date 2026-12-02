@@ -89,10 +89,13 @@ const sessionFiles = Effect.fn("sessionFiles")(function* (dir: string) {
 	const fs = yield* FileSystem.FileSystem;
 	const listed = yield* fs.readDirectory(dir, { recursive: true });
 
-	const recent = yield* Effect.forEach(Arr.filter(listed, Str.endsWith(".jsonl")), (name) =>
-		Effect.map(fs.stat(`${dir}/${name}`), (info) =>
-			Option.exists(info.mtime, (mtime) => mtime.getTime() >= since) ? [`${dir}/${name}`] : [],
-		),
+	const recent = yield* Effect.forEach(
+		Arr.filter(listed, Str.endsWith(".jsonl")),
+		(name) =>
+			Effect.map(fs.stat(`${dir}/${name}`), (info) =>
+				Option.exists(info.mtime, (mtime) => mtime.getTime() >= since) ? [`${dir}/${name}`] : [],
+			),
+		{ concurrency: 1 },
 	);
 
 	return Arr.flatten(recent);
@@ -129,7 +132,11 @@ const compare =
 
 const program = Effect.gen(function* () {
 	const home = yield* Config.String("HOME");
-	const skills = yield* Effect.forEach([`${root}/agent/skills`, `${root}/src/features/web`], skillFilesIn);
+
+	const skills = yield* Effect.forEach([`${root}/agent/skills`, `${root}/src/features/web`], skillFilesIn, {
+		concurrency: 1,
+	});
+
 	const principles = yield* guideFilesIn("principle", `${root}/agent/principles`);
 	const playbooks = yield* guideFilesIn("playbook", `${root}/agent/playbooks`);
 	const files = [...Arr.flatten(skills), ...principles, ...playbooks];

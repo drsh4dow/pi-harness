@@ -177,7 +177,7 @@ const messageless = outcomeOf({ name: "m", role: "leaf", model: "quick", goal: "
 
 test("a fresh call with no name or no message is a tool error that names the field, and starts nothing", () =>
 	runtime.runPromise(
-		Effect.map(Effect.all([nameless, messageless]), (outcomes) => {
+		Effect.map(Effect.all([nameless, messageless], { concurrency: 1 }), (outcomes) => {
 			expect(outcomes).toEqual([
 				refusedWith("name a `name`, which only a call with `continues` leaves out"),
 				refusedWith("name a `message`, which only a call with `continues` leaves out"),

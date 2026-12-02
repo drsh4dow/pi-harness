@@ -32,11 +32,14 @@ const sessionsWith = (name: string, files: Readonly<Record<string, ReadonlyArray
 		const path = yield* Path.Path;
 		const root = `${scratch}/${name}`;
 
-		yield* Effect.forEach(Rec.toEntries(files), ([file, lines]) =>
-			Effect.andThen(
-				fs.makeDirectory(path.dirname(`${root}/${file}`), { recursive: true }),
-				fs.writeFileString(`${root}/${file}`, Arr.join(lines, "\n")),
-			),
+		yield* Effect.forEach(
+			Rec.toEntries(files),
+			([file, lines]) =>
+				Effect.andThen(
+					fs.makeDirectory(path.dirname(`${root}/${file}`), { recursive: true }),
+					fs.writeFileString(`${root}/${file}`, Arr.join(lines, "\n")),
+				),
+			{ concurrency: 1 },
 		);
 
 		return root;

@@ -122,8 +122,10 @@ const probe = ({ home, steps }: { readonly home: string; readonly steps: Readonl
 		const files = yield* fs.readDirectory(folder);
 		const text = yield* fs.readFileString(`${folder}/${String(pid)}.jsonl`);
 
-		const records = yield* Effect.forEach(Arr.filter(Str.split(text, "\n"), Str.isNonEmpty), (line) =>
-			decodeProbed(line),
+		const records = yield* Effect.forEach(
+			Arr.filter(Str.split(text, "\n"), Str.isNonEmpty),
+			(line) => decodeProbed(line),
+			{ concurrency: 1 },
 		);
 
 		return { pid, files, returned, records };
@@ -150,7 +152,7 @@ const touch = (files: ReadonlyArray<string>) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 
-		yield* Effect.forEach(files, (file) => fs.writeFileString(file, ""));
+		yield* Effect.forEach(files, (file) => fs.writeFileString(file, ""), { concurrency: 1 });
 	});
 
 const everyEvent: ReadonlyArray<Step> = [

@@ -54,6 +54,7 @@ const agentFolder = Effect.fn("agentFolder")(function* (run: Layout, layout: Lay
 	yield* Effect.forEach(
 		Arr.filter(entries, (entry) => entry !== "models.json"),
 		(entry) => fs.symlink(`${run.agent}/${entry}`, `${layout.agent}/${entry}`),
+		{ concurrency: 1 },
 	);
 	yield* Effect.addFinalizer(() => Effect.ignore(fs.remove(`${layout.agent}/auth.json`)));
 
@@ -66,8 +67,10 @@ const spawnedWorld = Effect.fn("spawnedWorld")(function* (world: World, request:
 	const fs = yield* FileSystem.FileSystem;
 	const layout = layoutIn(world.layout, request.name);
 
-	yield* Effect.forEach([layout.agent, layout.project, layout.sessions], (folder) =>
-		fs.makeDirectory(folder, { recursive: true }),
+	yield* Effect.forEach(
+		[layout.agent, layout.project, layout.sessions],
+		(folder) => fs.makeDirectory(folder, { recursive: true }),
+		{ concurrency: 1 },
 	);
 	yield* agentFolder(world.layout, layout, request);
 

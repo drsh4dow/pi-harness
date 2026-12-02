@@ -96,31 +96,38 @@ export const stagedLaunches = Effect.fn("stagedLaunches")(function* ({ cwd, dir,
 	const cli = Context.get(services, PiCli);
 	const files = yield* Context.get(services, BriefSources).list(instructionsFolder);
 
-	const withInstructions = yield* Effect.provideContext(Effect.forEach(files, onInstructionsFile), services);
+	const withInstructions = yield* Effect.provideContext(
+		Effect.forEach(files, onInstructionsFile, { concurrency: 1 }),
+		services,
+	);
+
 	const workFiles = yield* Effect.provideContext(workFilesOf(cwd, Option.some(state)), services);
 
-	const launches = Effect.forEach([...withInstructions, ...bareDelegates], ({ level, role, design, ...staged }) =>
-		Effect.gen(function* () {
-			const roleFields = yield* roleFieldsFor({ cwd: state, state: Option.some(state), role, design });
-			const brief: Brief = { ...staged, message, goal, state: Option.some(state), ...workFiles, ...roleFields };
+	const launches = Effect.forEach(
+		[...withInstructions, ...bareDelegates],
+		({ level, role, design, ...staged }) =>
+			Effect.gen(function* () {
+				const roleFields = yield* roleFieldsFor({ cwd: state, state: Option.some(state), role, design });
+				const brief: Brief = { ...staged, message, goal, state: Option.some(state), ...workFiles, ...roleFields };
 
-			const spec = yield* launch(cli)({
-				brief,
-				level,
-				childSession: { cwd, dir: `${dir}/${brief.name}`, id: uuidv7() },
-				passEnv: inheritedEnv(env),
-			});
+				const spec = yield* launch(cli)({
+					brief,
+					level,
+					childSession: { cwd, dir: `${dir}/${brief.name}`, id: uuidv7() },
+					passEnv: inheritedEnv(env),
+				});
 
-			const launched: StagedLaunch = {
-				name: brief.name,
-				role,
-				level,
-				argv: spec.argv,
-				env: { ...spec.env, PI_OWNED_WORK_SLICE: `pi-ow-prompts-${brief.name}` },
-			};
+				const launched: StagedLaunch = {
+					name: brief.name,
+					role,
+					level,
+					argv: spec.argv,
+					env: { ...spec.env, PI_OWNED_WORK_SLICE: `pi-ow-prompts-${brief.name}` },
+				};
 
-			return launched;
-		}),
+				return launched;
+			}),
+		{ concurrency: 1 },
 	);
 
 	return yield* Effect.provideContext(launches, services);
