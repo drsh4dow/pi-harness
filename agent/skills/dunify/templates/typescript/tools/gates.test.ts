@@ -25,7 +25,18 @@ const singleFile = "src/gate-fixture.ts";
 const repo = path.join(import.meta.dir, "..");
 const bin = (name: string): string => path.join(repo, "node_modules", ".bin", name);
 const oxlint = [bin("oxlint"), singleFile];
-const depcruise = [bin("depcruise"), "src", "--output-type", "err-long"];
+const listed = await $`git ls-files -z -co --exclude-standard`.cwd(repo).text();
+const repoFiles = listed.split("\0").filter((file) => file !== "");
+
+const ignoreKnown = (): Array<string> => {
+	if (repoFiles.includes(".dependency-cruiser-known-violations.json")) {
+		return ["--ignore-known"];
+	}
+
+	return [];
+};
+
+const depcruise = [bin("depcruise"), "src", "--output-type", "err-long", ...ignoreKnown()];
 
 const importMetaEnv = [
 	bin("ast-grep"),
@@ -35,11 +46,16 @@ const importMetaEnv = [
 	singleFile,
 ];
 
-const configMessage = "Call readConfig from src/client/config/index.ts.";
+const envRule = await Bun.file(path.join(repo, "rules", "no-import-meta-env.yml")).text();
+const [, configMessage = ""] = /^message: (?<message>.+)$/mu.exec(envRule) ?? [];
+const placeholder = "<fill-[a-z-]+>";
 
 const envReads = [
 	"import.meta.env;",
+	"import.meta?.env;",
 	'import.meta["env"];',
+	"({ env } = import.meta);",
+	"({ env: renamed } = import.meta);",
 	...["const", "let"].flatMap((keyword) =>
 		["{ env }", "{ env: renamed }", "{ env, url }", "{ url, env: renamed }"].map(
 			(pattern) => `${keyword} ${pattern} = import.meta;`,
@@ -195,8 +211,6 @@ const gates: ReadonlyArray<Gate> = [
 ];
 
 const scratch = await mkdtemp(path.join(os.tmpdir(), "gates-"));
-const listed = await $`git ls-files -z -co --exclude-standard`.cwd(repo).text();
-const repoFiles = listed.split("\0").filter((file) => file !== "");
 
 const copyOfRepo = async (): Promise<string> => {
 	const copy = await mkdtemp(path.join(scratch, "gate-"));
@@ -258,13 +272,27 @@ test.each(gates)(
 	gateTimeoutMs,
 );
 
+test("every placeholder from the kit is filled", async () => {
+	const found = await $`git grep --untracked -n -o -E ${placeholder}`.cwd(repo).nothrow().quiet();
+
+	const unfilled = found
+		.text()
+		.split("\n")
+		.values()
+		.filter((line) => line !== "")
+		.map((line) => `${line}: replace it with the repo's own value from the layout map`)
+		.toArray();
+
+	expect(unfilled).toEqual([]);
+});
+
 test(
 	"the import.meta.env rule passes an env field on another object and other import.meta fields",
 	async () => {
 		const { code, output } = await runInCopy(
 			{
 				[singleFile]:
-					'const deployment = { env: "prod" };\n\nexport const target = deployment.env;\n\nconst { url } = import.meta;\n',
+					'const deployment = { env: "prod" };\n\nexport const target = deployment.env;\n\nconst { url } = import.meta;\n\n({ url } = import.meta);\n',
 			},
 			importMetaEnv,
 		);

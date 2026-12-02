@@ -4,9 +4,10 @@ const registryPath = "src/registry.ts";
 const reservedFile = "route.ts";
 const entryExport = "routes";
 const entryType = "Route";
-const entryTypeModule = "#src/client/http-server/index.ts";
+const entryTypeModule = "#src/client/<fill-server-owner>/index.ts";
 
 const featuresPrefix = "src/features/";
+const noFeatures = 0;
 const reservedSuffix = `/${reservedFile}`;
 
 const importName = (feature: string): string => {
@@ -28,6 +29,10 @@ const listFeatures = async (): Promise<Array<string>> => {
 };
 
 const renderRegistry = (features: ReadonlyArray<string>): string => {
+	if (features.length === noFeatures) {
+		return `const ${entryExport}: ReadonlyArray<never> = [];\n\nexport { ${entryExport} };\n`;
+	}
+
 	const imports = features.map(
 		(feature) =>
 			`import { ${entryExport} as ${importName(feature)} } from "#src/features/${feature}/index.ts";\n`,

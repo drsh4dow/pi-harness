@@ -6,19 +6,19 @@
 
 One runtime, so `src/` is the runtime directory and no `src/shared/` contract exists.
 
-| Noun                 | Place                                                                  | Job                                                                     | Writer        | Imports                                                                 |
-| -------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------- | ----------------------------------------------------------------------- |
-| Entry file           | `src/index.ts`                                                         | starts the server with the registry                                     | none          | `src/registry.ts`, client edge files                                    |
-| Registry             | `src/registry.ts`                                                      | the route list, written by `bun tools/registry.ts` from the route files | none          | feature edge files                                                      |
-| Feature              | `src/features/<name>/`: `links`, `health`                              | one owned folder of product work                                        | none          | its own files, edge files of features, `src/client/`, `src/primitives/` |
-| Reserved file        | `src/features/<name>/route.ts`                                         | exports `routes`, which the feature's `index.ts` re-exports             | as a feature  | as a feature                                                            |
-| Client `links-store` | `src/client/links-store/`                                              | the one writer of the links file                                        | `links.json`  | its own files, client edge files, `src/primitives/`                     |
-| Primitives           | `src/primitives/`                                                      | knows no feature and no outside system, owns no state                   | none          | its own files                                                           |
-| Edge file            | `index.ts` in every folder of a feature, a client or `src/primitives/` | the one file outside code imports                                       | as its folder | as its folder                                                           |
-| Inner module         | any folder inside a feature, a client or `src/primitives/`             | a concept with its own `index.ts`                                       | as its parent | its own files and what its parent may import                            |
-| Tooling              | `tools/`, `rules/`, root config files                                  | the gate scripts, the registry generator and `tools/gates.test.ts`      | none          | outside `src/`                                                          |
+| Noun                        | Place                                                                  | Job                                                                     | Writer              | Imports                                                                 |
+| --------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------- |
+| Entry file                  | `src/index.ts`                                                         | starts the server with the registry                                     | none                | `src/registry.ts`, client edge files                                    |
+| Registry                    | `src/registry.ts`                                                      | the route list, written by `bun tools/registry.ts` from the route files | none                | feature edge files                                                      |
+| Feature                     | `src/features/<name>/`: <fill-features>                                | one owned folder of product work                                        | none                | its own files, edge files of features, `src/client/`, `src/primitives/` |
+| Reserved file               | `src/features/<name>/route.ts`                                         | exports `routes`, which the feature's `index.ts` re-exports             | as a feature        | as a feature                                                            |
+| Client `<fill-store-owner>` | `src/client/<fill-store-owner>/`                                       | the one writer of `<fill-store-file>`                                   | `<fill-store-file>` | its own files, client edge files, `src/primitives/`                     |
+| Primitives                  | `src/primitives/`                                                      | knows no feature and no outside system, owns no state                   | none                | its own files                                                           |
+| Edge file                   | `index.ts` in every folder of a feature, a client or `src/primitives/` | the one file outside code imports                                       | as its folder       | as its folder                                                           |
+| Inner module                | any folder inside a feature, a client or `src/primitives/`             | a concept with its own `index.ts`                                       | as its parent       | its own files and what its parent may import                            |
+| Tooling                     | `tools/`, `rules/`, root config files                                  | the gate scripts, the registry generator and `tools/gates.test.ts`      | none                | outside `src/`                                                          |
 
-Cross folders with the `#src/*` subpath import and write the `.ts` extension, as in `import { readLinks } from "#src/client/links-store/index.ts"`.
+Cross folders with the `#src/*` subpath import and write the `.ts` extension, as in `import { routes } from "#src/registry.ts"`.
 
 ## Placement order
 
@@ -32,7 +32,7 @@ The rest stays in its feature, and what callers use sits in its edge file.
 
 ## Folder rule
 
-A file holds at most 600 lines and a folder at most 20 entries. A file over the cap becomes a folder named for its concept, with what callers use in its `index.ts` and its parts placed by the placement order, never a suffixed sibling such as `links-utils.ts`. A folder over the cap groups its entries into such folders. A file stays whole past the cap only with an exception.
+A file holds at most 600 lines and a folder at most 20 entries. A file over the cap becomes a folder named for its concept, with what callers use in its `index.ts` and its parts placed by the placement order, never a suffixed sibling such as `store-utils.ts`. A folder over the cap groups its entries into such folders. A file stays whole past the cap only with an exception.
 
 ## Adding a feature
 
@@ -49,7 +49,7 @@ Add `src/features/<name>/route.ts` exporting `routes`, and `src/features/<name>/
 | A folder holds at most 20 entries.                                                                                                    | `sh tools/width.sh size-limits.txt src`                                                                         |
 | `src/` holds only the rows of the map, each row imports only its Imports column, and outside code enters a folder through `index.ts`. | `depcruise src`, rules `folders-by-row`, `feature-imports`, `client-imports`, `primitives-imports`, `edge-file` |
 | Each API in the bans table belongs to its owner.                                                                                      | `bans` in `tools/bans.ts`, whose messages name the function to call                                             |
-| `import.meta.env` belongs to `src/client/config/`.                                                                                    | `ast-grep scan --rule rules/no-import-meta-env.yml src`                                                         |
+| `import.meta.env` belongs to `src/client/<fill-config-owner>/`.                                                                       | `ast-grep scan --rule rules/no-import-meta-env.yml src`                                                         |
 | No comments in `src/`.                                                                                                                | `ast-grep scan --rule rules/no-comments.yml src`                                                                |
 | The registry matches the reserved files.                                                                                              | `bun tools/registry.ts --check`                                                                                 |
 | An exception ends by its `until` date.                                                                                                | `sh tools/expiry.sh size-limits.txt oxlint.config.ts`                                                           |

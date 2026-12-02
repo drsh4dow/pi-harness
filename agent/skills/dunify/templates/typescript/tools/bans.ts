@@ -10,8 +10,8 @@ interface Ban {
 const bans: ReadonlyArray<Ban> = [
 	{
 		globals: ["fetch"],
-		owner: "src/client/link-check/**",
-		use: "isReachable from src/client/link-check/index.ts",
+		owner: "src/client/<fill-fetch-owner>/**",
+		use: "<fill-fetch-function> from src/client/<fill-fetch-owner>/index.ts",
 	},
 	{
 		imports: [
@@ -20,12 +20,12 @@ const bans: ReadonlyArray<Ban> = [
 			["process", ["env"]],
 		],
 		offs: ["node/no-process-env"],
-		owner: "src/client/config/**",
+		owner: "src/client/<fill-config-owner>/**",
 		properties: [
 			["process", "env"],
 			["Bun", "env"],
 		],
-		use: "readConfig from src/client/config/index.ts",
+		use: "<fill-config-function> from src/client/<fill-config-owner>/index.ts",
 	},
 	{
 		imports: [
@@ -35,18 +35,18 @@ const bans: ReadonlyArray<Ban> = [
 			["fs/promises"],
 			["bun", ["file", "write"]],
 		],
-		owner: "src/client/links-store/**",
+		owner: "src/client/<fill-store-owner>/**",
 		properties: [
 			["Bun", "file"],
 			["Bun", "write"],
 		],
-		use: "readLinks or addLink from src/client/links-store/index.ts",
+		use: "<fill-store-functions> from src/client/<fill-store-owner>/index.ts",
 	},
 	{
 		imports: [["bun", ["serve"]]],
-		owner: "src/client/http-server/**",
+		owner: "src/client/<fill-server-owner>/**",
 		properties: [["Bun", "serve"]],
-		use: "startServer from src/client/http-server/index.ts",
+		use: "<fill-server-function> from src/client/<fill-server-owner>/index.ts",
 	},
 ];
 

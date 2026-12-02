@@ -30,7 +30,7 @@ const usesEffect = false;
 
 const approvedOffs: Reasons = {
 	"import/no-nodejs-modules":
-		"Bun runs node: modules natively, and the file-system ban owned by src/client/links-store/ holds the one-writer rule",
+		"Bun runs node: modules natively, and the file-system ban in tools/bans.ts holds the one-writer rule",
 };
 
 const approvedNarrowings: Readonly<Record<string, Narrowing>> = {

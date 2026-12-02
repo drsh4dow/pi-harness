@@ -1,11 +1,22 @@
 id: no-import-meta-env
 language: TypeScript
 severity: error
-message: Call readConfig from src/client/config/index.ts.
-ignores: ["src/client/config/**"]
+message: Call <fill-config-function> from src/client/<fill-config-owner>/index.ts.
+ignores: ["src/client/<fill-config-owner>/**"]
+utils:
+  env-binding:
+    kind: object_pattern
+    has:
+      any:
+        - { kind: shorthand_property_identifier_pattern, regex: ^env$ }
+        - kind: object_assignment_pattern
+          has: { field: left, regex: ^env$ }
+        - kind: pair_pattern
+          has: { field: key, regex: ^\W?env\W?$ }
 rule:
   any:
     - pattern: import.meta.env
+    - pattern: import.meta?.env
     - kind: subscript_expression
       all:
         - has: { field: object, pattern: import.meta }
@@ -13,25 +24,31 @@ rule:
     - kind: variable_declarator
       all:
         - has: { field: value, pattern: import.meta }
-        - has:
-            field: name
-            kind: object_pattern
-            has:
-              any:
-                - { kind: shorthand_property_identifier_pattern, regex: ^env$ }
-                - kind: object_assignment_pattern
-                  has: { field: left, regex: ^env$ }
-                - kind: pair_pattern
-                  has: { field: key, regex: ^\W?env\W?$ }
+        - has: { field: name, matches: env-binding }
+    - kind: assignment_expression
+      all:
+        - has: { field: right, pattern: import.meta }
+        - has: { field: left, matches: env-binding }
 ---
 id: no-import-meta-env-tsx
 language: Tsx
 severity: error
-message: Call readConfig from src/client/config/index.ts.
-ignores: ["src/client/config/**"]
+message: Call <fill-config-function> from src/client/<fill-config-owner>/index.ts.
+ignores: ["src/client/<fill-config-owner>/**"]
+utils:
+  env-binding:
+    kind: object_pattern
+    has:
+      any:
+        - { kind: shorthand_property_identifier_pattern, regex: ^env$ }
+        - kind: object_assignment_pattern
+          has: { field: left, regex: ^env$ }
+        - kind: pair_pattern
+          has: { field: key, regex: ^\W?env\W?$ }
 rule:
   any:
     - pattern: import.meta.env
+    - pattern: import.meta?.env
     - kind: subscript_expression
       all:
         - has: { field: object, pattern: import.meta }
@@ -39,13 +56,8 @@ rule:
     - kind: variable_declarator
       all:
         - has: { field: value, pattern: import.meta }
-        - has:
-            field: name
-            kind: object_pattern
-            has:
-              any:
-                - { kind: shorthand_property_identifier_pattern, regex: ^env$ }
-                - kind: object_assignment_pattern
-                  has: { field: left, regex: ^env$ }
-                - kind: pair_pattern
-                  has: { field: key, regex: ^\W?env\W?$ }
+        - has: { field: name, matches: env-binding }
+    - kind: assignment_expression
+      all:
+        - has: { field: right, pattern: import.meta }
+        - has: { field: left, matches: env-binding }
