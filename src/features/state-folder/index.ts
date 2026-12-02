@@ -21,8 +21,7 @@ import * as Str from "effect/String";
 import { piHost } from "#src/client/pi/index.ts";
 import { type Fingerprint, StateFolder, stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { labelTerminal, ownTerminal } from "#src/client/terminals/index.ts";
-import type { FormatProblem } from "./action-items.ts";
-import { checks, type Place } from "./checks.ts";
+import { checks, type FormatProblem } from "./checks.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -73,9 +72,9 @@ const changedNames = (before: Fingerprint, after: Fingerprint) =>
 
 const byLine = Order.mapInput(Order.Number, ({ line }: FormatProblem) => line);
 
-const reportOn = Effect.fn("reportOn")(function* (place: Place, name: string) {
+const reportOn = Effect.fn("reportOn")(function* (folder: string, name: string) {
 	const stateFolder = yield* StateFolder;
-	const path = `${place.folder}/${name}`;
+	const path = `${folder}/${name}`;
 	const check = checks.get(name);
 
 	if (check === undefined) {
@@ -88,9 +87,7 @@ const reportOn = Effect.fn("reportOn")(function* (place: Place, name: string) {
 		return Option.none<string>();
 	}
 
-	const problems = yield* check.problems(file.value, place);
-
-	return Arr.match(Arr.sort(problems, byLine), {
+	return Arr.match(Arr.sort(check.problems(file.value), byLine), {
 		onEmpty: () => Option.none<string>(),
 		onNonEmpty: (found) =>
 			Option.some(
@@ -108,7 +105,7 @@ const reportOn = Effect.fn("reportOn")(function* (place: Place, name: string) {
 
 export const finishCall = Effect.fn("finishCall")(function* (
 	watched: Watched,
-	{ home, result }: { readonly home: string; readonly result: Pick<ToolResultEvent, "toolCallId" | "content"> },
+	result: Pick<ToolResultEvent, "toolCallId" | "content">,
 ) {
 	const stateFolder = yield* StateFolder;
 	const seen = watched.get(result.toolCallId) ?? [];
@@ -122,7 +119,7 @@ export const finishCall = Effect.fn("finishCall")(function* (
 	const changed = Arr.filter(changes, ({ names }) => names.length > 0);
 
 	const reports = yield* Effect.forEach(changed, ({ folder, names }) =>
-		Effect.forEach(names, (name) => reportOn({ home, folder }, name)),
+		Effect.forEach(names, (name) => reportOn(folder, name)),
 	);
 
 	const checked = Arr.match(Arr.getSomes(Arr.flatten(reports)), {
@@ -170,8 +167,7 @@ const finish = Effect.fn("finish")(function* (
 	tracker: Tracker,
 	{ pi, result }: { readonly pi: Pick<ExtensionAPI, "appendEntry">; readonly result: ToolResultEvent },
 ) {
-	const home = yield* Config.String("HOME");
-	const { wrote, checked } = yield* finishCall(tracker.watched, { home, result });
+	const { wrote, checked } = yield* finishCall(tracker.watched, result);
 
 	if (Option.isSome(wrote) && !Option.contains(tracker.lastWritten, wrote.value)) {
 		tracker.lastWritten = wrote;

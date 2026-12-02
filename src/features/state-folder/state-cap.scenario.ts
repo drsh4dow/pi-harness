@@ -79,7 +79,7 @@ const writeOversized = Effect.fn("writeOversized")(function* (run: Run) {
 				"",
 				`mkdir -p ${folder} && cat > ${folder}/STATE.md <<EOF`,
 				"# State",
-				String.raw`$(head -c 17000 /dev/zero | tr '\0' x)`,
+				String.raw`$(head -c 25000 /dev/zero | tr '\0' x)`,
 				"EOF",
 				"",
 				"Then run nothing else and change no file. Reply with the text the call returned.",
@@ -93,10 +93,10 @@ const writeOversized = Effect.fn("writeOversized")(function* (run: Run) {
 	const bytes = Number(info.size);
 
 	yield* run.say(describe(write));
-	yield* run.check(bytes > 16_384, `the heredoc wrote STATE.md past the cap (it is ${String(bytes)} bytes)`);
+	yield* run.check(bytes > 24_000, `the heredoc wrote STATE.md past the cap (it is ${String(bytes)} bytes)`);
 	yield* run.check(
-		write.isError && Str.includes("16,384")(write.text) && Str.includes("decisions.tsv")(write.text),
-		`the heredoc's result is an error naming 16,384 and decisions.tsv (isError ${String(write.isError)})`,
+		write.isError && Str.includes("24,000")(write.text) && Str.includes("decisions.tsv")(write.text),
+		`the heredoc's result is an error naming 24,000 and decisions.tsv (isError ${String(write.isError)})`,
 	);
 
 	return bytes;
