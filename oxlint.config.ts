@@ -218,6 +218,8 @@ export default defineConfig({
 		],
 		// Effect's own setting; pi writes `string[]`, Effect wins
 		"typescript/array-type": ["error", { default: "generic", readonly: "generic" }],
+		// the preset lets a default case stand in for a union member a switch leaves out
+		"typescript/switch-exhaustiveness-check": ["error", { considerDefaultExhaustiveForUnions: false }],
 		"eslint/max-lines": ["error", { max: 600 }],
 		"eslint/max-lines-per-function": "off", // the user's standing choice
 		"eslint/max-statements": "off", // the user's standing choice
@@ -294,6 +296,16 @@ export default defineConfig({
 		{
 			files: ["**/*.test.ts"],
 			plugins: ["jest"],
+			// the preset lets tests skip these, and this repo's tests held them before it
+			rules: {
+				"typescript/no-explicit-any": "error",
+				"typescript/no-non-null-assertion": "error",
+				"typescript/no-unsafe-argument": "error",
+				"typescript/no-unsafe-assignment": "error",
+				"typescript/no-unsafe-member-access": "error",
+				"typescript/only-throw-error": "error",
+				"typescript/unbound-method": "error",
+			},
 		},
 		{
 			// src/client/ owns disk, HTTP and processes
