@@ -42,9 +42,12 @@ afterAll(() =>
 const repoWith = (name: string, files: ReadonlyArray<string>) =>
 	Effect.gen(function* () {
 		const repo = `${root}/${name}`;
-		const written = Arr.map(["src/index.ts", ...files], (file) => Bun.write(`${repo}/${file}`, "\n"));
 
-		yield* Effect.promise(() => Promise.all(written));
+		yield* Effect.forEach(
+			["src/index.ts", ...files],
+			(file) => Effect.promise(() => Bun.write(`${repo}/${file}`, "\n")),
+			{ concurrency: "unbounded" },
+		);
 		yield* Effect.promise(() => Bun.$`git init -q ${repo}`.quiet());
 
 		return repo;

@@ -44,20 +44,15 @@ const instructionFiles = {
 	late: `\n---\nreadonly: true\n---\n${body}`,
 };
 
-beforeAll(() =>
-	Effect.runPromise(
-		Effect.andThen(
-			Effect.promise(() => Bun.$`mkdir -p ${fixtures}/work && ln -sfn work ${fixtures}/link`.quiet()),
-			Effect.promise(() =>
-				Promise.all(
-					Arr.map(Struct.keys(instructionFiles), (name) =>
-						Bun.write(`${fixtures}/${name}.md`, instructionFiles[name]),
-					),
-				),
-			),
-		),
-	),
+const writeInstructions = (name: keyof typeof instructionFiles) =>
+	Effect.promise(() => Bun.write(`${fixtures}/${name}.md`, instructionFiles[name]));
+
+const writeFixtures = Effect.andThen(
+	Effect.promise(() => Bun.$`mkdir -p ${fixtures}/work && ln -sfn work ${fixtures}/link`.quiet()),
+	Effect.forEach(Struct.keys(instructionFiles), writeInstructions, { concurrency: "unbounded" }),
 );
+
+beforeAll(() => Effect.runPromise(writeFixtures));
 
 export const table = {
 	aliases: {
