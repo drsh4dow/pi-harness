@@ -8,6 +8,7 @@ pi-harness is a config folder for the [pi](https://github.com/earendil-works/pi)
 
 - **Proof, not claims.** Done means a run: the tests, the app driven like a user, and a review by a model from another vendor.
 - **You keep the big calls.** It works alone when you tell it to, but force-pushes, deploys, deletions and messages to people always wait for you.
+- **The right guide before the act.** The first commit, pull request, TypeScript or test edit, or fan-out to three leaves in a session waits once, until the agent has read the guides written for it.
 - **Nothing lost.** Each task keeps its checklist, decisions and open questions on disk, so a new session picks up where the last one stopped.
 
 ## Install

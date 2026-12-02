@@ -149,6 +149,7 @@ Terms from the loaded feature and herdr-app's Skills panel. See ADR 0003.
 - **Context label.** The hc label on an agent's own terminal that lists the guides in its context.
 - **Marker.** A guide and one line of its body whose presence in a session shows the guide reached it.
 - **Guide event.** A moment, such as a commit or an edit of a `.ts` file, that the guides it names are written for.
+- **Guide gate.** The harness holding back a tool call that is a guide event, once per context, while a guide its event names is listed in the agent's prompt and not in context. Its reason names those guides and says to run the call again. See ADR 0032.
 
 ## PHI routing
 
