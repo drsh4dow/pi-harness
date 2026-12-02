@@ -247,14 +247,14 @@ export const ownedWork =
 		const load: Load = { pi, env, childExtensions, current };
 
 		const withLedger = <Reply>(
-			use: (
+			handle: (
 				session: Session,
 			) => (ledger: (typeof Ledger)["Service"]) => Effect.Effect<Reply, never, RuntimeServices>,
 		) =>
 			Option.match(current.session, {
 				onNone: () => Promise.resolve(),
 				onSome: (session) => {
-					const hook = Effect.flatMap(Ledger, use(session));
+					const hook = Effect.flatMap(Ledger, handle(session));
 
 					return host.run(awaitOn(session.host)(hook));
 				},
