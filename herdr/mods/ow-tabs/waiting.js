@@ -1,6 +1,3 @@
-// A copy of `lines` and `waiting` in ow-work/state.js, which a mod cannot import: the Actions button counts the items
-// the Actions panel shows. ow-work/state.test.js runs both copies against the same fixtures.
-
 function lines(text) {
   let fence = null, section = null;
   return text.split("\n").map((line) => {

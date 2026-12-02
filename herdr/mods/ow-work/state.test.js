@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { stateCheck } from "../../../src/features/state-folder/checks.ts";
 import { waitingCount } from "../ow-tabs/waiting.js";
-import { steps, waiting } from "./state.js";
+import { steps, trail, waiting } from "./state.js";
 
 const fixture = (name) => Bun.file(`${import.meta.dir}/fixtures/${name}`).text();
 const check = (text) => stateCheck.problems(new TextEncoder().encode(text)).map(({ line }) => line);
@@ -37,6 +37,43 @@ test("an item's body is the rest of its lead line and its continuation lines, fe
   expect(rotate.body).toBe(
     "The old one leaked into this log:\n  ```\n  - **not an item**\n  ## not a heading\n  ```\n  Tell me when it is done.",
   );
+});
+
+test("a fenced `## ` line opens no section", () => {
+  const text = "## Waiting on you\n```\n## Steps\n```\n- **Reply.**\n";
+
+  expect([waiting(text).map((i) => i.title), waitingCount(text)]).toEqual([["Reply"], 1]);
+});
+
+test("an item runs to the next top-level bullet, and a bullet with no bold lead is no item", () => {
+  const text = "## Waiting on you\n- **Pick a name.** I used memory.\n  - **Sub.** Detail.\n- Rotate the key.\n  It leaked.\n- **Approve.** Paused.\n";
+
+  expect(waiting(text)).toEqual([
+    { title: "Pick a name", body: "I used memory.\n  - **Sub.** Detail." },
+    { title: "Approve", body: "Paused." },
+  ]);
+});
+
+test("a line in Steps that is no checkbox stays as text in its group", () => {
+  const { groups, total } = steps("## Steps\n### Feature\n- [ ] 1. Do it.\nA note.\n");
+
+  expect([groups[0].items.map((i) => [i.state, i.text]), total]).toEqual([
+    [
+      ["open", "Do it"],
+      ["text", "A note."],
+    ],
+    1,
+  ]);
+});
+
+test("the trail is newest first, names start rows, keeps short lines as text and counts lines from the top", () => {
+  const rows = trail("ts\tphase\tdecision\twhy\tevidence\tresult\n1\tstart\ta\tb\tc\td\n2\tplan\te\tf\tg\th\na\tstray\tnote\n");
+
+  expect(rows.map((r) => [r.kind, r.line, r.ts ?? r.text])).toEqual([
+    ["text", 3, "a  stray  note"],
+    ["row", 2, "2"],
+    ["start", 1, "1"],
+  ]);
 });
 
 test("the step after the last done one is the current one, and a skip keeps its reason", async () => {
