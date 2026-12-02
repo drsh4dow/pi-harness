@@ -3,6 +3,7 @@ interface Ban {
 	readonly use: string;
 	readonly globals?: ReadonlyArray<string>;
 	readonly properties?: ReadonlyArray<readonly [object: string, property: string]>;
+	readonly importMeta?: ReadonlyArray<string>;
 	readonly imports?: ReadonlyArray<readonly [module: string, names?: ReadonlyArray<string>]>;
 	readonly offs?: ReadonlyArray<string>;
 }
@@ -14,6 +15,7 @@ const bans: ReadonlyArray<Ban> = [
 		use: "isReachable from src/client/link-check/index.ts",
 	},
 	{
+		importMeta: ["env"],
 		imports: [
 			["bun", ["env"]],
 			["node:process", ["env"]],

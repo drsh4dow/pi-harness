@@ -60,4 +60,5 @@ Add `src/features/<name>/route.ts` exporting `routes`, and `src/features/<name>/
 - Parse data where it crosses into the program with a schema, and trust the type inside.
 - A new outside system or durable value gets its own client with a named function, and a ban in `tools/bans.ts` that names it.
 - Tests assert what a caller sees through the program's interface or a client's.
+- `React Hook "use"` on an Effect service means: get the service with `yield* <Service>` inside `Effect.gen`.
 - An exception carries a reason, the user's approval and an `until` date at most 90 days out.

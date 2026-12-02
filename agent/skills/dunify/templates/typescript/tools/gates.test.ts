@@ -41,6 +41,10 @@ const banGate = (ban: Ban): Gate => {
 			`${object}.${property};`,
 			`const { ${property}: _ } = ${object};`,
 		]),
+		...(ban.importMeta ?? []).flatMap((property) => [
+			`import.meta.${property};`,
+			`const { ${property}: _ } = import.meta;`,
+		]),
 	];
 
 	const spellings = [...imports, ...uses];
@@ -91,6 +95,12 @@ const gates: ReadonlyArray<Gate> = [
 		files: { [singleFile]: "export {};\n".repeat(linesOverFileCap) },
 		messages: ["eslint(max-lines)"],
 		name: "the file cap rejects a file over 600 lines",
+	},
+	{
+		command: oxlint,
+		files: { [singleFile]: 'export const widen = (value: "a" | "b") => value as string;\n' },
+		messages: ["anti-slop(require-safety-comment-for-type-assertion)"],
+		name: "the cast ban rejects an as",
 	},
 	...bans.map((ban) => banGate(ban)),
 	{

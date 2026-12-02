@@ -15,13 +15,13 @@ cd <repo> && bun install && node_modules/.bin/oxfmt
 
 The kit ships the values of a small links API, its test sample. Replace each one with the repo's own:
 
-| File                                    | Values                                                                                                                                                                                                                                             |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tools/bans.ts`                         | one entry per ban: the owner's glob, the function to `use` instead, and the `globals`, `properties` and `imports` it bans. `offs` names a ceiling rule the owner may break, such as `node/no-process-env` for the owner of the environment.        |
-| top of `oxlint.config.ts`               | `ignorePaths`, and the user's approvals: `approvedOffs`, `approvedNarrowings` and `approvedExemptions`, whose reasons name the approval. A one-file exemption ends with `until <YYYY-MM-DD>`. Delete the shipped approvals the user has not given. |
-| top of `tools/registry.ts`              | the registry's path, the reserved file, the export each one holds, and that export's type and module. With no registry to replace, delete the file, its `--check` call in `check` and its case in `tools/gates.test.ts`.                           |
-| `CODING_STANDARDS.md`, `AGENTS.md`      | the layout map's rows, the reserved file, the ban row and the repo's name. Keep the gate table.                                                                                                                                                    |
-| `markdown-paths.txt`, `size-limits.txt` | the paths the repo adds and the exceptions the user grants.                                                                                                                                                                                        |
+| File                                    | Values                                                                                                                                                                                                                                                    |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools/bans.ts`                         | one entry per ban: the owner's glob, the function to `use` instead, and the `globals`, `properties`, `importMeta` and `imports` it bans. `offs` names a ceiling rule the owner may break, such as `node/no-process-env` for the owner of the environment. |
+| top of `oxlint.config.ts`               | `ignorePaths`, and the user's approvals: `approvedOffs`, `approvedNarrowings` and `approvedExemptions`, whose reasons name the approval. A one-file exemption ends with `until <YYYY-MM-DD>`. Delete the shipped approvals the user has not given.        |
+| top of `tools/registry.ts`              | the registry's path, the reserved file, the export each one holds, and that export's type and module. With no registry to replace, delete the file, its `--check` call in `check` and its case in `tools/gates.test.ts`.                                  |
+| `CODING_STANDARDS.md`, `AGENTS.md`      | the layout map's rows, the reserved file, the ban row and the repo's name. Keep the gate table.                                                                                                                                                           |
+| `markdown-paths.txt`, `size-limits.txt` | the paths the repo adds and the exceptions the user grants.                                                                                                                                                                                               |
 
 Step 2's rules off are the ledger's own records, so list them from it with `n/a` for the count: `collisions` and `narrowedCollisions`, proven below, `standingChoices`, and the 17 correctness rules the preset turns off in `.ts` files because the compiler reports them, `constructor-super`, `getter-return`, `no-class-assign`, `no-const-assign`, `no-dupe-class-members`, `no-dupe-keys`, `no-func-assign`, `no-import-assign`, `no-new-native-nonconstructor`, `no-obj-calls`, `no-redeclare`, `no-setter-return`, `no-this-before-super`, `no-undef`, `no-unreachable`, `no-unsafe-negation` and `no-with`. Add the rules the repo's own config had off, with their counts from `measure.ts`.
 
@@ -48,9 +48,9 @@ A contract's schemas need a schema library, so a parse proves each value. Where 
 
 The ledger keeps each reason as data: `collisions`, `narrowedCollisions` and the approvals map each rule to its reason, and the config turns them into rule settings, so it holds no comment. It undoes the preset's loosenings, in `presetLooseningsUndone`, such as `considerDefaultExhaustiveForUnions` on `typescript/switch-exhaustiveness-check` and the seven rules it turns off in tests. `oxlint.config.ts` is in its own ignore list, since oxlint loads only a default export, which `import/no-default-export` rejects.
 
-Of anti-slop's rules, the preset's `quality` plugin covers twelve, and `typescript/no-unsafe-type-assertion` catches each unsafe `as`. The kit turns on only `anti-slop/require-readable-spacing`, the one rule with no cover that caught something, vendored in `tools/oxlint/anti-slop/` at the commit its `UPSTREAM.md` records. A repo that depends on `effect` measures anti-slop's Effect rules again.
+Of anti-slop's rules, the preset's `quality` plugin covers twelve. The kit turns on five that it leaves, `no-runtime-typeof`, `no-shape-in-symbol-names`, `no-unknown-parameters`, `require-readable-spacing` and `require-safety-comment-for-type-assertion`, vendored in `tools/oxlint/anti-slop/` at the commit its `UPSTREAM.md` records. `no-module-mocking` stays off, since it sees only `vi` and `jest`.
 
-`oxlint --rules --format=json` lists every rule with its `scope` and `category`. `number_of_rules` from `oxlint --format=json src` is 649 on the sample: the 635 non-nursery rules of the nine plugins, the preset's 15 JS rules and 5 nursery rules, and the one anti-slop rule, less the 7 that are off. Before you turn a rule off, confirm the count still adds up.
+`oxlint --rules --format=json` lists every rule with its `scope` and `category`. `number_of_rules` from `oxlint --format=json src` is 653 on the sample: the 635 non-nursery rules of the nine plugins, the preset's 15 JS rules and 5 nursery rules, and the five anti-slop rules, less the 7 that are off. `usesEffect` adds 4. Before you turn a rule off, confirm the count still adds up.
 
 The size rules are in the ledger. `eslint/max-lines` is 600. `eslint/max-lines-per-function` and `eslint/max-statements` are off as the user's standing choice. `eslint/complexity`, `eslint/max-depth` and `eslint/max-params` stay on at 20, 4 and 3. A file cap exception is an `approvedExemptions` entry for that one file that sets `eslint/max-lines` to its line count.
 
@@ -64,6 +64,8 @@ Each pair has a folder in [`templates/fixtures/typescript/collisions/`](../templ
 - `oxc/no-async-await` with `typescript/promise-function-async` and `promise/prefer-await-to-then`. The first is off.
 - `node/no-top-level-await` with `unicorn/prefer-top-level-await`. The first is off.
 - `eslint/no-duplicate-imports` with `import/consistent-type-specifier-style` at the preset's `prefer-top-level`, on a module imported for a type and a value. The first is narrowed with `{ "allowSeparateTypeImports": true }`.
+
+`anti-slop/require-safety-comment-for-type-assertion` and the comment check together reject every `as`. That is a ban and no collision, so both stay on unless the user says otherwise.
 
 A collision you find later gets its proof folder and its ledger entry together, and the test fails until both exist. These pairs no longer collide, since one spelling passes both, so both sides stay on:
 
@@ -146,7 +148,7 @@ Seed these bans for a React stack:
 - `setTimeout`, `setInterval`, `requestAnimationFrame` and `requestIdleCallback` as globals. `unicorn/prefer-global-this` already turns `window.` into `globalThis.`.
 - `fetch` the same way, and `ipcRenderer` from `electron` through `importNames`.
 
-`import.meta.env`, Bun's alias of `process.env`, gets past the environment ban.
+`eslint/no-restricted-properties` cannot name `import.meta` as an object, so a property in a ban's `importMeta`, such as `env`, is banned on every object. Rename a field that the ban catches by accident.
 
 ## Comment check
 

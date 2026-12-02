@@ -9,6 +9,12 @@ type Reasons = Readonly<Record<string, string>>;
 
 type Narrowing = { readonly setting: DummyRule; readonly reason: string };
 
+type JsPlugin = {
+	readonly name: string;
+	readonly rules: readonly string[];
+	readonly specifier: string;
+};
+
 type Exemption = {
 	readonly files: readonly string[];
 	readonly bans: readonly string[];
@@ -19,6 +25,8 @@ type Exemption = {
 const sourceFiles = ["src/**"];
 
 const ignorePaths = ["tools/fixtures/**"];
+
+const usesEffect = false;
 
 const approvedOffs: Reasons = {
 	"import/no-nodejs-modules":
@@ -87,9 +95,33 @@ const typeScriptFiles = ["**/*.ts"];
 
 const testFiles = ["**/*.test.ts"];
 
-const antiSlop = { name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" };
-
-const antiSlopRules: readonly string[] = ["require-readable-spacing"];
+const antiSlop: readonly JsPlugin[] = [
+	{
+		name: "anti-slop",
+		rules: [
+			"no-runtime-typeof",
+			"no-shape-in-symbol-names",
+			"no-unknown-parameters",
+			"require-readable-spacing",
+			"require-safety-comment-for-type-assertion",
+		],
+		specifier: "./tools/oxlint/anti-slop/index.ts",
+	},
+	...(usesEffect
+		? [
+				{
+					name: "anti-slop-effect",
+					rules: [
+						"no-manual-effect-error-tag",
+						"no-manual-tag-comparison",
+						"no-manual-tagged-construction",
+						"no-service-constructor-imports",
+					],
+					specifier: "./tools/oxlint/anti-slop/effect/index.ts",
+				},
+			]
+		: []),
+];
 
 const off = (reasons: Reasons): DummyRuleMap =>
 	Object.fromEntries(Object.keys(reasons).map((rule) => [rule, "off"]));
@@ -98,6 +130,19 @@ const set = (narrowings: Readonly<Record<string, Narrowing>>): DummyRuleMap =>
 	Object.fromEntries(Object.entries(narrowings).map(([rule, { setting }]) => [rule, setting]));
 
 const message = (ban: Ban): string => `Call ${ban.use}.`;
+
+const restrictedProperties = (
+	ban: Ban,
+): Array<{ readonly message: string; readonly object?: string; readonly property: string }> => {
+	const onEveryObject = ban.importMeta ?? [];
+
+	return [
+		...onEveryObject.map((property) => ({ message: message(ban), property })),
+		...(ban.properties ?? [])
+			.filter(([, property]) => !onEveryObject.includes(property))
+			.map(([object, property]) => ({ message: message(ban), object, property })),
+	];
+};
 
 const restrictions = (kept: readonly Ban[]): DummyRuleMap => {
 	const globals = kept.flatMap((ban) =>
@@ -109,11 +154,7 @@ const restrictions = (kept: readonly Ban[]): DummyRuleMap => {
 			object: "globalThis",
 			property,
 		})),
-		...(ban.properties ?? []).map(([object, property]) => ({
-			message: message(ban),
-			object,
-			property,
-		})),
+		...restrictedProperties(ban),
 	]);
 	const paths = kept.flatMap((ban) =>
 		(ban.imports ?? []).map(([name, importNames]) =>
@@ -170,7 +211,7 @@ export default defineConfig({
 		"tools/oxlint/anti-slop/**",
 		...ignorePaths,
 	],
-	jsPlugins: [antiSlop],
+	jsPlugins: antiSlop.map(({ name, specifier }) => ({ name, specifier })),
 	options: { reportUnusedDisableDirectives: "error", typeAware: true, typeCheck: true },
 	overrides: [
 		{
@@ -198,6 +239,8 @@ export default defineConfig({
 		...set(narrowedCollisions),
 		...off(approvedOffs),
 		...set(approvedNarrowings),
-		...Object.fromEntries(antiSlopRules.map((rule) => [`${antiSlop.name}/${rule}`, "error"])),
+		...Object.fromEntries(
+			antiSlop.flatMap(({ name, rules }) => rules.map((rule) => [`${name}/${rule}`, "error"])),
+		),
 	},
 });
