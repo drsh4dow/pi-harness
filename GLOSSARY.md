@@ -34,7 +34,7 @@ Terms from the prompt feature, which builds every agent's system prompt. The roo
 
 ## Owned work
 
-Terms from the owned-work feature. See ADRs 0002, 0006, 0008, 0020 and 0036.
+Terms from the owned-work feature. See ADRs 0002, 0006, 0008, 0020, 0036 and 0037.
 
 - **Owned work.** Every delegate, serve, watch and group a pi process started. It survives a reload, and stops when the process quits or leaves its session.
 - **Handover.** What a reload passes from one load of the owned-work extension to the next in the same process, so the work keeps running.
@@ -60,11 +60,11 @@ Terms from the owned-work feature. See ADRs 0002, 0006, 0008, 0020 and 0036.
 - **Role.** What an agent is for: root, owner or leaf. The root is the pi at the human's terminal, and a delegate's parent names its role. A prompt file's frontmatter `for` lists the roles it fits.
 - **Orchestrator.** A root or an **owner**. It reads, runs the playbook, writes briefs, judges answers, does the git work, writes its own state, and may run a build, test, check or scenario itself. It hands every edit of another file to a **leaf**.
 - **Orchestrator guard.** The harness refusing an `edit` or `write` call from a root or an **owner** whose path lies outside `~/.local/state/pi-agent/`, its session folder and `/tmp`. Its reason names the `delegate` tool. A **leaf** is never refused.
-- **Owner.** A delegate handed one slice and its **design**, which it orchestrates to verified commits on its branch and reports on.
+- **Owner.** A delegate handed one slice and its **design**, which it orchestrates to verified commits on its branch and reports on. Only the root starts one, and an owner starts only leaves.
 - **Design.** Who settled the shape of an owner's slice: a sketch made before the hand-off, which the owner builds to, or the owner itself as it builds.
 - **Leaf.** A delegate handed one bounded task, such as a search, a review, a verification lane or a scoped edit, that starts no delegates.
 - **Read-only delegate.** A delegate started without the edit and write tools. Read-only is apart from the **role**: a leaf can edit what its task scopes.
-- **Level.** How deep an agent sits: the root is level 1, its delegates level 2, and so on down.
+- **Level.** How deep an agent sits: the root is level 1, its delegates level 2, and an owner's leaves level 3.
 - **Serve.** A long-running command, such as a dev server, whose end never wakes anyone.
 - **Watch.** A command whose exit wakes the agent with its exit code and last lines.
 - **Watch log.** The file that holds a watch's full output, once its command has started.
