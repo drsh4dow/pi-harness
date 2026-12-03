@@ -183,7 +183,7 @@ Terms for the check and queue commands.
 
 - **Receipt.** A check that passed on one tree: its command, where it ran, when it passed, how long it took, and what it printed to each stream. The same command on the same tree prints it instead of running again. The check tool signs each receipt it records and treats a receipt it did not sign as none.
 - **Worktree.** Where a check ran: the repository's shared git folder, the worktree's root, the folder inside it, and the tree it would commit with every tracked, edited and untracked file added. Worktrees of one repository share receipts, and separate clones do not.
-- **Audit.** A parent's read of a delegate's diff and evidence in place of a second run. It accepts a check whose receipt line names the head's tree, from a delegate that did not write the code. See ADR 0037.
+- **Audit.** A parent's read of a delegate's diff and evidence in place of a second run. It accepts a check whose quoted receipt line names the head's tree. See ADR 0037.
 - **Caller in line.** A process in a queue, waiting for one of its places or holding one, known by its pid, its command and its folder. The code calls it `Holder`, which is not the owned-work **Holder**.
 
 ## Footer
