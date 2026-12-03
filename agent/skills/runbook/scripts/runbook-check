@@ -66,6 +66,7 @@ class Block:
     indent: int
     info: str
     lines: list[tuple[int, str]] = field(default_factory=list)
+    closed: bool = False
 
     @property
     def kind(self) -> str:
@@ -100,6 +101,7 @@ def parse(lines: list[str]) -> list[SectionOrStep]:
         fence = FENCE_RE.match(raw)
         if block is not None:
             if fence and not fence.group(2):
+                block.closed = True
                 units[-1].blocks.append(block)
                 block = None
             else:
@@ -119,6 +121,8 @@ def parse(lines: list[str]) -> list[SectionOrStep]:
             units[-1].prose.append((number, step.group(2)))
             continue
         units[-1].prose.append((number, raw))
+    if block is not None:
+        units[-1].blocks.append(block)
     return units
 
 
@@ -238,7 +242,9 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
 
     for unit in units:
         for block in unit.blocks:
-            if block.kind not in BLOCK_KINDS:
+            if not block.closed:
+                report(block.line, "fence", "block never closes: end it with a fence line")
+            elif block.kind not in BLOCK_KINDS:
                 what = f"`{block.kind}`" if block.kind else "untagged"
                 report(block.line, "fence", f"block is {what}: tag it bash, sha256 or expect from=<log>")
             elif block.kind == "expect":

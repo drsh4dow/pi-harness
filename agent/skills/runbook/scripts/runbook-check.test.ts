@@ -238,6 +238,23 @@ describe("the example runbook", () => {
 		expect(status).toBe(1);
 	});
 
+	test.each([
+		{
+			shape: "a fence left open at the end of the file",
+			rule: "fence",
+			edits: [
+				inRunbook(
+					"the next flip erases it.\n",
+					'the next flip erases it.\n\n```python\nprint("SYNTHETIC_PRIVATE_NOTE")\n',
+				),
+			],
+		},
+	])("$shape fails $rule alone", ({ rule, edits }) => {
+		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
+		expect(rulesOf(stdout)).toEqual([rule]);
+		expect(status).toBe(1);
+	});
+
 	test("a write that reads back with an earlier read fails read-back alone", () => {
 		const { status, stdout } = checkEdited([inRunbook("Read-back: 3.\n", "Read-back: 1.\n")], {
 			hashes: "kept",
