@@ -165,7 +165,6 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
     variables = setup_variables(units)
     steps = [unit for unit in units if unit.step_id]
     step_ids = {unit.step_id for unit in steps}
-    read_ids = {unit.step_id for unit in steps if (tag := TAG_RE.search(unit.title)) and tag.group(1) == "read"}
     problems: list[Problem] = []
 
     def report(line: int, rule: str, message: str) -> None:
@@ -234,7 +233,7 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
             elif block.kind == "expect":
                 check_expect(folder, unit, block, variables, report)
 
-    for step in steps:
+    for index, step in enumerate(steps):
         name = f"step {step.step_id}"
         tag = TAG_RE.search(step.title)
         body = [text for _, text in step.prose]
@@ -248,9 +247,10 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
             cited = [match.group(1) for text in body for match in READ_BACK_RE.finditer(text)]
             if not cited:
                 report(step.line, "read-back", f"write {name} names no `Read-back: <step id>`")
+            later_reads = {unit.step_id for unit in steps[index + 1 :] if unit.title.endswith("[read]")}
             for step_id in cited:
-                if step_id not in read_ids:
-                    report(step.line, "read-back", f"write {name} reads back with step {step_id}, which is no [read] step")
+                if step_id not in later_reads:
+                    report(step.line, "read-back", f"write {name} reads back with step {step_id}, which is no [read] step after it")
         for number, text in paragraphs(step.prose):
             plain = text.lstrip("-*0123456789. ")
             if not plain.startswith(("Else", "Read-back")) and PROSE_EXPECT_RE.search(text):
