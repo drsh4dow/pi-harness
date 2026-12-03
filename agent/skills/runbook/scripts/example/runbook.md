@@ -15,9 +15,10 @@ with `updated_by` and `updated_at`, through `write.sql`. No other row changes.
 ```bash
 X=$HOME/runbooks/ORD-0000
 REF=ORD-0000 BY=lead.example
-# The local stack (docker run -d --rm --name runbook-example -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1::5432 postgres:16-alpine, then psql -f $X/local-stack.sql).
+# The local stack starts with docker run -d --rm --name runbook-example -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1::5432 postgres:16-alpine.
 # In production this line opens a read-only session the project's way.
 export PGHOST=127.0.0.1 PGPORT=$(docker port runbook-example 5432/tcp | cut -d: -f2) PGUSER=postgres PGDATABASE=postgres
+# The local stack is seeded once, on the connection above, with psql -f $X/local-stack.sql.
 state() { psql -X -At -F' | ' -v ref=$REF -f $X/read.sql; }
 flip()  { psql -X -v value=$1 -v by=$BY -f $X/write.sql; }
 rec()   { local log=$1; shift; { echo "\$ $*"; "$@"; echo "exit=$?"; } 2>&1 | tee "$log"; }
