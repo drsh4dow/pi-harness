@@ -146,6 +146,16 @@ const passing: ReadonlyArray<{ readonly shape: string; readonly edits: ReadonlyA
 			),
 		],
 	},
+	...["~~~", "````"].map((fence) => ({
+		shape: `a ${fence} block that holds a \`\`\` line`,
+		edits: [
+			inRunbook(
+				"```expect from=runs/2-write.log\nUPDATE 1\nexit=0\n```",
+				`${fence}expect from=runs/2-write.log\nUPDATE 1\n\`\`\`\nexit=0\n${fence}`,
+			),
+			{ file: "runs/2-write.log", from: "UPDATE 1\n", to: "UPDATE 1\n```\n" },
+		],
+	})),
 	{
 		shape: "prose that names a SQL file a step runs by another path",
 		edits: [inRunbook("Read-back: 3.\n", "Read-back: 3. It runs `cases/write.sql`.\n")],
