@@ -276,6 +276,16 @@ describe("the example runbook", () => {
 				),
 			],
 		},
+		{
+			shape: "a Read-back line that goes on to quote the write's output",
+			rule: "prose-expect",
+			edits: [inRunbook("Read-back: 3.\n", "Read-back: 3. The write prints `UPDATE 1`.\n")],
+		},
+		{
+			shape: "a Read-back line that quotes the read-back's output",
+			rule: "prose-expect",
+			edits: [inRunbook("Read-back: 3.\n", "Read-back: 3, which prints `auto_refund | false | lead.example`.\n")],
+		},
 	])("$shape fails $rule alone", ({ rule, edits }) => {
 		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
 		expect(rulesOf(stdout)).toEqual([rule]);

@@ -271,7 +271,7 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
                     report(step.line, "read-back", f"write {name} reads back with step {step_id}, which is no [read] step after it")
         for number, text in paragraphs(step.prose):
             plain = text.lstrip("-*0123456789. ")
-            if not plain.startswith(("Else", "Read-back")) and PROSE_EXPECT_RE.search(text):
+            if not plain.startswith("Else") and PROSE_EXPECT_RE.search(text):
                 report(number, "prose-expect", f"expected output in prose, not in an expect block: {text.strip()[:70]}")
             if any(not NEGATED_RE.search(text, 0, match.start()) for match in NOTHING_WRITTEN_RE.finditer(text)):
                 cite = READ_CITE_RE.search(text)
