@@ -10,6 +10,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
 
+try:
+    from re import _parser as regex_parser
+except ImportError:
+    import sre_parse as regex_parser
+
 Problem = tuple[str, int, str, str]
 
 USAGE = "Usage: runbook-check [--columns <map.json>] <runbook.md | file.sql>"
@@ -290,6 +295,9 @@ def load_columns(path: Path) -> ColumnMap:
         compiled = tuple(re.compile(idiom, re.I) for idiom in idioms)
     except re.error as error:
         raise ValueError(f"{path}: an idiom is no regular expression: {error}") from None
+    for idiom in idioms:
+        if regex_parser.parse(idiom).getwidth()[0] < 2:
+            raise ValueError(f'{path}: "idioms" entry {json.dumps(idiom)} can match fewer than 2 characters: an idiom matches a whole expression')
     return ColumnMap(tables, allow, json_allow, compiled)
 
 

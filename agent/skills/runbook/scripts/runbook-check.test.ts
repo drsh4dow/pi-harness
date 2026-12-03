@@ -205,6 +205,18 @@ describe("the command line", () => {
 			expect(status).toBe(2);
 			expect(stderr).toContain('"tables" maps each table');
 		}));
+
+	test.each(["", "x?", "\\b", "(?=note)", "n"])(
+		"an idiom that can match fewer than two characters (%p) exits 2 and names the key",
+		(idiom) =>
+			inScratch((folder) => {
+				const map = JSON.parse(readFileSync(columns, "utf8"));
+				writeFileSync(join(folder, "map.json"), JSON.stringify({ ...map, idioms: [...map.idioms, idiom] }));
+				const { status, stderr } = check(example, ["--columns", join(folder, "map.json"), "runbook.md"]);
+				expect(stderr).toContain('"idioms"');
+				expect(status).toBe(2);
+			}),
+	);
 });
 
 const shapes: ReadonlyArray<{
