@@ -5,7 +5,7 @@ description: "Writing or checking a runbook: steps a person or agent runs by han
 
 # Runbook
 
-A **runbook** is the procedure someone runs by hand against production, such as a one-off data fix. They run it only at the sha256 a reviewer's PASS names, so each fault the review finds costs a whole review round. Every expected output in it is pasted from the saved log of a real run, so the person who runs it compares against what the command printed, not against what its author remembered. `scripts/runbook-check` finds the mechanical faults before the review. `scripts/example/runbook.md` is a filled-in runbook that passes it.
+A **runbook** is the procedure someone runs by hand against production, such as a one-off data fix. They run it only at the sha256 a reviewer's PASS names, so each fault the review finds costs a whole review round. Every expected output in it is pasted from the saved log of a real run, so the person who runs it compares against what the command printed, not against what its author remembered. `scripts/runbook-check` is a lint for an honest author's mistakes, run before the review. It reads SQL and Markdown with regular expressions, not a parser, so input it misreads can pass. Its exit 0 is no proof that a read is safe, and the reviewer judges every printed column and every step whatever it says. `scripts/example/runbook.md` is a filled-in runbook that passes it.
 
 ## Fill it in
 
@@ -17,7 +17,7 @@ A **runbook** is the procedure someone runs by hand against production, such as 
 6. Paste `sha256sum` of every file in the case folder and its subfolders, `runbook.md` and `runs/` aside, into the Preconditions `sha256` block.
 7. Run `scripts/runbook-check --columns <map.json> runbook.md`. Fix what each problem line names, redo step 6 for each file you changed, and run it again. `scripts/runbook-check --columns <map.json> <file>.sql` checks one SQL file alone. Done when it prints nothing and exits 0. Put that command, its `exit=0` and the runbook's sha256 in the review request.
 
-## Rules runbook-check enforces
+## Rules runbook-check checks
 
 Each problem line reads `<file>:<line>: <rule>: <problem>`, and the last line counts them. Usage errors exit 2. When a `sql-column` problem names a column you think does not print, read [`references/sql-reader.md`](references/sql-reader.md) before you rewrite the query.
 
@@ -48,6 +48,6 @@ Each problem line reads `<file>:<line>: <rule>: <problem>`, and the last line co
 
 - **What a view shows.** The code can filter a row out of a view, such as a queue whose default view leaves paused records out. Read the view's query for each row you expect, or save the page's text from a local run and cite it like any log.
 - **Which receipts a write leaves.** Each write path leaves its own rows. An automated write and a button in a console that change the same value can leave different audit rows. Take a write's expected rows from a local run of that write path.
-- **What runbook-check cannot see.** It lists only the files in the case folder, and judges SQL only in `.sql` files and in bash lines that name `psql`. A helper outside the case folder passes unseen, and so does SQL that a variable (`$PSQL -c …`), another client or a script runs. Keep every file a step runs in the case folder, and run every query as `psql -f <file>.sql`.
+- **What runbook-check misreads.** It lists only the files in the case folder, and judges SQL only in `.sql` files and in bash lines that name `psql`. Keep every file a step runs in the case folder, and run every query as `psql -f <file>.sql`. [`references/sql-reader.md`](references/sql-reader.md) names the SQL it misreads. In Markdown it misses a heading inside a blockquote or a list item, a fence line indented four or more spaces, an HTML comment, a step outside Steps, a repeated section, an empty expect block, and expected output or a no-write conclusion written in a table row, in other quotes or in other words.
 - **That a log is the run it says.** `rec` records the command, so the reviewer can rerun it.
 - **Every write that follows the action without a person.** A press, an approval or a new job sets off writes nobody runs by hand, such as ledger and history rows, a note sent to another system, or values a sync sends again. List each one in "What is written", and read each to a final state in a read step after it. A row still `pending` is not final. Give the read step a branch for each outcome the code can reach, a failed send and a missing result included.
