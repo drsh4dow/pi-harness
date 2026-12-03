@@ -83,7 +83,7 @@ const mutations: ReadonlyArray<{
 	{ rule: "hash", edits: [{ file: "write.sql", from: " where name", to: " where  name" }], hashes: "kept" },
 	{
 		rule: "sql-listed",
-		edits: [inRunbook("e4059a8cc2acf7fbfff312a71742291e88e46b533ab17e142b8306b9ab6c5eff  write.sql\n", "")],
+		edits: [inRunbook("f2bc2ffb1ffaad3cda44e3f3081200595cb428d4fd31203b5b103ecb4329ec0b  write.sql\n", "")],
 		hashes: "kept",
 	},
 	{ rule: "sql-column", edits: [printNote], hashes: "rehashed" },

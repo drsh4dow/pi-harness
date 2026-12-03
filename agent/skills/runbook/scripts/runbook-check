@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-"""Check a runbook against the rules of the runbook skill (../SKILL.md) before its review.
-
-Usage: runbook-check [--columns <map.json>] <runbook.md | file.sql>
-
-Prints `<file>:<line>: <rule>: <problem>` for each problem, then a count, and exits 1. Exits 0
-with no output when every rule holds. Given a .sql file, it checks only that file's printed
-columns. The sql-column rule judges columns against the map `--columns` names, and checks nothing
-without one. A path in the runbook is the file beside it once a leading `$VAR/` is dropped
-(`$X/read.sql` is `read.sql`), or else the path Setup's `VAR=…` assignments give.
-Standard library only.
-"""
 
 import hashlib
 import json
@@ -19,12 +8,11 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import NamedTuple
 
 Problem = tuple[str, int, str, str]
 
-# ---------------------------------------------------------------------------------------------
-# The runbook
-# ---------------------------------------------------------------------------------------------
+USAGE = "Usage: runbook-check [--columns <map.json>] <runbook.md | file.sql>"
 
 REQUIRED_SECTIONS = (
     "What is written, and nothing else",
@@ -46,12 +34,9 @@ PLACEHOLDER_RE = re.compile(r"<[^<>\n]+>|…")
 TAG_RE = re.compile(r"\[(read|write)\]$")
 READ_BACK_RE = re.compile(r"Read-back:\s*(?:step\s+)?([A-Z]{0,2}\d+)")
 READ_CITE_RE = re.compile(r"\(read:\s*(?:step\s+)?([A-Z]{0,2}\d+)[\d.]*\)")
-# Expected output written as prose: a verb of showing followed, in the same sentence, by a quoted value.
 PROSE_EXPECT_RE = re.compile(r"\b(?:prints?|shows?|showing|expects?)\b[^.]*?[`\"]", re.I)
-# "does not prove that nothing was written" warns against the conclusion; it does not draw it.
 NEGATED_RE = re.compile(r"\b(?:not|never|cannot|can't)\s+(?:prove|show|mean|conclude|imply)s?\s+(?:that\s+)?$", re.I)
 LIST_ITEM_RE = re.compile(r"([-*]|\d+\.)\s")
-# A conclusion that no write happened.
 NOTHING_WRITTEN_RE = re.compile(
     r"nothing (?:was |has been |is |got )?(?:written|changed|queued|sent)|wrote nothing"
     r"|nothing (?:reached|was written to)|did not (?:write|land|commit)"
@@ -73,9 +58,7 @@ class Block:
 
 
 @dataclass
-class Unit:
-    """A step, or the text of a `##` section before its first step."""
-
+class SectionOrStep:
     section: str
     line: int
     step_id: str | None = None
@@ -84,7 +67,6 @@ class Unit:
     blocks: list[Block] = field(default_factory=list)
 
     def commands(self) -> set[str]:
-        """The unit's bash lines, without a leading `rec <log>`, as `rec` records them."""
         found = set()
         for block in self.blocks:
             if block.kind != "bash":
@@ -96,8 +78,8 @@ class Unit:
         return found
 
 
-def parse(lines: list[str]) -> list[Unit]:
-    units = [Unit(section="", line=1)]
+def parse(lines: list[str]) -> list[SectionOrStep]:
+    units = [SectionOrStep(section="", line=1)]
     block: Block | None = None
     for number, raw in enumerate(lines, 1):
         fence = FENCE_RE.match(raw)
@@ -110,15 +92,15 @@ def parse(lines: list[str]) -> list[Unit]:
             continue
         if fence:
             block = Block(number, len(fence.group(1)), fence.group(2))
-            units[-1].prose.append((number, ""))  # a paragraph never runs across a block
+            units[-1].prose.append((number, ""))
             continue
         section = SECTION_RE.match(raw)
         if section:
-            units.append(Unit(section=section.group(1), line=number))
+            units.append(SectionOrStep(section=section.group(1), line=number))
             continue
         step = STEP_RE.match(raw)
         if step:
-            units.append(Unit(units[-1].section, number, step.group(1), step.group(2)))
+            units.append(SectionOrStep(units[-1].section, number, step.group(1), step.group(2)))
             units[-1].prose.append((number, step.group(2)))
             continue
         units[-1].prose.append((number, raw))
@@ -126,7 +108,6 @@ def parse(lines: list[str]) -> list[Unit]:
 
 
 def paragraphs(prose: list[tuple[int, str]]) -> list[tuple[int, str]]:
-    """Prose joined across wrapped lines: a blank line, a table row or a list item starts anew."""
     found: list[list] = []
     joining = False
     for number, text in prose:
@@ -141,8 +122,7 @@ def paragraphs(prose: list[tuple[int, str]]) -> list[tuple[int, str]]:
     return [(number, text) for number, text in found]
 
 
-def setup_variables(units: list["Unit"]) -> dict[str, str]:
-    """`NAME=value` assignments in Setup's bash blocks, each expanded against the ones before it."""
+def setup_variables(units: list["SectionOrStep"]) -> dict[str, str]:
     variables: dict[str, str] = {}
     for unit in units:
         if unit.step_id is None and unit.section.lower().startswith("setup"):
@@ -158,8 +138,6 @@ def expand(text: str, variables: dict[str, str]) -> str:
 
 
 def resolve(folder: Path, ref: str, variables: dict[str, str]) -> Path:
-    """The file beside the runbook when it is there (a copy keeps its files together), else the
-    path Setup's variables give: `$W/amounts.sql` with `W=$ROOT/cases/refund`."""
     beside = folder / re.sub(r"^\$\{?\w+\}?/", "", ref)
     if beside.exists():
         return beside.resolve()
@@ -171,7 +149,6 @@ def sha256(path: Path) -> str:
 
 
 def line_pattern(expected: str) -> re.Pattern[str]:
-    """`<name>` stands for one value that varies and `…` for elided text; the rest is literal."""
     return re.compile(".*?".join(re.escape(part) for part in PLACEHOLDER_RE.split(expected)))
 
 
@@ -191,7 +168,6 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
         if not any(unit.section.lower().startswith(name.lower()) for unit in sections):
             report(1, "section", f"no `## {name}` section")
 
-    # Every hash line in any block lists a file; each must exist and match.
     listed: set[Path] = set()
     for unit in units:
         for block in unit.blocks:
@@ -209,7 +185,6 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
     if preconditions and not any(block.kind == "sha256" for block in preconditions[0].blocks):
         report(preconditions[0].line, "hash", "Preconditions has no ```sha256 block listing the helper and SQL files")
 
-    # Every SQL file Setup or a step names is listed, and prints only safe columns.
     sql_named: dict[Path, tuple[int, str]] = {}
     for unit in units:
         if not (unit.step_id or unit.section.lower().startswith("setup")):
@@ -218,7 +193,6 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
         for number, text in texts:
             for ref in SQL_REF_RE.findall(text):
                 sql_named.setdefault(resolve(folder, ref, variables), (number, ref))
-    # A file named in prose resolves beside the runbook; drop it when a step runs one by that name.
     running = {path.name for path in sql_named if path.is_file()}
     sql_named = {path: named for path, named in sql_named.items() if path.is_file() or path.name not in running}
     for path, (number, ref) in sql_named.items():
@@ -228,7 +202,6 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
         if path.is_file():
             problems += check_sql(path, columns)
 
-    # Every block is tagged; every expect block was pasted from a recorded run of its step.
     for unit in units:
         for block in unit.blocks:
             if block.kind not in BLOCK_KINDS:
@@ -265,7 +238,7 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
     return problems
 
 
-def check_expect(folder: Path, unit: Unit, block: Block, variables: dict[str, str], report: Callable[[int, str, str], None]) -> None:
+def check_expect(folder: Path, unit: SectionOrStep, block: Block, variables: dict[str, str], report: Callable[[int, str, str], None]) -> None:
     source = re.search(r"\bfrom=(\S+)", block.info)
     if not source:
         report(block.line, "expect-source", "expect block names no from=<log>")
@@ -283,16 +256,6 @@ def check_expect(folder: Path, unit: Unit, block: Block, variables: dict[str, st
             report(number, "expect-line", f"not in {source.group(1)}: {text.strip()[:70]}")
 
 
-# ---------------------------------------------------------------------------------------------
-# The SQL a step runs
-# ---------------------------------------------------------------------------------------------
-#
-# The deny rule: a printed column is unsafe unless the column map says it is printable, it is an
-# id printed as a fragment, left() or right(), the map's allow names it, or it is wrapped in
-# length, octet_length, char_length, md5, sha256, count, jsonb_object_keys or jsonb_array_length,
-# or tested with `is [not] null`. A column the map lacks counts as unsafe, so a new column fails
-# closed. The map is the project's own; references/column-map.md defines its JSON shape.
-
 PRINTABLE, ID = "printable", "id"
 MAP_KEYS = ("tables", "allow", "json_allow", "idioms")
 
@@ -306,7 +269,6 @@ class ColumnMap:
 
 
 def load_columns(path: Path) -> ColumnMap:
-    """The column map in `path`; a ValueError names what is wrong with its shape."""
     try:
         data = json.loads(path.read_text())
     except json.JSONDecodeError as error:
@@ -341,19 +303,15 @@ KEYWORDS = set(
 NAME_RE = re.compile(r'"?([A-Za-z_]\w*)"?(?:\s*\.\s*"?([A-Za-z_]\w*|\*)"?)?')
 TABLE_RE = re.compile(r"\b(?:from|join)\s+([A-Za-z_]\w*)\b(?!\s*\()(?:\s+(?:as\s+)?([A-Za-z_]\w*))?", re.I)
 JSON_PATH_RE = re.compile(r"\s*(?:::\s*jsonb?\s*)?((?:\s*->>?\s*(?:'[^']*'|-?\d+))+)")
-# Words of SQL that a name-by-name reader would take for columns: `at time zone 'UTC'`,
-# `::timestamp with time zone`. A column named time or zone elsewhere is still judged.
 TIME_ZONE_RE = re.compile(r"\b(?:at|with|without)\s+time\s+zone\b", re.I)
 SELECT_RE = re.compile(r"\bselect\b", re.I)
 LIST_END_RE = re.compile(r"\b(?:from|union|except|intersect)\b", re.I)
 WHEN_RE = re.compile(r"\bwhen\b", re.I)
 THEN_RE = re.compile(r"\bthen\b", re.I)
-# A printed expression's trailing output alias: `x as name`, or `x name` after a complete value.
 OUTPUT_ALIAS_RE = re.compile(r"(\S+)\s+(as\s+)?([A-Za-z_]\w*)\s*$", re.I)
 
 
-def mask(sql: str) -> str:
-    """The SQL with comments and string literal contents blanked, offsets kept."""
+def blank_comments_and_strings(sql: str) -> str:
     out = list(sql)
     i = 0
     while i < len(sql):
@@ -374,8 +332,6 @@ def mask(sql: str) -> str:
 
 
 def blank_unprinted(code: str) -> str:
-    """The masked SQL with the words that print nothing blanked, offsets kept: `at time zone`, and
-    each case's `when <condition> then`, which a statement tests but never prints."""
     out = list(TIME_ZONE_RE.sub(lambda match: " " * len(match.group()), code))
     for when in WHEN_RE.finditer(code):
         for then in THEN_RE.finditer(code, when.end()):
@@ -386,8 +342,7 @@ def blank_unprinted(code: str) -> str:
     return "".join(out)
 
 
-def top_level(code: str, start: int, end: int) -> list[int]:
-    """Paren depth relative to `start` for each offset in [start, end)."""
+def paren_depths(code: str, start: int, end: int) -> list[int]:
     depth, depths = 0, []
     for char in code[start:end]:
         if char == ")":
@@ -413,7 +368,7 @@ def check_sql(path: Path, columns: ColumnMap | None) -> list[Problem]:
     if columns is None:
         return []
     original = path.read_text()
-    code = blank_unprinted(mask(original))
+    code = blank_unprinted(blank_comments_and_strings(original))
     problems = []
     start = 0
     for end in [i for i, char in enumerate(code) if char == ";"] + [len(code)]:
@@ -426,13 +381,9 @@ def check_statement(path: Path, original: str, code: str, span: tuple[int, int],
     start, end = span
     for idiom in columns.idioms:
         for match in idiom.finditer(original, start, end):
-            # Kept as an empty `( )` so an output alias after it still reads as one.
             code = code[: match.start()] + "(" + " " * (match.end() - match.start() - 2) + ")" + code[match.end() :]
-    depths = top_level(code, start, end)
-    # Every select list whose values can print: the statement's own at depth 0, and each nested one
-    # that feeds it, as a CTE, a subquery in FROM, or a subquery inside a list that prints. A
-    # subquery in WHERE, IN or EXISTS is compared, never printed; one after a comma is judged.
-    lists: list[tuple[int, int, int]] = []
+    depths = paren_depths(code, start, end)
+    lists: list[SelectList] = []
     for select in SELECT_RE.finditer(code, start, end):
         each_start, each_end, depth = select_list(code, start, end, depths, select)
         paren = max((i for i in range(start, select.start()) if code[i] == "(" and depths[i - start] == depth - 1), default=None)
@@ -440,7 +391,7 @@ def check_statement(path: Path, original: str, code: str, span: tuple[int, int],
             outer_start <= paren < outer_end for outer_start, outer_end, _ in lists
         )
         if feeds:
-            lists.append((each_start, each_end, depth))
+            lists.append(SelectList(each_start, each_end, depth))
     if not any(depth == 0 for _, _, depth in lists):
         return []
 
@@ -453,9 +404,6 @@ def check_statement(path: Path, original: str, code: str, span: tuple[int, int],
         if alias and alias not in KEYWORDS:
             aliases[alias] = table
 
-    # Names a CTE, a subquery in FROM or a set-returning function defines, outside every list. A
-    # select list's output aliases are left out: `notes as notes` must not make the column notes
-    # safe, so an outer list that names a subquery's output alias is judged like a column.
     def in_a_list(offset: int) -> bool:
         return any(each_start <= start + offset < each_end and depths[offset] == depth for each_start, each_end, depth in lists)
 
@@ -465,8 +413,6 @@ def check_statement(path: Path, original: str, code: str, span: tuple[int, int],
     derived = defined(r"(?:\bwith|,)\s*(\w+)\s+as\s*\(")
     derived |= defined(r"\bas\s+(\w+)")
     derived |= defined(r"\)\s*(\w+)\b")
-    # A nested list's output alias names a value judged in that list. The printed list's aliases
-    # define nothing, and neither does an alias that renames its own column: `notes as notes`.
     for each_start, each_end, depth in lists:
         for expression_start, expression_end in expressions(code, start, depths, each_start, each_end, depth):
             alias = output_alias(code, expression_start, expression_end)
@@ -494,13 +440,11 @@ def check_statement(path: Path, original: str, code: str, span: tuple[int, int],
 
 
 def expressions(code: str, start: int, depths: list[int], list_start: int, list_end: int, depth: int) -> list[tuple[int, int]]:
-    """The items of a select list, split at its own commas."""
     cuts = [i for i in range(list_start, list_end) if code[i] == "," and depths[i - start] == depth]
     return list(zip([list_start] + [cut + 1 for cut in cuts], cuts + [list_end]))
 
 
 def output_alias(code: str, start: int, end: int) -> re.Match | None:
-    """An item's trailing output alias, `x as name` or `x name`; `x is not null` has none."""
     alias = OUTPUT_ALIAS_RE.search(code, start, end)
     if not alias or alias.group(3).lower() in KEYWORDS:
         return None
@@ -510,26 +454,28 @@ def output_alias(code: str, start: int, end: int) -> re.Match | None:
     return None
 
 
-def select_list(code: str, start: int, end: int, depths: list[int], select: re.Match) -> tuple[int, int, int]:
-    """`(list start, list end, paren depth)` of the select list that `select` opens."""
+class SelectList(NamedTuple):
+    start: int
+    end: int
+    depth: int
+
+
+def select_list(code: str, start: int, end: int, depths: list[int], select: re.Match) -> SelectList:
     depth = depths[select.start() - start]
     list_start = select.end()
     for i in range(list_start, end):
         if depths[i - start] < depth:
-            return list_start, i, depth
+            return SelectList(list_start, i, depth)
         if depths[i - start] == depth and LIST_END_RE.match(code, i):
-            return list_start, i, depth
-    return list_start, end, depth
+            return SelectList(list_start, i, depth)
+    return SelectList(list_start, end, depth)
 
 
-def check_expression(original, code, start, end, aliases, derived, tables, report, printed, columns) -> None:
-    """Reports each column of one selected expression that can print free text, PHI or a whole id.
-    `printed` marks the statement's own list, where a `*` prints every column; a nested `*` is
-    judged where the outer list names its columns."""
+def check_expression(original, code, start, end, aliases, derived, tables, report, in_statement_list, columns) -> None:
     alias = output_alias(code, start, end)
     if alias:
         end = alias.start(2) if alias.group(2) else alias.start(3)
-    if code[start:end].rstrip().endswith("*") and printed:
+    if code[start:end].rstrip().endswith("*") and in_statement_list:
         report(start, "selects *, which prints every column")
         return
     for match in NAME_RE.finditer(code, start, end):
@@ -537,15 +483,14 @@ def check_expression(original, code, start, end, aliases, derived, tables, repor
         before, after = code[start : match.start()], code[match.end() : end]
         if re.search(r"::\s*$", before) or (not column and re.match(r"\s*\(", after)) or name[0].isdigit():
             continue
-        if column == "*" and not printed:
+        if column == "*" and not in_statement_list:
             continue
         if column and aliases.get(name) in tables:
             candidates = [(aliases[name], column)]
         elif column:
-            # A subquery's or a CTE's alias: judge the column as any table the statement reads.
             candidates = [(table, column) for table in tables] or [("?", column)]
         elif name in aliases and aliases[name] in derived:
-            continue  # a CTE's row: its list is judged where the CTE selects it
+            continue
         elif name in aliases:
             candidates = [(aliases[name], "*")]
         elif name in KEYWORDS or name in derived:
@@ -569,7 +514,6 @@ def check_expression(original, code, start, end, aliases, derived, tables, repor
 
 
 def kind_of(original: str, after: int, name: tuple[str, str], columns: ColumnMap) -> str:
-    """`ok` when the column prints safely as it stands, else its kind in the map (unknown counts as X)."""
     table, column = name
     if f"{table}.{column}" in columns.allow:
         return "ok"
@@ -586,7 +530,7 @@ def main() -> int:
     if args[:1] == ["--columns"] and len(args) == 3:
         columns_path, args = Path(args[1]), args[2:]
     if len(args) != 1 or not Path(args[0]).is_file() or (columns_path and not columns_path.is_file()):
-        print(__doc__.strip().splitlines()[2], file=sys.stderr)
+        print(USAGE, file=sys.stderr)
         return 2
     try:
         columns = load_columns(columns_path) if columns_path else None
