@@ -39,7 +39,7 @@ ATX_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]|$)")
 SETEXT_RE = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
 BOLD_RE = re.compile(r"^\s*(?:\*\*|__)(?:[A-Z]{0,2}\d+\.|.*(?:\*\*|__)\s*(?:\[(?:read|write)\])?\s*$)")
 STEP_LIKE_RE = re.compile(r"\[(?:read|write)\]|^\s*<h[1-6]\b", re.I)
-FENCE_RE = re.compile(r"^(\s*)(?:```|~~~)\s*(.*?)\s*$")
+FENCE_RE = re.compile(r"^(\s*)(`{3,}|~{3,})\s*(.*?)\s*$")
 HASH_LINE_RE = re.compile(r"^([0-9a-f]{64})\s+\*?(\S+)$")
 # A bash block runs SQL only as `psql … -f <file>.sql`: no -c, no heredoc, no stdin.
 PSQL_RE = re.compile(r"\bpsql\b")
@@ -66,6 +66,7 @@ class Block:
     line: int
     indent: int
     info: str
+    fence: str
     lines: list[tuple[int, str]] = field(default_factory=list)
     closed: bool = False
 
@@ -101,7 +102,8 @@ def parse(lines: list[str]) -> list[SectionOrStep]:
     for number, raw in enumerate(lines, 1):
         fence = FENCE_RE.match(raw)
         if block is not None:
-            if fence and not fence.group(2):
+            # CommonMark closes a block only on its opener's character, at least as many times.
+            if fence and not fence.group(3) and fence.group(2)[0] == block.fence[0] and len(fence.group(2)) >= len(block.fence):
                 block.closed = True
                 units[-1].blocks.append(block)
                 block = None
@@ -109,7 +111,7 @@ def parse(lines: list[str]) -> list[SectionOrStep]:
                 block.lines.append((number, re.sub(rf"^ {{0,{block.indent}}}", "", raw.rstrip())))
             continue
         if fence:
-            block = Block(number, len(fence.group(1)), fence.group(2))
+            block = Block(number, len(fence.group(1)), fence.group(3), fence.group(2))
             units[-1].prose.append((number, ""))
             continue
         section = SECTION_RE.match(raw)
@@ -244,7 +246,7 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
     for unit in units:
         for block in unit.blocks:
             if not block.closed:
-                report(block.line, "fence", "block never closes: end it with a fence line")
+                report(block.line, "fence", f"block never closes: end it with a bare {block.fence} line")
             elif block.kind not in BLOCK_KINDS:
                 what = f"`{block.kind}`" if block.kind else "untagged"
                 report(block.line, "fence", f"block is {what}: tag it bash, sha256 or expect from=<log>")
