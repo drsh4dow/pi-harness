@@ -66,7 +66,7 @@ Done when the work is committed, and the check exits 0 on a clean checkout after
 
 ## 5. Burn the baseline down
 
-A new repo goes on to step 6. Up to about 20,000 lines of source, run under the autonomous-run playbook, with this step's done line as the exit. Past that, run under orchestrate with the slices of `large-repo.md`. There an integration owner makes the edits reserved for you, and you still read each diff and run the check.
+A new repo goes on to step 6. Up to about 20,000 lines of source, run under the autonomous-run playbook, with this step's done line as the exit. Past that, run under orchestrate with the slices of `large-repo.md`. There an integration owner makes the edits reserved for you, and you still read each diff and audit its receipts.
 
 Give each module one owner, a delegate in its own worktree on its own branch. The owners of `primitives/` and `client/` run first, since features' parts move into them. Modules with no import between them run in parallel, and you settle a shared importer's lines, such as the entry file's, when you rebase the later branch. Each owner's brief says:
 
@@ -82,7 +82,7 @@ Give each module one owner, a delegate in its own worktree on its own branch. Th
 - Rerun a test that fails with a timeout or `EADDRINUSE` once alone before you call it failed, and keep both logs.
 - Each commit passes the check on its own. Done when your module's counts are zero, except each directive the no-comments skill keeps open with its issue, and the check passes on your branch.
 
-An owner's answer is a claim. Read its diff and run the check on its branch before you accept it. In a rebase, regenerate baseline files from the tool, such as with `record`, which refuses a raised count, send a real source conflict back to its owner, and confirm that every budget only fell. Run each pin's `compare`, or the runtime scenarios outside TypeScript, on the merged tip, and prove that each commit passes the check.
+Read each owner's diff, and accept its check when its answer quotes the receipt line verbatim naming the branch head's tree. Otherwise a leaf runs it. In a rebase, regenerate baseline files from the tool, such as with `record`, which refuses a raised count, send a real source conflict back to its owner, and confirm that every budget only fell. Run each pin's `compare`, or the runtime scenarios outside TypeScript, on the merged tip, and prove that each commit passes the check.
 
 Once every module has moved, run the copy scan of [`COPY-SCAN.md`](../codebase-design/COPY-SCAN.md) on the whole source root, with the map's modules.
 
