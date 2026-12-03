@@ -183,6 +183,7 @@ Terms for the check and queue commands.
 
 - **Receipt.** A check that passed on one tree: its command, where it ran, when it passed, how long it took, and what it printed to each stream. The same command on the same tree prints it instead of running again. The check tool signs each receipt it records and treats a receipt it did not sign as none.
 - **Worktree.** Where a check ran: the repository's shared git folder, the worktree's root, the folder inside it, and the tree it would commit with every tracked, edited and untracked file added. Worktrees of one repository share receipts, and separate clones do not.
+- **Audit.** A parent's read of a delegate's diff and evidence in place of a second run. It accepts a check whose receipt line names the head's tree, from a delegate that did not write the code. See ADR 0037.
 - **Caller in line.** A process in a queue, waiting for one of its places or holding one, known by its pid, its command and its folder. The code calls it `Holder`, which is not the owned-work **Holder**.
 
 ## Footer
@@ -203,6 +204,8 @@ Terms for the cache feature. **Cache miss** is under Cost.
 Terms for what lets an agent merge a pull request. See ADR 0009.
 
 - **Verdict.** A verifier's recorded result on one pull request at one head commit: a pass, a pass with notes, a fail, or incomplete. Not the check a direct fetch gets in Web.
+- **Verifier.** A leaf that did not write the code, started with `reviews: <pr>`, whose answer's last line the ledger records as a verdict.
+- **Code-ready head.** A pull request's head once its code is finished and rebased onto its base. The pull request's one independent verification runs there.
 - **Carry.** A verdict carries to a newer head when the pull request's diff there is the same patch as at the verdict's head.
 - **Merge gate.** The check that refuses an agent's merge of a pull request unless a pass verdict sits at its head or carries to it.
 
