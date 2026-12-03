@@ -23,12 +23,37 @@ Codemode combines operations: one script calls tools in parallel or in sequence 
 - **Gather context**: read files and run searches in one script with `Promise.allSettled`, not separate `read` calls or a Bash chain of `cat`, `sed -n`, `grep`.
 - **Search**: return each relevant match's surrounding lines or section from the same script, not search in one turn and read line ranges in the next.
 - **Narrow large output**: filter, count, or extract in the script, not `| head` or `| tail`, which keep lines by position, not relevance. `tools.bash` gives the script up to 1 MiB to reduce.
+- **Judge many items** that no grep or exact filter can sort, such as log lines, search hits, transcripts, answers or screenshots: call `models.classify` on each in the script and return only the items that pass, in place of reading them yourself or sending them to delegates. When a pattern settles it, filter instead.
 - **Run mechanical chains**, where each result determines the next call without judgment: list files → read matches; fetch issue list → fetch each issue; run tests → read failing files; measure drafts against a limit → apply those that fit. Compute lengths, counts, and parsed JSON in the script, not a separate Python or jq call.
 - **Repeat one operation** across many items, once it works on one representative.
 
 Issue every call you already know you need in the same turn. Wait for a result before the next call only when that result decides what the next call is. A script wrapping one `tools.bash` command saves nothing.
 
-When filtering, keep failure details, source references, and truncation markers. Output is capped at 10,000 tokens by default; longer output loses its middle, so filter it or split the reads across scripts. A script completes even when `tools.bash` exits non-zero, so judge each operation by its result, e.g. `exit_code`. `ALL_TOOLS` holds `{ name, description }` objects; the sandbox has no `Intl`.
+When filtering, keep failure details, source references, and truncation markers. Output is capped at 10,000 tokens by default. Longer output keeps its start and end and saves the full text to a temp file named in the result, so filter it, or read the part you need from that file in place of a rerun. `ALL_TOOLS` holds `{ name, description }` objects; the sandbox has no `Intl`.
+
+A `models.classify` call answers every question in `questions` about one item's `state`, and `images` takes the blocks `tools.read` returns for image files. Use `openai/gpt-6-luna`, which also judges images, when `await models.getAvailableOfType("classifier")` lists it, and otherwise a model that call returns. At most four calls run at once, so `Promise.all` over hundreds of items is fine:
+
+```js
+const model = { provider: "openai", id: "gpt-6-luna" };
+const results = await Promise.all(
+	lines.map((line) =>
+		models.classify(model, {
+			state: { line },
+			questions: {
+				flaky: {
+					type: "bool",
+					instructions: "Did this test fail by chance, not by a bug?",
+					criteria: { true: "Timeout, race or network error", false: "A bug in the code" },
+				},
+			},
+		}),
+	),
+);
+const failed = results.flatMap((r) => (r.stopReason === "stop" ? [] : [r.errorMessage]));
+return { flaky: lines.filter((_, i) => results[i].answers.flaky?.probability > 0.8), failed };
+```
+
+Calls do not throw on provider errors, so keep the `stopReason` check. A `bool` answer is `{ probability }` of true. `{ type: "choice", criteria: { <label>: <meaning> } }` answers `{ choice, probabilities }`, and `{ type: "score", criteria: [<lowest>, …, <highest>] }` answers `{ score }`, the expected level index. Filter, rank or route on the probability, read the items near the threshold, and check any result you act on or report against the real artifact.
 </codemode>
 
 <git>
