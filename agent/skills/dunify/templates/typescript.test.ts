@@ -140,7 +140,7 @@ test(
 );
 
 test(
-	"tools/budget.ts records a baseline that only falls, and finish restores the raw check",
+	"tools/budget.ts records a baseline that only falls, and finish deletes the pins and restores the raw check",
 	() => {
 		const repo = kitOnSample();
 		const read = (file: string) => readFileSync(join(repo, file), "utf8");
@@ -174,8 +174,11 @@ test(
 			expect(baselineFiles.map((file) => read(file).trim())).toEqual(["", "{}", "[]"]);
 			expect(check()).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
 
+			mkdirSync(join(repo, "pins"));
+			writeFileSync(join(repo, "pins/links.scenario"), linksScenario);
+			expect(run(["bun", "tools/pin.ts", "record", "pins/links.scenario"], repo).code).toBe(0);
 			expect(budget("finish").code).toBe(0);
-			expect([...baselineFiles, "tools/budget.ts"].filter((file) => existsSync(join(repo, file)))).toEqual([]);
+			expect([...baselineFiles, "pins", "tools/pin.ts", "tools/budget.ts"].filter((file) => existsSync(join(repo, file)))).toEqual([]);
 			expect(read("package.json")).toBe(rawManifest);
 			expect(check()).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
 		} finally {

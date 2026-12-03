@@ -384,9 +384,11 @@ const finish = async (): Promise<void> => {
 	await switchCheck(budgetStep, rawSteps);
 
 	await Promise.all(
-		[budgetPath, suppressionsPath, knownPath, "tools/budget.ts"].map(async (path) => {
-			await rm(path, { force: true });
-		}),
+		[budgetPath, suppressionsPath, knownPath, "pins", "tools/pin.ts", "tools/budget.ts"].map(
+			async (path) => {
+				await rm(path, { force: true, recursive: true });
+			},
+		),
 	);
 };
 
