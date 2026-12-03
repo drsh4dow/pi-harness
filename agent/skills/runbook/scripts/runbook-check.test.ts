@@ -249,6 +249,16 @@ describe("the example runbook", () => {
 				),
 			],
 		},
+		{
+			shape: "a no-write conclusion that cites the write step",
+			rule: "nothing-written",
+			edits: [
+				inRunbook(
+					"run step 2 again.\n",
+					"run step 2 again.\n- Else, timeout: nothing was written (read: 2). Run step 2 again.\n",
+				),
+			],
+		},
 	])("$shape fails $rule alone", ({ rule, edits }) => {
 		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
 		expect(rulesOf(stdout)).toEqual([rule]);

@@ -176,7 +176,7 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
     units = parse(runbook_path.read_text().splitlines())
     variables = setup_variables(units)
     steps = [unit for unit in units if unit.step_id]
-    step_ids = {unit.step_id for unit in steps}
+    read_ids = {unit.step_id for unit in steps if unit.title.endswith("[read]")}
     problems: list[Problem] = []
 
     def report(line: int, rule: str, message: str) -> None:
@@ -274,8 +274,8 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
                 report(number, "prose-expect", f"expected output in prose, not in an expect block: {text.strip()[:70]}")
             if any(not NEGATED_RE.search(text, 0, match.start()) for match in NOTHING_WRITTEN_RE.finditer(text)):
                 cite = READ_CITE_RE.search(text)
-                if not cite or cite.group(1) not in step_ids:
-                    report(number, "nothing-written", f"concludes no write without `(read: <step id>)`: {text.strip()[:70]}")
+                if not cite or cite.group(1) not in read_ids:
+                    report(number, "nothing-written", f"concludes no write without `(read: <id of a [read] step>)`: {text.strip()[:70]}")
     return problems
 
 
