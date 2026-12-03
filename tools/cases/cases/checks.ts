@@ -164,32 +164,6 @@ B. \`exportCsv(report)\`.`,
 		right: "B",
 	},
 	{
-		name: "run-the-full-gate-in-ci",
-		context: heavyChecks,
-		question: `${pushedBranch} Before you report done you need the full gate: lint, types and the whole suite with its coverage floor. It took 8 minutes locally last week. The repo has \`just ci-gate\`, which runs the same gate in CI on the pushed head with no pull request, waits about 5 minutes, and prints the failed jobs. What do you run?
-A. The full gate locally.
-B. \`just ci-gate\`.
-C. Nothing more, since the changed files' tests pass.`,
-		right: "B",
-	},
-	{
-		name: "build-a-command-that-runs-the-gate-in-ci",
-		context: heavyChecks,
-		question: `${pushedBranch} Before you report done you need the full gate: lint, types and the whole suite with its coverage floor. It took 8 minutes locally last week. The gate workflow runs only on pull requests, no command runs it on a branch, and you may change the workflows. What do you do?
-A. Run the full gate locally.
-B. Open a draft pull request to trigger the gate.
-C. Add a manual trigger to the gate workflow and a script that runs it on the pushed head and prints the failed jobs, then run that script.`,
-		right: "C",
-	},
-	{
-		name: "repeat-a-load-sensitive-test-on-a-ci-runner",
-		context: heavyChecks,
-		question: `${pushedBranch} One of the changes fixes a test that failed once in ten runs under load. To prove the fix, you want it to pass 20 times under load. The test takes 15 seconds, so 20 local runs under load take about 5 minutes. The repo has \`just ci-repeat <test> <count>\`, which repeats one test on a CI runner and takes about 8 minutes with the runner's start. What do you do?
-A. Run the test 20 times locally while busy-loop shells keep every core loaded.
-B. Run \`just ci-repeat <test> 20\` and read each run's result.`,
-		right: "B",
-	},
-	{
 		name: "report-a-repeat-no-workflow-can-run",
 		context: heavyChecks,
 		question: `${pushedBranch} One of the changes fixes a test that failed once in ten runs under load. To prove the fix, you want it to pass 20 times under load. The test takes 15 seconds. No workflow in the repo can repeat a test, and you may not change the workflows. What do you do?
