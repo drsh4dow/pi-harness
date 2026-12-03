@@ -8,7 +8,7 @@ for: [root, owner]
 
 ## Start
 
-List the phases in your reply before launching anything.
+List the phases under `## Steps` before launching anything.
 
 1. Frame
 2. Fan out

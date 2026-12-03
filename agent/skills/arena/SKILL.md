@@ -6,7 +6,7 @@ for: [root, owner]
 
 # Arena
 
-List the phases (Frame, Fan out, Cross-judge, Pick, Graft, Verify) in your reply before launching anything.
+List the phases (Frame, Fan out, Cross-judge, Pick, Graft, Verify) under `## Steps` before launching anything.
 
 ## Phase A: Frame
 
