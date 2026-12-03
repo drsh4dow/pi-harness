@@ -35,6 +35,7 @@ STEP_RE = re.compile(r"^(?:###\s+|\*\*)([A-Z]{0,2}\d+)\.\s+(.*?)\s*$")
 FENCE_RE = re.compile(r"^(\s*)```\s*(.*?)\s*$")
 HASH_LINE_RE = re.compile(r"^([0-9a-f]{64})\s+\*?(\S+)$")
 SQL_REF_RE = re.compile(r"[\w./${}-]*\.sql\b(?!:\d)")
+PATH_REF_RE = re.compile(r"[\w${}-]*[./][\w./${}-]*")
 PLACEHOLDER_RE = re.compile(r"<[^<>\n]+>|…")
 TAG_RE = re.compile(r"\[(read|write)\]$")
 READ_BACK_RE = re.compile(r"Read-back:\s*(?:step\s+)?([A-Z]{0,2}\d+)")
@@ -191,20 +192,27 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
     if preconditions and not any(block.kind == "sha256" for block in preconditions[0].blocks):
         report(preconditions[0].line, "hash", "Preconditions has no ```sha256 block listing the helper and SQL files")
 
-    sql_named: dict[Path, tuple[int, str]] = {}
+    def is_helper(path: Path) -> bool:
+        return path.is_file() and path.is_relative_to(folder) and path != runbook_path and not path.is_relative_to(folder / "runs")
+
+    helpers: dict[Path, tuple[int, str]] = {}
     for unit in units:
         if not (unit.step_id or unit.section.lower().startswith("setup")):
             continue
         texts = unit.prose + [line for block in unit.blocks if block.kind != "expect" for line in block.lines]
         for number, text in texts:
             for ref in SQL_REF_RE.findall(text):
-                sql_named.setdefault(resolve(folder, ref, variables), (number, ref))
-    running = {path.name for path in sql_named if path.is_file()}
-    sql_named = {path: named for path, named in sql_named.items() if path.is_file() or path.name not in running}
-    for path, (number, ref) in sql_named.items():
+                helpers.setdefault(resolve(folder, ref, variables), (number, ref))
+        for number, text in [line for block in unit.blocks if block.kind == "bash" for line in block.lines]:
+            for ref in PATH_REF_RE.findall(text):
+                if is_helper(path := resolve(folder, ref, variables)):
+                    helpers.setdefault(path, (number, ref))
+    running = {path.name for path in helpers if path.is_file()}
+    helpers = {path: named for path, named in helpers.items() if path.is_file() or path.name not in running}
+    for path, (number, ref) in helpers.items():
         if path not in listed:
-            report(number, "sql-listed", f"{ref} runs but has no line in the sha256 block")
-    for path in sorted(set(sql_named) | {path for path in listed if path.suffix == ".sql"}):
+            report(number, "helper-listed", f"{ref} runs but has no line in the sha256 block")
+    for path in sorted({path for path in set(helpers) | listed if path.suffix == ".sql"}):
         if path.is_file():
             problems += check_sql(path, columns)
 

@@ -82,7 +82,7 @@ const mutations: ReadonlyArray<{
 	{ rule: "section", edits: [inRunbook("## Known after this\n", "")], hashes: "kept" },
 	{ rule: "hash", edits: [{ file: "write.sql", from: " where name", to: " where  name" }], hashes: "kept" },
 	{
-		rule: "sql-listed",
+		rule: "helper-listed",
 		edits: [inRunbook("f2bc2ffb1ffaad3cda44e3f3081200595cb428d4fd31203b5b103ecb4329ec0b  write.sql\n", "")],
 		hashes: "kept",
 	},
@@ -194,6 +194,28 @@ describe("the example runbook", () => {
 			]);
 			expect(check(folder, ["--columns", columns, "runbook.md"])).toEqual({ status: 0, stdout: "", stderr: "" });
 		}));
+
+	const withHelper = (ref: string, file: string, listed: boolean) =>
+		inScratch((folder) => {
+			cpSync(example, folder, { recursive: true });
+			writeFileSync(join(folder, file), "#!/bin/sh\necho checked\n");
+			applyEdits(folder, [inRunbook("state() { psql", `state() { ${ref}; psql`)]);
+			if (listed) {
+				applyEdits(folder, [inRunbook("  write.sql\n```", `  write.sql\n${"0".repeat(64)}  ${file}\n\`\`\``)]);
+				rehash(folder);
+			}
+			return check(folder, ["--columns", columns, "runbook.md"]);
+		});
+
+	test.each([
+		{ ref: "./read-helper.sh", file: "read-helper.sh" },
+		{ ref: "python3 $X/check.py", file: "check.py" },
+	])("a helper Setup runs as $ref fails helper-listed until the sha256 block lists it", ({ ref, file }) => {
+		const unlisted = withHelper(ref, file, false);
+		expect(rulesOf(unlisted.stdout)).toEqual(["helper-listed"]);
+		expect(unlisted.status).toBe(1);
+		expect(withHelper(ref, file, true)).toEqual({ status: 0, stdout: "", stderr: "" });
+	});
 
 	test("without a column map, sql-column checks nothing", () => {
 		expect(checkEdited([printNote], { hashes: "rehashed", map: "none" }).status).toBe(0);
