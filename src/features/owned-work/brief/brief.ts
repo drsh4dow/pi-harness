@@ -49,10 +49,19 @@ export const workFilesOf = Effect.fn("workFilesOf")(
 	Effect.mapError(({ path, why }) => BadDelegate.make({ why: `cannot read ${path}: ${why}` })),
 );
 
-export const roleUses =
-	"`owner` for a slice to build, verify and commit, which may need a playbook or delegates of its own; `leaf` for one bounded task, such as a search, a review, a verification lane or a scoped edit";
+const roleUse: Record<ChildRole, string> = {
+	owner: "`owner` for a slice to build, verify and commit, which may need a playbook or delegates of its own",
+	leaf: "`leaf` for one bounded task, such as a search, a review, a verification lane or a scoped edit",
+};
 
-const roleDescription = `${roleUses}. A leaf gets no playbooks and starts no delegates. It overrides the role an instructions file names, and is required when the file names none.`;
+export const roleUses = (roles: ReadonlyArray<ChildRole>) =>
+	Arr.join(
+		Arr.map(roles, (role) => roleUse[role]),
+		"; ",
+	);
+
+const roleDescription = (roles: ReadonlyArray<ChildRole>) =>
+	`${roleUses(roles)}. A leaf gets no playbooks and starts no delegates. It overrides the role an instructions file names, and is required when the file names none.`;
 
 const words = (description: string) => Type.Optional(Type.String({ pattern: String.raw`\S`, description }));
 
@@ -75,6 +84,7 @@ export const delegateParams = ({
 	readonly inheritsGoal: boolean;
 }) => {
 	const model = Type.String({ description: modelDescription(table) });
+	const role = Type.Unsafe<ChildRole>({ type: "string", enum: [...roles], description: roleDescription(roles) });
 	const goalSource = inheritsGoal ? "It defaults to your own goal." : "Required unless you name `continues`.";
 
 	return Type.Object({
@@ -91,7 +101,7 @@ export const delegateParams = ({
 		state: words(
 			"The work's state folder. It defaults to yours. Its `facts.md` reaches every delegate, its `owner.md` only owners.",
 		),
-		role: Type.Optional(Type.Unsafe<ChildRole>({ type: "string", enum: [...roles], description: roleDescription })),
+		role: Type.Optional(role),
 		design: Type.Optional(designParam),
 		instructionsFile: Type.Optional(
 			Type.String({
@@ -246,7 +256,9 @@ const workOf = Effect.fn("workOf")(function* (
 
 const roleOf = (named: Option.Option<ChildRole>, roles: ReadonlyArray<ChildRole>) =>
 	Effect.fromOption(named, () =>
-		BadDelegate.make({ why: `name a role, since neither the call nor an instructions file does: ${roleUses}` }),
+		BadDelegate.make({
+			why: `name a role, since neither the call nor an instructions file does: ${roleUses(roles)}`,
+		}),
 	).pipe(
 		Effect.filterOrFail(
 			(role) => Arr.contains(roles, role),
