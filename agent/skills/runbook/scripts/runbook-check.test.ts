@@ -435,8 +435,8 @@ const shapes: ReadonlyArray<{
 	},
 	{
 		shape: "whole-rows",
-		ok: "begin read only;\nset local statement_timeout = '5s';\nlock table refund_reviews in share mode;\nselect 'r', count(*) from refund_reviews;\nrollback;",
-		leak: "table refund_reviews;\nselect 'r', decision from refund_reviews union table refund_reviews;\nvalues ((select note from refund_reviews limit 1));\ncopy (select note from refund_reviews) to stdout;\ndo $$ begin raise notice '%', (select note from refund_reviews limit 1); end $$;\n(values ((select note from refund_reviews limit 1)));\nexplain analyze table refund_reviews;\nfetch all from reviews;\ncall print_reviews();\nexecute q;\nshow all;\ncopy order_holds from stdin;",
+		ok: "begin read only;\nset local statement_timeout = '5s';\nlock table refund_reviews in share mode;\nselect 'r', count(*) from refund_reviews;\nwith t as (select order_ref from order_holds) insert into order_holds (order_ref, reason) values ('x', 'y');\nrollback;",
+		leak: "table refund_reviews;\nselect 'r', decision from refund_reviews union table refund_reviews;\nvalues ((select note from refund_reviews limit 1));\ncopy (select note from refund_reviews) to stdout;\ndo $$ begin raise notice '%', (select note from refund_reviews limit 1); end $$;\n(values ((select note from refund_reviews limit 1)));\nexplain analyze table refund_reviews;\nfetch all from reviews;\ncall print_reviews();\nexecute q;\nshow all;\ncopy order_holds from stdin;\nwith n as (select note from refund_reviews) values ((select note from n));\nwith v as (select 1) values (1), ((select note from refund_reviews limit 1));",
 		needles: [
 			"leak.sql:1: sql-column: `table` prints rows",
 			"leak.sql:2: sql-column: `table` prints rows",
@@ -450,6 +450,8 @@ const shapes: ReadonlyArray<{
 			"leak.sql:10: sql-column: `execute` prints rows",
 			"leak.sql:11: sql-column: `show` prints rows",
 			"leak.sql:12: sql-column: `copy` prints rows",
+			"leak.sql:13: sql-column: `values` prints rows",
+			"leak.sql:14: sql-column: `values` prints rows",
 		],
 	},
 	{
