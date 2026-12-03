@@ -595,7 +595,7 @@ def check_expression(original, code, start, end, aliases, derived, tables, repor
             continue
         elif name in aliases:
             candidates = [(aliases[name], "*")]
-        elif name in KEYWORDS or name in derived:
+        elif (name in KEYWORDS and not match.group(0).startswith('"')) or name in derived:
             continue
         else:
             candidates = [(table, name) for table in tables] or [("?", name)]

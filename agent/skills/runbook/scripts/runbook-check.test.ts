@@ -422,6 +422,15 @@ const shapes: ReadonlyArray<{
 		],
 	},
 	{
+		shape: "quoted-keyword",
+		ok: 'select \'r\', length("end"), "decision" from refund_reviews order by "desc";',
+		leak: 'select "end" from refund_reviews;\nselect "desc", decision from refund_reviews;',
+		needles: [
+			'leak.sql:1: sql-column: prints `"end"` (refund_reviews)',
+			'leak.sql:2: sql-column: prints `"desc"` (refund_reviews)',
+		],
+	},
+	{
 		shape: "string-literal",
 		ok: "select 'r', 'note at time zone', length(note) from refund_reviews;",
 		leak: "select 'r', 'note at time zone', note from refund_reviews;",
