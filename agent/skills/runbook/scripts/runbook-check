@@ -16,8 +16,11 @@ import json
 import os
 import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+
+Problem = tuple[str, int, str, str]
 
 # ---------------------------------------------------------------------------------------------
 # The runbook
@@ -172,13 +175,13 @@ def line_pattern(expected: str) -> re.Pattern[str]:
     return re.compile(".*?".join(re.escape(part) for part in PLACEHOLDER_RE.split(expected)))
 
 
-def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[tuple[str, int, str, str]]:
+def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Problem]:
     folder = runbook_path.parent
     units = parse(runbook_path.read_text().splitlines())
     variables = setup_variables(units)
     steps = [unit for unit in units if unit.step_id]
     step_ids = {unit.step_id for unit in steps}
-    problems: list[tuple[str, int, str, str]] = []
+    problems: list[Problem] = []
 
     def report(line: int, rule: str, message: str) -> None:
         problems.append((str(runbook_path), line, rule, message))
@@ -232,7 +235,7 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[tuple
                 what = f"`{block.kind}`" if block.kind else "untagged"
                 report(block.line, "fence", f"block is {what}: tag it bash, sha256 or expect from=<log>")
             elif block.kind == "expect":
-                problems += check_expect(runbook_path, folder, unit, block, variables)
+                check_expect(folder, unit, block, variables, report)
 
     for step in steps:
         name = f"step {step.step_id}"
@@ -262,20 +265,15 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[tuple
     return problems
 
 
-def check_expect(runbook_path: Path, folder: Path, unit: Unit, block: Block, variables: dict[str, str]) -> list[tuple[str, int, str, str]]:
-    problems = []
-
-    def report(line: int, rule: str, message: str) -> None:
-        problems.append((str(runbook_path), line, rule, message))
-
+def check_expect(folder: Path, unit: Unit, block: Block, variables: dict[str, str], report: Callable[[int, str, str], None]) -> None:
     source = re.search(r"\bfrom=(\S+)", block.info)
     if not source:
         report(block.line, "expect-source", "expect block names no from=<log>")
-        return problems
+        return
     path = resolve(folder, source.group(1), variables)
     if not path.is_file():
         report(block.line, "expect-source", f"{source.group(1)} does not exist")
-        return problems
+        return
     log = [line.rstrip() for line in path.read_text(errors="replace").splitlines()]
     recorded = {" ".join(line[2:].split()) for line in log if line.startswith("$ ")}
     if not unit.commands() & recorded:
@@ -283,7 +281,6 @@ def check_expect(runbook_path: Path, folder: Path, unit: Unit, block: Block, var
     for number, text in block.lines:
         if text.strip() and not any(line_pattern(text).fullmatch(line) for line in log):
             report(number, "expect-line", f"not in {source.group(1)}: {text.strip()[:70]}")
-    return problems
 
 
 # ---------------------------------------------------------------------------------------------
@@ -412,7 +409,7 @@ def enclosing_calls(code: str, start: int, position: int) -> list[str]:
     return stack
 
 
-def check_sql(path: Path, columns: ColumnMap | None) -> list[tuple[str, int, str, str]]:
+def check_sql(path: Path, columns: ColumnMap | None) -> list[Problem]:
     if columns is None:
         return []
     original = path.read_text()
@@ -425,7 +422,7 @@ def check_sql(path: Path, columns: ColumnMap | None) -> list[tuple[str, int, str
     return problems
 
 
-def check_statement(path: Path, original: str, code: str, span: tuple[int, int], columns: ColumnMap) -> list[tuple[str, int, str, str]]:
+def check_statement(path: Path, original: str, code: str, span: tuple[int, int], columns: ColumnMap) -> list[Problem]:
     start, end = span
     for idiom in columns.idioms:
         for match in idiom.finditer(original, start, end):
