@@ -163,6 +163,7 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
     variables = setup_variables(units)
     steps = [unit for unit in units if unit.step_id]
     step_ids = {unit.step_id for unit in steps}
+    read_ids = {unit.step_id for unit in steps if (tag := TAG_RE.search(unit.title)) and tag.group(1) == "read"}
     problems: list[Problem] = []
 
     def report(line: int, rule: str, message: str) -> None:
@@ -230,8 +231,8 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
             if not cited:
                 report(step.line, "read-back", f"write {name} names no `Read-back: <step id>`")
             for step_id in cited:
-                if step_id not in step_ids:
-                    report(step.line, "read-back", f"write {name} reads back with step {step_id}, which is no step")
+                if step_id not in read_ids:
+                    report(step.line, "read-back", f"write {name} reads back with step {step_id}, which is no [read] step")
         for number, text in paragraphs(step.prose):
             plain = text.lstrip("-*0123456789. ")
             if not plain.startswith(("Else", "Read-back")) and PROSE_EXPECT_RE.search(text):
