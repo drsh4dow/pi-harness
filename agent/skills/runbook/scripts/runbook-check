@@ -328,7 +328,7 @@ KEYWORDS = set(
     " current_timestamp set returning values using update into only".split()
 )
 NAME_RE = re.compile(r'"?([A-Za-z_]\w*)"?(?:\s*\.\s*"?([A-Za-z_]\w*|\*)"?)?')
-TABLE_RE = re.compile(r"\b(from|join|update|into)\s+(?:only\s+)?([A-Za-z_]\w*)\b(\s*\()?(?:\s+(?:as\s+)?([A-Za-z_]\w*))?", re.I)
+TABLE_RE = re.compile(r"\b(from|join|update|into|using)\s+(?:only\s+)?([A-Za-z_]\w*)\b(\s*\()?(?:\s+(?:as\s+)?([A-Za-z_]\w*))?", re.I)
 JSON_PATH_RE = re.compile(r"\s*(?:::\s*jsonb?\s*)?((?:\s*->>?\s*(?:'[^']*'|-?\d+))+)")
 TIME_ZONE_RE = re.compile(r"\b(?:at|with|without)\s+time\s+zone\b", re.I)
 LIST_START_RE = re.compile(r"\b(?:select|returning)\b", re.I)
@@ -438,9 +438,9 @@ def check_statement(path: Path, original: str, code: str, span: tuple[int, int],
 
     aliases: dict[str, str] = {}
     for match in TABLE_RE.finditer(statement):
-        if match.group(3) and match.group(1).lower() in ("from", "join"):
-            continue
         table = match.group(2).lower()
+        if (match.group(3) and match.group(1).lower() != "into") or table in KEYWORDS:
+            continue
         aliases[table] = table
         alias = (match.group(4) or "").lower()
         if alias and alias not in KEYWORDS:

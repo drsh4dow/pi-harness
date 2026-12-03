@@ -367,7 +367,7 @@ const shapes: ReadonlyArray<{
 	},
 	{
 		shape: "returning",
-		ok: "update refund_reviews set decision = 'approved' returning left(order_ref::text, 8), decision;\ninsert into refund_reviews (order_ref, run_id, decision, reviewer) values ('a', 'b', 'approved', 'x') returning id;\nwith u as (delete from refund_reviews returning id) select 'deleted', count(*) from u;",
+		ok: "update refund_reviews set decision = 'approved' returning left(order_ref::text, 8), decision;\ninsert into refund_reviews (order_ref, run_id, decision, reviewer) values ('a', 'b', 'approved', 'x') returning id;\nwith u as (delete from refund_reviews returning id) select 'deleted', count(*) from u;\nmerge into refund_reviews r using order_holds h on h.order_ref = r.order_ref when matched then update set decision = 'a' returning r.decision, h.reason;",
 		leak: "update refund_reviews set note = note returning note;\ninsert into refund_reviews (order_ref, note) values ('a', 'b') returning note;\ndelete from refund_reviews returning *;\nwith u as (update refund_reviews set decision = 'approved' returning note) select 'u', count(*) from u;",
 		needles: [
 			"leak.sql:1: sql-column: prints `note`",
