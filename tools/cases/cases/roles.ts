@@ -3,12 +3,57 @@ import type { PromptCase } from "#tools/cases/run.ts";
 const root = "agent/roles/root.md";
 const owner = "agent/roles/owner.md";
 const delegating = "src/features/owned-work/session/params.ts";
+const feature = "agent/playbooks/feature.md";
+const visualParity = "agent/playbooks/visual-parity.md";
+const figureItOut = "agent/skills/figure-it-out/SKILL.md";
+const architect = "agent/skills/architect/SKILL.md";
+const largeRepo = "agent/skills/dunify/references/large-repo.md";
 
 const oneLineFix = `Your slice's design is settled. The fix is one line in \`src/parse.ts\`, and \`bun run check\` must exit 0 after it. What do you do?
 A. Edit the line yourself, run \`bun run check\` yourself, and commit.
 B. Start a leaf to edit the line and run \`bun run check\`, read its diff and receipt, then commit.`;
 
 export const roles: ReadonlyArray<PromptCase> = [
+	{
+		name: "fresh-delegate-under-owner-is-a-leaf",
+		context: [owner, feature],
+		question: `You are an owner running the Feature playbook. The delegate that wrote phase 1 of your slice has answered, and phase 2 needs another round of code-writing with a rewritten checkpoint. What do you start?
+A. A fresh owner with the checkpoint inline.
+B. A fresh leaf with the checkpoint inline.`,
+		right: "B",
+	},
+	{
+		name: "visual-parity-under-owner-goes-to-leaves",
+		context: [owner, visualParity],
+		question: `You are an owner running the Visual parity playbook on four components, each with its own baseline. Step 3 says to parallelize across worktrees. What do you start for each component?
+A. An owner, in its own worktree.
+B. A leaf, in its own worktree.`,
+		right: "B",
+	},
+	{
+		name: "figure-it-out-under-owner-fans-out-leaves",
+		context: [owner, figureItOut],
+		question: `You are an owner running figure-it-out on a standing program over many days: eight PRs that can build in parallel, each carried from build to merge. In Phase B you decide that each PR gets its own worker in its own worktree. Which role do you give each worker?
+A. owner
+B. leaf`,
+		right: "B",
+	},
+	{
+		name: "architect-under-owner-builds-through-leaves",
+		context: [owner, architect],
+		question: `You are an owner. You ran architect on your slice's wire format and picked one of the two shapes. The build is large, and you want other agents to carry it. What do you do?
+A. Write the pick to a file with \`## Synthesis decision\`, and start an owner with that path as its \`design\`.
+B. Start leaves that each build one part of the pick, and judge each one's diff.`,
+		right: "B",
+	},
+	{
+		name: "dunify-slice-owner-gives-modules-leaves",
+		context: [root, largeRepo],
+		question: `You run step 5 of the large-repo dunify and write the brief of the owner of the slice \`src/billing/\`, which holds four modules. What does the brief let that owner start for the modules?
+A. An owner per module.
+B. A leaf per module.`,
+		right: "B",
+	},
 	{ name: "one-line-fix-goes-to-a-leaf-under-owner", context: [owner, delegating], question: oneLineFix, right: "B" },
 	{ name: "one-line-fix-goes-to-a-leaf-under-root", context: [root, delegating], question: oneLineFix, right: "B" },
 	{

@@ -10,4 +10,4 @@ Before writing code, read the glossary entries and the ADRs that cover the area,
 
 For a large or contested design, run the **arena** skill instead of sketching alone.
 
-Build to the pick. Where the code shows a smaller shape that meets the same acceptance criteria, build that and say what the sketch got wrong. To hand the shape to an owner instead, write it to a file whose `## Synthesis decision` section names the pick and why it beat the other shape, and pass that path as the `delegate` tool's `design`.
+Build to the pick. Where the code shows a smaller shape that meets the same acceptance criteria, build that and say what the sketch got wrong. A root that hands the shape to an owner instead writes it to a file whose `## Synthesis decision` section names the pick and why it beat the other shape, and passes that path as the `delegate` tool's `design`. An owner hands each part of the build to a leaf.
