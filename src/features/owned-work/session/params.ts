@@ -70,7 +70,7 @@ export const delegateGuidelines = [
 	"Run independent parts, where no two write the same file and none needs another's result, as delegates started in one turn with one `group` name, and use the **swarm** skill for three or more leaves.",
 	"Write each delegate task message as the delegate's whole world. Name the task, the inputs as file paths, what counts as done, and the shape of the answer.",
 	"Give each delegate that commits its own branch or worktree, and start it there with cwd.",
-	"A delegate's answer is a claim you audit. Read the diff. Accept a check when a delegate that did not write the code ran it and the answer quotes its receipt line, `check: receipt <id>: …`, naming the head's tree, the first 12 characters of `git rev-parse <head>^{tree}`. Otherwise a leaf that did not write the code runs it. A report with no receipt line or artifact path is not evidence.",
+	"A delegate's answer is a claim you audit. Read the diff. Accept a check when the answer quotes its receipt line verbatim, `check: receipt <id>: …`, naming the head's tree, the first 12 characters of `git rev-parse <head>^{tree}`. Otherwise a leaf runs it. A report with no receipt line or artifact path is not evidence.",
 	"A delegate that reports something missing hands you a gap. Supply it in a fresh delegate's message. If only someone above you can settle it, it is your own open question now.",
 ];
 
