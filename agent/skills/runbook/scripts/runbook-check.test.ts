@@ -412,6 +412,16 @@ const shapes: ReadonlyArray<{
 		],
 	},
 	{
+		shape: "operator",
+		ok: "select 'r', 'note_len=' || length(note), decision || ' by ' || reviewer from refund_reviews;",
+		leak: "select 'note=' || note from refund_reviews;\nselect reviewer || ' reviewed ' || order_ref from refund_reviews;\nupdate refund_reviews set decision = 'approved' returning 'old note=' || note;",
+		needles: [
+			"leak.sql:1: sql-column: prints `note`",
+			"leak.sql:2: sql-column: prints the whole id `order_ref`",
+			"leak.sql:3: sql-column: prints `note`",
+		],
+	},
+	{
 		shape: "string-literal",
 		ok: "select 'r', 'note at time zone', length(note) from refund_reviews;",
 		leak: "select 'r', 'note at time zone', note from refund_reviews;",

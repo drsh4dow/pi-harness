@@ -528,8 +528,11 @@ def output_alias(code: str, start: int, end: int) -> re.Match | None:
     alias = OUTPUT_ALIAS_RE.search(code, start, end)
     if not alias or alias.group(3).lower() in KEYWORDS:
         return None
+    if alias.group(2):
+        return alias
+    # An alias with no `as` follows the end of an expression, never an operator or a keyword.
     before = re.search(r"\w+$", alias.group(1))
-    if alias.group(2) or not (before and before.group().lower() in KEYWORDS):
+    if re.search(r"[\w'\")\]]$", alias.group(1)) and not (before and before.group().lower() in KEYWORDS):
         return alias
     return None
 
