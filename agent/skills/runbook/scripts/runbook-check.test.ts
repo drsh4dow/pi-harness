@@ -169,9 +169,39 @@ describe("the example runbook", () => {
 		{ shape: "an unnumbered bold heading", edits: [inRunbook("### 1. Gate read [read]", "**Gate read [read]**")] },
 		{ shape: "a four-hash heading", edits: [inRunbook("### 1. Gate read [read]", "#### 1. Gate read [read]")] },
 		{ shape: "a heading with no space", edits: [inRunbook("### 1. Gate read [read]", "###1. Gate read [read]")] },
+		{
+			shape: "a write heading indented three spaces",
+			edits: [inRunbook("### 2. Take", "   ### 2. Take"), inRunbook("Read-back: 3.\n", "")],
+		},
+		{
+			shape: "a setext write heading",
+			edits: [inRunbook("### 2. Take `auto_refund` off [write]", "2. Take `auto_refund` off\n---")],
+		},
+		{
+			shape: "a write step written as a list item",
+			edits: [inRunbook("### 2. Take", "2. Take"), inRunbook("Read-back: 3.\n", "")],
+		},
 	])("$shape under Steps fails step alone", ({ edits }) => {
 		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
 		expect(rulesOf(stdout)).toEqual(["step"]);
+		expect(status).toBe(1);
+	});
+
+	test.each([
+		{
+			shape: "an indented Undo heading",
+			edits: [inRunbook("## Undo", "   ## Undo")],
+			needle: "`## Undo` is no section heading",
+		},
+		{
+			shape: "a write step written as a section",
+			edits: [inRunbook("### 2. Take", "## 2. Take"), inRunbook("Read-back: 3.\n", "")],
+			needle: "`## 2. Take `auto_refund` off [write]` is no section of the template",
+		},
+	])("$shape fails section", ({ edits, needle }) => {
+		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
+		expect(rulesOf(stdout)).toContain("section");
+		expect(stdout).toContain(needle);
 		expect(status).toBe(1);
 	});
 
