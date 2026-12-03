@@ -32,12 +32,13 @@ BLOCK_KINDS = ("bash", "sha256", "expect")
 
 SECTION_RE = re.compile(r"^##\s+(.+?)\s*$")
 STEP_RE = re.compile(r"^### ([A-Z]{0,2}\d+)\. (\S.*?)\s*$")
-# What a reader of the Markdown could take for a heading: CommonMark's ATX and setext forms, a bold
-# line, and a line that ends in a step's tag. Each one that is no STEP_RE or SECTION_RE match fails.
+# What a reader of the Markdown could take for a heading: CommonMark's ATX and setext forms, an HTML
+# heading, a bold line, and a line that holds a step's tag. Each one that is no STEP_RE or SECTION_RE
+# match fails.
 ATX_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]|$)")
 SETEXT_RE = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
 BOLD_RE = re.compile(r"^\s*(?:\*\*|__)(?:[A-Z]{0,2}\d+\.|.*(?:\*\*|__)\s*(?:\[(?:read|write)\])?\s*$)")
-TAGGED_RE = re.compile(r"\[(?:read|write)\][*_\s]*$")
+STEP_LIKE_RE = re.compile(r"\[(?:read|write)\]|^\s*<h[1-6]\b", re.I)
 FENCE_RE = re.compile(r"^(\s*)```\s*(.*?)\s*$")
 HASH_LINE_RE = re.compile(r"^([0-9a-f]{64})\s+\*?(\S+)$")
 PLACEHOLDER_RE = re.compile(r"<[^<>\n]+>|…")
@@ -190,7 +191,7 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
             elif heading and len(heading.group(1)) == 2:
                 report(number, "section", f"`{text.strip()[:60]}` is no section heading: write `## <section>` at the start of the line")
             elif unit.section.lower().startswith("steps") and (
-                heading or BOLD_RE.match(text) or TAGGED_RE.search(text) or (SETEXT_RE.match(text) and previous.strip())
+                heading or BOLD_RE.match(text) or STEP_LIKE_RE.search(text) or (SETEXT_RE.match(text) and previous.strip())
             ):
                 report(number, "step", f"`{text.strip()[:60]}` is no step heading: {step_form}")
             previous = text

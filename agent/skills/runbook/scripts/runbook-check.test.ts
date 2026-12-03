@@ -178,6 +178,20 @@ describe("the example runbook", () => {
 			edits: [inRunbook("### 2. Take `auto_refund` off [write]", "2. Take `auto_refund` off\n---")],
 		},
 		{
+			shape: "an HTML write heading",
+			edits: [
+				inRunbook("### 2. Take `auto_refund` off [write]", "<h3>2. Take `auto_refund` off</h3>"),
+				inRunbook("Read-back: 3.\n", ""),
+			],
+		},
+		{
+			shape: "a write step written as a table row",
+			edits: [
+				inRunbook("### 2. Take `auto_refund` off [write]", "| 2. | Take `auto_refund` off [write] |"),
+				inRunbook("Read-back: 3.\n", ""),
+			],
+		},
+		{
 			shape: "a write step written as a list item",
 			edits: [inRunbook("### 2. Take", "2. Take"), inRunbook("Read-back: 3.\n", "")],
 		},
