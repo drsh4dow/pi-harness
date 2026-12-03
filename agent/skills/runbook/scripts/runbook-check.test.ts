@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -128,6 +128,30 @@ const mutations: ReadonlyArray<{
 	},
 ];
 
+const passing: ReadonlyArray<{ readonly shape: string; readonly edits: ReadonlyArray<Edit> }> = [
+	{
+		shape: "a table row in a step",
+		edits: [inRunbook("Read-back: 3.\n", "Read-back: 3.\n\n| Prints | `UPDATE 1` |\n")],
+	},
+	{
+		shape: "prose on both sides of a block",
+		edits: [
+			inRunbook(
+				"Expect:\n\n```expect from=runs/1-gate.log",
+				"The read prints the key\n```expect from=runs/1-gate.log",
+			),
+			inRunbook(
+				"exit=0\n```\n\n- Else, `auto_refund | false`",
+				"exit=0\n```\n`auto_refund` comes first.\n\n- Else, `auto_refund | false`",
+			),
+		],
+	},
+	{
+		shape: "prose that names a SQL file a step runs by another path",
+		edits: [inRunbook("Read-back: 3.\n", "Read-back: 3. It runs `cases/write.sql`.\n")],
+	},
+];
+
 describe("the example runbook", () => {
 	test("passes with its column map: exit 0, no output", () => {
 		expect(check(example, ["--columns", columns, "runbook.md"])).toEqual({ status: 0, stdout: "", stderr: "" });
@@ -144,6 +168,23 @@ describe("the example runbook", () => {
 		const warning = inRunbook("Run step 3 (read: 3).", "Run step 3.");
 		expect(checkEdited([warning], { hashes: "kept", map: "passed" }).status).toBe(0);
 	});
+
+	test.each(passing)("$shape passes", ({ edits }) => {
+		expect(checkEdited(edits, { hashes: "kept", map: "passed" })).toEqual({ status: 0, stdout: "", stderr: "" });
+	});
+
+	test("a SQL path Setup builds from an earlier variable resolves", () =>
+		inScratch((folder) => {
+			cpSync(example, folder, { recursive: true });
+			mkdirSync(join(folder, "sql"));
+			renameSync(join(folder, "write.sql"), join(folder, "sql", "write.sql"));
+			applyEdits(folder, [
+				inRunbook("X=$HOME/runbooks/ORD-0000\n", "X=$HOME/runbooks/ORD-0000\nR=.\nS=$R/sql\n"),
+				inRunbook("-f $X/write.sql", "-f $S/write.sql"),
+				inRunbook("  write.sql\n```", "  $S/write.sql\n```"),
+			]);
+			expect(check(folder, ["--columns", columns, "runbook.md"])).toEqual({ status: 0, stdout: "", stderr: "" });
+		}));
 
 	test("without a column map, sql-column checks nothing", () => {
 		expect(checkEdited([printNote], { hashes: "rehashed", map: "none" }).status).toBe(0);
@@ -210,7 +251,7 @@ const shapes: ReadonlyArray<{
 	},
 	{
 		shape: "idiom",
-		ok: "select 'e', left(e.id::text,8), (select string_agg(f->>'name', ',') from jsonb_array_elements(e.data->'fields') f)\n  from order_events e;",
+		ok: "select 'e', left(e.id::text,8), (select string_agg(f->>'name', ',') from jsonb_array_elements(e.data->'fields') f) field_names\n  from order_events e;",
 		leak: "select 'e', (select string_agg(f->>'name' || '=' || f->>'value', ',') from jsonb_array_elements(e.data->'fields') f)\n  from order_events e;",
 		needles: ["leak.sql:1: sql-column: prints `e.data`"],
 	},
@@ -223,8 +264,13 @@ const shapes: ReadonlyArray<{
 	{
 		shape: "output-alias",
 		ok: "select 'r', length(note) as note, left(md5(note),8) note_md5 from refund_reviews;",
-		leak: "select 'r', note as note from refund_reviews;\nselect 'r', note n from refund_reviews;",
-		needles: ["leak.sql:1: sql-column: prints `note`", "leak.sql:2: sql-column: prints `note`"],
+		leak: "select 'r', note as note from refund_reviews;\nselect 'r', note n from refund_reviews;\nselect 'r', length(decision) as note, note from refund_reviews;\nselect distinct note from refund_reviews;",
+		needles: [
+			"leak.sql:1: sql-column: prints `note`",
+			"leak.sql:2: sql-column: prints `note`",
+			"leak.sql:3: sql-column: prints `note`",
+			"leak.sql:4: sql-column: prints `note`",
+		],
 	},
 	{
 		shape: "string-literal",
@@ -234,7 +280,7 @@ const shapes: ReadonlyArray<{
 	},
 	{
 		shape: "derived-table",
-		ok: "select 'newest', decision, left(run_id,8), to_char(decided_at at time zone 'UTC','YYYY-MM-DD HH24:MI')\n  from (select distinct on (decision) * from refund_reviews order by decision, decided_at desc) s order by 2;\nwith n as (select md5(note) h from refund_reviews) select 'note', left(h, 8) from n;",
+		ok: "select 'newest', decision, left(run_id,8), to_char(decided_at at time zone 'UTC','YYYY-MM-DD HH24:MI')\n  from (select distinct on (decision) * from refund_reviews order by decision, decided_at desc) s order by 2;\nwith n as (select md5(note) h from refund_reviews) select 'note', left(h, 8) from n;\nselect 'r', s.decided_at from (select decided_at from refund_reviews) s;\nwith n as (select md5(note) h from refund_reviews) select 'note', n from n;",
 		leak: "select 'r', x from (select note as x from refund_reviews) s;\nselect 'r', s.note from (select note from refund_reviews) s;\nwith n as (select * from refund_reviews) select 'r', n.note::text from n;\nselect 'r', note from (select note as note from refund_reviews) s;",
 		needles: [
 			"leak.sql:1: sql-column: prints `note`",
@@ -242,6 +288,18 @@ const shapes: ReadonlyArray<{
 			"leak.sql:3: sql-column: prints `n.note`",
 			"leak.sql:4: sql-column: prints `note`",
 		],
+	},
+	{
+		shape: "where-subquery",
+		ok: "select 'r', decision from refund_reviews where order_ref in (select order_ref from order_holds);",
+		leak: "select 'r', note from refund_reviews where order_ref in (select order_ref from order_holds);",
+		needles: ["prints `note`"],
+	},
+	{
+		shape: "comment",
+		ok: "select 'r', length(note) -- the note itself stays hidden\n  from refund_reviews;",
+		leak: "select 'r', note -- printed\n  from refund_reviews;",
+		needles: ["prints `note`"],
 	},
 	{
 		shape: "distinct-on",
