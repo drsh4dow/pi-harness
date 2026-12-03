@@ -1,5 +1,3 @@
--- Read-only: psql -X -At -F' | ' -v ref=<order ref> -f read.sql
--- Prints enum words, staff logins, times, id prefixes and lengths. A review note prints as its length.
 begin read only;
 select 'auto_refund', coalesce(configs->>'auto_refund', 'absent'), updated_by, updated_at
   from feature_switch where name = 'refunds';

@@ -1,4 +1,3 @@
--- The example's local stack: the three tables read.sql and write.sql touch, with synthetic rows.
 create table feature_switch (
   id uuid primary key default gen_random_uuid(), name varchar not null unique,
   enabled boolean not null default true, configs jsonb not null default '{}',

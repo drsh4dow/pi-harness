@@ -33,9 +33,9 @@ merges the one key. `rec <log> <command>` runs the command, saves `$ <command>`,
 - `(cd $X && sha256sum local-stack.sql read.sql write.sql)` prints this block. Else stop: a file changed after review.
 
 ```sha256
-257c2cbeb1b6e76e2aba0459ca177e4a3cd050777ea23edfc73fbd6b11125bf2  local-stack.sql
-368f1c3b26ea2ab2f85875da6f1cbe32c4d937baae2554a0cea222533a040584  read.sql
-e4059a8cc2acf7fbfff312a71742291e88e46b533ab17e142b8306b9ab6c5eff  write.sql
+33729fdb182667fa49fef1bc690042768e0a36070b7abfdcf615ae229e753b5a  local-stack.sql
+ec36080f37e9299a00ba522920bc150988c03f8f4697674af69ea54bf9386f39  read.sql
+f2bc2ffb1ffaad3cda44e3f3081200595cb428d4fd31203b5b103ecb4329ec0b  write.sql
 ```
 
 ## Steps
