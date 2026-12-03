@@ -643,7 +643,8 @@ def kind_of(original: str, after: int, name: tuple[str, str], columns: ColumnMap
     if f"{table}.{column}" in columns.allow:
         return "ok"
     path = JSON_PATH_RE.match(original, after)
-    if path and f"{table}.{column}" + re.sub(r"\s+", "", path.group(1)) in columns.json_allow:
+    # The path as the map keys it: spaces drop, except inside a quoted key.
+    if path and f"{table}.{column}" + re.sub(r"('(?:[^']|'')*')|\s+", r"\1", path.group(1)) in columns.json_allow:
         return "ok"
     kind = columns.tables.get(table, {}).get(column, "X")
     return "ok" if kind == PRINTABLE else kind
