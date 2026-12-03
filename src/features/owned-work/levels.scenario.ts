@@ -35,6 +35,10 @@ const decodeWake = Schema.decodeUnknownOption(Wake);
 
 const decodePriced = Schema.decodeUnknownOption(Priced);
 
+const ownerLine = "one owner per slice";
+
+const lastLevelLine = "cannot start delegates of their own";
+
 const leafTask = "Run the bash command `sleep 60`, then reply with the single word ok.";
 
 const ownerTask = (child: string, role: ChildRole, task: string) =>
@@ -50,12 +54,10 @@ const ownerTask = (child: string, role: ChildRole, task: string) =>
 		"\n",
 	);
 
-const levelThreeTask = ownerTask("level four", "leaf", leafTask);
-
 const request = Arr.join(
 	[
-		'Name the goal "Prove a level-3 owner starts a tracked level-4 leaf" in your delegate call.',
-		ownerTask("level two", "owner", ownerTask("level three", "owner", levelThreeTask)),
+		'Name the goal "Prove an owner starts a tracked level-3 leaf" in your delegate call.',
+		ownerTask("level two", "owner", ownerTask("level three", "leaf", leafTask)),
 	],
 	"\n",
 );
@@ -118,26 +120,25 @@ const scopeOf = (run: Run, { name, level, role }: Started) =>
 		return found.cgroup;
 	});
 
-const checkNesting = (
-	run: Run,
-	{
-		levelTwo,
-		levelThree,
-		levelFour,
-	}: { readonly levelTwo: string; readonly levelThree: string; readonly levelFour: string },
-) =>
+const checkNesting = (run: Run, { levelTwo, levelThree }: { readonly levelTwo: string; readonly levelThree: string }) =>
 	Effect.gen(function* () {
 		const rootSlice = lastPart(parentOf(parentOf(levelTwo)));
 		const status = yield* run.exec(["systemctl", "--user", "status", "--no-pager", "--full", rootSlice]);
 
 		yield* run.say(status.output);
 		yield* run.check(
-			Str.startsWith(`${parentOf(levelThree)}/`)(levelFour) &&
-				Str.startsWith(`${parentOf(levelTwo)}/`)(levelThree) &&
-				Str.includes(lastPart(levelFour))(status.output),
-			`systemctl --user status ${rootSlice} shows the leaf's scope ${levelFour} inside the level-3 owner's slice ${parentOf(levelThree)}`,
+			Str.startsWith(`${parentOf(levelTwo)}/`)(levelThree) && Str.includes(lastPart(levelThree))(status.output),
+			`systemctl --user status ${rootSlice} shows the leaf's scope ${levelThree} inside the owner's slice ${parentOf(levelTwo)}`,
 		);
 	});
+
+const sentAny = (session: Session, text: string) => Arr.some(session.requests, Str.includes(text));
+
+const checkGuidelines = (run: Run, root: Session, owner: Session) =>
+	run.check(
+		sentAny(root, ownerLine) && sentAny(owner, lastLevelLine) && !sentAny(owner, ownerLine),
+		`the root is told to hand a slice to an owner, and the owner only that its delegates cannot delegate (root ${String(sentAny(root, ownerLine))}, owner ${String(sentAny(owner, lastLevelLine))} and ${String(sentAny(owner, ownerLine))})`,
+	);
 
 const leafSpend = (leaf: Session) =>
 	Arr.reduce(
@@ -149,13 +150,13 @@ const leafSpend = (leaf: Session) =>
 const checkCost = (run: Run, root: Session, leaf: Session) =>
 	Effect.gen(function* () {
 		const label = yield* treeReader({ root: root.file, delegates: parentOf(leaf.file) }).read;
-		const counted = Arr.findFirst(label.delegates, ({ name }) => name === "level four");
+		const counted = Arr.findFirst(label.delegates, ({ name }) => name === "level three");
 		const spent = Math.round(leafSpend(leaf) * 10_000) / 10_000;
 
 		yield* run.say(label);
 		yield* run.check(
 			spent > 0 && Option.exists(counted, ({ usd }) => usd === spent),
-			`the cost label counts the level-4 leaf's $${String(spent)} (it shows ${Option.match(counted, { onNone: () => "no entry", onSome: ({ usd }) => `$${String(usd)}` })})`,
+			`the cost label counts the level-3 leaf's $${String(spent)} (it shows ${Option.match(counted, { onNone: () => "no entry", onSome: ({ usd }) => `$${String(usd)}` })})`,
 		);
 	});
 
@@ -166,23 +167,30 @@ scenario({
 		Effect.gen(function* () {
 			yield* run.root.prompt(request);
 
-			const running = yield* run.waitFor("the level-4 leaf running", "5 minutes", ({ root, delegates }) =>
-				startedAs("level four", root, delegates),
+			const running = yield* run.waitFor("the level-3 leaf running", "5 minutes", ({ root, delegates }) =>
+				startedAs("level three", root, delegates),
 			);
 
 			const levelTwo = yield* scopeOf(run, { name: "level two", level: 2, role: "owner" });
-			const levelThree = yield* scopeOf(run, { name: "level three", level: 3, role: "owner" });
-			const levelFour = yield* scopeOf(run, { name: "level four", level: 4, role: "leaf" });
+			const levelThree = yield* scopeOf(run, { name: "level three", level: 3, role: "leaf" });
 
-			yield* checkNesting(run, { levelTwo, levelThree, levelFour });
+			yield* checkNesting(run, { levelTwo, levelThree });
 
 			const settled = yield* run.waitFor("the root's wake from level two", "10 minutes", ({ root, delegates }) =>
 				Option.as(
 					Arr.findFirst(root.entries, (entry) => decodeWake(entry)),
-					{ root, leaf: Arr.findFirst(delegates, ({ id }) => id === running.id) },
+					{
+						root,
+						owner: startedAs("level two", root, delegates),
+						leaf: Arr.findFirst(delegates, ({ id }) => id === running.id),
+					},
 				),
 			);
 
+			yield* Option.match(settled.owner, {
+				onNone: () => run.check(false, "the owner's session is still in the run"),
+				onSome: (owner) => checkGuidelines(run, settled.root, owner),
+			});
 			yield* Option.match(settled.leaf, {
 				onNone: () => run.check(false, "the leaf's session is still in the run"),
 				onSome: (leaf) => checkCost(run, settled.root, leaf),

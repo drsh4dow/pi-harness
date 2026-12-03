@@ -73,7 +73,7 @@ const ownerTask = ({ child, role, design, task }: DelegateAsked) =>
 
 const runnerTask = "Run the bash command `echo $PI_OWNED_WORK_LEVEL`, then reply with its output alone.";
 
-const levelThreeTask = Arr.join(
+const ownDesignTask = Arr.join(
 	[
 		"Read no skill: start the runner this message names and nothing else.",
 		ownerTask({ child: "runner", role: "leaf", design: "", task: runnerTask }),
@@ -84,13 +84,13 @@ const levelThreeTask = Arr.join(
 const request = (sketch: string) =>
 	Arr.join(
 		[
-			'Name the goal "Prove a last-level owner handed its own design starts leaves" in your delegate call.',
-			ownerTask({
-				child: "level two",
-				role: "owner",
-				design: ` and design ${sketch}`,
-				task: ownerTask({ child: "level three", role: "owner", design: " and design yours", task: levelThreeTask }),
-			}),
+			'Name the goal "Prove an owner handed its own design starts leaves" in your delegate calls.',
+			"This run tests how a design reaches each owner, so do nothing else: read no files, run no playbook or skill.",
+			`In one turn, use the delegate tool twice with model ${model}. Start an owner named "sketched" with design ${sketch}, whose message is exactly "Reply with the single word ok.". Start an owner named "own design" with design yours, whose message is exactly the text between the lines BEGIN own design and END own design.`,
+			"BEGIN own design",
+			ownDesignTask,
+			"END own design",
+			"Then end your turn. When both results wake you, reply with them alone.",
 		],
 		"\n",
 	);
@@ -118,17 +118,13 @@ scenario({
 
 			yield* run.root.prompt(request(sketch));
 
-			const { levelTwo, levelThree, wake } = yield* run.waitFor(
-				"the level-3 owner's wake from its runner",
+			const { sketched, ownDesign, wake } = yield* run.waitFor(
+				"the own-design owner's wake from its runner",
 				"10 minutes",
 				({ root, delegates }) =>
-					Option.flatMap(childOf(root, "level two", delegates), (two) =>
-						Option.flatMap(childOf(two, "level three", delegates), (three) =>
-							Option.map(wakeOf(three, "runner"), (found) => ({
-								levelTwo: two,
-								levelThree: three,
-								wake: found,
-							})),
+					Option.flatMap(childOf(root, "sketched", delegates), (found) =>
+						Option.flatMap(childOf(root, "own design", delegates), (own) =>
+							Option.map(wakeOf(own, "runner"), (woke) => ({ sketched: found, ownDesign: own, wake: woke })),
 						),
 					),
 			);
@@ -137,19 +133,19 @@ scenario({
 
 			yield* run.say(wake.details);
 			yield* run.check(
-				sentAll(levelTwo, `Build to the sketch ${sketch}.`),
-				`every request of the level-2 owner says to build to the sketch ${sketch}`,
+				sentAll(sketched, `Build to the sketch ${sketch}.`),
+				`every request of the sketched owner says to build to the sketch ${sketch}`,
 			);
 			yield* run.check(
 				sentAll(
-					levelThree,
+					ownDesign,
 					"Your design is yours to settle as you build. Run the `architect` skill first for a one-way-door shape (a schema, a wire format, or an interface another slice builds on) or when your task asks for it.",
 				),
-				"every request of the level-3 owner says its design is its own, with architect for a one-way door or when its task asks",
+				"every request of the own-design owner says its design is its own, with architect for a one-way door or when its task asks",
 			);
 			yield* run.check(
-				wake.details.outcome.status === "done" && answer === "4",
-				`the level-3 owner's wake records its runner done at level 4 (it settled ${wake.details.outcome.status} with ${answer})`,
+				wake.details.outcome.status === "done" && answer === "3",
+				`the own-design owner's wake records its runner done at level 3 (it settled ${wake.details.outcome.status} with ${answer})`,
 			);
 		}),
 });

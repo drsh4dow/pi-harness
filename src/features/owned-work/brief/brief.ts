@@ -250,7 +250,7 @@ const roleOf = (named: Option.Option<ChildRole>, roles: ReadonlyArray<ChildRole>
 	).pipe(
 		Effect.filterOrFail(
 			(role) => Arr.contains(roles, role),
-			() => BadDelegate.make({ why: "you start leaves only, at the last owner level: name role `leaf`" }),
+			() => BadDelegate.make({ why: "an owner starts leaves only: name role `leaf`" }),
 		),
 	);
 

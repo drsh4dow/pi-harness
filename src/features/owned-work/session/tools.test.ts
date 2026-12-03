@@ -58,9 +58,9 @@ const levelRows = [
 		expect: { roles: ["owner", "leaf"], delegateLines: true, lastLevelLine: false, ownerLine: true },
 	},
 	{
-		name: "a level-2 owner",
+		name: "a level-2 owner, told its delegates cannot delegate,",
 		self: Self.Delegate({ role: "owner", level: 2, slice: "s" }),
-		expect: { roles: ["owner", "leaf"], delegateLines: true, lastLevelLine: false, ownerLine: true },
+		expect: { roles: ["leaf"], delegateLines: true, lastLevelLine: true, ownerLine: false },
 	},
 	{
 		name: "an owner at the last level, told its delegates cannot delegate,",
@@ -136,11 +136,11 @@ test("pi refuses a delegate role other than owner or leaf", () => {
 	expect(validated(delegate, { name: "review", message: "Review it.", role: "leaf" })).not.toThrow();
 });
 
-test("pi refuses an owner from a last-level owner's delegate tool", () => {
-	const lastLevel = Tools.delegate(runtime, ["leaf"], { cwd: "/", dir: "/d" }, modelTable, ownSession);
+test("pi refuses an owner from an owner's delegate tool", () => {
+	const owners = Tools.delegate(runtime, ["leaf"], { cwd: "/", dir: "/d" }, modelTable, ownSession);
 
-	expect(validated(lastLevel, { name: "review", message: "Review it.", role: "owner" })).toThrow();
-	expect(validated(lastLevel, { name: "review", message: "Review it.", role: "leaf" })).not.toThrow();
+	expect(validated(owners, { name: "review", message: "Review it.", role: "owner" })).toThrow();
+	expect(validated(owners, { name: "review", message: "Review it.", role: "leaf" })).not.toThrow();
 });
 
 const rootTools = toolsOf(Self.Root({ role: "root", level: 1 }));

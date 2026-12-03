@@ -1,4 +1,4 @@
-export { childExtensions, inheritedEnv, levels, Role, Roles, Self, selfFromEnv } from "./child.ts";
+export { childExtensions, inheritedEnv, Role, Roles, Self, selfFromEnv } from "./child.ts";
 
 export { type StagedLaunch, stagedLaunches } from "./brief/index.ts";
 

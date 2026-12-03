@@ -8,14 +8,7 @@ import * as Str from "effect/String";
 
 import { BriefSources, briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { PiCli, piCliLayer } from "#src/client/pi/index.ts";
-import {
-	type Brief,
-	childExtensions,
-	type ChildRole,
-	inheritedEnv,
-	launch,
-	levels,
-} from "#src/features/owned-work/child.ts";
+import { type Brief, childExtensions, type ChildRole, inheritedEnv, launch } from "#src/features/owned-work/child.ts";
 import { aliases, ModelName, modelTable, splitAtFirstSlash } from "#src/features/owned-work/models.ts";
 import { roleFieldsFor, workFilesOf } from "./brief.ts";
 import { parseProfile } from "./profile.ts";
@@ -61,7 +54,6 @@ const bare = ({ name, role, level, design }: Pick<Staged, "name" | "role" | "lev
 
 const bareDelegates = [
 	bare({ name: "owner", role: "owner", level: 2, design: Option.some("sketch.md") }),
-	bare({ name: "owner-last-level", role: "owner", level: levels, design: Option.some("yours") }),
 	bare({ name: "leaf", role: "leaf", level: 2, design: Option.none() }),
 ];
 

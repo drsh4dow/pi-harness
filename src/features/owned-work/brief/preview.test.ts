@@ -9,7 +9,7 @@ import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
-import { levels, selfFromEnv } from "#src/features/owned-work/child.ts";
+import { selfFromEnv } from "#src/features/owned-work/child.ts";
 import { aliases } from "#src/features/owned-work/models.ts";
 import { stagedLaunches, type StagedLaunch } from "./preview.ts";
 
@@ -52,7 +52,7 @@ const shown = Effect.promise(() => stagedOnce);
 
 const byName = Order.mapInput(Order.String, ({ name }: { readonly name: string }) => name);
 
-test("one level-2 delegate per harness instructions file is staged, beside an owner at level 2 and at the last level and a leaf at level 2", () =>
+test("one level-2 delegate per harness instructions file is staged, beside an owner and a leaf at level 2", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const { launches, instructionFiles } = yield* shown;
@@ -60,7 +60,6 @@ test("one level-2 delegate per harness instructions file is staged, beside an ow
 
 			const bare = [
 				{ name: "owner", level: 2 },
-				{ name: "owner-last-level", level: levels },
 				{ name: "leaf", level: 2 },
 			];
 
