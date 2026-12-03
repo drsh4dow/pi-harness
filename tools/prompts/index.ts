@@ -12,7 +12,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
-import { inheritedEnv, levels, type StagedLaunch, stagedLaunches } from "#src/features/owned-work/index.ts";
+import { inheritedEnv, type StagedLaunch, stagedLaunches } from "#src/features/owned-work/index.ts";
 import { harnessEntries, withoutPackageBins } from "#tools/harness.ts";
 import { type Capture, SystemPromptPayload, render } from "./render.ts";
 
@@ -93,15 +93,10 @@ const stockAgentDir = Effect.fn("stockAgentDir")(function* (harnessRoot: string,
 	return into;
 });
 
-const whichPiOf = ({ role, level }: StagedLaunch) => {
-	if (role === "leaf") {
-		return "A child pi the `delegate` tool started as a leaf, on one bounded task. It has no `delegate` tool and no playbooks.";
-	}
-
-	return level < levels
-		? "A child pi the `delegate` tool started as an owner, on one slice. It can start delegates of its own."
-		: "A child pi started as an owner at the last level, so its `delegate` tool starts leaves only.";
-};
+const whichPiOf = ({ role }: StagedLaunch) =>
+	role === "leaf"
+		? "A child pi the `delegate` tool started as a leaf, on one bounded task. It has no `delegate` tool and no playbooks."
+		: "A child pi the `delegate` tool started as an owner, on one slice. Its `delegate` tool starts leaves only.";
 
 const borrowUserState = Effect.fn("borrowUserState")(function* (agentDir: string) {
 	const fs = yield* FileSystem.FileSystem;

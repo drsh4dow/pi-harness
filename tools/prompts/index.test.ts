@@ -66,7 +66,7 @@ const captured = Effect.gen(function* () {
 	return { root, code, report, borrowedAfter };
 }).pipe(Effect.scoped);
 
-const kinds = ["## Stock pi", "## Root agent", "(owner, level 2)", "(owner, level 3)", "(leaf, level 2)"];
+const kinds = ["## Stock pi", "## Root agent", "(owner, level 2)", "(leaf, level 2)"];
 
 test("prompts captures each kind of pi through this checkout's capture extension, with the user's pi and agent folder", () =>
 	Effect.runPromise(

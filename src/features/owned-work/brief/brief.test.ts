@@ -147,13 +147,13 @@ const briefRows: ReadonlyArray<BriefRow> = [
 		}),
 	},
 	{
-		name: "an owner at the last level is refused the owner role an instructions file names",
+		name: "an owner is refused the owner role an instructions file names",
 		call: { name: "m", message: "m", model: "quick", instructionsFile: "../owned.md" },
 		roles: ["leaf"],
-		expect: refused("you start leaves only, at the last owner level: name role `leaf`"),
+		expect: refused("an owner starts leaves only: name role `leaf`"),
 	},
 	{
-		name: "an owner at the last level starts a leaf on an owner's instructions file when the call names the leaf role",
+		name: "an owner starts a leaf on an owner's instructions file when the call names the leaf role",
 		call: { name: "m", message: "m", role: "leaf", model: "quick", instructionsFile: "../owned.md" },
 		roles: ["leaf"],
 		expect: handed({ instructions: { file: `${fixtures}/owned.md`, text: body } }),
