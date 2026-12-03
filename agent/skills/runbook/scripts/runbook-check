@@ -450,9 +450,14 @@ def check_statement(path: Path, original: str, code: str, span: tuple[int, int],
     if lead.group(1).lower() not in STATEMENTS:
         report(start + lead.start(1), f"`{lead.group(1).lower()}` prints rows runbook-check cannot judge: print them through a select list")
         return problems
-    for rows in ROWS_RE.finditer(statement):
-        report(start + rows.start(rows.lastindex), f"`{rows.group(rows.lastindex).lower()}` prints rows runbook-check cannot judge: print them through a select list")
     depths = paren_depths(code, start, end)
+    rows = list(ROWS_RE.finditer(statement))
+    top_level = [word for word in re.finditer(r"\b(?:insert|values)\b", statement, re.I) if depths[word.start()] == 0]
+    if top_level and top_level[0].group().lower() == "values":
+        rows.append(top_level[0])
+    for row in rows:
+        word = row.group(row.lastindex or 0)
+        report(start + row.start(row.lastindex or 0), f"`{word.lower()}` prints rows runbook-check cannot judge: print them through a select list")
     lists: list[SelectList] = []
     for head in LIST_START_RE.finditer(code, start, end):
         each_start, each_end, depth = select_list(code, start, end, depths, head)
