@@ -5,6 +5,7 @@ import { checks } from "./checks.ts";
 import { dispute } from "./dispute.ts";
 import { docs } from "./docs.ts";
 import { findings } from "./findings.ts";
+import { freshDelegates } from "./fresh-delegates.ts";
 import { guides } from "./guides.ts";
 import { memory } from "./memory.ts";
 import { messages } from "./messages.ts";
@@ -16,6 +17,7 @@ export const cases: ReadonlyArray<PromptCase> = [
 	...authoring,
 	...checks,
 	...findings,
+	...freshDelegates,
 	...guides,
 	...cadence,
 	...dispute,
