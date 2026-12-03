@@ -298,13 +298,19 @@ KEYWORDS = set(
     "select from where and or not null is case when then else end as distinct on true false order by asc"
     " desc group having limit offset join left right inner outer full cross lateral union all with in like"
     " ilike between exists any filter over partition interval nulls first last current_date"
-    " current_timestamp".split()
+    " current_timestamp set returning values using update into only".split()
 )
 NAME_RE = re.compile(r'"?([A-Za-z_]\w*)"?(?:\s*\.\s*"?([A-Za-z_]\w*|\*)"?)?')
-TABLE_RE = re.compile(r"\b(?:from|join)\s+([A-Za-z_]\w*)\b(?!\s*\()(?:\s+(?:as\s+)?([A-Za-z_]\w*))?", re.I)
+TABLE_RE = re.compile(r"\b(from|join|update|into)\s+(?:only\s+)?([A-Za-z_]\w*)\b(\s*\()?(?:\s+(?:as\s+)?([A-Za-z_]\w*))?", re.I)
 JSON_PATH_RE = re.compile(r"\s*(?:::\s*jsonb?\s*)?((?:\s*->>?\s*(?:'[^']*'|-?\d+))+)")
 TIME_ZONE_RE = re.compile(r"\b(?:at|with|without)\s+time\s+zone\b", re.I)
-SELECT_RE = re.compile(r"\bselect\b", re.I)
+LIST_START_RE = re.compile(r"\b(?:select|returning)\b", re.I)
+ROWS_RE = re.compile(
+    r"(?:^|[()]|\b(?:union|except|intersect|all|distinct))\s*(table)\s+\w"
+    r"|(?:^|\b(?:union|except|intersect|all|distinct))\s*(values)\b"
+    r"|^\s*\\?(copy)\b(?=.*\bto\b)|^\s*(do)\b",
+    re.I | re.S,
+)
 LIST_END_RE = re.compile(r"\b(?:from|union|except|intersect)\b", re.I)
 WHEN_RE = re.compile(r"\bwhen\b", re.I)
 THEN_RE = re.compile(r"\bthen\b", re.I)
@@ -382,25 +388,34 @@ def check_statement(path: Path, original: str, code: str, span: tuple[int, int],
     for idiom in columns.idioms:
         for match in idiom.finditer(original, start, end):
             code = code[: match.start()] + "(" + " " * (match.end() - match.start() - 2) + ")" + code[match.end() :]
+    statement = code[start:end]
+    problems = []
+
+    def report(offset: int, message: str) -> None:
+        problems.append((str(path), original.count("\n", 0, offset) + 1, "sql-column", message))
+
+    for rows in ROWS_RE.finditer(statement):
+        report(start + rows.start(rows.lastindex), f"`{rows.group(rows.lastindex).lower()}` prints rows runbook-check cannot judge: print them through a select list")
     depths = paren_depths(code, start, end)
     lists: list[SelectList] = []
-    for select in SELECT_RE.finditer(code, start, end):
-        each_start, each_end, depth = select_list(code, start, end, depths, select)
-        paren = max((i for i in range(start, select.start()) if code[i] == "(" and depths[i - start] == depth - 1), default=None)
+    for head in LIST_START_RE.finditer(code, start, end):
+        each_start, each_end, depth = select_list(code, start, end, depths, head)
+        paren = max((i for i in range(start, head.start()) if code[i] == "(" and depths[i - start] == depth - 1), default=None)
         feeds = paren is None or re.search(r"(?:\b(?:from|join|lateral|as)|,)\s*$", code[start:paren], re.I) or any(
             outer_start <= paren < outer_end for outer_start, outer_end, _ in lists
         )
         if feeds:
             lists.append(SelectList(each_start, each_end, depth))
     if not any(depth == 0 for _, _, depth in lists):
-        return []
+        return problems
 
-    statement = code[start:end]
     aliases: dict[str, str] = {}
     for match in TABLE_RE.finditer(statement):
-        table = match.group(1).lower()
+        if match.group(3) and match.group(1).lower() in ("from", "join"):
+            continue
+        table = match.group(2).lower()
         aliases[table] = table
-        alias = (match.group(2) or "").lower()
+        alias = (match.group(4) or "").lower()
         if alias and alias not in KEYWORDS:
             aliases[alias] = table
 
@@ -423,11 +438,6 @@ def check_statement(path: Path, original: str, code: str, span: tuple[int, int],
             if name not in body:
                 derived.add(name)
     tables = sorted({table for table in aliases.values() if table not in derived})
-
-    problems = []
-
-    def report(offset: int, message: str) -> None:
-        problems.append((str(path), original.count("\n", 0, offset) + 1, "sql-column", message))
 
     for table in tables:
         if table not in columns.tables:
@@ -460,9 +470,9 @@ class SelectList(NamedTuple):
     depth: int
 
 
-def select_list(code: str, start: int, end: int, depths: list[int], select: re.Match) -> SelectList:
-    depth = depths[select.start() - start]
-    list_start = select.end()
+def select_list(code: str, start: int, end: int, depths: list[int], head: re.Match) -> SelectList:
+    depth = depths[head.start() - start]
+    list_start = head.end()
     for i in range(list_start, end):
         if depths[i - start] < depth:
             return SelectList(list_start, i, depth)
