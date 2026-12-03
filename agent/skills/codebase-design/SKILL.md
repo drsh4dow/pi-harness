@@ -28,6 +28,8 @@ Your change is the nearest pattern the next such agent copies. For each habit, a
 
 A durable value outlives the process, such as a file, a stored row, a setting or a label in another system.
 
+Where a write is not atomic, such as a file rewritten in place, the value's client runs every read and write of it through one queue in call order, so no read sees a write half done. Dunify's [sample store](../dunify/templates/fixtures/typescript/sample/src/client/links-store/index.ts) is the pattern.
+
 ## The nouns
 
 | Noun              | Place                                                         | Holds                                                                                               | May import                                                                        |
