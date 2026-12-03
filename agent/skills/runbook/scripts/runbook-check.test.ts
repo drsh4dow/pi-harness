@@ -185,6 +185,15 @@ describe("the example runbook", () => {
 		expect(status).toBe(1);
 	});
 
+	test("a write that reads back with an earlier read fails read-back alone", () => {
+		const { status, stdout } = checkEdited([inRunbook("Read-back: 3.\n", "Read-back: 1.\n")], {
+			hashes: "kept",
+			map: "passed",
+		});
+		expect(rulesOf(stdout)).toEqual(["read-back"]);
+		expect(status).toBe(1);
+	});
+
 	test("a write that reads back with itself fails read-back alone", () => {
 		const { status, stdout } = checkEdited([inRunbook("Read-back: 3.\n", "Read-back: 2.\n")], {
 			hashes: "kept",
