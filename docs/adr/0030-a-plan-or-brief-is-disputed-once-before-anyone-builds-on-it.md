@@ -7,7 +7,7 @@ So whoever writes a plan or a brief that carries a design has one fresh reader d
 ## Considered options
 
 - **A review of the plan against its goal.** Rejected. It raised the later objection in 0 of 24 replies, since it checks the plan's fit to its goal and not whether the plan should exist.
-- **An arena for every plan.** Rejected. It starts four runners and a judge, and ADR 0020 keeps it for a contested shape that is costly to undo.
+- **An arena for every plan.** Rejected. It starts one runner per panel seat and a judge, and the Feature playbook requires it only when the implementation admits several valid shapes (ADR 0020).
 - **`interrogate` on every plan before building.** Rejected. It drops every finding a run does not prove, and whether a piece should exist is not a claim a run proves.
 - **A second dispute by the receiver.** Rejected. It repeats the author's reader, and an owner handed an approach with a clear problem already takes a better one (ADR 0020).
 
