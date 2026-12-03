@@ -16,7 +16,7 @@ type SnapshotKey = {
 };
 
 const usage = `usage:
-  bun snapshot.ts save <manifest> <stage> <project-dir> <state-dir|-> <prompt-file> <snapshot-dir> [--repo <dir>] [--built-from <text>]
+  bun snapshot.ts save <manifest> <stage> <project-dir> <state-dir|-> <prompt-file> <snapshot-dir> [--repo <dir>] [--built-from <text>] [--replace]
   bun snapshot.ts check <manifest> <snapshot-dir> [--repo <dir>]
   bun snapshot.ts rekey <manifest> <stage> <snapshot-dir> [--repo <dir>]`;
 
@@ -67,7 +67,7 @@ const keyText = (key: SnapshotKey) => `${JSON.stringify(key, null, "\t")}\n`;
 
 const save = (
 	[manifest, stage, project, state, prompt, snapshot]: readonly string[],
-	options: { readonly repo: string | undefined; readonly builtFrom: string | undefined },
+	options: { readonly repo: string | undefined; readonly builtFrom: string | undefined; readonly replace: boolean },
 ) => {
 	if (
 		manifest === undefined ||
@@ -86,6 +86,7 @@ const save = (
 	}
 	const head = git(project, ["log", "-1", "--format=%h %s", "main"]);
 	const target = resolve(snapshot);
+	if (existsSync(target) && !options.replace) fail(`${target} already exists. Pass --replace to replace it.`);
 	const partial = `${target}.partial-${String(process.pid)}`;
 	rmSync(partial, { recursive: true, force: true });
 	mkdirSync(join(partial, "state"), { recursive: true });
@@ -146,10 +147,10 @@ const rekey = ([manifest, stage, snapshot]: readonly string[], repoOption: strin
 
 const { values, positionals } = parseArgs({
 	allowPositionals: true,
-	options: { repo: { type: "string" }, "built-from": { type: "string" } },
+	options: { repo: { type: "string" }, "built-from": { type: "string" }, replace: { type: "boolean", default: false } },
 });
 const [command, ...rest] = positionals;
-if (command === "save") save(rest, { repo: values.repo, builtFrom: values["built-from"] });
+if (command === "save") save(rest, { repo: values.repo, builtFrom: values["built-from"], replace: values.replace });
 else if (command === "check") check(rest, values.repo);
 else if (command === "rekey") rekey(rest, values.repo);
 else fail(usage);
