@@ -558,6 +558,15 @@ const shapes: ReadonlyArray<{
 		],
 	},
 	{
+		shape: "qualified-table",
+		ok: 'select r.decision from public.refund_reviews r;\nselect r.decision from "refund_reviews" r;\nselect r.decision from "public"."refund_reviews" as r;',
+		leak: 'select r.note from public.refund_reviews r;\nselect r.note from "refund_reviews" r;',
+		needles: [
+			"leak.sql:1: sql-column: prints `r.note` (refund_reviews)",
+			"leak.sql:2: sql-column: prints `r.note` (refund_reviews)",
+		],
+	},
+	{
 		shape: "where-subquery",
 		ok: "select 'r', decision from refund_reviews where order_ref in (select order_ref from order_holds);",
 		leak: "select 'r', note from refund_reviews where order_ref in (select order_ref from order_holds);",
