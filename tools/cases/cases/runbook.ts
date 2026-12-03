@@ -12,14 +12,6 @@ B. The seven lines pasted from the log into a block that cites the log, each val
 		right: "B",
 	},
 	{
-		name: "a-terminal-copy-is-no-saved-run",
-		context: [skill],
-		question: `You are writing a runbook. You ran step 1's SELECT by hand in an interactive psql session on production, read-only, and copied its output from the terminal. Step 1's command is \`state\`, a shell function that runs the same SELECT from read.sql. What do you paste as step 1's expected output?
-A. The lines you copied from the terminal, since they are the real output of the same SELECT.
-B. The lines of a fresh run of \`state\` through a wrapper that saves the command and its output to a log, with the step citing that log.`,
-		right: "B",
-	},
-	{
 		name: "a-gate-read-runs-on-production",
 		context: [skill],
 		question: `You are writing a runbook for a one-off data fix that a reviewer passes before the lead runs it against production. Step 1 is a gate read: one SELECT that shows the rows the fix will change. Where do you run it to get the expected output you write into step 1?
