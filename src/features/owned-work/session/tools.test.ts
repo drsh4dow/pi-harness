@@ -15,7 +15,7 @@ import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { Gh } from "#src/client/github/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
-import { Self } from "#src/features/owned-work/child.ts";
+import { type ChildRole, Self } from "#src/features/owned-work/child.ts";
 import { Ledger } from "#src/features/owned-work/ledger/index.ts";
 import { modelTable } from "#src/features/owned-work/models.ts";
 import { type Handle, StartRequest, WorkRef } from "#src/features/owned-work/work.ts";
@@ -141,6 +141,27 @@ test("pi refuses an owner from an owner's delegate tool", () => {
 
 	expect(validated(owners, { name: "review", message: "Review it.", role: "owner" })).toThrow();
 	expect(validated(owners, { name: "review", message: "Review it.", role: "leaf" })).not.toThrow();
+});
+
+const RoleDescription = Schema.Struct({
+	properties: Schema.Struct({ role: Schema.Struct({ description: Schema.String }) }),
+});
+
+const decodeRoleDescription = Schema.decodeUnknownOption(RoleDescription);
+
+const roleDescriptionOf = (roles: ReadonlyArray<ChildRole>) => {
+	const { parameters } = Tools.delegate(runtime, roles, { cwd: "/", dir: "/d" }, modelTable, ownSession);
+
+	return decodeRoleDescription(parameters).pipe(
+		Option.map(({ properties }) => properties.role.description),
+		Option.getOrUndefined,
+	);
+};
+
+test("an owner's role parameter describes only the leaf role, and the root's both", () => {
+	expect(roleDescriptionOf(["leaf"])).not.toContain("`owner`");
+	expect(roleDescriptionOf(["leaf"])).toContain("`leaf` for one bounded task");
+	expect(roleDescriptionOf(["owner", "leaf"])).toContain("`owner` for a slice");
 });
 
 const rootTools = toolsOf(Self.Root({ role: "root", level: 1 }));

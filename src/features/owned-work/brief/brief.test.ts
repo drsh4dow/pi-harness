@@ -153,6 +153,14 @@ const briefRows: ReadonlyArray<BriefRow> = [
 		expect: refused("an owner starts leaves only: name role `leaf`"),
 	},
 	{
+		name: "an owner's call that names no role is told the leaf role only",
+		call: { name: "m", message: "m", model: "quick" },
+		roles: ["leaf"],
+		expect: refused(
+			"name a role, since neither the call nor an instructions file does: `leaf` for one bounded task, such as a search, a review, a verification lane or a scoped edit",
+		),
+	},
+	{
 		name: "an owner starts a leaf on an owner's instructions file when the call names the leaf role",
 		call: { name: "m", message: "m", role: "leaf", model: "quick", instructionsFile: "../owned.md" },
 		roles: ["leaf"],
@@ -173,12 +181,16 @@ const briefRows: ReadonlyArray<BriefRow> = [
 	{
 		name: "a call that names no role, with no instructions file, is a tool error that says what each role is for",
 		call: { name: "m", message: "m" },
-		expect: refused(`name a role, since neither the call nor an instructions file does: ${roleUses}`),
+		expect: refused(
+			`name a role, since neither the call nor an instructions file does: ${roleUses(["owner", "leaf"])}`,
+		),
 	},
 	{
 		name: "a call that names no role, with an instructions file that names none, is a tool error",
 		call: { name: "m", message: "m", instructionsFile: "../slow.md" },
-		expect: refused(`name a role, since neither the call nor an instructions file does: ${roleUses}`),
+		expect: refused(
+			`name a role, since neither the call nor an instructions file does: ${roleUses(["owner", "leaf"])}`,
+		),
 	},
 	{
 		name: "a delegate with a cwd starts in that folder, relative to the caller's",
