@@ -1,0 +1,38 @@
+{
+	"tables": {
+		"feature_switch": {
+			"id": "printable",
+			"enabled": "printable",
+			"updated_at": "printable"
+		},
+		"order_holds": {
+			"order_ref": "id",
+			"held_since": "printable"
+		},
+		"refund_reviews": {
+			"id": "printable",
+			"order_ref": "id",
+			"run_id": "id",
+			"decided_at": "printable"
+		},
+		"order_events": {
+			"id": "printable",
+			"order_ref": "id",
+			"created_at": "printable"
+		}
+	},
+	"allow": {
+		"feature_switch.updated_by": "the signed-in staff login the switch command records",
+		"order_holds.reason": "HoldReason, a CHECK of awaiting_stock and fraud_check",
+		"refund_reviews.decision": "approved or dismissed, a CHECK on the column",
+		"refund_reviews.reviewer": "the signed-in staff login",
+		"order_events.kind": "EventKind, a CHECK on the column"
+	},
+	"json_allow": {
+		"feature_switch.configs->>'auto_refund'": "a boolean switch key",
+		"order_events.source->>'origin'": "the writer's name, a constant in each writer"
+	},
+	"idioms": [
+		"\\(\\s*select\\s+string_agg\\(\\s*(\\w+)\\s*->>\\s*'name'\\s*,\\s*'[^']*'\\s*\\)\\s+from\\s+jsonb_array_elements\\(\\s*\\w+\\s*\\.\\s*data\\s*->\\s*'fields'\\s*\\)\\s+\\1\\s*\\)"
+	]
+}
