@@ -408,8 +408,14 @@ describe("the example runbook", () => {
 		expect(status).toBe(1);
 	});
 
-	test("without a column map, sql-column checks nothing", () => {
-		expect(checkEdited([printNote], { hashes: "rehashed", map: "none" }).status).toBe(0);
+	test("without a column map, sql-column checks nothing and says so on stderr", () => {
+		const notice = "runbook-check: sql-column was not checked: no --columns <map.json> given\n";
+		expect(checkEdited([printNote], { hashes: "rehashed", map: "none" })).toEqual({
+			status: 0,
+			stdout: "",
+			stderr: notice,
+		});
+		expect(check(example, ["read.sql"])).toEqual({ status: 0, stdout: "", stderr: notice });
 	});
 });
 
