@@ -373,6 +373,8 @@ DISTINCT_ON_RE = re.compile(r"\s*distinct\s+on\s*\(", re.I)
 LIST_END_RE = re.compile(r"\b(?:from|union|except|intersect)\b", re.I)
 WHEN_RE = re.compile(r"\bwhen\b", re.I)
 THEN_RE = re.compile(r"\bthen\b", re.I)
+# The field and `from` of `extract(<field> from <column>)`, which name no table or column.
+EXTRACT_RE = re.compile(r"\bextract\s*\(\s*((?:\w+|'[^']*')\s+from)\b", re.I)
 OUTPUT_ALIAS_RE = re.compile(r"(\S+)\s+(as\s+)?([A-Za-z_]\w*)\s*$", re.I)
 
 
@@ -398,6 +400,8 @@ def blank_comments_and_strings(sql: str) -> str:
 
 def blank_unprinted(code: str) -> str:
     out = list(TIME_ZONE_RE.sub(lambda match: " " * len(match.group()), code))
+    for extract in EXTRACT_RE.finditer(code):
+        out[extract.start(1) : extract.end(1)] = " " * len(extract.group(1))
     for when in WHEN_RE.finditer(code):
         for then in THEN_RE.finditer(code, when.end()):
             condition = code[when.end() : then.start()]

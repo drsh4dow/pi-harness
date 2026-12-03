@@ -586,6 +586,12 @@ const shapes: ReadonlyArray<{
 		],
 	},
 	{
+		shape: "extract",
+		ok: "select 'r', extract(epoch from decided_at), extract(year from r.decided_at) from refund_reviews r;",
+		leak: "select 'r', extract(epoch from note::timestamp) from refund_reviews;",
+		needles: ["leak.sql:1: sql-column: prints `note` (refund_reviews)"],
+	},
+	{
 		shape: "distinct-on",
 		ok: "select distinct on (decision) 'newest', decision, decided_at from refund_reviews order by decision, decided_at desc;",
 		leak: "select distinct on (order_ref) * from refund_reviews;\nselect distinct on (id) note from refund_reviews;",
