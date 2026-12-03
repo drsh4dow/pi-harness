@@ -291,7 +291,9 @@ def check_expect(folder: Path, unit: SectionOrStep, block: Block, variables: dic
         return
     log = [line.rstrip() for line in path.read_text(errors="replace").splitlines()]
     recorded = {" ".join(line[2:].split()) for line in log if line.startswith("$ ")}
-    if not unit.commands() & recorded:
+    # rec logs the command after the shell expands it, so a $VAR in the step matches any text.
+    patterns = [re.compile(".+?".join(map(re.escape, re.split(r"\$\{?\w+\}?", command)))) for command in unit.commands()]
+    if not any(pattern.fullmatch(line) for pattern in patterns for line in recorded):
         report(block.line, "expect-source", f"{source.group(1)} records no `$ <command>` of this step's bash block; save the run with rec")
     for number, text in block.lines:
         if text.strip() and not any(line_pattern(text).fullmatch(line) for line in log):

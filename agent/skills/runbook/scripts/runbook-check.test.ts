@@ -332,6 +332,24 @@ describe("the example runbook", () => {
 			expect(check(folder, ["--columns", columns, "runbook.md"])).toEqual({ status: 0, stdout: "", stderr: "" });
 		}));
 
+	test("a step command that holds a shell variable matches the expanded command its log records", () => {
+		const command = inRunbook(
+			"rec $X/runs/2-write.prod.log flip false",
+			"rec $X/runs/2-write.prod.log psql -X -v by=${BY} -f $X/write.sql",
+		);
+		const logged = (line: string): Edit => ({ file: "runs/2-write.log", from: "$ flip false", to: line });
+		const expanded = logged("$ psql -X -v by=lead.example -f /home/ops/runbooks/ORD-0000/write.sql");
+		expect(checkEdited([command, expanded], { hashes: "kept", map: "passed" })).toEqual({
+			status: 0,
+			stdout: "",
+			stderr: "",
+		});
+		const other = logged("$ psql -X -v by=lead.example -f /home/ops/runbooks/ORD-0000/read.sql");
+		const { status, stdout } = checkEdited([command, other], { hashes: "kept", map: "passed" });
+		expect(rulesOf(stdout)).toEqual(["expect-source"]);
+		expect(status).toBe(1);
+	});
+
 	const withHelper = (ref: string, file: string, listed: boolean) =>
 		inScratch((folder) => {
 			cpSync(example, folder, { recursive: true });
