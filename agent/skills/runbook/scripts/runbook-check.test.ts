@@ -498,8 +498,8 @@ const shapes: ReadonlyArray<{
 	{
 		shape: "json-path",
 		ok: "select 'e', e.kind, coalesce(e.source->>'origin','') from order_events e;",
-		leak: "select 'e', e.kind, coalesce(e.source->>'reason','') from order_events e;",
-		needles: ["prints `e.source`"],
+		leak: "select 'e', e.kind, coalesce(e.source->>'reason','') from order_events e;\nselect 'e', e.source->>'origin''note' from order_events e;",
+		needles: ["leak.sql:1: sql-column: prints `e.source`", "leak.sql:2: sql-column: prints `e.source`"],
 	},
 	{
 		shape: "output-alias",
