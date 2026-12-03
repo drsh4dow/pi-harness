@@ -22,7 +22,7 @@ rec() { local log=$1; shift; { echo "\$ $*"; "$@"; echo "exit=$?"; } 2>&1 | tee 
 ## Preconditions
 
 - A reviewer's PASS names this file's sha256. Else stop.
-- `(cd $X && sha256sum read.sql <helpers>)` prints this block. Else stop: a file changed after review.
+- `(cd $X && sha256sum read.sql <every other file in this folder, runs/ aside>)` prints this block. Else stop: a file changed after review.
 
 ```sha256
 <sha256>  read.sql

@@ -30,9 +30,10 @@ merges the one key. `rec <log> <command>` runs the command, saves `$ <command>`,
 ## Preconditions
 
 - A reviewer's PASS names this file's sha256. Else stop.
-- `(cd $X && sha256sum local-stack.sql read.sql write.sql)` prints this block. Else stop: a file changed after review.
+- `(cd $X && sha256sum columns.json local-stack.sql read.sql write.sql)` prints this block. Else stop: a file changed after review.
 
 ```sha256
+7b835a9779994ea413033d59e81d92a2de30a99c0bbf44a8124f60977eff09b2  columns.json
 33729fdb182667fa49fef1bc690042768e0a36070b7abfdcf615ae229e753b5a  local-stack.sql
 ec36080f37e9299a00ba522920bc150988c03f8f4697674af69ea54bf9386f39  read.sql
 f2bc2ffb1ffaad3cda44e3f3081200595cb428d4fd31203b5b103ecb4329ec0b  write.sql

@@ -82,7 +82,7 @@ const mutations: ReadonlyArray<{
 	{ rule: "section", edits: [inRunbook("## Known after this\n", "")], hashes: "kept" },
 	{ rule: "hash", edits: [{ file: "write.sql", from: " where name", to: " where  name" }], hashes: "kept" },
 	{
-		rule: "helper-listed",
+		rule: "file-listed",
 		edits: [inRunbook("f2bc2ffb1ffaad3cda44e3f3081200595cb428d4fd31203b5b103ecb4329ec0b  write.sql\n", "")],
 		hashes: "kept",
 	},
@@ -242,9 +242,11 @@ describe("the example runbook", () => {
 	test.each([
 		{ ref: "./read-helper.sh", file: "read-helper.sh" },
 		{ ref: "python3 $X/check.py", file: "check.py" },
-	])("a helper Setup runs as $ref fails helper-listed until the sha256 block lists it", ({ ref, file }) => {
+		{ ref: "bash helper", file: "helper" },
+		{ ref: "python3 -m check", file: "check.py" },
+	])("a helper Setup runs as $ref fails file-listed until the sha256 block lists it", ({ ref, file }) => {
 		const unlisted = withHelper(ref, file, false);
-		expect(rulesOf(unlisted.stdout)).toEqual(["helper-listed"]);
+		expect(rulesOf(unlisted.stdout)).toEqual(["file-listed"]);
 		expect(unlisted.status).toBe(1);
 		expect(withHelper(ref, file, true)).toEqual({ status: 0, stdout: "", stderr: "" });
 	});
