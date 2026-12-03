@@ -10,7 +10,7 @@ When the task matches no playbook, design one. The deliverable before any code i
 
 ## Start
 
-List the steps in your reply. The first is to read the `<principles>` list of the system prompt. Then add the phases below as steps.
+List the steps under `## Steps`. The first is to read the `<principles>` list of the system prompt. Then add the phases below as steps.
 
 ## Phase A: Frame
 
@@ -31,7 +31,7 @@ Decompose into atomic, independently-landable units. Sequence riskiest-unknown-f
 - Decide what fans out. Parallelize only across seams, and give each worker its own worktree or branch (principle-separate-before-serializing-shared-state). Don't over-fan. Pick each delegate's model for the job: `judgment` or `worker`, and its role: `owner` or `leaf`.
 - Write the designed phase list down. That list is what the human reviews.
 
-Then execute the design. Add its steps to the list in your reply as concrete items between the Phase C and Phase D entries. Run each under the Phase C loop discipline, and weave the Phase D log through them, a row as each step lands, rather than saving the whole trail for the end.
+Then execute the design. Add its steps to that list as concrete items between the Phase C and Phase D entries. Run each under the Phase C loop discipline, and weave the Phase D log through them, a row as each step lands, rather than saving the whole trail for the end.
 
 ## Phase C: Run the loop
 
