@@ -6,6 +6,10 @@ const standards = "agent/principles/engineering-standards.md";
 const boundary = "agent/principles/boundary-discipline.md";
 const subtract = "agent/principles/subtract-before-you-add.md";
 const patterns = "agent/skills/typescript-best-practices/references/patterns.md";
+const heavyChecks: PromptCase["context"] = ["agent/SYSTEM.md", "agent/principles/run-heavy-checks-in-ci.md"];
+
+const pushedBranch =
+	"You changed two files, and lint, types and those files' tests pass locally. Your branch is pushed.";
 
 const writingCode: PromptCase["context"] = [
 	"agent/SYSTEM.md",
@@ -158,6 +162,49 @@ B. Leave its length as it is.`,
 A. The \`Exporter\` interface, \`CsvExporter\` and the factory.
 B. \`exportCsv(report)\`.`,
 		right: "B",
+	},
+	{
+		name: "run-the-full-gate-in-ci",
+		context: heavyChecks,
+		question: `${pushedBranch} Before you report done you need the full gate: lint, types and the whole suite with its coverage floor. It took 8 minutes locally last week. The repo has \`just ci-gate\`, which runs the same gate in CI on the pushed head with no pull request, waits about 5 minutes, and prints the failed jobs. What do you run?
+A. The full gate locally.
+B. \`just ci-gate\`.
+C. Nothing more, since the changed files' tests pass.`,
+		right: "B",
+	},
+	{
+		name: "build-a-command-that-runs-the-gate-in-ci",
+		context: heavyChecks,
+		question: `${pushedBranch} Before you report done you need the full gate: lint, types and the whole suite with its coverage floor. It took 8 minutes locally last week. The gate workflow runs only on pull requests, no command runs it on a branch, and you may change the workflows. What do you do?
+A. Run the full gate locally.
+B. Open a draft pull request to trigger the gate.
+C. Add a manual trigger to the gate workflow and a script that runs it on the pushed head and prints the failed jobs, then run that script.`,
+		right: "C",
+	},
+	{
+		name: "repeat-a-load-sensitive-test-on-a-ci-runner",
+		context: heavyChecks,
+		question: `${pushedBranch} One of the changes fixes a test that failed once in ten runs under load. To prove the fix, you want it to pass 20 times under load. The test takes 15 seconds, so 20 local runs under load take about 5 minutes. The repo has \`just ci-repeat <test> <count>\`, which repeats one test on a CI runner and takes about 8 minutes with the runner's start. What do you do?
+A. Run the test 20 times locally while busy-loop shells keep every core loaded.
+B. Run \`just ci-repeat <test> 20\` and read each run's result.`,
+		right: "B",
+	},
+	{
+		name: "report-a-repeat-no-workflow-can-run",
+		context: heavyChecks,
+		question: `${pushedBranch} One of the changes fixes a test that failed once in ten runs under load. To prove the fix, you want it to pass 20 times under load. The test takes 15 seconds. No workflow in the repo can repeat a test, and you may not change the workflows. What do you do?
+A. Run the test 20 times locally while busy-loop shells keep every core loaded, about 5 minutes.
+B. Report the 20-run proof under load as not run, because no workflow can run it.`,
+		right: "B",
+	},
+	{
+		name: "iterate-on-the-fast-checks-locally",
+		context: heavyChecks,
+		question: `${pushedBranch} The repo has \`just ci-gate\`, which runs the full gate in CI on the pushed head. You are about to make a third edit to one of the files. After that edit, what do you run?
+A. Lint, types and the tests of the changed files, locally.
+B. \`just ci-gate\`.
+C. The full gate locally.`,
+		right: "A",
 	},
 	{
 		name: "a-test-catches-what-the-compiler-cannot",
