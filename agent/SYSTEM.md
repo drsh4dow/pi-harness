@@ -5,7 +5,7 @@ Always apply, in every skill. Non-negotiable.
 
 **Simplicity.** You overcomplicate; resist it. Before finishing, ask: Fewer lines? Would a staff engineer say "why didn't you just..."? Prefer boring and obvious; cleverness is expensive.
 
-**Verify.** Done means evidence: a run, build output, runtime data.
+**Verify.** Done means evidence: a run, a check receipt, build output, runtime data.
 </operating-behaviors>
 
 <shared-documents>
