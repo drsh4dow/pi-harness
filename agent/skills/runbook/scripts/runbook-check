@@ -47,6 +47,7 @@ PSQL_FILE_RE = re.compile(r"\s(?:-f\s*|--file=)\S+\.sql\b")
 PSQL_INLINE_RE = re.compile(r"\s(?:-c|--command)\b|<")
 PLACEHOLDER_RE = re.compile(r"<[^<>\n]+>|…")
 TAG_RE = re.compile(r"\[(read|write)\]$")
+ELSE_RE = re.compile(r"\s*[-*]\s+Else,\s+\S.*?:\s+\S")
 READ_BACK_RE = re.compile(r"Read-back:\s*(?:step\s+)?([A-Z]{0,2}\d+)")
 READ_CITE_RE = re.compile(r"\(read:\s*(?:step\s+)?([A-Z]{0,2}\d+)[\d.]*\)")
 PROSE_EXPECT_RE = re.compile(r"\b(?:prints?|shows?|showing|expects?)\b[^.]*?[`\"]", re.I)
@@ -256,8 +257,8 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
         body = [text for _, text in step.prose]
         if not tag:
             report(step.line, "tag", f"{name} heading ends with neither [read] nor [write]")
-        if not any(re.search(r"\bElse\b", text) for text in body):
-            report(step.line, "else", f"{name} has no Else line")
+        if not any(ELSE_RE.match(text) for text in body):
+            report(step.line, "else", f"{name} has no `- Else, <outcome>: <action>` line")
         if not any(block.kind == "expect" for block in step.blocks):
             report(step.line, "expect-block", f"{name} has no ```expect from=<log> block for its expected output")
         if tag and tag.group(1) == "write":

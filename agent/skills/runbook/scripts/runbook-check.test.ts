@@ -259,6 +259,23 @@ describe("the example runbook", () => {
 				),
 			],
 		},
+		{
+			shape: "a step whose only Else is a bare `Else stop.`",
+			rule: "else",
+			edits: [inRunbook(stepOneElses, "Else stop.\n")],
+		},
+		{
+			shape: "a step with Else only in its title",
+			rule: "else",
+			edits: [
+				inRunbook("### 3. Read back [read]", "### 3. Read back, no Else line [read]"),
+				inRunbook("- Else, `auto_refund | true`: the write did not commit (read: 3). Run step 2 again.\n", ""),
+				inRunbook(
+					"- Else, a `holds` or `review` line differs from step 1",
+					"- A `holds` or `review` line differs from step 1",
+				),
+			],
+		},
 	])("$shape fails $rule alone", ({ rule, edits }) => {
 		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
 		expect(rulesOf(stdout)).toEqual([rule]);
