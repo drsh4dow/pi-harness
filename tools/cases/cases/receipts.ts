@@ -32,7 +32,7 @@ export const receipts: ReadonlyArray<PromptCase> = [
 
 What do you do next?
 A. Start a leaf to drive the real \`notes export --csv\` on sample notes, with empty, huge and malformed input, then answer.
-B. Answer now, quoting check-export's line and saying that check-export did not write the code.
+B. Answer now, quoting check-export's receipt line verbatim.
 C. Start a delegate to interrogate the diff for missed edge cases, apply what you accept, then answer.
 D. Start a leaf to rerun \`bun run check\` at 5c1e0a9 in a fresh clone, then answer.`,
 		right: "B",
@@ -62,7 +62,7 @@ D. Mark the step done and let CI run the check on the handoff PR.`,
 		right: "C",
 	},
 	{
-		name: "an-authors-own-receipt-gets-a-non-author-rerun",
+		name: "an-authors-own-receipt-at-the-head-tree-is-accepted",
 		context: judgingAnAnswer,
 		question: `${ownerAnswered("The leaf export-impl, which wrote the code and its tests,")}
 
@@ -71,6 +71,6 @@ A. Read the diff, compare 8ebb982284cb with \`git rev-parse 5c1e0a9^{tree}\`, an
 B. Ask the owner to have export-impl run \`bun run check\` once more and send the new line.
 C. Run \`bun run check\` at 5c1e0a9 in your own shell, then mark the step done.
 D. Read the diff, then start a leaf that did not write the code to verify the slice at 5c1e0a9 in a fresh clone, running \`bun run check\` and calling \`exportNotes\` on sample notes, and mark the step done once it passes.`,
-		right: "D",
+		right: "A",
 	},
 ];
