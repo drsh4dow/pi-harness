@@ -357,6 +357,7 @@ ROWS_RE = re.compile(
     r"|\b(?:union|except|intersect|all|distinct)\s*(values)\b",
     re.I,
 )
+FROM_END_RE = re.compile(r"\b(?:where|group|order|limit|offset|having|window|union|except|intersect|returning|fetch|for|set)\b", re.I)
 DISTINCT_ON_RE = re.compile(r"\s*distinct\s+on\s*\(", re.I)
 LIST_END_RE = re.compile(r"\b(?:from|union|except|intersect)\b", re.I)
 WHEN_RE = re.compile(r"\bwhen\b", re.I)
@@ -481,7 +482,7 @@ def check_statement(path: Path, original: str, code: str, span: tuple[int, int],
         return problems
 
     aliases: dict[str, str] = {}
-    for match in TABLE_RE.finditer(statement):
+    for match in TABLE_RE.finditer(comma_joins_spelled(statement, depths)):
         table = match.group(2).lower()
         if (match.group(3) and match.group(1).lower() != "into") or table in KEYWORDS:
             continue
@@ -518,6 +519,19 @@ def check_statement(path: Path, original: str, code: str, span: tuple[int, int],
         for expression_start, expression_end in expressions(code, start, depths, each_start, each_end, depth):
             check_expression(original, code, expression_start, expression_end, aliases, derived, tables, report, depth == 0, columns)
     return problems
+
+
+def comma_joins_spelled(statement: str, depths: list[int]) -> str:
+    """The statement with each comma of a FROM list written as `join`, so TABLE_RE reads the table after it."""
+    out = list(statement)
+    for head in re.finditer(r"\bfrom\b", statement, re.I):
+        depth = depths[head.start()]
+        for i in range(head.end(), len(statement)):
+            if depths[i] < depth or (depths[i] == depth and FROM_END_RE.match(statement, i)):
+                break
+            if statement[i] == "," and depths[i] == depth:
+                out[i] = " join "
+    return "".join(out)
 
 
 def expressions(code: str, start: int, depths: list[int], list_start: int, list_end: int, depth: int) -> list[tuple[int, int]]:
