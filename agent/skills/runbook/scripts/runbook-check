@@ -18,6 +18,7 @@ except ImportError:
 Problem = tuple[str, int, str, str]
 
 USAGE = "Usage: runbook-check [--columns <map.json>] <runbook.md | file.sql>"
+NO_MAP = "runbook-check: sql-column was not checked: no --columns <map.json> given"
 
 REQUIRED_SECTIONS = (
     "What is written, and nothing else",
@@ -235,12 +236,15 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
     for path in case_files:
         if path not in listed:
             report(preconditions[0].line if preconditions else 1, "file-listed", f"{path.relative_to(folder)} has no line in the Preconditions sha256 block")
-    for path in sorted({path for path in set(case_files) | listed if path.suffix == ".sql" and path.is_file()}):
-        problems += check_sql(path, columns)
+    sql_files = sorted({path for path in set(case_files) | listed if path.suffix == ".sql" and path.is_file()})
     bash_lines = [line for unit in units for block in unit.blocks if block.kind == "bash" for line in block.lines]
-    for number, text in bash_lines if columns else []:
-        psql = PSQL_RE.search(text)
-        if psql and not text.lstrip().startswith("#") and (not PSQL_FILE_RE.search(text, psql.end()) or PSQL_INLINE_RE.search(text, psql.end())):
+    psql_lines = [(number, text, psql) for number, text in bash_lines if (psql := PSQL_RE.search(text)) and not text.lstrip().startswith("#")]
+    if columns is None and (sql_files or psql_lines):
+        print(NO_MAP, file=sys.stderr)
+    for path in sql_files if columns else []:
+        problems += check_sql(path, columns)
+    for number, text, psql in psql_lines if columns else []:
+        if not PSQL_FILE_RE.search(text, psql.end()) or PSQL_INLINE_RE.search(text, psql.end()):
             report(number, "sql-column", "psql runs SQL that is in no .sql file, which runbook-check cannot judge: run it with `psql -f <file>.sql`")
 
     for unit in units:
@@ -435,9 +439,7 @@ def enclosing_calls(code: str, start: int, position: int) -> list[str]:
     return stack
 
 
-def check_sql(path: Path, columns: ColumnMap | None) -> list[Problem]:
-    if columns is None:
-        return []
+def check_sql(path: Path, columns: ColumnMap) -> list[Problem]:
     original = path.read_text()
     code = blank_comments_and_strings(original)
     unreadable = [
@@ -657,7 +659,13 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 2
     runbook_path = Path(args[0]).resolve()
-    found = check_sql(runbook_path, columns) if runbook_path.suffix == ".sql" else check_runbook(runbook_path, columns)
+    if runbook_path.suffix != ".sql":
+        found = check_runbook(runbook_path, columns)
+    elif columns:
+        found = check_sql(runbook_path, columns)
+    else:
+        print(NO_MAP, file=sys.stderr)
+        found = []
     problems = sorted(set(found), key=lambda p: (p[0] != str(runbook_path), p))
     for file, line, rule, message in problems:
         print(f"{os.path.relpath(file)}:{line}: {rule}: {message}")

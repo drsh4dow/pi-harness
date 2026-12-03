@@ -40,7 +40,7 @@ Each problem line reads `<file>:<line>: <rule>: <problem>`, and the last line co
 
 ## The column map
 
-`sql-column` judges each printed column against the project's column map, the JSON file `--columns` names. Without one it checks nothing, so a project whose reads touch personal data passes its map on every run. The map describes one project's schema, so it lives in that project, beside its runbooks. Before you write a project's first map, or when a read prints a column or table the map leaves out, read [`references/column-map.md`](references/column-map.md) for its shape and how to add one.
+`sql-column` judges each printed column against the project's column map, the JSON file `--columns` names. Without one it checks nothing, prints `sql-column was not checked` to stderr and still exits 0, so a project whose reads touch personal data passes its map on every run. The map describes one project's schema, so it lives in that project, beside its runbooks. Before you write a project's first map, or when a read prints a column or table the map leaves out, read [`references/column-map.md`](references/column-map.md) for its shape and how to add one.
 
 ## What the review still judges
 
