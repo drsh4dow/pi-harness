@@ -164,7 +164,7 @@ The kit's `tools/budget.ts` holds the baseline. Each verb reads the tools' own o
 
 - `bun tools/budget.ts record` writes oxlint's counts to `oxlint-suppressions.json` through `--suppress-all` and `--prune-suppressions`, the boundary edges to `.dependency-cruiser-known-violations.json` through `depcruise src --baseline`, and to `budget.txt` the counts no native baseline holds: the type checker's `typescript(TS…)` codes and each `rules/*.yml` match, per file and rule. It writes a `baseline` line in `size-limits.txt` for each folder over 20 entries, and switches `check` to its baseline form. Once `budget.txt` exists, `record` writes only lower counts: it exits 1 and writes nothing while any count is above the baseline or new to it, and names each one. Commit what it writes.
 - `bun tools/budget.ts`, the check's step while a baseline exists, fails on a count above the baseline. It also fails on a count below it, so you run `record` and commit the lower count.
-- `bun tools/budget.ts finish`, at step 6, exits 1 while any count is left. Then it deletes the three baseline files and itself, and restores the raw tool calls in `check`.
+- `bun tools/budget.ts finish`, at step 6, exits 1 while any count is left. Then it deletes the three baseline files, `pins/`, `tools/pin.ts` and itself, and restores the raw tool calls in `check`.
 
 oxfmt needs no baseline, since `oxfmt` rewrites every file. `oxlint-suppressions.json` and `budget.txt` key each entry by file path, and `.dependency-cruiser-known-violations.json` by the paths of both ends of an edge, so a move renames the path in all three with the same scripted rewrite as its importers.
 
