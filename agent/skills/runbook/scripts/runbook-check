@@ -296,7 +296,9 @@ def check_expect(folder: Path, unit: SectionOrStep, block: Block, variables: dic
     if not any(pattern.fullmatch(line) for pattern in patterns for line in recorded):
         report(block.line, "expect-source", f"{source.group(1)} records no `$ <command>` of this step's bash block; save the run with rec")
     for number, text in block.lines:
-        if text.strip() and not any(line_pattern(text).fullmatch(line) for line in log):
+        if text.strip() and not PLACEHOLDER_RE.sub("", text).strip():
+            report(number, "expect-line", f"line is only placeholders, so any log line matches it: {text.strip()[:70]}")
+        elif text.strip() and not any(line_pattern(text).fullmatch(line) for line in log):
             report(number, "expect-line", f"not in {source.group(1)}: {text.strip()[:70]}")
 
 

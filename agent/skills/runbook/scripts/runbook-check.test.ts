@@ -332,6 +332,19 @@ describe("the example runbook", () => {
 			expect(check(folder, ["--columns", columns, "runbook.md"])).toEqual({ status: 0, stdout: "", stderr: "" });
 		}));
 
+	test("an expect line made only of placeholders fails expect-line", () => {
+		const edits = [
+			inRunbook(
+				"exit=0\n```\n\n- Else, `auto_refund | false`",
+				"<row>\n… <n>\nexit=0\n```\n\n- Else, `auto_refund | false`",
+			),
+		];
+		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
+		expect(rulesOf(stdout)).toEqual(["expect-line", "expect-line"]);
+		expect(stdout).toContain("only placeholders");
+		expect(status).toBe(1);
+	});
+
 	test("a step command that holds a shell variable matches the expanded command its log records", () => {
 		const command = inRunbook(
 			"rec $X/runs/2-write.prod.log flip false",
