@@ -108,6 +108,7 @@ What is left is what the callers use, and it stays in `index.ts`.
 | Relative imports end in `.ts`                                                                                                                        | `tools/ast-grep/rules/relative-import-extension.yml`                                        |
 | No unused file, export or dependency                                                                                                                 | `bun run knip`, `knip.jsonc`                                                                |
 | A test's git commands never reach a repository git exported to the suite                                                                             | `tools/test.sh`, `tools/gates/git-env.test.ts`                                              |
+| `bun run test` with no paths also runs the tests under `.pi/skills`, a folder bun's discovery skips                                                  | `tools/test.sh`, `tools/gates/test-paths.test.ts`                                           |
 | Each gate fails on a fixture that breaks it                                                                                                          | `tools/gates/gates.test.ts`                                                                 |
 | Credentials and session history stay out of git                                                                                                      | the allowlist `.gitignore`                                                                  |
 
