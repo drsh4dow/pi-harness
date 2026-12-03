@@ -357,6 +357,7 @@ ROWS_RE = re.compile(
     r"|\b(?:union|except|intersect|all|distinct)\s*(values)\b",
     re.I,
 )
+DISTINCT_ON_RE = re.compile(r"\s*distinct\s+on\s*\(", re.I)
 LIST_END_RE = re.compile(r"\b(?:from|union|except|intersect)\b", re.I)
 WHEN_RE = re.compile(r"\bwhen\b", re.I)
 THEN_RE = re.compile(r"\bthen\b", re.I)
@@ -546,6 +547,10 @@ class SelectList(NamedTuple):
 def select_list(code: str, start: int, end: int, depths: list[int], head: re.Match) -> SelectList:
     depth = depths[head.start() - start]
     list_start = head.end()
+    # `distinct on (…)` prints nothing itself, so the list starts after its closing paren.
+    distinct_on = DISTINCT_ON_RE.match(code, list_start, end)
+    if distinct_on:
+        list_start = next((i + 1 for i in range(distinct_on.end(), end) if depths[i - start] == depth), end)
     for i in range(list_start, end):
         if depths[i - start] < depth:
             return SelectList(list_start, i, depth)

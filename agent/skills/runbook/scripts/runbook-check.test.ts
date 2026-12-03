@@ -485,8 +485,8 @@ const shapes: ReadonlyArray<{
 	{
 		shape: "distinct-on",
 		ok: "select distinct on (decision) 'newest', decision, decided_at from refund_reviews order by decision, decided_at desc;",
-		leak: "select distinct on (order_ref) * from refund_reviews;",
-		needles: ["selects *"],
+		leak: "select distinct on (order_ref) * from refund_reviews;\nselect distinct on (id) note from refund_reviews;",
+		needles: ["leak.sql:1: sql-column: selects *", "leak.sql:2: sql-column: prints `note`"],
 	},
 ];
 
