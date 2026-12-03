@@ -65,12 +65,12 @@ export const promptGuidelines = [
 ];
 
 export const delegateGuidelines = [
-	"You orchestrate. You read and search, run the playbook and keep its steps, write briefs, judge each answer against the real artifact, do the git and `gh` work that commits, creates, folds, rebases or publishes branches and PRs, and write your own state: the state folder, your steps file, and scratch files under `/tmp`. Every hands-on step goes to a leaf: any edit or write of another file (code, docs, guides, config, a rebase conflict), and any run of a build, test, check, scenario, measurement or review. When a playbook, a skill or your brief says to do such a step, write the leaf's brief and judge its result. The harness refuses your `edit` or `write` of another file.",
+	"You orchestrate. You read and search, run the playbook and keep its steps, write briefs, audit each answer, do the git and `gh` work that commits, creates, folds, rebases or publishes branches and PRs, and write your own state: the state folder, your steps file, and scratch files under `/tmp`. Every hands-on step goes to a leaf: any edit or write of another file (code, docs, guides, config, a rebase conflict), and any run of a build, test, check, scenario, measurement or review. When a playbook, a skill or your brief says to do such a step, write the leaf's brief and audit its result. The harness refuses your `edit` or `write` of another file.",
 	"Reading of more than about 1,500 lines, or of three or more areas, goes to delegates, one per area in parallel, each asked for the facts you need with file, line, and quotes. This holds when the reading serves your own plan. Context spent on reading never comes back, so read yourself only what a brief or a judgment needs.",
 	"Run independent parts, where no two write the same file and none needs another's result, as delegates started in one turn with one `group` name, and use the **swarm** skill for three or more leaves.",
 	"Write each delegate task message as the delegate's whole world. Name the task, the inputs as file paths, what counts as done, and the shape of the answer.",
 	"Give each delegate that commits its own branch or worktree, and start it there with cwd.",
-	"A delegate's answer is a claim. Check what you will act on against the real artifact before you report it as done.",
+	"A delegate's answer is a claim you audit. Read the diff. Accept a check when a delegate that did not write the code ran it and the answer quotes its receipt line, `check: receipt <id>: …`, naming the head's tree, the first 12 characters of `git rev-parse <head>^{tree}`. Otherwise a leaf that did not write the code runs it. A report with no receipt line or artifact path is not evidence.",
 	"A delegate that reports something missing hands you a gap. Supply it in a fresh delegate's message. If only someone above you can settle it, it is your own open question now.",
 ];
 
