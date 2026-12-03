@@ -421,14 +421,21 @@ const shapes: ReadonlyArray<{
 	},
 	{
 		shape: "whole-rows",
-		ok: "lock table refund_reviews in share mode;\nselect 'r', count(*) from refund_reviews;\ncopy order_holds from stdin;",
-		leak: "table refund_reviews;\nselect 'r', decision from refund_reviews union table refund_reviews;\nvalues ((select note from refund_reviews limit 1));\ncopy (select note from refund_reviews) to stdout;\ndo $$ begin raise notice '%', (select note from refund_reviews limit 1); end $$;",
+		ok: "begin read only;\nset local statement_timeout = '5s';\nlock table refund_reviews in share mode;\nselect 'r', count(*) from refund_reviews;\nrollback;",
+		leak: "table refund_reviews;\nselect 'r', decision from refund_reviews union table refund_reviews;\nvalues ((select note from refund_reviews limit 1));\ncopy (select note from refund_reviews) to stdout;\ndo $$ begin raise notice '%', (select note from refund_reviews limit 1); end $$;\n(values ((select note from refund_reviews limit 1)));\nexplain analyze table refund_reviews;\nfetch all from reviews;\ncall print_reviews();\nexecute q;\nshow all;\ncopy order_holds from stdin;",
 		needles: [
 			"leak.sql:1: sql-column: `table` prints rows",
 			"leak.sql:2: sql-column: `table` prints rows",
 			"leak.sql:3: sql-column: `values` prints rows",
 			"leak.sql:4: sql-column: `copy` prints rows",
 			"leak.sql:5: sql-column: `do` prints rows",
+			"leak.sql:6: sql-column: `values` prints rows",
+			"leak.sql:7: sql-column: `explain` prints rows",
+			"leak.sql:8: sql-column: `fetch` prints rows",
+			"leak.sql:9: sql-column: `call` prints rows",
+			"leak.sql:10: sql-column: `execute` prints rows",
+			"leak.sql:11: sql-column: `show` prints rows",
+			"leak.sql:12: sql-column: `copy` prints rows",
 		],
 	},
 	{
@@ -451,6 +458,22 @@ describe("sql-column", () => {
 				expect(leak.stdout).toContain(needle);
 			}
 			expect(leak.stdout).not.toMatch(/prints `(at|zone|when|then|as)`/u);
+		}),
+	);
+
+	test.each([
+		"/* gate read */ table refund_reviews;",
+		"update refund_reviews set note=note returning /* id */ note;",
+		"select length(note) /* a note length */ from refund_reviews;",
+		"select 'r', length(note)\n  /* the note\n     stays hidden */\n  from refund_reviews;",
+		"\\set q 'select note from refund_reviews'\n:q;",
+	])("SQL the reader cannot read fails on one line naming what to write instead: %p", (sql) =>
+		inScratch((folder) => {
+			writeFileSync(join(folder, "read.sql"), `${sql}\n`);
+			const { status, stdout } = check(folder, ["--columns", columns, "read.sql"]);
+			expect(rulesOf(stdout)).toEqual(["sql-column"]);
+			expect(stdout).toMatch(/write each comment as `-- <text>`|pass values with `psql -v`/u);
+			expect(status).toBe(1);
 		}),
 	);
 });

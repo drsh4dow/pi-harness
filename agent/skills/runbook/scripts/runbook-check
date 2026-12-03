@@ -332,11 +332,19 @@ TABLE_RE = re.compile(r"\b(from|join|update|into|using)\s+(?:only\s+)?([A-Za-z_]
 JSON_PATH_RE = re.compile(r"\s*(?:::\s*jsonb?\s*)?((?:\s*->>?\s*(?:'[^']*'|-?\d+))+)")
 TIME_ZONE_RE = re.compile(r"\b(?:at|with|without)\s+time\s+zone\b", re.I)
 LIST_START_RE = re.compile(r"\b(?:select|returning)\b", re.I)
+# The statements runbook-check judges: those that print rows only through a select or returning list,
+# and those that print none. Any other statement fails, since no list names what it prints.
+STATEMENTS = frozenset(
+    "select with insert update delete merge begin start commit end rollback savepoint release set reset"
+    " lock create alter drop truncate grant revoke comment analyze vacuum".split()
+)
+LEAD_RE = re.compile(r"[\s(]*(\w+|\S+)")
+# SQL the reader cannot read: a block comment, and a psql command.
+UNREADABLE_RE = re.compile(r"/\*|\\\w*")
 ROWS_RE = re.compile(
-    r"(?:^|[()]|\b(?:union|except|intersect|all|distinct))\s*(table)\s+\w"
-    r"|(?:^|\b(?:union|except|intersect|all|distinct))\s*(values)\b"
-    r"|^\s*\\?(copy)\b(?=.*\bto\b)|^\s*(do)\b",
-    re.I | re.S,
+    r"(?:[()]|\b(?:union|except|intersect|all|distinct))\s*(table)\s+\w"
+    r"|\b(?:union|except|intersect|all|distinct)\s*(values)\b",
+    re.I,
 )
 LIST_END_RE = re.compile(r"\b(?:from|union|except|intersect)\b", re.I)
 WHEN_RE = re.compile(r"\bwhen\b", re.I)
@@ -401,7 +409,21 @@ def check_sql(path: Path, columns: ColumnMap | None) -> list[Problem]:
     if columns is None:
         return []
     original = path.read_text()
-    code = blank_unprinted(blank_comments_and_strings(original))
+    code = blank_comments_and_strings(original)
+    unreadable = [
+        (
+            str(path),
+            original.count("\n", 0, match.start()) + 1,
+            "sql-column",
+            "a /* block comment hides SQL from runbook-check: write each comment as `-- <text>`"
+            if match.group() == "/*"
+            else f"`{match.group()}` is a psql command runbook-check cannot judge: pass values with `psql -v` in the bash block",
+        )
+        for match in UNREADABLE_RE.finditer(code)
+    ]
+    if unreadable:
+        return unreadable
+    code = blank_unprinted(code)
     problems = []
     start = 0
     for end in [i for i, char in enumerate(code) if char == ";"] + [len(code)]:
@@ -421,6 +443,12 @@ def check_statement(path: Path, original: str, code: str, span: tuple[int, int],
     def report(offset: int, message: str) -> None:
         problems.append((str(path), original.count("\n", 0, offset) + 1, "sql-column", message))
 
+    lead = LEAD_RE.match(statement)
+    if not lead:
+        return problems
+    if lead.group(1).lower() not in STATEMENTS:
+        report(start + lead.start(1), f"`{lead.group(1).lower()}` prints rows runbook-check cannot judge: print them through a select list")
+        return problems
     for rows in ROWS_RE.finditer(statement):
         report(start + rows.start(rows.lastindex), f"`{rows.group(rows.lastindex).lower()}` prints rows runbook-check cannot judge: print them through a select list")
     depths = paren_depths(code, start, end)
