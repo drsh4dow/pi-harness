@@ -5,9 +5,27 @@ const linkSchema = z.object({ id: z.string(), reachable: z.boolean(), url: z.str
 
 type Link = z.infer<typeof linkSchema>;
 
-let lastWrite: Promise<void> = Promise.resolve();
+let lastTurn: Promise<unknown> = Promise.resolve();
 
-const readLinks = async (): Promise<Array<Link>> => {
+const inTurn = async <Result>(task: () => Promise<Result>): Promise<Result> => {
+	const previous = lastTurn;
+
+	const turn = async (): Promise<Result> => {
+		await Promise.allSettled([previous]);
+
+		return task();
+	};
+
+	const result = turn();
+
+	lastTurn = result;
+
+	const value = await result;
+
+	return value;
+};
+
+const load = async (): Promise<Array<Link>> => {
 	const { linksFile } = readConfig();
 
 	if (!(await Bun.file(linksFile).exists())) {
@@ -17,20 +35,18 @@ const readLinks = async (): Promise<Array<Link>> => {
 	return z.array(linkSchema).parse(await Bun.file(linksFile).json());
 };
 
+const readLinks = async (): Promise<Array<Link>> => {
+	const links = await inTurn(load);
+
+	return links;
+};
+
 const addLink = async (draft: Readonly<Omit<Link, "id">>): Promise<Link> => {
 	const link = { id: crypto.randomUUID(), reachable: draft.reachable, url: draft.url };
-	const previous = lastWrite;
 
-	const write = async (): Promise<void> => {
-		await Promise.allSettled([previous]);
-
-		const links = [...(await readLinks()), link];
-
-		await Bun.write(readConfig().linksFile, JSON.stringify(links));
-	};
-
-	lastWrite = write();
-	await lastWrite;
+	await inTurn(async () => {
+		await Bun.write(readConfig().linksFile, JSON.stringify([...(await load()), link]));
+	});
 
 	return link;
 };
