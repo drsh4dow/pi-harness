@@ -173,6 +173,7 @@ const gates: ReadonlyArray<Gate> = [
 	boundaryGate("root-files", {
 		[singleFile]: 'export { join } from "node:path";\n',
 	}),
+	boundaryGate("root-files-orphan", { [singleFile]: "export const orphan = 1;\n" }),
 	boundaryGate("root-imports", {
 		"src/gate-fixture-app.ts": "export {};\n",
 		"src/index.ts": 'export * from "#src/gate-fixture-app.ts";\n',
