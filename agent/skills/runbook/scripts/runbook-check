@@ -294,7 +294,7 @@ def check_expect(runbook_path: Path, folder: Path, unit: Unit, block: Block, var
 # id printed as a fragment, left() or right(), the map's allow names it, or it is wrapped in
 # length, octet_length, char_length, md5, sha256, count, jsonb_object_keys or jsonb_array_length,
 # or tested with `is [not] null`. A column the map lacks counts as unsafe, so a new column fails
-# closed. The map is the project's own; SKILL.md defines its JSON shape.
+# closed. The map is the project's own; references/column-map.md defines its JSON shape.
 
 PRINTABLE, ID = "printable", "id"
 MAP_KEYS = ("tables", "allow", "json_allow", "idioms")
