@@ -164,6 +164,15 @@ describe("the example runbook", () => {
 		expect(status).toBe(1);
 	});
 
+	test("a write that reads back with itself fails read-back alone", () => {
+		const { status, stdout } = checkEdited([inRunbook("Read-back: 3.\n", "Read-back: 2.\n")], {
+			hashes: "kept",
+			map: "passed",
+		});
+		expect(rulesOf(stdout)).toEqual(["read-back"]);
+		expect(status).toBe(1);
+	});
+
 	test("a failure that warns it proves no absence is no conclusion of one", () => {
 		const warning = inRunbook("Run step 3 (read: 3).", "Run step 3.");
 		expect(checkEdited([warning], { hashes: "kept", map: "passed" }).status).toBe(0);
