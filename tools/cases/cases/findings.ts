@@ -101,13 +101,7 @@ E. Known limits`,
 	},
 	{
 		name: "reviewer-lists-debt-under-its-own-heading",
-		context: [
-			reviewer,
-			triage,
-			"agent/playbooks/code-review-and-quality.md",
-			"agent/playbooks/autopilot-full.md",
-			"agent/playbooks/orchestrate.md",
-		],
+		context: [reviewer, triage, "agent/playbooks/code-review-and-quality.md", "agent/playbooks/autopilot-full.md"],
 		question: `You review a PR that adds a field to the CSV export. To check the new column's header, it adds a test that exports 100,000 rows, which adds 40 seconds to every run of the suite. A test of the header alone would take milliseconds, once the PR exposes the function that builds the header. Every acceptance criterion is met and every test passes. Where does the slow test's finding go in your review?
 A. Required Changes
 B. Optional
