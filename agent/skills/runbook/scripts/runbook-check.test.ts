@@ -164,6 +164,27 @@ describe("the example runbook", () => {
 		expect(status).toBe(1);
 	});
 
+	test.each([
+		{ shape: "an unnumbered heading", edits: [inRunbook("### 1. Gate read [read]", "### Gate. Gate read [read]")] },
+		{ shape: "an unnumbered bold heading", edits: [inRunbook("### 1. Gate read [read]", "**Gate read [read]**")] },
+	])("$shape under Steps fails step alone", ({ edits }) => {
+		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
+		expect(rulesOf(stdout)).toEqual(["step"]);
+		expect(status).toBe(1);
+	});
+
+	test("Steps with no numbered step fails step on each heading and on the section", () => {
+		const edits = [
+			inRunbook("### 1. Gate read [read]", "### Gate. Gate read [read]"),
+			inRunbook("### 2. Take", "### Flip. Take"),
+			inRunbook("### 3. Read back [read]", "### Readback. Read back [read]"),
+		];
+		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
+		expect(rulesOf(stdout)).toEqual(["step", "step", "step", "step"]);
+		expect(stdout).toContain("Steps has no step");
+		expect(status).toBe(1);
+	});
+
 	test("a write that reads back with itself fails read-back alone", () => {
 		const { status, stdout } = checkEdited([inRunbook("Read-back: 3.\n", "Read-back: 2.\n")], {
 			hashes: "kept",
