@@ -193,7 +193,7 @@ export const roleFieldsFor = Effect.fn("roleFieldsFor")(function* ({ cwd, state,
 
 	if (role === "leaf") {
 		return Option.isSome(design)
-			? yield* BadDelegate.make({ why: "a leaf takes no `design`: leave it out, or start an owner" })
+			? yield* BadDelegate.make({ why: "a leaf takes no `design`: leave it out" })
 			: { role, facts };
 	}
 

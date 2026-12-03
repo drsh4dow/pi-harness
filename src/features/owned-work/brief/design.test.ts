@@ -45,7 +45,13 @@ const designRows: ReadonlyArray<BriefRow> = [
 	{
 		name: "a leaf call that names a design is a tool error",
 		call: { name: "m", message: "m", role: "leaf", model: "quick", design: "yours" },
-		expect: refused("a leaf takes no `design`: leave it out, or start an owner"),
+		expect: refused("a leaf takes no `design`: leave it out"),
+	},
+	{
+		name: "an owner's leaf call that names a design is a tool error that offers no owner to start",
+		call: { name: "m", message: "m", role: "leaf", model: "quick", design: "yours" },
+		roles: ["leaf"],
+		expect: refused("a leaf takes no `design`: leave it out"),
 	},
 ];
 
