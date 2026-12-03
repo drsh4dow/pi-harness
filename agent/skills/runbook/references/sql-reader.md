@@ -20,7 +20,7 @@ It blanks `--` comments and the contents of string literals, splits each select 
 
 A leak passes:
 
-- SQL that is not in a `.sql` file, such as SQL inside a `.py` or `.sh` helper or a `psql -c` argument. Keep every read in a `.sql` file.
+- SQL that is not in a `.sql` file and that no bash-block line naming `psql` runs, such as SQL inside a `.py` or `.sh` helper, another client, or psql run through a variable (`$PSQL -c …`). A bash-block line naming `psql` fails unless it runs `-f <file>.sql` with no `-c`, heredoc or stdin. Keep every read in a `.sql` file.
 - A case `when` condition prints one bit per branch: `case when note like '%x%' then 1 end`.
 - `left(<id>, n)` and `right(<id>, n)` take any `n`. Keep it to 8 or fewer.
 - `allow` and `json_allow` trust the value sets they cite. A writer outside those sources is unchecked.

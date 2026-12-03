@@ -295,6 +295,17 @@ describe("the example runbook", () => {
 		expect(withHelper(ref, file, true)).toEqual({ status: 0, stdout: "", stderr: "" });
 	});
 
+	test.each([
+		{ shape: "psql -c", setup: "state() { psql -c 'select note from refund_reviews'; psql" },
+		{ shape: "a heredoc", setup: "state() { psql <<'SQL'\nselect note from refund_reviews;\nSQL\npsql" },
+		{ shape: "stdin", setup: "state() { psql < $X/notes.txt; psql" },
+	])("SQL a bash block passes to psql through $shape fails sql-column", ({ setup }) => {
+		const { status, stdout } = checkEdited([inRunbook("state() { psql", setup)], { hashes: "kept", map: "passed" });
+		expect(rulesOf(stdout)).toEqual(["sql-column"]);
+		expect(stdout).toContain("psql -f <file>.sql");
+		expect(status).toBe(1);
+	});
+
 	test("without a column map, sql-column checks nothing", () => {
 		expect(checkEdited([printNote], { hashes: "rehashed", map: "none" }).status).toBe(0);
 	});

@@ -41,6 +41,10 @@ BOLD_RE = re.compile(r"^\s*(?:\*\*|__)(?:[A-Z]{0,2}\d+\.|.*(?:\*\*|__)\s*(?:\[(?
 STEP_LIKE_RE = re.compile(r"\[(?:read|write)\]|^\s*<h[1-6]\b", re.I)
 FENCE_RE = re.compile(r"^(\s*)```\s*(.*?)\s*$")
 HASH_LINE_RE = re.compile(r"^([0-9a-f]{64})\s+\*?(\S+)$")
+# A bash block runs SQL only as `psql … -f <file>.sql`: no -c, no heredoc, no stdin.
+PSQL_RE = re.compile(r"\bpsql\b")
+PSQL_FILE_RE = re.compile(r"\s(?:-f\s*|--file=)\S+\.sql\b")
+PSQL_INLINE_RE = re.compile(r"\s(?:-c|--command)\b|<")
 PLACEHOLDER_RE = re.compile(r"<[^<>\n]+>|…")
 TAG_RE = re.compile(r"\[(read|write)\]$")
 READ_BACK_RE = re.compile(r"Read-back:\s*(?:step\s+)?([A-Z]{0,2}\d+)")
@@ -225,6 +229,11 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
             report(preconditions[0].line if preconditions else 1, "file-listed", f"{path.relative_to(folder)} has no line in the Preconditions sha256 block")
     for path in sorted({path for path in set(case_files) | listed if path.suffix == ".sql" and path.is_file()}):
         problems += check_sql(path, columns)
+    for unit in units if columns else []:
+        for number, text in [line for block in unit.blocks if block.kind == "bash" for line in block.lines]:
+            psql = PSQL_RE.search(text)
+            if psql and not text.lstrip().startswith("#") and (not PSQL_FILE_RE.search(text, psql.end()) or PSQL_INLINE_RE.search(text, psql.end())):
+                report(number, "sql-column", "psql runs SQL that is in no .sql file, which runbook-check cannot judge: run it with `psql -f <file>.sql`")
 
     for unit in units:
         for block in unit.blocks:
