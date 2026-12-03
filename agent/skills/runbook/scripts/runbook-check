@@ -32,7 +32,7 @@ BLOCK_KINDS = ("bash", "sha256", "expect")
 
 SECTION_RE = re.compile(r"^##\s+(.+?)\s*$")
 STEP_RE = re.compile(r"^(?:###\s+|\*\*)([A-Z]{0,2}\d+)\.\s+(.*?)\s*$")
-HEADING_RE = re.compile(r"^(?:###\s|\*\*.+\*\*\s*(?:\[(?:read|write)\])?\s*$)")
+HEADING_RE = re.compile(r"^(?:###|\*\*.+\*\*\s*(?:\[(?:read|write)\])?\s*$)")
 FENCE_RE = re.compile(r"^(\s*)```\s*(.*?)\s*$")
 HASH_LINE_RE = re.compile(r"^([0-9a-f]{64})\s+\*?(\S+)$")
 SQL_REF_RE = re.compile(r"[\w./${}-]*\.sql\b(?!:\d)")

@@ -167,6 +167,8 @@ describe("the example runbook", () => {
 	test.each([
 		{ shape: "an unnumbered heading", edits: [inRunbook("### 1. Gate read [read]", "### Gate. Gate read [read]")] },
 		{ shape: "an unnumbered bold heading", edits: [inRunbook("### 1. Gate read [read]", "**Gate read [read]**")] },
+		{ shape: "a four-hash heading", edits: [inRunbook("### 1. Gate read [read]", "#### 1. Gate read [read]")] },
+		{ shape: "a heading with no space", edits: [inRunbook("### 1. Gate read [read]", "###1. Gate read [read]")] },
 	])("$shape under Steps fails step alone", ({ edits }) => {
 		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
 		expect(rulesOf(stdout)).toEqual(["step"]);
