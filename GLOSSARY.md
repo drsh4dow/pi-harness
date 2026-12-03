@@ -227,6 +227,7 @@ Terms from the root role for the work the human hands the agent. See ADRs 0011, 
 - **Steps.** The checklist of the playbooks an agent runs: one line per step, plus its own items, under `## Steps`. The first open line is the current step.
   _Avoid_: todo list
 - **Steps file.** An owner's own file for its **steps**, keyed by its session id beside its answer, named in its brief and carried by its compaction.
+- **Runbook.** The steps a person or agent runs by hand against production, such as a one-off data fix, each expected output pasted from a saved run and the whole run only at the sha256 a reviewer passed. Not a **steps file**, which is an owner's own checklist.
 - **State label.** The hc label on a root agent's own terminal that names the state folder its session last wrote to.
 - **Trace and Actions panels.** herdr-app panels that draw the steps and decision trail, or the waiting items, of the focused agent's root.
 - **Fault.** A finding that counts: it fails an acceptance criterion, a gate, or a doc line, a user in good faith has a path to it, or it causes harm that cannot be undone. An ordinary failure of the outside world, such as a network or a dependency, is on a user's path.
