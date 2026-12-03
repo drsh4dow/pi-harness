@@ -108,7 +108,7 @@ test.each(Arr.map(levelRows, (row) => ({ ...row, starts: startsOf(row) })))(
 		expect({
 			rest: Arr.filter(names, (name) => name !== "delegate"),
 			roles: startableRoles(tools),
-			delegateLines: Arr.some(guidelines, Str.includes("Every hands-on step goes to a leaf")),
+			delegateLines: Arr.some(guidelines, Str.includes("Every edit or write of another file")),
 			lastLevelLine: Arr.some(guidelines, Str.includes("cannot start delegates of their own")),
 			ownerLine: Arr.some(guidelines, Str.includes("one owner per slice")),
 		}).toEqual({ rest: ["serve", "watch", "group", "cancel", "wait"], ...row.expect });
