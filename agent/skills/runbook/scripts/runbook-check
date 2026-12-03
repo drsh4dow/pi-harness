@@ -32,6 +32,7 @@ BLOCK_KINDS = ("bash", "sha256", "expect")
 
 SECTION_RE = re.compile(r"^##\s+(.+?)\s*$")
 STEP_RE = re.compile(r"^(?:###\s+|\*\*)([A-Z]{0,2}\d+)\.\s+(.*?)\s*$")
+HEADING_RE = re.compile(r"^(?:###\s|\*\*.+\*\*\s*(?:\[(?:read|write)\])?\s*$)")
 FENCE_RE = re.compile(r"^(\s*)```\s*(.*?)\s*$")
 HASH_LINE_RE = re.compile(r"^([0-9a-f]{64})\s+\*?(\S+)$")
 SQL_REF_RE = re.compile(r"[\w./${}-]*\.sql\b(?!:\d)")
@@ -174,6 +175,15 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
     for name in REQUIRED_SECTIONS:
         if not any(unit.section.lower().startswith(name.lower()) for unit in sections):
             report(1, "section", f"no `## {name}` section")
+    step_form = "write each step as `### <id>. <title> [read]` or `[write]`"
+    for unit in units:
+        if unit.section.lower().startswith("steps"):
+            for number, text in unit.prose:
+                if HEADING_RE.match(text) and not (unit.step_id and number == unit.line):
+                    report(number, "step", f"`{text.strip()[:60]}` is no step heading: {step_form}")
+    for unit in sections:
+        if unit.section.lower().startswith("steps") and not steps:
+            report(unit.line, "step", f"Steps has no step: {step_form}")
 
     listed: set[Path] = set()
     for unit in units:
