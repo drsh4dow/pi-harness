@@ -302,6 +302,29 @@ const shapes: ReadonlyArray<{
 		needles: ["prints `note`"],
 	},
 	{
+		shape: "returning",
+		ok: "update refund_reviews set decision = 'approved' returning left(order_ref::text, 8), decision;\ninsert into refund_reviews (order_ref, run_id, decision, reviewer) values ('a', 'b', 'approved', 'x') returning id;\nwith u as (delete from refund_reviews returning id) select 'deleted', count(*) from u;",
+		leak: "update refund_reviews set note = note returning note;\ninsert into refund_reviews (order_ref, note) values ('a', 'b') returning note;\ndelete from refund_reviews returning *;\nwith u as (update refund_reviews set decision = 'approved' returning note) select 'u', count(*) from u;",
+		needles: [
+			"leak.sql:1: sql-column: prints `note`",
+			"leak.sql:2: sql-column: prints `note`",
+			"leak.sql:3: sql-column: selects *",
+			"leak.sql:4: sql-column: prints `note`",
+		],
+	},
+	{
+		shape: "whole-rows",
+		ok: "lock table refund_reviews in share mode;\nselect 'r', count(*) from refund_reviews;\ncopy order_holds from stdin;",
+		leak: "table refund_reviews;\nselect 'r', decision from refund_reviews union table refund_reviews;\nvalues ((select note from refund_reviews limit 1));\ncopy (select note from refund_reviews) to stdout;\ndo $$ begin raise notice '%', (select note from refund_reviews limit 1); end $$;",
+		needles: [
+			"leak.sql:1: sql-column: `table` prints rows",
+			"leak.sql:2: sql-column: `table` prints rows",
+			"leak.sql:3: sql-column: `values` prints rows",
+			"leak.sql:4: sql-column: `copy` prints rows",
+			"leak.sql:5: sql-column: `do` prints rows",
+		],
+	},
+	{
 		shape: "distinct-on",
 		ok: "select distinct on (decision) 'newest', decision, decided_at from refund_reviews order by decision, decided_at desc;",
 		leak: "select distinct on (order_ref) * from refund_reviews;",
