@@ -342,8 +342,7 @@ For triaging `npm audit` findings and supply-chain risk (typosquatting, compromi
 
 ### Verification
 
-- [ ] Tests pass
-- [ ] Build succeeds
+- [ ] Tests pass and the build succeeds at the reviewed head, shown by a check receipt line or a CI run
 - [ ] Manual verification done (if applicable)
 
 ### Verdict
@@ -394,8 +393,7 @@ After review is complete:
 
 - [ ] All Critical issues are resolved
 - [ ] All Required (no-prefix) changes are resolved or explicitly deferred with justification
-- [ ] Tests pass
-- [ ] Build succeeds
+- [ ] Tests pass and the build succeeds at the reviewed head, shown by a check receipt line or a CI run
 - [ ] The verification story is documented (what changed, how it was verified)
 - [ ] Dependency upgrades were reviewed against their changelog, isolated per package, and verified by a green suite with the lockfile diff reviewed
 

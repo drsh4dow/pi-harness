@@ -20,7 +20,7 @@ Run Phase A steps 3 and 4 and Phase B of the **arena** skill, with three changes
 
 ## Verify
 
-Verify each finding per arena Phase F by rerunning its command. Keep a finding when the output shows the failure and the failure breaks the intent. Drop the rest. Merge findings that share a root cause.
+Keep a finding whose report quotes its command and the output that shows the failure, when that failure breaks the intent. Have a leaf rerun a finding's command only when that output is missing or does not show the failure. Drop the rest. Merge findings that share a root cause.
 
 Skip arena Phases C, D, and E. Adversaries find different failures, so the verdict keeps every verified finding, not one adversary's list.
 

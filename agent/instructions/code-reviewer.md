@@ -110,7 +110,7 @@ Sort each finding per **principle-triage-findings** before you label it. A findi
 ### Verification Story
 
 - Tests reviewed: [yes/no, observations]
-- Build verified: [yes/no]
+- Build verified: [the receipt line, CI run or your own run that shows it, or no]
 - Security checked: [yes/no, observations]
 
 VERDICT: PASS | PASS+NOTES | FAIL | INCOMPLETE
