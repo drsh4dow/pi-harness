@@ -1,0 +1,268 @@
+import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const checker = join(import.meta.dir, "runbook-check");
+const example = join(import.meta.dir, "example");
+const columns = join(example, "columns.json");
+
+interface Edit {
+	readonly file: string;
+	readonly from: string;
+	readonly to: string;
+}
+
+const inScratch = <T>(body: (folder: string) => T): T => {
+	const folder = mkdtempSync(join(tmpdir(), "runbook-check-"));
+	try {
+		return body(folder);
+	} finally {
+		rmSync(folder, { recursive: true, force: true });
+	}
+};
+
+const check = (cwd: string, args: ReadonlyArray<string>) => {
+	const run = spawnSync("python3", [checker, ...args], { cwd, encoding: "utf8" });
+	return { status: run.status, stdout: run.stdout, stderr: run.stderr };
+};
+
+const rulesOf = (stdout: string) => Array.from(stdout.matchAll(/^\S+:\d+: ([a-z-]+): /gmu), (match) => match[1]);
+
+const applyEdits = (folder: string, edits: ReadonlyArray<Edit>) => {
+	for (const { file, from, to } of edits) {
+		const path = join(folder, file);
+		const text = readFileSync(path, "utf8");
+		expect(text.split(from)).toHaveLength(2);
+		writeFileSync(path, text.replace(from, to));
+	}
+};
+
+const rehash = (folder: string) => {
+	const path = join(folder, "runbook.md");
+	const hashed = readFileSync(path, "utf8").replace(
+		/^[0-9a-f]{64}( {2}(\S+))$/gmu,
+		(_line, rest: string, file: string) =>
+			createHash("sha256")
+				.update(readFileSync(join(folder, file)))
+				.digest("hex") + rest,
+	);
+	writeFileSync(path, hashed);
+};
+
+const checkEdited = (
+	edits: ReadonlyArray<Edit>,
+	{ hashes, map }: { readonly hashes: "kept" | "rehashed"; readonly map: "passed" | "none" },
+) =>
+	inScratch((folder) => {
+		cpSync(example, folder, { recursive: true });
+		applyEdits(folder, edits);
+		if (hashes === "rehashed") {
+			rehash(folder);
+		}
+		return check(folder, map === "passed" ? ["--columns", columns, "runbook.md"] : ["runbook.md"]);
+	});
+
+const inRunbook = (from: string, to: string): Edit => ({ file: "runbook.md", from, to });
+
+const printNote: Edit = { file: "read.sql", from: "'note_len=' || coalesce(length(note), 0)", to: "note" };
+
+const stepOneElses = `- Else, \`auto_refund | false\`: someone took the key off already. Go to step 3.
+- Else, a \`holds\` or \`review\` line differs: a person or a job acted since this runbook was written. Stop and report the output.
+- Else, \`exit=\` is not 0 or no \`auto_refund\` line: the session failed. Run step 1 again once, then stop and report.
+`;
+
+const mutations: ReadonlyArray<{
+	readonly rule: string;
+	readonly edits: ReadonlyArray<Edit>;
+	readonly hashes: "kept" | "rehashed";
+}> = [
+	{ rule: "section", edits: [inRunbook("## Known after this\n", "")], hashes: "kept" },
+	{ rule: "hash", edits: [{ file: "write.sql", from: " where name", to: " where  name" }], hashes: "kept" },
+	{
+		rule: "sql-listed",
+		edits: [inRunbook("e4059a8cc2acf7fbfff312a71742291e88e46b533ab17e142b8306b9ab6c5eff  write.sql\n", "")],
+		hashes: "kept",
+	},
+	{ rule: "sql-column", edits: [printNote], hashes: "rehashed" },
+	{ rule: "fence", edits: [inRunbook("```expect from=runs/undo-readback.log", "```text")], hashes: "kept" },
+	{
+		rule: "expect-source",
+		edits: [inRunbook("from=runs/undo-readback.log", "from=runs/missing.log")],
+		hashes: "kept",
+	},
+	{
+		rule: "expect-line",
+		edits: [inRunbook("UPDATE 1\nexit=0\n```\n\nRead-back", '{"event": "switch_set"}\nexit=0\n```\n\nRead-back')],
+		hashes: "kept",
+	},
+	{
+		rule: "prose-expect",
+		edits: [
+			inRunbook(
+				"Expect:\n\n```expect from=runs/1-gate.log",
+				"It prints `auto_refund | true` first.\n\n```expect from=runs/1-gate.log",
+			),
+		],
+		hashes: "kept",
+	},
+	{ rule: "else", edits: [inRunbook(stepOneElses, "")], hashes: "kept" },
+	{
+		rule: "expect-block",
+		edits: [inRunbook("Expect:\n\n```expect from=runs/2-write.log\nUPDATE 1\nexit=0\n```\n", "")],
+		hashes: "kept",
+	},
+	{ rule: "tag", edits: [inRunbook("### 1. Gate read [read]", "### 1. Gate read")], hashes: "kept" },
+	{ rule: "read-back", edits: [inRunbook("Read-back: 3.\n", "")], hashes: "kept" },
+	{
+		rule: "nothing-written",
+		edits: [
+			inRunbook(
+				"Report both outputs.\n",
+				"Report both outputs.\n- Else, anything else: nothing was written. Report the output.\n",
+			),
+		],
+		hashes: "kept",
+	},
+];
+
+describe("the example runbook", () => {
+	test("passes with its column map: exit 0, no output", () => {
+		expect(check(example, ["--columns", columns, "runbook.md"])).toEqual({ status: 0, stdout: "", stderr: "" });
+	});
+
+	test.each(mutations)("a $rule mutation fails on that rule alone", ({ rule, edits, hashes }) => {
+		const { status, stdout } = checkEdited(edits, { hashes, map: "passed" });
+		expect(rulesOf(stdout)).toEqual([rule]);
+		expect(stdout.trimEnd().split("\n").at(-1)).toBe("1 problems");
+		expect(status).toBe(1);
+	});
+
+	test("a failure that warns it proves no absence is no conclusion of one", () => {
+		const warning = inRunbook("Run step 3 (read: 3).", "Run step 3.");
+		expect(checkEdited([warning], { hashes: "kept", map: "passed" }).status).toBe(0);
+	});
+
+	test("without a column map, sql-column checks nothing", () => {
+		expect(checkEdited([printNote], { hashes: "rehashed", map: "none" }).status).toBe(0);
+	});
+});
+
+describe("the command line", () => {
+	test("no runbook prints the usage and exits 2", () => {
+		const { status, stderr } = check(example, []);
+		expect(status).toBe(2);
+		expect(stderr).toContain("Usage: runbook-check [--columns <map.json>] <runbook.md | file.sql>");
+	});
+
+	test("a map of the wrong shape exits 2 and names the key", () =>
+		inScratch((folder) => {
+			writeFileSync(join(folder, "map.json"), JSON.stringify({ tables: { orders: { note: "text" } } }));
+			const { status, stderr } = check(example, ["--columns", join(folder, "map.json"), "runbook.md"]);
+			expect(status).toBe(2);
+			expect(stderr).toContain('"tables" maps each table');
+		}));
+});
+
+const shapes: ReadonlyArray<{
+	readonly shape: string;
+	readonly ok: string;
+	readonly leak: string;
+	readonly needles: ReadonlyArray<string>;
+}> = [
+	{
+		shape: "wrapped",
+		ok: "select 'r', length(note), md5(note), note is null from refund_reviews;",
+		leak: "select 'r', note from refund_reviews;",
+		needles: ["leak.sql:1: sql-column: prints `note` (refund_reviews)"],
+	},
+	{
+		shape: "whole-id",
+		ok: "select 'h', left(order_ref::text, 8) from order_holds;",
+		leak: "select 'h', order_ref from order_holds;",
+		needles: ["leak.sql:1: sql-column: prints the whole id `order_ref`"],
+	},
+	{
+		shape: "unknown-table",
+		ok: "select 'h', count(*) from order_holds;",
+		leak: "select 'x', count(*) from ledger_entries;",
+		needles: ["leak.sql:1: sql-column: reads ledger_entries, which the column map lacks"],
+	},
+	{
+		shape: "at-time-zone",
+		ok: "select 'r', left(r.id::text,8), r.decision, to_char(r.decided_at at time zone 'UTC','YYYY-MM-DD HH24:MI:SS'),\n       r.decided_at::timestamp with time zone\n  from refund_reviews r where r.order_ref = :'ref';",
+		leak: "select 'hold', to_char(held_since at time zone 'UTC','HH24:MI'), time from order_holds;\nselect 'r', to_char(r.decided_at at time zone 'UTC','YYYY-MM-DD'), r.note from refund_reviews r;",
+		needles: ["leak.sql:1: sql-column: prints `time`", "leak.sql:2: sql-column: prints `r.note`"],
+	},
+	{
+		shape: "case-when",
+		ok: "select 'r', case when r.note like '%refund%' then 'mentions' else 'none' end, r.decision from refund_reviews r;",
+		leak: "select 'r', case when r.decision = 'approved' then r.note else '' end from refund_reviews r;",
+		needles: ["leak.sql:1: sql-column: prints `r.note`"],
+	},
+	{
+		shape: "id-suffix",
+		ok: "select 'r', left(run_id,8)||'…'||right(run_id,4), right(order_ref::text,4) from refund_reviews;",
+		leak: "select 'e', right(data::text, 40) from order_events;",
+		needles: ["prints `data`"],
+	},
+	{
+		shape: "idiom",
+		ok: "select 'e', left(e.id::text,8), (select string_agg(f->>'name', ',') from jsonb_array_elements(e.data->'fields') f)\n  from order_events e;",
+		leak: "select 'e', (select string_agg(f->>'name' || '=' || f->>'value', ',') from jsonb_array_elements(e.data->'fields') f)\n  from order_events e;",
+		needles: ["leak.sql:1: sql-column: prints `e.data`"],
+	},
+	{
+		shape: "json-path",
+		ok: "select 'e', e.kind, coalesce(e.source->>'origin','') from order_events e;",
+		leak: "select 'e', e.kind, coalesce(e.source->>'reason','') from order_events e;",
+		needles: ["prints `e.source`"],
+	},
+	{
+		shape: "output-alias",
+		ok: "select 'r', length(note) as note, left(md5(note),8) note_md5 from refund_reviews;",
+		leak: "select 'r', note as note from refund_reviews;\nselect 'r', note n from refund_reviews;",
+		needles: ["leak.sql:1: sql-column: prints `note`", "leak.sql:2: sql-column: prints `note`"],
+	},
+	{
+		shape: "string-literal",
+		ok: "select 'r', 'note at time zone', length(note) from refund_reviews;",
+		leak: "select 'r', 'note at time zone', note from refund_reviews;",
+		needles: ["prints `note`"],
+	},
+	{
+		shape: "derived-table",
+		ok: "select 'newest', decision, left(run_id,8), to_char(decided_at at time zone 'UTC','YYYY-MM-DD HH24:MI')\n  from (select distinct on (decision) * from refund_reviews order by decision, decided_at desc) s order by 2;\nwith n as (select md5(note) h from refund_reviews) select 'note', left(h, 8) from n;",
+		leak: "select 'r', x from (select note as x from refund_reviews) s;\nselect 'r', s.note from (select note from refund_reviews) s;\nwith n as (select * from refund_reviews) select 'r', n.note::text from n;\nselect 'r', note from (select note as note from refund_reviews) s;",
+		needles: [
+			"leak.sql:1: sql-column: prints `note`",
+			"leak.sql:2: sql-column: prints `s.note`",
+			"leak.sql:3: sql-column: prints `n.note`",
+			"leak.sql:4: sql-column: prints `note`",
+		],
+	},
+	{
+		shape: "distinct-on",
+		ok: "select distinct on (decision) 'newest', decision, decided_at from refund_reviews order by decision, decided_at desc;",
+		leak: "select distinct on (order_ref) * from refund_reviews;",
+		needles: ["selects *"],
+	},
+];
+
+describe("sql-column", () => {
+	test.each(shapes)("$shape: the safe form passes and the leak fails on each printed column", (shape) =>
+		inScratch((folder) => {
+			writeFileSync(join(folder, "ok.sql"), `${shape.ok}\n`);
+			writeFileSync(join(folder, "leak.sql"), `${shape.leak}\n`);
+			expect(check(folder, ["--columns", columns, "ok.sql"])).toEqual({ status: 0, stdout: "", stderr: "" });
+			const leak = check(folder, ["--columns", columns, "leak.sql"]);
+			expect(leak.status).toBe(1);
+			for (const needle of shape.needles) {
+				expect(leak.stdout).toContain(needle);
+			}
+			expect(leak.stdout).not.toMatch(/prints `(at|zone|when|then|as)`/u);
+		}),
+	);
+});

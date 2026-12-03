@@ -1,0 +1,8 @@
+$ state
+BEGIN
+auto_refund | true | lead.example | 2026-12-03 12:42:39.995613+00
+holds | awaiting_stock | 2
+holds | fraud_check | 1
+review | 5f2c81aa | dismissed | note_len=46 | ops.bob
+ROLLBACK
+exit=0
