@@ -439,6 +439,15 @@ const shapes: ReadonlyArray<{
 		],
 	},
 	{
+		shape: "comma-join",
+		ok: "select 'r', r.decided_at, h.reason from order_holds h, refund_reviews r where r.order_ref = h.order_ref order by r.decided_at, h.reason;",
+		leak: "select p.id, r.decided_at from refund_reviews r, patients p where p.id = r.order_ref;\nselect r.note from order_holds h, refund_reviews r;",
+		needles: [
+			"leak.sql:1: sql-column: reads patients, which the column map lacks",
+			"leak.sql:2: sql-column: prints `r.note` (refund_reviews)",
+		],
+	},
+	{
 		shape: "where-subquery",
 		ok: "select 'r', decision from refund_reviews where order_ref in (select order_ref from order_holds);",
 		leak: "select 'r', note from refund_reviews where order_ref in (select order_ref from order_holds);",
