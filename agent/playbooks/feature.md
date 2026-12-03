@@ -4,7 +4,7 @@ when: "New or changed behavior, built from a named data shape: add or change a f
 
 ### Feature
 
-**You own the design. Plan, review, verify.** Delegate implementation. Stay in the lead.
+**You own the design. Plan, review, audit.** Delegate implementation. Stay in the lead.
 
 1. Name the acceptance criteria you build to, from the ticket, the spec, `STATE.md`, or the task message. When you cannot write them without guessing a product call, a root runs `playbooks/align.md` first, and a delegate stops and reports what is missing.
 2. Trace the affected subsystem.
@@ -16,7 +16,7 @@ when: "New or changed behavior, built from a named data shape: add or change a f
    - **Smallest safe decomposition.** If one worker is best, name why.
 5. Before you hand an owner a brief that carries a design it builds from, have the brief disputed once by a delegate started with `instructionsFile: ~/.pi/agent/instructions/dispute.md`, and apply what you accept.
 6. Hand code-writing to a delegate with the named data shape and its organizing structure per **principle-model-the-domain** (a state machine over scattered booleans, a table/registry over branching, a typed model over repeated shape assumptions), chosen before the delegate writes logic, and the acceptance criteria. Pick each delegate's model alias and role for the job. Delegate via the **arena** skill instead only for a contested shape that is costly to undo. No "standing by" reply that waits on a nested agent. Surgical edits, re-ground against the source for upstream-derived files. Port shared-primitive improvements to all consumers and verify each. Commit liberally. The step is done when each delegate's work is committed on your branch.
-7. Verify on the matching surface. "Inconclusive" or wrong-surface is not a pass. Flag it.
+7. Audit each delegate's diff and the proof it ran on the matching surface. "Inconclusive" or wrong-surface is not a pass. Flag it. The one independent verification runs per **Opening a PR**.
 8. Run one pass of `playbooks/code-simplification.md` over the whole diff that deletes what no acceptance criterion needs, and commit it. Then rebase into small, ordered commits.
    Use **principle-sequence-verifiable-units**, building, verifying, and committing each small unit before the next.
 9. Run **Opening a PR**.

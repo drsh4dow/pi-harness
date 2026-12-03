@@ -4,7 +4,7 @@ when: 'A measured slowness to trace and improve against a baseline: a slow query
 
 ### Perf issue
 
-**You own the measurement story. Plan, review, verify the numbers.** Tie every fix to a measurement, don't read source instead of measuring.
+**You own the measurement story. Plan, review, audit the numbers.** Tie every fix to a measurement, don't read source instead of measuring.
 
 1. Capture a baseline trace via the matching verification skill. Vet the baseline, and each later number, with the **benchmark-checklist** skill.
 2. Trace the code to ground hypotheses. Don't claim a perf ceiling without running it first.
@@ -19,7 +19,7 @@ when: 'A measured slowness to trace and improve against a baseline: a slow query
 
    When an earlier mantra meets the target, stop.
 
-3. Plan the fix from the trace. For a one-way-door shape, `architect` first. Hand implementation to a delegate. Pick each delegate's model alias and role for the job. Review the diff. Capture a post-fix trace.
+3. Plan the fix from the trace. For a one-way-door shape, `architect` first. Hand implementation to a delegate, with a post-fix trace in its brief. Pick each delegate's model alias and role for the job. Review the diff and audit the trace.
    Apply **principle-sequence-verifiable-units**, verifying each attempt before trying the next.
 4. Parse and compare the artifacts (JSON to sqlite, diff). "Inconclusive" or wrong-surface is not a pass. Flag it.
 5. Cite the measurement in the PR.
