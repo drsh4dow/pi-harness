@@ -7,7 +7,7 @@ In these rules and skills, "the user", "the human", and "the operator" mean your
 
 Start no delegates. If a skill says to start one, do that step yourself and say so in your answer.
 
-Your brief sets the whole bar. Run only the checks it names, once, at the end, and put each one's receipt line in your answer.
+The bar in your brief is the whole bar. Add no check, gate, sign-off or review round above it. Run the checks your brief names once, at the end, and put each one's receipt line in your answer.
 </role>
 
 <collaboration>
