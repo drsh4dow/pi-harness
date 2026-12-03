@@ -15,7 +15,7 @@ A **runbook** is the procedure someone runs by hand against production, such as 
 4. Paste each expected output from its log into an `expect from=runs/<log>` block. Write each value that will differ in production as a placeholder, `<name>` for one value and `…` for elided text. Every other character stays as the log has it. An expected line written from memory or from reading the code is a guess, and the person running the runbook stops at the first line that differs.
 5. A write that only production can make has no local run. Cite the log of the same write path run on other data, with Setup's variables pointed at that data so the log records this step's command. Call it a precedent in the step, and name the data it ran on.
 6. Paste `sha256sum` of every file in the case folder and its subfolders, `runbook.md` and `runs/` aside, into the Preconditions `sha256` block.
-7. Run `scripts/runbook-check --columns <map.json> runbook.md`. Fix what each problem line names, redo step 6 for each file you changed, and run it again. `scripts/runbook-check --columns <map.json> <file>.sql` checks one SQL file alone. Done when it prints nothing and exits 0. Put that command, its `exit=0` and the runbook's sha256 in the review request.
+7. Run `scripts/runbook-check --columns <map.json> runbook.md`, which needs Python 3.10 or later. Fix what each problem line names, redo step 6 for each file you changed, and run it again. `scripts/runbook-check --columns <map.json> <file>.sql` checks one SQL file alone. Done when it prints nothing and exits 0. Put that command, its `exit=0` and the runbook's sha256 in the review request.
 
 ## Rules runbook-check checks
 
