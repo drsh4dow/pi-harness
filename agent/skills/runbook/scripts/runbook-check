@@ -191,8 +191,9 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
         for number, text in unit.prose:
             heading = ATX_RE.match(text)
             if unit.step_id and number == unit.line:
-                pass
-            elif heading and len(heading.group(1)) == 2:
+                previous = text
+                continue
+            if heading and len(heading.group(1)) == 2:
                 report(number, "section", f"`{text.strip()[:60]}` is no section heading: write `## <section>` at the start of the line")
             elif unit.section.lower().startswith("steps") and (
                 heading or BOLD_RE.match(text) or STEP_LIKE_RE.search(text) or (SETEXT_RE.match(text) and previous.strip())
@@ -229,11 +230,11 @@ def check_runbook(runbook_path: Path, columns: "ColumnMap | None") -> list[Probl
             report(preconditions[0].line if preconditions else 1, "file-listed", f"{path.relative_to(folder)} has no line in the Preconditions sha256 block")
     for path in sorted({path for path in set(case_files) | listed if path.suffix == ".sql" and path.is_file()}):
         problems += check_sql(path, columns)
-    for unit in units if columns else []:
-        for number, text in [line for block in unit.blocks if block.kind == "bash" for line in block.lines]:
-            psql = PSQL_RE.search(text)
-            if psql and not text.lstrip().startswith("#") and (not PSQL_FILE_RE.search(text, psql.end()) or PSQL_INLINE_RE.search(text, psql.end())):
-                report(number, "sql-column", "psql runs SQL that is in no .sql file, which runbook-check cannot judge: run it with `psql -f <file>.sql`")
+    bash_lines = [line for unit in units for block in unit.blocks if block.kind == "bash" for line in block.lines]
+    for number, text in bash_lines if columns else []:
+        psql = PSQL_RE.search(text)
+        if psql and not text.lstrip().startswith("#") and (not PSQL_FILE_RE.search(text, psql.end()) or PSQL_INLINE_RE.search(text, psql.end())):
+            report(number, "sql-column", "psql runs SQL that is in no .sql file, which runbook-check cannot judge: run it with `psql -f <file>.sql`")
 
     for unit in units:
         for block in unit.blocks:
@@ -461,12 +462,11 @@ def check_statement(path: Path, original: str, code: str, span: tuple[int, int],
         return problems
     depths = paren_depths(code, start, end)
     rows = list(ROWS_RE.finditer(statement))
-    top_level = [word for word in re.finditer(r"\b(?:insert|values)\b", statement, re.I) if depths[word.start()] == 0]
-    if top_level and top_level[0].group().lower() == "values":
+    top_level = [word for word in re.finditer(r"\b(insert|values)\b", statement, re.I) if depths[word.start()] == 0]
+    if top_level and top_level[0].group(1).lower() == "values":
         rows.append(top_level[0])
     for row in rows:
-        word = row.group(row.lastindex or 0)
-        report(start + row.start(row.lastindex or 0), f"`{word.lower()}` prints rows runbook-check cannot judge: print them through a select list")
+        report(start + row.start(row.lastindex), f"`{row.group(row.lastindex).lower()}` prints rows runbook-check cannot judge: print them through a select list")
     lists: list[SelectList] = []
     for head in LIST_START_RE.finditer(code, start, end):
         each_start, each_end, depth = select_list(code, start, end, depths, head)
