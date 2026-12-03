@@ -66,7 +66,7 @@ Done when the work is committed, and the check exits 0 on a clean checkout after
 
 ## 5. Burn the baseline down
 
-A new repo goes on to step 6. Up to about 20,000 lines of source, run under the autonomous-run playbook, with this step's done line as the exit. Past that, run under orchestrate with the slices of `large-repo.md`. There an integration owner makes the edits reserved for you, and you still read each diff and audit its receipts.
+A new repo goes on to step 6. Up to about 20,000 lines of source, run under the autonomous-run playbook, with this step's done line as the exit. Past that, run under the **figure-it-out** skill with the slices of `large-repo.md`. There an integration owner makes the edits reserved for you, and you still read each diff and audit its receipts.
 
 Give each module one owner, a delegate in its own worktree on its own branch. The owners of `primitives/` and `client/` run first, since features' parts move into them. Modules with no import between them run in parallel, and you settle a shared importer's lines, such as the entry file's, when you rebase the later branch. Each owner's brief says:
 

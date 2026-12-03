@@ -81,7 +81,7 @@
 		"negative": [
 			{
 				"prompt": "Own this migration until it lands, over many days and repos",
-				"owner": "orchestrate"
+				"owner": "figure-it-out"
 			}
 		]
 	},
@@ -469,14 +469,12 @@
 			{
 				"prompt": "Migrate every call site of the old logger across the monorepo",
 				"topK": 3
+			},
+			{
+				"prompt": "Run this whole project over the coming weeks with many stacked PRs"
 			}
 		],
-		"negative": [
-			{
-				"prompt": "Run this whole project over the coming weeks with many stacked PRs",
-				"owner": "orchestrate"
-			}
-		]
+		"negative": []
 	},
 	"grilling": {
 		"positive": [
@@ -654,25 +652,6 @@
 			{
 				"prompt": "Check on PR 123",
 				"owner": "babysit"
-			}
-		]
-	},
-	"orchestrate": {
-		"positive": [
-			{
-				"prompt": "Run this whole project, it will take weeks"
-			},
-			{
-				"prompt": "Own this migration until it lands"
-			},
-			{
-				"prompt": "Drive the VoB automation project to completion, take every ticket assigned to me"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Run until done: get this one test suite green",
-				"owner": "autonomous-run"
 			}
 		]
 	},
@@ -961,7 +940,7 @@
 		"negative": [
 			{
 				"prompt": "Run this whole project, it will take weeks",
-				"owner": "orchestrate"
+				"owner": "figure-it-out"
 			}
 		]
 	},
