@@ -24,7 +24,7 @@ const entriesOverFolderCap = 21;
 const singleFile = "src/gate-fixture.ts";
 const repo = path.join(import.meta.dir, "..");
 const bin = (name: string): string => path.join(repo, "node_modules", ".bin", name);
-const oxlint = [bin("oxlint"), singleFile];
+const oxlint = [bin("oxlint"), "--format=agent", singleFile];
 const listed = await $`git ls-files -z -co --exclude-standard`.cwd(repo).text();
 const repoFiles = listed.split("\0").filter((file) => file !== "");
 
