@@ -231,6 +231,13 @@ describe("the example runbook", () => {
 		expect(status).toBe(1);
 	});
 
+	test("a ~~~sql block fails fence alone, like a ```sql one", () => {
+		const pasted = inRunbook("Read-back: 3.\n", "Read-back: 3.\n\n~~~sql\nselect note from refund_reviews;\n~~~\n");
+		const { status, stdout } = checkEdited([pasted], { hashes: "kept", map: "passed" });
+		expect(rulesOf(stdout)).toEqual(["fence"]);
+		expect(status).toBe(1);
+	});
+
 	test("a write that reads back with an earlier read fails read-back alone", () => {
 		const { status, stdout } = checkEdited([inRunbook("Read-back: 3.\n", "Read-back: 1.\n")], {
 			hashes: "kept",

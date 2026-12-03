@@ -39,7 +39,7 @@ ATX_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]|$)")
 SETEXT_RE = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
 BOLD_RE = re.compile(r"^\s*(?:\*\*|__)(?:[A-Z]{0,2}\d+\.|.*(?:\*\*|__)\s*(?:\[(?:read|write)\])?\s*$)")
 STEP_LIKE_RE = re.compile(r"\[(?:read|write)\]|^\s*<h[1-6]\b", re.I)
-FENCE_RE = re.compile(r"^(\s*)```\s*(.*?)\s*$")
+FENCE_RE = re.compile(r"^(\s*)(?:```|~~~)\s*(.*?)\s*$")
 HASH_LINE_RE = re.compile(r"^([0-9a-f]{64})\s+\*?(\S+)$")
 # A bash block runs SQL only as `psql … -f <file>.sql`: no -c, no heredoc, no stdin.
 PSQL_RE = re.compile(r"\bpsql\b")
