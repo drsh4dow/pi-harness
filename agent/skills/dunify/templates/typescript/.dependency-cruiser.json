@@ -25,6 +25,17 @@
 			"to": {}
 		},
 		{
+			"name": "root-files-orphan",
+			"severity": "error",
+			"comment": "Directly in src/ sit only the entry index.ts, the registry registry.ts and tests. Place this file in a feature, a client or primitives/ by the placement order in CODING_STANDARDS.md.",
+			"from": {
+				"orphan": true,
+				"path": "^src/[^/]+$",
+				"pathNot": ["^src/(index|registry)\\.ts$", "\\.test\\.ts$"]
+			},
+			"to": {}
+		},
+		{
 			"name": "root-imports",
 			"severity": "error",
 			"comment": "A file directly in src/ imports only src/registry.ts and the edge files of features, client/ and primitives/. Move what it imports into a feature, a client or primitives/ by the placement order in CODING_STANDARDS.md.",
