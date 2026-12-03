@@ -63,7 +63,7 @@ bun "$skill/scripts/snapshot.ts" check "$skill/evals/dunify.json" <snapshot-dir>
 "$skill/scripts/seed-root.sh" [--dry-run] <snapshot-dir> "$run/agent" "$run" 900
 ```
 
-- Save once the stage's done line holds and `main` is committed, since `save` refuses a dirty project. The state folder's last two segments, `<project>/<work>`, are where a seeded root finds it, so the resume prompt names `~/.local/state/pi-agent/<project>/<work>/`.
+- Save once the stage's done line holds and `main` is committed, since `save` refuses a dirty project. It also refuses a snapshot folder that exists, naming it. Pass `--replace` to replace one, and `save` writes the new snapshot beside it, then renames it into place. The state folder's last two segments, `<project>/<work>`, are where a seeded root finds it, so the resume prompt names `~/.local/state/pi-agent/<project>/<work>/`.
 - `seed-root.sh` takes the place of the Launch block's `git init` lines and the `headless-root.sh` call, in a fresh run folder. It checks the key against the checkout the agent folder runs and exits 3 on a stale snapshot, naming each changed file. Then it clones the bundle to `$run/project` on `main` with no remote, copies `state/` to `$run/home/.local/state/pi-agent/<project>/<work>/` and runs `headless-root.sh` with `prompt.txt`. `--dry-run` stops before `pi`.
 - A snapshot stale only through files the steps before its boundary never read keeps its run: `snapshot.ts rekey <manifest> <stage> <snapshot-dir> --repo <checkout>` prints the changed files and stores the new key. Any other stale snapshot is rebuilt from a run seeded at the stage before it.
 

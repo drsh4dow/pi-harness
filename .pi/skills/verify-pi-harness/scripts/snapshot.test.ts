@@ -1,6 +1,16 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+	appendFileSync,
+	cpSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -42,7 +52,7 @@ const world = () => {
 	return { root, checkout, project, state, agent, snapshot: join(root, "snapshot") };
 };
 
-const save = (w: ReturnType<typeof world>) =>
+const save = (w: ReturnType<typeof world>, ...flags: string[]) =>
 	run("bun", [
 		snapshotScript,
 		"save",
@@ -54,7 +64,15 @@ const save = (w: ReturnType<typeof world>) =>
 		w.snapshot,
 		"--repo",
 		w.checkout,
+		...flags,
 	]);
+
+const snapshotBytes = (snapshot: string) =>
+	Object.fromEntries(
+		readdirSync(snapshot, { recursive: true, withFileTypes: true })
+			.filter((entry) => entry.isFile())
+			.map((entry) => [join(entry.parentPath, entry.name), readFileSync(join(entry.parentPath, entry.name))]),
+	);
 
 const check = (w: ReturnType<typeof world>) =>
 	run("bun", [snapshotScript, "check", manifest, w.snapshot, "--repo", w.checkout]);
@@ -91,6 +109,25 @@ test("a key edited by hand is stale", () => {
 	const stale = check(w);
 	expect(stale.status).toBe(1);
 	expect(stale.output).toContain("edited by hand");
+});
+
+test("a second save refuses to replace the snapshot unless --replace is passed", () => {
+	const w = world();
+	expect(save(w).status).toBe(0);
+	const first = snapshotBytes(w.snapshot);
+	writeFileSync(join(w.project, "b.txt"), "b\n");
+	git(w.project, "add", "b.txt");
+	git(w.project, "commit", "-qm", "second");
+
+	const refused = save(w);
+	expect(refused.status).toBe(2);
+	expect(refused.output).toContain(`${w.snapshot} already exists`);
+	expect(snapshotBytes(w.snapshot)).toEqual(first);
+
+	expect(save(w, "--replace").status).toBe(0);
+	const runDir = join(w.root, "run");
+	expect(seed(w, runDir).status).toBe(0);
+	expect(git(join(runDir, "project"), "rev-parse", "HEAD").output).toBe(git(w.project, "rev-parse", "main").output);
 });
 
 test("a project with uncommitted changes is not saved", () => {
