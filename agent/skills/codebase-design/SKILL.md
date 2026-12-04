@@ -1,6 +1,6 @@
 ---
 name: codebase-design
-description: "Dune's layout and deep-module words. Deciding where new or moved code goes, designing a module's interface or seam, or another skill needs these words."
+description: "Dunst's layout and deep-module words. Deciding where new or moved code goes, designing a module's interface or seam, or another skill needs these words."
 user-invocable: false
 ---
 
@@ -8,7 +8,7 @@ user-invocable: false
 
 ## The contributor model
 
-Dune, Lauren Tan's client framework for agents, assumes each contributor arrives with a narrow prompt and a few nearby files. Such an agent will:
+Dunst derives from Dune, Lauren Tan's client framework for agents. Dune assumes each contributor arrives with a narrow prompt and a few nearby files. Such an agent will:
 
 - "copy the nearest working pattern;"
 - "edit the file already open;"
@@ -67,7 +67,7 @@ Place any new or moved code by the first question that fits. This is the **place
 2. Does it write a durable value or know an outside system? It goes in `client/`, in the client that already owns that value or system when one exists.
 3. Is it a concept with its own interface? It becomes its own module, with its tests inside.
 
-The rest stays in its feature, and what callers use sits in its edge file. The pi harness, not Dune, sets the caps. A file holds at most 600 lines, and a folder at most 20 entries, counting the files and folders directly in it.
+The rest stays in its feature, and what callers use sits in its edge file. Dunst, not Dune, sets the caps. A file holds at most 5,000 tokens, counted as its bytes divided by 4, and a folder at most 20 entries, counting the files and folders directly in it.
 
 **The folder rule.** A file over the cap becomes a folder named for its concept, with what callers use in its edge file and its parts placed by the placement order, never a suffixed sibling such as `report-utils.ts`. A folder over the cap groups its entries into such folders, related features into a group with its own edge file, crowded tests into folders named for the behavior they exercise. A file stays whole past the cap only with an exception.
 
