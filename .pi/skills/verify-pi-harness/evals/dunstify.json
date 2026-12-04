@@ -31,7 +31,7 @@
 				"agent/skills/dunstify/roles/gate-builder.md",
 				"agent/skills/dunstify/roles/exemplar-builder.md",
 				"agent/skills/dunstify/roles/doc-builder.md",
-				"agent/skills/dunstify/scripts/{kit,pin}.ts",
+				"agent/skills/dunstify/scripts/kit.ts",
 				"agent/skills/dunstify/scripts/*.sh",
 				"agent/skills/dunstify/templates/collisions.test.ts",
 				"agent/skills/dunstify/templates/fixtures/**"

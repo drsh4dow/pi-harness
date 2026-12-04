@@ -14,13 +14,13 @@ Read the **codebase-design** skill, each of your gates' rows in [`references/gat
 2. **Make each message name the fix.** The owner's function, the edge file, the folder rule or the reserved filename. Where the tool prints its own text, pair that text with the fix in your answer.
    Check: quote each message.
 3. **Write a fixture per gate.** One file that breaks the gate for each spelling its row names, kept outside every path the check scans. For Boundaries, include an import from outside a folder three deep that reaches past its edge file.
-   Check: a test in the check's test run copies each fixture into place, expects the gate to fail with its message, and removes it.
+   Check: a test in the check's test run copies each fixture into place, expects the gate to fail with its message, and removes it. A gate that runs in CI only, such as UI properties, proves its fixture where the gate runs.
 4. **Run the builder check and commit.**
    Check: the builder check exits 0 on your branch head. Quote its last line with the head's commit.
 
 ## Done
 
-Done when every gate of your config file fails on its fixture inside the test run, and the builder check exits 0 on your branch head.
+Done when every gate of your config file fails on its fixture where it runs, and the builder check exits 0 on your branch head.
 
 ## Answer
 

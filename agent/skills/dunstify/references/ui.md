@@ -47,7 +47,7 @@ export default defineConfig({
 ```
 
 - `allow: ["layout"]` lets a page set margin and width on a component. A bare `"error"` rejects every class on one.
-- The override is the plugin's own setup for the component directory, the `ui` alias of `components.json`, where components style themselves. Record it in the ledger with that reason. Without it, the `button.tsx` that `init` writes fails `no-arbitrary-values` six times.
+- The override is the plugin's own setup for the component directory, the `ui` alias of `components.json`, where components style themselves. The root proposes it at the stop among the rules off, with that reason as its pick, and the ledger holds it once approved. Without it, the `button.tsx` that `init` writes fails `no-arbitrary-values` six times.
 - ESLint takes the same rules and override in a flat config, with `import { plugin as shadcn } from "@shadcn/lint"` under `plugins: { shadcn }`.
 - Oxlint reads only the script blocks of `.vue` and `.svelte` files. For those templates, lint with ESLint and `vue-eslint-parser` or `svelte-eslint-parser`.
 - Each message names the fix, such as `"p-[13px]" hardcodes an off-token value. Use "p-3.25" instead`.
@@ -62,7 +62,7 @@ Bombadil's `terminal` driver is marked experimental. For a terminal UI, the stop
 
 Under the layout map, the root lists one **property** per durable value the UI shows. A property is a sentence that holds in every state, such as "a note the list has shown stays shown".
 
-For a legacy repo, have a gate scout run the default properties on the untouched app before you send the design. The stop then proposes three things: the properties, the default properties that fail today with their traces, and the `cn` swap.
+For a legacy repo the stop proposes two things: the properties and the `cn` swap. No scout runs the app before the stop. The gate builder runs the default properties on the untouched app, leaves each one that fails out of the specification, and names it in its answer as a bug the run keeps.
 
 ### Build
 
@@ -116,4 +116,4 @@ Done when the run exits 0 on the app and 2 on the fixture.
 
 ### A legacy repo
 
-Where a default property fails on the untouched app, replace the `export *` line with `defaultActions` from `@antithesishq/bombadil/browser/defaults` and the names that hold from `@antithesishq/bombadil/browser/defaults/properties`. The hand back lists each dropped property with its trace. It goes back into the specification once the app holds it.
+Where a default property fails on the untouched app, replace the `export *` line with `defaultActions` from `@antithesishq/bombadil/browser/defaults` and the names that hold from `@antithesishq/bombadil/browser/defaults/properties`. The gate builder names each dropped property with its trace, and the hand back lists it among the bugs the run keeps. It goes back into the specification once the app holds it.

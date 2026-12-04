@@ -18,7 +18,7 @@ Each finding is one line with the path and line you opened. An item with no find
 5. **Nuanced APIs.** Each raw timer, effect hook, transport call, clock, lock or environment read.
 6. **Repeated shapes.** Each shape that appears more than once, such as a route, a handler, a table, a job or a test, with its count and its cleanest instance.
 7. **Fixed twice.** Each mistake the module's git history shows fixed more than once, with both commits.
-8. **Test command.** The narrowest command that builds and tests this module alone, named from the build files and never run.
+8. **Test command.** The narrowest command that builds and tests this module alone, named from the build files and never run. Say `none` when the runner cannot run this module's tests alone, since a builder must never run the whole suite.
 
 ## Done
 
