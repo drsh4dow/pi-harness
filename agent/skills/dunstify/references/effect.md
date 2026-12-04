@@ -27,7 +27,7 @@ console.log(JSON.stringify({ plugins: ["effecttsgo"], options: { typeAware: true
 ' > oxlint-effect.tmp && mv oxlint-effect.tmp oxlint-effect.json
 ```
 
-The empty `-c` config keeps the repo's own config out of the listing, since that config may name a rule the upgrade removed. Add `"./oxlint-effect.json"` to `extends` in `oxlint.config.ts`, after the preset. It brings the `effecttsgo` plugin and type-aware mode with it. The pins from its table replace the kit's, so prove each collision of `typescript.md` again at them.
+The empty `-c` config keeps the repo's own config out of the listing, since that config may name a rule the upgrade removed. Add `"./oxlint-effect.json"` to `extends` in `oxlint.config.ts`, after the preset. It brings the `effecttsgo` plugin and type-aware mode with it. The versions from its table replace the kit's, so prove each collision of `typescript.md` again at them.
 
 Keep the language service entry in `tsconfig.json` with its reports off. The patched `tsc` reports every Effect rule a second time when `diagnostics` is `true`.
 

@@ -1,6 +1,6 @@
 # Any other language
 
-The dunstify reference for a language that has no file of its own. Answer each question below from the tools' docs and from a real run, then use the answers in the steps of [`../SKILL.md`](../SKILL.md).
+The dunstify reference for a language that has no file of its own. Answer the questions of the section your workflow step or role file names, from the tools' docs and from a real run.
 
 ## Source root and edge file
 
@@ -36,7 +36,11 @@ Set `language` in the rule from [`gates.md`](gates.md#the-comment-check). To fin
 
 ## Baseline
 
-Check the linter and the type checker for a baseline file or a mode that reports only new violations. A mode that filters by changed lines misses a violation outside the diff, so prefer a baseline file. Where neither exists, write the [budget script](gates.md#the-baseline). The budget script also counts the lines of the file cap command until the burn-down ends.
+Check the linter and the type checker for a baseline file or a mode that reports only new violations. A mode that filters by changed lines misses a violation outside the diff, so prefer a baseline file. Where neither exists, write the [budget script](gates.md#the-baseline).
+
+## Dead code
+
+Find a dead-code tool whose own docs name a setting that reports only code certain to be unused, the way vulture's `--min-confidence 100` reports only "code that is guaranteed to be unused". Quote that line with its URL. Where no tool's docs say so, the repo has no Dead code gate, and your answer names the gap.
 
 ## Check command
 
