@@ -164,38 +164,9 @@ The kit's `tools/budget.ts` holds the baseline. Each verb reads the tools' own o
 
 - `bun tools/budget.ts record` writes oxlint's counts to `oxlint-suppressions.json` through `--suppress-all` and `--prune-suppressions`, the boundary edges to `.dependency-cruiser-known-violations.json` through `depcruise src --baseline`, and to `budget.txt` the counts no native baseline holds: the type checker's `typescript(TS…)` codes and each `rules/*.yml` match, per file and rule. It writes a `baseline` line in `size-limits.txt` for each folder over 20 entries, and switches `check` to its baseline form. Once `budget.txt` exists, `record` writes only lower counts: it exits 1 and writes nothing while any count is above the baseline or new to it, and names each one. Commit what it writes.
 - `bun tools/budget.ts`, the check's step while a baseline exists, fails on a count above the baseline. It also fails on a count below it, so you run `record` and commit the lower count.
-- `bun tools/budget.ts finish`, at step 6, exits 1 while any count is left. Then it deletes the three baseline files, `pins/`, `tools/pin.ts` and itself, and restores the raw tool calls in `check`.
+- `bun tools/budget.ts finish`, at step 6, exits 1 while any count is left. Then it deletes the three baseline files, `pins/` and itself, and restores the raw tool calls in `check`.
 
 oxfmt needs no baseline, since `oxfmt` rewrites every file. `oxlint-suppressions.json` and `budget.txt` key each entry by file path, and `.dependency-cruiser-known-violations.json` by the paths of both ends of an edge, so a move renames the path in all three with the same scripted rewrite as its importers.
-
-## Behavior pin
-
-The kit's `tools/pin.ts` proves that a change keeps every value the program stores, sends or prints. Write a scenario, such as `pins/links.scenario`, then run `bun tools/pin.ts record pins/links.scenario` before the move and `bun tools/pin.ts compare pins/links.scenario` after. `record` writes `pins/links.pin`. `compare` runs the scenario again and exits 1 on any byte that differs from the pin, printing the first differing line with its column and its step. Write no pin by hand, and commit both files, so `compare` reruns on the merged tip.
-
-A scenario holds one line per setting or step, and runs its steps in order:
-
-| Line                             | What it does                                                                                                            |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `env NAME=value`                 | sets a variable for the serve command and each `run` step                                                               |
-| `serve <url> <command>`          | starts the program once as `exec <command>`, waits until `<url>` answers, and stops it after the last step. At most one |
-| `header <name>`                  | a response header that each `http` step pins                                                                            |
-| `mask <regex>`                   | turns each match in a pinned value into `{masked}`. Mask only generated ids and clock times                             |
-| `http <METHOD> </path> [<body>]` | sends a request to the serve URL, and pins its status, the `header` names and its body                                  |
-| `run <command>`                  | runs the command with `sh -c`, and pins its exit code and stdout                                                        |
-| `read <path>`                    | pins the file's bytes, or `missing`                                                                                     |
-
-`{dir}` in a line becomes a fresh empty folder for each run, and `{port}` a free port. `tools/pin.ts` writes both back as `{dir}` and `{port}` in each pinned value, and normalizes nothing else, so point every file the program writes into `{dir}`. A value that is not UTF-8 stops the run. The pin holds `step <n>: <scenario line>` for each step, then that step's `status`, `header`, `body`, `exit`, `stdout` or `bytes` lines, each value one JSON string. The sample's scenario:
-
-```text
-env PORT={port}
-env LINKS_FILE={dir}/links.json
-serve http://localhost:{port} bun src/index.ts
-header content-type
-mask [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-http POST /links {"url":"http://localhost:{port}/health"}
-http GET /links
-read {dir}/links.json
-```
 
 ## Mutation tool
 
