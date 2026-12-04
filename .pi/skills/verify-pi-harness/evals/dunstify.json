@@ -11,9 +11,12 @@
 			"name": "S2",
 			"reads": [
 				"agent/skills/dunstify/SKILL.md",
+				"agent/skills/dunstify/create.md",
+				"agent/skills/dunstify/roles/stack-scout.md",
+				"agent/skills/dunstify/roles/gate-scout.md",
 				"agent/skills/dunstify/references/gates.md",
 				"agent/skills/dunstify/references/typescript.md",
-				"agent/skills/dunstify/scripts/measure.ts",
+				"agent/skills/dunstify/references/ui.md",
 				"agent/skills/dunstify/templates/typescript/**",
 				"agent/skills/codebase-design/SKILL.md",
 				"agent/skills/codebase-design/SHALLOW-SIGNALS.md"
@@ -24,7 +27,11 @@
 		{
 			"name": "S4",
 			"reads": [
-				"agent/skills/dunstify/scripts/kit.ts",
+				"agent/skills/dunstify/roles/base-builder.md",
+				"agent/skills/dunstify/roles/gate-builder.md",
+				"agent/skills/dunstify/roles/exemplar-builder.md",
+				"agent/skills/dunstify/roles/doc-builder.md",
+				"agent/skills/dunstify/scripts/{kit,pin}.ts",
 				"agent/skills/dunstify/scripts/*.sh",
 				"agent/skills/dunstify/templates/collisions.test.ts",
 				"agent/skills/dunstify/templates/fixtures/**"
@@ -34,11 +41,7 @@
 		},
 		{
 			"name": "S5",
-			"reads": [
-				"agent/skills/no-comments/SKILL.md",
-				"agent/skills/codebase-design/COPY-SCAN.md",
-				"agent/playbooks/autonomous-run.md"
-			],
+			"reads": ["agent/skills/dunstify/references/probes.md"],
 			"doneLine": "step 5",
 			"next": null
 		}

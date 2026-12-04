@@ -54,7 +54,7 @@ It prints `exit <code> after <s> s` once the root ends. `0` is a finished run, `
 
 ## Staged runs
 
-A staged run starts a headless root at a stage boundary of a multi-step skill, so it runs only the next stage. A snapshot is a folder holding `project.bundle` (the project's `main`), `state/` (the work's state folder), `prompt.txt` (the resume prompt, which stops at the next stage's done line) and `key.json`. The key hashes every file the stages up to that boundary read, listed per stage in a manifest such as [`evals/dunstify.json`](evals/dunstify.json). A snapshot whose key differs from the checkout's is stale.
+A staged run starts a headless root at a stage boundary of a multi-step skill, so it runs only the next stage. A snapshot is a folder holding `project.bundle` (the project's `main`), `state/` (the work's state folder), `prompt.txt` (the resume prompt, which stops at the next stage's done line) and `key.json`. The key hashes every file the stages up to that boundary read, listed per stage in a manifest such as [`evals/dunstify.json`](evals/dunstify.json), whose stages are the steps of dunstify's Create workflow on an empty project. A snapshot whose key differs from the checkout's is stale.
 
 ```sh
 bun "$skill/scripts/snapshot-key.ts" "$skill/evals/dunstify.json" S2 --repo "$run/checkout"
