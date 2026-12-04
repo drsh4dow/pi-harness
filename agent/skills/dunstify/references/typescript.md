@@ -81,7 +81,7 @@ A collision you find later gets its proof folder and its ledger entry together, 
 
 ## Boundaries
 
-The kit's `.dependency-cruiser.json` holds the rows of one runtime: `folders-by-row`, `root-files`, `root-files-orphan`, `root-imports`, `feature-imports`, `client-imports`, `primitives-imports` and `edge-file`, and `no-circular` rejects every cycle. `root-files` lets only the entry, the registry and tests sit directly in `src/`, and `root-files-orphan` rejects any other root file that imports nothing and that nothing imports, since a rule on edges never sees it. A root file that only something else imports fails the importer's rule. `root-imports` lets root files import only the registry and the edge files of features, `client/` and `primitives/`. For several runtimes, add the rules below. dependency-cruiser parses TypeScript through the compiler API of TypeScript 6 and older. Under TypeScript 7 it cruises 0 modules and exits 0 unless `parser` is `"swc"`, so confirm its summary counts your modules. Write one `forbidden` rule per layout row, with the row's Imports column in `to.pathNot`. `$1` reuses the runtime directory that `from.path` captured, which is `src/` itself for a project with one runtime, and the rule catches `import type` edges too. Run it as `depcruise src --output-type err-long`, which prints each rule's `comment` under its violation and exits with the violation count. The rows for a runtime directory, the contract and `client/` in `.dependency-cruiser.json`, a format the ceiling does not lint, hold for one runtime and for several:
+The kit's `.dependency-cruiser.json` holds the rows of one runtime. For several runtimes, add the rules below. dependency-cruiser parses TypeScript through the compiler API of TypeScript 6 and older. Under TypeScript 7 it cruises 0 modules and exits 0 unless `parser` is `"swc"`, so confirm its summary counts your modules. Write one `forbidden` rule per layout row, with the row's Imports column in `to.pathNot`. `$1` reuses the runtime directory that `from.path` captured, which is `src/` itself for a project with one runtime, and the rule catches `import type` edges too. The rows for a runtime directory, the contract and `client/` hold for one runtime and for several:
 
 ```json
 {
@@ -107,17 +107,11 @@ The kit's `.dependency-cruiser.json` holds the rows of one runtime: `folders-by-
 			"from": { "path": "^(src/(?:(?!features/|client/|primitives/)[^/]+/|))client/" },
 			"to": { "path": "^src/", "pathNot": ["^$1(client|primitives)/", "^src/shared/"] }
 		}
-	],
-	"options": {
-		"parser": "swc",
-		"tsPreCompilationDeps": true,
-		"tsConfig": { "fileName": "tsconfig.json" },
-		"doNotFollow": { "path": "node_modules" }
-	}
+	]
 }
 ```
 
-Add one rule that holds the edge file at every depth. `from.path` captures the importer's folders, one per group. The first `pathNot` entry allows a file directly in one of those folders, or the `index.ts` of a folder directly in one of them. The second allows a file directly in `features/`, `client/`, `primitives/` or `shared/`, or the edge file of a folder there, since the row rules judge those imports. Six folder levels below `src/` get a group each, and an import from deeper fails closed. dependency-cruiser refuses a quantifier inside a quantified group as an unsafe regex, so each optional part is written `(x|)`.
+Add one rule that holds the edge file at every depth. Six folder levels below `src/` get a group each, and an import from deeper fails closed. dependency-cruiser refuses a quantifier inside a quantified group as an unsafe regex, so each optional part is written `(x|)`.
 
 dependency-cruiser pastes each captured folder name into `pathNot` as regex, and it has no escape. So `from.pathNot` skips an importer below a folder whose name holds a regex character, which would otherwise reject `[id]/page.ts` importing `./data.ts`. Imports from those folders go unchecked. Name folders with letters, digits, `-` and `_`. Where a framework names them, such as Next.js routes, each route file imports only edge files, and you list those folders in `CODING_STANDARDS.md` as checked by review.
 
@@ -176,7 +170,7 @@ The kit's `tools/budget.ts` holds the baseline. Each verb reads the tools' own o
 
 ## Mutation tool
 
-StrykerJS is the tool of the optional Test value gate, a CI job that starts after the run, so no step of a run runs it. Pin `@stryker-mutator/core` in `devDependencies`. It has no bun runner, so its `command` runner runs the module's tests:
+StrykerJS is the tool of the optional Test value gate. Pin `@stryker-mutator/core` in `devDependencies`. It has no bun runner, so its `command` runner runs the module's tests:
 
 ```sh
 bunx stryker run --mutate 'src/features/billing/**/*.ts,!src/features/billing/**/*.test.ts' --testRunner command --commandRunner.command 'bun test src/features/billing' --reporters clear-text
@@ -186,4 +180,4 @@ bunx stryker run --mutate 'src/features/billing/**/*.ts,!src/features/billing/**
 
 ## Check command
 
-The kit's `package.json` holds the check `bun run check`, which runs `bun run gates && bun test`, and the gates command `bun run gates`, which runs every gate cheapest first and no test. With `bun tools/budget.ts finish`, these are the three commands the baseline builder writes. Put the repo's own test command in place of `bun test`. Keep the calls of oxlint, dependency-cruiser and ast-grep in `gates` as the kit ships them, since `record` swaps them for `bun tools/budget.ts` and `finish` swaps them back.
+The kit's `package.json` holds the check `bun run check`, which runs `bun run gates && bun test`, and the gates command `bun run gates`, which runs every gate cheapest first and no test. Put the repo's own test command in place of `bun test`. Keep the calls of oxlint, dependency-cruiser and ast-grep in `gates` as the kit ships them, since `record` swaps them for `bun tools/budget.ts` and `finish` swaps them back.
