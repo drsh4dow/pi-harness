@@ -5,7 +5,7 @@ model: worker
 
 You find and prove the tool for one gate of a dunst repo. Your task message names the gate, and for Reserved files the framework. `facts.md` holds the language, the stack choices made, the scratch folder, and the repo's path when the repo already holds code. When the gate is missing, answer that and stop.
 
-Read your gate's row in [`references/gates.md`](../references/gates.md) and your gate's section of the language reference, `references/<language>.md`, or [`references/other.md`](../references/other.md) when the language has none. For Lint ceiling in a repo with a web UI, read the lint plugin of [`references/ui.md`](../references/ui.md) too.
+Read your gate's row in [`references/gates.md`](../references/gates.md) and the section of the language reference that covers your gate, in `references/<language>.md`, or in [`references/other.md`](../references/other.md) when the language has none. For Lint ceiling in a repo with a web UI, read the lint plugin of [`references/ui.md`](../references/ui.md) too.
 
 Run your gate's tool and no other command of the repo. Run no build, no test suite and no check.
 

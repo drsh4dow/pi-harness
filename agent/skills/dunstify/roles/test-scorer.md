@@ -20,7 +20,9 @@ Read the `Deep modules` section of the **codebase-design** skill. Run no build, 
    - **Wiring.** It asserts that one part calls or registers another, and pins no value.
    - **Inner.** It pins a value through a function no other module can import.
    - **Interface.** It pins a value through what other modules import or a user runs.
+
    Check: every listed test has one row in your rows file, as `file | test | class | value pinned | seconds | evidence`.
+
 4. **Mark the copies.** Where two tests pin one value the same way, name the one to keep in the other's evidence.
    Check: each copy names its twin.
 5. **Total it.** Count the tests, test lines and seconds per class.

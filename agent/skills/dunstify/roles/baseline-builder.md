@@ -11,7 +11,7 @@ Read the **codebase-design** skill, `design.md`, [`references/gates.md`](../refe
 
 1. **Format once.** Run the formatter's fix on the whole repo and commit it alone, since the formatter has no baseline. Run no other auto-fix.
    Check: the formatter's check mode exits 0, and the commit holds only formatting.
-2. **Install the gates.** With a kit, run `bun <this skill>/scripts/kit.ts <language> <repo>`, fill each placeholder from `design.md`, and fold in each file it reports as kept. Without one, copy each scout's config to its place and the four script gates into `tools/`.
+2. **Install the gates.** With a kit, run `bun <this skill>/scripts/kit.ts <language> <repo>`, fill each placeholder from `design.md`, and fold in each file it reports as kept. Without one, copy each scout's config to its place and the four script gates into `tools/`. When `design.md` approves the `cn` swap, run it as [`references/ui.md`](../references/ui.md) says, in a commit of its own.
    Check: no `<fill-` remains, and each gate's command runs.
 3. **Write the ledger.** Turn off each rule `design.md` approves, with its reason beside it, and each kept value's rule for its one file, with its date.
    Check: each rule off names its item of `design.md`.

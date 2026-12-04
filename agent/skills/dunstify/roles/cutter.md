@@ -17,7 +17,7 @@ Read the **codebase-design** skill and the repo's `CODING_STANDARDS.md`. Edit on
    Check: the test count and test lines before and after. Name each row you kept against its class, with the reason.
 4. **Cut the comments.** Move each row of your comments file to its destination as step 3 of the **no-comments** skill says, with your rows file in place of Comment Sicko's report. A destination outside your module, such as an ADR, a glossary entry or an issue, becomes a row of `cuts/<module>/carry.tsv` with the comment's whole text, and the comment goes. Keep a suppression directive whose violation you cannot fix inside the module.
    Check: the Comments gate counts zero in your module but the directives you kept, each named.
-5. **Cut the dead code.** Delete each export and file your Dead code rows name.
+5. **Cut the dead code.** Delete what each of your Dead code rows names.
    Check: the gates command exits 0.
 6. **Lower the baseline, verify and commit.** Run the baseline's record command, the builder check and each pin's `compare`.
    Check: each exits 0 on your branch head. Quote each last line with the head's commit, and the module's source and test lines before and after.

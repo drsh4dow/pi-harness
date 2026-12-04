@@ -11,7 +11,7 @@ Read the **codebase-design** skill and the repo's `CODING_STANDARDS.md`. Every c
 
 1. **Write the move script.** One script that moves each of your parts into the place, tests included, and rewrites every line that names a moved file or a renamed export, in importers, the build's module list, the baseline files and CI lists. It changes nothing else, and a second run changes nothing.
    Check: after it runs, the build passes and each pin compares equal. Commit its result alone, as your first commit.
-2. **Shape the place.** Put what callers use in the edge file, place each part by the placement order, give each noun its reserved filename, and split each file over the size cap by the folder rule.
+2. **Shape the place.** Put what callers use in the edge file, place each part by the placement order, give each noun its reserved filename, and split each file over the size cap by the folder rule. When your place owns a ban, write the function the ban's message names.
    Check: File size, Width and Reserved files count zero in your place.
 3. **Copy the exemplar.** Rewrite each instance of a repeated noun to the shape of its exemplar. When your place is the exemplar, cut that file to what a copy should carry: delete each option no caller passes, each export no caller or test uses, and each layer that only forwards. A part whose shape no exemplar shows stays as it is, named in your answer.
    Check: each instance names the exemplar it follows.
