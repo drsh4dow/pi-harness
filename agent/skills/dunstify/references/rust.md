@@ -36,7 +36,7 @@ The kit marks each value `design.md` decides with a `<fill-…>` placeholder. Re
 
 An owner's file starts with `#![expect(clippy::disallowed_types, reason = "...")]` and has its line under `ignores`, as the sample's `src/client/notes_file/store.rs` in [`templates/fixtures/rust/sample/`](../templates/fixtures/rust/sample/) does.
 
-In Create, the base builder runs `cargo run --quiet --package xtask --bin budget -- finish`, which deletes the budget script and its `serde_json` dependency, since a new repo has no baseline. In Migrate, the baseline builder runs `cargo +1.99.1 fmt --all` and commits that alone before it runs `kit.ts`. `measure.ts --ceiling` reads only an oxlint kit, so the counts under this kit come from the budget script's `record`.
+In Create, the base builder runs `cargo run --quiet --package xtask --bin budget -- finish`, which deletes the budget script and its `serde_json` dependency, since a new repo has no baseline. In Migrate, the baseline builder runs `cargo +1.99.1 fmt --all` and commits that alone before it runs `kit.ts`. Migrate step 1's Lint ceiling gate scout counts this kit's rules before the stop, and the budget script's `record` writes the counts at step 3.
 
 ## Source root and edge file
 
