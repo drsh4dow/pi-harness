@@ -1,10 +1,10 @@
 # Python
 
-Checked on ruff 0.17.6, basedpyright 1.40.2, import-linter 2.17, ast-grep 0.51.3 and uv 0.13.8. The mutation tool and the dead-code gate were checked on mutmut 3.10.0, vulture 2.16 and uv 0.13.9.
+Checked on ruff 0.17.6, basedpyright 1.40.2, import-linter 2.17, ast-grep 0.51.3 and uv 0.13.8. The Test value gate's tool and the Dead code gate were checked on mutmut 3.10.0, vulture 2.16 and uv 0.13.9.
 
 ## Source root and edge file
 
-The source root is `src/<package>/` and a feature's edge file is its `__init__.py`. Run `measure.ts` of step 1 with `--root src/<package> --root tests`, so its modules are the package's subpackages. A runtime directory is a subpackage, such as `src/app/server/`. Runtimes that deploy apart become uv workspace members at `packages/<runtime>/src/<runtime>/`, with the contract as one more member. Re-export a feature's names from its edge file through `__all__`, which ruff and basedpyright both accept, and import those names. Inside a feature, a client module or a module of `primitives/`, name every module and package but the edge file with a leading underscore, such as `_summary.py` or `_totals/`, at every depth. `from app.server.features.billing import total` records an import of `billing.total` when `total` is a module, and the boundary gate rejects it.
+The source root is `src/<package>/` and a feature's edge file is its `__init__.py`. At the survey of [`migrate.md`](../migrate.md), run `measure.ts` with `--root src/<package> --root tests`, so its modules are the package's subpackages. A runtime directory is a subpackage, such as `src/app/server/`. Runtimes that deploy apart become uv workspace members at `packages/<runtime>/src/<runtime>/`, with the contract as one more member. Re-export a feature's names from its edge file through `__all__`, which ruff and basedpyright both accept, and import those names. Inside a feature, a client module or a module of `primitives/`, name every module and package but the edge file with a leading underscore, such as `_summary.py` or `_totals/`, at every depth. `from app.server.features.billing import total` records an import of `billing.total` when `total` is a module, and the boundary gate rejects it.
 
 Python has no discovery the ceiling accepts. A registry built from `pkgutil.iter_modules` and `importlib.import_module` fails basedpyright with `reportAny`, and import-linter records only an import of the parent package. Write the registry generator in Python. The registry it writes imports each feature through its edge file, such as `from app.server.features import billing, notes`, since `private_modules` rejects an import of `billing._route` from outside `billing`. A feature whose `__init__.py` lacks the name fails basedpyright with `reportAttributeAccessIssue`. The generator pipes its text through `ruff format --stdin-filename <registry path> -`, so `--check` compares formatted text.
 
@@ -29,7 +29,7 @@ typeCheckingMode = "all"
 - Put this in `pyproject.toml` and pin every tool exactly in the `dev` dependency group, since `ALL` gains rules on each ruff upgrade. `ALL` holds every plugin ruff implements, framework groups such as `DJ`, `FAST` and `PD` included. Leave `preview` unset.
 - List ruff's rules with `uv run ruff rule --all --output-format json` and keep the entries whose `status` key is `Stable`, because `"preview": false` also matches removed rules. `uv run ruff check --show-settings` prints the resolved set under `linter.rules.enabled`.
 - basedpyright has no command that lists rules. `all` sets every rule in the table on its configuration docs page to error, except the ones that table marks discouraged.
-- `PLR0915` is the only rule that caps a function's statements, and no rule caps its lines or a module's lines. `C901`, `PLR0912`, `PLR0913`, `PLR0917` and `PLR0911` stay on at their defaults, 10, 12, 5, 5 and 6. The nesting rule `PLR1702` is preview, so the ceiling has no nesting cap. The check holds the file cap with the [file cap command](gates.md#the-ceiling), with the extension `py`.
+- `PLR0915` is the only rule that caps a function's statements, and no rule caps its lines or a module's lines. `C901`, `PLR0912`, `PLR0913`, `PLR0917` and `PLR0911` stay on at their defaults, 10, 12, 5, 5 and 6. The nesting rule `PLR1702` is preview, so the ceiling has no nesting cap. The File size gate of [`gates.md`](gates.md#the-gates) holds a module's size, so the check runs `sh tools/file-size.sh size-limits.txt`.
 - `CPY001` is stable and wants a `# Copyright <year> <owner>` line atop every file, empty `__init__.py` included. An SPDX line alone fails it. Its fix only adds text that `LICENSE` states, so its pick is off.
 
 ## Known collisions
@@ -131,13 +131,17 @@ Add `ast-grep-cli` to the `dev` group so `uv run ast-grep` runs the pinned versi
 ## Baseline
 
 - basedpyright has one. `uv run basedpyright --writebaseline` writes `.basedpyright/baseline.json` and exits 1 on the run that records new errors. A normal run fails on a new error and rewrites the file when errors fall, so the check runs `git diff --exit-code .basedpyright/baseline.json` after it.
-- Ruff has none, and `--add-noqa` writes suppression directives. The budget script reads `uv run ruff check --output-format json --exit-zero` and the file cap command's lines, and replaces `ruff check .` and the file cap command in the check until the burn-down ends. Each entry has `code` and `filename`, an absolute path to make relative.
+- Ruff has none, and `--add-noqa` writes suppression directives. The budget script reads `uv run ruff check --output-format json --exit-zero` and replaces `ruff check .` in the check until the finish command puts it back. Each entry has `code` and `filename`, an absolute path to make relative.
 - The comment check uses the budget script too. `uv run ast-grep scan --rule no-comments.yml --json=stream src tests` prints one object per line with `file` and `ruleId`, and exits 1 while matches remain.
-- import-linter baselines a violation as an `ignore_imports` entry in its contract. The default alerting fails once that import is gone, so the list only shrinks. It names modules by dotted path, and `.basedpyright/baseline.json` and the budget script's counts key by file path, so a move renames the file in all three.
+- import-linter baselines a violation as an `ignore_imports` entry in its contract. The default alerting fails once that import is gone, so the list only shrinks. It names modules by dotted path, and `.basedpyright/baseline.json` and the budget script's counts key by file path, so a mover's move script renames the file in all three.
+
+## Dead code
+
+The Dead code gate is `uv run vulture src --min-confidence 100`, with vulture pinned in the `dev` group. Its [README](https://github.com/jendrikseipp/vulture) says "Use `--min-confidence 100` to only report code that is guaranteed to be unused within the analyzed files." At 100 it reports only unused function, method and class arguments and unreachable code, and exits 3 on a finding. The README calls lower values "very rough" estimates, so the gate runs at 100 alone.
 
 ## Mutation tool
 
-Use mutmut, pinned in the `dev` group. It reads `[tool.mutmut]` in `pyproject.toml`:
+The optional Test value gate runs mutmut in CI, outside the check. Pin it in the `dev` group. It reads `[tool.mutmut]` in `pyproject.toml`:
 
 ```toml
 [tool.mutmut]
@@ -145,8 +149,8 @@ source_paths = ["src/"]
 pytest_add_cli_args_test_selection = ["tests/"]
 ```
 
-`uv run mutmut run "app.billing.*"` runs the mutants of one module, matched by dotted name, the edge file's included. `uv run mutmut results --all true` lists each mutant with its status, such as `killed`, `survived` or `no tests`, so the module's score is its `killed` mutants over all its mutants. `mutmut run` and `mutmut results` exit 0 while mutants survive. Add `mutants/`, where mutmut writes its work, to `.gitignore`. A rerun after you delete a test tests the killed mutants again.
+`uv run mutmut run "app.billing.*"` runs the mutants of one module, matched by dotted name, the edge file's included. `uv run mutmut results --all true` lists each mutant with its status, such as `killed`, `survived` or `no tests`, so the gate compares the `killed` mutants of its two runs. `mutmut run` and `mutmut results` exit 0 while mutants survive. Add `mutants/`, where mutmut writes its work, to `.gitignore`. A rerun after you delete a test tests the killed mutants again.
 
 ## Check command
 
-`uv check` runs ty, not this stack. Where the repo has no task runner, add a `Makefile` whose `check` target runs, in order: `uv run ruff format --check .`, `uv run ruff check .`, `uv run basedpyright`, `uv run lint-imports`, the naming gate, `uv run ast-grep scan --rule no-comments.yml src tests`, `uv run vulture src --min-confidence 100`, the file cap command, `sh tools/width.sh size-limits.txt src`, the registry generator with `--check`, `sh tools/expiry.sh size-limits.txt pyproject.toml`, `sh tools/markdown.sh markdown-paths.txt`, and `uv run pytest -q`. vulture is the dead-code gate, pinned in the `dev` group. At confidence 100 it reports only unused arguments and unreachable code, which its README calls certain, and exits 3 on a finding. It calls lower values "very rough estimates", so the gate runs at 100 alone. Keep gate fixtures in a top-level `gate_fixtures/`, listed in ruff's `extend-exclude` and basedpyright's `exclude`. Each gate test runs its tool on the fixture by path, such as `ruff check --select TID251 gate_fixtures/ban.py`. import-linter reads only the installed package, so the boundary test copies its fixture into `src/` and deletes it afterward.
+`uv check` runs ty, not this stack. Where the repo has no task runner, add a `Makefile` whose `check` target runs, in order: `uv run ruff format --check .`, `uv run ruff check .`, `uv run basedpyright`, `uv run lint-imports`, the naming gate, `uv run ast-grep scan --rule no-comments.yml src tests`, the Dead code gate, `sh tools/file-size.sh size-limits.txt`, `sh tools/width.sh size-limits.txt src`, the registry generator with `--check`, `sh tools/expiry.sh size-limits.txt pyproject.toml`, `sh tools/markdown.sh markdown-paths.txt`, and `uv run pytest -q`. Keep gate fixtures in a top-level `gate_fixtures/`, listed in ruff's `extend-exclude` and basedpyright's `exclude`. Each gate test runs its tool on the fixture by path, such as `ruff check --select TID251 gate_fixtures/ban.py`. import-linter reads only the installed package, so the boundary test copies its fixture into `src/` and deletes it afterward.
