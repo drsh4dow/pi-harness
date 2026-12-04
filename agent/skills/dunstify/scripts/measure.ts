@@ -86,7 +86,10 @@ const revertSubject = /^Revert "|^revert(\(.+\))?!?:/;
 const pythonFactsScript = join(import.meta.dir, "python-facts.py");
 const ceilingConfigs = ["oxlint.config.ts", ".oxlintrc.json"];
 const typeAwareLinters = ["tsrs-lint", "tsgolint"];
-const fileCap = 600;
+const fileCap = 5000;
+const bytesPerToken = 4;
+const lockfile =
+	/^(package-lock\.json|bun\.lockb?|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|uv\.lock|poetry\.lock|go\.sum|Gemfile\.lock|composer\.lock)$/;
 const folderCap = 20;
 const recentWindow = "90 days ago";
 
@@ -115,7 +118,8 @@ const git = (repo: string, args: string[]) => {
 		encoding: "utf8",
 		maxBuffer: 1 << 28,
 	});
-	if (run.status !== 0) throw new Error(`git ${args.join(" ")} failed in ${repo}: ${run.stderr}`);
+	const noMatch = args[0] === "grep" && run.status === 1;
+	if (run.status !== 0 && !noMatch) throw new Error(`git ${args.join(" ")} failed in ${repo}: ${run.stderr}`);
 	return run.stdout;
 };
 
@@ -479,6 +483,19 @@ const foldersOverCap = (roots: string[], files: string[]) => {
 		.sort((a, b) => b.entries - a.entries || a.path.localeCompare(b.path));
 };
 
+const filesOverCap = (repo: string, files: string[]) => {
+	const large = files
+		.map((path) => ({ path, tokens: Math.ceil(statSync(join(repo, path)).size / bytesPerToken) }))
+		.filter(({ path, tokens }) => tokens > fileCap && !lockfile.test(basename(path)));
+	if (large.length === 0) return [];
+	const paths = large.map(({ path }) => path);
+	const text = new Set(git(repo, ["grep", "--untracked", "-I", "-lz", "-e", "", "--", ...paths]).split("\0"));
+	const generated = git(repo, ["check-attr", "-z", "linguist-generated", "--", ...paths]).split("\0");
+	return large
+		.filter(({ path }, index) => text.has(path) && !["set", "true"].includes(generated[index * 3 + 2] ?? ""))
+		.sort((a, b) => b.tokens - a.tokens || a.path.localeCompare(b.path));
+};
+
 const parseLintReport = (stdout: string): unknown => {
 	try {
 		return JSON.parse(stdout);
@@ -573,10 +590,7 @@ const measure = (options: Options) => {
 			reverts30d: subjects30d(options.repo, []).filter((line) => revertSubject.test(line)).length,
 		},
 		commits90d: recentCommits(options.repo, options.roots),
-		filesOver600: sources
-			.filter((source) => source.lines > fileCap)
-			.map((source) => ({ path: source.path, lines: source.lines }))
-			.sort((a, b) => b.lines - a.lines || a.path.localeCompare(b.path)),
+		filesOver5000Tokens: filesOverCap(options.repo, files),
 		foldersOver20: foldersOverCap(options.roots, files),
 		...ceiling,
 		runs: options.commands.map((command) => runCommand(options.repo, command)),

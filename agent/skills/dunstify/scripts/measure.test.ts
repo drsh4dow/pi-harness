@@ -88,6 +88,11 @@ const lines = (count: number, first = "") => {
 	return `${[...(first === "" ? [] : [first]), ...filler].join("\n")}\n`;
 };
 
+const bytes = (count: number) => {
+	const shell = 'export const s = "";\n';
+	return shell.replace('""', `"${"a".repeat(count - shell.length)}"`);
+};
+
 const folder = (path: string, entries: number) =>
 	Object.fromEntries(
 		Array.from({ length: entries }, (_, index) => [`${path}/f${String(index)}.ts`, "export const f = 1;\n"]),
@@ -111,11 +116,18 @@ describe("a TypeScript repo", () => {
 		);
 		commit(sandbox, repo, {
 			".gitignore": "src/generated/\n",
+			".gitattributes":
+				"src/schema.json linguist-generated\nsrc/api.json linguist-generated=true\nsrc/marked.txt binary\n",
 			"src/index.ts": lines(5, 'import { v0 } from "./app";'),
 			"src/app.ts": lines(7, 'import { v0 } from "#src/store/db";'),
 			"src/app.test.ts": lines(9, 'import { v0 } from "./index";'),
-			"src/big.ts": lines(601),
-			"src/limit.ts": lines(600),
+			"src/big.ts": bytes(20_001),
+			"src/limit.ts": bytes(20_000),
+			"src/bun.lock": "a".repeat(30_000),
+			"src/logo.png": `\0${"a".repeat(30_000)}`,
+			"src/marked.txt": "a".repeat(30_000),
+			"src/schema.json": "a".repeat(30_000),
+			"src/api.json": "a".repeat(30_000),
 			...folder("src/wide", 21),
 			...folder("src/full", 20),
 			...folder("src/generated", 30),
@@ -131,15 +143,15 @@ describe("a TypeScript repo", () => {
 	test("counts lines of non-test source per module, with its files and recent commits", () => {
 		expect(result).toMatchObject({
 			roots: ["src"],
-			sourceLines: 4 + 3 + 5 + 8 + 601 + 600 + 21 + 20,
+			sourceLines: 4 + 3 + 5 + 8 + 1 + 1 + 21 + 20,
 			modules: [
-				{ path: "src/big.ts", lines: 601, files: 1, commits90d: 1 },
-				{ path: "src/limit.ts", lines: 600, files: 1, commits90d: 1 },
 				{ path: "src/wide", lines: 21, files: 21, commits90d: 1 },
 				{ path: "src/full", lines: 20, files: 20, commits90d: 1 },
 				{ path: "src/app.ts", lines: 8, files: 1, commits90d: 2 },
 				{ path: "src/store", lines: 7, files: 2, commits90d: 0 },
 				{ path: "src/index.ts", lines: 5, files: 1, commits90d: 1 },
+				{ path: "src/big.ts", lines: 1, files: 1, commits90d: 1 },
+				{ path: "src/limit.ts", lines: 1, files: 1, commits90d: 1 },
 			],
 		});
 	});
@@ -155,16 +167,16 @@ describe("a TypeScript repo", () => {
 	});
 
 	test("counts test lines against source lines", () => {
-		expect(result).toMatchObject({ copyLoad: { testLines: 9, testLinesPerSourceLine: 0.01, proseLines: 0 } });
+		expect(result).toMatchObject({ copyLoad: { testLines: 9, testLinesPerSourceLine: 0.14, proseLines: 0 } });
 	});
 
 	test("counts commits of the last 90 days", () => {
 		expect(result).toMatchObject({ commits90d: 2 });
 	});
 
-	test("lists files over 600 lines and folders over 20 entries, leaving ignored folders out", () => {
+	test("lists files over 5000 tokens and folders over 20 entries, leaving out lockfiles, binaries, generated files and ignored folders", () => {
 		expect(result).toMatchObject({
-			filesOver600: [{ path: "src/big.ts", lines: 601 }],
+			filesOver5000Tokens: [{ path: "src/big.ts", tokens: 5001 }],
 			foldersOver20: [{ path: "src/wide", entries: 21 }],
 		});
 	});
