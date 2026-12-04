@@ -121,7 +121,7 @@ describe("a TypeScript repo", () => {
 	test("counts lines of non-test source per module, with its files and recent commits", () => {
 		expect(result).toMatchObject({
 			roots: ["src"],
-			sourceLines: 4 + 3 + 5 + 8 + 9 + 601 + 600 + 21 + 20,
+			sourceLines: 4 + 3 + 5 + 8 + 601 + 600 + 21 + 20,
 			modules: [
 				{ path: "src/big.ts", lines: 601, files: 1, commits90d: 1 },
 				{ path: "src/limit.ts", lines: 600, files: 1, commits90d: 1 },
@@ -142,6 +142,10 @@ describe("a TypeScript repo", () => {
 			],
 			importCycles: [],
 		});
+	});
+
+	test("counts test lines against source lines", () => {
+		expect(result).toMatchObject({ copyLoad: { testLines: 9, testLinesPerSourceLine: 0.01, proseLines: 0 } });
 	});
 
 	test("counts commits of the last 90 days", () => {
@@ -238,6 +242,13 @@ describe("a Python repo in a src layout", () => {
 	test("finds the import cycle between modules", () => {
 		expect(result).toMatchObject({ importCycles: [["src/app/api", "src/app/main.py"]] });
 	});
+
+	test("counts comment and docstring lines as prose, and test lines against source lines", () => {
+		expect(result).toMatchObject({
+			sourceLines: 41,
+			copyLoad: { testLines: 5, testLinesPerSourceLine: 0.12, proseLines: 8, proseShare: 0.195 },
+		});
+	});
 });
 
 describe("a run of measure.ts", () => {
@@ -272,6 +283,37 @@ describe("a run of measure.ts", () => {
 				["src/a", "src/b.ts", "src/c.ts"],
 				["src/x.ts", "src/y.ts"],
 			],
+		});
+	});
+
+	test("counts TypeScript lines that hold only line or block comments as prose", async () => {
+		const repo = makeRepo(sandbox, "prose");
+		writeFiles(repo, {
+			"src/a.ts": [
+				"// A line comment.",
+				"/* A block",
+				"",
+				" * comment. */",
+				"export const a = 1; // trailing",
+				"/* inline */ export const b = 2;",
+				"    /** One-line doc. */",
+				"export const c = 3; /* opens",
+				"   closes */",
+				"",
+			].join("\n"),
+		});
+		expect(await report(sandbox, [repo])).toMatchObject({
+			sourceLines: 9,
+			copyLoad: { testLines: 0, testLinesPerSourceLine: 0, proseLines: 6, proseShare: 0.667 },
+		});
+	});
+
+	test("a root with no source has no ratios", async () => {
+		const repo = makeRepo(sandbox, "empty");
+		writeFiles(repo, { "src/a.test.ts": "export const a = 1;\n" });
+		expect(await report(sandbox, [repo])).toMatchObject({
+			sourceLines: 0,
+			copyLoad: { testLines: 1, testLinesPerSourceLine: null, proseLines: 0, proseShare: null },
 		});
 	});
 
