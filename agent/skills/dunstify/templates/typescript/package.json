@@ -4,7 +4,8 @@
 		"#src/*": "./src/*"
 	},
 	"scripts": {
-		"check": "oxfmt --check && oxlint && depcruise src --output-type err-long && ast-grep scan --rule rules/no-comments.yml src && ast-grep scan --rule rules/no-import-meta-env.yml src && sh tools/width.sh size-limits.txt src && sh tools/expiry.sh size-limits.txt oxlint.config.ts && sh tools/markdown.sh markdown-paths.txt && bun tools/registry.ts --check && bun test"
+		"check": "bun run gates && bun test",
+		"gates": "sh tools/width.sh size-limits.txt src && sh tools/file-size.sh size-limits.txt && sh tools/expiry.sh size-limits.txt oxlint.config.ts && sh tools/markdown.sh markdown-paths.txt && oxfmt --check && bun tools/registry.ts --check && ast-grep scan --rule rules/no-comments.yml src && ast-grep scan --rule rules/no-import-meta-env.yml src && depcruise src --output-type err-long && oxlint"
 	},
 	"devDependencies": {
 		"@ast-grep/cli": "0.51.3",

@@ -6,7 +6,7 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 const usage = "usage: bun kit.ts <language> <repo>";
 const skill = join(import.meta.dir, "..");
 const mergedFiles = new Set(["package.json", "tsconfig.json"]);
-const gateScripts = ["width.sh", "expiry.sh", "markdown.sh"];
+const gateScripts = ["file-size.sh", "width.sh", "expiry.sh", "markdown.sh"];
 const generatedFiles = new Set(["src/registry.ts"]);
 
 const fail = (message: string): never => {

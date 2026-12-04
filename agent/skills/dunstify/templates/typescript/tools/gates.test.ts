@@ -18,7 +18,7 @@ interface Gate {
 type BannedImport = NonNullable<Ban["imports"]>[number];
 
 const exitSuccess = 0;
-const linesOverFileCap = 601;
+const bytesOverFileCap = 20_001;
 const gateTimeoutMs = 60_000;
 const entriesOverFolderCap = 21;
 const singleFile = "src/gate-fixture.ts";
@@ -129,12 +129,6 @@ const gates: ReadonlyArray<Gate> = [
 	},
 	{
 		command: oxlint,
-		files: { [singleFile]: "export {};\n".repeat(linesOverFileCap) },
-		messages: ["eslint(max-lines)"],
-		name: "the file cap rejects a file over 600 lines",
-	},
-	{
-		command: oxlint,
 		files: { [singleFile]: 'export const widen = (value: "a" | "b") => value as string;\n' },
 		messages: ["anti-slop(require-safety-comment-for-type-assertion)"],
 		name: "the cast ban rejects an as",
@@ -191,6 +185,14 @@ const gates: ReadonlyArray<Gate> = [
 		files: wideFolder,
 		messages: ["Folder rule:"],
 		name: "the width gate rejects a folder over the cap",
+	},
+	{
+		command: ["sh", "tools/file-size.sh", "size-limits.txt"],
+		files: { [singleFile]: "x".repeat(bytesOverFileCap) },
+		messages: [
+			`${singleFile} is 5001 tokens, over the cap of 5000. Apply the folder rule: make it a folder named for its concept`,
+		],
+		name: "the file size gate rejects a file over 5000 tokens",
 	},
 	{
 		command: ["bun", "tools/registry.ts", "--check"],
