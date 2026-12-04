@@ -18,6 +18,13 @@ jobs:
            with:
               node-version: 26
          - run: bun install --frozen-lockfile
+         - uses: astral-sh/setup-uv@v10.4.2
+           with:
+              version: 0.13.9
+              python-version: "3.14"
+         - uses: taiki-e/install-action@v2
+           with:
+              tool: just@1.59.0,cargo-deny@0.20.2,cargo-machete@0.9.2
          # Ubuntu's AppArmor bars the user namespace systemd --user needs for the driver's ReadOnlyPaths (tools/driver/service/service.test.ts)
          - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
          # tools/driver/world/core.test.ts skips its terminal test here: herdr-core's hc has no public release to install
