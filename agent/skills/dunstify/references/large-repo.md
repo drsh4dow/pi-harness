@@ -1,6 +1,6 @@
 # Large repos
 
-The dunify reference for an existing repo that step 1 of [`../SKILL.md`](../SKILL.md) measures as too large for one agent. It changes steps 1, 2, 4 and 5.
+The dunstify reference for an existing repo that step 1 of [`../SKILL.md`](../SKILL.md) measures as too large for one agent. It changes steps 1, 2, 4 and 5.
 
 A **slice** is one build module or package, the unit that moves on one branch. An **area** is a group of slices that one delegate can search, up to about 50,000 lines of source. A larger slice is an area of its own. Cut both along the build tool's own modules. Group slices into areas by name prefix, and keep a slice with the slices it imports most.
 

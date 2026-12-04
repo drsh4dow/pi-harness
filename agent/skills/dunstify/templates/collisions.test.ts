@@ -31,7 +31,7 @@ const sidesOf = (pair: string): string[] =>
 const ruleOf = (code: string): string => code.replace(/^(.+)\((.+)\)$/u, "$1/$2");
 
 beforeAll(async () => {
-	repo = mkdtempSync(join(tmpdir(), "dunify-collisions-"));
+	repo = mkdtempSync(join(tmpdir(), "dunstify-collisions-"));
 	for (const file of kitFiles) {
 		cpSync(join(kit, file), join(repo, file));
 	}

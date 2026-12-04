@@ -1,6 +1,6 @@
 # UI properties
 
-The dunify reference for a repo with a web UI. It adds one gate, the **property run**. [Bombadil](https://github.com/antithesishq/bombadil) drives the running app with random actions and fails when a property stops holding. Checked on Bombadil 0.7.10 with a React and Vite app under the TypeScript ceiling.
+The dunstify reference for a repo with a web UI. It adds one gate, the **property run**. [Bombadil](https://github.com/antithesishq/bombadil) drives the running app with random actions and fails when a property stops holding. Checked on Bombadil 0.7.10 with a React and Vite app under the TypeScript ceiling.
 
 Bombadil's `terminal` driver is marked experimental. For a terminal UI, put building on it in the questions of step 2.
 

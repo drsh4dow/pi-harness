@@ -18,7 +18,7 @@ const run = (command: string[], cwd: string) => {
 const keptLines = (output: string) => output.split("\n").filter((line) => line.startsWith("kept "));
 
 const kitOnSample = (): string => {
-	const repo = mkdtempSync(join(tmpdir(), "dunify-kit-"));
+	const repo = mkdtempSync(join(tmpdir(), "dunstify-kit-"));
 	cpSync(sample, repo, { recursive: true });
 	run(["git", "init", "-q"], repo);
 

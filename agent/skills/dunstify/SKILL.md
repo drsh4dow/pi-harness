@@ -1,11 +1,11 @@
 ---
-name: dunify
+name: dunstify
 description: Move a new or existing repo to Dune's layout and hold it there with gates, so its layout and checks constrain what an agent can write.
 disable-model-invocation: true
 for: [root]
 ---
 
-# Dunify
+# Dunstify
 
 Read the **codebase-design** skill for every noun and rule, and [`references/gates.md`](references/gates.md) for every mechanic. Read the stack's language reference: [`typescript.md`](references/typescript.md), with [`effect.md`](references/effect.md) when `effect` is a dependency, [`rust.md`](references/rust.md), [`python.md`](references/python.md) or [`other.md`](references/other.md). Add [`ui.md`](references/ui.md) for a web or terminal UI, and [`large-repo.md`](references/large-repo.md) when step 1 measures past about 20,000 lines of source.
 

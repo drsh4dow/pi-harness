@@ -1,6 +1,6 @@
 # Harness code lives in src/ by Dune's names, and dependency-cruiser, lint bans and an ast-grep check hold it
 
-Agents copy the nearest example and take the shortest path that compiles, so a layout rule that lives only in prose drifts. The dunify skill asks for folder names that carry rules, one writer per durable value, and bans on APIs that take judgment.
+Agents copy the nearest example and take the shortest path that compiles, so a layout rule that lives only in prose drifts. The dunstify skill asks for folder names that carry rules, one writer per durable value, and bans on APIs that take judgment.
 
 So harness code lives under `src/` in folders whose names carry those rules, and gates hold them instead of prose. dependency-cruiser holds the import graph, lint bans hold the APIs that need an owner, and ast-grep holds what a lint cannot state. Entry files stay outside `src/`, where pi loads them by path.
 

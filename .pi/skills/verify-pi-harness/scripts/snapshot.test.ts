@@ -15,10 +15,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const repo = join(import.meta.dir, "..", "..", "..", "..");
-const manifest = join(import.meta.dir, "..", "evals", "dunify.json");
+const manifest = join(import.meta.dir, "..", "evals", "dunstify.json");
 const snapshotScript = join(import.meta.dir, "snapshot.ts");
 const seedScript = join(import.meta.dir, "seed-root.sh");
-const gates = "agent/skills/dunify/references/gates.md";
+const gates = "agent/skills/dunstify/references/gates.md";
 const folders: string[] = [];
 
 const run = (command: string, args: readonly string[], cwd?: string) => {
@@ -33,7 +33,7 @@ const world = () => {
 	const root = mkdtempSync(join(tmpdir(), "snapshot-"));
 	folders.push(root);
 	const checkout = join(root, "checkout");
-	for (const path of ["agent/skills/dunify", "agent/skills/codebase-design"]) {
+	for (const path of ["agent/skills/dunstify", "agent/skills/codebase-design"]) {
 		cpSync(join(repo, path), join(checkout, path), { recursive: true });
 	}
 	const project = join(root, "project");
@@ -42,10 +42,10 @@ const world = () => {
 	writeFileSync(join(project, "a.txt"), "a\n");
 	git(project, "add", "a.txt");
 	git(project, "commit", "-qm", "start");
-	const state = join(root, "from", "notes-api", "dunify");
+	const state = join(root, "from", "notes-api", "dunstify");
 	mkdirSync(state, { recursive: true });
-	writeFileSync(join(state, "STATE.md"), "# notes-api: dunify\n");
-	writeFileSync(join(root, "prompt.txt"), "/skill:dunify\n");
+	writeFileSync(join(state, "STATE.md"), "# notes-api: dunstify\n");
+	writeFileSync(join(root, "prompt.txt"), "/skill:dunstify\n");
 	const agent = join(root, "agent");
 	mkdirSync(agent);
 	symlinkSync(join(checkout, "agent", "skills"), join(agent, "skills"));
@@ -88,7 +88,7 @@ test("a saved snapshot is fresh, goes stale naming the changed file, and is fres
 	const w = world();
 	expect(save(w).status).toBe(0);
 	const key = JSON.parse(readFileSync(join(w.snapshot, "key.json"), "utf8"));
-	expect(key).toMatchObject({ stage: "S2", state: "notes-api/dunify", manifest: ".pi/skills/verify-pi-harness/evals/dunify.json" });
+	expect(key).toMatchObject({ stage: "S2", state: "notes-api/dunstify", manifest: ".pi/skills/verify-pi-harness/evals/dunstify.json" });
 	expect(check(w).status).toBe(0);
 
 	appendFileSync(join(w.checkout, gates), "\nedited\n");
@@ -146,10 +146,10 @@ test("a seeded run holds the project's main, no remote, and the state where a ro
 		expect(seed(w, runDir).status).toBe(0);
 		expect(git(join(runDir, "project"), "rev-parse", "HEAD").output).toBe(git(w.project, "rev-parse", "main").output);
 		expect(git(join(runDir, "project"), "remote").output).toBe("");
-		expect(readFileSync(join(runDir, "home/.local/state/pi-agent/notes-api/dunify/STATE.md"), "utf8")).toBe(
-			"# notes-api: dunify\n",
+		expect(readFileSync(join(runDir, "home/.local/state/pi-agent/notes-api/dunstify/STATE.md"), "utf8")).toBe(
+			"# notes-api: dunstify\n",
 		);
-		expect(readFileSync(join(runDir, "prompt.txt"), "utf8")).toBe("/skill:dunify\n");
+		expect(readFileSync(join(runDir, "prompt.txt"), "utf8")).toBe("/skill:dunstify\n");
 	}
 });
 

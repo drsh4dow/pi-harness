@@ -527,7 +527,7 @@ const compareRuns = (first: RuleCounts, second: RuleCounts) => {
 };
 
 const measureCeiling = (options: Options, ceiling: Ceiling) => {
-	const scratch = mkdtempSync(join(tmpdir(), "dunify-ceiling-"));
+	const scratch = mkdtempSync(join(tmpdir(), "dunstify-ceiling-"));
 	try {
 		cpSync(ceiling.dir, scratch, { recursive: true, filter: (path) => basename(path) !== "node_modules" });
 		const install = spawnSync(process.execPath, ["install"], { cwd: scratch, env, stdio: ["ignore", 2, 2] });

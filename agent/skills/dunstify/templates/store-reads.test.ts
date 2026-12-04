@@ -20,7 +20,7 @@ let repo = "";
 let store: LinksStore;
 
 beforeAll(async () => {
-	repo = mkdtempSync(join(tmpdir(), "dunify-store-reads-"));
+	repo = mkdtempSync(join(tmpdir(), "dunstify-store-reads-"));
 	cpSync(sample, repo, { recursive: true });
 	const install = Bun.spawnSync(["bun", "install"], { cwd: repo, stderr: "pipe", stdout: "pipe" });
 	expect(install.exitCode).toBe(0);

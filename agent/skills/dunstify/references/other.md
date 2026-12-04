@@ -1,6 +1,6 @@
 # Any other language
 
-The dunify reference for a language that has no file of its own. Answer each question below from the tools' docs and from a real run, then use the answers in the steps of [`../SKILL.md`](../SKILL.md).
+The dunstify reference for a language that has no file of its own. Answer each question below from the tools' docs and from a real run, then use the answers in the steps of [`../SKILL.md`](../SKILL.md).
 
 ## Source root and edge file
 
