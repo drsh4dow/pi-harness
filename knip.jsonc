@@ -12,13 +12,7 @@
 		"tools/loaded/replay.ts",
 	],
 	"project": ["src/**/*.ts", "tools/**/*.ts", "agent/extensions/**/*.ts", "agent/bin/**/*.ts"],
-	"ignore": [
-		"tools/oxlint/anti-slop/**",
-		"tools/oxlint/fixtures/**",
-		"tools/gates/fixtures/**",
-		// a run copies the kit into its own repo, which installs its dependencies
-		"agent/skills/dunstify/templates/**",
-	],
+	"ignore": ["tools/oxlint/anti-slop/**", "tools/oxlint/fixtures/**", "tools/gates/fixtures/**"],
 	"ignoreDependencies": [
 		// the tsconfig plugin name that @effect/tsgo answers to; no package by that name exists
 		"@effect/language-service",
