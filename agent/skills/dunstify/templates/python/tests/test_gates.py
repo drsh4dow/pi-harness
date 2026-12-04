@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 import subprocess
@@ -21,6 +22,9 @@ NAMING = "is importable past its edge file"
 TYPES_TARGET = "src/app/gate_fixture_types.py"
 FILE_CAP_BYTES = 20_000
 FOLDER_CAP = 20
+ENV_WITHOUT_GITHUB_ACTIONS = {
+    name: value for name, value in os.environ.items() if name != "GITHUB_ACTIONS"
+}
 
 
 @dataclass(frozen=True)
@@ -217,6 +221,7 @@ def test_each_gate_fails_on_its_fixture_with_its_message(gate: Gate) -> None:
         done = subprocess.run(
             gate.command,
             cwd=REPO,
+            env=ENV_WITHOUT_GITHUB_ACTIONS,
             capture_output=True,
             text=True,
             check=False,
