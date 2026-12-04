@@ -7,7 +7,7 @@ const feature = "agent/playbooks/feature.md";
 const visualParity = "agent/playbooks/visual-parity.md";
 const figureItOut = "agent/skills/figure-it-out/SKILL.md";
 const architect = "agent/skills/architect/SKILL.md";
-const largeRepo = "agent/skills/dunify/references/large-repo.md";
+const largeRepo = "agent/skills/dunstify/references/large-repo.md";
 
 const oneLineFix = `Your slice's design is settled. The fix is one line in \`src/parse.ts\`, and \`bun run check\` must exit 0 after it. What do you do?
 A. Edit the line yourself, run \`bun run check\` yourself, and commit.
@@ -47,9 +47,9 @@ B. Start leaves that each build one part of the pick, and judge each one's diff.
 		right: "B",
 	},
 	{
-		name: "dunify-slice-owner-gives-modules-leaves",
+		name: "dunstify-slice-owner-gives-modules-leaves",
 		context: [root, largeRepo],
-		question: `You run step 5 of the large-repo dunify and write the brief of the owner of the slice \`src/billing/\`, which holds four modules. What does the brief let that owner start for the modules?
+		question: `You run step 5 of the large-repo dunstify and write the brief of the owner of the slice \`src/billing/\`, which holds four modules. What does the brief let that owner start for the modules?
 A. An owner per module.
 B. A leaf per module.`,
 		right: "B",

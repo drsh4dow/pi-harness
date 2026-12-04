@@ -25,7 +25,7 @@
 		"agent/skills/typescript-best-practices/SKILL.md",
 		"agent/skills/making-videos/scripts/**",
 		"agent/skills/making-videos/templates/**",
-		"agent/skills/dunify/templates/**",
+		"agent/skills/dunstify/templates/**",
 		"agent/skills/writing-good-prs/scripts/**",
 		"agent/skills/dumpfile/cli/**",
 		"agent/skills/statechart/scripts/**",

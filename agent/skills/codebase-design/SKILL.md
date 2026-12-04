@@ -28,7 +28,7 @@ Your change is the nearest pattern the next such agent copies. For each habit, a
 
 A durable value outlives the process, such as a file, a stored row, a setting or a label in another system.
 
-Where a write is not atomic, such as a file rewritten in place, the value's client runs every read and write of it through one queue in call order, so no read sees a write half done. Dunify's [sample store](../dunify/templates/fixtures/typescript/sample/src/client/links-store/index.ts) is the pattern.
+Where a write is not atomic, such as a file rewritten in place, the value's client runs every read and write of it through one queue in call order, so no read sees a write half done. Dunstify's [sample store](../dunstify/templates/fixtures/typescript/sample/src/client/links-store/index.ts) is the pattern.
 
 ## The nouns
 
@@ -77,7 +77,7 @@ An API that takes nuance to use well, such as an effect hook, a raw timer or a t
 
 ## Exceptions
 
-An exception, such as a file over the cap or a rule off for one file, is narrow and explicit. It carries a reason, the user's approval and an expiry date, in the form [`gates.md`](../dunify/references/gates.md) gives, and is reviewed as an architecture change. Without all three, follow the rule. A spelling whose only job is to pass a rule, such as `const oneNote = 1` for a magic number or `Bun.env` for a banned `process.env`, is a suppression. Name what the value means, or call the owner's function.
+An exception, such as a file over the cap or a rule off for one file, is narrow and explicit. It carries a reason, the user's approval and an expiry date, in the form [`gates.md`](../dunstify/references/gates.md) gives, and is reviewed as an architecture change. Without all three, follow the rule. A spelling whose only job is to pass a rule, such as `const oneNote = 1` for a magic number or `Bun.env` for a banned `process.env`, is a suppression. Name what the value means, or call the owner's function.
 
 ## Why lives in code
 

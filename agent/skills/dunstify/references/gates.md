@@ -1,6 +1,6 @@
 # Gates
 
-The mechanics every dunify step that builds or runs a check uses. The language reference names the tool for each.
+The mechanics every dunstify step that builds or runs a check uses. The language reference names the tool for each.
 
 ## The ceiling
 

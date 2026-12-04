@@ -1,6 +1,6 @@
 # Dune: what Lauren Tan has shown in public
 
-Dune is the internal client framework Lauren Tan (poteto) built for Grok Bot at SpaceX/xAI. It is not open source. She calls it "a collection of ideas and principles rather than something that will open source". This page collects every Dune fact that traces to her own words, a slide, or a page she showed on screen. It then compares them with `agent/skills/dunify/SKILL.md`. Research date: 2026-12-02.
+Dune is the internal client framework Lauren Tan (poteto) built for Grok Bot at SpaceX/xAI. It is not open source. She calls it "a collection of ideas and principles rather than something that will open source". This page collects every Dune fact that traces to her own words, a slide, or a page she showed on screen. It then compares them with `agent/skills/dunstify/SKILL.md`. Research date: 2026-12-02.
 
 ## Primary sources
 
@@ -102,8 +102,8 @@ These appear in write-ups or in this repo but in no transcript, slide, or DOC:
 
 | Claim                                                                    | Where it appears                                                                            | Status                                                                |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| 600-line file cap, 20-entry folder cap, the folder rule, the split order | `agent/skills/dunify/SKILL.md`                                                              | Invented by dunify                                                    |
-| Every stable lint group at error                                         | `agent/skills/dunify/SKILL.md`                                                              | Invented. She says "really, really restrictive lint rules" (MW 29:38) |
+| 600-line file cap, 20-entry folder cap, the folder rule, the split order | `agent/skills/dunstify/SKILL.md`                                                            | Invented by dunstify                                                  |
+| Every stable lint group at error                                         | `agent/skills/dunstify/SKILL.md`                                                            | Invented. She says "really, really restrictive lint rules" (MW 29:38) |
 | `useSubscription` and `useMutation` as the Dune hooks                    | [tungdadev](https://mike.tungdadev.com/blog/all-code-is-slop)                               | Illustration by the author                                            |
 | `ElectronMain`, `ElectronRenderer` casing                                | [podwise](https://podwise.ai/blog/agent-slop-codebase-constraints)                          | Contradicted by the slide                                             |
 | "Five-layer enforcement" with `sand/dune` as layer 1                     | [tenten](https://skills.tenten.co/en/docs/skills-atlas-lauren-tan-agent-trust)              | Label and merge by the site                                           |
@@ -111,22 +111,22 @@ These appear in write-ups or in this repo but in no transcript, slide, or DOC:
 | A "What it blocks" column per rule, a blessed scaffold generator         | [Dahhrk/dark-factory](https://github.com/Dahhrk/dark-factory/blob/main/docs/dune-method.md) | Fan gloss                                                             |
 | Dune is for Cursor's Electron apps                                       | mwolf analysis, thoughtfulbits                                                              | Contradicted. She says "our Electron apps" for Grok Bot               |
 
-## How dunify compares
+## How dunstify compares
 
-| Dune element                                      | dunify today                                                        | Gap                                                                         |
-| ------------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| The five rules                                    | Quoted verbatim                                                     | None                                                                        |
-| The five agent habits                             | Absent                                                              | The rules have no stated inputs to judge a layout against                   |
-| Runtime folders, `shared/`, no types across       | Matches the slide                                                   | None                                                                        |
-| `features/`, `client/`, `primitives/`             | Matches the slide. Contents are dunify's inference                  | Nothing public says what `primitives/` holds                                |
-| Reserved files, discovered                        | "Hot spots": replace a registry with a glob import where one exists | Dune defines reserved filenames per noun up front, which dunify never names |
-| Framework package that never imports the app      | Absent. A ban's owner is one file or folder                         | Dune puts banned APIs inside `sand/dune`, a one-way package                 |
-| Client as one writer via named hooks and commands | `client/` is the one writer and holds outside-system adapters       | Dune splits Host behind one typed contract from Client                      |
-| Lint error names the fix                          | Every message names the owner or function                           | None                                                                        |
-| 99% of comments banned                            | All comments banned but license and directives                      | Stricter than Dune                                                          |
-| Stop new occurrences, then clean up               | Baseline that only falls, then burn-down                            | None                                                                        |
-| Exceptions with reason, expiry, approval          | Ledger reason and user approval                                     | No expiry date                                                              |
-| Tutorial first                                    | One example feature for a new repo                                  | No tutorial                                                                 |
-| Filename suffix carries a rule (`.hot.ts`)        | Folder names carry rules                                            | Suffix rules unused                                                         |
-| Unsolicited markdown banned                       | Absent                                                              | No check                                                                    |
-| File and folder caps                              | 600 lines, 20 entries                                               | dunify's own. Dune's stated cause is God files                              |
+| Dune element                                      | dunstify today                                                      | Gap                                                                           |
+| ------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| The five rules                                    | Quoted verbatim                                                     | None                                                                          |
+| The five agent habits                             | Absent                                                              | The rules have no stated inputs to judge a layout against                     |
+| Runtime folders, `shared/`, no types across       | Matches the slide                                                   | None                                                                          |
+| `features/`, `client/`, `primitives/`             | Matches the slide. Contents are dunstify's inference                | Nothing public says what `primitives/` holds                                  |
+| Reserved files, discovered                        | "Hot spots": replace a registry with a glob import where one exists | Dune defines reserved filenames per noun up front, which dunstify never names |
+| Framework package that never imports the app      | Absent. A ban's owner is one file or folder                         | Dune puts banned APIs inside `sand/dune`, a one-way package                   |
+| Client as one writer via named hooks and commands | `client/` is the one writer and holds outside-system adapters       | Dune splits Host behind one typed contract from Client                        |
+| Lint error names the fix                          | Every message names the owner or function                           | None                                                                          |
+| 99% of comments banned                            | All comments banned but license and directives                      | Stricter than Dune                                                            |
+| Stop new occurrences, then clean up               | Baseline that only falls, then burn-down                            | None                                                                          |
+| Exceptions with reason, expiry, approval          | Ledger reason and user approval                                     | No expiry date                                                                |
+| Tutorial first                                    | One example feature for a new repo                                  | No tutorial                                                                   |
+| Filename suffix carries a rule (`.hot.ts`)        | Folder names carry rules                                            | Suffix rules unused                                                           |
+| Unsolicited markdown banned                       | Absent                                                              | No check                                                                      |
+| File and folder caps                              | 600 lines, 20 entries                                               | dunstify's own. Dune's stated cause is God files                              |

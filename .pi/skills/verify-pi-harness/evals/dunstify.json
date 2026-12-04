@@ -1,5 +1,5 @@
 {
-	"skill": "agent/skills/dunify",
+	"skill": "agent/skills/dunstify",
 	"stages": [
 		{
 			"name": "S0",
@@ -10,11 +10,11 @@
 		{
 			"name": "S2",
 			"reads": [
-				"agent/skills/dunify/SKILL.md",
-				"agent/skills/dunify/references/gates.md",
-				"agent/skills/dunify/references/typescript.md",
-				"agent/skills/dunify/scripts/measure.ts",
-				"agent/skills/dunify/templates/typescript/**",
+				"agent/skills/dunstify/SKILL.md",
+				"agent/skills/dunstify/references/gates.md",
+				"agent/skills/dunstify/references/typescript.md",
+				"agent/skills/dunstify/scripts/measure.ts",
+				"agent/skills/dunstify/templates/typescript/**",
 				"agent/skills/codebase-design/SKILL.md",
 				"agent/skills/codebase-design/SHALLOW-SIGNALS.md"
 			],
@@ -24,10 +24,10 @@
 		{
 			"name": "S4",
 			"reads": [
-				"agent/skills/dunify/scripts/kit.ts",
-				"agent/skills/dunify/scripts/*.sh",
-				"agent/skills/dunify/templates/collisions.test.ts",
-				"agent/skills/dunify/templates/fixtures/**"
+				"agent/skills/dunstify/scripts/kit.ts",
+				"agent/skills/dunstify/scripts/*.sh",
+				"agent/skills/dunstify/templates/collisions.test.ts",
+				"agent/skills/dunstify/templates/fixtures/**"
 			],
 			"doneLine": "step 4",
 			"next": "S5"

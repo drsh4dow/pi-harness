@@ -17,7 +17,7 @@
 		"tools/oxlint/fixtures/**",
 		"tools/gates/fixtures/**",
 		// a run copies the kit into its own repo, which installs its dependencies
-		"agent/skills/dunify/templates/**",
+		"agent/skills/dunstify/templates/**",
 	],
 	"ignoreDependencies": [
 		// the tsconfig plugin name that @effect/tsgo answers to; no package by that name exists
