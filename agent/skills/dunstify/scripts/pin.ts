@@ -51,7 +51,7 @@ interface Play {
 
 type Groups = Readonly<Partial<Record<string, string>>>;
 
-const pinStep = "bun tools/pin.ts";
+const pinStep = `bun ${import.meta.path}`;
 const scenarioSuffix = /\.scenario$/u;
 const firstArgument = 2;
 const usageExit = 2;
@@ -90,14 +90,7 @@ const httpStep = (groups: Groups, line: string): HttpStep => {
 };
 
 const directiveOf = (kind: Kind, groups: Groups, line: string): Directive => {
-	const {
-		command = "",
-		name = "",
-		pair = "",
-		path: stepPath = "",
-		pattern = "",
-		url = "",
-	} = groups;
+	const { command = "", name = "", pair = "", path: stepPath = "", pattern = "", url = "" } = groups;
 
 	switch (kind) {
 		case "env": {
@@ -170,8 +163,7 @@ const ofKind = <Wanted extends Kind>(
 	wanted: Wanted,
 ): Array<Extract<Directive, { readonly kind: Wanted }>> =>
 	directives.filter(
-		(directive): directive is Extract<Directive, { readonly kind: Wanted }> =>
-			directive.kind === wanted,
+		(directive): directive is Extract<Directive, { readonly kind: Wanted }> => directive.kind === wanted,
 	);
 
 const isStep = (directive: Directive): directive is Step =>
@@ -180,12 +172,9 @@ const isStep = (directive: Directive): directive is Step =>
 const parseScenario = (file: string, text: string): Scenario => {
 	const directives = text
 		.split("\n")
-		.entries()
-		.filter(([, line]: readonly [number, string]) => line !== "")
-		.map(([index, line]: readonly [number, string]) =>
-			parseLine(file, line, index + lineNumberBase),
-		)
-		.toArray();
+		.map((line, index) => ({ line, number: index + lineNumberBase }))
+		.filter(({ line }) => line !== "")
+		.map(({ line, number }) => parseLine(file, line, number));
 
 	const steps = directives.filter((directive) => isStep(directive));
 	const serves = ofKind(directives, "serve").map((directive) => directive.serve);
@@ -212,9 +201,7 @@ const fill = (text: string, slots: Slots): string =>
 	text.replaceAll("{dir}", slots.dir).replaceAll("{port}", String(slots.port));
 
 const scrub = (text: string, play: Play): string => {
-	const unfilled = text
-		.replaceAll(play.slots.dir, "{dir}")
-		.replaceAll(String(play.slots.port), "{port}");
+	const unfilled = text.replaceAll(play.slots.dir, "{dir}").replaceAll(String(play.slots.port), "{port}");
 
 	if (play.scenario.masks.length === none) {
 		return unfilled;
@@ -225,8 +212,7 @@ const scrub = (text: string, play: Play): string => {
 	return unfilled.replaceAll(masks, "{masked}");
 };
 
-const pinned = (label: string, text: string, play: Play): string =>
-	`${label} ${JSON.stringify(scrub(text, play))}`;
+const pinned = (label: string, text: string, play: Play): string => `${label} ${JSON.stringify(scrub(text, play))}`;
 
 const shell = (command: string, play: Play): Array<string> => [
 	"env",
@@ -245,10 +231,7 @@ const request = (step: HttpStep, slots: Slots): RequestInit => {
 };
 
 const observeHttp = async (step: HttpStep, play: Play): Promise<Array<string>> => {
-	const response = await fetch(
-		new URL(fill(step.path, play.slots), play.base),
-		request(step, play.slots),
-	);
+	const response = await fetch(new URL(fill(step.path, play.slots), play.base), request(step, play.slots));
 
 	const headers = play.scenario.headers.map((name) => {
 		const value = response.headers.get(name);
@@ -339,9 +322,7 @@ const waitUntilUp = async (url: string, exited: () => boolean, deadline: number)
 	}
 
 	if (exited() || Date.now() > deadline) {
-		throw new Error(
-			`${url} never answered, so the serve line's command did not start the program.`,
-		);
+		throw new Error(`${url} never answered, so the serve line's command did not start the program.`);
 	}
 
 	await Bun.sleep(pollMs);
@@ -399,9 +380,8 @@ const excerpt = (line: string, column: number): string =>
 	line.slice(Math.max(lineStart, column - excerptChars), column + excerptChars);
 
 const firstMismatch = (was: ArrayLike<string>, is: ArrayLike<string>): number =>
-	Array.from({ length: Math.max(was.length, is.length) }, (_item, at) => at).find(
-		(at) => was[at] !== is[at],
-	) ?? lineStart;
+	Array.from({ length: Math.max(was.length, is.length) }, (_item, at) => at).find((at) => was[at] !== is[at]) ??
+	lineStart;
 
 const firstDifference = (pinFile: string, recorded: string, now: string): string => {
 	const was = recorded.split("\n");
@@ -412,8 +392,7 @@ const firstDifference = (pinFile: string, recorded: string, now: string): string
 	const column = firstMismatch(before, after);
 
 	const step =
-		was.slice(lineStart, index + lineNumberBase).findLast((line) => line.startsWith(stepPrefix)) ??
-		"the start";
+		was.slice(lineStart, index + lineNumberBase).findLast((line) => line.startsWith(stepPrefix)) ?? "the start";
 
 	return [
 		`${pinFile} differs at line ${String(index + lineNumberBase)}, column ${String(column + lineNumberBase)}, in ${step}`,
@@ -434,9 +413,7 @@ const pinFile = scenarioFile.replace(scenarioSuffix, ".pin");
 if (!["compare", "record"].includes(verb) || pinFile === scenarioFile) {
 	usage();
 } else {
-	const observed = await playScenario(
-		parseScenario(scenarioFile, await Bun.file(scenarioFile).text()),
-	);
+	const observed = await playScenario(parseScenario(scenarioFile, await Bun.file(scenarioFile).text()));
 
 	if (verb === "record") {
 		await Bun.write(pinFile, observed);
