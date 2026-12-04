@@ -15,7 +15,7 @@ For each comment, take this action:
 
 - Tautology/Stale: delete the comment
 - Excuse: delete the comment and file an issue to fix the hacky implementation
-- Decision Record: move it into an ADR
+- Decision Record of why: move it into an ADR
 
 Once this is done:
 
