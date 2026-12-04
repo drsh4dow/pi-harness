@@ -6,6 +6,7 @@ import tempfile
 from collections import Counter
 from configparser import ConfigParser
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 
 BUDGET = Path("budget.txt")
@@ -198,10 +199,9 @@ def broken_links(config: ConfigParser, output: str) -> frozenset[tuple[str, str]
     owners = {
         config[section].get("name", ""): section for section in section_names(config)
     }
-    lines = output.splitlines()
     owner = ""
     links: set[tuple[str, str]] = set()
-    for line, underline in zip(lines, [*lines[1:], ""], strict=True):
+    for line, underline in pairwise([*output.splitlines(), ""]):
         if line in owners and underline and set(underline) == {"-"}:
             owner = owners[line]
         link = IMPORT_LINK.search(line)

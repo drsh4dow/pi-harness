@@ -70,7 +70,7 @@ def ban_gate(key: str, message: str) -> Gate:
             "concise",
             fixture,
         ),
-        messages=tuple(f"`{key}` is banned: {message}" for _ in spellings),
+        messages=(f"`{key}` is banned: {message}",) * len(spellings),
     )
 
 
