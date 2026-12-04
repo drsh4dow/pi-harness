@@ -40,12 +40,22 @@ const makeRepo = (sandbox: Sandbox, name: string) => {
 	return repo;
 };
 
-const commit = (sandbox: Sandbox, repo: string, files: Record<string, string>, daysAgo = 0) => {
-	writeFiles(repo, files);
+const datedEnv = (sandbox: Sandbox, daysAgo: number) => {
 	const date = new Date(Date.now() - daysAgo * dayMs).toISOString();
-	const env = { ...sandbox.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date };
+	return { ...sandbox.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date };
+};
+
+const commit = (
+	sandbox: Sandbox,
+	repo: string,
+	files: Record<string, string>,
+	daysAgo = 0,
+	subject = `commit ${String(daysAgo)} days ago`,
+) => {
+	writeFiles(repo, files);
+	const env = datedEnv(sandbox, daysAgo);
 	spawnSync("git", ["add", "-A"], { cwd: repo, env });
-	const run = spawnSync("git", ["commit", "-qm", `commit ${String(daysAgo)} days ago`], {
+	const run = spawnSync("git", ["commit", "-qm", subject], {
 		cwd: repo,
 		env,
 		encoding: "utf8",
@@ -313,8 +323,33 @@ describe("a run of measure.ts", () => {
 		writeFiles(repo, { "src/a.test.ts": "export const a = 1;\n" });
 		expect(await report(sandbox, [repo])).toMatchObject({
 			sourceLines: 0,
-			copyLoad: { testLines: 1, testLinesPerSourceLine: null, proseLines: 0, proseShare: null },
+			copyLoad: {
+				testLines: 1,
+				testLinesPerSourceLine: null,
+				proseLines: 0,
+				proseShare: null,
+				mergedPrs30d: 0,
+				reverts30d: 0,
+			},
 		});
+	});
+
+	test("counts pull requests merged into HEAD and reverts on any branch in the last 30 days", async () => {
+		const repo = makeRepo(sandbox, "history");
+		commit(sandbox, repo, { "src/a.ts": "export const a = 0;\n" }, 40, "fix: an old pull request (#3)");
+		commit(sandbox, repo, { "src/a.ts": "export const a = 1;\n" }, 5, "feat: a squashed pull request (#8)");
+		commit(sandbox, repo, { "src/a.ts": "export const a = 2;\n" }, 4, "chore: tidy");
+		commit(sandbox, repo, { "src/a.ts": "export const a = 3;\n" }, 3, "revert: drop the tidy");
+		spawnSync("git", ["checkout", "-qb", "side"], { cwd: repo, env: sandbox.env });
+		commit(sandbox, repo, { "src/b.ts": "export const b = 1;\n" }, 2, 'Revert "feat: a squashed pull request"');
+		commit(sandbox, repo, { "src/b.ts": "export const b = 2;\n" }, 2, "feat: a step on the side branch (#5)");
+		spawnSync("git", ["checkout", "-q", "-"], { cwd: repo, env: sandbox.env });
+		const merge = spawnSync("git", ["merge", "-q", "--no-ff", "-m", "Merge pull request #9 from me/side", "side"], {
+			cwd: repo,
+			env: datedEnv(sandbox, 1),
+		});
+		expect(merge.status).toBe(0);
+		expect(await report(sandbox, [repo])).toMatchObject({ copyLoad: { mergedPrs30d: 2, reverts30d: 2 } });
 	});
 
 	test("a Python file that does not parse fails the run with its path", async () => {

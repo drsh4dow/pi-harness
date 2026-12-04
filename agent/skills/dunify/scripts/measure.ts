@@ -81,6 +81,8 @@ const typescriptTwins = new Map([
 ]);
 const hashComment = /#[^\n]*/g;
 const slashComment = /\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*/g;
+const prSubject = /^Merge pull request #\d+|\(#\d+\)$/;
+const revertSubject = /^Revert "|^revert(\(.+\))?!?:/;
 const pythonFactsScript = join(import.meta.dir, "python-facts.py");
 const ceilingConfigs = ["oxlint.config.ts", ".oxlintrc.json"];
 const typeAwareLinters = ["tsrs-lint", "tsgolint"];
@@ -194,8 +196,14 @@ const readSources = (repo: string, roots: string[], files: string[]): SourceFile
 		return [{ path, module: moduleOf(root, path), lines: countLines(text), isTest: isTestPath(path), text }];
 	});
 
+const hasHead = (repo: string) =>
+	spawnSync("git", ["rev-parse", "--verify", "-q", "HEAD"], { cwd: repo, env }).status === 0;
+
+const subjects30d = (repo: string, args: string[]) =>
+	hasHead(repo) ? git(repo, ["log", "--since=30 days ago", "--format=%s", ...args, "HEAD"]).split("\n") : [];
+
 const recentCommits = (repo: string, paths: string[]) => {
-	if (spawnSync("git", ["rev-parse", "--verify", "-q", "HEAD"], { cwd: repo, env }).status !== 0) return 0;
+	if (!hasHead(repo)) return 0;
 	return Number(git(repo, ["rev-list", "--count", `--since=${recentWindow}`, "HEAD", "--", ...paths]).trim());
 };
 
@@ -559,7 +567,11 @@ const measure = (options: Options) => {
 		modules: measureModules(options.repo, sources),
 		importEdges,
 		importCycles: importEdges === null ? null : importCycles(importEdges),
-		copyLoad: measureCopyLoad(sources, python, sourceLines),
+		copyLoad: {
+			...measureCopyLoad(sources, python, sourceLines),
+			mergedPrs30d: subjects30d(options.repo, ["--first-parent"]).filter((line) => prSubject.test(line)).length,
+			reverts30d: subjects30d(options.repo, []).filter((line) => revertSubject.test(line)).length,
+		},
 		commits90d: recentCommits(options.repo, options.roots),
 		filesOver600: sources
 			.filter((source) => source.lines > fileCap)
