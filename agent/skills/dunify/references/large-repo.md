@@ -20,7 +20,7 @@ Done when every area has answered, and the code that issues each durable value's
 
 ## Step 2. Plan the slices
 
-Draw the rows for each runtime directory and each contract edge in full. Give each slice one row. Its owner draws the slice's inner rows in step 5, by the folder rule and the placement order. Source that the build leaves out gets a row with the user's choices, which are to delete it or to bring it into the build.
+Draw the rows for each runtime directory and each contract edge in full. Give each slice one row. Slices in one import cycle, each list under `importCycles` in step 1's JSON, form one slice, and the map's rows say where the cycle breaks. Its owner draws the slice's inner rows in step 5, by the folder rule and the placement order. Source that the build leaves out gets a row with the user's choices, which are to delete it or to bring it into the build.
 
 Under the map, add the **slice plan**. Each line names one slice, its lines of source, its commits of the last 90 days, the slices it imports, the slices that import it, and its build and test command. Put the pilot first, and order the rest as step 5 of `SKILL.md` orders the modules.
 
