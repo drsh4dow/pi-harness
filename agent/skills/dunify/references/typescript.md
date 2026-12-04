@@ -1,6 +1,6 @@
 # TypeScript
 
-The kit was checked on TypeScript 7.0.2, oxlint 1.96.0, oxlint-tsgolint 7.0.2009, `@cloudflare/oxlint-config` 0.2.0, oxfmt 0.81.0, dependency-cruiser 18.9.0, ast-grep 0.51.3, Bun 1.4.5 and Node 26. The Vite facts were checked on Vite 8.4.1.
+The kit was checked on TypeScript 7.0.2, oxlint 1.96.0, oxlint-tsgolint 7.0.2009, `@cloudflare/oxlint-config` 0.2.0, oxfmt 0.81.0, dependency-cruiser 18.9.0, ast-grep 0.51.3, Bun 1.4.5 and Node 26. The mutation tool was checked on StrykerJS 10.1.1. The Vite facts were checked on Vite 8.4.1.
 
 ## Kit
 
@@ -196,6 +196,16 @@ http POST /links {"url":"http://localhost:{port}/health"}
 http GET /links
 read {dir}/links.json
 ```
+
+## Mutation tool
+
+Use StrykerJS, with `@stryker-mutator/core` pinned in `devDependencies`. It has no bun runner, so its `command` runner runs the module's tests:
+
+```sh
+bunx stryker run --mutate 'src/features/billing/**/*.ts,!src/features/billing/**/*.test.ts' --testRunner command --commandRunner.command 'bun test src/features/billing' --reporters clear-text
+```
+
+`--mutate` takes one comma-separated list, since a second `--mutate` replaces the first. The run prints each survivor and the mutation score of each file, writes no file, and exits 0 while mutants survive. Under Vite, add `@stryker-mutator/vitest-runner` and pass `--testRunner vitest` in place of the command runner.
 
 ## Check command
 

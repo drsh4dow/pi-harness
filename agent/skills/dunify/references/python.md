@@ -1,6 +1,6 @@
 # Python
 
-Checked on ruff 0.17.6, basedpyright 1.40.2, import-linter 2.17, ast-grep 0.51.3 and uv 0.13.8.
+Checked on ruff 0.17.6, basedpyright 1.40.2, import-linter 2.17, ast-grep 0.51.3 and uv 0.13.8. The mutation tool was checked on mutmut 3.10.0 and uv 0.13.9.
 
 ## Source root and edge file
 
@@ -134,6 +134,18 @@ Add `ast-grep-cli` to the `dev` group so `uv run ast-grep` runs the pinned versi
 - Ruff has none, and `--add-noqa` writes suppression directives. The budget script reads `uv run ruff check --output-format json --exit-zero` and the file cap command's lines, and replaces `ruff check .` and the file cap command in the check until the burn-down ends. Each entry has `code` and `filename`, an absolute path to make relative.
 - The comment check uses the budget script too. `uv run ast-grep scan --rule no-comments.yml --json=stream src tests` prints one object per line with `file` and `ruleId`, and exits 1 while matches remain.
 - import-linter baselines a violation as an `ignore_imports` entry in its contract. The default alerting fails once that import is gone, so the list only shrinks. It names modules by dotted path, and `.basedpyright/baseline.json` and the budget script's counts key by file path, so a move renames the file in all three.
+
+## Mutation tool
+
+Use mutmut, pinned in the `dev` group. It reads `[tool.mutmut]` in `pyproject.toml`:
+
+```toml
+[tool.mutmut]
+source_paths = ["src/"]
+pytest_add_cli_args_test_selection = ["tests/"]
+```
+
+`uv run mutmut run "app.billing.*"` runs the mutants of one module, matched by dotted name, the edge file's included. `uv run mutmut results --all true` lists each mutant with its status, such as `killed`, `survived` or `no tests`, so the module's score is its `killed` mutants over all its mutants. `mutmut run` and `mutmut results` exit 0 while mutants survive. Add `mutants/`, where mutmut writes its work, to `.gitignore`. A rerun after you delete a test tests the killed mutants again.
 
 ## Check command
 
