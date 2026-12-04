@@ -1,0 +1,19 @@
+check: gates
+    cargo test --workspace
+
+gates:
+    sh tools/width.sh size-limits.txt src xtask/src
+    sh tools/file-size.sh size-limits.txt
+    sh tools/expiry.sh size-limits.txt boundaries.yml
+    sh tools/markdown.sh markdown-paths.txt
+    cargo fmt --all --check
+    cargo machete
+    cargo deny --offline check
+    cargo run --quiet --package xtask --bin registry -- --check
+    ast-grep scan --rule boundaries.yml src xtask
+    ast-grep scan --rule no-comments.yml src xtask
+    cargo clippy --workspace --all-targets -- -D warnings
+
+tools:
+    cargo install --locked ast-grep@0.51.3 cargo-deny@0.20.2 cargo-machete@0.9.2
+    cargo deny fetch

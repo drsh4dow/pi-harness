@@ -1,2 +1,6 @@
 [test]
-pathIgnorePatterns = ["agent/skills/dunstify/templates/typescript/**", "agent/skills/dunstify/templates/fixtures/**"]
+pathIgnorePatterns = [
+	"agent/skills/dunstify/templates/typescript/**",
+	"agent/skills/dunstify/templates/rust/**",
+	"agent/skills/dunstify/templates/fixtures/**",
+]
