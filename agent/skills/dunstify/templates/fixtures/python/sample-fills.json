@@ -1,0 +1,19 @@
+{
+	"<fill-repo-name>": "tallies",
+	"<fill-python-version>": "3.14",
+	"<fill-features>": "`tally`",
+	"<fill-store-owner>": "tallies",
+	"<fill-store-file>": "tallies.txt",
+	"<fill-http-owner>": "src/app/client/http/_get.py",
+	"<fill-http-function>": "app.client.http.get",
+	"<fill-process-owner>": "src/app/client/process/_run.py",
+	"<fill-process-function>": "app.client.process.run",
+	"<fill-settings-owner>": "src/app/client/settings/_settings.py",
+	"<fill-settings-function>": "app.client.settings.SETTINGS",
+	"<fill-db-owner>": "src/app/client/db/_query.py",
+	"<fill-db-function>": "app.client.db.query",
+	"<fill-tasks-owner>": "src/app/client/tasks/_spawn.py",
+	"<fill-tasks-function>": "app.client.tasks.spawn",
+	"<fill-clock-owner>": "src/app/primitives/clock/_now.py",
+	"<fill-clock-function>": "app.primitives.clock.now"
+}
