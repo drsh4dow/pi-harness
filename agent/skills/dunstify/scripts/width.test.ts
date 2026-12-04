@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 const script = join(import.meta.dir, "width.sh");
 
-const runWidth = (folders: Record<string, number>, limits: string, roots = ["src"]) => {
+const runWidth = (folders: Record<string, number>, limits: string, roots = ["src"], files: string[] = []) => {
 	const repo = mkdtempSync(join(tmpdir(), "width-"));
 	try {
 		spawnSync("git", ["init", "-q"], { cwd: repo });
@@ -16,6 +16,7 @@ const runWidth = (folders: Record<string, number>, limits: string, roots = ["src
 				writeFileSync(join(repo, folder, `f${String(entry)}.ts`), "");
 			}
 		}
+		for (const file of files) writeFileSync(join(repo, file), "");
 		writeFileSync(join(repo, "size-limits.txt"), limits);
 		const run = spawnSync("sh", [script, "size-limits.txt", ...roots], { cwd: repo, encoding: "utf8" });
 		return { status: run.status, output: run.stdout + run.stderr };
@@ -45,6 +46,13 @@ test("a baseline line for a folder that no longer exists fails", () => {
 	const { status, output } = runWidth({ "src/kept": 3 }, "src/gone 40 baseline\nlib/other 40 baseline\n");
 	expect(status).toBe(1);
 	expect(output).toBe("src/gone holds 0 entries. Delete its baseline line in size-limits.txt.\n");
+});
+
+test("a File size baseline line for a file under the root passes", () => {
+	expect(runWidth({ "src/kept": 3 }, "src/big.ts 6000 baseline\n", ["src"], ["src/big.ts"])).toEqual({
+		status: 0,
+		output: "",
+	});
 });
 
 test("a source root that does not exist fails with the usage", () => {
