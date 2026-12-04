@@ -11,28 +11,28 @@ bun <this skill>/scripts/kit.ts typescript <repo>
 cd <repo> && bun install && node_modules/.bin/oxfmt
 ```
 
-`kit.ts` copies each kit file, `tools/width.sh`, `tools/expiry.sh` and `tools/markdown.sh` among them, and merges `package.json`, with its `#src/*` import, and `tsconfig.json` into the repo's own, the kit's keys winning. A file the repo already has stays, and the script prints `kept <path>` with the kit's path, so fold that one in by hand. A kept `src/registry.ts` needs no folding, since `bun tools/registry.ts` writes it. A second run changes nothing. oxfmt orders the merged `package.json` keys, and formats the sources once before any move. The kit's collisions are proven, so once the code has moved, `node_modules/.bin/oxlint --fix` may apply oxlint's safe fixes before you fix the rest by hand.
+`kit.ts` copies each kit file, and this skill's `file-size.sh`, `width.sh`, `expiry.sh` and `markdown.sh` into `tools/`. It merges `package.json`, with its `#src/*` import, and `tsconfig.json` into the repo's own, the kit's keys winning. A file the repo already has stays, and the script prints `kept <path>` with the kit's path, so fold that one in by hand. A kept `src/registry.ts` needs no folding, since `bun tools/registry.ts` writes it. A second run changes nothing. oxfmt orders the merged `package.json` keys.
 
-The kit marks each value the layout map of step 2 decides with a `<fill-…>` placeholder. Replace each one with the repo's own. The gates test fails while one is left, naming its file and line:
+In Migrate, the baseline builder formats the repo with `bunx oxfmt@0.81.0` and commits that alone before it runs `kit.ts`. In Create, the base builder deletes `tools/budget.ts`, since a new repo has no baseline. The kit's collisions are proven, so a mover may run `node_modules/.bin/oxlint --fix <place>` for oxlint's safe fixes before it fixes the rest by hand.
 
-| File                                    | Values                                                                                                                                                                                                                                                                                                                                                                                                          |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tools/bans.ts`                         | one entry per ban: the owner's glob, as `<fill-fetch-owner>`, `<fill-config-owner>`, `<fill-store-owner>` and `<fill-server-owner>`, the function to `use` instead, as `<fill-fetch-function>`, and the `globals`, `properties` and `imports` it bans. `offs` names a ceiling rule the owner may break, such as `node/no-process-env` for the owner of the environment. Delete an entry the map gives no owner. |
-| `rules/no-import-meta-env.yml`          | `<fill-config-owner>` and `<fill-config-function>`, as in the config ban.                                                                                                                                                                                                                                                                                                                                       |
-| top of `tools/registry.ts`              | `<fill-server-owner>`, the client whose `index.ts` exports the entry type, and the registry's path, the reserved file, the export each one holds and that export's type. The kit's `src/registry.ts` is the empty registry of a repo with no feature yet. With no registry to replace, delete both files, the `--check` call in `check` and its case in `tools/gates.test.ts`.                                  |
-| `CODING_STANDARDS.md`, `AGENTS.md`      | `<fill-repo-name>`, `<fill-features>`, `<fill-store-owner>`, `<fill-store-file>`, `<fill-config-owner>` and every other row of the layout map. Keep the gate table.                                                                                                                                                                                                                                             |
-| top of `oxlint.config.ts`               | `ignorePaths`, and the approvals `approvedOffs`, `approvedNarrowings` and `approvedExemptions`. The kit ships each reason bare and no exemption, so a run writes its own approval into a reason at step 2. A one-file exemption ends with `until <YYYY-MM-DD>`. Delete the shipped approvals the user has not given.                                                                                            |
-| `.dependency-cruiser.json`              | the entry `src/index.ts` and the registry `src/registry.ts` in `root-files`, `root-files-orphan` and `root-imports`, when the map names other files.                                                                                                                                                                                                                                                            |
-| `markdown-paths.txt`, `size-limits.txt` | the paths the repo adds and the exceptions the user grants.                                                                                                                                                                                                                                                                                                                                                     |
+The kit marks each value `design.md` decides with a `<fill-…>` placeholder. Replace each one with the repo's own. The gates test fails while one is left, naming its file and line. The values sit in these files:
 
-Step 2's rules off are the ledger's own records, so list them from it with `n/a` for the count: `collisions` and `narrowedCollisions`, proven below, `standingChoices`, and the 17 correctness rules the preset turns off in `.ts` files because the compiler reports them, `constructor-super`, `getter-return`, `no-class-assign`, `no-const-assign`, `no-dupe-class-members`, `no-dupe-keys`, `no-func-assign`, `no-import-assign`, `no-new-native-nonconstructor`, `no-obj-calls`, `no-redeclare`, `no-setter-return`, `no-this-before-super`, `no-undef`, `no-unreachable`, `no-unsafe-negation` and `no-with`. Add the rules the repo's own config had off, with their counts from `measure.ts`.
+- `tools/bans.ts` holds one entry per ban, with the owner's glob as `<fill-fetch-owner>`, `<fill-config-owner>`, `<fill-store-owner>` and `<fill-server-owner>`, the function to `use` instead as `<fill-fetch-function>`, and the `globals`, `properties` and `imports` it bans. `offs` names a ceiling rule the owner may break, such as `node/no-process-env` for the owner of the environment. Delete an entry the map gives no owner.
+- `rules/no-import-meta-env.yml` takes `<fill-config-owner>` and `<fill-config-function>`, as in the config ban.
+- The top of `tools/registry.ts` takes `<fill-server-owner>`, the client whose `index.ts` exports the entry type, and the registry's path, the reserved file, the export each one holds and that export's type. The kit's `src/registry.ts` is the empty registry of a repo with no feature yet. With no registry to replace, delete both files, the `--check` call in `gates` and its case in `tools/gates.test.ts`.
+- `CODING_STANDARDS.md` and `AGENTS.md` take `<fill-repo-name>`, `<fill-features>`, `<fill-store-owner>`, `<fill-store-file>`, `<fill-config-owner>` and every other row of the layout map. Keep the gate table.
+- The top of `oxlint.config.ts` takes `ignorePaths`, and the approvals `approvedOffs`, `approvedNarrowings` and `approvedExemptions`. The kit ships each reason bare and no exemption, so write into each reason the item of `design.md` that approves it. An `approvedExemptions` entry is an exception, so its reason ends with `until <YYYY-MM-DD>`. Delete each shipped approval `design.md` does not hold.
+- `.dependency-cruiser.json` takes the entry `src/index.ts` and the registry `src/registry.ts` in `root-files`, `root-files-orphan` and `root-imports`, when the map names other files.
+- `markdown-paths.txt` and `size-limits.txt` take the paths the repo adds and the exceptions the user grants. Keep the kit's line for its vendored anti-slop file.
+
+At the stop, the root lists the ledger's own rules off from it, with `n/a` for the count: `collisions` and `narrowedCollisions`, proven below, `standingChoices`, and the 17 correctness rules the preset turns off in `.ts` files because the compiler reports them, `constructor-super`, `getter-return`, `no-class-assign`, `no-const-assign`, `no-dupe-class-members`, `no-dupe-keys`, `no-func-assign`, `no-import-assign`, `no-new-native-nonconstructor`, `no-obj-calls`, `no-redeclare`, `no-setter-return`, `no-this-before-super`, `no-undef`, `no-unreachable`, `no-unsafe-negation` and `no-with`. Add the rules the repo's own config had off, with their counts from `measure.ts`.
 
 Two kept values recur on a JSON API:
 
 - `eslint/sort-keys` reorders the keys of an object the program serializes, which changes its bytes. Keep the old order with a dated `approvedExemptions` entry that turns `eslint/sort-keys` off for that one file.
 - A schema at a boundary accepts every value the old code accepted, a stored record included, so a parse never turns a request the old code took into a 400, or a stored value into a new one.
 
-`tools/gates.test.ts` runs each gate on a temp copy of the repo, so a killed run leaves no fixture in it. It writes one fixture per ban from `tools/bans.ts`, using every spelling the entry lists, so a new ban needs only its entry. The check passes raw on the kit's sample in 8 s.
+`tools/gates.test.ts` writes one fixture per ban from `tools/bans.ts`, using every spelling the entry lists, so a new ban needs only its entry.
 
 ## Source root and edge file
 
@@ -42,25 +42,25 @@ Under Vite, replace each registry with `import.meta.glob("./features/*/route.tsx
 
 Bun and Node have no `import.meta.glob`. Both throw `TypeError` at run time, and `bun build` leaves the call in place. Without Vite, the kit's `tools/registry.ts` writes the registry from the reserved files. The registry imports each feature's edge file, and the generator pipes its text through `oxfmt --stdin-filepath <registry path>`, so `--check` compares formatted text.
 
-A contract's schemas need a schema library, so a parse proves each value. Where the repo has none, put the pick of one in the questions of step 2.
+A contract's schemas need a schema library, so a parse proves each value. Where the repo has none, `design.md` picks one at the stop.
 
 ## Ceiling
 
-`oxlint.config.ts` is the ledger. It extends `@cloudflare/oxlint-config`, turns every stable category on at error, adds the `node` plugin, and gives `jest` to `**/*.test.ts` only, since bun's test API is jest's. Bun and Node have no Vite, so the preset's `vitest` plugin is dropped: `vitest/require-hook` fires on app code. It runs `typeAware` and `typeCheck` through `oxlint-tsgolint`, so compiler errors arrive as `typescript(TS2322)` and the check needs no `tsc` run. `tsrs`, the preset's optional backend, gives the same diagnostics on TypeScript 7.1 beta. `tsconfig.json` holds the strict options that TypeScript 7 does not default to.
+`oxlint.config.ts` is the ledger. It extends `@cloudflare/oxlint-config`, turns every stable category on at error, adds the `node` plugin, and gives `jest` to `**/*.test.ts` only, since bun's test API is jest's. Bun and Node have no Vite, so the kit drops the preset's `vitest` plugin, whose `vitest/require-hook` fires on app code. It runs `typeAware` and `typeCheck` through `oxlint-tsgolint`, so compiler errors arrive as `typescript(TS2322)` and the check needs no `tsc` run. `tsconfig.json` holds the strict options that TypeScript 7 does not default to.
 
 The ledger keeps each reason as data: `collisions`, `narrowedCollisions` and the approvals map each rule to its reason, and the config turns them into rule settings, so it holds no comment. It undoes the preset's loosenings, in `presetLooseningsUndone`, such as `considerDefaultExhaustiveForUnions` on `typescript/switch-exhaustiveness-check` and the seven rules it turns off in tests. `oxlint.config.ts` is in its own ignore list, since oxlint loads only a default export, which `import/no-default-export` rejects.
 
 Of anti-slop's rules, the preset's `quality` plugin covers twelve. The kit turns on five that it leaves, `no-runtime-typeof`, `no-shape-in-symbol-names`, `no-unknown-parameters`, `require-readable-spacing` and `require-safety-comment-for-type-assertion`, vendored in `tools/oxlint/anti-slop/` at the commit its `UPSTREAM.md` records. `no-module-mocking` stays off, since it sees only `vi` and `jest`.
 
-`oxlint --rules --format=json` lists every rule with its `scope` and `category`. `number_of_rules` from `oxlint --format=json src` is 653 on the sample: the 635 non-nursery rules of the nine plugins, the preset's 15 JS rules and 5 nursery rules, and the five anti-slop rules, less the 7 that are off. `usesEffect` adds 4. Before you turn a rule off, confirm the count still adds up.
+`oxlint --rules --format=json` lists every rule with its `scope` and `category`. `number_of_rules` from `oxlint --format=json src` is 652 on the sample: the 635 non-nursery rules of the nine plugins, the preset's 15 JS rules and 5 nursery rules, and the five anti-slop rules, less the 8 that are off. `usesEffect` adds 4. Before you turn a rule off, confirm the count still adds up.
 
-The size rules are in the ledger. `eslint/max-lines` is 600. `eslint/max-lines-per-function` and `eslint/max-statements` are off as a standing choice, since the file cap, `eslint/complexity` and `eslint/max-depth` bound a function. `eslint/complexity`, `eslint/max-depth` and `eslint/max-params` stay on at 20, 4 and 3. A file cap exception is an `approvedExemptions` entry for that one file that sets `eslint/max-lines` to its line count.
+The size rules are in `standingChoices`. `eslint/max-lines` is off, since the File size gate caps a file. The `pedantic` category turns it on at 300 lines when the ledger drops it. `eslint/max-lines-per-function` and `eslint/max-statements` are off, since the file cap, `eslint/complexity` and `eslint/max-depth` bound a function. `eslint/complexity`, `eslint/max-depth` and `eslint/max-params` stay on at 20, 4 and 3.
 
-Add `react`, `react-perf` and `jsx-a11y` rules for React and `nextjs` or `vue` for those. Under Vite, give `vitest` to test files instead of `jest`.
+The kit's plugins include `react` and `jsx-a11y`. Add `react-perf` for React, and `nextjs` or `vue` for those. Under Vite, give `vitest` to test files instead of `jest`.
 
 ## Known collisions
 
-Each pair has a folder in [`templates/fixtures/typescript/collisions/`](../templates/fixtures/typescript/collisions/), named `<off side>--<kept side>`, with one file per spelling. [`templates/collisions.test.ts`](../templates/collisions.test.ts) turns both sides on, lints each spelling, and expects each to fail a side. It also expects the ledger's `collisions` and `narrowedCollisions` to match the folders one to one. Do not prove these again at the kit's versions:
+Each pair has a folder in [`templates/fixtures/typescript/collisions/`](../templates/fixtures/typescript/collisions/), named `<off side>--<kept side>`, with one file per spelling. [`templates/collisions.test.ts`](../templates/collisions.test.ts) turns both sides on, lints each spelling, and expects each to fail a side. It also expects the ledger's `collisions` and `narrowedCollisions` to match the folders one to one. These pairs are proven at the kit's versions, so a gate scout takes them as settled:
 
 - `import/no-named-export` with `import/no-default-export`, and `import/prefer-default-export` with `import/no-default-export`. Both are off.
 - `oxc/no-async-await` with `typescript/promise-function-async` and `promise/prefer-await-to-then`. The first is off.
@@ -77,7 +77,7 @@ A collision you find later gets its proof folder and its ledger entry together, 
 - `unicorn/number-literal-case` with oxfmt. Write the number in decimal.
 - `eslint/no-ternary` with `unicorn/prefer-ternary`, by an early return. `unicorn/no-nested-ternary` with oxfmt. `eslint/sort-imports` with oxfmt without `sortImports`. `typescript/dot-notation` with `noPropertyAccessFromIndexSignature`.
 
-`eslint/no-undefined` with `eqeqeq`, `unicorn/no-typeof-undefined`, `unicorn/no-null` and `typescript/strict-boolean-expressions` passes only `value === globalThis.undefined`. That is no collision, so it goes on the list of step 2 with that spelling. Run 2's vitest and React pairs were not proven again. No oxlint rule demands a doc comment, so leave the `jsdoc` plugin out.
+`eslint/no-undefined` with `eqeqeq`, `unicorn/no-typeof-undefined`, `unicorn/no-null` and `typescript/strict-boolean-expressions` passes only `value === globalThis.undefined`. That is no collision, so the stop lists it among the rules off with that spelling, and it stays on until the user answers. No pair of the `vitest` or React plugins is proven at the kit's versions, so prove each one you meet before you turn a side off. No oxlint rule demands a doc comment, so leave the `jsdoc` plugin out.
 
 ## Boundaries
 
@@ -156,21 +156,27 @@ Seed these bans for a React stack:
 
 The kit's `rules/no-comments.yml` is the rule of [`gates.md`](gates.md#the-comment-check) as two YAML documents, one for `TypeScript` and one for `Tsx`, since each language scans only its own extensions. Both grammars name every comment `comment`, JSX `{/* */}` included, and a shebang is no comment node.
 
-A directive is a comment, so the check rejects `@ts-expect-error`, `@ts-ignore` and every `oxlint-` and `oxfmt-` directive. Turn a rule off for some files with an `approvedExemptions` entry instead, once the user approves it in step 2 or step 5 of `SKILL.md` calls for it.
+A comment classifier runs before the kit is in the repo, so it lists its module's comments with the kit's rule from this skill, one `file:line:column` line each:
+
+```sh
+bunx --package @ast-grep/cli@0.51.3 ast-grep scan --rule <this skill>/templates/typescript/rules/no-comments.yml --report-style short <module>
+```
+
+A directive is a comment, so the check rejects `@ts-expect-error`, `@ts-ignore` and every `oxlint-` and `oxfmt-` directive. Turn a rule off for some files with an `approvedExemptions` entry instead, which is an exception of [`gates.md`](gates.md).
 
 ## Baseline
 
 The kit's `tools/budget.ts` holds the baseline. Each verb reads the tools' own output, so a rerun after a crash converges:
 
-- `bun tools/budget.ts record` writes oxlint's counts to `oxlint-suppressions.json` through `--suppress-all` and `--prune-suppressions`, the boundary edges to `.dependency-cruiser-known-violations.json` through `depcruise src --baseline`, and to `budget.txt` the counts no native baseline holds: the type checker's `typescript(TS…)` codes and each `rules/*.yml` match, per file and rule. It writes a `baseline` line in `size-limits.txt` for each folder over 20 entries, and switches `check` to its baseline form. Once `budget.txt` exists, `record` writes only lower counts: it exits 1 and writes nothing while any count is above the baseline or new to it, and names each one. Commit what it writes.
-- `bun tools/budget.ts`, the check's step while a baseline exists, fails on a count above the baseline. It also fails on a count below it, so you run `record` and commit the lower count.
-- `bun tools/budget.ts finish`, at step 6, exits 1 while any count is left. Then it deletes the three baseline files, `pins/` and itself, and restores the raw tool calls in `check`.
+- `bun tools/budget.ts record` writes oxlint's counts to `oxlint-suppressions.json` through `--suppress-all` and `--prune-suppressions`, the boundary edges to `.dependency-cruiser-known-violations.json` through `depcruise src --baseline`, and to `budget.txt` the counts no native baseline holds: the type checker's `typescript(TS…)` codes and each `rules/*.yml` match, per file and rule. It writes a `baseline` line in `size-limits.txt` for each file over the size cap and each folder over 20 entries, and switches `gates` to its baseline form. Once `budget.txt` exists, `record` writes only lower counts: it exits 1 and writes nothing while any count is above the baseline or new to it, and names each one. Commit what it writes.
+- `bun tools/budget.ts`, the step of `gates` while a baseline exists, fails on a count above the baseline. It also fails on a count below it, so you run `record` and commit the lower count.
+- `bun tools/budget.ts finish` is the finish command. It exits 1 while any count is left. Then it deletes the three baseline files, the [pins](pins.md) in `pins/` and itself, and restores the raw tool calls in `gates`.
 
-oxfmt needs no baseline, since `oxfmt` rewrites every file. `oxlint-suppressions.json` and `budget.txt` key each entry by file path, and `.dependency-cruiser-known-violations.json` by the paths of both ends of an edge, so a move renames the path in all three with the same scripted rewrite as its importers.
+`oxlint-suppressions.json`, `budget.txt` and `size-limits.txt` key each entry by file path, and `.dependency-cruiser-known-violations.json` by the paths of both ends of an edge, so a mover's move script renames the path in all four as it rewrites the importers.
 
 ## Mutation tool
 
-Use StrykerJS, with `@stryker-mutator/core` pinned in `devDependencies`. It has no bun runner, so its `command` runner runs the module's tests:
+StrykerJS is the tool of the optional Test value gate, a CI job that starts after the run, so no step of a run runs it. Pin `@stryker-mutator/core` in `devDependencies`. It has no bun runner, so its `command` runner runs the module's tests:
 
 ```sh
 bunx stryker run --mutate 'src/features/billing/**/*.ts,!src/features/billing/**/*.test.ts' --testRunner command --commandRunner.command 'bun test src/features/billing' --reporters clear-text
@@ -180,4 +186,4 @@ bunx stryker run --mutate 'src/features/billing/**/*.ts,!src/features/billing/**
 
 ## Check command
 
-The kit's `package.json` holds `check`, which runs oxfmt, oxlint, dependency-cruiser, the comment check, the `import.meta.env` rule, width, expiry, markdown, the registry's `--check` and `bun test`. Put the repo's own test command in place of `bun test`. Keep the run of calls from `oxlint` through the last ast-grep call as the kit ships it, since `record` swaps that run for `bun tools/budget.ts` and `finish` swaps it back. `@swc/core` and `@ast-grep/cli` fetch their binaries in postinstall scripts, so the kit lists both in `trustedDependencies`.
+The kit's `package.json` holds the check `bun run check`, which runs `bun run gates && bun test`, and the gates command `bun run gates`, which runs every gate cheapest first and no test. With `bun tools/budget.ts finish`, these are the three commands the baseline builder writes. Put the repo's own test command in place of `bun test`. Keep the calls of oxlint, dependency-cruiser and ast-grep in `gates` as the kit ships them, since `record` swaps them for `bun tools/budget.ts` and `finish` swaps them back.
