@@ -140,6 +140,7 @@ describe("a TypeScript repo", () => {
 				{ from: "src/app.ts", to: "src/store", imports: 1 },
 				{ from: "src/index.ts", to: "src/app.ts", imports: 1 },
 			],
+			importCycles: [],
 		});
 	});
 
@@ -233,6 +234,10 @@ describe("a Python repo in a src layout", () => {
 			],
 		});
 	});
+
+	test("finds the import cycle between modules", () => {
+		expect(result).toMatchObject({ importCycles: [["src/app/api", "src/app/main.py"]] });
+	});
 });
 
 describe("a run of measure.ts", () => {
@@ -247,7 +252,26 @@ describe("a run of measure.ts", () => {
 		writeFiles(repo, { "lib/main.go": 'package main\n\nimport "fmt"\n' });
 		expect(await report(sandbox, [repo, "--root", "lib"])).toMatchObject({
 			importEdges: null,
+			importCycles: null,
 			modules: [{ path: "lib/main.go", lines: 3 }],
+		});
+	});
+
+	test("lists each import cycle of two or more modules, largest first", async () => {
+		const repo = makeRepo(sandbox, "cycles");
+		writeFiles(repo, {
+			"src/c.ts": 'import { b } from "./b";\nexport const c = b;\n',
+			"src/b.ts": 'import { a } from "./a/index";\nexport const b = a;\n',
+			"src/a/index.ts": 'import { c } from "../c";\nexport const a = c;\n',
+			"src/x.ts": 'import { y } from "./y";\nexport const x = y;\n',
+			"src/y.ts": 'import { x } from "./x";\nexport const y = x;\n',
+			"src/main.ts": 'import { a } from "./a/index";\nimport { x } from "./x";\nexport const main = [a, x];\n',
+		});
+		expect(await report(sandbox, [repo])).toMatchObject({
+			importCycles: [
+				["src/a", "src/b.ts", "src/c.ts"],
+				["src/x.ts", "src/y.ts"],
+			],
 		});
 	});
 

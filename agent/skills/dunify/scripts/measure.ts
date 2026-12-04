@@ -394,6 +394,29 @@ const measureImportEdges = (repo: string, sources: SourceFile[], python: Map<str
 	);
 };
 
+const reachable = (next: Map<string, string[]>, start: string) => {
+	const seen = new Set<string>();
+	const todo = [...(next.get(start) ?? [])];
+	for (let node = todo.pop(); node !== undefined; node = todo.pop()) {
+		if (seen.has(node)) continue;
+		seen.add(node);
+		todo.push(...(next.get(node) ?? []));
+	}
+	return seen;
+};
+
+const importCycles = (edges: ImportEdge[]) => {
+	const next = new Map<string, string[]>();
+	for (const edge of edges) next.set(edge.from, [...(next.get(edge.from) ?? []), edge.to]);
+	const reach = new Map([...next.keys()].map((node) => [node, reachable(next, node)]));
+	const cycles = new Map<string, string[]>();
+	for (const [node, reached] of reach) {
+		const cycle = [...reached].filter((other) => reach.get(other)?.has(node) === true).sort();
+		if (cycle.length >= 2) cycles.set(cycle.join("\0"), cycle);
+	}
+	return [...cycles.values()].sort((a, b) => b.length - a.length || (a[0] ?? "").localeCompare(b[0] ?? ""));
+};
+
 const foldersOverCap = (roots: string[], files: string[]) => {
 	const entries = new Map<string, Set<string>>();
 	for (const file of files) {
@@ -489,11 +512,13 @@ const measure = (options: Options) => {
 		options.ceiling === undefined
 			? { ruleCounts: null, unstableRules: [] }
 			: measureCeiling(options, options.ceiling);
+	const importEdges = measureImportEdges(options.repo, sources, readPythonFacts(options.repo, sources));
 	return {
 		roots: options.roots,
 		sourceLines: sources.reduce((total, source) => total + source.lines, 0),
 		modules: measureModules(options.repo, sources),
-		importEdges: measureImportEdges(options.repo, sources, readPythonFacts(options.repo, sources)),
+		importEdges,
+		importCycles: importEdges === null ? null : importCycles(importEdges),
 		commits90d: recentCommits(options.repo, options.roots),
 		filesOver600: sources
 			.filter((source) => source.lines > fileCap)
