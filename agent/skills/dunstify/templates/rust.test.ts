@@ -78,6 +78,7 @@ const kitOnSample = (): string => {
 		writeFileSync(join(repo, file), text);
 	}
 	expect(holding()).toEqual([]);
+	expect(run(["cargo", "deny", "fetch"], repo).code).toBe(0);
 	run(["git", "add", "-A"], repo);
 	return repo;
 };
