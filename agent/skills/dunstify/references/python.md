@@ -4,7 +4,7 @@ Checked on ruff 0.17.6, basedpyright 1.40.2, import-linter 2.17, ast-grep 0.51.3
 
 ## Source root and edge file
 
-The source root is `src/<package>/` and a feature's edge file is its `__init__.py`. At the survey of [`migrate.md`](../migrate.md), run `measure.ts` with `--root src/<package> --root tests`, so its modules are the package's subpackages. A runtime directory is a subpackage, such as `src/app/server/`. Runtimes that deploy apart become uv workspace members at `packages/<runtime>/src/<runtime>/`, with the contract as one more member. Re-export a feature's names from its edge file through `__all__`, which ruff and basedpyright both accept, and import those names. Inside a feature, a client module or a module of `primitives/`, name every module and package but the edge file with a leading underscore, such as `_summary.py` or `_totals/`, at every depth. `from app.server.features.billing import total` records an import of `billing.total` when `total` is a module, and the boundary gate rejects it.
+The source root is `src/<package>/` and a feature's edge file is its `__init__.py`. A runtime directory is a subpackage, such as `src/app/server/`. Runtimes that deploy apart become uv workspace members at `packages/<runtime>/src/<runtime>/`, with the contract as one more member. Re-export a feature's names from its edge file through `__all__`, which ruff and basedpyright both accept, and import those names. Inside a feature, a client module or a module of `primitives/`, name every module and package but the edge file with a leading underscore, such as `_summary.py` or `_totals/`, at every depth. `from app.server.features.billing import total` records an import of `billing.total` when `total` is a module, and the boundary gate rejects it.
 
 Python has no discovery the ceiling accepts. A registry built from `pkgutil.iter_modules` and `importlib.import_module` fails basedpyright with `reportAny`, and import-linter records only an import of the parent package. Write the registry generator in Python. The registry it writes imports each feature through its edge file, such as `from app.server.features import billing, notes`, since `private_modules` rejects an import of `billing._route` from outside `billing`. A feature whose `__init__.py` lacks the name fails basedpyright with `reportAttributeAccessIssue`. The generator pipes its text through `ruff format --stdin-filename <registry path> -`, so `--check` compares formatted text.
 
@@ -34,7 +34,7 @@ typeCheckingMode = "all"
 
 ## Known collisions
 
-This is a starting list. Prove each one with a file before you turn a side off.
+This is a starting list.
 
 - `COM812` and the formatter. Format a file holding a call too long for one line, then run `ruff check --select COM812` on it. The formatter's output fails.
 - `D` and the comment check. `D100` wants a docstring in every module, and the comment check rejects every docstring.
