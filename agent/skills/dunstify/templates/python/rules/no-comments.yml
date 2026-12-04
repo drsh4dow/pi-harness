@@ -1,0 +1,16 @@
+id: no-comments
+language: Python
+severity: error
+message: Delete this comment. Say it with a name, a type, an assertion, a test or an issue. A choice that passes the ADR bar goes in an ADR, and a fact from outside the repository goes in the commit body.
+rule:
+  any:
+    - kind: comment
+      not:
+        any:
+          - all: [regex: "^#!", nthChild: 1, inside: { kind: module }]
+          - all:
+              - regex: "^#.*(Copyright|SPDX-License-Identifier)"
+              - inside: { kind: module }
+              - not: { follows: { not: { kind: comment }, stopBy: end } }
+    - kind: expression_statement
+      has: { any: [kind: string, kind: concatenated_string] }
