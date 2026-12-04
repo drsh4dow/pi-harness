@@ -10,6 +10,7 @@ const gateScripts = ["file-size.sh", "width.sh", "expiry.sh", "markdown.sh"];
 const generatedFiles = new Map([
 	["src/registry.ts", "bun tools/registry.ts"],
 	["src/app/registry.py", "uv run python tools/registry.py"],
+	["src/features/mod.rs", "cargo run --quiet --package xtask --bin registry"],
 ]);
 
 const fail = (message: string): never => {
