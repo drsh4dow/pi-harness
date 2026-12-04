@@ -1,0 +1,10 @@
+{
+	"<fill-repo-name>": "notes",
+	"<fill-crate-name>": "notes",
+	"<fill-features>": "`notes`",
+	"<fill-store-owner>": "notes_file",
+	"<fill-store-module>": "store",
+	"<fill-store-functions>": "append or read_all",
+	"<fill-store-file>": "the notes file",
+	"<fill-store-function>": "append"
+}
