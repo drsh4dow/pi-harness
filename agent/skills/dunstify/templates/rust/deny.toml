@@ -1,0 +1,15 @@
+[advisories]
+ignore = []
+
+[licenses]
+allow = ["Apache-2.0", "MIT"]
+
+[licenses.private]
+ignore = true
+
+[bans]
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

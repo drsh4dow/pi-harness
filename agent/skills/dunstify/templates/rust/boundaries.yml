@@ -1,0 +1,43 @@
+id: primitives-import-nothing-from-the-app
+language: Rust
+severity: error
+message: primitives/ knows no feature and no client. Take the value as an argument.
+files: ["**/src/primitives/**"]
+rule:
+  regex: '\b(features|client)\b'
+  any:
+    - kind: use_declaration
+    - all:
+        - kind: scoped_identifier
+        - not: { inside: { kind: scoped_identifier } }
+        - not: { inside: { kind: use_declaration, stopBy: end } }
+---
+id: client-imports-no-feature
+language: Rust
+severity: error
+message: client/ never calls a feature. Return the value and let the feature call client/.
+files: ["**/src/client/**"]
+rule:
+  regex: '\bfeatures\b'
+  any:
+    - kind: use_declaration
+    - all:
+        - kind: scoped_identifier
+        - not: { inside: { kind: scoped_identifier } }
+        - not: { inside: { kind: use_declaration, stopBy: end } }
+---
+id: inner-modules-stay-private
+language: Rust
+severity: error
+message: Declare an inner module with plain `mod` and re-export what callers need from its mod.rs, the edge file.
+files: ["**/src/features/**", "**/src/client/**", "**/src/primitives/**"]
+ignores: ["**/src/features/mod.rs", "**/src/client/mod.rs", "**/src/primitives/mod.rs"]
+rule: { kind: mod_item, has: { kind: visibility_modifier } }
+---
+id: lint-levels-live-in-cargo-toml
+language: Rust
+severity: error
+message: Set lint levels in [workspace.lints] of Cargo.toml. Only a ban's owner file carries an expect attribute.
+ignores:
+  - src/client/<fill-store-owner>/<fill-store-module>.rs
+rule: { kind: attribute, regex: '\b(allow|expect|warn|deny|forbid)\s*\(' }

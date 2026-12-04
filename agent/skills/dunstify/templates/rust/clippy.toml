@@ -1,0 +1,20 @@
+excessive-nesting-threshold = 5
+disallowed-methods = [
+	{ path = "std::env::var", reason = "Call client::config::get." },
+	{ path = "std::env::var_os", reason = "Call client::config::get." },
+	{ path = "std::env::vars", reason = "Call client::config::get." },
+	{ path = "std::env::vars_os", reason = "Call client::config::get." },
+	{ path = "std::fs::read", reason = "Call <fill-store-functions> in client::<fill-store-owner>, or give this file a client of its own." },
+	{ path = "std::fs::read_to_string", reason = "Call <fill-store-functions> in client::<fill-store-owner>, or give this file a client of its own." },
+	{ path = "std::fs::write", reason = "Call <fill-store-functions> in client::<fill-store-owner>, or give this file a client of its own." },
+	{ path = "std::process::Command::new", reason = "Call a function in client/." },
+	{ path = "std::thread::sleep", reason = "Call client::scheduler::wait." },
+	{ path = "std::thread::sleep_ms", reason = "Call client::scheduler::wait." },
+	{ path = "std::time::SystemTime::now", reason = "Call client::clock::now." },
+	{ path = "std::time::SystemTime::elapsed", reason = "Call client::clock::now." },
+]
+disallowed-types = [
+	{ path = "std::fs::File", reason = "Call <fill-store-functions> in client::<fill-store-owner>, or give this file a client of its own." },
+	{ path = "std::fs::OpenOptions", reason = "Call <fill-store-functions> in client::<fill-store-owner>, or give this file a client of its own." },
+]
+disallowed-macros = [{ path = "std::thread_local", reason = "Keep durable state in client/." }]
