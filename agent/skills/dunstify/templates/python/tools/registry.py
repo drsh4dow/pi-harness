@@ -27,7 +27,11 @@ def render(names: list[str]) -> str:
 def formatted(text: str) -> str:
     command = [*RUFF_FORMAT, str(REGISTRY), "-"]
     done = subprocess.run(
-        command, input=text, capture_output=True, text=True, check=True
+        command,
+        input=text,
+        capture_output=True,
+        text=True,
+        check=True,
     )
     return done.stdout
 

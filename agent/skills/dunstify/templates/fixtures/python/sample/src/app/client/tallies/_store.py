@@ -16,6 +16,6 @@ def add_tally(name: str) -> int:
     tallies = _read()
     tallies[name] = tallies.get(name, 0) + 1
     _ = _TALLIES.write_text(
-        "".join(f"{key} {count}\n" for key, count in tallies.items())
+        "".join(f"{key} {count}\n" for key, count in tallies.items()),
     )
     return tallies[name]

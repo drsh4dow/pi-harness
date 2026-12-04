@@ -62,7 +62,13 @@ def ban_gate(key: str, message: str) -> Gate:
     return Gate(
         name=f"the ban on {key} rejects each spelling",
         command=tool(
-            "ruff", "check", "--select", "TID251", "--output-format", "concise", fixture
+            "ruff",
+            "check",
+            "--select",
+            "TID251",
+            "--output-format",
+            "concise",
+            fixture,
         ),
         messages=tuple(f"`{key}` is banned: {message}" for _ in spellings),
     )
@@ -79,7 +85,11 @@ GATES = (
     Gate(
         name="the ceiling rejects a ruff rule",
         command=tool(
-            "ruff", "check", "--output-format", "concise", "gate_fixtures/lint.py"
+            "ruff",
+            "check",
+            "--output-format",
+            "concise",
+            "gate_fixtures/lint.py",
         ),
         messages=("T100",),
     ),
@@ -170,7 +180,11 @@ GATES = (
     Gate(
         name="the test run rejects a failing test",
         command=tool(
-            "pytest", "-q", "-p", "no:cacheprovider", "gate_fixtures/test_failing.py"
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            "gate_fixtures/test_failing.py",
         ),
         messages=("1 failed",),
     ),
@@ -201,7 +215,11 @@ def placed(files: Mapping[str, str]) -> Generator[None]:
 def test_each_gate_fails_on_its_fixture_with_its_message(gate: Gate) -> None:
     with placed(gate.files):
         done = subprocess.run(
-            gate.command, cwd=REPO, capture_output=True, text=True, check=False
+            gate.command,
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            check=False,
         )
     lines = f"{done.stdout}{done.stderr}".splitlines()
     found = {

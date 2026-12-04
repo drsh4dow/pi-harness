@@ -9,7 +9,9 @@ if TYPE_CHECKING:
 
 
 def test_tally_counts_each_name_apart_across_runs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(tmp_path)
     codes = [main(["tally", name]) for name in ["red apples", "pears", "red apples"]]

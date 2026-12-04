@@ -38,7 +38,7 @@ SCAN_LINE = re.compile(r"^(?P<file>[^:]+):\d+:\d+: \w+\[(?P<rule>[^\]]+)\]: ")
 DEAD_LINE = re.compile(r"^(?P<file>[^:]+):\d+: .* \(100% confidence\)$")
 MEASURE_LINE = re.compile(
     r"^(?P<path>\S+) "
-    + r"(?:holds (?P<entries>\d+) entries|is (?P<tokens>\d+) tokens)(?P<over>, over)?"
+    + r"(?:holds (?P<entries>\d+) entries|is (?P<tokens>\d+) tokens)(?P<over>, over)?",
 )
 BUDGET_LINE = re.compile(r"^(?P<key>.+) (?P<count>\d+)$")
 IMPORT_LINK = re.compile(r"(?P<link>\S+ -> \S+) \(l\.")
@@ -118,7 +118,7 @@ def counted() -> Counter[str]:
             *keys(LINT_LINE, lint.output),
             *keys(SCAN_LINE, scan.output),
             *keys(DEAD_LINE, dead.output, "vulture"),
-        ]
+        ],
     )
 
 
@@ -141,7 +141,7 @@ def compare(counts: Counter[str], budget: Counter[str]) -> Drift:
 def types() -> Drift:
     checked = tool("basedpyright")
     diff = run(
-        [program("git"), "diff", "--quiet", "--exit-code", "--", str(TYPES_BASELINE)]
+        [program("git"), "diff", "--quiet", "--exit-code", "--", str(TYPES_BASELINE)],
     )
     rises = (checked.output.strip(),) if checked.code else ()
     falls = (f"basedpyright lowered {TYPES_BASELINE}.",) if diff.code else ()
@@ -181,7 +181,8 @@ def ini(config: ConfigParser) -> str:
 
 
 def with_ignores(
-    config: ConfigParser, links: frozenset[tuple[str, str]]
+    config: ConfigParser,
+    links: frozenset[tuple[str, str]],
 ) -> ConfigParser:
     updated = ConfigParser(interpolation=None)
     updated.read_string(ini(config))
@@ -341,7 +342,7 @@ def record() -> int:
     _ = LIMITS.write_text(limits_after(found.measures))
     switch_steps(RAW_STEPS, BUDGET_STEPS)
     _ = BUDGET.write_text(
-        "".join(f"{key} {count}\n" for key, count in sorted(found.counts.items()))
+        "".join(f"{key} {count}\n" for key, count in sorted(found.counts.items())),
     )
     return 0
 
