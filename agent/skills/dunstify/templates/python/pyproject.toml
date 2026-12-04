@@ -27,7 +27,6 @@ extend-exclude = ["gate_fixtures"]
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
-	"COM812", # collision: ruff format writes code COM812 rejects
 	"D", # collision: the comment check rejects every docstring
 	"PLR0915", # a standing choice
 	"CPY001", # approval: its fix only adds text that LICENSE states
