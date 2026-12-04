@@ -1,0 +1,4 @@
+README.md
+AGENTS.md
+CODING_STANDARDS.md
+docs/adr/*

@@ -1,0 +1,25 @@
+[importlinter]
+root_package = app
+
+[importlinter:contract:layers]
+name = Features over client over primitives
+type = layers
+containers = app
+layers =
+	(features)
+	(client)
+	(primitives)
+
+[importlinter:contract:private-modules]
+name = Inner modules stay inside their parent
+type = private_modules
+
+[importlinter:contract:root-modules]
+name = Owned folders import no root module
+type = forbidden
+source_modules =
+	app.features
+	app.client
+	app.primitives
+forbidden_modules =
+	app.registry
