@@ -2,22 +2,22 @@
 
 Set up the base of a new repo on dunst from the user's prompt. The run ends with the layout, every gate of [`references/gates.md`](references/gates.md), one check command, an exemplar of each noun the repo will repeat, `AGENTS.md` and `CODING_STANDARDS.md`.
 
-The prompt names the language. When it names none, ask for it and end your turn, since every scout depends on it.
+The prompt names the language. When it names none, ask for it and end your turn, since every scout depends on it. That question fills a missing input and is not the stop.
 
 ## 1. Scout
 
-Write `facts.md` in the work's state folder. It holds the language, the repo's purpose in the user's words, each stack choice the prompt makes, the path of `templates/<language>/` when that kit exists, and a scratch folder outside the repo where scouts prove tools.
+Write `facts.md` in the work's state folder. It holds the language, the repo's purpose in the user's words, each stack choice the prompt makes, the path of `templates/<language>/` when that kit exists, this skill's folder, the folder the new repo goes in, which is the one the prompt names or else the current folder, and a scratch folder outside the repo where scouts prove tools.
 
 **Fan out.** Start in one turn every scout that waits on no other.
 
 - One `stack-scout` ([`roles/stack-scout.md`](roles/stack-scout.md)) for the whole stack, since its choices constrain each other. Start none when the prompt leaves no choice open.
-- One `gate-scout` ([`roles/gate-scout.md`](roles/gate-scout.md)) per gate whose tool depends on the stack: Format, Lint ceiling, Types, Boundaries, Bans, Comments and Reserved files. The Reserved files scout waits for the stack scout's framework pick when the prompt names no framework. Start none when the kit exists, since it maps every gate at pinned versions.
+- One `gate-scout` ([`roles/gate-scout.md`](roles/gate-scout.md)) per gate whose tool depends on the stack: Format, Lint ceiling, Types, Boundaries, Bans, Comments and Reserved files. Start one more for the optional Dead code gate. The Reserved files and Lint ceiling scouts wait for the stack scout's framework pick when the prompt names no framework, since the framework decides the discovered files and the lint plugins. Start none when the kit exists, since it maps every gate at pinned versions.
 
-| Role                            | Send                                                                                                            | Why                                                                                     |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `stack-scout`                   | Each choice the prompt leaves open that the first feature cannot be written without, the test runner among them | It picks only what is open, and each choice the prompt makes constrains the rest        |
-| `gate-scout`                    | The gate's name                                                                                                 | It reads that gate's row and its section of the language reference, so you read neither |
-| `gate-scout` for Reserved files | The framework                                                                                                   | The framework decides which files are found by name                                     |
+| Role                                             | Send                                                                                                            | Why                                                                                     |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `stack-scout`                                    | Each choice the prompt leaves open that the first feature cannot be written without, the test runner among them | It picks only what is open, and each choice the prompt makes constrains the rest        |
+| `gate-scout`                                     | The gate's name                                                                                                 | It reads that gate's row and its section of the language reference, so you read neither |
+| `gate-scout` for Reserved files and Lint ceiling | The framework                                                                                                   | The framework decides which files are found by name and which lint plugins fit          |
 
 **Returns.** Each role's Answer: from the stack scout a pick per choice at a version, and from each gate scout a tool proven on a file it rejects, or a named gap.
 
@@ -75,20 +75,20 @@ Create the repo with one empty commit on its default branch, and cut the run's b
 
 - One `gate-builder` ([`roles/gate-builder.md`](roles/gate-builder.md)) per config file that holds a stack-dependent gate, so gates that share a file share a builder. Start none when the kit exists, since the base filled it. Start one more for UI properties when the stop approved that gate, with the specification file of [`references/ui.md`](references/ui.md) as its config file.
 - One `exemplar-builder` ([`roles/exemplar-builder.md`](roles/exemplar-builder.md)) per part of the first feature. Start with the gate builders each part that calls no other part, such as a client, a primitive or a contract type. Start a part that calls others once those parts and every gate have folded, so the feature is written under the finished gates.
-- One `doc-builder` ([`roles/doc-builder.md`](roles/doc-builder.md)) once every gate has folded. It edits only `AGENTS.md` and `CODING_STANDARDS.md`.
+- One `doc-builder` ([`roles/doc-builder.md`](roles/doc-builder.md)) once every gate and every part has folded. It edits only `AGENTS.md` and `CODING_STANDARDS.md`.
 
-| Role               | Send                                                                      | Why                                                                                                                    |
-| ------------------ | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| each               | Its branch and worktree                                                   | Builders commit at once, and a branch each keeps them apart                                                            |
-| `gate-builder`     | Its config file and the gates that file holds                             | It edits that file and its own fixtures only, so its branch folds with no conflict                                     |
-| `exemplar-builder` | The part's name, and the path of each folded part it calls                | It finds its place and noun in `CODING_STANDARDS.md`, and calls those parts through their edge files                   |
-| `doc-builder`      | The pass `gate`, and each tool message a gate builder paired with its fix | Its other passes clean up docs a legacy repo has, and it writes each pairing where an agent looks after a failed check |
+| Role               | Send                                                                                          | Why                                                                                                                    |
+| ------------------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| each               | Its branch and worktree                                                                       | Builders commit at once, and a branch each keeps them apart                                                            |
+| `gate-builder`     | Its config file and the gates that file holds                                                 | It edits that file and its own fixtures only, so its branch folds with no conflict                                     |
+| `exemplar-builder` | The part's name, and the path of each folded part it calls                                    | It finds its place and noun in `CODING_STANDARDS.md`, and calls those parts through their edge files                   |
+| `doc-builder`      | The pass `gate`, and each tool message a gate builder paired with its fix, or none with a kit | Its other passes clean up docs a legacy repo has, and it writes each pairing where an agent looks after a failed check |
 
 **Returns.** Each role's Answer: a branch whose head passes the check, holding a fixture per gate, an exemplar with its interface test, or the two finished docs.
 
-**Root checks.** Every checklist item carries its evidence. Fold each branch into the run's branch as it returns, and run the check on the new tip. Read each exemplar whole, since every later feature copies each line of it, and send back what a copy should not carry. Give a failed check, and each change a builder needed outside its own files, to a fresh builder with the output.
+**Root checks.** Every checklist item carries its evidence. Fold each branch into the run's branch as it returns, and run the check on the new tip. Read each exemplar whole, since every later feature copies each line of it, and give what a copy should not carry to a fresh `exemplar-builder` for that part. Give a failed check, and each change a builder needed outside its own files, to a fresh builder of the same role with the output.
 
-**Done when** every gate of `gates.md` fails on its fixture inside the check's test run, every part of the first feature has an interface test, and the check exits 0 on the tip of the run's branch.
+**Done when** each of the twelve gates fails on its fixture inside the check's test run, each optional gate fails on its fixture where it runs, every part of the first feature has an interface test, and the check exits 0 on the tip of the run's branch.
 
 ## 5. Probe and hand back
 

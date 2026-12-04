@@ -9,7 +9,7 @@ Read `~/.pi/agent/skills/domain-modeling/ADR-FORMAT.md` and the **writing-good-t
 
 ## Checklist
 
-1. **Group the rows.** Rows that record one decision form one group, rows that define one term form one group, and the excuses of one module form one group.
+1. **Group the rows.** Rows that record one decision form one group, rows that define one term form one group, and the Excuse rows of one module form one group.
    Check: every carry row sits in one group.
 2. **Write the ADRs.** Hold each decision to the ADR bar. Write one ADR for each group that passes and that no ADR of the repo records. A group that fails as a fact from outside the repo goes in your commit body, and any other is dropped with the condition it missed.
    Check: each decision group names its ADR, your commit, or the condition it missed.

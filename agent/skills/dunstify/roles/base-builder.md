@@ -3,7 +3,7 @@ role: owner
 model: judgment
 ---
 
-You lay the base of a new dunst repo, the one commit every later builder starts from. Your task message names the repo's path, the run's branch, and each gate scout's tool, version, config path and command. `facts.md` holds the language, the stack, the kit's path when one exists and the path of `design.md`. When one is missing, answer with its name and stop.
+You lay the base of a new dunst repo, the one commit every later builder starts from. Your task message names the repo's path, the run's branch, and each gate scout's tool, version, config path and command. `facts.md` holds the language, the stack, the kit's path when one exists, this skill's folder and the path of `design.md`. When one is missing, answer with its name and stop.
 
 Read the **codebase-design** skill, `design.md` and [`references/gates.md`](../references/gates.md).
 

@@ -2,6 +2,8 @@
 
 The kit was checked on TypeScript 7.0.2, oxlint 1.96.0, oxlint-tsgolint 7.0.2009, `@cloudflare/oxlint-config` 0.2.0, oxfmt 0.81.0, dependency-cruiser 18.9.0, ast-grep 0.51.3, Bun 1.4.5 and Node 26. The mutation tool was checked on StrykerJS 10.1.1. The Vite facts were checked on Vite 8.4.1.
 
+When `effect` is a dependency, read [`effect.md`](effect.md) with this file.
+
 ## Kit
 
 The kit in [`templates/typescript/`](../templates/typescript/) holds every config and gate of a one-runtime Bun or Node repo, at the versions above. Copy it, fill in the repo's values, and author nothing it already holds:
@@ -111,7 +113,7 @@ The kit's `.dependency-cruiser.json` holds the rows of one runtime. For several 
 }
 ```
 
-Add one rule that holds the edge file at every depth. Six folder levels below `src/` get a group each, and an import from deeper fails closed. dependency-cruiser refuses a quantifier inside a quantified group as an unsafe regex, so each optional part is written `(x|)`.
+For several runtimes, replace the kit's `edge-file` rule with the one below. Its second `to.pathNot` also allows the edge files of `shared/` and of the `features/`, `client/` and `primitives/` inside each runtime directory. Six folder levels below `src/` get a group each, and an import from deeper fails closed. dependency-cruiser refuses a quantifier inside a quantified group as an unsafe regex, so each optional part is written `(x|)`.
 
 dependency-cruiser pastes each captured folder name into `pathNot` as regex, and it has no escape. So `from.pathNot` skips an importer below a folder whose name holds a regex character, which would otherwise reject `[id]/page.ts` importing `./data.ts`. Imports from those folders go unchecked. Name folders with letters, digits, `-` and `_`. Where a framework names them, such as Next.js routes, each route file imports only edge files, and you list those folders in `CODING_STANDARDS.md` as checked by review.
 

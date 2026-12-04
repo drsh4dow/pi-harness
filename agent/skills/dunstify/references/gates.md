@@ -93,6 +93,8 @@ A **baseline** is a committed count of the violations left, per file and rule, t
 - `check` fails when any count is above the committed one, and fails when a count is below it, telling the reader to run `record` and commit the lower count;
 - `finish` is the finish command.
 
+The **record command** is the tool's own baseline write where the language reference names one, and otherwise the budget script's `record`. It writes only lower counts.
+
 The baselines of File size and Width are lines in `size-limits.txt`, one per file or folder over its cap today, with its token or entry count and the reason `baseline`. Each script fails when the file or folder grows past the count. It also fails when the file or folder shrinks, until the count is lowered to match.
 
 The baseline replaces suppression directives, which the Comments gate rejects. Comments are counted in the baseline with the other violations.

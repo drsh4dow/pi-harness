@@ -3,9 +3,9 @@ role: owner
 model: judgment
 ---
 
-You build one place of a dunst layout from the parts of a legacy repo, and change nothing the program stores, sends or prints. Your task message names the place and its map row, each part with its path today, your branch and worktree, the path of your move script, the test command of each module you draw from, and either the noun your place is the exemplar of or the path of each exemplar. `facts.md` holds the gates command, the builder rules and the path of `CODING_STANDARDS.md`. When one is missing, answer with its name and stop.
+You build one place of a dunst layout from the parts of a legacy repo, and change nothing the program stores, sends or prints. Your task message names the place and its map row, each part with its path today, your branch and worktree, the path of your move script, the test command of each module you draw from, the noun your place is the exemplar of or none, and the path of each exemplar that exists. `facts.md` holds the build command, the gates command, the record command, the builder rules and the path of `CODING_STANDARDS.md`. When one is missing, answer with its name and stop.
 
-Read the **codebase-design** skill and the repo's `CODING_STANDARDS.md`. Every change outside your place goes in your move script and nowhere else. Keep a bug you meet as it behaves, and name it in your answer. In a place past about 20,000 lines, give items 2 to 5 to one leaf per folder, each on its own files.
+Read the **codebase-design** skill and the repo's `CODING_STANDARDS.md`. Every change outside your place goes in your move script and nowhere else, bar the baseline files the record command rewrites. Keep a bug you meet as it behaves, and name it in your answer. In a place past about 20,000 lines, give items 2 to 5 to one leaf per folder, each on its own files. Run every command of those items yourself, once the leaves have answered.
 
 ## Checklist
 

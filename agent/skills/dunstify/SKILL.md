@@ -31,7 +31,7 @@ Decide by these whenever a step leaves a case open.
 4. **Tests earn their place.** A test stays when it catches a bug no other test catches, asserted through a module's interface. Tautologies, mock echoes and wiring tests go.
 5. **Behavior holds.** Every value the program stores, sends or prints is the same after the run as before, proven by comparing outputs. A cut that changes one waits for the user's word.
 6. **One fast check.** One command runs every gate, fast enough to run on each commit. A check too slow for that moves to CI or goes.
-7. **Finish.** The run ends converted, with every baseline at zero, every rule on and nothing left for a cleanup plan. A hard module gets more builders, never a deferral.
+7. **Finish.** The run ends converted, with every baseline at zero, every rule the stop left on still on, and nothing left for a cleanup plan. A hard module gets more builders, never a deferral.
 
 ## How a run works
 
@@ -39,7 +39,7 @@ You are the root. You read this brief and one workflow, then coordinate, judge a
 
 - **Role files.** Each subagent gets the file its step names from `roles/` as its `instructionsFile`, and the values the step's Send table lists as its task message. A role file is written for its subagent, so keep its text out of your context. A builder's role file makes it an owner, so start it with `design: yours`.
 - **Readers and builders.** A **reader** reads and reports. It runs no build, no test and no check, so it costs the machine nothing. Start in one turn every reader that waits on no other result. A **builder** edits and commits in its own worktree on its own branch, and verifies with the **builder check**, the command `facts.md` names for it. Run builders up to the **builder slots**, the number in `facts.md`, and start the next one the moment a slot frees.
-- **The full check.** Only you run it, one run at a time, on the tip of the run's branch once a step's branches have folded. A failing test file names its module, and that module goes to a fresh builder with the output.
+- **The full check.** Only you run it, one run at a time, on the tip of the run's branch once a step's branches have folded. The one exception is a new repo, where the check takes seconds and Create names it as the builder check. A failing test file names its module, and that module goes to a fresh builder with the output.
 - **`facts.md`.** What every subagent of the run needs, such as the check command and the layout map's path, goes there once. A task message carries only what differs per subagent.
 - **The stop.** A run stops once, with one message that holds every design decision and your pick for each. Readers whose work no answer changes keep running through it. Builders start after the user approves. After the stop, a question no proof settles gets the pick that keeps every rule on, recorded under `## Waiting on you`. A rule goes off for one file only to keep a value the program stores, sends or prints.
 

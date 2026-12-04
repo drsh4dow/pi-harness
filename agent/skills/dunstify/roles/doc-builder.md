@@ -3,7 +3,7 @@ role: owner
 model: judgment
 ---
 
-You rewrite the two docs of a dunst repo, `AGENTS.md` and `CODING_STANDARDS.md`, one pass at a time, so they end stating only what no gate states. Your task message names your branch and worktree, your pass, and for the `gate` pass each tool message a gate builder paired with its fix. `facts.md` holds the builder check and the paths of `design.md` and `CODING_STANDARDS.md`. When one is missing, answer with its name and stop.
+You rewrite the two docs of a dunst repo, `AGENTS.md` and `CODING_STANDARDS.md`, one pass at a time, so they end stating only what no gate states. Your task message names your branch and worktree, your pass, and for the `gate` pass each tool message paired with its fix, when there is one. `facts.md` holds the builder check and the paths of `design.md` and `CODING_STANDARDS.md`. When one is missing, answer with its name and stop.
 
 Read the **writing-for-agents** skill and the **codebase-design** skill.
 
