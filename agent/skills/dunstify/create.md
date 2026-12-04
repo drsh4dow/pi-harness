@@ -27,7 +27,7 @@ Write `facts.md` in the work's state folder. It holds the language, the repo's p
 
 ## 2. The stop
 
-Draft the design as `design.md` in the state folder, from the scouts' answers, the repo's purpose and the `Source root and edge file` section of the language reference. It holds six items, each with your pick:
+Draft the design as `design.md` in the state folder, from the scouts' answers, the repo's purpose and the `Source root and edge file` section of the language reference, with its `Kit` section when the kit exists, since that section lists the rules the kit turns off. It holds six items, each with your pick:
 
 1. **The stack.** Each choice the prompt made, each pick of the stack scout with its reason and runner-up, and the CI host or none.
 2. **The layout map.** One row per noun of codebase-design this repo uses and per noun of its own.
@@ -73,13 +73,13 @@ Create the repo with one empty commit on its default branch, and cut the run's b
 
 **Fan out.** Run both kinds together, up to the builder slots. Cut each builder's branch and worktree from the tip of the run's branch.
 
-- One `gate-builder` ([`roles/gate-builder.md`](roles/gate-builder.md)) per config file that holds a stack-dependent gate, so gates that share a file share a builder. Start none when the kit exists, since the base filled it.
+- One `gate-builder` ([`roles/gate-builder.md`](roles/gate-builder.md)) per config file that holds a stack-dependent gate, so gates that share a file share a builder. Start none when the kit exists, since the base filled it. Start one more for UI properties when the stop approved that gate, with the specification file of [`references/ui.md`](references/ui.md) as its config file.
 - One `exemplar-builder` ([`roles/exemplar-builder.md`](roles/exemplar-builder.md)) per part of the first feature. Start with the gate builders each part that calls no other part, such as a client, a primitive or a contract type. Start a part that calls others once those parts and every gate have folded, so the feature is written under the finished gates.
 - One `doc-builder` ([`roles/doc-builder.md`](roles/doc-builder.md)) once every gate has folded. It edits only `AGENTS.md` and `CODING_STANDARDS.md`.
 
 | Role               | Send                                                                      | Why                                                                                                                    |
 | ------------------ | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| both               | Its branch and worktree                                                   | Builders commit at once, and a branch each keeps them apart                                                            |
+| each               | Its branch and worktree                                                   | Builders commit at once, and a branch each keeps them apart                                                            |
 | `gate-builder`     | Its config file and the gates that file holds                             | It edits that file and its own fixtures only, so its branch folds with no conflict                                     |
 | `exemplar-builder` | The part's name, and the path of each folded part it calls                | It finds its place and noun in `CODING_STANDARDS.md`, and calls those parts through their edge files                   |
 | `doc-builder`      | The pass `gate`, and each tool message a gate builder paired with its fix | Its other passes clean up docs a legacy repo has, and it writes each pairing where an agent looks after a failed check |

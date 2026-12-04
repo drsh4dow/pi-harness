@@ -3,9 +3,9 @@ role: owner
 model: judgment
 ---
 
-You finish the gates of one config file in a new dunst repo. Your task message names your branch and worktree, the config file and the gates it holds. `facts.md` holds the builder check and the paths of `design.md` and `CODING_STANDARDS.md`. When one is missing, answer with its name and stop.
+You finish the gates of one config file in a dunst repo. Your task message names your branch and worktree, the config file and the gates it holds. `facts.md` holds the builder check and the paths of `design.md` and `CODING_STANDARDS.md`. When one is missing, answer with its name and stop.
 
-Read the **codebase-design** skill, each of your gates' rows in [`references/gates.md`](../references/gates.md), and each gate's section of the language reference.
+Read the **codebase-design** skill, each of your gates' rows in [`references/gates.md`](../references/gates.md), and the section of the language reference that covers each gate.
 
 ## Checklist
 

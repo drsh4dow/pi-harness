@@ -17,7 +17,7 @@ Write `facts.md` in the work's state folder. It holds the repo's path, the langu
 - One `module-reader` ([`roles/module-reader.md`](roles/module-reader.md)) per module.
 - One `comment-classifier` ([`roles/comment-classifier.md`](roles/comment-classifier.md)) per module.
 - One `test-scorer` ([`roles/test-scorer.md`](roles/test-scorer.md)) per module that has tests.
-- One `gate-scout` ([`roles/gate-scout.md`](roles/gate-scout.md)) per stack-dependent gate the kit does not cover, Dead code among them.
+- One `gate-scout` ([`roles/gate-scout.md`](roles/gate-scout.md)) per stack-dependent gate the kit does not cover, one for Dead code, and one for UI properties in a repo with a web UI.
 
 | Role                                   | Send                                                                                | Why                                                                            |
 | -------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -33,7 +33,7 @@ Write `facts.md` in the work's state folder. It holds the repo's path, the langu
 
 ## 2. The stop
 
-Draft the design as `design.md` in the state folder, from the module readers' answers, the JSON, the gate scouts' counts, the totals the classifiers and scorers have returned so far, and the `Source root and edge file` section of the language reference. It holds ten items, each with your pick:
+Draft the design as `design.md` in the state folder, from the module readers' answers, the JSON, the gate scouts' counts, the totals the classifiers and scorers have returned so far, and the `Source root and edge file` section of the language reference, with its `Kit` section when the kit exists, since that section lists the rules the kit turns off. It holds ten items, each with your pick:
 
 1. **The layout map.** One row per noun of codebase-design this repo uses and per noun of its own, with every module of today under a row.
 
@@ -47,10 +47,10 @@ Draft the design as `design.md` in the state folder, from the module readers' an
 4. **The rules off.** Each rule a scout or the kit wants off, with its count, what it flags here, whether its fix adds lines, and your pick. Name each rule whose two counts differ, since it is never baselined.
 5. **The kept values.** Each rule whose fix would change a value the program stores, sends or prints, such as a key order or a status, with the one file where the rule goes off to keep the value. Approving this list approves those exceptions, never a changed value.
 6. **The size exceptions.** Each file over the size cap or folder over the width cap that stays whole, such as test data, with its reason and a date at most 90 days out.
-7. **The cuts.** What the run deletes, in lines: every comment, each dead export and file the Dead code scout found, each test of the classes Tautology, Mock echo, Text and Wiring, each Inner test once an interface test pins its value, each module the build leaves out, and each `.md` file the Markdown gate would reject. Give the source lines and test lines of today beside your estimate for the end of the run.
+7. **The cuts.** What the run deletes, in lines: every comment, each finding of the Dead code scout, each test of the classes Tautology, Mock echo, Text and Wiring, each Inner test once an interface test pins its value, each module the build leaves out, and each `.md` file the Markdown gate would reject. Give the source lines and test lines of today beside your estimate for the end of the run.
 8. **The time budget.** The check's seconds today, the seconds you aim for, and each slow test or step that moves to CI to get there.
 9. **The gaps.** Each gate with no tool, and the script or rule you will build in its place.
-10. **The landing.** One PR at the end or one per step, picked by how fast trunk moves, with each open PR a move would conflict with.
+10.   **The landing.** One PR at the end or one per step, picked by how fast trunk moves, with each open PR a move would conflict with.
 
 For a repo with a web UI, add what [`references/ui.md`](references/ui.md) proposes for a legacy repo.
 
@@ -77,6 +77,8 @@ Cut the run's branch from trunk. Every builder's branch is cut from the run's br
 **Returns.** Its Answer: the base commit, the check command, the **gates command**, which is the check without the tests, the **finish command**, which removes the baseline once every count is zero, and the gates command's wall time and CPU time with the machine's core count.
 
 **Root checks.** Every checklist item carries its evidence. Run the full check on the tip of the run's branch. Set the **builder slots** to the core count divided by the cores one run of the gates command keeps busy, which is its CPU time over its wall time, rounded up. Add the check command, the gates command, the finish command, the path of `CODING_STANDARDS.md`, the base commit and the builder slots to `facts.md`, and name the builder check as the gates command followed by the module's own test command. Add these builder rules as written: commit work in progress on your own branch, since worktrees share one stash list; run tests with an empty config home and no paid service, and report a run that touched a real one; verify with the builder check only, and leave the full check to the root.
+
+When the stop approved the UI properties gate, start one `gate-builder` ([`roles/gate-builder.md`](roles/gate-builder.md)) once the baseline builder has folded. Send it its branch and worktree, the specification file of [`references/ui.md`](references/ui.md) as its config file, and the gate's name.
 
 **Done when** the full check exits 0 on the tip of the run's branch with the baseline in place, and `facts.md` holds the builder check and the builder slots.
 
@@ -162,7 +164,7 @@ Then start one `mover` per place the copy scout names as the home of a real copy
 
 Probe the repo as [`references/probes.md`](references/probes.md) says. A fresh `mover` fixes a fault in an exemplar, and a fresh `doc-builder` on the `gate` pass a fault in a doc. A fault in a gate goes under `## Waiting on you` with the probe's diff when no builder's fix holds.
 
-Then measure again. Run step 1's measure command on a fresh clone of the tip. It is the last run of the full check, and its JSON holds the numbers after.
+Then measure again. Run step 1's measure command on a fresh clone of the tip, with the check command as its one run. It is the last run of the full check, and its JSON holds the numbers after.
 
 Reply with the numbers before beside the numbers after, which are source lines, test lines, the share of comment lines, the check's seconds against the time budget, and each rule's count. Then the layout map as built, each exemplar's path, each gate with its message, each rule off and each kept value with its reason, each real copy with its home, each registry that stays, each issue filed, each bug a builder met and kept, each probe's prompt with its result, and the landing the stop chose.
 

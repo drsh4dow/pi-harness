@@ -41,7 +41,7 @@ You are the root. You read this brief and one workflow, then coordinate, judge a
 - **Readers and builders.** A **reader** reads and reports. It runs no build, no test and no check, so it costs the machine nothing. Start in one turn every reader that waits on no other result. A **builder** edits and commits in its own worktree on its own branch, and verifies with the **builder check**, the command `facts.md` names for it. Run builders up to the **builder slots**, the number in `facts.md`, and start the next one the moment a slot frees.
 - **The full check.** Only you run it, one run at a time, on the tip of the run's branch once a step's branches have folded. A failing test file names its module, and that module goes to a fresh builder with the output.
 - **`facts.md`.** What every subagent of the run needs, such as the check command and the layout map's path, goes there once. A task message carries only what differs per subagent.
-- **The stop.** A run stops once, with one message that holds every design decision and your pick for each. Readers whose work no answer changes keep running through it. Builders start after the user approves. After the stop, a question no proof settles gets the pick that keeps every rule on, recorded under `## Waiting on you`.
+- **The stop.** A run stops once, with one message that holds every design decision and your pick for each. Readers whose work no answer changes keep running through it. Builders start after the user approves. After the stop, a question no proof settles gets the pick that keeps every rule on, recorded under `## Waiting on you`. A rule goes off for one file only to keep a value the program stores, sends or prints.
 
 ## Pick the workflow
 
