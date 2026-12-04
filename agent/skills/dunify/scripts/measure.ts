@@ -12,7 +12,7 @@ type SourceFile = { path: string; module: string; lines: number; isTest: boolean
 type Module = { path: string; lines: number; files: number; commits90d: number };
 type ImportEdge = { from: string; to: string; imports: number };
 type PythonImport = { module: string; names: string[]; level: number };
-type PythonFacts = { imports: PythonImport[] };
+type PythonFacts = { imports: PythonImport[]; proseLines: number };
 type ImportContext = {
 	repo: string;
 	byPath: Map<string, SourceFile>;
@@ -79,6 +79,8 @@ const typescriptTwins = new Map([
 	[".mjs", [".mts"]],
 	[".cjs", [".cts"]],
 ]);
+const hashComment = /#[^\n]*/g;
+const slashComment = /\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*/g;
 const pythonFactsScript = join(import.meta.dir, "python-facts.py");
 const ceilingConfigs = ["oxlint.config.ts", ".oxlintrc.json"];
 const typeAwareLinters = ["tsrs-lint", "tsgolint"];
@@ -300,12 +302,12 @@ const isPythonImport = (value: unknown): value is PythonImport =>
 	value["names"].every((name) => typeof name === "string");
 
 const parsePythonFacts = (path: string, value: unknown): PythonFacts => {
-	const { imports, error } = isRecord(value) ? value : {};
+	const { imports, proseLines, error } = isRecord(value) ? value : {};
 	if (typeof error === "string") throw new Error(`cannot parse the Python in ${path}: ${error}`);
-	if (!Array.isArray(imports) || !imports.every(isPythonImport)) {
+	if (!Array.isArray(imports) || !imports.every(isPythonImport) || typeof proseLines !== "number") {
 		throw new Error(`python-facts.py printed no facts for ${path}`);
 	}
-	return { imports };
+	return { imports, proseLines };
 };
 
 const readPythonFacts = (repo: string, sources: SourceFile[]) => {
@@ -417,6 +419,42 @@ const importCycles = (edges: ImportEdge[]) => {
 	return [...cycles.values()].sort((a, b) => b.length - a.length || (a[0] ?? "").localeCompare(b[0] ?? ""));
 };
 
+const commentOnlyLines = (text: string, comment: RegExp) => {
+	const commented = new Set<number>();
+	let line = 0;
+	let scanned = 0;
+	const code = text.replace(comment, (match: string, offset: number) => {
+		line += countLines(text.slice(scanned, offset));
+		scanned = offset;
+		for (let covered = line; covered <= line + countLines(match); covered += 1) commented.add(covered);
+		return match.replaceAll(/[^\n]/g, "");
+	});
+	return code.split("\n").filter((rest, index) => commented.has(index) && rest.trim() === "").length;
+};
+
+const proseLinesOf = (source: SourceFile, python: Map<string, PythonFacts>) => {
+	const extension = posix.extname(source.path);
+	if (extension === ".py") return python.get(source.path)?.proseLines ?? 0;
+	return commentOnlyLines(source.text, extension === ".rb" ? hashComment : slashComment);
+};
+
+const sumLines = (sources: SourceFile[]) => sources.reduce((total, source) => total + source.lines, 0);
+
+const share = (part: number, whole: number, digits: number) =>
+	whole === 0 ? null : Math.round((part / whole) * 10 ** digits) / 10 ** digits;
+
+const measureCopyLoad = (sources: SourceFile[], python: Map<string, PythonFacts>, sourceLines: number) => {
+	const testLines = sumLines(sources.filter((source) => source.isTest));
+	const production = sources.filter((source) => !source.isTest);
+	const proseLines = production.reduce((total, source) => total + proseLinesOf(source, python), 0);
+	return {
+		testLines,
+		testLinesPerSourceLine: share(testLines, sourceLines, 2),
+		proseLines,
+		proseShare: share(proseLines, sourceLines, 3),
+	};
+};
+
 const foldersOverCap = (roots: string[], files: string[]) => {
 	const entries = new Map<string, Set<string>>();
 	for (const file of files) {
@@ -512,13 +550,16 @@ const measure = (options: Options) => {
 		options.ceiling === undefined
 			? { ruleCounts: null, unstableRules: [] }
 			: measureCeiling(options, options.ceiling);
-	const importEdges = measureImportEdges(options.repo, sources, readPythonFacts(options.repo, sources));
+	const python = readPythonFacts(options.repo, sources);
+	const importEdges = measureImportEdges(options.repo, sources, python);
+	const sourceLines = sumLines(sources.filter((source) => !source.isTest));
 	return {
 		roots: options.roots,
-		sourceLines: sources.reduce((total, source) => total + source.lines, 0),
+		sourceLines,
 		modules: measureModules(options.repo, sources),
 		importEdges,
 		importCycles: importEdges === null ? null : importCycles(importEdges),
+		copyLoad: measureCopyLoad(sources, python, sourceLines),
 		commits90d: recentCommits(options.repo, options.roots),
 		filesOver600: sources
 			.filter((source) => source.lines > fileCap)
