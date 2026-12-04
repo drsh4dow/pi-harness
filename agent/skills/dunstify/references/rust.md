@@ -1,6 +1,42 @@
 # Rust
 
-Checked on stable Rust 1.99.1 with clippy and rustfmt 1.10.0, cargo-deny 0.20.2, cargo-machete 0.9.2, cargo-mutants 27.1.0 and ast-grep 0.51.3, and the size rules and the edge-file rule on nightly 1.101 with clippy 0.1.101. Lint lists differ by toolchain, so run every command here on the toolchain the repo pins.
+Checked on stable Rust 1.99.1 with clippy 0.1.99 and rustfmt 1.10.0, cargo-deny 0.20.2, cargo-machete 0.9.2, cargo-mutants 27.1.0, ast-grep 0.51.3 and just 1.59.0, and the size rules and the edge-file rule on nightly 1.101 with clippy 0.1.101. The kit was checked on the same stable versions with serde_json 1.0.154. Lint lists differ by toolchain, so run every command here on the toolchain the repo pins.
+
+## Kit
+
+The kit in [`templates/rust/`](../templates/rust/) holds every config and gate of a one-runtime Rust repo, at the versions above. Copy it, fill in the repo's values, and author nothing it already holds:
+
+```sh
+bun <this skill>/scripts/kit.ts rust <repo>
+cd <repo> && just tools && just check
+```
+
+`kit.ts` copies each kit file, and this skill's `file-size.sh`, `width.sh`, `expiry.sh` and `markdown.sh` into `tools/`. A file the repo already has stays, and the script prints `kept <path>` with the kit's path, so fold that one in by hand. A kept `Cargo.toml` takes the kit's `[workspace]` members, both `[workspace.lints]` tables and `[lints] workspace = true` in every member. A kept `src/features/mod.rs` needs no folding, since the registry generator writes it. A second run changes nothing.
+
+The kit holds:
+
+- `Cargo.toml`, the app package and the workspace of `.` and `xtask`, with the ceiling and its ledger. Its rustc table holds the 54 stable allow-by-default lints of 1.99.1.
+- `rust-toolchain.toml`, which pins rustc, clippy and rustfmt, and the `tools` recipe of the `justfile`, which pins ast-grep, cargo-deny and cargo-machete through `cargo install --locked` and fetches the advisory database with `cargo deny fetch`.
+- `clippy.toml` with the nesting threshold and the bans, and `xtask/clippy.toml` with the threshold alone. Clippy reads the `clippy.toml` nearest each member's manifest, so xtask runs commands and writes files under no ban.
+- `deny.toml`, `boundaries.yml`, `no-comments.yml`, `size-limits.txt` and `markdown-paths.txt`.
+- The `justfile`, whose `check` recipe runs `gates` and then `cargo test --workspace`.
+- `src/main.rs` and a `mod.rs` for `features/`, `client/` and `primitives/`. `src/features/mod.rs` is the registry.
+- `xtask/src/bin/registry.rs`, the registry generator, and `xtask/src/bin/budget.rs`, the budget script.
+- `xtask/tests/gates/`, which fails each gate of [`gates.md`](gates.md) on its fixture and expects its message. Its fixtures sit in `gates/fixtures/`, outside every scanned path. The fixtures of the compiler gates are crates of one Cargo workspace there, whose committed `Cargo.lock` keeps a run from writing into the repo.
+- `AGENTS.md`, and `CODING_STANDARDS.md` with the layout map and a gate table that pairs each tool's own text, such as rustfmt's `Diff in` or rustc's `E0603`, with its fix.
+
+The ledger turns off the lints that [`Ceiling`](#ceiling) lists, each with its reason, and ships three approvals off, `question_mark_used`, `single_call_fn` and `unused_crate_dependencies`, which [`Known collisions`](#known-collisions) sends to the user. The kit's xtask needs all three off, so a run that keeps one on rewrites `xtask/` to pass it. Write into each approval's reason the item of `design.md` that approves it.
+
+The kit marks each value `design.md` decides with a `<fill-…>` placeholder. Replace each one with the repo's own. The gate test fails while one is left, naming its file and line. The values sit in these files:
+
+- `Cargo.toml` takes `<fill-crate-name>`.
+- `clippy.toml` names the owner of file I/O as `<fill-store-owner>` and its functions as `<fill-store-functions>`. `boundaries.yml` lists that owner's file, `src/client/<fill-store-owner>/<fill-store-module>.rs`, under `ignores`. The other bans name `client::config::get`, `client::clock::now`, `client::scheduler::wait` and `client/`. Rename each to the owner the map names.
+- `AGENTS.md` and `CODING_STANDARDS.md` take `<fill-repo-name>`, `<fill-features>`, `<fill-store-owner>`, `<fill-store-file>`, `<fill-store-function>` and every other row of the layout map. Keep the gate table.
+- `markdown-paths.txt` and `size-limits.txt` take the paths the repo adds and the exceptions the user grants.
+
+An owner's file starts with `#![expect(clippy::disallowed_types, reason = "...")]` and has its line under `ignores`, as the sample's `src/client/notes_file/store.rs` in [`templates/fixtures/rust/sample/`](../templates/fixtures/rust/sample/) does.
+
+In Create, the base builder runs `cargo run --quiet --package xtask --bin budget -- finish`, which deletes the budget script and its `serde_json` dependency, since a new repo has no baseline. In Migrate, the baseline builder runs `cargo +1.99.1 fmt --all` and commits that alone before it runs `kit.ts`. `measure.ts --ceiling` reads only an oxlint kit, so the counts under this kit come from the budget script's `record`.
 
 ## Source root and edge file
 
@@ -14,9 +50,8 @@ List the rules from the installed tools with `rustc -W help` and `clippy-driver 
 
 ```toml
 [workspace.lints.rust]
-dead_code_pub_in_binary = "allow" # collides with each library's test target
 missing_docs = "allow" # collides with the comment check
-unused_crate_dependencies = "allow" # collides with tests/ targets, cargo machete covers it
+unused_crate_dependencies = "allow" # approved: cargo machete holds unused dependencies
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
@@ -26,102 +61,69 @@ restriction = { level = "warn", priority = -1 }
 blanket_clippy_restriction_lints = "allow" # collides with the restriction group
 implicit_return = "allow" # collides with needless_return
 missing_docs_in_private_items = "allow" # collides with the comment check
-mod_module_files = "allow" # collides with self_named_module_files, mod.rs is the edge file
+mod_module_files = "allow" # a standing choice, mod.rs is the edge file
 pattern_type_mismatch = "allow" # collides with ref_patterns
-pub_with_shorthand = "allow" # collides with pub_without_shorthand
-semicolon_outside_block = "allow" # collides with semicolon_inside_block
-separated_literal_suffix = "allow" # collides with unseparated_literal_suffix
+pub_with_shorthand = "allow" # collides with pub_without_shorthand and unreachable_pub
+semicolon_outside_block = "allow" # collides with semicolon_inside_block and semicolon_if_nothing_returned
 too_many_lines = "allow" # a standing choice
+question_mark_used = "allow" # approved: ? is how Rust returns an error
+single_call_fn = "allow" # approved: flags every helper a module keeps behind its interface
 ```
 
 Set every level to `warn`. The check turns warnings into errors with `-D warnings`, while `cargo build`, `cargo test` and a release image still pass on a baselined violation. Keep groups at priority -1 so a single-lint line at the default 0 overrides them, since clippy `lint_groups_priority` rejects a tie. Leaving `nursery` out keeps it at allow. Append rustc's allow-by-default lints to `[workspace.lints.rust]` with this command, then delete each line `cargo clippy` reports as `unknown lint`, since the list includes unstable lints:
 
 ```sh
-rustc -W help | awk '$2 == "allow" && $1 !~ /^(dead-code-pub-in-binary|missing-docs|unused-crate-dependencies)$/ { gsub("-", "_", $1); print $1 " = \"warn\"" }'
+rustc -W help | awk '$2 == "allow" && $1 !~ /^(missing-docs|unused-crate-dependencies)$/ { gsub("-", "_", $1); print $1 " = \"warn\"" }'
 ```
+
+`tests_outside_test_module` fires in `tests/*.rs` too, and `inline_modules` rejects `mod tests { }`. So tests sit in a file module declared `#[cfg(test)] mod tests;`, and an integration test is `tests/<name>/main.rs` holding `#[cfg(test)] mod cases;`, as the kit's `xtask/tests/gates/` does.
 
 No lint caps a file's lines or a function's statements, so `too_many_lines` is the only size rule off. `too_many_arguments` in `all` and `cognitive_complexity` in `restriction` stay on at their defaults, 7 and 25. `excessive_nesting` in `all` stays silent until the root `clippy.toml` sets `excessive-nesting-threshold = 5`, which rejects the fifth block nested in a function body. The File size gate of [`gates.md`](gates.md#the-gates) holds a file's size, so the check runs `sh tools/file-size.sh size-limits.txt`.
 
 ## Known collisions
 
-The ledger lines above are the collisions found so far. Treat them as a starting list. To prove a line, set its lint to `warn`, write each spelling of the construct, and keep the line only when every spelling fails a side. `pattern_type_mismatch` and `ref_patterns`, for one, collide on a `match` over a borrowed enum that holds a `String`. `question_mark_used` and `question_mark` look like a pair, but clippy silences `question_mark` while `question_mark_used` is on, so `question_mark_used` goes to the user's list. rustc `missing_docs` wants a doc comment on every crate, which the comment check rejects. With the comment check, clippy `missing_errors_doc`, `missing_panics_doc` and `missing_safety_doc` forbid a public function that returns `Result`, can panic or is `unsafe`, and `undocumented_unsafe_blocks` forbids an `unsafe` block. Those four are bans, so they go to the user's list. `single_call_fn` flags every helper a module keeps behind its interface, so it goes to the user's list too.
+Each `collides with` line above is proven. Its folder `templates/fixtures/rust/collisions/<off>--<kept…>/` holds one subfolder per spelling of the construct. `templates/rust-collisions.test.ts` sets the off lint to `warn` and fails unless every spelling fails a side and the reason names each kept side. A new collision lands as its folder and its ledger line together. The doc spellings include `#[cfg_attr(all(), doc = "...")]`, which the comment check rejects.
+
+These pairs are no collision:
+
+- `separated_literal_suffix` and `unseparated_literal_suffix` both pass `let n: u32 = 1` and `show::<u32>(1)`, so both stay on and a suffix is a ban for the user's list. `default_numeric_fallback` rejects `code > 1`, so type the literal through a binding or a `const`, such as `const FOUND_EXIT: i32 = 1;`.
+- `dead_code_pub_in_binary` passes a `pub fn` its own library's `#[cfg(test)]` test calls, so it stays on.
+- `unused_crate_dependencies` passes a `tests/x.rs` that starts with `use <dep> as _;`. `cargo machete` holds the same gate, so the kit ships it off as an approval.
+- `mod_module_files` and `self_named_module_files` both pass `#[path = "edge/edge.rs"] mod edge;`. The kit keeps `mod_module_files` off as a standing choice, since `mod.rs` is the edge file.
+
+`question_mark_used` and `question_mark` look like a pair, but clippy silences `question_mark` while `question_mark_used` is on, so `question_mark_used` goes to the user's list. rustc `missing_docs` wants a doc comment on every crate, which the comment check rejects. With the comment check, clippy `missing_errors_doc`, `missing_panics_doc` and `missing_safety_doc` forbid a public function that returns `Result`, can panic or is `unsafe`, and `undocumented_unsafe_blocks` forbids an `unsafe` block. Those four are bans, so they go to the user's list. `single_call_fn` flags every helper a module keeps behind its interface, so it goes to the user's list too.
+
+Clippy's `--fix` and `cargo fmt` converge on the ceiling, as the `fix-then-format` folder proves. A mover may run `cargo clippy --fix` and then `cargo fmt` before it fixes the rest by hand. `--fix` leaves a suffixed literal such as `1u32` as it is, since the two suffix lints undo each other's fix.
 
 ## Boundaries
 
-Cargo enforces the runtime boundary, and visibility enforces each module's edge file at every depth. Write `boundaries.yml` for the rest. Run every ast-grep rule from the workspace root, since `files` and `ignores` match paths relative to the working directory, and scan the member folders by name, so the gate fixtures stay out of the scan.
+Cargo enforces the runtime boundary, and visibility enforces each module's edge file at every depth. The kit's `boundaries.yml` holds the rest: `primitives-import-nothing-from-the-app`, `client-imports-no-feature`, `inner-modules-stay-private` and `lint-levels-live-in-cargo-toml`. Run every ast-grep rule from the workspace root, since `files` and `ignores` match paths relative to the working directory, and scan the member folders by name, so the gate fixtures stay out of the scan.
 
-```yaml
-id: primitives-import-nothing-from-the-app
-language: Rust
-severity: error
-message: primitives/ knows no feature, no client and no contract. Take the value as an argument.
-files: ["**/src/primitives/**"]
-rule: { any: [kind: use_declaration, kind: scoped_identifier], regex: '\b(features|client|shared)\b' }
----
-id: client-imports-no-feature
-language: Rust
-severity: error
-message: client/ never calls a feature. Return the value and let the feature call client/.
-files: ["**/src/client/**"]
-rule: { any: [kind: use_declaration, kind: scoped_identifier], regex: '\bfeatures\b' }
----
-id: inner-modules-stay-private
-language: Rust
-severity: error
-message: Declare an inner module with plain `mod` and re-export what callers need from its mod.rs.
-files: ["**/src/features/**", "**/src/client/**", "**/src/primitives/**"]
-ignores: ["**/src/features/mod.rs", "**/src/client/mod.rs", "**/src/primitives/mod.rs"]
-rule: { kind: mod_item, has: { kind: visibility_modifier } }
----
-id: lint-levels-live-in-cargo-toml
-language: Rust
-severity: error
-message: Set lint levels in [workspace.lints]. Only a ban's owner file carries an expect attribute.
-ignores: ["server/src/client/scheduler.rs"]
-rule: { kind: attribute, regex: '\b(allow|expect|warn|deny|forbid)\s*\(' }
-```
+The two import rules match a `use` declaration, or a `scoped_identifier` inside neither a `use` nor another `scoped_identifier`, so each import reports once. A rule of `any: [kind: use_declaration, kind: scoped_identifier]` reports `use crate::client::ledger;` three times, once for the `use` and once per nested path. For several runtimes, add `shared` to the regex of `primitives-import-nothing-from-the-app`, and list each owner under `ignores` by its member path, such as `server/src/client/scheduler.rs`.
 
 ## Bans
 
-Put the bans in `clippy.toml` at the workspace root, which clippy applies to every member. Each `reason` prints under its violation:
+Put the bans in `clippy.toml` at the workspace root, which clippy applies to every member without a `clippy.toml` of its own. Each `reason` prints as a note under its violation. The kit bans these spellings of six APIs: the environment, as `std::env::var`, `var_os`, `vars` and `vars_os`; file I/O, as the types `std::fs::File` and `std::fs::OpenOptions` and the functions `std::fs::read`, `read_to_string` and `write`; `std::process::Command::new`; sleep, as `std::thread::sleep` and `sleep_ms`; the wall clock, as `std::time::SystemTime::now` and `SystemTime::elapsed`; and `std::thread_local`. A disallowed type is reported at its `use` line as well as at each use.
 
-```toml
-disallowed-methods = [
-	{ path = "std::thread::sleep", reason = "Call client::scheduler::wait." },
-	{ path = "std::env::var", reason = "Call client::config::get." },
-	{ path = "std::process::Command::new", reason = "Call a function in client/." },
-	{ path = "std::time::SystemTime::now", reason = "Call client::clock::now." },
-]
-disallowed-types = [{ path = "std::fs::File", reason = "Call the client/ function that owns this file." }]
-disallowed-macros = [{ path = "std::thread_local", reason = "Keep durable state in client/." }]
-```
-
-Clippy config has no path scope. Exempt the owner with `#![expect(clippy::disallowed_methods, reason = "client::scheduler owns std::thread::sleep")]` at the top of its file, and list that file under `ignores` in `lint-levels-live-in-cargo-toml`. The check fails with `unfulfilled_lint_expectations` once the owner stops calling the API. The attribute exempts the file from every entry of that lint, so give each owner its own file. A rule off for one file is the same attribute and `ignores` entry. Write `ignores` as a block list with the exception's reason and date as a YAML comment on its line, such as `- server/src/report.rs # the user's approval, until 2027-03-01`, which ast-grep still honors and `expiry.sh` reads. A ban's fixture is its own crate under `gates/fixtures/`, with an empty `[workspace]` table and `disallowed_methods = "deny"` under `[lints.clippy]`. Clippy finds the root `clippy.toml` from there, and the gate test runs `cargo clippy --manifest-path` on it.
+Clippy config has no path scope. Exempt the owner with `#![expect(clippy::disallowed_methods, reason = "client::scheduler owns std::thread::sleep")]` at the top of its file, and list that file under `ignores` in `lint-levels-live-in-cargo-toml`. The check fails with `unfulfilled_lint_expectations` once the owner stops calling the API. The attribute exempts the file from every entry of that lint, so give each owner its own file. A rule off for one file is the same attribute and `ignores` entry. Write `ignores` as a block list with the exception's reason and date as a YAML comment on its line, such as `- server/src/report.rs # the user's approval, until 2027-03-01`, which ast-grep still honors and `expiry.sh` reads. A ban's fixture is a crate of the `gates/fixtures/` workspace, with `disallowed_methods`, `disallowed_types` and `disallowed_macros` at `"deny"` under `[lints.clippy]`. Clippy finds the root `clippy.toml` from there, and the gate test runs `cargo clippy --manifest-path` on it. Commit that workspace's `Cargo.lock`, since a fixture crate with its own empty `[workspace]` table writes a `Cargo.lock` into the repo on its first run.
 
 ## Comment check
 
-The kinds are `line_comment` and `block_comment`, and `kind: comment` fails to parse. The two kinds cover the doc comments `///`, `//!`, `/** */` and `/*! */` too. A `#[doc = "..."]` or `#![doc = "..."]` attribute is a doc comment written as an attribute, so the rule rejects it as well. Rust tools take other directives as attributes, so the only exclusion is the license header at the top of the file. Each `//` line is its own comment, so a license header written in `//` lines keeps only its Copyright and SPDX lines:
+The kinds are `line_comment` and `block_comment`, and `kind: comment` fails to parse. The two kinds cover the doc comments `///`, `//!`, `/** */` and `/*! */` too. A `#[doc = "..."]` or `#![doc = "..."]` attribute is a doc comment written as an attribute, and so is `#[cfg_attr(all(), doc = "...")]`. The rule rejects every attribute that matches `\bdoc\s*=`. Rust tools take other directives as attributes, so the only exclusion is the license header at the top of the file. Each `//` line is its own comment, so a license header written in `//` lines keeps only its Copyright and SPDX lines. The kit's `no-comments.yml` holds the rule.
 
-```yaml
-id: no-comments
-language: Rust
-severity: error
-message: Delete this comment. Say it with a name, a type, an assertion, a test or an issue. A choice that passes the ADR bar goes in an ADR, and a fact from outside the repository goes in the commit body.
-rule:
-   any:
-      - any: [kind: line_comment, kind: block_comment]
-        not:
-           all:
-              - regex: '^(//|/\*)[\s\S]*(Copyright|SPDX-License-Identifier)'
-              - inside: { kind: source_file }
-              - not: { follows: { not: { any: [kind: line_comment, kind: block_comment] }, stopBy: end } }
-      - kind: attribute
-        regex: '^doc\s*='
+A comment classifier runs before the kit is in the repo, so it lists its module's comments with the kit's rule from this skill, one `file:line:column` line each:
+
+```sh
+bunx --package @ast-grep/cli@0.51.3 ast-grep scan --rule <this skill>/templates/rust/no-comments.yml --report-style short <module>
 ```
 
 ## Baseline
 
-Clippy, rustc and ast-grep have no baseline. Write the budget script as a binary in an `xtask` workspace crate, which sits under the ceiling like any member. Add it to every build file that lists the members, such as a Dockerfile. It reads `cargo clippy --workspace --all-targets --message-format=json`, where every lint arrives as a warning and the exit code is 0. Read the lines whose `reason` is `compiler-message`. Fail on any message at `error` level, which is a compile error or a rustc lint that denies by default, and fix it. Count each `warning` once per `message.code.code` and per `file_name`, line and column of the span with `is_primary`, since `--all-targets` reports a lint once per target. Count comments by `ruleId` and `file` from `ast-grep scan --rule no-comments.yml --json=stream` on the member folders. Until the finish command runs, the budget script replaces the clippy step and the comment scan in the check.
+Clippy, rustc and ast-grep have no baseline, so the kit's `xtask/src/bin/budget.rs` holds it. The xtask crate sits under the ceiling like any member, so add it to every build file that lists the members, such as a Dockerfile. The script reads `cargo clippy --workspace --all-targets --message-format=json`, where every lint arrives as a warning and the exit code is 0. It fails on any message at `error` level, which is a compile error or a rustc lint that denies by default, so fix those first. It counts each `warning` once per `message.code.code` and per `file_name`, line and column of the span with `is_primary`, since `--all-targets` reports a lint once per target. It counts each match of `boundaries.yml` and `no-comments.yml` by `file` and `ruleId` from `ast-grep scan --json=stream` on the member folders. Each verb reads the tools' own output, so a rerun after a crash converges:
+
+- `cargo run --quiet --package xtask --bin budget -- record` writes those counts to `budget.txt` per file and rule, and a `baseline` line in `size-limits.txt` for each file over the size cap and each folder over 20 entries. It swaps the two scans and the clippy step of the `gates` recipe for the budget step. Once `budget.txt` exists, `record` writes only lower counts: it exits 1 and writes nothing while any count is above the baseline, and names each one.
+- `cargo run --quiet --package xtask --bin budget`, the budget step, fails on a count above the baseline. It also fails on a count below it, so you run `record` and commit the lower count.
+- `cargo run --quiet --package xtask --bin budget -- finish` is the finish command. It exits 1 while any count is left. Then it restores the raw steps in `gates`, drops `serde_json` from `xtask/Cargo.toml`, and deletes `budget.txt`, the [pins](pins.md) in `pins/` and itself.
 
 ## Dead code
 
@@ -133,6 +135,6 @@ The optional Test value gate runs cargo-mutants in CI, outside the check. Instal
 
 ## Check command
 
-Cargo ignores an alias named `check`, because the built-in command wins. Where the repo has no runner, write a `justfile` whose `check` recipe runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `ast-grep scan --rule no-comments.yml` and `ast-grep scan --rule boundaries.yml` on the member folders, `sh tools/file-size.sh size-limits.txt`, `sh tools/width.sh size-limits.txt` on each member's `src`, the registry generator with `--check`, `sh tools/expiry.sh size-limits.txt boundaries.yml`, `sh tools/markdown.sh markdown-paths.txt`, `cargo deny check`, `cargo machete` and `cargo test --workspace`. `cargo fmt --check` and `cargo machete` exit 1 on a diff or an unused dependency. `cargo deny check` rejects the workspace's own crates under licenses until `deny.toml` sets `ignore = true` under `[licenses.private]`.
+Cargo ignores an alias named `check`, because the built-in command wins, so the kit's `justfile` holds the check, `just check`, and the gates command, `just gates`. `gates` runs, cheapest first, `sh tools/width.sh size-limits.txt` on each member's `src`, `sh tools/file-size.sh size-limits.txt`, `sh tools/expiry.sh size-limits.txt boundaries.yml`, `sh tools/markdown.sh markdown-paths.txt`, `cargo fmt --all --check`, `cargo machete`, `cargo deny --offline check`, the registry generator with `--check`, `ast-grep scan --rule boundaries.yml` and `ast-grep scan --rule no-comments.yml` on the member folders, and `cargo clippy --workspace --all-targets -- -D warnings`. Keep those last three as the kit ships them, since `record` swaps them for the budget step and `finish` swaps them back. `check` runs `gates` and then `cargo test --workspace`. `cargo fmt --check` and `cargo machete` exit 1 on a diff or an unused dependency. `cargo deny --offline check` reads the advisory database `just tools` fetched, so run `cargo deny fetch` to refresh it. It rejects the workspace's own crates under licenses until `deny.toml` sets `ignore = true` under `[licenses.private]`.
 
 In a legacy repo, the root runs `cargo deny check advisories` at the survey of [`migrate.md`](../migrate.md), and the stop lists each advisory it reports with the upgrade that clears it. Upgrade only what the user approves. Each advisory the user accepts goes in `deny.toml` as `ignore = [{ id = "RUSTSEC-2026-0009", reason = "..." }]` under `[advisories]`, with the user's reason.
