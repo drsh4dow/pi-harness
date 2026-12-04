@@ -75,4 +75,4 @@ The **test-value gate** is optional and runs only in CI, outside the check and o
 
 ## The check command
 
-Make one `check` command that runs the formatter in check mode, the linter, the type checker, the gates, the baseline and the tests. Add a CI job that runs the same command when the repo already has CI.
+Make one `check` command that runs the formatter in check mode, the linter, the type checker, the gates, the baseline and the tests. Add the **dead-code gate**, the language reference's dead-code tool at its strict setting, only where that setting reports no false positives. Add a CI job that runs the same command when the repo already has CI.

@@ -1,6 +1,6 @@
 # Python
 
-Checked on ruff 0.17.6, basedpyright 1.40.2, import-linter 2.17, ast-grep 0.51.3 and uv 0.13.8. The mutation tool was checked on mutmut 3.10.0 and uv 0.13.9.
+Checked on ruff 0.17.6, basedpyright 1.40.2, import-linter 2.17, ast-grep 0.51.3 and uv 0.13.8. The mutation tool and the dead-code gate were checked on mutmut 3.10.0, vulture 2.16 and uv 0.13.9.
 
 ## Source root and edge file
 
@@ -149,4 +149,4 @@ pytest_add_cli_args_test_selection = ["tests/"]
 
 ## Check command
 
-`uv check` runs ty, not this stack. Where the repo has no task runner, add a `Makefile` whose `check` target runs, in order: `uv run ruff format --check .`, `uv run ruff check .`, `uv run basedpyright`, `uv run lint-imports`, the naming gate, `uv run ast-grep scan --rule no-comments.yml src tests`, the file cap command, `sh tools/width.sh size-limits.txt src`, the registry generator with `--check`, `sh tools/expiry.sh size-limits.txt pyproject.toml`, `sh tools/markdown.sh markdown-paths.txt`, and `uv run pytest -q`. Keep gate fixtures in a top-level `gate_fixtures/`, listed in ruff's `extend-exclude` and basedpyright's `exclude`. Each gate test runs its tool on the fixture by path, such as `ruff check --select TID251 gate_fixtures/ban.py`. import-linter reads only the installed package, so the boundary test copies its fixture into `src/` and deletes it afterward.
+`uv check` runs ty, not this stack. Where the repo has no task runner, add a `Makefile` whose `check` target runs, in order: `uv run ruff format --check .`, `uv run ruff check .`, `uv run basedpyright`, `uv run lint-imports`, the naming gate, `uv run ast-grep scan --rule no-comments.yml src tests`, `uv run vulture src --min-confidence 100`, the file cap command, `sh tools/width.sh size-limits.txt src`, the registry generator with `--check`, `sh tools/expiry.sh size-limits.txt pyproject.toml`, `sh tools/markdown.sh markdown-paths.txt`, and `uv run pytest -q`. vulture is the dead-code gate, pinned in the `dev` group. At confidence 100 it reports only unused arguments and unreachable code, which its README calls certain, and exits 3 on a finding. It calls lower values "very rough estimates", so the gate runs at 100 alone. Keep gate fixtures in a top-level `gate_fixtures/`, listed in ruff's `extend-exclude` and basedpyright's `exclude`. Each gate test runs its tool on the fixture by path, such as `ruff check --select TID251 gate_fixtures/ban.py`. import-linter reads only the installed package, so the boundary test copies its fixture into `src/` and deletes it afterward.
