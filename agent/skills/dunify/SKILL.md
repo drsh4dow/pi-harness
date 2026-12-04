@@ -43,7 +43,7 @@ The Writer column names the durable values the row writes, or none. Every existi
 - the rules off, built from the installed tool's own rule list, the rules already off included, each with its step 1 count, what it flags here and your pick. End with the total for the rules that stay on and the path of a per-rule count table in the state folder;
 - the kept values, each rule whose fix would change a value the program stores, sends or prints, such as an order, a status or a stored field, with the one-file exception that keeps the value. Approving this list approves those exceptions, never a changed value;
 - each language reference's questions, each file cap exception you ask for, and the open PRs a move would conflict with;
-- for a new repo, the example feature of step 3.
+- the **exemplar** of each noun the repo repeats, such as a workflow, a route, a table, a client or a test, which is the one file later work copies. In an existing repo they sit in the pilot, which is the pilot slice of `large-repo.md` or, under about 20,000 lines, the modules you name here for step 5 to move first. A new repo's exemplar of a feature is the feature step 3 writes.
 
 Send it all in one message, each item with your pick. Once the user approves every list, write the map and the lists into the repo's `CODING_STANDARDS.md`.
 
@@ -55,9 +55,9 @@ Done when the user has approved the map and every list under it, and `CODING_STA
 
 Raise the ceiling and build every gate as `gates.md` and the language reference say. For TypeScript, copy the kit with `bun <this skill>/scripts/kit.ts typescript <repo>` and replace each `<fill-…>` placeholder with the map's value as [`typescript.md`](references/typescript.md#kit) says. Its collisions are proven at its pinned versions. Prove each other collision with files outside the repo before any auto-fix runs, since a fix settles a collision by deleting code. Settle a collision found later the same way, and log it. In an existing repo, the ceiling, the gates, the baseline and the check all land before any file moves.
 
-For a new repo, create the tree from the map and write one small example feature that calls `client/`, and that crosses a contract edge when there are two runtimes. Later features copy it.
+For a new repo, create the tree from the map and write the exemplar of a feature, one small feature that calls `client/`, and that crosses a contract edge when there are two runtimes.
 
-Done when every gate in `gates.md` exists, a real run of each fails on its fixture with its message in the output, and a new repo's example feature passes every gate.
+Done when every gate in `gates.md` exists, a real run of each fails on its fixture with its message in the output, and a new repo's exemplar feature passes every gate.
 
 ## 4. Record the baseline and wire the check
 
@@ -69,10 +69,11 @@ Done when the work is committed, and the check exits 0 on a clean checkout after
 
 A new repo goes on to step 6. Up to about 20,000 lines of source, run under the autonomous-run playbook, with this step's done line as the exit. Past that, run under the **figure-it-out** skill with the slices of `large-repo.md`. There an integration owner makes the edits reserved for you, and you still read each diff and audit its receipts.
 
-Give each module one owner, a delegate in its own worktree on its own branch. The owners of `primitives/` and `client/` run first, since features' parts move into them. Modules with no import between them run in parallel, and you settle a shared importer's lines, such as the entry file's, when you rebase the later branch. Each owner's brief says:
+Give each module one owner, a delegate in its own worktree on its own branch. The owners of `primitives/`, `client/` and the modules that hold the exemplars run first, since features' parts move into the first two and every other module copies the exemplars. Modules with no import between them run in parallel, and you settle a shared importer's lines, such as the entry file's, when you rebase the later branch. Each owner's brief says:
 
 - Edit your module's files, and lower its baseline counts with the record command, `bun tools/budget.ts record` for TypeScript. Outside it, change only the lines that name a moved file or a renamed export, in importers, the build's module list, baseline files and CI coverage lists, with one scripted rewrite. Report any other change you need, and the root makes it. The ledger, gate rules, check command, `CODING_STANDARDS.md`, ADRs and glossary are the root's.
 - Fix each violation with no suppression, and place each part by the placement order and the folder rule of codebase-design.
+- Copy the exemplar of each noun. When your module needs a shape no exemplar shows, report it, and the root adds the exemplar first.
 - Keep every value the program stores, sends or prints, proven by comparing the outputs before and after, byte for byte except generated ids and clock times. For TypeScript, record a pin with `bun tools/pin.ts record` before the move and `compare` after, and write no pin by hand. When no value-keeping fix satisfies a rule, report the file, the rule and the kept value. The root turns the rule off for that one file with a dated ledger line that names the kept value, and adds a line under `## Waiting on you` unless the stop approved that kept value.
 - Start in one turn every leaf that waits on no other leaf's result, and record the pin before any leaf edits your module's source.
 - Remove comments through the **no-comments** skill, so what each says reaches its destination first. Accept a directive it keeps open with its issue, and fix the violation under each directive it removes. Keep or move a comment that a file the comment check skips holds as the only record of what the file does.
@@ -91,7 +92,7 @@ Done when every baseline count is zero, `size-limits.txt` holds no baseline line
 
 ## 6. Hand back
 
-When another skill has the run reviewed before you hand back, start that review once the check passes on the moved code, and do this step while it runs. Delete the baseline files, the budget script, the pins and `tools/pin.ts`, so the check runs each tool raw. For TypeScript, `bun tools/budget.ts finish` does all of it and restores the raw `check` once every count is zero. `AGENTS.md` holds the check command and when to read `CODING_STANDARDS.md`. `CODING_STANDARDS.md` holds the layout map, the folder rule, the placement order, a table pairing each rule with its gate, and the rules that need judgment. Fold an existing `AGENTS.md` into the two. Delete each line a gate or config now states or that contradicts the ledger, and give each checkable prose rule a gate.
+When another skill has the run reviewed before you hand back, start that review once the check passes on the moved code, and do this step while it runs. Delete the baseline files, the budget script, the pins and `tools/pin.ts`, so the check runs each tool raw. For TypeScript, `bun tools/budget.ts finish` does all of it and restores the raw `check` once every count is zero. `AGENTS.md` holds the check command and when to read `CODING_STANDARDS.md`. `CODING_STANDARDS.md` holds the layout map, each noun's exemplar, the folder rule, the placement order, a table pairing each rule with its gate, and the rules that need judgment. Fold an existing `AGENTS.md` into the two. Delete each line a gate or config now states or that contradicts the ledger, and give each checkable prose rule a gate.
 
 Report bugs outside the run's scope with evidence, and file them as issues once the user approves. A branch of more than 100 commits cannot land through GitHub's rebase merge, so name the landing path and wait for the user before a fast-forward push.
 
