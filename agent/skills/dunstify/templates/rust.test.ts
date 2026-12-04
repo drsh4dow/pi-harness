@@ -59,10 +59,13 @@ const kitOnSample = (): string => {
 
 	const install = run(["bun", kit, "rust", repo], repo);
 	expect(install.code).toBe(0);
-	const kept = ["src/client/mod.rs", "src/main.rs", "src/primitives/mod.rs"].map(
-		(file) => `kept ${file}: the repo has its own, so fold in ${join(import.meta.dir, "rust", file)} by hand`,
-	);
-	kept.splice(1, 0, "kept src/features/mod.rs: cargo run --quiet --package xtask --bin registry writes it");
+	const foldIn = (file: string) => `kept ${file}: the repo has its own, so fold in ${join(import.meta.dir, "rust", file)} by hand`;
+	const kept = [
+		foldIn("src/client/mod.rs"),
+		"kept src/features/mod.rs: cargo run --quiet --package xtask --bin registry writes it",
+		foldIn("src/main.rs"),
+		foldIn("src/primitives/mod.rs"),
+	];
 	expect(keptLines(install.output)).toEqual(kept);
 	const again = run(["bun", kit, "rust", repo], repo).output;
 	expect(again).not.toMatch(/^(copied|merged) /mu);

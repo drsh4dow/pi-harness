@@ -64,6 +64,16 @@ fn run(program: &str, args: &[&str]) -> Result<Output, Failure> {
         .map_err(|error| failed(program, &error))
 }
 
+fn found(program: &str, args: &[&str]) -> Result<String, Failure> {
+    let output = run(program, args)?;
+    if output.status.code().is_none_or(|code| code > FOUND_EXIT) {
+        return Err(Failure(
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
 fn text_of(path: &str) -> Result<String, Failure> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(text),
@@ -157,16 +167,11 @@ fn clippy_findings() -> Result<Vec<String>, Failure> {
 fn scan_findings() -> Result<Vec<String>, Failure> {
     let mut findings = Vec::new();
     for rule in RULES {
-        let output = run(
+        let matches = found(
             "ast-grep",
             &[&["scan", "--rule", rule, "--json=stream"], &SCANNED[..]].concat(),
         )?;
-        if output.status.code().is_none_or(|code| code > FOUND_EXIT) {
-            return Err(Failure(
-                String::from_utf8_lossy(&output.stderr).into_owned(),
-            ));
-        }
-        for line in String::from_utf8_lossy(&output.stdout).lines() {
+        for line in matches.lines() {
             let value = serde_json::from_str::<Value>(line)
                 .map_err(|error| Failure(format!("ast-grep: {error}")))?;
             findings.push(format!(
@@ -180,14 +185,8 @@ fn scan_findings() -> Result<Vec<String>, Failure> {
 }
 
 fn measured(args: &[&str], marker: &str, cap: usize) -> Result<Vec<Measure>, Failure> {
-    let output = run("sh", args)?;
-    if output.status.code().is_none_or(|code| code > FOUND_EXIT) {
-        return Err(Failure(
-            String::from_utf8_lossy(&output.stderr).into_owned(),
-        ));
-    }
     let mut measures = Vec::new();
-    for line in String::from_utf8_lossy(&output.stdout).lines() {
+    for line in found("sh", args)?.lines() {
         let Some((path, rest)) = line.split_once(marker) else {
             continue;
         };

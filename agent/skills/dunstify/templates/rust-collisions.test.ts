@@ -38,7 +38,6 @@ const run = (command: string[], cwd: string) => {
 
 const jsonLines = (stdout: string): string[] => stdout.split("\n").filter((line) => line.startsWith("{"));
 
-
 const packageOf = (crate: string): string => crate.replaceAll("/", "-");
 
 const isFixable = ({ spans, children }: Message): boolean =>

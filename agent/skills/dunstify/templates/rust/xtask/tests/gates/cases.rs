@@ -1,4 +1,3 @@
-use core::iter;
 use std::env;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write as _};
@@ -263,11 +262,9 @@ fn file_size_rejects_a_file_over_5000_tokens() {
 
 #[test]
 fn width_rejects_a_folder_over_20_entries() {
-    let entries: Vec<(String, String)> =
-        iter::successors(Some(u8::MIN), |&entry| entry.checked_add(1))
-            .take(21)
-            .map(|entry| file(&format!("src/gate_fixture/entry_{entry}.rs"), ""))
-            .collect();
+    let entries: Vec<(String, String)> = (u8::MIN..21)
+        .map(|entry| file(&format!("src/gate_fixture/entry_{entry}.rs"), ""))
+        .collect();
     fails_in_copy(
         "width",
         &entries,
