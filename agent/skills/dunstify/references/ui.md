@@ -14,8 +14,7 @@ npx shadcn@latest init --base ui-sdk --template <template> --name <project> --pr
 
 `--template` takes `next`, `start`, `vite`, `react-router`, `laravel` or `astro`. Without `--preset` and `--no-monorepo` the CLI asks a question, and with no terminal to answer it exits 0 having made nothing. It writes `components.json`, `src/components/ui/button.tsx` and `src/lib/utils.ts`, which already re-exports `cn` from the `cn` package.
 
-- **Create.** When the prompt leaves the UI stack open, the stack scout takes this stack and the stop shows it as the pick. A UI stack the prompt names wins.
-- **Migrate.** The component library and its base stay, since a swap changes what users see. On a repo already on Tailwind v4, `@shadcn/lint` joins the Lint ceiling, and its violations go in the baseline. On Tailwind v4 the stop also proposes the `cn` swap as one item. `npx shadcn@latest migrate cn` replaces `clsx` plus `tailwind-merge` with `cn`, a drop-in with the same output, and rewrites the `cn` helper to `export { cn } from "cn"`. Once the user approves it, the baseline builder runs it as its own commit before it records the baseline. On Tailwind v3, `tailwind-merge` stays, since `cn` supports Tailwind v4 only.
+- **Migrate.** The component library and its base stay, since a swap changes what users see. On a repo already on Tailwind v4, `@shadcn/lint` joins the Lint ceiling, and its violations go in the baseline. On Tailwind v4 the stop also proposes the `cn` swap as one item. `npx shadcn@latest migrate cn` replaces `clsx` plus `tailwind-merge` with `cn`, a drop-in with the same output, and rewrites the `cn` helper to `export { cn } from "cn"`. On Tailwind v3, `tailwind-merge` stays, since `cn` supports Tailwind v4 only.
 
 ## Lint plugin
 
@@ -51,7 +50,7 @@ export default defineConfig({
 - The override is the plugin's own setup for the component directory, the `ui` alias of `components.json`, where components style themselves. Record it in the ledger with that reason. Without it, the `button.tsx` that `init` writes fails `no-arbitrary-values` six times.
 - ESLint takes the same rules and override in a flat config, with `import { plugin as shadcn } from "@shadcn/lint"` under `plugins: { shadcn }`.
 - Oxlint reads only the script blocks of `.vue` and `.svelte` files. For those templates, lint with ESLint and `vue-eslint-parser` or `svelte-eslint-parser`.
-- Each message names the fix, such as `"p-[13px]" hardcodes an off-token value. Use "p-3.25" instead`, so the gate builder quotes it as is.
+- Each message names the fix, such as `"p-[13px]" hardcodes an off-token value. Use "p-3.25" instead`.
 
 ## UI properties
 
@@ -61,13 +60,11 @@ Bombadil's `terminal` driver is marked experimental. For a terminal UI, the stop
 
 ### At the stop
 
-Under the layout map, the root lists one **property** per durable value the UI shows. A property is a sentence that holds in every state, such as "a note the list has shown stays shown". The user approves the properties with the design.
+Under the layout map, the root lists one **property** per durable value the UI shows. A property is a sentence that holds in every state, such as "a note the list has shown stays shown".
 
 For a legacy repo, have a gate scout run the default properties on the untouched app before you send the design. The stop then proposes three things: the properties, the default properties that fail today with their traces, and the `cn` swap.
 
 ### Build
-
-A gate builder builds the gate on its own branch.
 
 Install `@antithesishq/bombadil` as a dev dependency. Write one specification per UI runtime at `properties/<runtime>.ts`, and add `properties` to the tsconfig `include` so the ceiling covers it:
 

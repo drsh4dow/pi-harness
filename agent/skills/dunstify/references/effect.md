@@ -41,7 +41,7 @@ An unsupported version makes `effect-tsgo patch` exit 1 with `UnsupportedTargetP
 
 ## Known collisions
 
-This is a starting list. Prove each pair with a file before you turn a side off.
+This is a starting list.
 
 | Pair                                                                         | The file that proves it                                                                                                                                       |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
