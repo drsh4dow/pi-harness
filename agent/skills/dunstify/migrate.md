@@ -4,7 +4,7 @@ Move a legacy repo to dunst in one run. The run ends with less code, fewer and f
 
 ## 1. Survey
 
-Measure first, with one run of the build and one run of the tests. Run `bun <this skill>/scripts/measure.ts <repo> --root <source root>... --run '<build>' --run '<test>'`, with each test folder as a root too, `--ceiling <kit>` when `templates/<language>/` exists, and the runner's timing report switched on in the test command where it has one. Keep its JSON in the state folder. It holds the numbers before: lines per module, test lines, the share of comment lines, import edges and cycles, files over the size cap, folders over the width cap, each command's exit code and seconds, and each rule's count under the kit. This is the only run of the build or the tests in this step.
+Measure first, with one run of the build and one run of the tests. Run `bun <this skill>/scripts/measure.ts <repo> --root <source root>... --run '<build>' --run '<test>'`, with each test folder as a root too, `--ceiling <kit>` for the TypeScript kit, and the runner's timing report switched on in the test command where it has one. Keep its JSON in the state folder. It holds the numbers before: lines per module, test lines, the share of comment lines, import edges and cycles, files over the size cap, folders over the width cap, each command's exit code and seconds, and with the TypeScript kit each rule's count under it. This is the only run of the build or the tests in this step.
 
 End the run when the untouched build or tests fail, since no cut can be proven against a red tree. A green CI run of the same commit counts as a pass.
 
@@ -17,7 +17,7 @@ Write `facts.md` in the work's state folder. It holds the repo's path, the langu
 - One `module-reader` ([`roles/module-reader.md`](roles/module-reader.md)) per module.
 - One `comment-classifier` ([`roles/comment-classifier.md`](roles/comment-classifier.md)) per module.
 - One `test-scorer` ([`roles/test-scorer.md`](roles/test-scorer.md)) per module that has tests.
-- One `gate-scout` ([`roles/gate-scout.md`](roles/gate-scout.md)) per stack-dependent gate the kit does not cover, and one for Dead code.
+- One `gate-scout` ([`roles/gate-scout.md`](roles/gate-scout.md)) per stack-dependent gate the kit does not cover, and one for Dead code unless the kit covers it. With a kit other than the TypeScript one, start one for Lint ceiling too, sent the kit's path, to count each rule of the kit's ceiling on a copy of the repo, since `measure.ts` runs only an oxlint ceiling.
 
 | Role                                   | Send                                                                                                    | Why                                                                            |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
