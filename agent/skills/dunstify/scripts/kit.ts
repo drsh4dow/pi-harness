@@ -7,7 +7,10 @@ const usage = "usage: bun kit.ts <language> <repo>";
 const skill = join(import.meta.dir, "..");
 const mergedFiles = new Set(["package.json", "tsconfig.json"]);
 const gateScripts = ["file-size.sh", "width.sh", "expiry.sh", "markdown.sh"];
-const generatedFiles = new Set(["src/registry.ts"]);
+const generatedFiles = new Map([
+	["src/registry.ts", "bun tools/registry.ts"],
+	["src/app/registry.py", "uv run python tools/registry.py"],
+]);
 
 const fail = (message: string): never => {
 	process.stderr.write(`${message}\n${usage}\n`);
@@ -39,7 +42,8 @@ const place = (source: string, target: string, relative: string): string => {
 		writeFileSync(target, readFileSync(source));
 		return `copied ${relative}`;
 	}
-	if (generatedFiles.has(relative)) return `kept ${relative}: bun tools/registry.ts writes it`;
+	const writer = generatedFiles.get(relative);
+	if (writer !== undefined) return `kept ${relative}: ${writer} writes it`;
 	if (mergedFiles.has(relative)) {
 		const current = parse(target);
 		const merged = merge(current, parse(source));
