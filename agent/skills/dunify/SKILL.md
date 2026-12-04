@@ -78,17 +78,17 @@ Give each module one owner, a delegate in its own worktree on its own branch. Th
 - Start in one turn every leaf that waits on no other leaf's result, and record the pin before any leaf edits your module's source.
 - Remove comments through the **no-comments** skill, so what each says reaches its destination first. Accept a directive it keeps open with its issue, and fix the violation under each directive it removes. Keep or move a comment that a file the comment check skips holds as the only record of what the file does.
 - File each excuse issue in the repo's tracker, and fix and close it in the module where the fix lands. An issue is never the home of a baseline entry.
-- Keep every assertion of a test you reshape.
+- Before the move, write your module's **interface tests**. Each asserts through an edge file and pins a value the program stores, sends or prints. Then run the language reference's mutation tool on your module, and record its **mutation score**, the share of its mutants the tests kill. Delete each test that kills no mutant the others miss, and each test that asserts the code's text, its wiring or a mock's echo once an interface test pins that value. A test kills a mutant the others miss when deleting it lets that mutant survive, so restore each deletion that lowers the score. Keep every assertion of an interface test. Where the language reference names no mutation tool, delete only the text, wiring and mock-echo tests that an interface test covers.
 - Commit work in progress on your own branch, since worktrees share one `git stash` list.
 - Run tests, evals and break runs with an empty config home, such as `XDG_CONFIG_HOME`, and no paid service. Report any run that touched a real service.
 - Rerun a test that fails with a timeout or `EADDRINUSE` once alone before you call it failed, and keep both logs.
-- Each commit passes the check on its own. Done when your module's counts are zero, except each directive the no-comments skill keeps open with its issue, and the check passes on your branch.
+- Each commit passes the check on its own. Done when your module's counts are zero, except each directive the no-comments skill keeps open with its issue, its source lines fell, its test lines fell unless it had none, its mutation score held, and the check passes on your branch.
 
 Read each owner's diff, and accept its check when its answer quotes the receipt line verbatim naming the branch head's tree. Otherwise a leaf runs it. In a rebase, regenerate baseline files from the tool, such as with `record`, which refuses a raised count, send a real source conflict back to its owner, and confirm that every budget only fell. Run each pin's `compare`, or the runtime scenarios outside TypeScript, on the merged tip, and prove that each commit passes the check.
 
 Once every module has moved, run the copy scan of [`COPY-SCAN.md`](../codebase-design/COPY-SCAN.md) on the whole source root, with the map's modules.
 
-Done when every baseline count is zero, `size-limits.txt` holds no baseline line, every registry the map planned to replace is replaced, each real copy has one home, and each excuse issue is fixed and closed.
+Done when every baseline count is zero, `size-limits.txt` holds no baseline line, every registry the map planned to replace is replaced, each real copy has one home, each excuse issue is fixed and closed, and each module's source lines fell, its test lines fell unless it had none, and its mutation score held.
 
 ## 6. Hand back
 

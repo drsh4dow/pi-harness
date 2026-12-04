@@ -1,6 +1,6 @@
 # Rust
 
-Checked on stable Rust 1.99.1 with clippy and rustfmt 1.10.0, cargo-deny 0.20.2, cargo-machete 0.9.2 and ast-grep 0.51.3, and the size rules and the edge-file rule on nightly 1.101 with clippy 0.1.101. Lint lists differ by toolchain, so run every command here on the toolchain the repo pins.
+Checked on stable Rust 1.99.1 with clippy and rustfmt 1.10.0, cargo-deny 0.20.2, cargo-machete 0.9.2, cargo-mutants 27.1.0 and ast-grep 0.51.3, and the size rules and the edge-file rule on nightly 1.101 with clippy 0.1.101. Lint lists differ by toolchain, so run every command here on the toolchain the repo pins.
 
 ## Source root and edge file
 
@@ -122,6 +122,10 @@ rule:
 ## Baseline
 
 Clippy, rustc and ast-grep have no baseline. Write the budget script as a binary in an `xtask` workspace crate, which sits under the ceiling like any member. Add it to every build file that lists the members, such as a Dockerfile. It reads `cargo clippy --workspace --all-targets --message-format=json`, where every lint arrives as a warning and the exit code is 0. Read the lines whose `reason` is `compiler-message`. Fail on any message at `error` level, which is a compile error or a rustc lint that denies by default, and fix it. Count each `warning` once per `message.code.code` and per `file_name`, line and column of the span with `is_primary`, since `--all-targets` reports a lint once per target. Count comments by `ruleId` and `file` from `ast-grep scan --rule no-comments.yml --json=stream` on the member folders, and each line of the file cap command as one violation of its file. Until the burn-down ends, the budget script replaces the clippy step, the comment scan and the file cap command in the check.
+
+## Mutation tool
+
+Use cargo-mutants, installed with `cargo install --locked cargo-mutants`. `cargo mutants -f 'server/src/features/billing/**/*.rs'` runs the mutants of one module. The glob needs `.rs`, since `-f server/src/features/billing` finds no mutant. `cargo mutants --in-diff <diff file>` runs only the mutants on lines a `git diff` changed. Each run lists the survivors in `mutants.out/missed.txt` and exits 2 when one survives. Add `mutants.out/` to `.gitignore`.
 
 ## Check command
 
