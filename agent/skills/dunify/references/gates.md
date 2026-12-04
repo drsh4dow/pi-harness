@@ -69,6 +69,10 @@ The width gate's baseline is a line in `size-limits.txt` for each folder it fail
 
 The baseline replaces suppression directives, which the comment check rejects. Count every existing comment in the baseline with the other violations, so it is burned down with them. Remove comments only through the **no-comments** skill, which moves what each one says to its destination.
 
+## The test-value gate
+
+The **test-value gate** is optional and runs only in CI, outside the check and outside the gates step 3 requires. It runs the language reference's mutation tool on the source files a PR changes. For each test the PR adds, it runs the tool again without that test, and fails when every mutant the full run killed is still killed. Measure its run time on the repo before it becomes a standard gate.
+
 ## The check command
 
 Make one `check` command that runs the formatter in check mode, the linter, the type checker, the gates, the baseline and the tests. Add a CI job that runs the same command when the repo already has CI.
