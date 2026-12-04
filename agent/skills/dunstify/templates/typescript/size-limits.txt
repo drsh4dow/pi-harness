@@ -1,0 +1,1 @@
+tools/oxlint/anti-slop/vendor/eslint-stylistic/padding-line-between-statements.ts 6647 vendored code, changed only by its upstream install

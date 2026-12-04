@@ -64,6 +64,7 @@ export const narrowedCollisions: Readonly<Record<string, Narrowing>> = {
 };
 
 const standingChoices: Reasons = {
+	"eslint/max-lines": "a standing choice: tools/file-size.sh caps a file at 5000 tokens",
 	"eslint/max-lines-per-function":
 		"a standing choice: the file cap, eslint/complexity and eslint/max-depth bound a function",
 	"eslint/max-statements":
@@ -224,7 +225,6 @@ export default defineConfig({
 		"jsx-a11y",
 	],
 	rules: {
-		"eslint/max-lines": ["error", { max: 600 }],
 		...off(standingChoices),
 		...off(collisions),
 		...set(narrowedCollisions),

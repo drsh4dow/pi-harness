@@ -80,7 +80,7 @@ test(
 );
 
 test(
-	"tools/budget.ts records a baseline that only falls, and finish deletes the pins and restores the raw check",
+	"tools/budget.ts records a baseline that only falls, and finish refuses while a count is left, then deletes the baseline and restores the raw gates",
 	() => {
 		const repo = kitOnSample();
 		const read = (file: string) => readFileSync(join(repo, file), "utf8");
@@ -92,10 +92,17 @@ test(
 		const budget = (...verb: string[]) => run(["bun", "tools/budget.ts", ...verb], repo);
 		try {
 			const rawManifest = read("package.json");
+			const rawLimits = read("size-limits.txt");
 			plant("src/planted.ts", '// planted\nexport * from "#src/features/links/route.ts";\n\ndebugger;\n');
+			mkdirSync(join(repo, "data"));
+			writeFileSync(join(repo, "data/huge.txt"), "x".repeat(20_001));
 
 			expect(budget("record").code).toBe(0);
-			expect(read("package.json")).toContain('"check": "oxfmt --check && bun tools/budget.ts && sh tools/width.sh');
+			const { scripts } = JSON.parse(read("package.json"));
+			expect(scripts.check).toBe("bun run gates && bun test");
+			expect(scripts.gates).toEndWith("&& bun tools/registry.ts --check && bun tools/budget.ts");
+			expect(scripts.gates).not.toContain("depcruise");
+			expect(read("size-limits.txt")).toBe(`${rawLimits}data/huge.txt 5001 baseline\n`);
 			expect(read("budget.txt")).toBe("src/planted.ts no-comments 1\n");
 			expect(read("oxlint-suppressions.json")).toContain('"no-debugger"');
 			expect(read(".dependency-cruiser-known-violations.json")).toContain('"name": "edge-file"');
@@ -116,6 +123,12 @@ test(
 
 			mkdirSync(join(repo, "pins"));
 			writeFileSync(join(repo, "pins/links.scenario"), "run true\n");
+			expect(budget("finish")).toMatchObject({ code: 1, output: expect.stringContaining("data/huge.txt 5001 baseline") });
+			expect(existsSync(join(repo, "pins"))).toBe(true);
+
+			rmSync(join(repo, "data"), { recursive: true });
+			expect(budget("record").code).toBe(0);
+			expect(read("size-limits.txt")).toBe(rawLimits);
 			expect(budget("finish").code).toBe(0);
 			expect([...baselineFiles, "pins", "tools/budget.ts"].filter((file) => existsSync(join(repo, file)))).toEqual([]);
 			expect(read("package.json")).toBe(rawManifest);

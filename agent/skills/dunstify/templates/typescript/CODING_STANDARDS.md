@@ -1,6 +1,6 @@
 # Coding standards
 
-`bun run check` holds every rule a tool can check. This file holds the layout, the gate behind each rule, and the rules that need judgment. The ledger `oxlint.config.ts` holds each rule that is off, with its reason, and each ban with its owner.
+`bun run gates` holds every rule a tool can check, and `bun run check` runs it and then the tests. This file holds the layout, the gate behind each rule, and the rules that need judgment. The ledger `oxlint.config.ts` holds each rule that is off, with its reason, and each ban with its owner.
 
 ## Layout map
 
@@ -32,7 +32,7 @@ The rest stays in its feature, and what callers use sits in its edge file.
 
 ## Folder rule
 
-A file holds at most 600 lines and a folder at most 20 entries. A file over the cap becomes a folder named for its concept, with what callers use in its `index.ts` and its parts placed by the placement order, never a suffixed sibling such as `store-utils.ts`. A folder over the cap groups its entries into such folders. A file stays whole past the cap only with an exception.
+A file holds at most 5,000 tokens, counted as its bytes divided by 4, and a folder at most 20 entries. A file over the cap becomes a folder named for its concept, with what callers use in its `index.ts` and its parts placed by the placement order, never a suffixed sibling such as `store-utils.ts`. A folder over the cap groups its entries into such folders. A file stays whole past the cap only with an exception.
 
 ## Adding a feature
 
@@ -45,7 +45,7 @@ Add `src/features/<name>/route.ts` exporting `routes`, and `src/features/<name>/
 | Code is formatted.                                                                                                                    | `oxfmt --check`                                                                                                                                                    |
 | Every stable lint rule of the ceiling holds.                                                                                          | `oxlint`, ledger `oxlint.config.ts`                                                                                                                                |
 | The code type-checks under the strictest compiler options.                                                                            | `oxlint` with `typeCheck`, as `typescript(TS…)` codes                                                                                                              |
-| A file holds at most 600 lines.                                                                                                       | `eslint/max-lines` in `oxlint`                                                                                                                                     |
+| A file holds at most 5,000 tokens, counted as its bytes divided by 4.                                                                 | `sh tools/file-size.sh size-limits.txt`, whose message `<path> is <n> tokens, over the cap of <cap>` names the folder rule                                         |
 | A folder holds at most 20 entries.                                                                                                    | `sh tools/width.sh size-limits.txt src`                                                                                                                            |
 | `src/` holds only the rows of the map, each row imports only its Imports column, and outside code enters a folder through `index.ts`. | `depcruise src`, rules `folders-by-row`, `root-files`, `root-files-orphan`, `root-imports`, `feature-imports`, `client-imports`, `primitives-imports`, `edge-file` |
 | Each API in the bans table belongs to its owner.                                                                                      | `bans` in `tools/bans.ts`, whose messages name the function to call                                                                                                |

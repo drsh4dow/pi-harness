@@ -12,12 +12,19 @@ interface Drift {
 	readonly rises: ReadonlyArray<string>;
 }
 
-interface Folder {
-	readonly entries: number;
+interface Cap {
+	readonly command: ReadonlyArray<string>;
+	readonly limit: number;
+	readonly pattern: string;
+}
+
+interface Measure {
+	readonly count: number;
+	readonly limit: number;
 	readonly path: string;
 }
 
-interface WidthLine extends Folder {
+interface CapLine extends Measure {
 	readonly line: string;
 	readonly over: boolean;
 }
@@ -26,7 +33,7 @@ type Counts = Readonly<Record<string, number>>;
 
 interface Audit extends Drift {
 	readonly counts: Counts;
-	readonly folders: ReadonlyArray<Folder>;
+	readonly measures: ReadonlyArray<Measure>;
 }
 
 type Groups = Readonly<Partial<Record<string, string>>>;
@@ -38,6 +45,7 @@ const limitsPath = "size-limits.txt";
 const sourceRoot = "src";
 const budgetStep = "bun tools/budget.ts";
 const folderCap = 20;
+const fileCap = 5000;
 const none = 0;
 const exitSuccess = 0;
 const lastMatchExit = 1;
@@ -46,7 +54,8 @@ const firstArgument = 2;
 const compilerLine = /^[^:]+:\d+:\d+: \w+ (?:typescript\(TS\d+\)|effecttsgo\([^)]+\)): /u;
 const lintLine = /^(?<file>[^:]+):\d+:\d+: \w+ (?<rule>\S+): /u.source;
 const scanLine = /^(?<file>[^:]+):\d+:\d+: \w+\[(?<rule>[^\]]+)\]: /u.source;
-const widthLine = /^(?<line>(?<path>\S+) holds (?<entries>\d+) entries(?<over>, over)?.*)$/u.source;
+const widthLine = /^(?<line>(?<path>\S+) holds (?<count>\d+) entries(?<over>, over)?.*)$/u.source;
+const sizeLine = /^(?<line>(?<path>\S+) is (?<count>\d+) tokens(?<over>, over)?.*)$/u.source;
 const suppressedFile = /^\t"(?<file>[^"]+)": \{$/u.source;
 const budgetLine = /^(?<key>.+) (?<count>\d+)$/u.source;
 const staleSuppressions = "There are suppressions that do not occur anymore.";
@@ -57,10 +66,22 @@ const ruleFiles = await Array.fromAsync(new Bun.Glob("rules/*.yml").scan());
 const rules = ruleFiles.toSorted();
 
 const rawSteps = [
-	"oxlint",
-	`depcruise ${sourceRoot} --output-type err-long`,
 	...rules.map((rule) => `ast-grep scan --rule ${rule} ${sourceRoot}`),
+	`depcruise ${sourceRoot} --output-type err-long`,
+	"oxlint",
 ].join(" && ");
+
+const width: Cap = {
+	command: ["sh", "tools/width.sh", limitsPath, sourceRoot],
+	limit: folderCap,
+	pattern: widthLine,
+};
+
+const fileSize: Cap = {
+	command: ["sh", "tools/file-size.sh", limitsPath],
+	limit: fileCap,
+	pattern: sizeLine,
+};
 
 const run = async (command: ReadonlyArray<string>): Promise<Run> => {
 	const done = await $`${command}`.nothrow().quiet();
@@ -174,12 +195,15 @@ const scans = async (): Promise<Array<string>> => {
 	return found.flat();
 };
 
-const width = async (): Promise<Drift & { readonly folders: ReadonlyArray<Folder> }> => {
-	const output = await runOrThrow(["sh", "tools/width.sh", limitsPath, sourceRoot]);
+const measure = async (
+	cap: Cap,
+): Promise<Drift & { readonly measures: ReadonlyArray<Measure> }> => {
+	const output = await runOrThrow(cap.command);
 
-	const reported = groupsIn(widthLine, output).map(
-		({ entries = "", line = "", over, path = "" }): WidthLine => ({
-			entries: Number(entries),
+	const reported = groupsIn(cap.pattern, output).map(
+		({ count = "", line = "", over, path = "" }): CapLine => ({
+			count: Number(count),
+			limit: cap.limit,
 			line,
 			over: over !== globalThis.undefined,
 			path,
@@ -189,11 +213,11 @@ const width = async (): Promise<Drift & { readonly folders: ReadonlyArray<Folder
 	const linesWhere = (over: boolean): Array<string> =>
 		reported
 			.values()
-			.filter((folder) => folder.over === over)
-			.map((folder) => folder.line)
+			.filter((reading) => reading.over === over)
+			.map((reading) => reading.line)
 			.toArray();
 
-	return { falls: linesWhere(false), folders: reported, rises: linesWhere(true) };
+	return { falls: linesWhere(false), measures: reported, rises: linesWhere(true) };
 };
 
 const committed = async (): Promise<Counts> => {
@@ -239,10 +263,11 @@ const compare = (counts: Counts, budget: Counts): Drift => {
 };
 
 const audit = async (): Promise<Audit> => {
-	const [linted, crossed, wide, budget, scanned] = await Promise.all([
+	const [linted, crossed, wide, sized, budget, scanned] = await Promise.all([
 		lint(),
 		boundaries(),
-		width(),
+		measure(width),
+		measure(fileSize),
 		committed(),
 		scans(),
 	]);
@@ -252,9 +277,9 @@ const audit = async (): Promise<Audit> => {
 
 	return {
 		counts,
-		falls: [...linted.falls, ...crossed.falls, ...wide.falls, ...counted.falls],
-		folders: wide.folders,
-		rises: [...linted.rises, ...crossed.rises, ...wide.rises, ...counted.rises],
+		falls: [...linted.falls, ...crossed.falls, ...wide.falls, ...sized.falls, ...counted.falls],
+		measures: [...wide.measures, ...sized.measures],
+		rises: [...linted.rises, ...crossed.rises, ...wide.rises, ...sized.rises, ...counted.rises],
 	};
 };
 
@@ -269,7 +294,7 @@ const report = (problems: ReadonlyArray<string>, hint: string): boolean => {
 	return true;
 };
 
-const switchCheck = async (from: string, to: string): Promise<void> => {
+const switchGates = async (from: string, to: string): Promise<void> => {
 	const manifest = await textOf("package.json");
 
 	if (manifest.includes(to)) {
@@ -278,15 +303,15 @@ const switchCheck = async (from: string, to: string): Promise<void> => {
 
 	if (!manifest.includes(from)) {
 		throw new Error(
-			`The check script in package.json holds neither "${from}" nor "${to}". Put "${from}" back.`,
+			`The gates script in package.json holds neither "${from}" nor "${to}". Put "${from}" back.`,
 		);
 	}
 
 	await Bun.write("package.json", manifest.replace(from, to));
 };
 
-const limitsAfter = async (folders: ReadonlyArray<Folder>): Promise<string> => {
-	const reported = new Set(folders.map(({ path }) => path));
+const limitsAfter = async (measures: ReadonlyArray<Measure>): Promise<string> => {
+	const reported = new Set(measures.map(({ path }) => path));
 	const text = await textOf(limitsPath);
 
 	const kept = lines(text).filter((line) => {
@@ -295,12 +320,12 @@ const limitsAfter = async (folders: ReadonlyArray<Folder>): Promise<string> => {
 		return !reported.has(path);
 	});
 
-	const baselines = folders.flatMap(({ entries, path }) => {
-		if (entries <= folderCap) {
+	const baselines = measures.flatMap(({ count, limit, path }) => {
+		if (count <= limit) {
 			return [];
 		}
 
-		return [`${path} ${String(entries)} baseline`];
+		return [`${path} ${String(count)} baseline`];
 	});
 
 	return [...kept, ...baselines].map((line) => `${line}\n`).join("");
@@ -335,7 +360,7 @@ const record = async (): Promise<void> => {
 	await runOrThrow([bin("oxlint"), "--prune-suppressions"]);
 	await runOrThrow([bin("depcruise"), sourceRoot, "--baseline"]);
 	await runOrThrow([bin("oxfmt"), suppressionsPath, knownPath]);
-	await Bun.write(limitsPath, await limitsAfter(found.folders));
+	await Bun.write(limitsPath, await limitsAfter(found.measures));
 
 	await Bun.write(
 		budgetPath,
@@ -344,7 +369,7 @@ const record = async (): Promise<void> => {
 			.join(""),
 	);
 
-	await switchCheck(rawSteps, budgetStep);
+	await switchGates(rawSteps, budgetStep);
 };
 
 const left = async (path: string, empty: string): Promise<Array<string>> => {
@@ -381,7 +406,7 @@ const finish = async (): Promise<void> => {
 		return;
 	}
 
-	await switchCheck(budgetStep, rawSteps);
+	await switchGates(budgetStep, rawSteps);
 
 	await Promise.all(
 		[budgetPath, suppressionsPath, knownPath, "pins", "tools/budget.ts"].map(async (path) => {
