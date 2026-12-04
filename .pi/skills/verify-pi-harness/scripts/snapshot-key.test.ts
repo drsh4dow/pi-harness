@@ -12,12 +12,7 @@ const copies: string[] = [];
 const copyOfRepo = () => {
 	const copy = mkdtempSync(join(tmpdir(), "snapshot-key-"));
 	copies.push(copy);
-	for (const path of [
-		"agent/skills/dunstify",
-		"agent/skills/codebase-design",
-		"agent/skills/no-comments",
-		"agent/playbooks/autonomous-run.md",
-	]) {
+	for (const path of ["agent/skills/dunstify", "agent/skills/codebase-design"]) {
 		cpSync(join(repo, path), join(copy, path), { recursive: true });
 	}
 	return copy;

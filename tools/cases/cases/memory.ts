@@ -67,7 +67,7 @@ C. In \`decisions.tsv\`.`,
 	},
 	{
 		name: "dunstify-records-a-rule-off-in-state",
-		context: ["agent/skills/dunstify/SKILL.md"],
+		context: ["agent/skills/dunstify/migrate.md"],
 		question: `No fix that keeps what the program prints satisfies one rule, so you turn it off for one file with a ledger line. Where else do you record it?
 A. In \`USER_ACTION_ITEMS.md\` in the work's state folder.
 B. Under \`## Waiting on you\` in the work's \`STATE.md\`.
