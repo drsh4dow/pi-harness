@@ -159,6 +159,82 @@ describe("a TypeScript repo", () => {
 	});
 });
 
+describe("a Python repo in a src layout", () => {
+	const sandbox = makeSandbox();
+	let result: unknown;
+
+	beforeAll(async () => {
+		const repo = makeRepo(sandbox, "repo");
+		writeFiles(repo, {
+			"src/app/__init__.py": "",
+			"src/app/main.py": [
+				'"""Entry point.',
+				"",
+				"Run import app.cli to start.",
+				'"""',
+				"# Wire the app together.",
+				"import os",
+				"import app.core.models",
+				"import app.api as api, json",
+				"from app import util  # the helpers",
+				"",
+			].join("\n"),
+			"src/app/api/__init__.py": "from app.core import (\n    models,\n    base,\n)\n",
+			"src/app/api/routes.py": [
+				"from typing import TYPE_CHECKING",
+				"",
+				"if TYPE_CHECKING:",
+				"    from app.util import helper",
+				"",
+				"",
+				"def handler():",
+				'    """Handle a request."""',
+				"    from .. import util",
+				"    from app import main",
+				"    return main, util",
+				"",
+			].join("\n"),
+			"src/app/core/__init__.py": "from .models import Model\n",
+			"src/app/core/models.py": [
+				"from ..util import helper",
+				"from . import base",
+				"",
+				"",
+				"class Model:",
+				'    """A model."""',
+				"",
+				"    # The id.",
+				"    id = helper()",
+				"",
+			].join("\n"),
+			"src/app/core/base.py": "BASE = 1\n",
+			"src/app/util.py": "import json\n\n\ndef helper():\n    return json.dumps(1)\n",
+			"src/app/cli.py": "from app.main import os\n",
+			"src/app/tests/test_main.py": "from app import cli\n\n\ndef test_main():\n    assert cli\n",
+		});
+		result = await report(sandbox, [repo, "--root", "src/app"]);
+	});
+
+	afterAll(() => {
+		rmSync(sandbox.dir, { recursive: true, force: true });
+	});
+
+	test("counts import edges through absolute, aliased, relative and function-level imports, without tests", () => {
+		expect(result).toMatchObject({
+			importEdges: [
+				{ from: "src/app/api", to: "src/app/util.py", imports: 2 },
+				{ from: "src/app/api", to: "src/app/core", imports: 1 },
+				{ from: "src/app/api", to: "src/app/main.py", imports: 1 },
+				{ from: "src/app/cli.py", to: "src/app/main.py", imports: 1 },
+				{ from: "src/app/core", to: "src/app/util.py", imports: 1 },
+				{ from: "src/app/main.py", to: "src/app/api", imports: 1 },
+				{ from: "src/app/main.py", to: "src/app/core", imports: 1 },
+				{ from: "src/app/main.py", to: "src/app/util.py", imports: 1 },
+			],
+		});
+	});
+});
+
 describe("a run of measure.ts", () => {
 	const sandbox = makeSandbox();
 
@@ -166,13 +242,21 @@ describe("a run of measure.ts", () => {
 		rmSync(sandbox.dir, { recursive: true, force: true });
 	});
 
-	test("a repo without TypeScript or JavaScript has no import edges", async () => {
-		const repo = makeRepo(sandbox, "python");
-		writeFiles(repo, { "lib/app.py": "import os\n" });
+	test("a repo without TypeScript, JavaScript or Python has no import edges", async () => {
+		const repo = makeRepo(sandbox, "go");
+		writeFiles(repo, { "lib/main.go": 'package main\n\nimport "fmt"\n' });
 		expect(await report(sandbox, [repo, "--root", "lib"])).toMatchObject({
 			importEdges: null,
-			modules: [{ path: "lib/app.py", lines: 1 }],
+			modules: [{ path: "lib/main.go", lines: 3 }],
 		});
+	});
+
+	test("a Python file that does not parse fails the run with its path", async () => {
+		const repo = makeRepo(sandbox, "broken");
+		writeFiles(repo, { "src/bad.py": "def broken(:\n" });
+		const run = await measure(sandbox, [repo]);
+		expect(run.status).toBe(1);
+		expect(run.stderr).toContain("cannot parse the Python in src/bad.py");
 	});
 
 	test("records each command's exit code in order, a failing one included", async () => {

@@ -11,6 +11,14 @@ type Ceiling = { dir: string; config: string };
 type SourceFile = { path: string; module: string; lines: number; isTest: boolean; text: string };
 type Module = { path: string; lines: number; files: number; commits90d: number };
 type ImportEdge = { from: string; to: string; imports: number };
+type PythonImport = { module: string; names: string[]; level: number };
+type PythonFacts = { imports: PythonImport[] };
+type ImportContext = {
+	repo: string;
+	byPath: Map<string, SourceFile>;
+	byName: Map<string, SourceFile>;
+	python: Map<string, PythonFacts>;
+};
 type RuleCounts = Map<string, number>;
 type SubpathImports = Map<string, string>;
 type UnstableRule = { rule: string; counts: [number, number] };
@@ -71,6 +79,7 @@ const typescriptTwins = new Map([
 	[".mjs", [".mts"]],
 	[".cjs", [".cts"]],
 ]);
+const pythonFactsScript = join(import.meta.dir, "python-facts.py");
 const ceilingConfigs = ["oxlint.config.ts", ".oxlintrc.json"];
 const typeAwareLinters = ["tsrs-lint", "tsgolint"];
 const fileCap = 600;
@@ -281,18 +290,99 @@ const scanImports = (source: SourceFile, loader: JavaScriptLoader) => {
 	}
 };
 
-const measureImportEdges = (repo: string, sources: SourceFile[]): ImportEdge[] | null => {
-	const scripts = sources.filter((source) => scriptLoaders.has(posix.extname(source.path)));
-	if (scripts.length === 0) return null;
+const isPython = (source: SourceFile) => posix.extname(source.path) === ".py";
 
-	const byPath = new Map(sources.map((source) => [source.path, source]));
+const isPythonImport = (value: unknown): value is PythonImport =>
+	isRecord(value) &&
+	typeof value["module"] === "string" &&
+	typeof value["level"] === "number" &&
+	Array.isArray(value["names"]) &&
+	value["names"].every((name) => typeof name === "string");
+
+const parsePythonFacts = (path: string, value: unknown): PythonFacts => {
+	const { imports, error } = isRecord(value) ? value : {};
+	if (typeof error === "string") throw new Error(`cannot parse the Python in ${path}: ${error}`);
+	if (!Array.isArray(imports) || !imports.every(isPythonImport)) {
+		throw new Error(`python-facts.py printed no facts for ${path}`);
+	}
+	return { imports };
+};
+
+const readPythonFacts = (repo: string, sources: SourceFile[]) => {
+	const paths = sources.filter((source) => isPython(source) && !source.isTest).map((source) => source.path);
+	if (paths.length === 0) return new Map<string, PythonFacts>();
+	const run = spawnSync("python3", [pythonFactsScript], {
+		cwd: repo,
+		env,
+		input: JSON.stringify(paths),
+		encoding: "utf8",
+		maxBuffer: 1 << 28,
+	});
+	if (run.error !== undefined) throw new Error("measure.ts needs python3 to read Python files", { cause: run.error });
+	if (run.status !== 0) throw new Error(`python-facts.py exited ${String(run.status)}: ${run.stderr}`);
+	const printed: unknown = JSON.parse(run.stdout);
+	return new Map(
+		Object.entries(isRecord(printed) ? printed : {}).map(([path, value]) => [path, parsePythonFacts(path, value)]),
+	);
+};
+
+const pythonName = (repo: string, path: string) => {
+	const name = basename(path) === "__init__.py" ? [] : [basename(path, ".py")];
+	let dir = posix.dirname(path);
+	while (dir !== "." && existsSync(join(repo, dir, "__init__.py"))) {
+		name.unshift(basename(dir));
+		dir = posix.dirname(dir);
+	}
+	return name;
+};
+
+const pythonBase = (repo: string, importer: string, entry: PythonImport) => {
+	if (entry.level === 0) return entry.module.split(".");
+	const name = pythonName(repo, importer);
+	const pkg = basename(importer) === "__init__.py" ? name : name.slice(0, -1);
+	if (entry.level - 1 > pkg.length) return undefined;
+	return [...pkg.slice(0, pkg.length - entry.level + 1), ...(entry.module === "" ? [] : entry.module.split("."))];
+};
+
+const findPython = (byName: Map<string, SourceFile>, candidates: string[][]) =>
+	candidates.map((parts) => byName.get(parts.join("."))).find((file) => file !== undefined);
+
+const pythonTargets = (context: ImportContext, importer: SourceFile, entry: PythonImport) => {
+	const base = pythonBase(context.repo, importer.path, entry);
+	if (base === undefined) return [];
+	const prefixes = base.map((_, cut) => base.slice(0, base.length - cut));
+	const candidates = entry.names.length === 0 ? [prefixes] : entry.names.map((name) => [[...base, name], base]);
+	const files = candidates.map((names) => findPython(context.byName, names)).filter((file) => file !== undefined);
+	return files.filter((file, index) => files.findIndex((other) => other.module === file.module) === index);
+};
+
+const importTargets = (context: ImportContext, importer: SourceFile): SourceFile[] => {
+	const loader = scriptLoaders.get(posix.extname(importer.path));
+	if (loader === undefined) {
+		const imports = context.python.get(importer.path)?.imports ?? [];
+		return imports.flatMap((entry) => pythonTargets(context, importer, entry));
+	}
+	return scanImports(importer, loader).flatMap(({ path: specifier }) => {
+		const base = specifierBase(context.repo, importer.path, specifier);
+		const target = base === undefined ? undefined : resolveFile(context.byPath, base);
+		return target === undefined ? [] : [target];
+	});
+};
+
+const measureImportEdges = (repo: string, sources: SourceFile[], python: Map<string, PythonFacts>) => {
+	const importers = sources.filter((source) => scriptLoaders.has(posix.extname(source.path)) || isPython(source));
+	if (importers.length === 0) return null;
+
+	const context: ImportContext = {
+		repo,
+		byPath: new Map(sources.map((source) => [source.path, source])),
+		byName: new Map(sources.filter(isPython).map((source) => [pythonName(repo, source.path).join("."), source])),
+		python,
+	};
 	const edges = new Map<string, ImportEdge>();
-	for (const importer of scripts.filter((source) => !source.isTest)) {
-		const loader = scriptLoaders.get(posix.extname(importer.path)) ?? "ts";
-		for (const { path: specifier } of scanImports(importer, loader)) {
-			const base = specifierBase(repo, importer.path, specifier);
-			const target = base === undefined ? undefined : resolveFile(byPath, base);
-			if (target === undefined || target.module === importer.module) continue;
+	for (const importer of importers.filter((source) => !source.isTest)) {
+		for (const target of importTargets(context, importer)) {
+			if (target.module === importer.module) continue;
 			const key = `${importer.module}\0${target.module}`;
 			const edge = edges.get(key) ?? { from: importer.module, to: target.module, imports: 0 };
 			edge.imports += 1;
@@ -403,7 +493,7 @@ const measure = (options: Options) => {
 		roots: options.roots,
 		sourceLines: sources.reduce((total, source) => total + source.lines, 0),
 		modules: measureModules(options.repo, sources),
-		importEdges: measureImportEdges(options.repo, sources),
+		importEdges: measureImportEdges(options.repo, sources, readPythonFacts(options.repo, sources)),
 		commits90d: recentCommits(options.repo, options.roots),
 		filesOver600: sources
 			.filter((source) => source.lines > fileCap)
