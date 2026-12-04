@@ -140,7 +140,7 @@ def compare(counts: Counter[str], budget: Counter[str]) -> Drift:
 
 
 def types() -> Drift:
-    checked = tool("basedpyright")
+    checked = tool("basedpyright", "--baselinemode=auto")
     diff = run(
         [program("git"), "diff", "--quiet", "--exit-code", "--", str(TYPES_BASELINE)],
     )
