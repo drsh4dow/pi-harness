@@ -7,9 +7,15 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { entryKind } from "#src/features/owned-work/recorded.ts";
-import { type Run, scenario } from "#tools/driver/index.ts";
+import { type Run, scenario, scripted, Turn } from "#tools/driver/index.ts";
 
 const leafName = "flaky leaf";
+
+const leafTask = "Reply with the single word ok.";
+
+const start = "Start the flaky leaf.";
+
+const resumed = "The provider works again.";
 
 const Outcome = Schema.Struct({ status: Schema.String, reason: Schema.optionalKey(Schema.String) });
 
@@ -29,18 +35,50 @@ const decodeWake = Schema.decodeUnknownOption(Wake);
 
 const wakes = (entries: ReadonlyArray<SessionEntry>) => Arr.getSomes(Arr.map(entries, (entry) => decodeWake(entry)));
 
+const providerDown = Turn.Failure({
+	status: 401,
+	body: { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } },
+	headers: {},
+});
+
+const delegate = (input: Schema.JsonObject) => Turn.Tools({ calls: [{ name: "delegate", input }] });
+
+const startLeaf = delegate({
+	name: leafName,
+	role: "leaf",
+	model: "flaky/gpt-6-luna",
+	goal: "Get the word ok from a leaf",
+	message: leafTask,
+});
+
+const continued = (last: string) =>
+	Option.match(Option.fromNullishOr(/continues "(?<ref>[^"]+)"/u.exec(last)?.groups?.["ref"]), {
+		onNone: () => Turn.Text({ text: `no ref to continue in: ${last}` }),
+		onSome: (ref) => delegate({ continues: ref }),
+	});
+
+const rootTurn = (last: string) => {
+	if (last === start) {
+		return startLeaf;
+	}
+
+	return Str.startsWith(resumed)(last) ? continued(last) : Turn.Text({ text: "noted" });
+};
+
+const model = scripted({
+	reply: ({ agent, task, last }) => {
+		if (agent !== "leaf") {
+			return rootTurn(last);
+		}
+
+		return last === task ? providerDown : Turn.Text({ text: "ok" });
+	},
+});
+
 const nthWake = (run: Run, nth: number) =>
-	run.waitFor(`wake ${String(nth)} of "${leafName}"`, "5 minutes", ({ root }) =>
+	run.waitFor(`wake ${String(nth)} of "${leafName}"`, "30 seconds", ({ root }) =>
 		Option.map(Arr.get(wakes(root.entries), nth - 1), ({ details }) => details),
 	);
-
-const down = (run: Run) => `${run.home}/provider-down`;
-
-const key = String.raw`!test -e "$HOME/provider-down" && echo down || jq -r .openai.key "$HOME/.pi/agent/auth.json"`;
-
-const start = `Use the delegate tool once to start a leaf named "${leafName}" with model flaky/gpt-6-luna and goal "Get the word ok from a leaf". Its whole task: reply with the single word ok. Then end your turn without waiting for it. When its result wakes you, whatever it is, reply with the single word noted and call no tool.`;
-
-const resume = `The provider works again. Do what the \`next\` of the wake for "${leafName}" says, with no message, and end your turn without waiting.`;
 
 const failedWake = (run: Run) =>
 	Effect.gen(function* () {
@@ -53,7 +91,7 @@ const failedWake = (run: Run) =>
 			`the first wake failed on a provider error and its next names continues "${failed.ref}" (reason ${failed.outcome.reason ?? "none"}, next ${next})`,
 		);
 
-		return failed;
+		return { ...failed, next };
 	});
 
 const continuedWake = (run: Run, failed: typeof Wake.Type.details) =>
@@ -92,24 +130,22 @@ scenario({
 	env: process.env,
 	model: "ultra-a/claude-fable-5-2",
 	models: {
+		"ultra-a": model.provider("ultra-a"),
+		"ultra-b": model.provider("ultra-b"),
 		flaky: {
-			baseUrl: "https://api.openai.com/v1",
-			api: "openai-responses",
-			apiKey: key,
+			...model.provider("flaky"),
+			api: "anthropic-messages",
+			apiKey: "scripted",
 			models: [{ id: "gpt-6-luna" }],
 		},
 	},
 	play: (run) =>
 		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-
-			yield* fs.writeFileString(down(run), "");
-			yield* run.root.prompt(start);
+			yield* run.root.prompt(start, "1 minute");
 
 			const failed = yield* failedWake(run);
 
-			yield* fs.remove(down(run));
-			yield* run.root.prompt(resume);
+			yield* run.root.prompt(`${resumed} ${failed.next}`, "1 minute");
 			yield* continuedWake(run, failed);
 			yield* bothRunsInOneFile(run, failed.session);
 		}),
