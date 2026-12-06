@@ -11,7 +11,7 @@ import * as Str from "effect/String";
 import type { GuideFile } from "#src/features/loaded/index.ts";
 import type { Role } from "#src/features/owned-work/index.ts";
 import { guidesFor } from "#src/features/prompt/index.ts";
-import { firedBy, type GuideEvent, guideEvents } from "./events.ts";
+import { type Call, callOf, firedBy, type GuideEvent, guideEvents } from "./events.ts";
 import { heldBack, type Moment, reasonOf } from "./gate.ts";
 import { listedIn } from "./listed.ts";
 
@@ -59,7 +59,7 @@ test("an event without the block flag is never held back", () => {
 	expect(heldBack({ ...moment, fired: ticket, fitting: [guide("writing-good-tickets")] })).toEqual(Option.none());
 });
 
-test("the blocking rows are the five events the triggers contract names", () => {
+test("the blocking rows are the seven events the triggers contract names", () => {
 	expect(
 		Arr.map(
 			Arr.filter(guideEvents, ({ blocks }) => blocks),
@@ -68,10 +68,23 @@ test("the blocking rows are the five events the triggers contract names", () => 
 	).toEqual([
 		["git commit", ["writing-good-commits", "code-simplification"]],
 		["create a PR", ["opening-a-pr", "writing-good-prs", "no-comments"]],
+		["edit a migration or schema", ["blast-radius"]],
 		["edit .ts", ["typescript-best-practices", "type-system-discipline", "model-the-domain"]],
 		["edit a test", ["test-behavior-not-implementation"]],
 		["group of 3+ leaves", ["swarm"]],
+		["local media in a PR or issue", ["dumpfile"]],
 	]);
+});
+
+const heldAt = (each: Call) =>
+	namesHeld({ ...moment, fired: firedBy(each), fitting: [guide("dumpfile"), guide("blast-radius")] });
+
+test("local media in a PR and a schema edit are held back for their guides, a README image is not", () => {
+	expect([
+		heldAt(callOf({ tool: "bash", args: { command: 'gh pr create --body "![shot](shot.png)"' } })),
+		heldAt(callOf({ tool: "write", args: { path: "src/db/schema.ts", content: "" } })),
+		heldAt(callOf({ tool: "write", args: { path: "README.md", content: "![shot](shot.png)" } })),
+	]).toEqual([Option.some(["dumpfile"]), Option.some(["blast-radius"]), Option.none()]);
 });
 
 test("the reason names each guide with its path, says to run the call again, and does not claim the prompt lists them", () => {
