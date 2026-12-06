@@ -1,5 +1,6 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
@@ -14,6 +15,7 @@ import * as Predicate from "effect/Predicate";
 import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
 import { ScenarioFailed, SetupFailed } from "./failed.ts";
@@ -90,23 +92,36 @@ const verdictOf = <Value, Failure>(name: string, exit: Exit.Exit<Value, Failure>
 		: `fail ${name}: ${messageOf(exit.cause)}`;
 };
 
-const waiting =
-	(sessions: Effect.Effect<Sessions, ScenarioFailed>, root: RootProcess, report: Reporter) =>
-	<Found>(what: string, within: Duration.Input, find: (sessions: Sessions) => Option.Option<Found>) => {
-		const poll = (): Effect.Effect<Found, ScenarioFailed> =>
-			Effect.flatMap(sessions, (all) =>
-				Option.match(find(all), {
-					onSome: Effect.succeed,
-					onNone: () => Effect.andThen(Effect.sleep("1 second"), poll()),
-				}),
-			);
+const changesIn = (fs: FileSystem.FileSystem, folders: ReadonlyArray<string>): Stream.Stream<unknown> =>
+	Stream.mergeAll(
+		Arr.map(folders, (folder) => Stream.ignore(fs.watch(folder, { recursive: true }), { log: false })),
+		{ concurrency: "unbounded" },
+	).pipe(Stream.merge(Stream.tick("250 millis")), Stream.buffer({ capacity: 1, strategy: "sliding" }));
 
+const waiting =
+	({
+		sessions,
+		changes,
+		root,
+		report,
+	}: {
+		readonly sessions: Effect.Effect<Sessions, ScenarioFailed>;
+		readonly changes: Stream.Stream<unknown>;
+		readonly root: RootProcess;
+		readonly report: Reporter;
+	}) =>
+	<Found>(what: string, within: Duration.Input, find: (sessions: Sessions) => Option.Option<Found>) => {
 		const timedOut = ScenarioFailed.make({
 			message: `timed out after ${String(Duration.toSeconds(within))} s waiting for ${what}`,
 		});
 
-		return poll().pipe(
-			Effect.timeoutOrElse({ duration: within, orElse: () => Effect.fail(timedOut) }),
+		return changes.pipe(
+			Stream.mapEffect(() => Effect.map(sessions, find)),
+			Stream.filter(Option.isSome),
+			Stream.map((found) => found.value),
+			Stream.interruptWhen(Effect.sleep(within)),
+			Stream.runHead,
+			Effect.flatMap(Option.match({ onSome: Effect.succeed, onNone: () => Effect.fail(timedOut) })),
 			(polling) => Effect.raceFirst(polling, root.exited),
 			Effect.tap(() => report.progress(`found ${what}`)),
 		);
@@ -145,7 +160,12 @@ const playIn = <Failure>({
 			agentDir: world.agentDir,
 			home: layout.home,
 			root,
-			waitFor: waiting(Effect.provideService(sessions, FileSystem.FileSystem, fs), root, report),
+			waitFor: waiting({
+				sessions: Effect.provideService(sessions, FileSystem.FileSystem, fs),
+				changes: changesIn(fs, [layout.sessions, layout.probe]),
+				root,
+				report,
+			}),
 			exec: world.exec,
 			say: report.say,
 			check,

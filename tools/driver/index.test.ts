@@ -65,7 +65,9 @@ interface Written {
 	readonly env?: Readonly<Record<string, string>>;
 }
 
-const sourceOf = (written: Written, fake: string) => `import * as Effect from "effect/Effect";
+const sourceOf = (written: Written, fake: string) => `import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 
 import { scenario } from "${repo}/tools/driver/index.ts";
@@ -176,6 +178,7 @@ const Said = Schema.Struct({
 	window: Schema.Json,
 	file: Schema.Json,
 	found: Schema.String,
+	late: Schema.String,
 	second: Schema.String,
 	secondStopped: Schema.Boolean,
 });
@@ -197,6 +200,9 @@ const passingPlay = `Effect.gen(function* () {
 	const models = yield* run.exec(["sh", "-c", 'cat "$PI_CODING_AGENT_DIR/models.json"']);
 	const file = yield* run.exec(["sh", "-c", 'cat "$HOME/.config/fake/c.json"']);
 	const found = yield* run.waitFor("the root's session", "10 seconds", (sessions) => Option.some(sessions.root.id));
+	const waiting = yield* Effect.forkChild(run.waitFor("a delegate's session", "10 seconds", (sessions) => Option.map(Arr.head(sessions.delegates), (session) => session.id)));
+	yield* run.exec(["sh", "-c", 'mkdir -p "$HOME/../sessions/delegates/late" && echo "$0" >"$HOME/../sessions/delegates/late/s.jsonl"', '{"type":"session","id":"late"}']);
+	const late = yield* Fiber.join(waiting);
 	const second = yield* Effect.scoped(run.spawn({ name: "second", providers: { other: { baseUrl: "http://second" } } }));
 	const lastStarted = yield* run.exec(["sh", "-c", 'kill -0 "$(tail -n 1 "$FAKE_DIR/pids")"']);
 	yield* run.say({
@@ -209,6 +215,7 @@ const passingPlay = `Effect.gen(function* () {
 		window: JSON.parse(models.output).providers.fake,
 		file: JSON.parse(file.output),
 		found,
+		late,
 		second: second.project,
 		secondStopped: lastStarted.code !== 0,
 	});
@@ -362,14 +369,16 @@ test.concurrent(
 );
 
 test.concurrent(
-	"waitFor returns what find found and prints that it found it",
+	"waitFor returns what find found, as a session that appears while it waits, and prints that it found it",
 	() =>
 		inWorld(
 			Effect.map(passing, (run) => {
 				expect([
 					Arr.some(run.lines, (line) => /^ {2}\d+ s {2}found the root's session$/u.test(line)),
 					/^\d+$/u.test(run.said.found),
-				]).toEqual([true, true]);
+					Arr.some(run.lines, (line) => /^ {2}\d+ s {2}found a delegate's session$/u.test(line)),
+					run.said.late,
+				]).toEqual([true, true, true, "late"]);
 			}),
 		),
 	spawnLimit,
