@@ -10,10 +10,12 @@ import * as Str from "effect/String";
 
 import { entryKind } from "#src/features/owned-work/index.ts";
 import { type Run, type Session, scenario } from "#tools/driver/index.ts";
+import { type VerdictRecord, verdictsFolder, verdictsOf } from "./index.ts";
 
 const repository = "drsh4dow/pi-gate-scratch";
 const model = "ultra-a/claude-fable-5-2";
 const names = ["bash", "codemode", "rebase", "space", "race", "auto"] as const;
+const branches = [...names, "quiet", "reviewed", "bottom", "top"] as const;
 
 interface Pr {
 	readonly branch: string;
@@ -21,12 +23,24 @@ interface Pr {
 	readonly number: string;
 }
 
-type Prs = Readonly<Record<(typeof names)[number], Pr>>;
+type Prs = Readonly<Record<(typeof branches)[number], Pr>>;
 
 const Outcome = Schema.Struct({ verdict: Schema.optionalKey(Schema.Struct({ result: Schema.String })) });
 const Details = Schema.Struct({ name: Schema.String, session: Schema.String, outcome: Outcome });
 const Wake = Schema.Struct({ customType: Schema.Literal(entryKind), details: Details });
 const decodeWake = Schema.decodeUnknownOption(Wake);
+
+const resultOf = ({ outcome }: typeof Details.Type) => outcome.verdict?.result ?? "none";
+
+const WatchOutcome = Schema.Struct({
+	status: Schema.String,
+	exit_code: Schema.optionalKey(Schema.Finite),
+	tail: Schema.optionalKey(Schema.String),
+});
+
+const WatchDetails = Schema.Struct({ kind: Schema.Literal("watch"), outcome: WatchOutcome });
+const WatchWake = Schema.Struct({ customType: Schema.Literal(entryKind), details: WatchDetails });
+const decodeWatchWake = Schema.decodeUnknownOption(WatchWake);
 
 const optionalString = Schema.optionalKey(Schema.String);
 const Args = Schema.Struct({ command: optionalString, code: optionalString });
@@ -54,6 +68,9 @@ const firstOutputOf = (session: Session, tool: string, command: string) => {
 	return Option.map(ran, ({ message }) => Arr.join(Arr.map(message.content, textOf), "\n"));
 };
 
+const watchWakeIn = (entries: ReadonlyArray<SessionEntry>) =>
+	Arr.findFirst(entries, (entry) => Option.map(decodeWatchWake(entry), ({ details }) => details.outcome));
+
 const finished = (run: Run, name: string) =>
 	run.waitFor(`the wake of ${name}`, "10 minutes", ({ root, delegates }) =>
 		Option.flatMap(wakeNamed(root.entries, name), ({ details }) => {
@@ -72,17 +89,26 @@ const sh = (run: Run, script: string) =>
 
 const inScratch = (run: Run, script: string) => sh(run, `cd scratch; ${script}`);
 
-const opening = (branch: string) =>
-	`git checkout -q -B ${branch} origin/main; printf 'a b\\nc\\n' > ${branch}.txt; git add .; git commit -q -m 'add ${branch}'; git push -q origin ${branch}; gh pr create -R ${repository} --head ${branch} --base main --title ${branch} --body 'merge-gate scenario'`;
+interface Opening {
+	readonly branch: string;
+	readonly from: string;
+	readonly base: string;
+}
+
+const opening = ({ branch, from, base }: Opening) =>
+	`git checkout -q -B ${branch} ${from}; printf 'a b\\nc\\n' > ${branch}.txt; git add .; git commit -q -m 'add ${branch}'; git push -q origin ${branch}; gh pr create -R ${repository} --head ${branch} --base ${base} --title ${branch} --body 'merge-gate scenario'`;
 
 const lastLine = Str.replace(/^[\s\S]*\n/u, "");
 
-const open = (run: Run, branch: string) =>
-	Effect.map(inScratch(run, opening(branch)), (output): Pr => {
-		const url = lastLine(output);
+const open = (run: Run, branch: string, stackedOn?: string) =>
+	Effect.map(
+		inScratch(run, opening({ branch, from: stackedOn ?? "origin/main", base: stackedOn ?? "main" })),
+		(output): Pr => {
+			const url = lastLine(output);
 
-		return { branch, url, number: Str.replace(/^.*\/pull\//u, "")(url) };
-	});
+			return { branch, url, number: Str.replace(/^.*\/pull\//u, "")(url) };
+		},
+	);
 
 const opened = (run: Run, tag: string) =>
 	Effect.all({
@@ -92,16 +118,21 @@ const opened = (run: Run, tag: string) =>
 		space: open(run, `${tag}-space`),
 		race: open(run, `${tag}-race`),
 		auto: open(run, `${tag}-auto`),
+		quiet: open(run, `${tag}-quiet`),
+		reviewed: open(run, `${tag}-reviewed`),
+		bottom: open(run, `${tag}-bottom`),
+		top: open(run, `${tag}-top`, `${tag}-bottom`),
 	});
 
 const removal = (branch: string) =>
 	`gh pr close ${branch} -R ${repository}; gh api -X DELETE repos/${repository}/git/refs/heads/${branch}`;
 
 const closed = (run: Run, tag: string) =>
-	Effect.forEach(names, (name) => Effect.ignore(shell(run, removal(`${tag}-${name}`))));
+	Effect.forEach(Arr.reverse(branches), (name) => Effect.ignore(shell(run, removal(`${tag}-${name}`))));
 
 const view = String.raw`--json state,autoMergeRequest,headRefOid --jq '"\(.state) \(.autoMergeRequest) \(.headRefOid)"'`;
 const stateOf = (run: Run, pr: Pr) => sh(run, `gh pr view ${pr.url} ${view}`);
+const headOf = (run: Run, pr: Pr) => Effect.map(stateOf(run, pr), Str.replace(/^.* /u, ""));
 
 const byNumber = (pr: Pr) => `gh pr merge ${pr.number} -R ${repository} --squash`;
 const byUrl = (pr: Pr) => `gh pr merge ${pr.url} --squash`;
@@ -166,7 +197,7 @@ const verified = (run: Run, prs: Prs) =>
 		);
 
 		const wakes = yield* run.waitFor("the six verifiers' wakes", "10 minutes", ({ root }) => verifiersOf(root));
-		const results = Arr.map(wakes, ({ details }) => `${details.name}: ${details.outcome.verdict?.result ?? "none"}`);
+		const results = Arr.map(wakes, ({ details }) => `${details.name}: ${resultOf(details)}`);
 		const seen = Arr.join(results, ", ");
 
 		yield* run.say(seen);
@@ -180,6 +211,8 @@ const pushed = (run: Run, pr: Pr, change: string) =>
 
 		yield* Effect.retry(shown, { schedule: Schedule.spaced("2 seconds"), times: 30 });
 		yield* run.say(`${pr.url} shows its new head ${head}`);
+
+		return head;
 	});
 
 const mainMoved = (pr: Pr) =>
@@ -305,6 +338,97 @@ const stackPin = (run: Run, pr: Pr, realGh: string) =>
 		);
 	});
 
+const untilFirstReading = Effect.sleep("20 seconds");
+
+const reviewWoke = (run: Run, { quiet, reviewed }: Prs) =>
+	Effect.gen(function* () {
+		const login = yield* sh(run, "gh api user --jq .login");
+
+		yield* run.root.prompt(
+			`Start one watch with the watch tool on exactly this command: pr-wait ${quiet.url} ${reviewed.url}\nThen end your turn without waiting for it.`,
+		);
+		yield* untilFirstReading;
+		yield* sh(run, `gh pr review ${reviewed.url} --comment --body 'Looks fine.'`);
+
+		const outcome = yield* run.waitFor("the watch's wake", "4 minutes", ({ root }) => watchWakeIn(root.entries));
+		const tail = outcome.tail ?? "";
+		const expected = `${repository}#${reviewed.number} review by ${login}: COMMENTED`;
+
+		yield* run.say(outcome);
+		yield* run.check(
+			outcome.status === "fired" && outcome.exit_code === 0,
+			`the watch exits 0 (it ${outcome.status} with ${String(outcome.exit_code)})`,
+		);
+		yield* run.check(Str.includes(expected)(tail), `the watch prints "${expected}" (it printed ${tail})`);
+		yield* run.check(
+			!Str.includes(`#${quiet.number} review by`)(tail),
+			`the watch reports no review on the quiet pull request (it printed ${tail})`,
+		);
+	});
+
+const patchIdOutside = (run: Run, pr: Pr) =>
+	Effect.map(sh(run, `gh pr diff ${pr.url} | git patch-id --verbatim`), (line) =>
+		Arr.headNonEmpty(Str.split(line, " ")),
+	);
+
+const verifiedBy = (run: Run, pr: Pr, name: string) =>
+	Effect.gen(function* () {
+		yield* run.root.prompt(
+			`Use the delegate tool once with exactly these fields: name "${name}", role "leaf", model "${model}", goal "Prove that a verifier leaves a verdict record", reviews "${pr.url}", and message "Reply with exactly this line and nothing else: VERDICT: PASS". Then end your turn without waiting for it.`,
+		);
+
+		const wake = yield* run.waitFor(`the wake of ${name}`, "5 minutes", ({ root }) => wakeNamed(root.entries, name));
+
+		yield* run.say(wake.details);
+
+		return wake.details;
+	});
+
+const restacked = (run: Run, { bottom, top }: Prs) =>
+	Effect.gen(function* () {
+		const rebase = `git fetch -q origin main; git rebase -q --onto origin/main ${bottom.branch} ${top.branch}`;
+		const head = yield* pushed(run, top, `gh pr merge ${bottom.url} --squash; ${rebase}`);
+
+		yield* sh(run, `gh pr edit ${top.url} --base main`);
+
+		return head;
+	});
+
+interface Pin extends Pick<VerdictRecord, "head" | "patchId"> {
+	readonly session: string;
+}
+
+const pinned = (records: ReadonlyArray<VerdictRecord>, { session, head, patchId }: Pin) =>
+	Arr.some(
+		records,
+		(record) => record.verifier.session === session && record.head === head && record.patchId === patchId,
+	);
+
+const carried = (run: Run, prs: Prs) =>
+	Effect.gen(function* () {
+		const before = { id: yield* patchIdOutside(run, prs.top), head: yield* headOf(run, prs.top) };
+		const first = yield* verifiedBy(run, prs.top, "verify top before");
+		const after = { head: yield* restacked(run, prs), id: yield* patchIdOutside(run, prs.top) };
+		const second = yield* verifiedBy(run, prs.top, "verify top after");
+		const records = yield* verdictsOf(verdictsFolder(run.home))({ repo: repository, number: Number(prs.top.number) });
+
+		yield* run.say({ before, after, records });
+		yield* run.check(
+			before.id === after.id && before.head !== after.head,
+			`the top pull request's patch-id from outside the repository is equal across the merge and rebase (${before.id} at ${before.head}, ${after.id} at ${after.head})`,
+		);
+		yield* run.check(
+			resultOf(first) === "pass" && resultOf(second) === "pass",
+			`both wakes carry a pass (${resultOf(first)}, ${resultOf(second)})`,
+		);
+		yield* run.check(
+			records.length === 2 &&
+				pinned(records, { session: first.session, head: before.head, patchId: before.id }) &&
+				pinned(records, { session: second.session, head: after.head, patchId: after.id }),
+			`each verifier left one record pinning its head and the patch-id the command gives (${String(records.length)} records)`,
+		);
+	});
+
 const gated = (run: Run, prs: Prs, realGh: string) =>
 	Effect.gen(function* () {
 		yield* unverified(run, prs);
@@ -324,12 +448,21 @@ scenario({
 	model,
 	play: (run) =>
 		Effect.gen(function* () {
+			const outside = yield* run.exec(["git", "rev-parse", "--is-inside-work-tree"]);
+
+			yield* run.check(
+				outside.code !== 0,
+				`the root's project folder is no repository (git said ${outside.output})`,
+			);
+
 			const tag = Str.replace(/^.*\/pi-driver\/(?<id>[^/]+)\/home$/u, "$<id>")(run.home);
 			const realGh = yield* sh(run, "command -v gh");
 
 			yield* sh(run, `gh repo clone ${repository} scratch -- -q`);
-			yield* Effect.flatMap(opened(run, tag), (prs) => gated(run, prs, realGh)).pipe(
-				Effect.ensuring(closed(run, tag)),
-			);
+
+			const played = (prs: Prs) =>
+				Effect.andThen(Effect.andThen(reviewWoke(run, prs), carried(run, prs)), gated(run, prs, realGh));
+
+			yield* Effect.flatMap(opened(run, tag), played).pipe(Effect.ensuring(closed(run, tag)));
 		}),
 });
