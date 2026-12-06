@@ -20,7 +20,6 @@ const promptFolders = [
 	"agent/references",
 	"agent/prompts",
 	"src/features/web",
-	"docs/agents",
 ];
 
 const looseFiles = [
