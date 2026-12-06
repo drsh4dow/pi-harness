@@ -24,7 +24,7 @@ pass failover in 8 s
 evidence /tmp/pi-driver/failover-20260514-101010-4242
 ```
 
-This one points both Claude accounts at a local mock server, so it spends no model calls.
+This one points both Claude accounts at a scripted model, so it spends no model calls.
 
 | Exit | Meaning                                                                                                                                                                                                                                                                             |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -133,9 +133,10 @@ The run's name is the file name without `.scenario.ts`.
 - `run.root.compact` runs pi's manual compaction, as `/compact` does, and returns once pi answers. It fails when pi
   rejects it, as when there is nothing to compact.
 - `run.root.stderr` is the root pi's stderr so far.
-- `run.waitFor(what, within, find)` reads the root's and every delegate's session once a second until `find` returns
-  `Option.some(value)`, and returns the value. It fails with `timed out after <within> waiting for <what>`, and fails
-  at once if the root pi exits. Use it for every read: pi writes session files as it goes.
+- `run.waitFor(what, within, find)` reads the root's and every delegate's session whenever a file under the run's
+  `sessions/` or `probe/` changes, and at least every 250 ms, until `find` returns `Option.some(value)`. It returns
+  the value. It fails with `timed out after <within> waiting for <what>`, and fails at once if the root pi exits.
+  Use it for every read: pi writes session files as it goes.
 - `run.exec(["hc", "ls"])` runs a command with the run's environment: the run's terminal core, scratch HOME and agent
   folder, and the same `pi`. It runs in the root's project folder, inside the run folder. It returns
   `{ code, output }`. Never spawn a process yourself; it would reach your own terminal core and folders. A `pi` that
@@ -221,10 +222,66 @@ Before `play` runs, the driver reads what the root's pi runs on and exits 2, nam
 pi kept, and the run's own terminal core.
 Of the rest of `models`, it confirms only that pi kept the file, not that pi applies each field.
 
+### Script the model
+
+`scripted` from `#tools/driver/index.ts` starts a model server on `127.0.0.1` that speaks Anthropic Messages. Point
+`models` at it, and every pi of the run, delegates included, gets its turns from your script. The run makes no live
+model call, and the same script plays the same turns.
+
+```ts
+import { scenario, scripted, Turn } from "#tools/driver/index.ts";
+
+const model = scripted({
+	reply: ({ turn }) =>
+		turn === 0
+			? Turn.Tools({ calls: [{ name: "bash", input: { command: "echo scripted-ok" } }] })
+			: Turn.Text({ text: "done" }),
+});
+
+scenario({
+	env: process.env,
+	model: "ultra-a/claude-fable-5-2",
+	models: { "ultra-a": model.provider("ultra-a"), "ultra-b": model.provider("ultra-b") },
+	play: (run) => ...,
+});
+```
+
+- `scripted({ reply, usage })` calls `reply(asked)` once per request and answers with the `Turn` it returns. The
+  server keeps no state. Each request carries the whole conversation, so pick the turn from `asked`. The root and its
+  delegates ask at the same time, so match on what a request holds, never on the order requests arrive.
+- `asked` has these fields:
+   - `provider`: the `models` entry the request came through, such as `ultra-a`.
+   - `model`: the model id pi asked for. The answer echoes it.
+   - `agent`: `"leaf"` or `"owner"` when the system prompt holds that role file's first line, else `"root"`.
+   - `task`: the text of the first user message, the root's prompt or a delegate's task message. Tell delegates apart
+     by it.
+   - `turn`: the number of assistant messages so far.
+   - `last`: the text of the newest user message: a prompt, a wake, or the tool results of the last turn, joined by
+     newlines.
+   - `system`: the whole system prompt.
+- A `Turn` is one of three kinds:
+   - `Turn.Text({ text })` ends the turn with that text.
+   - `Turn.Tools({ calls })` calls each `{ name, input }` in order. Use pi's tool names, such as `bash`, `read`, `delegate`
+     and `wait`.
+   - `Turn.Failure({ status, body, headers })` answers that status with a JSON body and headers, as a 429 with
+     rate-limit headers. pi retries a 408, 409, 429 or 5xx three times over about 15 s, so use a 401 for an error that
+     should fail at once.
+- `usage` sets the tokens every answer reports, by default `{ input: 100, output: 5 }`. That keeps a cost above zero
+  and keeps pi's cache warming off.
+- `model.provider(name)` returns the `models` entry for `name`: a `baseUrl` with `name` as its path prefix, and
+  `compat: { supportsMessageThreads: false }`. Message threads stay off, because with them on pi sends only the new
+  messages after the first answer, with no system prompt to tell the agents apart.
+- `model.asked()` returns every request so far, oldest first.
+- A `reply` that throws answers 500 with its message, so a broken script shows in the session's error. A path other
+  than `/<name>/v1/messages` answers 404.
+- A script that starts a delegate names a spelled model, such as `ultra-a/claude-fable-5-2`, never an alias such as
+  `mechanical`. For an alias, the root reads both accounts' quota from `api.anthropic.com` to pick one, and for
+  ultra-b that read is a real model call.
+
 ### Examples
 
-- `src/features/claude-accounts/failover.scenario.ts`: `models` points both Claude accounts at a local mock that answers
-  429, and the root moves to ultra-b and back to ultra-a.
+- `src/features/claude-accounts/failover.scenario.ts`: `models` points both Claude accounts at a scripted model that
+  answers 429 until each account's reset, and the root moves to ultra-b and back to ultra-a.
 - `src/features/compaction/compaction.scenario.ts`: `contextWindow` makes pi compact.
 - `src/features/owned-work/levels.scenario.ts`: the root starts an owner, the owner starts a leaf, and the root wakes
   with the result.
