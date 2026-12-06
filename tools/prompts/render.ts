@@ -14,16 +14,25 @@ const InputItem = Schema.Union([Instruction, Schema.Struct({})]);
 
 const ResponsesPayload = Schema.Struct({ input: Schema.Array(InputItem) });
 
-export const SystemPromptPayload = Schema.Union([AnthropicPayload, ResponsesPayload]);
+const GeminiPayload = Schema.Struct({ config: Schema.Struct({ systemInstruction: Schema.String }) });
+
+export const SystemPromptPayload = Schema.Union([AnthropicPayload, ResponsesPayload, GeminiPayload]);
 
 export type SystemPromptPayload = typeof SystemPromptPayload.Type;
 
 const isInstruction = Schema.is(Instruction);
 
-const systemBlocks = (payload: SystemPromptPayload) =>
-	"system" in payload
-		? Arr.map(payload.system, (block) => block.text)
-		: Arr.map(Arr.filter(payload.input, isInstruction), (item) => item.content);
+const systemBlocks = (payload: SystemPromptPayload) => {
+	if ("system" in payload) {
+		return Arr.map(payload.system, (block) => block.text);
+	}
+
+	if ("config" in payload) {
+		return [payload.config.systemInstruction];
+	}
+
+	return Arr.map(Arr.filter(payload.input, isInstruction), (item) => item.content);
+};
 
 export interface Capture {
 	readonly title: string;
