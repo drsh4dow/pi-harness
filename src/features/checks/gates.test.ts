@@ -63,7 +63,7 @@ const world = (name: string, packageJson = lintJson) =>
 		const runsOf = (script: string) =>
 			Effect.map(lines, (text) => Arr.filter(Str.split(text, "\n"), Str.startsWith(script)).length);
 
-		return { check, edit, runsOf };
+		return { fs, repo, check, edit, runsOf };
 	});
 
 const lint = ["bun", "run", "lint"];
@@ -145,6 +145,60 @@ test.concurrent.each([
 				const runs = yield* runsOf("lint");
 
 				expect(runs).toBe(expected);
+			}),
+		),
+	spawnLimit,
+);
+
+const gatesJson =
+	'{"scripts":{"check":"bun run --parallel lint types test","lint":"echo lint >> $RUNS","types":"echo types >> $RUNS","test":"echo test >> $RUNS; test -f fixed"},"checkInputs":{"lint":["src/lib"],"types":["src/lib"]}}';
+
+const check = ["bun", "run", "check"];
+
+const gateShown = (err: string, gate: string) =>
+	Option.getOrElse(Arr.findFirst(Str.split(err, "==> "), Str.startsWith(`bun run ${gate} <==\n`)), () => "");
+
+test.concurrent(
+	"bun run check keeps each passing gate's receipt when another gate fails, and a rerun runs only the fixed gate",
+	() =>
+		run(
+			Effect.gen(function* () {
+				const { fs, repo, check: checked, runsOf } = yield* world("gates", gatesJson);
+
+				const failed = yield* checked(check);
+
+				yield* fs.writeFileString(`${repo}/fixed`, "");
+
+				const fixed = yield* checked(check);
+				const runs = yield* Effect.forEach(["lint", "types", "test"], runsOf);
+
+				expect({ failed: failed.code, fixed: fixed.code, runs }).toEqual({ failed: 1, fixed: 0, runs: [1, 1, 2] });
+				expect(gateShown(failed.err, "test")).not.toContain("check: receipt");
+				expect(gateShown(failed.err, "lint")).toContain("check: receipt");
+				expect(gateShown(fixed.err, "lint")).toContain("so it did not run again");
+				expect(gateShown(fixed.err, "test")).not.toContain("so it did not run again");
+			}),
+		),
+	spawnLimit,
+);
+
+const chainedCheckJson =
+	'{"scripts":{"check":"bun run --parallel lint types && echo done","lint":"echo lint >> $RUNS","types":"echo types >> $RUNS"}}';
+
+test.concurrent(
+	"a check script of any other shape runs as one command with one receipt",
+	() =>
+		run(
+			Effect.gen(function* () {
+				const { check: checked, runsOf } = yield* world("other-shape", chainedCheckJson);
+
+				const first = yield* checked(check);
+				const second = yield* checked(check);
+				const runs = yield* Effect.forEach(["lint", "types"], runsOf);
+
+				expect({ code: second.code, runs }).toEqual({ code: 0, runs: [1, 1] });
+				expect(first.err).not.toContain("==>");
+				expect(second.err).toContain("`bun run check` passed on this tree");
 			}),
 		),
 	spawnLimit,

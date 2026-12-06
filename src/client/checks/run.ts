@@ -4,6 +4,7 @@ import * as Option from "effect/Option";
 import type * as PlatformError from "effect/PlatformError";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as Sink from "effect/Sink";
 import * as Stdio from "effect/Stdio";
 import * as Stream from "effect/Stream";
 
@@ -56,6 +57,45 @@ export const runShown = ({
 			return { exitCode, output: kept ? Option.some({ stdout: out.text(), stderr: err.text() }) : Option.none() };
 		}),
 	);
+
+export const said = (line: string) =>
+	Effect.flatMap(Stdio.Stdio, (stdio) => Stream.run(Stream.make(`${line}\n`), stdio.stderr({ endOnDone: false })));
+
+type Written = "stdout" | "stderr";
+
+export const shownWhenDone =
+	(header: string) =>
+	<Value, Failure, Services>(body: Effect.Effect<Value, Failure, Services>) =>
+		Effect.gen(function* () {
+			const stdio = yield* Stdio.Stdio;
+			const held: Array<readonly [Written, string | Uint8Array]> = [["stderr", `${header}\n`]];
+
+			const hold = (to: Written) => () =>
+				Sink.forEach((chunk: string | Uint8Array) =>
+					Effect.sync(() => {
+						held.push([to, chunk]);
+					}),
+				);
+
+			const holding = Stdio.make({
+				args: stdio.args,
+				stdin: stdio.stdin,
+				stdout: hold("stdout"),
+				stderr: hold("stderr"),
+			});
+
+			const show = Effect.forEach(
+				held,
+				([to, chunk]) =>
+					Stream.run(
+						Stream.make(chunk),
+						to === "stdout" ? stdio.stdout({ endOnDone: false }) : stdio.stderr({ endOnDone: false }),
+					),
+				{ discard: true },
+			);
+
+			return yield* Effect.ensuring(Effect.provideService(body, Stdio.Stdio, holding), Effect.ignore(show));
+		});
 
 export const replay = ({ stdout, stderr }: Output) =>
 	Effect.flatMap(Stdio.Stdio, (stdio) =>
