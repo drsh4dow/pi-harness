@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,9 @@ const sampleExemptions = join(fixtures, "sample-exemptions.txt");
 const noExemptions = "const approvedExemptions: readonly Exemption[] = [];\n";
 const kit = join(import.meta.dir, "..", "scripts", "kit.ts");
 const baselineFiles = ["budget.txt", "oxlint-suppressions.json", ".dependency-cruiser-known-violations.json"];
+const scratch = mkdtempSync(join(tmpdir(), "dunstify-kit-"));
+const repo = join(scratch, "repo");
+const built = join(scratch, "built");
 
 const run = (command: string[], cwd: string) => {
 	const done = Bun.spawnSync(command, { cwd, env: { ...process.env, XDG_CONFIG_HOME: cwd }, stderr: "pipe", stdout: "pipe" });
@@ -17,8 +20,7 @@ const run = (command: string[], cwd: string) => {
 
 const keptLines = (output: string) => output.split("\n").filter((line) => line.startsWith("kept "));
 
-const kitOnSample = (): string => {
-	const repo = mkdtempSync(join(tmpdir(), "dunstify-kit-"));
+const kitOnSample = () => {
 	cpSync(sample, repo, { recursive: true });
 	run(["git", "init", "-q"], repo);
 
@@ -41,19 +43,27 @@ const kitOnSample = (): string => {
 	expect(run(["bun", join(fixtures, "fill.ts"), repo, join(fixtures, "sample-fills.json")], repo).code).toBe(0);
 	expect(run(["node_modules/.bin/oxfmt", "package.json", "tsconfig.json", "oxlint.config.ts"], repo).code).toBe(0);
 	run(["git", "add", "-A"], repo);
-	return repo;
 };
+
+beforeAll(() => {
+	kitOnSample();
+	expect(run(["cp", "-a", repo, built], scratch).code).toBe(0);
+}, 240_000);
+
+beforeEach(() => {
+	rmSync(repo, { force: true, recursive: true });
+	expect(run(["cp", "-a", built, repo], scratch).code).toBe(0);
+});
+
+afterAll(() => {
+	rmSync(scratch, { force: true, recursive: true });
+});
 
 test(
 	"the kit's check passes raw on the sample, and its gates test fails each gate on a fixture",
 	() => {
-		const repo = kitOnSample();
-		try {
-			const check = run(["bun", "run", "check"], repo);
-			expect(check).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
-		} finally {
-			rmSync(repo, { force: true, recursive: true });
-		}
+		const check = run(["bun", "run", "check"], repo);
+		expect(check).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
 	},
 	{ timeout: 240_000 },
 );
@@ -61,20 +71,15 @@ test(
 test(
 	"an exemption on an owner's file keeps that owner's API allowed there and still bans the other owners' APIs",
 	() => {
-		const repo = kitOnSample();
 		const store = "src/client/links-store/index.ts";
-		try {
-			writeFileSync(join(repo, store), `${readFileSync(join(repo, store), "utf8")}\nexport const probe = fetch;\n`);
-			const lint = run(["node_modules/.bin/oxlint", store], repo);
-			const reports = (use: string) => lint.output.split("\n").filter((line) => line.includes(`Call ${use}`)).length;
-			expect({ code: lint.code, fetch: reports("isReachable"), store: reports("readLinks or addLink") }).toEqual({
-				code: 1,
-				fetch: 1,
-				store: 0,
-			});
-		} finally {
-			rmSync(repo, { force: true, recursive: true });
-		}
+		writeFileSync(join(repo, store), `${readFileSync(join(repo, store), "utf8")}\nexport const probe = fetch;\n`);
+		const lint = run(["node_modules/.bin/oxlint", store], repo);
+		const reports = (use: string) => lint.output.split("\n").filter((line) => line.includes(`Call ${use}`)).length;
+		expect({ code: lint.code, fetch: reports("isReachable"), store: reports("readLinks or addLink") }).toEqual({
+			code: 1,
+			fetch: 1,
+			store: 0,
+		});
 	},
 	{ timeout: 240_000 },
 );
@@ -82,7 +87,6 @@ test(
 test(
 	"tools/budget.ts records a baseline that only falls, and finish refuses while a count is left, then deletes the baseline and restores the raw gates",
 	() => {
-		const repo = kitOnSample();
 		const read = (file: string) => readFileSync(join(repo, file), "utf8");
 		const plant = (file: string, text: string) => {
 			writeFileSync(join(repo, file), text);
@@ -90,52 +94,48 @@ test(
 		};
 		const check = () => run(["bun", "run", "check"], repo);
 		const budget = (...verb: string[]) => run(["bun", "tools/budget.ts", ...verb], repo);
-		try {
-			const rawManifest = read("package.json");
-			const rawLimits = read("size-limits.txt");
-			plant("src/planted.ts", '// planted\nexport * from "#src/features/links/route.ts";\n\ndebugger;\n');
-			mkdirSync(join(repo, "data"));
-			writeFileSync(join(repo, "data/huge.txt"), "x".repeat(20_001));
+		const rawManifest = read("package.json");
+		const rawLimits = read("size-limits.txt");
+		plant("src/planted.ts", '// planted\nexport * from "#src/features/links/route.ts";\n\ndebugger;\n');
+		mkdirSync(join(repo, "data"));
+		writeFileSync(join(repo, "data/huge.txt"), "x".repeat(20_001));
 
-			expect(budget("record").code).toBe(0);
-			const { scripts } = JSON.parse(read("package.json"));
-			expect(scripts.check).toBe("bun run gates && bun test");
-			expect(scripts.gates).toEndWith("&& bun tools/registry.ts --check && bun tools/budget.ts");
-			expect(scripts.gates).not.toContain("depcruise");
-			expect(read("size-limits.txt")).toBe(`${rawLimits}data/huge.txt 5001 baseline\n`);
-			expect(read("budget.txt")).toBe("src/planted.ts no-comments 1\n");
-			expect(read("oxlint-suppressions.json")).toContain('"no-debugger"');
-			expect(read(".dependency-cruiser-known-violations.json")).toContain('"name": "edge-file"');
-			expect(check()).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
+		expect(budget("record").code).toBe(0);
+		const { scripts } = JSON.parse(read("package.json"));
+		expect(scripts.check).toBe("bun run gates && bun test");
+		expect(scripts.gates).toEndWith("&& bun tools/registry.ts --check && bun tools/budget.ts");
+		expect(scripts.gates).not.toContain("depcruise");
+		expect(read("size-limits.txt")).toBe(`${rawLimits}data/huge.txt 5001 baseline\n`);
+		expect(read("budget.txt")).toBe("src/planted.ts no-comments 1\n");
+		expect(read("oxlint-suppressions.json")).toContain('"no-debugger"');
+		expect(read(".dependency-cruiser-known-violations.json")).toContain('"name": "edge-file"');
+		expect(check()).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
 
-			const recorded = baselineFiles.map((file) => read(file));
-			plant("src/planted-two.ts", "debugger;\n");
-			expect(check().code).not.toBe(0);
-			expect(budget("record")).toMatchObject({ code: 1, output: expect.stringContaining("record only lowers the baseline") });
-			expect(baselineFiles.map((file) => read(file))).toEqual(recorded);
+		const recorded = baselineFiles.map((file) => read(file));
+		plant("src/planted-two.ts", "debugger;\n");
+		expect(check().code).not.toBe(0);
+		expect(budget("record")).toMatchObject({ code: 1, output: expect.stringContaining("record only lowers the baseline") });
+		expect(baselineFiles.map((file) => read(file))).toEqual(recorded);
 
-			rmSync(join(repo, "src/planted.ts"));
-			rmSync(join(repo, "src/planted-two.ts"));
-			expect(check()).toMatchObject({ code: 1, output: expect.stringContaining("Run bun tools/budget.ts record") });
-			expect(budget("record").code).toBe(0);
-			expect(baselineFiles.map((file) => read(file).trim())).toEqual(["", "{}", "[]"]);
-			expect(check()).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
+		rmSync(join(repo, "src/planted.ts"));
+		rmSync(join(repo, "src/planted-two.ts"));
+		expect(check()).toMatchObject({ code: 1, output: expect.stringContaining("Run bun tools/budget.ts record") });
+		expect(budget("record").code).toBe(0);
+		expect(baselineFiles.map((file) => read(file).trim())).toEqual(["", "{}", "[]"]);
+		expect(check()).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
 
-			mkdirSync(join(repo, "pins"));
-			writeFileSync(join(repo, "pins/links.scenario"), "run true\n");
-			expect(budget("finish")).toMatchObject({ code: 1, output: expect.stringContaining("data/huge.txt 5001 baseline") });
-			expect(existsSync(join(repo, "pins"))).toBe(true);
+		mkdirSync(join(repo, "pins"));
+		writeFileSync(join(repo, "pins/links.scenario"), "run true\n");
+		expect(budget("finish")).toMatchObject({ code: 1, output: expect.stringContaining("data/huge.txt 5001 baseline") });
+		expect(existsSync(join(repo, "pins"))).toBe(true);
 
-			rmSync(join(repo, "data"), { recursive: true });
-			expect(budget("record").code).toBe(0);
-			expect(read("size-limits.txt")).toBe(rawLimits);
-			expect(budget("finish").code).toBe(0);
-			expect([...baselineFiles, "pins", "tools/budget.ts"].filter((file) => existsSync(join(repo, file)))).toEqual([]);
-			expect(read("package.json")).toBe(rawManifest);
-			expect(check()).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
-		} finally {
-			rmSync(repo, { force: true, recursive: true });
-		}
+		rmSync(join(repo, "data"), { recursive: true });
+		expect(budget("record").code).toBe(0);
+		expect(read("size-limits.txt")).toBe(rawLimits);
+		expect(budget("finish").code).toBe(0);
+		expect([...baselineFiles, "pins", "tools/budget.ts"].filter((file) => existsSync(join(repo, file)))).toEqual([]);
+		expect(read("package.json")).toBe(rawManifest);
+		expect(check()).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
 	},
 	{ timeout: 240_000 },
 );
