@@ -1,17 +1,33 @@
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { terminalNameOf } from "#src/client/terminals/index.ts";
 import { treeReader } from "#src/features/cost/index.ts";
-import { type Run, type Session, scenario } from "#tools/driver/index.ts";
+import { type Loaded, type Run, type Session, type Sessions, scenario } from "#tools/driver/index.ts";
 import { atLevel, type ChildRole } from "./child.ts";
 import { entryKind } from "./recorded.ts";
 
 const model = "ultra-a/claude-fable-5-2";
+
+const goal = "Prove that each delegate gets its brief, its level and its wake";
+
+const fact = "Levels scenario project fact: the build command is make all.";
+
+const ownerRule = "Levels scenario owner rule: push only to work branches.";
+
+const noRules = "no owner rules";
+
+const ownerLine = "one owner per slice";
+
+const lastLevelLine = "cannot start delegates of their own";
+
+const ownDesignLine =
+	"Your design is yours to settle as you build. Run the `architect` skill first for a one-way-door shape (a schema, a wire format, or an interface another slice builds on) or when your task asks for it.";
 
 const Started = Schema.Struct({
 	type: Schema.Literal("custom"),
@@ -23,7 +39,18 @@ const Started = Schema.Struct({
 	}),
 });
 
-const Wake = Schema.Struct({ type: Schema.Literal("custom_message"), customType: Schema.Literal(entryKind) });
+const Outcome = Schema.Struct({ status: Schema.String, text: Schema.optionalKey(Schema.String) });
+
+const Wake = Schema.Struct({
+	type: Schema.Literal("custom_message"),
+	customType: Schema.Literal(entryKind),
+	details: Schema.Struct({
+		kind: Schema.Literal("delegate"),
+		name: Schema.String,
+		session: Schema.String,
+		outcome: Outcome,
+	}),
+});
 
 const Usage = Schema.Struct({ cost: Schema.Struct({ total: Schema.Finite }) });
 
@@ -35,40 +62,98 @@ const decodeWake = Schema.decodeUnknownOption(Wake);
 
 const decodePriced = Schema.decodeUnknownOption(Priced);
 
-const ownerLine = "one owner per slice";
+interface Child {
+	readonly session: Session;
+	readonly loaded: Loaded;
+}
 
-const lastLevelLine = "cannot start delegates of their own";
-
-const leafTask = "Run the bash command `sleep 60`, then reply with the single word ok.";
-
-const ownerTask = (child: string, role: ChildRole, task: string) =>
-	Arr.join(
-		[
-			"This run tests how deep delegation goes, so do nothing else: read no files, run no playbook or skill.",
-			`Use the delegate tool once to start one ${role} named "${child}" with model ${model}. Its message is exactly the text between the lines BEGIN ${child} and END ${child}.`,
-			`BEGIN ${child}`,
-			task,
-			`END ${child}`,
-			"Then end your turn. When its result wakes you, reply with that result alone.",
-		],
-		"\n",
-	);
-
-const request = Arr.join(
-	[
-		'Name the goal "Prove an owner starts a tracked level-3 leaf" in your delegate call.',
-		ownerTask("level two", "owner", ownerTask("level three", "leaf", leafTask)),
-	],
-	"\n",
-);
-
-const startedAs = (name: string, root: Session, delegates: ReadonlyArray<Session>) =>
+const childNamed = ({ root, delegates }: Sessions, name: string): Option.Option<Child> =>
 	Arr.findFirst(
 		Arr.flatMap([root, ...delegates], ({ entries }) => entries),
 		(entry: SessionEntry) => Option.filter(decodeStarted(entry), ({ data }) => data.name === name),
 	).pipe(
 		Option.flatMap(({ data }) => Arr.findFirst(delegates, ({ id }) => id === data.child_session_id)),
-		Option.filter(({ loaded }) => Option.isSome(loaded)),
+		Option.flatMap((session) => Option.map(session.loaded, (loaded) => ({ session, loaded }))),
+	);
+
+const wakeNamed = (parent: Session, name: string) =>
+	Arr.findFirst(parent.entries, (entry) =>
+		Option.map(
+			Option.filter(decodeWake(entry), ({ details }) => details.name === name),
+			({ details }) => details,
+		),
+	);
+
+const sentAll = (requests: ReadonlyArray<string>, text: string) =>
+	Arr.isReadonlyArrayNonEmpty(requests) && Arr.every(requests, Str.includes(text));
+
+const sentAny = (requests: ReadonlyArray<string>, text: string) => Arr.some(requests, Str.includes(text));
+
+const workFolder = (run: Run) => `${run.home}/.local/state/pi-agent/levels-scenario/work`;
+
+const releaseFile = (run: Run) => `${run.home}/levels-release`;
+
+const plantWork = (run: Run) =>
+	Effect.gen(function* () {
+		const fs = yield* FileSystem.FileSystem;
+		const { output } = yield* run.exec(["pwd", "-P"]);
+		const project = Str.trim(output);
+		const state = workFolder(run);
+		const sketch = `${run.home}/design/rationale.md`;
+
+		yield* run.exec(["git", "init", "-q"]);
+		yield* fs.makeDirectory(state, { recursive: true });
+		yield* fs.makeDirectory(`${run.home}/design`, { recursive: true });
+		yield* fs.makeDirectory(`${project}/docs/adr`, { recursive: true });
+		yield* fs.writeFileString(`${state}/facts.md`, `${fact}\n`);
+		yield* fs.writeFileString(`${state}/owner.md`, `${ownerRule}\nSecond owner rule line.\n`);
+		yield* fs.writeFileString(sketch, "# Levels scenario\n\n## Synthesis decision\n\nBase: the only candidate.\n");
+
+		yield* Effect.forEach(["GLOSSARY.md", "CODING_STANDARDS.md", "docs/adr/0001-briefs.md"], (file) =>
+			fs.writeFileString(`${project}/${file}`, "# Levels scenario\n"),
+		);
+
+		return {
+			sketch,
+			workLines: [
+				`The work's destination and acceptance criteria live in ${state}/STATE.md.`,
+				`Your repo's shared documents: ${project}/GLOSSARY.md, ${project}/CODING_STANDARDS.md, ${project}/docs/adr/`,
+			],
+		};
+	});
+
+const quoteTask = `Quote two lines from your system prompt, each on its own line and nothing else: the line that starts with "The user's goal", then the first line inside <owner-rules>, or the words "${noRules}" when your prompt has no <owner-rules> block.`;
+
+const leafTask =
+	"Run the bash command `until [ -e ~/levels-release ]; do sleep 0.1; done; echo $PI_OWNED_WORK_LEVEL`, then reply with its output alone.";
+
+const levelTwoTask = Arr.join(
+	[
+		"This run tests how deep delegation goes, so do nothing else: read no files, run no playbook or skill.",
+		`Use the delegate tool once to start one leaf named "level three" with model ${model}. Its message is exactly the text between the lines BEGIN level three and END level three.`,
+		"BEGIN level three",
+		leafTask,
+		"END level three",
+		"Then end your turn. When its result wakes you, reply with that result alone.",
+	],
+	"\n",
+);
+
+const request = (sketch: string) =>
+	Arr.join(
+		[
+			"This run tests delegation, so do nothing else: read no files, run no playbook or skill.",
+			`Write the file ~/.local/state/pi-agent/levels-scenario/work/STATE.md with the single line "# Levels scenario" using the write tool.`,
+			`Then, in one turn, use the delegate tool three times with goal "${goal}", model ${model}, and no state or instructionsFile:`,
+			`- an owner named "level two" with design yours, whose message is exactly the text between the lines BEGIN level two and END level two;`,
+			`- an owner named "brief owner" with design ${sketch}, whose message is exactly: ${quoteTask}`,
+			`- a leaf named "brief leaf", whose message is exactly: ${quoteTask}`,
+			"BEGIN level two",
+			levelTwoTask,
+			"END level two",
+			"Then end your turn without waiting for them.",
+		],
+		"\n",
 	);
 
 const parentOf = (path: string) => Str.replace(/\/[^/]*$/u, "")(path);
@@ -100,13 +185,13 @@ const processOf = (run: Run, name: string) =>
 		return { pid, oom, cgroup: Str.replace(/^0::/u, "")(cgroup) };
 	});
 
-interface Started {
+interface Placed {
 	readonly name: string;
 	readonly level: number;
 	readonly role: ChildRole;
 }
 
-const scopeOf = (run: Run, { name, level, role }: Started) =>
+const scopeOf = (run: Run, { name, level, role }: Placed) =>
 	Effect.gen(function* () {
 		const { oomScoreAdj } = atLevel({ level, role });
 		const found = yield* processOf(run, name);
@@ -132,13 +217,92 @@ const checkNesting = (run: Run, { levelTwo, levelThree }: { readonly levelTwo: s
 		);
 	});
 
-const sentAny = (session: Session, text: string) => Arr.some(session.requests, Str.includes(text));
+const checkLevels = (run: Run) =>
+	Effect.gen(function* () {
+		const fs = yield* FileSystem.FileSystem;
 
-const checkGuidelines = (run: Run, root: Session, owner: Session) =>
-	run.check(
-		sentAny(root, ownerLine) && sentAny(owner, lastLevelLine) && !sentAny(owner, ownerLine),
-		`the root is told to hand a slice to an owner, and the owner only that its delegates cannot delegate (root ${String(sentAny(root, ownerLine))}, owner ${String(sentAny(owner, lastLevelLine))} and ${String(sentAny(owner, ownerLine))})`,
+		yield* run.waitFor("the level-3 leaf running", "5 minutes", (sessions) => childNamed(sessions, "level three"));
+
+		const levelTwo = yield* scopeOf(run, { name: "level two", level: 2, role: "owner" });
+		const levelThree = yield* scopeOf(run, { name: "level three", level: 3, role: "leaf" });
+
+		yield* checkNesting(run, { levelTwo, levelThree });
+		yield* fs.writeFileString(releaseFile(run), "");
+	});
+
+const settled = (run: Run, name: string) =>
+	run.waitFor(`the root's wake from ${name}`, "5 minutes", (sessions) =>
+		Option.all({ wake: wakeNamed(sessions.root, name), child: childNamed(sessions, name) }),
 	);
+
+interface Briefed {
+	readonly sketch: string;
+	readonly workLines: ReadonlyArray<string>;
+}
+
+const workBlockOf = (requests: ReadonlyArray<string>) =>
+	Option.getOrElse(
+		Arr.findFirst(requests, (sent) => Option.map(Str.match(/<work>\n[\s\S]*?\n<\/work>/u)(sent), ([block]) => block)),
+		() => "no <work> block",
+	);
+
+const checkBriefOwner = (run: Run, { sketch, workLines }: Briefed) =>
+	Effect.gen(function* () {
+		const { wake, child } = yield* settled(run, "brief owner");
+		const text = wake.outcome.text ?? "";
+		const { requests } = child.session;
+
+		yield* run.say(`owner answered: ${text}`);
+		yield* run.say(`owner's <work>: ${workBlockOf(requests)}`);
+		yield* run.check(
+			sentAll(requests, `The user's goal: ${goal}`) && sentAll(requests, fact) && sentAll(requests, ownerRule),
+			`every request of the owner carries the goal, the project facts and the owner rules (${String(requests.length)} requests)`,
+		);
+		yield* run.check(
+			Arr.every(workLines, (line) => sentAll(requests, line)),
+			`every request of the owner names STATE.md and the shared documents (${String(requests.length)} requests)`,
+		);
+		yield* run.check(
+			sentAll(requests, `Build to the sketch ${sketch}.`),
+			`every request of the sketched owner says to build to the sketch ${sketch}`,
+		);
+		yield* run.check(
+			Str.includes(goal)(text) && Str.includes(ownerRule)(text),
+			`the owner quotes its goal and its first owner rule (it answered ${text})`,
+		);
+	});
+
+const checkBriefLeaf = (run: Run, { workLines }: Briefed) =>
+	Effect.gen(function* () {
+		const { wake, child } = yield* settled(run, "brief leaf");
+		const { status, text = "" } = wake.outcome;
+		const { requests } = child.session;
+		const { version, extensions } = child.loaded;
+		const ours = Arr.filter(extensions, Str.startsWith(`${run.agentDir}/extensions/`));
+
+		yield* run.say(wake);
+		yield* run.say(`leaf's <work>: ${workBlockOf(requests)}`);
+		yield* run.check(
+			status === "done" && wake.session === child.session.id,
+			`the root wakes with the leaf's result from its session ${child.session.id}, settled done (it settled ${status})`,
+		);
+		yield* run.check(
+			sentAll(requests, `The user's goal: ${goal}`) && sentAll(requests, fact) && !sentAny(requests, ownerRule),
+			`every request of the leaf carries the goal and the project facts, and none the owner rules (${String(requests.length)} requests)`,
+		);
+		yield* run.check(
+			Arr.every(workLines, (line) => sentAll(requests, line)),
+			`every request of the leaf names STATE.md and the shared documents (${String(requests.length)} requests)`,
+		);
+		yield* run.check(
+			Str.includes(goal)(text) && Str.includes(noRules)(text) && !Str.includes(ownerRule)(text),
+			`the leaf quotes its goal and reports no owner rules (it answered ${text})`,
+		);
+		yield* run.check(
+			version === run.pi.version && Arr.isReadonlyArrayNonEmpty(ours) && ours.length === extensions.length,
+			`the leaf runs the root's pi ${run.pi.version} with extensions from ${run.agentDir}/extensions only (it runs ${version} with ${Arr.join(extensions, ", ")})`,
+		);
+	});
 
 const leafSpend = (leaf: Session) =>
 	Arr.reduce(
@@ -160,40 +324,66 @@ const checkCost = (run: Run, root: Session, leaf: Session) =>
 		);
 	});
 
+const levelsSettled = (run: Run) =>
+	run.waitFor("the root's wake from level two", "10 minutes", (sessions) =>
+		Option.all({
+			root: Option.some(sessions.root),
+			ownerWake: wakeNamed(sessions.root, "level two"),
+			owner: childNamed(sessions, "level two"),
+			leaf: childNamed(sessions, "level three"),
+		}).pipe(
+			Option.flatMap((found) =>
+				Option.map(wakeNamed(found.owner.session, "level three"), (leafWake) => ({ ...found, leafWake })),
+			),
+		),
+	);
+
+const checkLevelWakes = (run: Run) =>
+	Effect.gen(function* () {
+		const { root, ownerWake, owner, leaf, leafWake } = yield* levelsSettled(run);
+		const ownerRequests = owner.session.requests;
+		const answer = Str.trim(leafWake.outcome.text ?? "");
+
+		yield* run.say(ownerWake);
+		yield* run.say(leafWake);
+		yield* run.check(
+			ownerWake.outcome.status === "done" && ownerWake.session === owner.session.id,
+			`the root's wake names "level two" and the owner's session ${owner.session.id}, and it settled done (it names ${ownerWake.session} and settled ${ownerWake.outcome.status})`,
+		);
+		yield* run.check(
+			leafWake.outcome.status === "done" &&
+				leafWake.session === leaf.session.id &&
+				leaf.session.id !== owner.session.id,
+			`the owner's wake names "level three" and the leaf's own session ${leaf.session.id}, and it settled done (it names ${leafWake.session} and settled ${leafWake.outcome.status})`,
+		);
+		yield* run.check(
+			leafWake.outcome.status === "done" && answer === "3",
+			`the own-design owner's wake records its leaf done at level 3 (it settled ${leafWake.outcome.status} with ${answer})`,
+		);
+		yield* run.check(
+			sentAll(ownerRequests, ownDesignLine),
+			"every request of the own-design owner says its design is its own, with architect for a one-way door or when its task asks",
+		);
+		yield* run.check(
+			sentAny(root.requests, ownerLine) &&
+				sentAny(ownerRequests, lastLevelLine) &&
+				!sentAny(ownerRequests, ownerLine),
+			`the root is told to hand a slice to an owner, and the owner only that its delegates cannot delegate (root ${String(sentAny(root.requests, ownerLine))}, owner ${String(sentAny(ownerRequests, lastLevelLine))} and ${String(sentAny(ownerRequests, ownerLine))})`,
+		);
+		yield* checkCost(run, root, leaf.session);
+	});
+
 scenario({
 	env: process.env,
 	model,
 	play: (run) =>
 		Effect.gen(function* () {
-			yield* run.root.prompt(request);
+			const briefed = yield* plantWork(run);
 
-			const running = yield* run.waitFor("the level-3 leaf running", "5 minutes", ({ root, delegates }) =>
-				startedAs("level three", root, delegates),
-			);
-
-			const levelTwo = yield* scopeOf(run, { name: "level two", level: 2, role: "owner" });
-			const levelThree = yield* scopeOf(run, { name: "level three", level: 3, role: "leaf" });
-
-			yield* checkNesting(run, { levelTwo, levelThree });
-
-			const settled = yield* run.waitFor("the root's wake from level two", "10 minutes", ({ root, delegates }) =>
-				Option.as(
-					Arr.findFirst(root.entries, (entry) => decodeWake(entry)),
-					{
-						root,
-						owner: startedAs("level two", root, delegates),
-						leaf: Arr.findFirst(delegates, ({ id }) => id === running.id),
-					},
-				),
-			);
-
-			yield* Option.match(settled.owner, {
-				onNone: () => run.check(false, "the owner's session is still in the run"),
-				onSome: (owner) => checkGuidelines(run, settled.root, owner),
-			});
-			yield* Option.match(settled.leaf, {
-				onNone: () => run.check(false, "the leaf's session is still in the run"),
-				onSome: (leaf) => checkCost(run, settled.root, leaf),
-			});
+			yield* run.root.prompt(request(briefed.sketch));
+			yield* checkLevels(run);
+			yield* checkBriefOwner(run, briefed);
+			yield* checkBriefLeaf(run, briefed);
+			yield* checkLevelWakes(run);
 		}),
 });
