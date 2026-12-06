@@ -60,7 +60,7 @@ export const guideEvents: ReadonlyArray<GuideEvent> = [
 		name: "edit a migration or schema",
 		guides: ["blast-radius"],
 		trigger: edit(/\/migrations?\/|\.sql$|schema\.(?:ts|prisma)$/u),
-		blocks: false,
+		blocks: true,
 	},
 	{
 		name: "edit .ts",
@@ -73,10 +73,12 @@ export const guideEvents: ReadonlyArray<GuideEvent> = [
 	{ name: "edit an ADR", guides: ["documentation-and-adrs"], trigger: edit(/\/adr\/[^/]+\.md$/u), blocks: false },
 	{ name: "group of 3+ leaves", guides: ["swarm"], trigger: { kind: "group", size: 3 }, blocks: true },
 	{
-		name: "media reference",
+		name: "local media in a PR or issue",
 		guides: ["dumpfile"],
-		trigger: call(/!\[[^\]]*\]\([^)]+\.(?:png|gif|jpe?g|mp4|webm)|<(?:img|video) |user-attachments\/assets/u),
-		blocks: false,
+		trigger: call(
+			/gh (?:pr|issue) (?:create|comment|edit)\b[\s\S]*?(?:!\[[^\]]*\]\(|<(?:img|video)\b[^>]*?\bsrc=\\*["']?)(?!https?:|\/\/)[^\s"'()<>\\]+\.(?:png|gif|jpe?g|webp|mp4|webm|mov)\b/iu,
+		),
+		blocks: true,
 	},
 ];
 
