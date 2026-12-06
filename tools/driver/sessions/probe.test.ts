@@ -159,7 +159,7 @@ const everyEvent: ReadonlyArray<Step> = [
 	{ event: "before_provider_request", payload: { messages: [{ role: "user", content: "hi" }] } },
 ];
 
-test("with PI_DRIVER_PROBE unset the probe writes nothing", () =>
+test.concurrent("with PI_DRIVER_PROBE unset the probe writes nothing", () =>
 	inHome((home) =>
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -172,7 +172,7 @@ test("with PI_DRIVER_PROBE unset the probe writes nothing", () =>
 		}),
 	));
 
-test("each session start, agent start and provider request appends one record to <pid>.jsonl", () =>
+test.concurrent("each session start, agent start and provider request appends one record to <pid>.jsonl", () =>
 	inHome((home) =>
 		Effect.gen(function* () {
 			const { pid, files, records } = yield* probe({ home, steps: everyEvent });
@@ -189,7 +189,7 @@ test("each session start, agent start and provider request appends one record to
 		}),
 	));
 
-test("no handler returns a value to pi", () =>
+test.concurrent("no handler returns a value to pi", () =>
 	inHome((home) =>
 		Effect.gen(function* () {
 			const { returned } = yield* probe({ home, steps: everyEvent });
@@ -198,7 +198,7 @@ test("no handler returns a value to pi", () =>
 		}),
 	));
 
-test("a session start records the model, its context window, pi's settings and the core socket", () =>
+test.concurrent("a session start records the model, its context window, pi's settings and the core socket", () =>
 	inHome((home) =>
 		Effect.gen(function* () {
 			const settings = { compaction: { enabled: true }, theme: "dark" };
@@ -220,7 +220,7 @@ test("a session start records the model, its context window, pi's settings and t
 		}),
 	));
 
-test("extensions lists each file that registered a tool or a command once, links resolved, sorted", () =>
+test.concurrent("extensions lists each file that registered a tool or a command once, links resolved, sorted", () =>
 	inHome((home) =>
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -244,7 +244,7 @@ test("extensions lists each file that registered a tool or a command once, links
 		}),
 	));
 
-test("extensions leaves out built-in tools and skill and prompt commands", () =>
+test.concurrent("extensions leaves out built-in tools and skill and prompt commands", () =>
 	inHome((home) =>
 		Effect.gen(function* () {
 			const [tool, skill, prompt] = [`${home}/tool.ts`, `${home}/SKILL.md`, `${home}/prompt.md`];
@@ -269,7 +269,7 @@ test("extensions leaves out built-in tools and skill and prompt commands", () =>
 		}),
 	));
 
-test("a tool an extension registers in its own session_start handler shows from the first agent start", () =>
+test.concurrent("a tool an extension registers in its own session_start handler shows from the first agent start", () =>
 	inHome((home) =>
 		Effect.gen(function* () {
 			const tool = `${home}/tool.ts`;
