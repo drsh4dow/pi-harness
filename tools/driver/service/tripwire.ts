@@ -19,9 +19,12 @@ const holdingAny = ([first, ...rest]: Names) => [
 
 export const guardedFolders = (home: string) => [`${home}/.pi/agent/sessions`, `${home}/.local/state`];
 
-export const strayed = Effect.fn("strayed")(function* (input: { readonly home: string; readonly names: Names }) {
+export const strayed = Effect.fn("strayed")(function* (input: {
+	readonly folders: ReadonlyArray<string>;
+	readonly names: Names;
+}) {
 	const fs = yield* FileSystem.FileSystem;
-	const roots = yield* Effect.filter(guardedFolders(input.home), (folder) => fs.exists(folder));
+	const roots = yield* Effect.filter(input.folders, (folder) => fs.exists(folder));
 
 	if (Arr.isReadonlyArrayEmpty(roots)) {
 		return [];
@@ -38,7 +41,7 @@ export const strayed = Effect.fn("strayed")(function* (input: { readonly home: s
 });
 
 export const leftAlone = Effect.fn("leftAlone")(
-	function* (layout: Layout) {
+	function* (layout: Layout, readOnly: ReadonlyArray<string>) {
 		const fs = yield* FileSystem.FileSystem;
 		const refused = (yield* fs.exists(layout.refused)) ? yield* fs.readFileString(layout.refused) : "";
 		const outside = Arr.filter(Str.split(refused, "\n"), Str.isNonEmpty);
@@ -50,7 +53,8 @@ export const leftAlone = Effect.fn("leftAlone")(
 		}
 
 		const home = yield* Config.String("HOME");
-		const leaked = yield* strayed({ home, names: [layout.id, layout.coreSession] });
+		const folders = Arr.difference(guardedFolders(home), readOnly);
+		const leaked = yield* strayed({ folders, names: [layout.id, layout.coreSession] });
 
 		return Arr.isReadonlyArrayNonEmpty(leaked)
 			? yield* SetupFailed.make({ message: `the run wrote under your folders: ${Arr.join(leaked, " ")}` })

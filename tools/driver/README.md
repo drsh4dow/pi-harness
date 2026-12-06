@@ -76,7 +76,8 @@ every run, the driver exits 2 naming each folder the wrapper refused. The run's 
 there by absolute path gets a read-only error, and the run goes on. Your `auth.json` and the rest of `~/.pi/agent/`
 stay writable. A folder that does not exist when the run starts is left unmounted, so a fresh home still runs, and the
 run could create it. For that case a tripwire exits 2 after the run, listing each name under those two folders that
-holds the run's id or its core's session. It is not a sandbox: a hostile process, such as one that starts a
+holds the run's id or its core's session. It looks only under a folder the service did not mount, so under both with
+`PI_DRIVER_SERVICE=1`, where no service of the run's own mounts them. It is not a sandbox: a hostile process, such as one that starts a
 `systemd-run --user` service of its own outside the run's, is out of its scope.
 
 ## Write one

@@ -8,6 +8,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 
+import { mountedReadOnly } from "./service.ts";
+
 const isAlive = (pid: number) => {
 	try {
 		process.kill(pid, 0);
@@ -221,4 +223,23 @@ test("a run whose home lacks the session and state folders still runs", () =>
 
 			expect(touched).toEqual([true]);
 		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test("a run's service names the folders it keeps read-only: each one that existed when it started", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const home = yield* fs.makeTempDirectoryScoped({ directory: "/tmp" });
+
+			yield* fs.makeDirectory(`${home}/.pi/agent/sessions`, { recursive: true });
+
+			const driver = driverOf({ argv: ["sh", "-c", String.raw`printf "%s\n" "$PI_DRIVER_READ_ONLY"`], home });
+			const lines = yield* linesOf(driver).pipe(Stream.take(1), Stream.runCollect);
+
+			yield* Effect.promise(() => driver.exited);
+
+			expect(Arr.flatMap(lines, (line) => mountedReadOnly({ PI_DRIVER_READ_ONLY: line }))).toEqual([
+				`${home}/.pi/agent/sessions`,
+			]);
+		}).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 	));
