@@ -2,6 +2,7 @@ import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
@@ -19,6 +20,11 @@ export interface PromptCase {
 export type Side = { readonly kind: "ref"; readonly ref: string } | { readonly kind: "working tree" };
 
 export const workingTree: Side = { kind: "working tree" };
+
+export type Selection =
+	| { readonly kind: "files"; readonly files: readonly [string, ...Array<string>] }
+	| { readonly kind: "all" }
+	| { readonly kind: "changed"; readonly base: string };
 
 type Source = "cache" | "live";
 
@@ -71,10 +77,39 @@ export const selected = ({
 }: {
 	readonly cases: ReadonlyArray<PromptCase>;
 	readonly files: ReadonlyArray<string>;
+}) => Arr.filter(cases, ({ context }) => Arr.some(context, (file) => Arr.contains(files, file)));
+
+const linesOf = (output: string) => Arr.filter(Str.split(output, "\n"), Str.isNonEmpty);
+
+export const changedFiles = Effect.fn("changedFiles")(function* ({
+	root,
+	base,
+}: {
+	readonly root: string;
+	readonly base: string;
+}) {
+	const tracked = yield* git({ args: ["-C", root, "diff", "--name-only", "--merge-base", base] });
+	const untracked = yield* git({ args: ["-C", root, "ls-files", "--others", "--exclude-standard"] });
+
+	return Arr.dedupe([...linesOf(tracked), ...linesOf(untracked)]);
+});
+
+export const casesFor = ({
+	root,
+	cases,
+	selection,
+}: {
+	readonly root: string;
+	readonly cases: ReadonlyArray<PromptCase>;
+	readonly selection: Selection;
 }) =>
-	Arr.isReadonlyArrayEmpty(files)
-		? cases
-		: Arr.filter(cases, ({ context }) => Arr.some(context, (file) => Arr.contains(files, file)));
+	Match.value(selection).pipe(
+		Match.discriminatorsExhaustive("kind")({
+			all: () => Effect.succeed(cases),
+			files: ({ files }) => Effect.succeed(selected({ cases, files })),
+			changed: ({ base }) => Effect.map(changedFiles({ root, base }), (files) => selected({ cases, files })),
+		}),
+	);
 
 const resultOf = (passAt: number, right: Letter, outcomes: ReadonlyArray<Outcome>): Result => {
 	const rightAnswers = Arr.filter(outcomes, (outcome) => Outcome.$is("Answer")(outcome) && outcome.letter === right);

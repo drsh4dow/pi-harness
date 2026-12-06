@@ -21,3 +21,4 @@ The prompt layer states the intent of TigerBeetle's Tiger Style without naming i
 - Code-enforced behaviors get code tests, not prompt cases.
 - A case runs 3 trials by default and passes at 3 right answers. `--strict` runs 5 trials and passes at 4.
 - Results are cached by content, so a rerun on unchanged text makes no model calls. `--fresh` asks again and replaces the cached results.
+- With no files named, the runner picks the cases on files changed since the base, which is `main` unless `--base` names another ref. `--all` runs every case.
