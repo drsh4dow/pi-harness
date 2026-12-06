@@ -23,10 +23,10 @@ A scenario runs the worktree as it is, uncommitted edits included. A headless ro
 
 ```sh
 bun install
-bun src/features/owned-work/brief/brief.scenario.ts
+bun src/features/owned-work/levels.scenario.ts
 ```
 
-Run the scenario the feature file names. This one proves each delegate gets its brief by role. The driver builds a scratch world on this worktree's `agent/` and tears it down. It is up once it prints `agent <path>`.
+Run the scenario the feature file names. This one proves a root starts an owner, the owner starts a leaf, and each gets its role's brief. The driver builds a scratch world on this worktree's `agent/` and tears it down. It is up once it prints `agent <path>`.
 
 **Headless root.** Pin the commit under test with `pin-checkout.sh`, so an edit mid-run cannot change the prompts the run reads. The pin is its own repo with no remote, so a root's `git branch` or `git push` lands there and `$repo` stays as it was:
 

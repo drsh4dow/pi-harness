@@ -9,23 +9,22 @@ runs it for you.
 ## Run one
 
 ```sh
-bun src/features/owned-work/wakes/leaf-wake.scenario.ts
+bun src/features/claude-accounts/failover.scenario.ts
 ```
 
 ```
-scenario leaf-wake
-run /tmp/pi-driver/leaf-wake-20260514-101010-4242
-pi 1.5.2 /home/u/.bun/install/global/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js
+scenario failover
+run /tmp/pi-driver/failover-20260514-101010-4242
+pi 1.8.0 /home/u/.bun/bin/pi
 agent /home/u/.pi-worktrees/harness-12-driver/agent
-  6 s  prompt settled
-  14 s  found the leaf's wake
-{"ref":"delegate-1","kind":"delegate","outcome":{"status":"done","text":"ok"}}
-settled done
-  14 s  found what the leaf loaded
-leaf runs pi 1.5.2 with /home/u/.pi-worktrees/harness-12-driver/agent/extensions/claude-accounts/index.ts ...
-pass leaf-wake in 15 s
-evidence /tmp/pi-driver/leaf-wake-20260514-101010-4242
+  8 s  prompt settled
+  8 s  found the root's model changes
+["ultra-a 1778753410585 429","ultra-b 1778753412603 429","ultra-a 1778753417010 200"]
+pass failover in 8 s
+evidence /tmp/pi-driver/failover-20260514-101010-4242
 ```
+
+This one points both Claude accounts at a local mock server, so it spends no model calls.
 
 | Exit | Meaning                                                                                                                                                                                                                                                                             |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -196,7 +195,7 @@ scenario({
 });
 ```
 
-`tools/driver/compaction.scenario.ts` proves it: three prompts of filler, then a compaction entry in the root's session.
+`src/features/compaction/compaction.scenario.ts` sets it, and its root compacts within 8 prompts of filler.
 
 Before `play` runs, the driver reads what the root's pi runs on and exits 2, naming each miss, unless it runs the
 `model`, the `contextWindow`, every `settings` field you set, an extension from each package you set, a `models.json`
@@ -205,8 +204,8 @@ Of the rest of `models`, it confirms only that pi kept the file, not that pi app
 
 ### Examples
 
-- `tools/driver/smoke.scenario.ts`: the run uses pi 1.5.2, the worktree's extensions, and the context window `contextWindow` sets.
-- `tools/driver/compaction.scenario.ts`: `contextWindow` makes pi compact.
-- `src/features/owned-work/wakes/leaf-wake.scenario.ts`: the root starts a leaf and wakes with its result, and the leaf runs the
-  same pi on the worktree's extensions.
-- `tools/driver/false-fact.scenario.ts`: a false claim exits 1.
+- `src/features/claude-accounts/failover.scenario.ts`: `models` points both Claude accounts at a local mock that answers
+  429, and the root moves to ultra-b and back to ultra-a.
+- `src/features/compaction/compaction.scenario.ts`: `contextWindow` makes pi compact.
+- `src/features/owned-work/levels.scenario.ts`: the root starts an owner, the owner starts a leaf, and the root wakes
+  with the result.
