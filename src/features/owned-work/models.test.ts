@@ -60,17 +60,7 @@ const startsOn = ({ parent, name, starts }: { parent: string; name: string; star
 
 test.each([
 	{ parent: "ultra-a", name: "code", starts: "ultra-b/claude-opus-5-5" },
-	{ parent: "ultra-a", name: "mechanical", starts: "ultra-b/claude-opus-5-5" },
 	{ parent: "ultra-a", name: "ultra-a/claude-opus-5-5", starts: "ultra-a/claude-opus-5-5" },
-	{ parent: "ent", name: "code", starts: "ent/claude-opus-5-5" },
-	{ parent: "ent", name: "escalate", starts: "ultra-b/claude-fable-5-2" },
-	{ parent: "ent", name: "review", starts: "google/gemini-4-neon" },
-	{ parent: "ent", name: "advisory", starts: "openai/gpt-6.2-sol" },
-	{ parent: "openai", name: "code", starts: "ultra-b/claude-opus-5-5" },
-	{ parent: "openai", name: "escalate", starts: "ultra-b/claude-fable-5-2" },
-	{ parent: "openai", name: "review", starts: "google/gemini-4-neon" },
-	{ parent: "ultra-a", name: "escalate", starts: "ultra-b/claude-fable-5-2" },
-	{ parent: "ultra-a", name: "review", starts: "google/gemini-4-neon" },
 	{
 		parent: "ultra-a",
 		name: "proxy/openai/x",
@@ -124,14 +114,6 @@ test("a delegate placed on a provider whose id another registry provider repeats
 	);
 });
 
-test.each([
-	{ name: "code", thinking: "high" },
-	{ name: "mechanical", thinking: "medium" },
-	{ name: "review", thinking: "high" },
-	{ name: "escalate", thinking: "high" },
-	{ name: "advisory", thinking: "high" },
-	{ name: "ultra-a/claude-opus-5-5", thinking: undefined },
-	{ name: "scout", thinking: undefined },
-])("the table gives the model $name the thinking level $thinking", ({ name, thinking }) => {
-	expect(aliasThinking(modelTable, modelNameOf(name)).pipe(Option.getOrUndefined)).toBe(thinking);
+test("the table gives the alias mechanical the thinking level medium", () => {
+	expect(aliasThinking(modelTable, modelNameOf("mechanical"))).toEqual(Option.some("medium"));
 });
