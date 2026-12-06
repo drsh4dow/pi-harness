@@ -1,5 +1,7 @@
 # Three roles: root, owner and leaf, and every owner can delegate
 
+ADRs 0036 and 0037 amend this ADR. ADR 0036 hands every edit an owner would make to a leaf, and ADR 0037 lets an owner start leaves only.
+
 Every agent has one of three roles, after pstack's topology. The **root** is the pi at the human's terminal. An **owner** is a delegate handed one slice to build, verify, commit and report on. A **leaf** is a delegate handed one bounded task, such as a search, a review or a scoped edit.
 
 The parent names a delegate's role on every call, with no default, because the parent knows whether it hands off a slice or a lookup. The role decides what the agent gets. Every owner can run playbooks and start delegates, and a leaf can do neither. An owner at the last level starts leaves only, so a chain stays bounded.
