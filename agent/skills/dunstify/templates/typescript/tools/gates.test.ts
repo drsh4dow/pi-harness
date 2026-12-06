@@ -270,7 +270,7 @@ afterAll(async () => {
 	await rm(scratch, { force: true, recursive: true });
 });
 
-test.each(gates)(
+test.concurrent.each(gates)(
 	"$name",
 	async (gate: Gate) => {
 		const { code, output } = await runInCopy(gate.files, gate.command);
