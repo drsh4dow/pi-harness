@@ -1,0 +1,31 @@
+name: skills
+
+on:
+   pull_request:
+      paths:
+         - "agent/skills/**"
+         - ".pi/skills/**"
+         - "tools/test.sh"
+         - "package.json"
+         - "bun.lock"
+         - ".github/workflows/skills.yml"
+   push:
+      branches: [main]
+      paths:
+         - "agent/skills/**"
+         - ".pi/skills/**"
+         - "tools/test.sh"
+         - "package.json"
+         - "bun.lock"
+         - ".github/workflows/skills.yml"
+
+jobs:
+   skills:
+      runs-on: ubuntu-latest
+      steps:
+         - uses: actions/checkout@v5
+         - uses: oven-sh/setup-bun@v2
+           with:
+              bun-version: 1.4.5
+         - run: bun install --frozen-lockfile
+         - run: bun run test:skills

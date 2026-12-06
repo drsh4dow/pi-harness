@@ -12,6 +12,8 @@
 		"lint": "oxlint src tools agent/extensions agent/bin",
 		"types": "tsc --noEmit -p .",
 		"test": "sh tools/test.sh",
+		"test:skills": "sh tools/test.sh ./agent/skills/runbook ./agent/skills/writing-good-prs ./agent/skills/dumpfile ./agent/skills/dunstify/scripts ./.pi/skills/verify-pi-harness",
+		"test:templates": "sh tools/test.sh ./agent/skills/dunstify/templates",
 		"prompts": "bun tools/prompts/index.ts",
 		"cases": "bun tools/cases/index.ts",
 		"usage": "bun tools/usage/index.ts",
