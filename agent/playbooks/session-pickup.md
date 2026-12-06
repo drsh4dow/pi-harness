@@ -1,5 +1,5 @@
 ---
-when: Resuming or taking over a prior agent's in-flight work from a handoff, a transcript, a delegate's worktree, or a pushed branch ("continue the work described in", "you are taking over", "pick up where it left off"), before you open the handoff itself.
+when: Continuing, picking up, or taking over a prior agent's work from a handoff or branch, before you open the handoff.
 ---
 
 ### Session pickup

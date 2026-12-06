@@ -1,0 +1,171 @@
+import { afterAll, expect, test } from "bun:test";
+
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Str from "effect/String";
+
+const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/git-wrapper-test-${String(process.pid)}`;
+
+const realGit = Bun.which("git") ?? "/usr/bin/git";
+
+const fakeGit = `#!/bin/sh
+for arg; do
+	if [ "$arg" = push ]; then printf REAL; printf '[%s]' "$@"; exit 0; fi
+done
+exec ${realGit} "$@"
+`;
+
+const repository = `set -e
+git init -q -b work repo
+cd repo
+git -c user.name=t -c user.email=t@t commit -q --allow-empty -m first
+git branch main
+git remote add origin https://example.invalid/o/r.git
+git init -q --bare ../remote.git
+git remote add scratch ../remote.git
+git config branch.main.remote origin
+git config branch.main.merge refs/heads/main
+`;
+
+const freshRoot = Effect.gen(function* () {
+	const fs = yield* FileSystem.FileSystem;
+
+	yield* fs.makeDirectory(scratch, { recursive: true });
+
+	return yield* fs.makeTempDirectory({ directory: scratch });
+});
+
+const worldIn = (root: string) =>
+	Effect.gen(function* () {
+		const fs = yield* FileSystem.FileSystem;
+
+		yield* Effect.forEach(["real", "tools", "bun", "home"], (folder) => fs.makeDirectory(`${root}/${folder}`));
+		yield* fs.writeFileString(`${root}/real/git`, fakeGit, { mode: 0o755 });
+		yield* fs.symlink(Bun.which("readlink") ?? "/usr/bin/readlink", `${root}/tools/readlink`);
+		yield* fs.symlink(process.execPath, `${root}/bun/bun`);
+		yield* fs.symlink(import.meta.dirname, `${root}/bin`);
+		yield* fs.symlink(import.meta.dirname, `${root}/again`);
+		yield* Effect.promise(() =>
+			Bun.$`sh -c ${repository}`
+				.cwd(root)
+				.env({ HOME: `${root}/home`, PATH: `${Str.replace(/\/[^/]*$/u, "")(realGit)}:${Bun.env["PATH"] ?? ""}` })
+				.quiet(),
+		);
+	});
+
+interface Row {
+	readonly name: string;
+	readonly on: "work" | "main";
+	readonly args: ReadonlyArray<string>;
+	readonly cwd?: string;
+	readonly path?: string;
+	readonly expect: { readonly code: number; readonly out: string; readonly firstLine: string };
+}
+
+const gitRun = (row: Row) =>
+	Effect.gen(function* () {
+		const root = yield* freshRoot;
+
+		yield* worldIn(root);
+		yield* Effect.promise(() => Bun.$`${realGit} -C repo checkout -q ${row.on}`.cwd(root).quiet());
+
+		const path = row.path ?? "<root>/bin:<root>/real:<root>/tools:<root>/bun";
+
+		const run = Bun.spawn([`${root}/bin/git`, ...row.args], {
+			cwd: `${root}/${row.cwd ?? "repo"}`,
+			env: { PATH: Str.replaceAll("<root>", root)(path), HOME: `${root}/home`, GIT_CONFIG_NOSYSTEM: "1" },
+			stderr: "pipe",
+		});
+
+		const out = yield* Effect.promise(() => new Response(run.stdout).text());
+		const err = yield* Effect.promise(() => new Response(run.stderr).text());
+
+		return {
+			code: yield* Effect.promise(() => run.exited),
+			out: Str.trim(out),
+			firstLine: Str.split(Str.trim(err), "\n")[0] ?? "",
+		};
+	});
+
+const refusedMain = { code: 1, out: "", firstLine: "push guard: refused a push to main, a shared branch." };
+
+const rows: ReadonlyArray<Row> = [
+	{
+		name: "refuses HEAD:main to a remote on another host",
+		on: "work",
+		args: ["push", "origin", "HEAD:main"],
+		expect: refusedMain,
+	},
+	{
+		name: "refuses a force push to main",
+		on: "work",
+		args: ["push", "--force", "origin", "work:main"],
+		expect: refusedMain,
+	},
+	{ name: "refuses a bare push on main, whose upstream is main", on: "main", args: ["push"], expect: refusedMain },
+	{
+		name: "refuses --all",
+		on: "work",
+		args: ["push", "--all", "origin"],
+		expect: { code: 1, out: "", firstLine: "push guard: refused --all, which pushes the shared branches too." },
+	},
+	{
+		name: "reads the repository that -C names",
+		on: "work",
+		cwd: ".",
+		args: ["-C", "repo", "push", "origin", "HEAD:main"],
+		expect: refusedMain,
+	},
+	{
+		name: "refuses a push through an alias",
+		on: "work",
+		args: ["-c", "alias.up=push --force", "up", "origin", "HEAD:main"],
+		expect: refusedMain,
+	},
+	{
+		name: "hands a push of main to a local path remote to the real git",
+		on: "main",
+		args: ["push", "scratch", "main"],
+		expect: { code: 0, out: "REAL[push][scratch][main]", firstLine: "" },
+	},
+	{
+		name: "hands a push of a work branch to the real git unchanged",
+		on: "work",
+		args: ["push", "-u", "origin", "work"],
+		expect: { code: 0, out: "REAL[push][-u][origin][work]", firstLine: "" },
+	},
+	{
+		name: "runs a command that is not a push in the real git without bun",
+		on: "work",
+		path: "<root>/bin:<root>/real:<root>/tools",
+		args: ["-c", "core.pager=cat", "log", "--format=%s", "-1"],
+		expect: { code: 0, out: "first", firstLine: "" },
+	},
+	{
+		name: "skips its own folder when it appears twice on PATH",
+		on: "work",
+		path: "<root>/bin:<root>/again:<root>/real:<root>/tools:<root>/bun",
+		args: ["push", "origin", "work"],
+		expect: { code: 0, out: "REAL[push][origin][work]", firstLine: "" },
+	},
+	{
+		name: "exits 127 when no other git is on PATH",
+		on: "work",
+		path: "<root>/bin:<root>/again:<root>/tools",
+		args: ["status"],
+		expect: { code: 127, out: "", firstLine: `git: no git on PATH but ${import.meta.dirname}/git` },
+	},
+];
+
+test.each(rows)("the git wrapper $name", (row) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const got = yield* gitRun(row);
+
+			expect(got).toEqual(row.expect);
+		}).pipe(Effect.provide(NodeServices.layer)),
+	),
+);
+
+afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`.quiet())));

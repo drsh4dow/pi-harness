@@ -59,7 +59,7 @@ Terms from the owned-work feature. See ADRs 0002, 0006, 0020, 0036 and 0037.
 - **Limited account.** A Claude account that a rate limit refused, until the reset that refusal names. A session that hits a rate limit moves to an account that is not limited, or waits for the first one back.
 - **Role.** What an agent is for: root, owner or leaf. The root is the pi at the human's terminal, and a delegate's parent names its role. A prompt file names the roles it fits.
 - **Orchestrator.** A root or an **owner**. It reads, runs the playbook, writes briefs, judges answers, does the git work, writes its own state, and may run a build, test, check or scenario itself. It hands every edit of another file to a **leaf**.
-- **Orchestrator guard.** The harness refusing an `edit` or `write` call from a root or an **owner** on a file outside the state folders, its session folder and the temp folder. A **leaf** is never refused.
+- **Orchestrator guard.** The harness refusing an `edit` or `write` call from a root or an **owner** on a file outside the state folders, its session folder and the temp folder. A **leaf** is refused only a `git commit`, `git push`, `gh pr create` or `gh pr merge` that its **brief** does not allow with `allowPublish`.
 - **Owner.** A delegate handed one slice and its **design**, which it orchestrates to verified commits on its branch and reports on. Only the root starts one, and an owner starts only leaves.
 - **Design.** Who settled the shape of an owner's slice: a sketch made before the hand-off, which the owner builds to, or the owner itself as it builds.
 - **Leaf.** A delegate handed one bounded task, such as a search, a review, a verification lane or a scoped edit, that starts no delegates.
@@ -151,7 +151,7 @@ Terms from the loaded feature and herdr-app's Skills panel. See ADR 0003.
 - **Context label.** The hc label on an agent's own terminal that lists the guides in its context.
 - **Marker.** A guide and one line of its body whose presence in a session shows the guide reached it.
 - **Guide event.** A moment, such as a commit or an edit of a `.ts` file, that the guides it names are written for.
-- **Guide gate.** The harness holding back a tool call that is a guide event, once per context, while a guide its event names is listed in the agent's prompt and not in context. Its reason names those guides and says to run the call again. See ADR 0032.
+- **Guide gate.** The harness holding back a tool call that is a guide event, once per context, while a guide its event names fits the agent's role and is not in context, whether the prompt lists the guide or hides it. Its reason names those guides and says to run the call again. See ADR 0032.
 
 ## Compaction
 
@@ -193,6 +193,7 @@ Terms for what lets an agent merge a pull request. See ADR 0009.
 - **Verdict.** A verifier's recorded result on one pull request at one head commit: a pass, a pass with notes, a fail, or incomplete. Not the check a direct fetch gets in Web.
 - **Carry.** A verdict carries to a newer head when the pull request's diff there is the same patch as at the verdict's head.
 - **Merge gate.** The check that refuses an agent's merge of a pull request unless a pass verdict sits at its head or carries to it.
+- **Push guard.** The check that refuses an agent's push to a **shared branch** on a remote that is not a local path. See ADR 0038.
 
 ## Work
 

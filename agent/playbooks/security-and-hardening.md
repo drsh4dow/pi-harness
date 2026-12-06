@@ -1,5 +1,5 @@
 ---
-when: Code handles untrusted input, authentication, sessions or cookies, stored data, or a third-party integration; auditing a handler for vulnerabilities, or checking a login flow is safe against the OWASP Top Ten; auditing dependencies or a new package for supply-chain risk; or personal data and privacy compliance (GDPR, CCPA) are involved.
+when: Untrusted input, auth, sessions, cookies, a vulnerability or OWASP audit, dependency supply-chain risk, privacy.
 ---
 
 # Security and Hardening

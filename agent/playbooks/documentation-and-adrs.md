@@ -1,5 +1,5 @@
 ---
-when: Recording an architecture decision (ADR) or the reasoning behind a design, or updating documentation after changing a public API or shipping a feature.
+when: Recording an architecture decision (ADR) or a design's reasoning, or updating docs after an API or feature change.
 ---
 
 # Documentation and ADRs

@@ -37,6 +37,12 @@ const rows: ReadonlyArray<{ name: string; file: string; text: string; roles?: Re
 		text: "---\nwhen: Reviewing.\nfor: [leaf]\n---\nBody.",
 		roles: ["leaf"],
 	},
+	{
+		name: "a hidden playbook loads",
+		file: "opening-a-pr.md",
+		text: "---\nwhen: Opening a PR.\ndisable-model-invocation: true\n---\nBody.",
+		roles: ["root", "owner"],
+	},
 	{ name: "an unknown key is refused", file: "a.md", text: "---\nwhen: x\ndescription: y\n---\nBody." },
 	{ name: "a missing `when` is refused", file: "a.md", text: "---\nfor: [root]\n---\nBody." },
 	{ name: "a multi-line `when` is refused", file: "a.md", text: "---\nwhen: |\n  one\n  two\n---\nBody." },
@@ -131,10 +137,11 @@ test("a missing folder holds no entries and no problems", () =>
 test.each(kinds)(
 	"the %s index names the folder once, then each entry's name and trigger, only for the roles it fits",
 	(kind) => {
-		const everywhere: Entry = { name: "bug-fix", when: "Debugging.", roles: every };
-		const rootOnly: Entry = { name: "ask-less", when: "Asking.", roles: ["root"] };
+		const everywhere: Entry = { name: "bug-fix", when: "Debugging.", roles: every, hidden: false };
+		const rootOnly: Entry = { name: "ask-less", when: "Asking.", roles: ["root"], hidden: false };
+		const hidden: Entry = { name: "opening-a-pr", when: "Opening a PR.", roles: every, hidden: true };
 
-		expect(entryIndex({ kind, role: "leaf", dir: "/p", entries: [everywhere, rootOnly] })).toEqual(
+		expect(entryIndex({ kind, role: "leaf", dir: "/p", entries: [everywhere, rootOnly, hidden] })).toEqual(
 			Option.some(`<${kind} dir="/p">\n- bug-fix: Debugging.\n</${kind}>`),
 		);
 

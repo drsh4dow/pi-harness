@@ -112,6 +112,31 @@ test("a staged leaf brief that holds owner rules reads back as a leaf without th
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
+test("a leaf brief that allows publishing reads back with allowPublish", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const pi = yield* PiCli;
+			const session = { id: "publishing", cwd: "/", dir: staging };
+
+			const brief: StagedBrief = {
+				role: "leaf",
+				goal: "Cap the retries.",
+				state: Option.none(),
+				facts: Option.none(),
+				destinationFile: Option.none(),
+				sharedDocuments: [],
+				instructions: Option.none(),
+				allowPublish: true,
+			};
+
+			yield* pi.launch({ ...childOf(session), brief });
+
+			const read = yield* readStagedBrief(session);
+
+			expect(read).toEqual(brief);
+		}).pipe(Effect.provide(cli)),
+	));
+
 test("a launch makes a delegates folder that already exists owner-only", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {

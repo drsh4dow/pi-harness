@@ -2,7 +2,6 @@ export {
 	Gh,
 	GhError,
 	ghLayer,
-	ghPassthrough,
 	patchIdOf,
 	type PrView,
 	type Review,

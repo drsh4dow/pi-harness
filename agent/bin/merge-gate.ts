@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { ghPassthrough } from "#src/client/github/index.ts";
+import { passthrough } from "#src/client/child-process/index.ts";
 import { Authorization, gate, ghLayer, mergeRequestOf, verdictsFolder } from "#src/features/pr/index.ts";
 
 const [real = "gh", ...args] = process.argv.slice(2);
@@ -16,7 +16,7 @@ const exitWith = (code: number) =>
 		process.exitCode = code;
 	});
 
-const runReal = (argv: ReadonlyArray<string>) => Effect.flatMap(ghPassthrough({ binary: real, args: argv }), exitWith);
+const runReal = (argv: ReadonlyArray<string>) => Effect.flatMap(passthrough({ binary: real, args: argv }), exitWith);
 
 const gated = (request: Parameters<ReturnType<typeof gate>>[0]) =>
 	Effect.gen(function* () {

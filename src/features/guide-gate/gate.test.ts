@@ -1,54 +1,62 @@
 import { expect, test } from "bun:test";
 
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Str from "effect/String";
 
-import { firedBy, guideEvents } from "./events.ts";
-import { heldBack, reasonOf } from "./gate.ts";
+import type { GuideFile } from "#src/features/loaded/index.ts";
+import type { Role } from "#src/features/owned-work/index.ts";
+import { guidesFor } from "#src/features/prompt/index.ts";
+import { firedBy, type GuideEvent, guideEvents } from "./events.ts";
+import { heldBack, type Moment, reasonOf } from "./gate.ts";
 import { listedIn } from "./listed.ts";
 
 const commit = firedBy({ tool: "bash", argsJson: '{"command":"git commit -m x"}', path: undefined });
 const ticket = firedBy({ tool: "bash", argsJson: '{"command":"gh issue create -t x"}', path: undefined });
+const pr = firedBy({ tool: "bash", argsJson: '{"command":"gh pr create --fill"}', path: undefined });
+const tsEdit = firedBy({ tool: "edit", argsJson: "{}", path: "src/app.ts" });
 
-const moment = {
+const guide = (name: string): GuideFile => ({ kind: "skill", name, path: `/guides/${name}.md` });
+
+const moment: Moment = {
 	fired: commit,
-	listed: new Set(["writing-good-commits", "code-simplification"]),
+	fitting: [guide("writing-good-commits"), guide("code-simplification")],
 	inContext: new Set<string>(),
 	blocked: new Set<string>(),
 };
 
-test("a commit with neither guide in context is held back for both", () => {
-	const held = heldBack(moment);
+const namesHeld = (at: Moment) => Option.map(heldBack(at), ({ guides }) => Arr.map(guides, ({ name }) => name));
 
-	expect(held.pipe(Option.map(({ guides }) => guides))).toEqual(
-		Option.some(["writing-good-commits", "code-simplification"]),
-	);
+test("a commit with neither guide in context is held back for both", () => {
+	expect(namesHeld(moment)).toEqual(Option.some(["writing-good-commits", "code-simplification"]));
 });
 
 test("a guide already in context is not named again", () => {
-	const held = heldBack({ ...moment, inContext: new Set(["writing-good-commits"]) });
-
-	expect(held.pipe(Option.map(({ guides }) => guides))).toEqual(Option.some(["code-simplification"]));
+	expect(namesHeld({ ...moment, inContext: new Set(["writing-good-commits"]) })).toEqual(
+		Option.some(["code-simplification"]),
+	);
 });
 
-test("a guide the prompt does not list is never named", () => {
-	const held = heldBack({ ...moment, listed: new Set(["writing-good-commits"]) });
-
-	expect(held.pipe(Option.map(({ guides }) => guides))).toEqual(Option.some(["writing-good-commits"]));
+test("a guide that does not fit the role is never named", () => {
+	expect(namesHeld({ ...moment, fitting: [guide("writing-good-commits")] })).toEqual(
+		Option.some(["writing-good-commits"]),
+	);
 });
 
-test("nothing is held back when every listed guide is in context, none is listed, or the event already blocked", () => {
+test("nothing is held back when every fitting guide is in context, none fits, or the event already blocked", () => {
 	expect([
-		heldBack({ ...moment, inContext: moment.listed }),
-		heldBack({ ...moment, listed: new Set() }),
+		heldBack({ ...moment, inContext: new Set(["writing-good-commits", "code-simplification"]) }),
+		heldBack({ ...moment, fitting: [] }),
 		heldBack({ ...moment, blocked: new Set(["git commit"]) }),
 	]).toEqual([Option.none(), Option.none(), Option.none()]);
 });
 
 test("an event without the block flag is never held back", () => {
-	expect(heldBack({ ...moment, fired: ticket, listed: new Set(["writing-good-tickets"]) })).toEqual(Option.none());
+	expect(heldBack({ ...moment, fired: ticket, fitting: [guide("writing-good-tickets")] })).toEqual(Option.none());
 });
 
 test("the blocking rows are the five events the triggers contract names", () => {
@@ -60,24 +68,105 @@ test("the blocking rows are the five events the triggers contract names", () => 
 	).toEqual([
 		["git commit", ["writing-good-commits", "code-simplification"]],
 		["create a PR", ["opening-a-pr", "writing-good-prs", "no-comments"]],
-		["edit .ts", ["typescript-best-practices", "type-system-discipline"]],
+		["edit .ts", ["typescript-best-practices", "type-system-discipline", "model-the-domain"]],
 		["edit a test", ["test-behavior-not-implementation"]],
 		["group of 3+ leaves", ["swarm"]],
 	]);
 });
 
-test("the reason names each guide with its path and says to run the call again", () => {
-	const reason = reasonOf({
-		held: Option.getOrThrow(heldBack(moment)),
-		pathOf: (name) => Option.some(`/guides/${name}.md`),
-	});
+test("the reason names each guide with its path, says to run the call again, and does not claim the prompt lists them", () => {
+	const reason = heldBack(moment).pipe(Option.getOrThrow, reasonOf);
 
 	expect([
 		Str.includes("writing-good-commits (/guides/writing-good-commits.md)")(reason),
 		Str.includes("code-simplification (/guides/code-simplification.md)")(reason),
 		Str.includes("run the same call again")(reason),
-	]).toEqual([true, true, true]);
+		Str.includes("not in your context")(reason),
+		Str.includes("listed in your prompt")(reason),
+	]).toEqual([true, true, true, true, false]);
 });
+
+const fixture = `${import.meta.dirname}/guides-fixture`;
+
+const shipped: ReadonlyArray<GuideFile> = [
+	...Arr.map(["writing-good-commits", "no-comments", "typescript-best-practices"], (name): GuideFile => ({
+		kind: "skill",
+		name,
+		path: `${fixture}/skills/${name}/SKILL.md`,
+	})),
+	...Arr.map(["code-simplification", "opening-a-pr"], (name): GuideFile => ({
+		kind: "playbook",
+		name,
+		path: `${fixture}/playbooks/${name}.md`,
+	})),
+];
+
+const heldFor = ({
+	role,
+	fired,
+	read,
+}: {
+	readonly role: Role;
+	readonly fired: ReadonlyArray<GuideEvent>;
+	readonly read: ReadonlyArray<string>;
+}) =>
+	Effect.map(guidesFor({ role, guides: shipped }), (fitting) =>
+		namesHeld({ fired, fitting, inContext: new Set(read), blocked: new Set() }),
+	);
+
+const run = <Success, Failure>(effect: Effect.Effect<Success, Failure, FileSystem.FileSystem>) =>
+	Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));
+
+test("an owner's commit is held for the hidden skill and the playbook", () =>
+	run(
+		Effect.map(heldFor({ role: "owner", fired: commit, read: [] }), (held) => {
+			expect(held).toEqual(Option.some(["writing-good-commits", "code-simplification"]));
+		}),
+	));
+
+test("a leaf's commit is held for the hidden skill, never for the playbook", () =>
+	run(
+		Effect.map(heldFor({ role: "leaf", fired: commit, read: [] }), (held) => {
+			expect(held).toEqual(Option.some(["writing-good-commits"]));
+		}),
+	));
+
+test("a PR is held for a hidden playbook and a hidden skill scoped to the root and owners, but not for a leaf", () =>
+	run(
+		Effect.map(
+			Effect.forEach(["root", "leaf"] satisfies ReadonlyArray<Role>, (role) =>
+				heldFor({ role, fired: pr, read: [] }),
+			),
+			(held) => {
+				expect(held).toEqual([Option.some(["opening-a-pr", "no-comments"]), Option.none()]);
+			},
+		),
+	));
+
+test("a visible skill is held for every role, as before", () => {
+	const roles: ReadonlyArray<Role> = ["root", "owner", "leaf"];
+
+	return run(
+		Effect.map(
+			Effect.forEach(roles, (role) => heldFor({ role, fired: tsEdit, read: [] })),
+			(held) => {
+				expect(held).toEqual(Arr.map(roles, () => Option.some(["typescript-best-practices"])));
+			},
+		),
+	);
+});
+
+test("a hidden guide already read is not named again", () =>
+	run(
+		Effect.map(
+			Effect.forEach(["owner", "leaf"] satisfies ReadonlyArray<Role>, (role) =>
+				heldFor({ role, fired: commit, read: ["writing-good-commits"] }),
+			),
+			(held) => {
+				expect(held).toEqual([Option.some(["code-simplification"]), Option.none()]);
+			},
+		),
+	));
 
 test("the listed guides are the names in the principles, playbooks and skills lists of a prompt", () => {
 	const prompt = Arr.join(

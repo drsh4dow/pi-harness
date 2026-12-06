@@ -7,7 +7,7 @@ for: [root]
 
 **You own the plan, not the code. The plan is a checklist an owner runs box by box and the operator audits from the evidence.** The plan is the deliverable. Do not implement.
 
-1. Name the acceptance criteria the plan builds to, from the ticket, the spec, `STATE.md`, or the task message. When you cannot write them without guessing a product call, run `playbooks/align.md` first.
+1. Name the acceptance criteria the plan builds to, from the ticket, the spec, `STATE.md`, or the task message. When you cannot write them without guessing a product call, run `playbooks/align.md` first. Plan straight to that target. Propose no interim version, stepping-stone architecture, or compatibility code to keep an intermediate state working, since a break inside a phase is fine when the checks pass at its boundary.
 2. When the change is one or two files with an obvious approach, skip the plan. Say so and stop.
 3. Settle open questions by prototype before you write, per `playbooks/prototype.md`. Ask the operator only about a product or preference call that no run can settle.
 4. When the work spans sessions, write its destination with the **to-spec** skill, then break it into tickets with the **to-tickets** skill. One ticket is one owner's slice. Its acceptance criteria go into that owner's task message, and they are what the owner's verification lanes check.

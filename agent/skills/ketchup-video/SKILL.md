@@ -2,6 +2,7 @@
 name: ketchup-video
 description: "Asked for a catch-up as a video: a short subtitled slide video of what happened since the user's last message, with the calls waiting on them as text under it."
 for: [root]
+disable-model-invocation: true
 ---
 
 # Ketchup video

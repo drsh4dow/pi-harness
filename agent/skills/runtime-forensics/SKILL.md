@@ -1,8 +1,11 @@
 ---
-when: Diagnose a runtime symptom (leak, idle-CPU spin, glitch) from live instrumentation. The deliverable is a diagnosis, not a fix.
+name: runtime-forensics
+description: "Diagnose a runtime symptom (leak, idle-CPU spin, glitch) from live instrumentation. The deliverable is a diagnosis, not a fix."
+disable-model-invocation: true
+for: [root, owner]
 ---
 
-### Runtime forensics
+# Runtime forensics
 
 **You own the diagnosis. Instrument the live process, don't theorize from source.** The deliverable is a cited diagnosis, not a fix.
 

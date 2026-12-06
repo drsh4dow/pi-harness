@@ -21,6 +21,7 @@ const When = Schema.NonEmptyString.pipe(Schema.check(Schema.isPattern(/^[^\n<>]+
 const Frontmatter = Schema.Struct({
 	when: When,
 	for: Schema.optionalKey(Roles),
+	"disable-model-invocation": Schema.optionalKey(Schema.Boolean),
 });
 
 const decodeFrontmatter = Schema.decodeUnknownEffect(Frontmatter, { onExcessProperty: "error" });
@@ -31,6 +32,7 @@ export interface Entry {
 	readonly name: string;
 	readonly when: string;
 	readonly roles: ReadonlyArray<Role>;
+	readonly hidden: boolean;
 }
 
 export interface Problem {
@@ -47,9 +49,20 @@ const parseEntry = Effect.fn("parseEntry")(function* (kind: Kind, file: string, 
 		return yield* Effect.fail("the body is empty");
 	}
 
-	const entry: Entry = { name, when: fields.when, roles: fields.for ?? defaultRoles[kind] };
+	const entry: Entry = {
+		name,
+		when: fields.when,
+		roles: fields.for ?? defaultRoles[kind],
+		hidden: fields["disable-model-invocation"] ?? false,
+	};
 
 	return entry;
+});
+
+export const entryAt = Effect.fn("entryAt")(function* (kind: Kind, path: string) {
+	const text = yield* agentFileText(path);
+
+	return yield* parseEntry(kind, path, text);
 });
 
 const byPath = Order.mapInput(Order.String, ({ path }: MarkdownFile) => path);
@@ -59,10 +72,7 @@ export const loadEntries = Effect.fn("loadEntries")(function* (kind: Kind, dir: 
 	const files = Arr.sort(listed, byPath);
 
 	const [entries, problems] = yield* Effect.partition(files, ({ path }) =>
-		agentFileText(path).pipe(
-			Effect.flatMap((text) => parseEntry(kind, path, text)),
-			Effect.mapError((error): Problem => ({ file: path, why: String(error) })),
-		),
+		Effect.mapError(entryAt(kind, path), (error): Problem => ({ file: path, why: String(error) })),
 	);
 
 	return { entries, problems };
@@ -81,7 +91,7 @@ export const entryIndex = ({
 	dir: string;
 	entries: ReadonlyArray<Entry>;
 }) => {
-	const fitting = Arr.filter(entries, (entry) => entry.roles.includes(role));
+	const fitting = Arr.filter(entries, (entry) => !entry.hidden && entry.roles.includes(role));
 
 	return Arr.isReadonlyArrayNonEmpty(fitting)
 		? Option.some(`<${kind} dir="${dir}">\n${Arr.join(Arr.map(fitting, line), "\n")}\n</${kind}>`)

@@ -23,6 +23,8 @@ import { type Fingerprint, StateFolder, stateFolderLayer } from "#src/client/sta
 import { labelTerminal, ownTerminal } from "#src/client/terminals/index.ts";
 import { type FormatProblem, stateCheck } from "./checks.ts";
 
+export { stateTemplate } from "./checks.ts";
+
 type Env = Readonly<Record<string, string | undefined>>;
 
 export const labelKey = "pi.state";

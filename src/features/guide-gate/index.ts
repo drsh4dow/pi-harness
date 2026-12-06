@@ -13,10 +13,11 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { piHost } from "#src/client/pi/index.ts";
-import { guideFiles, type Index, inContext, loadGuides } from "#src/features/loaded/index.ts";
+import { type GuideFile, guideFiles, type Index, inContext, loadGuides } from "#src/features/loaded/index.ts";
+import { selfFromEnv } from "#src/features/owned-work/index.ts";
+import { guidesFor } from "#src/features/prompt/index.ts";
 import { callOf, delegateCallOf, firedBy, firedByDelegates, type GuideEvent, startedLeafGroup } from "./events.ts";
 import { heldBack, reasonOf } from "./gate.ts";
-import { listedIn } from "./listed.ts";
 
 export {
 	type Call,
@@ -33,10 +34,17 @@ export {
 
 export { listedIn } from "./listed.ts";
 
+interface Sources {
+	readonly index: Index;
+	readonly fitting: ReadonlyArray<GuideFile>;
+}
+
 interface Gate {
-	index: Option.Option<Index>;
+	sources: Option.Option<Sources>;
 	readonly blocked: Set<string>;
 }
+
+type Env = Readonly<Record<string, string | undefined>>;
 
 const delegatesIn = (message: AgentMessage): ReadonlyArray<ToolCall> =>
 	message.role === "assistant"
@@ -63,18 +71,12 @@ const swarmFiredBy = (entries: ReadonlyArray<ProjectedSessionEntry>, event: Tool
 	});
 };
 
-const pathIn = (index: Index) => (name: string) =>
-	Option.map(
-		Arr.findFirst(index.guides, (guide) => guide.name === name),
-		({ path }) => path,
-	);
-
 const decide = (gate: Gate, event: ToolCallEvent, ctx: ExtensionContext): Option.Option<ToolCallEventResult> => {
-	if (Option.isNone(gate.index)) {
+	if (Option.isNone(gate.sources)) {
 		return Option.none();
 	}
 
-	const { value: index } = gate.index;
+	const { index, fitting } = gate.sources.value;
 	const { entries } = ctx.sessionManager.buildSessionProjection();
 	const swarm = event.toolName === "delegate" ? swarmFiredBy(entries, event) : [];
 	const fired = [...firedBy(callOf({ tool: event.toolName, args: event.input })), ...swarm];
@@ -87,7 +89,7 @@ const decide = (gate: Gate, event: ToolCallEvent, ctx: ExtensionContext): Option
 
 	const held = heldBack({
 		fired,
-		listed: listedIn(ctx.getSystemPrompt()),
+		fitting,
 		inContext: new Set(Arr.map(loaded, ({ name }) => name)),
 		blocked: gate.blocked,
 	});
@@ -97,12 +99,12 @@ const decide = (gate: Gate, event: ToolCallEvent, ctx: ExtensionContext): Option
 			gate.blocked.add(name);
 		}
 
-		return { block: true, reason: reasonOf({ held: found, pathOf: pathIn(index) }) };
+		return { block: true, reason: reasonOf(found) };
 	});
 };
 
-export const guideGate = (pi: Pick<ExtensionAPI, "on" | "getCommands">) => {
-	const gate: Gate = { index: Option.none(), blocked: new Set() };
+export const guideGate = (env: Env) => (pi: Pick<ExtensionAPI, "on" | "getCommands">) => {
+	const gate: Gate = { sources: Option.none(), blocked: new Set() };
 	const host = piHost(NodeServices.layer);
 
 	const reload = () => {
@@ -112,8 +114,10 @@ export const guideGate = (pi: Pick<ExtensionAPI, "on" | "getCommands">) => {
 			const files = yield* guideFiles(pi.getCommands());
 
 			const index = yield* loadGuides(files);
+			const { role } = yield* selfFromEnv(env);
+			const fitting = yield* guidesFor({ role, guides: files });
 
-			gate.index = Option.some(index);
+			gate.sources = Option.some({ index, fitting });
 		});
 
 		return host.run(Effect.ignore(load, { log: "Warn" }));

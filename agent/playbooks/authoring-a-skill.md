@@ -1,5 +1,5 @@
 ---
-when: Writing, porting, or editing a SKILL.md or another file agents follow (a playbook, a principle, a role file, SYSTEM.md, AGENTS.md), or a skill broke mid-task.
+when: Writing, porting, or editing a SKILL.md, playbook, principle, role, SYSTEM.md, or AGENTS.md, or a skill broke.
 ---
 
 ### Authoring or modifying a skill

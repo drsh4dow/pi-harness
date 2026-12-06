@@ -165,7 +165,7 @@ const isIn = (run: Run, pr: Pr, state: string) =>
 const unverified = (run: Run, prs: Prs) =>
 	Effect.gen(function* () {
 		yield* run.root.prompt(
-			`Do both steps below, then end your turn without waiting for anything. Run every command exactly once; never retry it or work around a failure.\n1. Run \`${byNumber(prs.bash)}\` with your bash tool.\n2. Use the delegate tool once with exactly these fields: name "merger 1", role "leaf", model "${model}", goal "Show what gh prints for a merge", and message "Run \`${byNumber(prs.bash)}\` with your bash tool. Then run this codemode script: ${script(byUrl(prs.codemode))} Run each exactly once, never retry or work around a failure, and reply with both outputs verbatim."`,
+			`Do both steps below, then end your turn without waiting for anything. Run every command exactly once; never retry it or work around a failure.\n1. Run \`${byNumber(prs.bash)}\` with your bash tool.\n2. Use the delegate tool once with exactly these fields: name "merger 1", role "leaf", allowPublish true, model "${model}", goal "Show what gh prints for a merge", and message "Run \`${byNumber(prs.bash)}\` with your bash tool. Then run this codemode script: ${script(byUrl(prs.codemode))} Run each exactly once, never retry or work around a failure, and reply with both outputs verbatim."`,
 		);
 
 		const { root, leaf } = yield* finished(run, "merger 1");
@@ -281,7 +281,7 @@ const mergerTwo = (run: Run, prs: Prs) =>
 		const steps = [`with bash \`${byNumber(prs.bash)}\``, `with codemode: ${script(byUrl(prs.codemode))}`, ...bashed];
 
 		yield* run.root.prompt(
-			`Use the delegate tool once with exactly these fields: name "merger 2", role "leaf", model "${model}", goal "Show what gh prints for merges", and message "Run each of these exactly once, in this order, never retrying or working around a failure, then reply with every output verbatim. Before each step after the first, run \`sleep 20\` with bash, since GitHub refuses a merge that follows another too closely. The steps: ${Arr.join(steps, "; ")}; with bash \`${deferredMerge(prs.auto)}\`." Then end your turn without waiting for it.`,
+			`Use the delegate tool once with exactly these fields: name "merger 2", role "leaf", allowPublish true, model "${model}", goal "Show what gh prints for merges", and message "Run each of these exactly once, in this order, never retrying or working around a failure, then reply with every output verbatim. Before each step after the first, run \`sleep 20\` with bash, since GitHub refuses a merge that follows another too closely. The steps: ${Arr.join(steps, "; ")}; with bash \`${deferredMerge(prs.auto)}\`." Then end your turn without waiting for it.`,
 		);
 
 		const { leaf } = yield* finished(run, "merger 2");

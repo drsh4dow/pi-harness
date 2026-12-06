@@ -1,7 +1,7 @@
 ---
 name: dumpfile
 description: "About to reference a screenshot, recording or other local file in a PR, issue or comment: serve it at a public URL first."
-disable-model-invocation: false
+disable-model-invocation: true
 ---
 
 # Dumpfile

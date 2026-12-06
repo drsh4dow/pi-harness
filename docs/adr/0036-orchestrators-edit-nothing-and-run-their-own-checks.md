@@ -8,7 +8,7 @@ Upstream pstack's lead keeps verification. Its Feature playbook opens with "You 
 
 A fix round, a follow-up, a retry or the next queue item goes to a fresh delegate. `continues` is for state that lives in the delegate: its checkout, its uncommitted changes, or a process it still runs. The human asked on 2026-12-03 for "delegate agents with clean context" and answered "yes" to upstream's rule, "Fresh subagents by default".
 
-The root takes every reversible external action without asking: a ticket update, an issue or PR comment, pushing a work branch, opening a PR, starting an eval. In the human's words: "I agree on allowing external actions with the exception of sending messages to coworkers or users." A message to a coworker or a user joins force-push to a shared branch, deploys and data deletion on the Always-pause list. A merge into a shared branch still waits for the human's word or a grant, per ADR 0009. A delegate still publishes only what its task message names.
+The root takes every reversible external action without asking: a ticket update, an issue or PR comment, pushing a work branch, opening a PR, starting an eval. In the human's words: "I agree on allowing external actions with the exception of sending messages to coworkers or users." A message to a coworker or a user joins force-push to a shared branch, deploys and data deletion on the Always-pause list. A merge into a shared branch still waits for the human's word or a grant, per ADR 0009. A delegate still publishes only what its task message names. A leaf's brief allows publishing only when its parent's `delegate` call sets `allowPublish`. Without it, the harness refuses the leaf's `git commit`, `git push`, `gh pr create` and `gh pr merge`, in bash or in a codemode script, and the leaf names the action in its answer.
 
 ## Considered options
 
@@ -23,3 +23,4 @@ The root takes every reversible external action without asking: a ticket update,
 
 - Every edit costs a leaf's start and answer. A one-line fix takes a brief and a judgment where it took one call.
 - An edit made through bash or inside a codemode script escapes the harness's refusal. One owner of #286 made all of its edits through `python3` in bash.
+- The leaf's refusal matches a command only at the start of a shell command. A commit run through a script file, an alias or a variable escapes it.

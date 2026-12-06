@@ -6,6 +6,7 @@ import * as Option from "effect/Option";
 import * as Random from "effect/Random";
 import * as Str from "effect/String";
 
+import { stateTemplate } from "#src/features/state-folder/index.ts";
 import { type Run, type ScenarioFailed, scenario } from "#tools/driver/index.ts";
 import { type Compaction, compactionsIn, keptHolds } from "./session.fixture.ts";
 import { carriedNote, narrativeCap } from "./summary.ts";
@@ -80,9 +81,15 @@ const withStateFile = (run: Run) =>
 		const stateFile = `${run.home}/.local/state/pi-agent/demo/work/STATE.md`;
 
 		yield* run.root.prompt(
-			"Use the write tool to create ~/.local/state/pi-agent/demo/work/STATE.md with exactly the line `# Demo`, then reply only ok.",
+			Arr.join(
+				[
+					"Use the write tool to create ~/.local/state/pi-agent/demo/work/STATE.md with exactly the line `# Demo`, a blank line, and the lines below, then reply only ok.",
+					Str.trimEnd(stateTemplate),
+				],
+				"\n",
+			),
 		);
-		yield* fs.writeFileString(stateFile, `# Demo\nmarker: ${marker}\n`);
+		yield* fs.writeFileString(stateFile, `# Demo\nmarker: ${marker}\n\n${stateTemplate}`);
 
 		return { marker, stateFile };
 	});

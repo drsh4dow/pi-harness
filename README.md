@@ -63,11 +63,11 @@ Open a PR against main and babysit it.
 
 ### Hand off to a fresh session
 
-Type `/skill:handoff`. In the new session, say "Continue the work described in the handoff `<path>`."
+Say "pause so a fresh session can resume". The agent writes a resume note into `STATE.md` in the work's state folder. In the new session, say "Continue the work described in `<path>`."
 
 ### Make it explain itself
 
-`/skill:bro` restates the last reply in plain words. `/skill:wait-what` explains it again another way. `/skill:unslop` rewrites any text so it stops reading like a machine wrote it.
+`/skill:wait-what` restates the last reply in plain words, with a little context. `/skill:unslop` rewrites any text so it stops reading like a machine wrote it.
 
 ## What you see
 

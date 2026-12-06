@@ -1,0 +1,36 @@
+#!/bin/sh
+# It looks git up as the shell does (no globbing, an empty entry is the current folder, only regular files), minus itself.
+# A builtin other than push runs at once, since git never lets an alias stand for a builtin.
+self=$(readlink -f "$0")
+path="$PATH:"
+set -f
+IFS=:
+for dir in $path; do
+	candidate=${dir:-.}/git
+	if [ -f "$candidate" ] && [ -x "$candidate" ] && [ "$(readlink -f "$candidate")" != "$self" ]; then
+		skip=
+		command=
+		for arg; do
+			if [ -n "$skip" ]; then
+				skip=
+				continue
+			fi
+			case $arg in
+			-C | -c | --git-dir | --work-tree | --namespace | --config-env | --super-prefix | --attr-source) skip=1 ;;
+			-*) ;;
+			*)
+				command=$arg
+				break
+				;;
+			esac
+		done
+		case $command in
+		'' | add | am | apply | bisect | blame | branch | cat-file | checkout | cherry-pick | clean | clone | commit | config | describe | diff | diff-tree | fetch | for-each-ref | format-patch | grep | init | log | ls-files | ls-remote | ls-tree | merge | merge-base | mv | notes | patch-id | pull | rebase | reflog | remote | reset | restore | rev-list | rev-parse | revert | rm | show | show-ref | stash | status | switch | symbolic-ref | tag | update-ref | worktree)
+			exec "$candidate" "$@"
+			;;
+		esac
+		exec bun "${self%/*}/git.ts" "$candidate" "$@"
+	fi
+done
+echo "git: no git on PATH but $self" >&2
+exit 127

@@ -10,5 +10,6 @@ description: "A question needs many sources: comparing tools, surveying options,
 3. **End your turn.** One wake brings every report.
 4. **Synthesize.** Where reports disagree, or a claim decides the answer, `read` the saved page the report cites and check it says what the report says.
 5. **Answer** with each claim's URL, the conflicts between sources, and the gaps. A search that found nothing shows only what those queries found.
+6. **Save** findings that a later decision or ticket waits on in the repo, as one Markdown file that cites each claim's source. Put it where the repo keeps such notes, and with no such place, pick one and say where.
 
 For a single fact, skip this and use `web_search` and `web_fetch` yourself.

@@ -1,5 +1,5 @@
 ---
-when: Before writing logic, when choosing core types and data structures, ordering scaffold work against feature work, or deciding what concurrent actors share.
+when: Before writing logic, picking core types, ordering scaffold first, or deciding what actors share.
 ---
 
 # Foundational Thinking

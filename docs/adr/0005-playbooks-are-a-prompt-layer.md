@@ -13,3 +13,7 @@ So the playbook is a third prompt layer beside the skill and the principle. The 
 ## Consequences
 
 - A name is unique across skills and playbooks, so that "the **name** skill" and `playbooks/<name>.md` each point at one file.
+
+## Amendment, 2026-12-06
+
+Every root and owner prompt carries the `<playbooks>` index, so each entry costs bytes on every request. Core recurring workflows stay in `<playbooks>`. A rare specialist workflow, such as visual parity, runtime or trace forensics, worktree cleanup, or constraint-driven development, lives as a user-invoked hidden skill (`disable-model-invocation: true`), which the user starts with `/skill:<name>`. A guide event can still deliver a hidden skill (ADR 0032). Each playbook's `when` line stays near 120 bytes.

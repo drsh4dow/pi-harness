@@ -69,7 +69,16 @@ const briefOf = (world: World, act: Data.TaggedEnum.Value<Act, "Start">) => {
 	const none = Option.none();
 	const unset = { thinking: none, state: none, facts: none, destinationFile: none, sharedDocuments: [] };
 
-	return { ...fixed, ...unset, ...act.verifies, message, instructions: Option.some({ file: "/r.md", text }) };
+	const publishing = act.allowPublish === undefined ? {} : { allowPublish: act.allowPublish };
+
+	return {
+		...fixed,
+		...unset,
+		...act.verifies,
+		...publishing,
+		message,
+		instructions: Option.some({ file: "/r.md", text }),
+	};
 };
 
 const requestOf = (world: World, act: Data.TaggedEnum.Value<Act, "Start">): StartRequest => {

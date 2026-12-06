@@ -64,7 +64,7 @@ export const guideEvents: ReadonlyArray<GuideEvent> = [
 	},
 	{
 		name: "edit .ts",
-		guides: ["typescript-best-practices", "type-system-discipline"],
+		guides: ["typescript-best-practices", "type-system-discipline", "model-the-domain"],
 		trigger: edit(/\.tsx?$/u),
 		blocks: true,
 	},

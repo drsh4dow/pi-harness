@@ -1,8 +1,11 @@
 ---
-when: Pixel-exact UI equivalence, matching two implementations or migrating a styling system.
+name: visual-parity
+description: "Pixel-exact UI equivalence, matching two implementations or migrating a styling system."
+disable-model-invocation: true
+for: [root, owner]
 ---
 
-### Visual parity
+# Visual parity
 
 **You own pixel-exact equivalence. The baseline is the spec. You do not touch it.** Equivalence is verified by image diff, not by eye.
 

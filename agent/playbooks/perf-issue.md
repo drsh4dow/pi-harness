@@ -1,5 +1,5 @@
 ---
-when: 'A measured slowness to trace and improve against a baseline: a slow query, database index, endpoint, test suite, build, or CI run ("why is this so slow", "taking so long", "takes ages", "optimize this").'
+when: Slowness to measure and fix against a baseline, like a slow query or test suite ("taking so long", "takes ages").
 ---
 
 ### Perf issue

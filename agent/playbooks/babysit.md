@@ -1,5 +1,5 @@
 ---
-when: Driving a PR or a stack to merge-ready (conflicts, review threads, CI), or any PR-status request ("babysit this", "take ownership of this PR", "get it green", "address the bugbot comments", "check on PR X", "anything outstanding on X"). Never triggered by merely opening a PR.
+when: Drive a PR or stack to green and merge-ready (conflicts, threads, bugbot, CI), or check on one. Not on opening one.
 ---
 
 ### Babysit

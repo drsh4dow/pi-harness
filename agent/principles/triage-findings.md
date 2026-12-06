@@ -1,5 +1,5 @@
 ---
-when: Reviewing or verifying a change, holding a finding someone reported, or about to handle an edge case no acceptance criterion names.
+when: Reviewing or verifying a change, holding a reported finding, or an edge case no criterion names.
 ---
 
 # Triage Findings

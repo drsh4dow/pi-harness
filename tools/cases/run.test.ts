@@ -149,10 +149,10 @@ test("a call that fails or outlasts its timeout gives no answer, which errors a 
 		}),
 	));
 
-test("the core list holds 15 prompt cases with unique names", () => {
+test("the core list holds 13 prompt cases with unique names", () => {
 	const names = Arr.map(core, ({ name }) => name);
 
-	expect([names.length, Arr.dedupe(names).length]).toEqual([15, 15]);
+	expect([names.length, Arr.dedupe(names).length]).toEqual([13, 13]);
 });
 
 const committed = Effect.fn("committed")(function* (files: Readonly<Record<string, string>>) {

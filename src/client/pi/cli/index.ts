@@ -39,6 +39,7 @@ export const StagedBrief = Schema.Union([
 		role: Schema.Literal("leaf"),
 		...briefFields,
 		review: Schema.optionalKey(StagedReview),
+		allowPublish: Schema.optionalKey(Schema.Boolean),
 	}),
 ]);
 

@@ -17,6 +17,21 @@ interface Line {
 }
 
 const waitingSection = "## Waiting on you";
+
+const stateSections = [
+	"## Destination",
+	"## Standing instructions",
+	waitingSection,
+	"## Decisions in force",
+	"## Steps",
+	"## Status",
+];
+
+export const stateTemplate = Arr.join(
+	Arr.map(stateSections, (heading) => `${heading}\n\n`),
+	"",
+);
+
 const fenceLine = /^\s*(?<marker>`{3,}|~{3,})\s*(?<info>.*)$/u;
 const boldLead = /^- \*\*.+?\*\*/u;
 const datedHeading = /^#{2,}\s.*\d{4}-\d{2}-\d{2}/u;
@@ -91,11 +106,56 @@ const waitingProblems = (lines: ReadonlyArray<Line>) =>
 		message: `"${Str.trim(text)}" is a bullet under ${waitingSection} with no bold lead`,
 	}));
 
+interface Heading {
+	readonly line: number;
+	readonly heading: string;
+	readonly rank: number;
+}
+
+const headingsOf = (lines: ReadonlyArray<Line>): ReadonlyArray<Heading> =>
+	Arr.getSomes(
+		Arr.map(lines, ({ number, text, fenced }) => {
+			const heading = Str.trimEnd(text);
+			const rank = stateSections.indexOf(heading);
+
+			return fenced || rank === -1 ? Option.none() : Option.some({ line: number, heading, rank });
+		}),
+	);
+
+const missingProblems = (headings: ReadonlyArray<Heading>) =>
+	Arr.map(
+		Arr.filter(stateSections, (section) => !Arr.some(headings, ({ heading }) => heading === section)),
+		(section): FormatProblem => ({ line: 1, message: `the file has no "${section}" heading` }),
+	);
+
+const orderProblems = (headings: ReadonlyArray<Heading>) => {
+	const firsts = Arr.dedupeWith(headings, (one, other) => one.heading === other.heading);
+
+	return Arr.getSomes(
+		Arr.map(firsts, ({ line, heading, rank }, index) =>
+			Option.map(
+				Arr.findFirst(Arr.take(firsts, index), (before) => before.rank > rank),
+				(before): FormatProblem => ({
+					line,
+					message: `"${heading}" comes after "${before.heading}", but belongs before it`,
+				}),
+			),
+		),
+	);
+};
+
 export const stateCheck = {
 	problems: (file: Uint8Array): ReadonlyArray<FormatProblem> => {
 		const lines = linesOf(file);
+		const headings = headingsOf(lines);
 
-		return [...sizeProblems(file), ...datedProblems(lines), ...waitingProblems(lines)];
+		return [
+			...sizeProblems(file),
+			...missingProblems(headings),
+			...orderProblems(headings),
+			...datedProblems(lines),
+			...waitingProblems(lines),
+		];
 	},
-	fix: `STATE.md holds at most ${bytes(stateCap)}, because you take the whole file back at every compaction. Dated history and settled decisions go to the decision trail, decisions.tsv. Under ${waitingSection}, every top-level bullet is one item that opens with a bold lead: "- **<what the human must do>.** <what you did meanwhile, and what the human can say to change it>". Indent a line to keep it inside the item above.`,
+	fix: `STATE.md holds at most ${bytes(stateCap)}, because you take the whole file back at every compaction. Dated history and settled decisions go to the decision trail, decisions.tsv. Under ${waitingSection}, every top-level bullet is one item that opens with a bold lead: "- **<what the human must do>.** <what you did meanwhile, and what the human can say to change it>". Indent a line to keep it inside the item above. The file holds these sections in this order, with other headings and text free to sit between them:\n\n${stateTemplate}`,
 };
