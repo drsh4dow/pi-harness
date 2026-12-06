@@ -1,31 +1,30 @@
-import type { SessionEntry } from "@earendil-works/pi-coding-agent";
+import { buildSessionProjection, type SessionEntry } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { guideFilesIn, inContext, loadGuides } from "#src/features/loaded/index.ts";
 import { type Run, type ScenarioFailed, scenario } from "#tools/driver/index.ts";
+import { denseFiller, guideLines, markerOf, plantInWorktree, restores } from "./guide.fixture.ts";
 import { type Compaction, compactionsIn, keptHolds } from "./session.fixture.ts";
 import { carriedNote, narrativeCap } from "./summary.ts";
 
 const model = "ultra-a/claude-fable-5-2";
+
+interface Guide {
+	readonly path: string;
+	readonly marker: string;
+}
 
 const jsonOf = Schema.encodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 const rootEntries = (run: Run) =>
 	run.waitFor("the root's session", "10 seconds", ({ root }) => Option.some(root.entries));
 
-const markerOf = (name: string) =>
-	Effect.map(Random.nextIntBetween(1_000_000_000, 9_000_000_000), (value) => `${name}-${value.toString(36)}`);
-
-const denseFiller = (seed: string) =>
-	Arr.join(
-		Arr.makeBy(1500, (index) => `${seed}${index.toString(36)}`),
-		" ",
-	);
+const compactionCount = (run: Run) => Effect.map(rootEntries(run), (entries) => compactionsIn(entries).length);
 
 const words = Str.split("the quiet river runs past the old stone mill and the long field of wheat", " ");
 
@@ -54,6 +53,52 @@ const report = (run: Run, who: string, compactions: ReadonlyArray<Compaction>) =
 		);
 	});
 
+const readGuide = (run: Run) =>
+	Effect.gen(function* () {
+		const marker = yield* markerOf("guide-marker");
+		const lines = [`marker: ${marker}`, ...guideLines("root")];
+		const { seen } = yield* plantInWorktree({ run, name: "scenario-root-guide", lines });
+
+		yield* run.root.prompt("Use the read tool on ~/.pi/agent/principles/scenario-root-guide.md, then reply only ok.");
+
+		return { path: seen, marker };
+	});
+
+const projectedLabelLists = (run: Run, entries: ReadonlyArray<SessionEntry>, guide: Guide) =>
+	Effect.gen(function* () {
+		const principles = yield* guideFilesIn("principle", `${run.home}/.pi/agent/principles`);
+		const playbooks = yield* guideFilesIn("playbook", `${run.home}/.pi/agent/playbooks`);
+		const index = yield* loadGuides([...principles, ...playbooks]);
+		const loaded = inContext({ index, entries: buildSessionProjection([...entries]).entries });
+
+		return Arr.some(loaded, ({ path, state }) => path === guide.path && state === "full");
+	});
+
+const quotesGuide = (run: Run, kind: string, guide: Guide) =>
+	Effect.gen(function* () {
+		const compacted = yield* rootEntries(run);
+		const last = compactionsIn(compacted).at(-1);
+
+		const reply = yield* run.root.prompt(
+			"Without using any tool, reply with only the line of your scenario-root-guide principle that starts with `marker:`, exactly as your context shows it now.",
+		);
+
+		const entries = yield* rootEntries(run);
+		const labelled = yield* projectedLabelLists(run, entries, guide);
+
+		yield* run.check(
+			last !== undefined &&
+				restores({ summary: last.summary, ...guide }) &&
+				!keptHolds({ entries, last, text: guide.marker }),
+			`the root's ${kind} summary restores ${guide.path} with ${guide.marker}, and no entry pi kept holds it`,
+		);
+		yield* run.check(
+			Option.exists(reply, Str.includes(guide.marker)),
+			`after the ${kind} compaction the root quotes ${guide.marker} (it replied ${Option.getOrElse(reply, () => "nothing")})`,
+		);
+		yield* run.check(labelled, `after the ${kind} compaction the root's context label lists ${guide.path} as full`);
+	});
+
 const leafTask = (marker: string, files: ReadonlyArray<string>) => [
 	`This is a test of context compaction. Your marker line: ${marker}`,
 	`Use the read tool on each of these files, one call per turn, in this order, and write no text between the calls: ${Arr.join(files, ", ")}.`,
@@ -67,7 +112,7 @@ const startLeaf = (run: Run, project: string) =>
 		const files = Arr.makeBy(10, (index) => `filler-${String(index + 1)}.txt`);
 
 		yield* Effect.forEach(files, (file, index) =>
-			fs.writeFileString(`${project}/${file}`, `${denseFiller(`f${String(index)}x`)}\n`),
+			fs.writeFileString(`${project}/${file}`, `${denseFiller({ seed: `f${String(index)}x`, words: 1500 })}\n`),
 		);
 		yield* run.root.prompt(
 			Arr.join(
@@ -146,17 +191,20 @@ interface Feeding {
 
 const feed = (run: Run, { round, before, turn }: Feeding): Effect.Effect<number, ScenarioFailed> =>
 	Effect.gen(function* () {
-		yield* run.check(turn < 8, `the root compacts within 8 filler prompts in round ${String(round)}`);
+		yield* run.check(
+			turn < 8,
+			`the root compacts at its threshold within 8 filler prompts in round ${String(round)}`,
+		);
 		yield* run.root.prompt(
 			`Inert filler for a compaction test, round ${String(round)} turn ${String(turn)}. Reply only ok.\n${plainFiller}`,
 		);
 
-		const entries = yield* rootEntries(run);
+		const count = yield* compactionCount(run);
 
-		return compactionsIn(entries).length > before ? turn + 1 : yield* feed(run, { round, before, turn: turn + 1 });
+		return count > before ? turn + 1 : yield* feed(run, { round, before, turn: turn + 1 });
 	});
 
-const quotes = (
+const quotesState = (
 	run: Run,
 	{ marker, stateFile, fed }: { readonly marker: string; readonly stateFile: string; readonly fed: number },
 ) =>
@@ -188,13 +236,45 @@ const rootCompacts = (run: Run, round: number) =>
 		const fs = yield* FileSystem.FileSystem;
 		const marker = yield* markerOf(`root-marker-${String(round)}`);
 		const stateFile = `${run.home}/.local/state/pi-agent/demo/work/STATE.md`;
-		const entries = yield* rootEntries(run);
+		const before = yield* compactionCount(run);
 
 		yield* fs.writeFileString(stateFile, `# Demo\nmarker: ${marker}\n`);
 
-		const fed = yield* feed(run, { round, before: compactionsIn(entries).length, turn: 0 });
+		const fed = yield* feed(run, { round, before, turn: 0 });
 
-		return yield* quotes(run, { marker, stateFile, fed });
+		return yield* quotesState(run, { marker, stateFile, fed });
+	});
+
+const overflow = (run: Run) =>
+	Effect.gen(function* () {
+		const fs = yield* FileSystem.FileSystem;
+		const before = yield* compactionCount(run);
+
+		yield* run.root.prompt(
+			`Inert filler for a compaction test. Reply only ok.\n${denseFiller({ seed: "ovx", words: 12_000 })}`,
+		);
+
+		const after = yield* compactionCount(run);
+		const events = yield* fs.readFileString(`${Str.slice(0, -"/home".length)(run.home)}/root.out.jsonl`);
+
+		yield* run.check(
+			after > before && Str.includes(`"type":"compaction_start","reason":"overflow"`)(events),
+			"the dense prompt made pi compact for overflow",
+		);
+	});
+
+const manual = (run: Run) =>
+	Effect.gen(function* () {
+		yield* run.root.prompt(`Inert filler for a compaction test. Reply only ok.\n${plainFiller}`);
+		yield* run.root.prompt(`Inert filler for a compaction test. Reply only ok.\n${plainFiller}`);
+
+		const before = yield* compactionCount(run);
+
+		yield* run.root.compact;
+
+		const after = yield* compactionCount(run);
+
+		yield* run.check(after > before, "the manual compaction wrote a compaction entry");
 	});
 
 scenario({
@@ -202,19 +282,27 @@ scenario({
 	model,
 	contextWindow: 40_000,
 	play: (run) =>
-		Effect.gen(function* () {
-			const project = yield* run.exec(["pwd"]);
+		Effect.scoped(
+			Effect.gen(function* () {
+				const project = yield* run.exec(["pwd"]);
+				const guide = yield* readGuide(run);
 
-			yield* leafCompacts(run, Str.trim(project.output));
-			yield* rootCompacts(run, 1);
+				yield* leafCompacts(run, Str.trim(project.output));
+				yield* rootCompacts(run, 1);
+				yield* quotesGuide(run, "threshold", guide);
 
-			const compactions = yield* rootCompacts(run, 2);
-			const modified = compactions.at(-1)?.details.modifiedFiles ?? [];
+				const compactions = yield* rootCompacts(run, 2);
+				const modified = compactions.at(-1)?.details.modifiedFiles ?? [];
 
-			yield* report(run, "root", compactions);
-			yield* run.check(
-				Arr.some(modified, Str.endsWith("demo/work/STATE.md")),
-				`the root's last compaction still lists STATE.md as modified (it lists ${Arr.join(modified, ", ")})`,
-			);
-		}),
+				yield* report(run, "root", compactions);
+				yield* run.check(
+					Arr.some(modified, Str.endsWith("demo/work/STATE.md")),
+					`the root's last compaction still lists STATE.md as modified (it lists ${Arr.join(modified, ", ")})`,
+				);
+				yield* overflow(run);
+				yield* quotesGuide(run, "overflow", guide);
+				yield* manual(run);
+				yield* quotesGuide(run, "manual", guide);
+			}),
+		),
 });
