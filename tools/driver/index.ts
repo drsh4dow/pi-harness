@@ -19,7 +19,7 @@ import * as Str from "effect/String";
 import { ScenarioFailed, SetupFailed } from "./failed.ts";
 import { type Reporter, reporter } from "./report.ts";
 import { type Root, type RootProcess, type SpawnRequest, type Spawned, spawnIn, startRoot } from "./run/index.ts";
-import { inService, leftAlone, runAsService, stdinEnded } from "./service/index.ts";
+import { inService, leftAlone, mountedReadOnly, runAsService, stdinEnded } from "./service/index.ts";
 import { readSessions, type Sessions, tookSetup } from "./sessions/index.ts";
 import { type Exited, type Layout, layoutOf, openWorld, type Setup, setupOf } from "./world/index.ts";
 
@@ -178,7 +178,15 @@ const freshLayout = Effect.fn("freshLayout")(function* (name: string) {
 	});
 });
 
-const played = <Failure>({ name, spec }: { readonly name: string; readonly spec: Scenario<Failure> }) =>
+const played = <Failure>({
+	name,
+	spec,
+	readOnly,
+}: {
+	readonly name: string;
+	readonly spec: Scenario<Failure>;
+	readonly readOnly: ReadonlyArray<string>;
+}) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 
@@ -194,7 +202,7 @@ const played = <Failure>({ name, spec }: { readonly name: string; readonly spec:
 		yield* report.say(`run ${layout.folder}`);
 		yield* playIn({ spec, layout, report }).pipe(
 			Effect.exit,
-			Effect.flatMap((exit) => Effect.andThen(leftAlone(layout), exit)),
+			Effect.flatMap((exit) => Effect.andThen(leftAlone(layout, readOnly), exit)),
 			Effect.onExit((exit) =>
 				Effect.flatMap(report.elapsed, (seconds) =>
 					Effect.andThen(report.say(verdictOf(name, exit, seconds)), report.say(`evidence ${layout.folder}`)),
@@ -217,7 +225,7 @@ const codeOf = <Value, Failure>(exit: Exit.Exit<Value, Failure>): number => {
 
 export const scenario = <Failure>(spec: Scenario<Failure>): void => {
 	const name = nameOf(process.argv[1] ?? "scenario");
-	const program = Effect.raceFirst(played({ name, spec }), stdinEnded);
+	const program = Effect.raceFirst(played({ name, spec, readOnly: mountedReadOnly(spec.env) }), stdinEnded);
 
 	if (inService(spec.env)) {
 		NodeRuntime.runMain(Effect.provide(program, NodeServices.layer), {

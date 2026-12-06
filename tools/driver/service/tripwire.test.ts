@@ -9,7 +9,7 @@ import * as Order from "effect/Order";
 import * as Str from "effect/String";
 
 import { layoutOf } from "#tools/driver/world/index.ts";
-import { leftAlone, strayed } from "./tripwire.ts";
+import { guardedFolders, leftAlone, strayed } from "./tripwire.ts";
 
 const run = "leak-20260514-101010-42";
 const core = "pi-driver-42-0abc12";
@@ -58,7 +58,7 @@ test.each(homes)("strayed: names exactly what the run's names name$where", ({ li
 			const fs = yield* FileSystem.FileSystem;
 			const root = yield* fs.makeTempDirectoryScoped({ directory: "/tmp" });
 			const home = yield* homeIn(root, linked);
-			const found = yield* strayed({ home, names: [run, core] });
+			const found = yield* strayed({ folders: guardedFolders(home), names: [run, core] });
 			const relative = Arr.map(found, Str.slice(home.length + 1));
 
 			expect(Arr.sort(relative, Order.String)).toEqual(leaked);
@@ -70,12 +70,14 @@ const leftAloneRows = [
 	{
 		name: "names each working folder the wrapper refused",
 		refused: "/home/u/work\n/srv/app\n",
+		readOnly: [],
 		made: [`.local/state/herdr-core/${core}`],
 		expected: ["SetupFailed", "outside its folder", "/home/u/work", "/srv/app"],
 	},
 	{
 		name: "names each folder under the human's folders that holds the run's id or its core's session",
 		refused: "",
+		readOnly: [],
 		made: [
 			`.local/state/herdr-core/${core}`,
 			`.pi/agent/sessions/--tmp-pi-driver-${run}-${run}--`,
@@ -90,12 +92,27 @@ const leftAloneRows = [
 	{
 		name: "passes a run that left the human's folders alone",
 		refused: "",
+		readOnly: [],
 		made: [".local/state/herdr-core/default", ".pi/agent/sessions/--home-u-work--"],
 		expected: ["left alone"],
 	},
+	{
+		name: "does not look under a folder the run's service kept read-only",
+		refused: "",
+		readOnly: [".pi/agent/sessions", ".local/state"],
+		made: [`.local/state/herdr-core/${core}`, `.pi/agent/sessions/--tmp-pi-driver-${run}-${run}--`],
+		expected: ["left alone"],
+	},
+	{
+		name: "looks under a folder the run's service did not keep read-only, as one missing at its start",
+		refused: "",
+		readOnly: [".pi/agent/sessions"],
+		made: [`.local/state/herdr-core/${core}`, `.pi/agent/sessions/--tmp-pi-driver-${run}-${run}--`],
+		expected: ["SetupFailed", `.local/state/herdr-core/${core}`],
+	},
 ];
 
-test.each(leftAloneRows)("leftAlone: $name", ({ refused, made, expected }) =>
+test.each(leftAloneRows)("leftAlone: $name", ({ refused, readOnly, made, expected }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -109,7 +126,10 @@ test.each(leftAloneRows)("leftAlone: $name", ({ refused, made, expected }) =>
 
 			const config = ConfigProvider.fromUnknown({ HOME: home, PATH: Bun.env["PATH"] });
 
-			const outcome = yield* leftAlone(layout).pipe(
+			const outcome = yield* leftAlone(
+				layout,
+				Arr.map(readOnly, (folder) => `${home}/${folder}`),
+			).pipe(
 				Effect.match({ onFailure: (error) => `${error._tag}: ${error.message}`, onSuccess: () => "left alone" }),
 				Effect.provideService(ConfigProvider.ConfigProvider, config),
 			);

@@ -1,14 +1,17 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeStream from "@effect/platform-node/NodeStream";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Rec from "effect/Record";
 import type * as Runtime from "effect/Runtime";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
@@ -16,34 +19,46 @@ import { guardedFolders } from "./tripwire.ts";
 
 const marker = "PI_DRIVER_SERVICE";
 
+const readOnlyKey = "PI_DRIVER_READ_ONLY";
+
+const Folders = Schema.String.pipe(Schema.Array, Schema.fromJsonString);
+
 export const inService = (env: Readonly<Record<string, string | undefined>>): boolean => env[marker] === "1";
+
+export const mountedReadOnly = (env: Readonly<Record<string, string | undefined>>): ReadonlyArray<string> =>
+	Option.getOrElse(Schema.decodeUnknownOption(Folders)(env[readOnlyKey]), () => []);
 
 export const stdinEnded = Stream.runDrain(NodeStream.fromReadable({ evaluate: () => process.stdin })).pipe(
 	Effect.ignore,
 	Effect.andThen(Effect.interrupt),
 );
 
-const serviceArgv = (command: {
+const serviceArgv = Effect.fn("serviceArgv")(function* (command: {
 	readonly env: Readonly<Record<string, string | undefined>>;
 	readonly argv: ReadonlyArray<string>;
-	readonly home: string;
-}) => [
-	"systemd-run",
-	"--user",
-	"--pipe",
-	"--quiet",
-	"--collect",
-	"--same-dir",
-	"--property=KillSignal=SIGKILL",
-	...Arr.map(guardedFolders(command.home), (folder) => `--property=ReadOnlyPaths=-${folder}`),
-	...Arr.map(
-		Arr.filter(Rec.keys(command.env), (key) => /^[A-Za-z_]\w*$/u.test(key)),
-		(key) => `--setenv=${key}`,
-	),
-	`--setenv=${marker}=1`,
-	"--",
-	...command.argv,
-];
+	readonly readOnly: ReadonlyArray<string>;
+}) {
+	const readOnlyJson = yield* Schema.encodeEffect(Folders)(command.readOnly);
+
+	return [
+		"systemd-run",
+		"--user",
+		"--pipe",
+		"--quiet",
+		"--collect",
+		"--same-dir",
+		"--property=KillSignal=SIGKILL",
+		...Arr.map(command.readOnly, (folder) => `--property=ReadOnlyPaths=${folder}`),
+		...Arr.map(
+			Arr.filter(Rec.keys(command.env), (key) => /^[A-Za-z_]\w*$/u.test(key)),
+			(key) => `--setenv=${key}`,
+		),
+		`--setenv=${readOnlyKey}=${readOnlyJson}`,
+		`--setenv=${marker}=1`,
+		"--",
+		...command.argv,
+	];
+});
 
 const failureOf = (argv: Array<string>) =>
 	Effect.try({ try: () => Bun.spawn(argv, { stdout: "ignore", stderr: "pipe" }), catch: String }).pipe(
@@ -86,7 +101,13 @@ export const runAsService = ({
 			return 2;
 		}
 
-		const command = serviceArgv({ env, argv, home });
+		const fs = yield* FileSystem.FileSystem;
+
+		const readOnly = yield* Effect.filter(guardedFolders(home), (folder) =>
+			Effect.orElseSucceed(fs.exists(folder), () => false),
+		);
+
+		const command = yield* serviceArgv({ env, argv, readOnly });
 		const failure = yield* failureOf([...Arr.takeWhile(command, (arg) => arg !== "--"), "--", "true"]);
 
 		if (Option.isSome(failure)) {
@@ -107,5 +128,8 @@ export const runAsService = ({
 		return yield* Effect.promise(() => started.exited);
 	}).pipe(Effect.scoped);
 
-	NodeRuntime.runMain(program, { disableErrorReporting: true, teardown: exitCode });
+	NodeRuntime.runMain(Effect.provide(program, NodeServices.layer), {
+		disableErrorReporting: true,
+		teardown: exitCode,
+	});
 };
