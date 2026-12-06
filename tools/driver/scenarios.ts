@@ -1,0 +1,14 @@
+export const fastScenarios = [
+	"src/features/claude-accounts/failover.scenario.ts",
+	"src/features/guide-gate/guide-gate.scenario.ts",
+	"src/features/owned-work/levels.scenario.ts",
+	"src/features/checks/slots.scenario.ts",
+	"src/features/owned-work/ledger/waiting/wait.scenario.ts",
+	"src/features/owned-work/ledger/continuation/continue.scenario.ts",
+];
+
+export const liveScenarios = [
+	"src/features/compaction/compaction.scenario.ts",
+	"src/features/compaction/overflow.scenario.ts",
+	"src/features/pr/merge-gate.scenario.ts",
+];
