@@ -59,7 +59,7 @@ These registries stay, since each is a selection, or a tool fails on a missing e
 
 - `childExtensions` in `src/features/owned-work/child.ts` picks the extensions delegates load.
 - `knip.jsonc` entries and the default-export override in `oxlint.config.ts` list the files pi loads by path.
-- A new top-level source folder needs a place in the `lint`, `boundaries` and `width` scripts of `package.json`, in `include` of `tsconfig.json` and in `project` of `knip.jsonc`. Nothing catches a folder left out.
+- A new top-level source folder needs a place in the `lint`, `boundaries` and `width` scripts of `package.json`, in `include` of `tsconfig.json`, in `project` of `knip.jsonc` and in each gate's list under `checkInputs` in `package.json`, so a gate's receipt sees edits there. Nothing catches a folder left out.
 
 ## Growth
 
@@ -82,7 +82,7 @@ What is left is what the callers use, and it stays in `index.ts`.
 
 | Rule                                                                                                                                                 | Gate                                                                                        |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Code is formatted                                                                                                                                    | `oxfmt --check`                                                                             |
+| Code is formatted                                                                                                                                    | `bun run fmt:check`                                                                         |
 | Every stable oxlint rule and every `@cloudflare/oxlint-config` rule holds, and each rule that is off has its reason beside it                        | `bun run lint`, `oxlint.config.ts`, `oxlint-effect.json`                                    |
 | Types are strict, and TypeScript syntax is erasable                                                                                                  | `bun run types`, which runs tsc, `tsconfig.json`                                            |
 | A file holds at most 600 lines                                                                                                                       | oxlint `eslint/max-lines`                                                                   |

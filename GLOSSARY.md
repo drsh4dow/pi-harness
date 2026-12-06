@@ -168,7 +168,8 @@ Terms for what an agent keeps when pi compacts its session. See ADR 0010.
 
 Terms for the check and queue commands.
 
-- **Receipt.** A check that passed on one tree: its command, where it ran, when it passed, how long it took, and what it printed to each stream. The same command on the same tree prints it instead of running again.
+- **Receipt.** A check that passed on one tree: its command, where it ran, when it passed, how long it took, and what it printed to each stream. The same command on the same tree prints it instead of running again. A check with **check inputs** keys its receipt on those inputs instead of the whole tree, so an edit outside them reuses it.
+- **Check inputs.** The paths a `bun run <script>` gate reads, listed for that script under `checkInputs` in `package.json`, which always counts too. A script with no list keys on the whole tree.
 - **Worktree.** Where a check ran: the repository's shared git folder, the worktree's root, the folder inside it, and the tree it would commit with every tracked, edited and untracked file added. Worktrees of one repository share receipts, and separate clones do not.
 - **Caller in line.** A process in a queue, waiting for one of its places or holding one, known by its pid, its command and its folder. The code calls it `Holder`, which is not the owned-work **Holder**.
 
