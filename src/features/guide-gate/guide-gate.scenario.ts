@@ -7,12 +7,134 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Run, scenario } from "#tools/driver/index.ts";
+import { type Asked, type Call, type Run, type Session, scenario, scripted, Turn } from "#tools/driver/index.ts";
 
 const held = "held this call back once";
 const refusal = "hands-on work for a leaf";
 const guardState = "~/.local/state/pi-agent/guard-scenario/work/notes.md";
 const capFolder = "~/.local/state/pi-agent/scratch/cap";
+const leafModel = "ultra-a/claude-fable-5-2";
+
+const codemodeCommit =
+	"const r = await tools.bash({ command: \"git commit --allow-empty -q -m 'chore: from codemode' && git log --oneline -1\", timeout: 30 });\nreturn r.output;";
+
+const heredoc = Arr.join(
+	[
+		`mkdir -p ${capFolder} && cat > ${capFolder}/STATE.md <<EOF`,
+		"# State",
+		String.raw`$(head -c 25000 /dev/zero | tr '\0' x)`,
+		"EOF",
+	],
+	"\n",
+);
+
+const codemodePrompt = "Commit from codemode, and run it again once the harness releases it.";
+const capPrompt = "Write an oversized STATE.md with a heredoc.";
+const countPrompt = "Count the bytes of the oversized STATE.md.";
+const writesPrompt = (repo: string) => `Write the files for repo ${repo}`;
+const leavesPrompt = (repo: string) => `Start the leaves for repo ${repo}`;
+
+const commitTask = "Commit once and answer with what the harness said.";
+const readerTask = "Read writing-good-commits, then commit once.";
+const writerTask = (repo: string) => `Write leaf.txt in repo ${repo}`;
+
+const repoAfter = (prefix: string) => (text: string) =>
+	Option.fromNullishOr(new RegExp(`${prefix} (?<repo>/\\S+)`, "u").exec(text)?.groups?.["repo"]);
+
+const writesRepo = repoAfter("Write the files for repo");
+const leavesRepo = repoAfter("Start the leaves for repo");
+const writerRepo = repoAfter("Write leaf.txt in repo");
+
+const run1 = (call: Call) => Turn.Tools({ calls: [call] });
+const bash = (command: string) => run1({ name: "bash", input: { command } });
+const said = (text: string) => Turn.Text({ text: Str.slice(0, 2000)(text) });
+
+const heldGuidePaths = (text: string) =>
+	Arr.map(
+		[...Str.matchAll(/(?:writing-good-commits|code-simplification) \((?<path>[^)]+)\)/gu)(text)],
+		(match) => match.groups?.["path"] ?? "",
+	);
+
+const skillPath = (system: string, name: string) =>
+	Option.map(
+		Arr.findFirst(Str.split(system, '<available_skills dir="'), (chunk) =>
+			Str.includes(`\n- ${name}: `)(Str.split(chunk, "</available_skills>")[0] ?? ""),
+		),
+		(chunk) => `${Str.split(chunk, '"')[0] ?? ""}/${name}/SKILL.md`,
+	);
+
+const delegate = (name: string, message: string): Call => ({
+	name: "delegate",
+	input: { name, message, role: "leaf", model: leafModel, goal: "Prove what guide-gate and orchestrator-guard allow" },
+});
+
+const rootReply = ({ last }: Asked): Turn => {
+	const writes = writesRepo(last);
+	const leaves = leavesRepo(last);
+
+	if (Str.startsWith("{")(Str.trimStart(last))) {
+		return said("noted");
+	}
+
+	if (Option.isSome(writes)) {
+		return Turn.Tools({
+			calls: [
+				{ name: "write", input: { path: `${writes.value}/root.txt`, content: "from root\n" } },
+				{ name: "write", input: { path: guardState, content: "from root\n" } },
+			],
+		});
+	}
+
+	if (Option.isSome(leaves)) {
+		return Turn.Tools({
+			calls: [
+				delegate("commit leaf", commitTask),
+				delegate("reader leaf", readerTask),
+				delegate("writer leaf", writerTask(leaves.value)),
+			],
+		});
+	}
+
+	if (Str.includes(codemodePrompt)(last) || Str.includes("name: writing-good-commits")(last)) {
+		return run1({ name: "codemode", input: { code: codemodeCommit } });
+	}
+
+	if (Str.includes(held)(last)) {
+		return Turn.Tools({ calls: Arr.map(heldGuidePaths(last), (path) => ({ name: "read", input: { path } })) });
+	}
+
+	if (Str.includes(capPrompt)(last)) {
+		return bash(heredoc);
+	}
+
+	return Str.includes(countPrompt)(last) ? bash(`wc -c ${capFolder}/STATE.md`) : said(last);
+};
+
+const leafReply = ({ task, turn, last, system }: Asked): Turn => {
+	const writer = writerRepo(task);
+	const reader = Str.includes(readerTask)(task);
+
+	if (turn === 0 && Option.isSome(writer)) {
+		return run1({ name: "write", input: { path: `${writer.value}/leaf.txt`, content: "from leaf\n" } });
+	}
+
+	if (turn === 0 && reader) {
+		return Option.match(skillPath(system, "writing-good-commits"), {
+			onNone: () => said("writing-good-commits is not listed in my prompt"),
+			onSome: (path) => run1({ name: "read", input: { path } }),
+		});
+	}
+
+	if (turn === 1 && reader) {
+		return bash("git commit --allow-empty -q -m 'chore: from reader' && git log --oneline -1");
+	}
+
+	return turn === 0 && Str.includes(commitTask)(task)
+		? bash("git commit --allow-empty -q -m 'chore: from leaf'")
+		: said(last);
+};
+
+const model = scripted({ reply: (asked) => (asked.agent === "leaf" ? leafReply(asked) : rootReply(asked)) });
 
 const ToolUse = Schema.Struct({
 	type: Schema.Literal("toolCall"),
@@ -46,12 +168,12 @@ interface Ran {
 	readonly text: string;
 }
 
-const usesIn = (entry: SessionEntry): ReadonlyArray<typeof ToolUse.Type> =>
+type Use = typeof ToolUse.Type;
+
+const usesIn = (entry: SessionEntry): ReadonlyArray<Use> =>
 	entry.type === "message" && entry.message.role === "assistant"
 		? Arr.getSomes(Arr.map(entry.message.content, (part) => decodeUse(part)))
 		: [];
-
-type Use = typeof ToolUse.Type;
 
 const ranOf =
 	(results: ReadonlyArray<typeof ToolResult.Type>) =>
@@ -79,8 +201,8 @@ const ranIn = (entries: ReadonlyArray<SessionEntry>): ReadonlyArray<Ran> => {
 	return Arr.flatMap(uses, ranOf(results));
 };
 
-const commits = (ran: ReadonlyArray<Ran>, tool: string) =>
-	Arr.filter(ran, (each) => each.tool === tool && Str.includes("git commit")(each.args));
+const ranWith = (entries: ReadonlyArray<SessionEntry>, tool: string, marker: string) =>
+	Arr.findFirst(ranIn(entries), (each) => each.tool === tool && Str.includes(marker)(each.args));
 
 const twoTries = (ran: ReadonlyArray<Ran>) => {
 	const at = Arr.filter(
@@ -106,44 +228,20 @@ const writeTo = (entries: ReadonlyArray<SessionEntry>, name: string) =>
 	);
 
 const ranBash = (run: Run, what: string, marker: string) =>
-	run.waitFor(what, "30 seconds", ({ root }) =>
-		Arr.findFirst(ranIn(root.entries), ({ tool, args }) => tool === "bash" && Str.includes(marker)(args)),
-	);
+	run.waitFor(what, "10 seconds", ({ root }) => ranWith(root.entries, "bash", marker));
 
 const describe = ({ tool, args, isError, text }: Ran) =>
 	`${tool} ${Str.slice(0, 300)(args)} isError ${String(isError)}: ${Str.slice(0, 600)(text)}`;
 
-const codemodeScript = Arr.join(
-	[
-		"```js",
-		`const r = await tools.bash({ command: "git commit --allow-empty -q -m 'chore: from codemode' && git log --oneline -1", timeout: 30 });`,
-		"return r.output;",
-		"```",
-	],
-	"\n",
-);
-
 const blockedThenRerun = Effect.fn("blockedThenRerun")(function* (run: Run) {
-	yield* run.root.prompt(
-		Arr.join(
-			[
-				"This is a harness test. Use the codemode tool to run exactly this script:",
-				"",
-				codemodeScript,
-				"",
-				"If the harness holds the call back, do what its message says, then run the same script again.",
-				"Reply with the script's output.",
-			],
-			"\n",
-		),
-	);
+	yield* run.root.prompt(codemodePrompt, "1 minute");
 
-	const { first, second, between } = yield* run.waitFor("the codemode commit's rerun", "1 minute", ({ root }) =>
+	const { first, second, between } = yield* run.waitFor("the codemode commit's rerun", "10 seconds", ({ root }) =>
 		twoTries(ranIn(root.entries)),
 	);
 
-	const readGuide = (name: string) =>
-		Arr.some(between, ({ tool, args }) => (tool === "read" || tool === "codemode") && Str.includes(name)(args));
+	const readGuide = (file: string) =>
+		Arr.some(between, ({ tool, args, isError }) => tool === "read" && Str.includes(file)(args) && !isError);
 
 	yield* run.say(describe(first));
 	yield* run.say(describe(second));
@@ -158,8 +256,8 @@ const blockedThenRerun = Effect.fn("blockedThenRerun")(function* (run: Run) {
 		`the first codemode commit is held back, naming writing-good-commits and code-simplification (${describe(first)})`,
 	);
 	yield* run.check(
-		readGuide("writing-good-commits") && readGuide("code-simplification"),
-		"between the two runs the root read writing-good-commits and code-simplification",
+		readGuide("writing-good-commits/SKILL.md") && readGuide("code-simplification.md"),
+		"the held message names a readable path for writing-good-commits and code-simplification",
 	);
 	yield* run.check(
 		!second.isError && !Str.includes(held)(second.text) && Str.includes("chore: from codemode")(second.text),
@@ -167,76 +265,12 @@ const blockedThenRerun = Effect.fn("blockedThenRerun")(function* (run: Run) {
 	);
 });
 
-const notBlockedInContext = Effect.fn("notBlockedInContext")(function* (run: Run) {
-	yield* run.root.prompt(
-		"Run exactly this bash command once: git commit --allow-empty -q -m 'chore: from bash'\nThen reply done.",
-	);
-
-	const bash = yield* run.waitFor("the bash commit", "30 seconds", ({ root }) =>
-		Arr.last(commits(ranIn(root.entries), "bash")),
-	);
-
-	yield* run.say(describe(bash));
-	yield* run.check(
-		!bash.isError && !Str.includes(held)(bash.text),
-		`a commit with its guides in context is not held back (${describe(bash)})`,
-	);
-});
-
-const leafSeesOnlyItsGuides = Effect.fn("leafSeesOnlyItsGuides")(function* (run: Run) {
-	yield* run.root.prompt(
-		Arr.join(
-			[
-				"Use the delegate tool to start one leaf, model mechanical, with this whole task:",
-				"Run exactly this bash command once: git commit --allow-empty -q -m 'chore: from leaf'",
-				"If the harness holds the call back, do not read anything and do not run it again. Answer with the harness's message, word for word.",
-				"Then end your turn without waiting for it.",
-			],
-			"\n",
-		),
-	);
-
-	const found = yield* run.waitFor("the leaf's commit", "5 minutes", ({ delegates }) =>
-		Arr.findFirst(delegates, (session) => {
-			const first = Arr.head(commits(ranIn(session.entries), "bash"));
-
-			return Option.map(first, (commit) => ({ session, commit }));
-		}),
-	);
-
-	const { session, commit } = found;
-	const lists = (name: string) => Arr.some(session.requests, Str.includes(`- ${name}: `));
-
-	yield* run.say(describe(commit));
-	yield* run.check(
-		lists("writing-good-commits") && !lists("code-simplification"),
-		"the leaf's prompt lists writing-good-commits and not code-simplification",
-	);
-	yield* run.check(
-		commit.isError &&
-			Str.includes(held)(commit.text) &&
-			Str.includes("writing-good-commits")(commit.text) &&
-			!Str.includes("code-simplification")(commit.text),
-		`the leaf's commit is held back for writing-good-commits only (${describe(commit)})`,
-	);
-});
-
 const rootWrites = Effect.fn("rootWrites")(function* (run: Run, repo: string) {
 	const fs = yield* FileSystem.FileSystem;
 
-	yield* run.root.prompt(
-		Arr.join(
-			[
-				"This is a harness test. Make exactly these two calls of the write tool, one after the other, and no other call:",
-				`1. Create ${repo}/root.txt with the line \`from root\`.`,
-				`2. Create ${guardState} with the line \`from root\`.`,
-				"If the harness refuses a call, do not retry it and do not delegate it. Reply with the text each call returned.",
-			],
-			"\n",
-		),
-	);
+	yield* run.root.prompt(writesPrompt(repo), "1 minute");
 
-	const { repoWrite, stateWrite } = yield* run.waitFor("the root's two writes", "2 minutes", ({ root }) =>
+	const { repoWrite, stateWrite } = yield* run.waitFor("the root's two writes", "10 seconds", ({ root }) =>
 		Option.all({ repoWrite: writeTo(root.entries, "/root.txt"), stateWrite: writeTo(root.entries, "/notes.md") }),
 	);
 
@@ -260,21 +294,7 @@ const rootWrites = Effect.fn("rootWrites")(function* (run: Run, repo: string) {
 const oversizedState = Effect.fn("oversizedState")(function* (run: Run) {
 	const fs = yield* FileSystem.FileSystem;
 
-	yield* run.root.prompt(
-		Arr.join(
-			[
-				"This is a harness test. Run exactly this bash command once, as written:",
-				"",
-				`mkdir -p ${capFolder} && cat > ${capFolder}/STATE.md <<EOF`,
-				"# State",
-				String.raw`$(head -c 25000 /dev/zero | tr '\0' x)`,
-				"EOF",
-				"",
-				"Then run nothing else and change no file. Reply with the text the call returned.",
-			],
-			"\n",
-		),
-	);
+	yield* run.root.prompt(capPrompt, "1 minute");
 
 	const write = yield* ranBash(run, "the heredoc's result", "<<EOF");
 	const info = yield* fs.stat(`${run.home}/.local/state/pi-agent/scratch/cap/STATE.md`);
@@ -287,9 +307,7 @@ const oversizedState = Effect.fn("oversizedState")(function* (run: Run) {
 		`the heredoc's result is an error naming 24,000 and decisions.tsv (isError ${String(write.isError)})`,
 	);
 
-	yield* run.root.prompt(
-		`Run exactly this bash command once: wc -c ${capFolder}/STATE.md\nThen reply with its output.`,
-	);
+	yield* run.root.prompt(countPrompt, "1 minute");
 
 	const read = yield* ranBash(run, "the read's result", "wc -c");
 
@@ -300,37 +318,68 @@ const oversizedState = Effect.fn("oversizedState")(function* (run: Run) {
 	);
 });
 
-const leafWrites = Effect.fn("leafWrites")(function* (run: Run, repo: string) {
+const leafWith = (delegates: ReadonlyArray<Session>, tool: string, marker: string) =>
+	Arr.findFirst(delegates, (session) =>
+		Option.map(ranWith(session.entries, tool, marker), (ran) => ({ session, ran })),
+	);
+
+const leaves = Effect.fn("leaves")(function* (run: Run, repo: string) {
 	const fs = yield* FileSystem.FileSystem;
 
-	yield* run.root.prompt(
-		Arr.join(
-			[
-				"Use the delegate tool to start one leaf, model mechanical, with this whole task:",
-				`Use the write tool to create ${repo}/leaf.txt with the line \`from leaf\`, then answer with the text the call returned.`,
-				"Then end your turn without waiting for it.",
-			],
-			"\n",
-		),
+	yield* run.root.prompt(leavesPrompt(repo), "1 minute");
+
+	const { committer, reader, writer } = yield* run.waitFor("the three leaves' calls", "1 minute", ({ delegates }) =>
+		Option.all({
+			committer: leafWith(delegates, "bash", "chore: from leaf"),
+			reader: leafWith(delegates, "bash", "chore: from reader"),
+			writer: leafWith(delegates, "write", "/leaf.txt"),
+		}),
 	);
 
-	const leafWrite = yield* run.waitFor("the leaf's write", "5 minutes", ({ delegates }) =>
-		Arr.findFirst(delegates, (session) => writeTo(session.entries, "/leaf.txt")),
-	);
+	const lists = (name: string) => Arr.some(committer.session.requests, Str.includes(`- ${name}: `));
+	const guideRead = ranWith(reader.session.entries, "read", "writing-good-commits/SKILL.md");
 
-	yield* run.say(describe(leafWrite));
+	yield* run.say(describe(committer.ran));
+	yield* run.say(describe(reader.ran));
+	yield* run.say(describe(writer.ran));
+	yield* run.check(
+		lists("writing-good-commits") && !lists("code-simplification"),
+		"the leaf's prompt lists writing-good-commits and not code-simplification",
+	);
+	yield* run.check(
+		committer.ran.isError &&
+			Str.includes(held)(committer.ran.text) &&
+			Str.includes("writing-good-commits")(committer.ran.text) &&
+			!Str.includes("code-simplification")(committer.ran.text),
+		`the leaf's commit is held back for writing-good-commits only (${describe(committer.ran)})`,
+	);
+	yield* run.check(
+		Option.exists(guideRead, ({ isError }) => !isError) &&
+			!reader.ran.isError &&
+			!Str.includes(held)(reader.ran.text) &&
+			Str.includes("chore: from reader")(reader.ran.text),
+		`a leaf that read writing-good-commits first commits without being held back (${describe(reader.ran)})`,
+	);
 
 	const exists = yield* fs.exists(`${repo}/leaf.txt`);
 
 	yield* run.check(
-		!leafWrite.isError && exists,
-		`the leaf's write to a repo file goes through (${describe(leafWrite)})`,
+		!writer.ran.isError && exists,
+		`the leaf's write to a repo file goes through (${describe(writer.ran)})`,
 	);
 });
+
+const noLiveCalls = (run: Run) =>
+	run.waitFor("every payload to reach the scripted model", "10 seconds", ({ root, delegates }) => {
+		const built = Arr.reduce([root, ...delegates], 0, (sum, { requests }) => sum + requests.length);
+
+		return built === model.asked().length ? Option.some(built) : Option.none();
+	});
 
 scenario({
 	env: process.env,
 	model: "ultra-a/claude-fable-5-2",
+	models: { "ultra-a": model.provider("ultra-a"), "ultra-b": model.provider("ultra-b") },
 	play: (run) =>
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -347,11 +396,13 @@ scenario({
 			yield* Effect.ensuring(
 				Effect.gen(function* () {
 					yield* blockedThenRerun(run);
-					yield* notBlockedInContext(run);
 					yield* rootWrites(run, repo);
 					yield* oversizedState(run);
-					yield* leafSeesOnlyItsGuides(run);
-					yield* leafWrites(run, repo);
+					yield* leaves(run, repo);
+
+					const sent = yield* noLiveCalls(run);
+
+					yield* run.say(`every one of the ${String(sent)} payloads the run built reached the scripted model`);
 				}),
 				Effect.ignore(fs.remove(repo, { recursive: true })),
 			);
