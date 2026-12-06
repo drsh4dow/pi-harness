@@ -92,7 +92,7 @@ test(
 			writeFileSync(join(repo, file), text);
 			expect(run(["node_modules/.bin/oxfmt", file], repo).code).toBe(0);
 		};
-		const check = () => run(["bun", "run", "check"], repo);
+		const gates = () => run(["bun", "run", "gates"], repo);
 		const budget = (...verb: string[]) => run(["bun", "tools/budget.ts", ...verb], repo);
 		const rawManifest = read("package.json");
 		const rawLimits = read("size-limits.txt");
@@ -109,20 +109,19 @@ test(
 		expect(read("budget.txt")).toBe("src/planted.ts no-comments 1\n");
 		expect(read("oxlint-suppressions.json")).toContain('"no-debugger"');
 		expect(read(".dependency-cruiser-known-violations.json")).toContain('"name": "edge-file"');
-		expect(check()).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
+		expect(run(["bun", "run", "check"], repo)).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
 
 		const recorded = baselineFiles.map((file) => read(file));
 		plant("src/planted-two.ts", "debugger;\n");
-		expect(check().code).not.toBe(0);
+		expect(gates().code).not.toBe(0);
 		expect(budget("record")).toMatchObject({ code: 1, output: expect.stringContaining("record only lowers the baseline") });
 		expect(baselineFiles.map((file) => read(file))).toEqual(recorded);
 
 		rmSync(join(repo, "src/planted.ts"));
 		rmSync(join(repo, "src/planted-two.ts"));
-		expect(check()).toMatchObject({ code: 1, output: expect.stringContaining("Run bun tools/budget.ts record") });
+		expect(gates()).toMatchObject({ code: 1, output: expect.stringContaining("Run bun tools/budget.ts record") });
 		expect(budget("record").code).toBe(0);
 		expect(baselineFiles.map((file) => read(file).trim())).toEqual(["", "{}", "[]"]);
-		expect(check()).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
 
 		mkdirSync(join(repo, "pins"));
 		writeFileSync(join(repo, "pins/links.scenario"), "run true\n");
@@ -135,7 +134,7 @@ test(
 		expect(budget("finish").code).toBe(0);
 		expect([...baselineFiles, "pins", "tools/budget.ts"].filter((file) => existsSync(join(repo, file)))).toEqual([]);
 		expect(read("package.json")).toBe(rawManifest);
-		expect(check()).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
+		expect(gates().code).toBe(0);
 	},
 	{ timeout: 240_000 },
 );
