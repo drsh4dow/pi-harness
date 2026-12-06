@@ -91,9 +91,9 @@ for await (const line of console) {
 	}
 	print(response, { type: "agent_start" });
 	if (process.env.FAKE_NEVER_SETTLES !== undefined) continue;
-	setTimeout(() => print(settled()), 200);
+	setTimeout(() => print(settled()), 20);
 }
-await Bun.sleep(100);
+await Bun.sleep(50);
 writeFileSync("exited", "");
 `;
 
@@ -136,14 +136,14 @@ const withRoot = <Value, Failure>(
 		}),
 	);
 
-test("startRoot returns the session pi reports to get_state", () =>
+test.concurrent("startRoot returns the session pi reports to get_state", () =>
 	withRoot({}, (root) =>
 		Effect.sync(() => {
 			expect(root.session).toEqual({ id: "s", file: "/s.jsonl" });
 		}),
 	));
 
-test("prompt returns the text pi has once it settles, not before", () =>
+test.concurrent("prompt returns the text pi has once it settles, not before", () =>
 	withRoot({ FAKE_TEXT: "ok" }, (root) =>
 		Effect.gen(function* () {
 			const reply = yield* root.prompt("hi");
@@ -152,7 +152,7 @@ test("prompt returns the text pi has once it settles, not before", () =>
 		}),
 	));
 
-test("prompt settles when pi writes agent_settled in the same chunk as its response", () =>
+test.concurrent("prompt settles when pi writes agent_settled in the same chunk as its response", () =>
 	withRoot({ FAKE_TEXT: "ok", FAKE_SETTLES_AT_ONCE: "1" }, (root) =>
 		Effect.gen(function* () {
 			const reply = yield* root.prompt("hi", "5 seconds");
@@ -161,7 +161,7 @@ test("prompt settles when pi writes agent_settled in the same chunk as its respo
 		}),
 	));
 
-test.each([
+test.concurrent.each([
 	{ name: "leaves text out", env: {} },
 	{ name: "answers text null", env: { FAKE_NULL_TEXT: "1" } },
 ])("prompt returns none when pi has no assistant text and $name", ({ env }) =>
@@ -174,7 +174,7 @@ test.each([
 	),
 );
 
-test("prompt returns none when pi settles aborted, even with an earlier assistant text", () =>
+test.concurrent("prompt returns none when pi settles aborted, even with an earlier assistant text", () =>
 	withRoot({ FAKE_TEXT: "ok", FAKE_ABORTED: "1" }, (root) =>
 		Effect.gen(function* () {
 			const reply = yield* root.prompt("hi");
@@ -183,7 +183,7 @@ test("prompt returns none when pi settles aborted, even with an earlier assistan
 		}),
 	));
 
-test.each([
+test.concurrent.each([
 	{ name: "never answers prompt", env: { FAKE_IGNORES: "prompt" } },
 	{ name: "answers but never settles", env: { FAKE_NEVER_SETTLES: "1" } },
 	{ name: "never answers get_last_assistant_text", env: { FAKE_IGNORES: "get_last_assistant_text" } },
@@ -197,7 +197,7 @@ test.each([
 	),
 );
 
-test("once the root pi exits, every call to it fails at once with its exit code", () =>
+test.concurrent("once the root pi exits, every call to it fails at once with its exit code", () =>
 	withRoot({ FAKE_EXITS_ON: "prompt" }, (root, layout) =>
 		Effect.gen(function* () {
 			const failures = yield* Effect.forEach(
@@ -211,7 +211,7 @@ test("once the root pi exits, every call to it fails at once with its exit code"
 		}),
 	));
 
-test("pi reads each command the root sends, as root.in.jsonl logs it, each with its own id", () =>
+test.concurrent("pi reads each command the root sends, as root.in.jsonl logs it, each with its own id", () =>
 	withRoot({}, (root, layout) =>
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -237,7 +237,7 @@ test("pi reads each command the root sends, as root.in.jsonl logs it, each with 
 		}),
 	));
 
-test("root.out.jsonl holds all of pi's stdout, the records the driver drops included", () =>
+test.concurrent("root.out.jsonl holds all of pi's stdout, the records the driver drops included", () =>
 	withRoot({ FAKE_TEXT: "ok" }, (root, layout) =>
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -252,7 +252,7 @@ test("root.out.jsonl holds all of pi's stdout, the records the driver drops incl
 		}),
 	));
 
-test("closing the root's scope waits for pi to exit after its stdin ends", () =>
+test.concurrent("closing the root's scope waits for pi to exit after its stdin ends", () =>
 	run(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
