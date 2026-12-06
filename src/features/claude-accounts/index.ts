@@ -11,6 +11,8 @@ import { endedOnRateLimit, failOver } from "./failover.ts";
 
 export { type Account, type AccountId, accountOf, accounts, type Login } from "./accounts.ts";
 
+export { accountProvider, anthropicOf } from "./accounts.ts";
+
 export { isRateLimited } from "./failover.ts";
 
 export { keyOf, type PlanReader, planOf, roomiestAccount } from "./quota.ts";
