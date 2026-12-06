@@ -38,6 +38,14 @@ const payloadRows = [
 			],
 		},
 	},
+	{
+		name: "a Gemini request shows its system instruction",
+		payload: {
+			model: "gemini-4-neon",
+			contents: [{ role: "user", parts: [{ text: "ok" }] }],
+			config: { systemInstruction: "You are pi.\n\nFollow the rules.", maxOutputTokens: 1 },
+		},
+	},
 ];
 
 test.each(payloadRows)("$name", (row) =>
