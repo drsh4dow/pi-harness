@@ -28,7 +28,7 @@ const payloadRows = [
 	{
 		name: "an OpenAI Responses request shows its developer and system messages, and not its tool list",
 		payload: {
-			model: "gpt-6.1-sol",
+			model: "gpt-6.2-sol",
 			input: [
 				{ type: "additional_tools", role: "developer", tools: [{ type: "function", name: "read" }] },
 				{ role: "developer", content: "You are pi." },

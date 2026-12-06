@@ -112,7 +112,7 @@ const leafWrites = Effect.fn("leafWrites")(function* (run: Run, repo: string) {
 	yield* run.root.prompt(
 		Arr.join(
 			[
-				"Use the delegate tool to start one leaf, model worker, with this whole task:",
+				"Use the delegate tool to start one leaf, model mechanical, with this whole task:",
 				`Use the write tool to create ${repo}/leaf.txt with the line \`from leaf\`, then answer with the text the call returned.`,
 				"Then end your turn without waiting for it.",
 			],

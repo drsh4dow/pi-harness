@@ -167,7 +167,7 @@ const leafSeesOnlyItsGuides = Effect.fn("leafSeesOnlyItsGuides")(function* (run:
 	yield* run.root.prompt(
 		Arr.join(
 			[
-				"Use the delegate tool to start one leaf, model worker, with this whole task:",
+				"Use the delegate tool to start one leaf, model mechanical, with this whole task:",
 				"Run exactly this bash command once: git commit --allow-empty -q -m 'chore: from leaf'",
 				"If the harness holds the call back, do not read anything and do not run it again. Answer with the harness's message, word for word.",
 				"Then end your turn without waiting for it.",

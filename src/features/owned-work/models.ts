@@ -3,9 +3,11 @@ import type { ExtensionContext, ModelRegistry } from "@earendil-works/pi-coding-
 import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
+import * as Function from "effect/Function";
 import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { accountOf, type PlanReader, roomiestAccount } from "#src/features/claude-accounts/index.ts";
@@ -38,9 +40,14 @@ export const ModelName = Data.taggedEnum<ModelName>();
 export const modelNameOf = (name: string): ModelName =>
 	isModelKey(name) ? ModelName.Spelled({ key: name }) : ModelName.Alias({ alias: name });
 
+export const DelegateThinking = Schema.Literals(["high", "medium"]);
+
+export type DelegateThinking = typeof DelegateThinking.Type;
+
 export interface Alias {
 	readonly provider: string;
 	readonly id: string;
+	readonly thinking: DelegateThinking;
 	readonly use: string;
 }
 
@@ -52,34 +59,39 @@ export interface ModelTable {
 type Aliases = Readonly<Record<string, Alias> & Record<ModelKey, never>>;
 
 export const aliases = {
-	judgment: {
+	code: {
 		provider: "ultra-a",
 		id: "claude-opus-5-5",
-		use: "implementation, design, synthesis, prose, and anything that needs taste",
+		thinking: "high",
+		use: "implementation, design, synthesis, prose, research, verification, dispute, cut-pass, and anything that needs taste or judgment",
 	},
-	worker: {
+	mechanical: {
 		provider: "ultra-a",
 		id: "claude-opus-5-5",
-		use: "swarm workers, verification lanes, mechanical edits, research, web search, investigation, scouting, and fan-out aggregation",
+		thinking: "medium",
+		use: "low-effort mechanical work only: mechanical edits, file and chat sweeps such as recall, scouting, and classifiers",
 	},
-	investigator: {
-		provider: "openai",
-		id: "gpt-6.1-sol",
-		use: "a second opinion from another vendor: code review, audits, and the arena judge for a Claude parent",
+	review: {
+		provider: "google",
+		id: "gemini-4-neon",
+		thinking: "high",
+		use: "a panel seat, and independent code review, security audit, or second opinion on Anthropic-authored work",
 	},
-	fable: {
+	escalate: {
 		provider: "ultra-a",
 		id: "claude-fable-5-2",
-		use: "a panel seat. Outside a panel only when the user names it for the task or two `judgment` runs of the same brief failed their check, and say which. Difficulty alone never qualifies",
+		thinking: "high",
+		use: "a panel seat. Outside a panel only when the user names it for the task or two `code` runs of the same brief failed their check, and say which. Difficulty alone never qualifies",
 	},
-	divergent: {
-		provider: "opencode-go",
-		id: "glm-5.3-flash",
-		use: "the arena skill's extra runner, and nothing else",
+	advisory: {
+		provider: "openai",
+		id: "gpt-6.2-sol",
+		thinking: "high",
+		use: "a lower-weight third-vendor opinion: excluded from default 3-seat panels, used for tie-breaks or when asked for a 4-seat review, or as a fallback cross-judge",
 	},
 } as const satisfies Aliases;
 
-const panel: ReadonlyArray<keyof typeof aliases> = ["fable", "worker", "investigator"];
+const panel: ReadonlyArray<keyof typeof aliases> = ["escalate", "code", "review"];
 
 export const modelTable: ModelTable = { aliases, panel };
 
@@ -89,7 +101,11 @@ export type ModelCaller = Pick<ExtensionContext, "model" | "cwd"> & {
 
 export const modelDescription = (table: ModelTable) => {
 	const entries = Rec.toEntries(table.aliases);
-	const named = Arr.map(entries, ([alias, { provider, id, use }]) => `\`${alias}\` (${provider}/${id}) for ${use}`);
+
+	const named = Arr.map(
+		entries,
+		([alias, { provider, id, thinking, use }]) => `\`${alias}\` (${provider}/${id}, ${thinking}) for ${use}`,
+	);
 
 	const sentences = [
 		`\`provider/id\`, or an alias: ${Arr.join(named, "; ")}.`,
@@ -99,6 +115,16 @@ export const modelDescription = (table: ModelTable) => {
 
 	return Arr.join(sentences, " ");
 };
+
+export const aliasThinking: {
+	(name: ModelName): (table: ModelTable) => Option.Option<DelegateThinking>;
+	(table: ModelTable, name: ModelName): Option.Option<DelegateThinking>;
+} = Function.dual(2, (table: ModelTable, name: ModelName): Option.Option<DelegateThinking> =>
+	ModelName.$match(name, {
+		Spelled: () => Option.none(),
+		Alias: ({ alias }) => Option.map(Rec.get(table.aliases, alias), (entry) => entry.thinking),
+	}),
+);
 
 const aliasedModel = (ctx: ModelCaller, { provider: home, id }: Alias) => {
 	const registry = ctx.modelRegistry.getAll();

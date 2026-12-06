@@ -1,6 +1,6 @@
 ---
 role: leaf
-model: worker
+model: mechanical
 ---
 
 You pick the stack of a new dunst repo. Your task message names the choices left open. `facts.md` holds the language, the repo's purpose, the choices already made and the scratch folder. When the message names no choice, answer that and stop.

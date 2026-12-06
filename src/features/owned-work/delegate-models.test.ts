@@ -12,13 +12,7 @@ const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
 
 const on = (provider: string, id: string): Model<Api> => ({ ...opus, provider, id });
 
-const registry = [
-	on("ultra-a", opus.id),
-	on("ultra-b", opus.id),
-	on("ent", opus.id),
-	on("openai", "gpt-6.1-sol"),
-	on("opencode-go", "glm-5.3-flash"),
-];
+const registry = [on("ultra-a", opus.id), on("ultra-b", opus.id), on("ent", opus.id), on("openai", "gpt-6.2-sol")];
 
 type DelegateCall = Parameters<typeof delegate.execute>[1];
 
@@ -43,10 +37,10 @@ const relaunched = (model: string) => ({
 
 const calls = [
 	{
-		title: "continuing an openai/gpt-6.1-sol delegate from an ent parent starts on it",
+		title: "continuing an openai/gpt-6.2-sol delegate from an ent parent starts on it",
 		parent: on("ent", opus.id),
 		call: { continues: "delegate-3" },
-		expect: relaunched("openai/gpt-6.1-sol"),
+		expect: relaunched("openai/gpt-6.2-sol"),
 	},
 	{
 		title: "continuing an ultra-a/claude-opus-5-5 delegate from an ultra-b parent starts on it",

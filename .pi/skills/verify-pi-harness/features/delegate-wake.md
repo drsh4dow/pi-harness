@@ -30,6 +30,6 @@ Preconditions:
 ## Gotchas
 
 - `leaf-wake.scenario.ts` and `tools/driver/smoke.scenario.ts` assert pi `1.5.2`. With pi `1.6.0` installed they fail on that check alone, so a `fail` there names the version first.
-- The root picks each delegate's model by alias. The leaf runs `ultra-a/claude-opus-5-5` for `worker` whatever model the root runs.
+- The root picks each delegate's model by alias. The leaf runs `ultra-a/claude-opus-5-5` for `mechanical` whatever model the root runs.
 - A root whose reply asks a question also exits 0. Require the `job-settled` entry, not only the exit line.
 - A root killed at the deadline still keeps every session file written so far. `exit 124` is a timeout, not a failed wake.

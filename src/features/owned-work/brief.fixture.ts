@@ -19,7 +19,7 @@ import { ClaudeUsage, ClaudeUsageError } from "#src/client/providers/index.ts";
 import type { DelegateParams } from "./brief/index.ts";
 import type { Brief, ChildRole } from "./child.ts";
 import { continueMessage, Ledger } from "./ledger/index.ts";
-import { modelKeyOf } from "./models.ts";
+import { modelKeyOf, type ModelTable } from "./models.ts";
 import { Tools } from "./session/index.ts";
 import { type ContinueRequest, type Handle, StartRequest, UnknownRef, WorkRef } from "./work.ts";
 
@@ -35,12 +35,14 @@ export const body = "Read it cold.";
 
 const instructionFiles = {
 	plain: body,
-	profiled: `---\nmodel: deep\nthinking: low\nreadonly: true\nrole: leaf\n---\n${body}`,
+	profiled: `---\nmodel: deep\nthinking: medium\nreadonly: true\nrole: leaf\n---\n${body}`,
 	owned: `---\nrole: owner\n---\n${body}`,
 	ruler: `---\nrole: root\n---\n${body}`,
-	slow: `---\nthinking: low\n---\n${body}`,
+	slow: `---\nthinking: medium\n---\n${body}`,
+	eager: `---\nthinking: high\n---\n${body}`,
 	misspelt: `---\nread-only: true\n---\n${body}`,
 	loud: `---\nthinking: loud\n---\n${body}`,
+	heated: `---\nthinking: xhigh\n---\n${body}`,
 	unclosed: `---\nreadonly: true\n\n${body}`,
 	late: `\n---\nreadonly: true\n---\n${body}`,
 };
@@ -55,11 +57,12 @@ const writeFixtures = Effect.andThen(
 
 beforeAll(() => Effect.runPromise(writeFixtures));
 
-export const table = {
+export const table: ModelTable = {
 	aliases: {
-		deep: { provider: "anthropic", id: "claude-opus-5-5", use: "work that needs taste" },
-		quick: { provider: "openai", id: "gpt-6-luna", use: "mechanical scouting" },
-		gone: { provider: "anthropic", id: "nope", use: "nothing" },
+		deep: { provider: "anthropic", id: "claude-opus-5-5", thinking: "high", use: "work that needs taste" },
+		quick: { provider: "openai", id: "gpt-6-luna", thinking: "high", use: "mechanical scouting" },
+		mechanical: { provider: "openai", id: "gpt-6-luna", thinking: "medium", use: "low-effort sweeps" },
+		gone: { provider: "anthropic", id: "nope", thinking: "high", use: "nothing" },
 	},
 	panel: ["deep", "proxy/openai/gpt-6-luna"],
 };
@@ -85,8 +88,7 @@ const handle: Handle = {
 const settledOn = new Map([
 	["delegate-1", { provider: "openai", id: "gpt-6-luna" }],
 	["delegate-2", { provider: "ultra-a", id: "claude-opus-5-5" }],
-	["delegate-3", { provider: "openai", id: "gpt-6.1-sol" }],
-	["delegate-4", { provider: "opencode-go", id: "glm-5.3-flash" }],
+	["delegate-3", { provider: "openai", id: "gpt-6.2-sol" }],
 ]);
 
 const ledger = Layer.mock(Ledger)({

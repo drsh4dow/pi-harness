@@ -11,6 +11,7 @@ import { BriefSources } from "#src/client/brief-sources/index.ts";
 import { Design, type StagedBrief } from "#src/client/pi/index.ts";
 import type { Brief, ChildRole } from "#src/features/owned-work/child.ts";
 import {
+	aliasThinking,
 	type ModelCaller,
 	modelChoices,
 	modelDescription,
@@ -311,9 +312,9 @@ export const parseCall = Effect.fn("parseCall")(function* (
 		...work,
 		...roleFields,
 		model,
-		thinking: Option.orElseSome(
-			Option.flatMap(profile, (own) => own.thinking),
-			() => delegateThinking,
+		thinking: Option.flatMap(profile, (own) => own.thinking).pipe(
+			Option.orElse(() => aliasThinking(table, wanted)),
+			Option.orElseSome(() => delegateThinking),
 		),
 		readOnly: Option.exists(profile, (own) => own.readOnly),
 		instructions: Option.map(profile, ({ file, text }) => ({ file, text })),

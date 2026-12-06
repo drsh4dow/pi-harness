@@ -87,7 +87,7 @@ const failovers: ReadonlyArray<{
 	},
 	{
 		name: "a session on no Claude account has nowhere to go",
-		request: { current: { ...opus, provider: "openai", id: "gpt-6.1-sol" }, runnableModel, limits: allLimited },
+		request: { current: { ...opus, provider: "openai", id: "gpt-6.2-sol" }, runnableModel, limits: allLimited },
 		goes: "none",
 	},
 	{

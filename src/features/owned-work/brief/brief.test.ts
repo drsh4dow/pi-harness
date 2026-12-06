@@ -29,12 +29,13 @@ afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${fixtures}`.
 
 const Described = Schema.Struct({ description: Schema.String });
 
-test("the model parameter tells the caller each alias with its model and its use, and the panel", () =>
+test("the model parameter tells the caller each alias with its model, its thinking level and its use, and the panel", () =>
 	runtime.runPromise(
 		Effect.map(Schema.decodeUnknownEffect(Described)(delegate.parameters.properties.model), ({ description }) => {
 			const parts = [
-				"`deep` (anthropic/claude-opus-5-5) for work that needs taste",
-				"`quick` (openai/gpt-6-luna) for mechanical scouting",
+				"`deep` (anthropic/claude-opus-5-5, high) for work that needs taste",
+				"`quick` (openai/gpt-6-luna, high) for mechanical scouting",
+				"`mechanical` (openai/gpt-6-luna, medium) for low-effort sweeps",
 				...table.panel,
 			];
 
@@ -43,7 +44,7 @@ test("the model parameter tells the caller each alias with its model and its use
 	));
 
 const noModel =
-	"name a model, since neither the call nor an instructions file does: an alias (`deep`, `quick`, `gone`) or a `provider/id`, your own included";
+	"name a model, since neither the call nor an instructions file does: an alias (`deep`, `quick`, `mechanical`, `gone`) or a `provider/id`, your own included";
 
 const plainFile = { file: `${fixtures}/plain.md`, text: body };
 
@@ -112,7 +113,7 @@ const briefRows: ReadonlyArray<BriefRow> = [
 		call: { name: "m", message: "m", instructionsFile: "../profiled.md" },
 		expect: handed({
 			model: "anthropic/claude-opus-5-5",
-			thinking: "low",
+			thinking: "medium",
 			readOnly: true,
 			instructions: profiledFile,
 		}),
@@ -122,7 +123,7 @@ const briefRows: ReadonlyArray<BriefRow> = [
 		call: { name: "m", message: "m", instructionsFile: "../profiled.md", model: "proxy/openai/gpt-6-luna" },
 		expect: handed({
 			model: "proxy/openai/gpt-6-luna",
-			thinking: "low",
+			thinking: "medium",
 			readOnly: true,
 			instructions: profiledFile,
 		}),
@@ -130,7 +131,26 @@ const briefRows: ReadonlyArray<BriefRow> = [
 	{
 		name: "an instructions file that names only a thinking level runs the call's model at that level",
 		call: { name: "m", message: "m", role: "leaf", instructionsFile: "../slow.md", model: "quick" },
-		expect: handed({ thinking: "low", instructions: { file: `${fixtures}/slow.md`, text: body } }),
+		expect: handed({ thinking: "medium", instructions: { file: `${fixtures}/slow.md`, text: body } }),
+	},
+	{
+		name: "an alias runs at the thinking level the table gives it",
+		call: { name: "m", message: "m", role: "leaf", model: "mechanical" },
+		expect: handed({ thinking: "medium" }),
+	},
+	{
+		name: "an instructions file's medium thinking level wins over a high alias's",
+		call: { name: "m", message: "m", role: "leaf", instructionsFile: "../slow.md", model: "deep" },
+		expect: handed({
+			model: "anthropic/claude-opus-5-5",
+			thinking: "medium",
+			instructions: { file: `${fixtures}/slow.md`, text: body },
+		}),
+	},
+	{
+		name: "an instructions file's high thinking level wins over a medium alias's",
+		call: { name: "m", message: "m", role: "leaf", instructionsFile: "../eager.md", model: "mechanical" },
+		expect: handed({ thinking: "high", instructions: { file: `${fixtures}/eager.md`, text: body } }),
 	},
 	{
 		name: "the call's role starts an owner",
@@ -173,7 +193,7 @@ const briefRows: ReadonlyArray<BriefRow> = [
 			role: "owner",
 			design: Design.cases.Yours.make({}),
 			model: "anthropic/claude-opus-5-5",
-			thinking: "low",
+			thinking: "medium",
 			readOnly: true,
 			instructions: profiledFile,
 		}),
@@ -216,7 +236,7 @@ const briefRows: ReadonlyArray<BriefRow> = [
 		name: "a name that is no alias and no provider/id is a tool error that lists the aliases",
 		call: { name: "m", message: "m", role: "leaf", model: "scout" },
 		expect: refused(
-			"scout is not an alias: name an alias (`deep`, `quick`, `gone`) or a `provider/id`, your own included",
+			"scout is not an alias: name an alias (`deep`, `quick`, `mechanical`, `gone`) or a `provider/id`, your own included",
 		),
 	},
 	{
@@ -243,6 +263,7 @@ const Refusal = Schema.Struct({ message: Schema.String });
 const badFrontmatterRows = [
 	{ name: "a misspelt key", file: "../misspelt.md", names: "read-only" },
 	{ name: "a thinking level pi does not have", file: "../loud.md", names: "thinking" },
+	{ name: "a thinking level above high", file: "../heated.md", names: "thinking" },
 	{ name: "a role a delegate cannot take", file: "../ruler.md", names: "role" },
 	{ name: "a frontmatter block that never closes", file: "../unclosed.md", names: "frontmatter block" },
 	{ name: "a frontmatter block below the first line", file: "../late.md", names: "frontmatter block" },

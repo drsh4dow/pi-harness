@@ -21,7 +21,7 @@ import { cases } from "./cases/index.ts";
 import { type Ask, exitCodeOf, Outcome, type Row, runCases, type Side, selected, workingTree } from "./run.ts";
 
 const root = Str.replace(/\/tools\/cases$/u, "")(import.meta.dirname);
-const model = `${aliases.worker.provider}/${aliases.worker.id}`;
+const model = `${aliases.mechanical.provider}/${aliases.mechanical.id}`;
 const usage = "usage: bun run cases [--base <git-ref>] [<prompt-file>...]";
 
 class UsageError extends Schema.TaggedError<UsageError, { readonly brand: unique symbol }>()("UsageError", {

@@ -31,7 +31,7 @@ const refusals = [
 	{ name: "no model yet", request: { chosenAccount: "ent", current: undefined } },
 	{
 		name: "a model no account offers",
-		request: { chosenAccount: "ent", current: { ...opus, provider: "openai", id: "gpt-6.1-sol" } },
+		request: { chosenAccount: "ent", current: { ...opus, provider: "openai", id: "gpt-6.2-sol" } },
 	},
 ];
 
