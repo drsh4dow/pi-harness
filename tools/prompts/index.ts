@@ -12,13 +12,15 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
-import { inheritedEnv, type StagedLaunch, stagedLaunches } from "#src/features/owned-work/index.ts";
+import { aliases, inheritedEnv, type StagedLaunch, stagedLaunches } from "#src/features/owned-work/index.ts";
 import { harnessEntries, withoutPackageBins } from "#tools/harness.ts";
 import { type Capture, SystemPromptPayload, render } from "./render.ts";
 
 const captureExtension = `${import.meta.dirname}/capture.ts`;
 
 const message = "Capture run: reply with the single word ok.";
+
+const model = `${aliases.code.provider}/${aliases.code.id}`;
 
 const stateFolder = `${import.meta.dirname}/state`;
 
@@ -118,7 +120,10 @@ const delegateRun = (launch: StagedLaunch, harnessEnv: Env): Run => ({
 	env: { ...withoutPackageBins(launch.env), ...harnessEnv },
 });
 
-const piRun = (run: Omit<Run, "argv">): Run => ({ ...run, argv: ["pi", "--no-session", "--", message] });
+const piRun = (run: Omit<Run, "argv">, options: ReadonlyArray<string>): Run => ({
+	...run,
+	argv: ["pi", ...options, "--model", model, "--no-session", "--", message],
+});
 
 const captureAll = Effect.fn("captureAll")(function* (harnessRoot: string, project: string, workDir: string) {
 	const agentDir = `${harnessRoot}/agent`;
@@ -141,20 +146,27 @@ const captureAll = Effect.fn("captureAll")(function* (harnessRoot: string, proje
 	return yield* Effect.all(
 		{
 			stock: run(
-				piRun({
-					key: "stock",
-					title: "Stock pi",
-					whichPi: "pi without this harness: no `SYSTEM.md` and no harness extensions.",
-					env: { ...userEnv, PI_CODING_AGENT_DIR: stockDir },
-				}),
+				piRun(
+					{
+						key: "stock",
+						title: "Stock pi",
+						whichPi:
+							"pi without this harness: no `SYSTEM.md` and no harness extensions but claude-accounts, which adds the model's provider.",
+						env: { ...userEnv, PI_CODING_AGENT_DIR: stockDir },
+					},
+					["-e", `${agentDir}/extensions/claude-accounts/index.ts`],
+				),
 			),
 			root: run(
-				piRun({
-					key: "root",
-					title: "Root agent",
-					whichPi: "The pi you start and talk to.",
-					env: { ...userEnv, ...harnessEnv },
-				}),
+				piRun(
+					{
+						key: "root",
+						title: "Root agent",
+						whichPi: "The pi you start and talk to.",
+						env: { ...userEnv, ...harnessEnv },
+					},
+					[],
+				),
 			),
 			delegates: Effect.forEach(
 				Arr.map(staged, (launch) => delegateRun(launch, harnessEnv)),

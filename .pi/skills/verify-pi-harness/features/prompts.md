@@ -27,6 +27,7 @@ Preconditions:
 ## Gotchas
 
 - Each run overwrites `system-prompts.md`. Copy it before the next capture.
+- Stock pi and the root run on the `code` alias's model from `src/features/owned-work/models.ts`. Stock pi loads only the claude-accounts extension, which adds that model's provider.
 - It shows what an agent is given, not what it does. A behavior claim needs a scenario or a headless root.
 - It links the entries of your `~/.pi/agent` that the worktree's `agent/` lacks, such as `auth.json`, into that folder for the run and removes them after.
 - `.pi/skills` loads only in a trusted project. Your `settings.json` sets `defaultProjectTrust`.
