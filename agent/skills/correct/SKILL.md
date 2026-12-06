@@ -9,6 +9,8 @@ disable-model-invocation: true
 
 The operator keeps correcting agents in this repo for the same mistakes. Change the repo so the next agent can't make them.
 
+Correct owns repo changes that make a mistake class impossible. A lesson that belongs in a skill goes to `/skill:reflect`. A review of a whole session's environment goes to `/skill:retro`.
+
 Assume every contributor is an agent that sees only the files it opened, copies the nearest example, and takes the shortest path that compiles. Design the repo so a change that looks right from one file is right for the whole repo.
 
 ## Find the mistake classes
