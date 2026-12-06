@@ -35,7 +35,7 @@ const order = Arr.dedupe(
 	),
 );
 
-const request = { maxTokens: 16, reasoning: "low" } as const satisfies SimpleStreamOptions;
+const request = { maxTokens: 1024, reasoning: "low" } as const satisfies SimpleStreamOptions;
 
 export const modelIdentity = Arr.join(
 	[`${home}/${modelId}`, ...Arr.map(Rec.toEntries(request), ([name, value]) => `${name} ${String(value)}`)],

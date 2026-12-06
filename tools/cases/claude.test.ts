@@ -136,7 +136,7 @@ test("a reply streamed from the mechanical alias's account returns its text, ask
 			expect(reply).toBe("B");
 			expect(accountsOf(mock.asked())).toEqual(["ultra-a"]);
 			expect(sent?.body).toContain("Rules of the house.");
-			expect(sent?.body).toContain('"max_tokens":16');
+			expect(sent?.body).toContain('"max_tokens":1024');
 			expect(sent?.body).toContain('"effort":"low"');
 		}),
 	));
