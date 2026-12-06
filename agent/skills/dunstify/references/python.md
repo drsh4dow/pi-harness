@@ -59,13 +59,13 @@ The kit's `pyproject.toml` holds the ceiling, `select = ["ALL"]` with basedpyrig
 
 ## Known collisions
 
-Each pair has a proof folder in `templates/fixtures/python/collisions/`, named `<off side>--<kept side>`, which [`templates/python-collisions.test.ts`](../templates/python-collisions.test.ts) runs. The test also checks that the formatter and `ruff check --fix` agree. These pairs are proven at the kit's versions, so a gate scout takes them as settled:
+Each pair has a proof folder in `templates/fixtures/python/collisions/`, named `<off side>--<kept side>`, which [`templates/python-collisions.test.ts`](../templates/python-collisions.test.ts) runs. These pairs are proven at the kit's versions, so a gate scout takes them as settled:
 
 - `D` with the comment check. `D100` wants a docstring in every module, and the comment check rejects every docstring. `D` is off.
 
 A collision you find later gets its proof folder beside its ledger entry.
 
-`COM812` is no collision with the formatter, so it stays on. The formatter puts the arguments of a call too long for one line on one indented line, which fails `COM812`. One argument per line with a trailing comma passes both, and `uv run ruff check --fix` then `uv run ruff format` writes it, which the test proves.
+`COM812` is no collision with the formatter, so it stays on. The formatter puts the arguments of a call too long for one line on one indented line, which fails `COM812`. One argument per line with a trailing comma passes both, and `uv run ruff check --fix` then `uv run ruff format` writes it.
 
 `ruff format --check` warns about each lint rule that may conflict with the current `[tool.ruff.format]` settings. At the defaults it names only `COM812`, on every run, and the kit accepts that warning. Tabs add `W191`, and single quotes add `Q000` and `Q003`.
 
