@@ -21,16 +21,16 @@ Simplify code by reducing complexity while preserving exact behavior. Deletion i
 
 **When NOT to use:**
 
-- Code is already clean and readable — don't simplify for the sake of it
-- You don't understand what the code does yet — comprehend before you simplify
+- Code is already clean and readable, so don't simplify for the sake of it
+- You don't understand what the code does yet. Comprehend before you simplify
 - The code is performance-critical and the "simpler" version would be measurably slower
-- You're about to rewrite the module entirely — simplifying throwaway code wastes effort
+- You're about to rewrite the module entirely, and simplifying throwaway code wastes effort
 
 ## The Five Principles
 
 ### 1. Preserve Behavior Exactly
 
-Don't change what the code does — only how it expresses it. All inputs, outputs, side effects, error behavior, and edge cases must remain identical. If you're not sure a simplification preserves behavior, don't make it.
+Don't change what the code does, only how it expresses it. All inputs, outputs, side effects, error behavior, and edge cases must remain identical. If you're not sure a simplification preserves behavior, don't make it.
 
 ```
 ASK BEFORE EVERY CHANGE:
@@ -55,7 +55,7 @@ Simplification means making code more consistent with the codebase, not imposing
    - Type annotation depth
 ```
 
-Simplification that breaks project consistency is not simplification — it's churn.
+Simplification that breaks project consistency is not simplification. It's churn.
 
 ### 3. Prefer Clarity Over Cleverness
 
@@ -95,9 +95,9 @@ for (const item of items) {
 
 Simplification has a failure mode: over-simplification. Watch for these traps:
 
-- **Inlining too aggressively** — removing a helper that gave a concept a name makes the call site harder to read
-- **Combining unrelated logic** — two simple functions merged into one complex function is not simpler
-- **Removing "unnecessary" abstraction** — some abstractions exist for extensibility or testability, not complexity
+- **Inlining too aggressively.** Removing a helper that gave a concept a name makes the call site harder to read
+- **Combining unrelated logic.** Two simple functions merged into one complex function is not simpler
+- **Removing "unnecessary" abstraction.** Some abstractions exist for extensibility or testability, not complexity
 - **Compressing instead of deleting.** Fewer lines come from removing logic, not from packing the same logic into denser lines
 
 ### 5. Scope to What Changed
@@ -124,7 +124,7 @@ If you can't answer these, you're not ready to simplify. Read more context first
 
 ### Step 2: Identify Simplification Opportunities
 
-Scan for these patterns — each one is a concrete signal, not a vague smell:
+Scan for these patterns. Each one is a concrete signal, not a vague smell:
 
 **Structural complexity:**
 
@@ -143,7 +143,7 @@ Scan for these patterns — each one is a concrete signal, not a vague smell:
 | Generic names              | `data`, `result`, `temp`, `val`, `item`      | Rename to describe the content: `userProfile`, `validationErrors`        |
 | Abbreviated names          | `usr`, `cfg`, `btn`, `evt`                   | Use full words unless the abbreviation is universal (`id`, `url`, `api`) |
 | Misleading names           | Function named `get` that also mutates state | Rename to reflect actual behavior                                        |
-| Comments explaining "what" | `// increment counter` above `count++`       | Delete the comment — the code is clear enough                            |
+| Comments explaining "what" | `// increment counter` above `count++`       | Delete the comment, since the code is clear enough                       |
 
 **Redundancy:**
 
@@ -157,7 +157,7 @@ Scan for these patterns — each one is a concrete signal, not a vague smell:
 
 ### Step 3: Apply Changes Incrementally
 
-Make one simplification at a time. Run tests after each change. **Commit refactoring changes separately from feature or bug fix changes.** A change that refactors and adds a feature is two commits — split them.
+Make one simplification at a time. Run tests after each change. **Commit refactoring changes separately from feature or bug fix changes.** A change that refactors and adds a feature is two commits, so split them.
 
 ```
 FOR EACH SIMPLIFICATION:
@@ -297,15 +297,15 @@ function UserBadge({ user }: Props) {
 
 ## Common Rationalizations
 
-| Rationalization                                      | Reality                                                                                                                                               |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "It's working, no need to touch it"                  | Working code that's hard to read will be hard to fix when it breaks. Simplifying now saves time on every future change.                               |
-| "Fewer lines is always simpler"                      | A 1-line nested ternary is not simpler than a 5-line if/else. Simplicity is about comprehension speed, not line count.                                |
-| "I'll just quickly simplify this unrelated code too" | Unscoped simplification creates noisy diffs and risks regressions in code you didn't intend to change. Stay focused.                                  |
-| "The types make it self-documenting"                 | Types document structure, not intent. A well-named function explains _why_ better than a type signature explains _what_.                              |
-| "This abstraction might be useful later"             | Don't preserve speculative abstractions. If it's not used now, it's complexity without value. Remove it and re-add when needed.                       |
-| "The original author must have had a reason"         | Maybe. Check git blame — apply Chesterton's Fence. But accumulated complexity often has no reason; it's just the residue of iteration under pressure. |
-| "I'll refactor while adding this feature"            | Separate refactoring from feature work. Mixed changes are harder to review, revert, and understand in history.                                        |
+| Rationalization                                      | Reality                                                                                                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "It's working, no need to touch it"                  | Working code that's hard to read will be hard to fix when it breaks. Simplifying now saves time on every future change.                                 |
+| "Fewer lines is always simpler"                      | A 1-line nested ternary is not simpler than a 5-line if/else. Simplicity is about comprehension speed, not line count.                                  |
+| "I'll just quickly simplify this unrelated code too" | Unscoped simplification creates noisy diffs and risks regressions in code you didn't intend to change. Stay focused.                                    |
+| "The types make it self-documenting"                 | Types document structure, not intent. A well-named function explains _why_ better than a type signature explains _what_.                                |
+| "This abstraction might be useful later"             | Don't preserve speculative abstractions. If it's not used now, it's complexity without value. Remove it and re-add when needed.                         |
+| "The original author must have had a reason"         | Maybe. Check git blame and apply Chesterton's Fence. But accumulated complexity often has no reason; it's just the residue of iteration under pressure. |
+| "I'll refactor while adding this feature"            | Separate refactoring from feature work. Mixed changes are harder to review, revert, and understand in history.                                          |
 
 ## Red Flags
 
@@ -325,7 +325,7 @@ After completing a simplification pass:
 - [ ] Build succeeds with no new warnings
 - [ ] Linter/formatter passes (no style regressions)
 - [ ] Each simplification is a reviewable, incremental change
-- [ ] The diff is clean — no unrelated changes mixed in
+- [ ] The diff is clean, with no unrelated changes mixed in
 - [ ] Simplified code follows project conventions (checked against CLAUDE.md or equivalent)
 - [ ] No error handling a caller relies on was removed or weakened
 - [ ] No dead code was left behind (unused imports, unreachable branches)
