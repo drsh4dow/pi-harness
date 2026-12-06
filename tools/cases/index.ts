@@ -18,11 +18,23 @@ import * as Str from "effect/String";
 import { stdoutOf } from "#src/client/child-process/index.ts";
 import { aliases } from "#src/features/owned-work/index.ts";
 import { cases } from "./cases/index.ts";
-import { type Ask, exitCodeOf, Outcome, type Row, runCases, type Side, selected, workingTree } from "./run.ts";
+import {
+	type Ask,
+	exitCodeOf,
+	Outcome,
+	type Row,
+	runCases,
+	type Side,
+	selected,
+	standard,
+	strict,
+	type TrialPolicy,
+	workingTree,
+} from "./run.ts";
 
 const root = Str.replace(/\/tools\/cases$/u, "")(import.meta.dirname);
 const model = `${aliases.mechanical.provider}/${aliases.mechanical.id}`;
-const usage = "usage: bun run cases [--base <git-ref>] [<prompt-file>...]";
+const usage = "usage: bun run cases [--strict] [--base <git-ref>] [<prompt-file>...]";
 
 class UsageError extends Schema.TaggedError<UsageError, { readonly brand: unique symbol }>()("UsageError", {
 	message: Schema.String,
@@ -55,20 +67,28 @@ const askPi: Ask<ChildProcessSpawner.ChildProcessSpawner> = ({ systemPrompt, que
 	});
 
 interface Request {
+	readonly policy: TrialPolicy;
 	readonly sides: ReadonlyArray<Side>;
 	readonly files: ReadonlyArray<string>;
 }
 
 const requestOf = (argv: ReadonlyArray<string>): Effect.Effect<Request, UsageError> => {
-	const [flag, ref, ...files] = argv;
+	const policy = Arr.contains(argv, "--strict") ? strict : standard;
+	const args = Arr.filter(argv, (arg) => arg !== "--strict");
 
-	if (flag !== "--base") {
-		return Effect.succeed({ sides: [workingTree], files: argv });
-	}
+	return Option.match(
+		Arr.findFirstIndex(args, (arg) => arg === "--base"),
+		{
+			onNone: () => Effect.succeed({ policy, sides: [workingTree], files: args }),
+			onSome: (at) => {
+				const [before, [, ref, ...after]] = Arr.splitAt(args, at);
 
-	return ref === undefined
-		? UsageError.make({ message: usage })
-		: Effect.succeed({ sides: [{ kind: "ref", ref }, workingTree], files });
+				return ref === undefined
+					? UsageError.make({ message: usage })
+					: Effect.succeed({ policy, sides: [{ kind: "ref", ref }, workingTree], files: [...before, ...after] });
+			},
+		},
+	);
 };
 
 const sideName = (side: Side) => (side.kind === "ref" ? side.ref : side.kind);
@@ -97,14 +117,16 @@ const program = Effect.gen(function* () {
 	const path = yield* Path.Path;
 	const started = yield* Clock.currentTimeMillis;
 
-	const { sides, files } = yield* requestOf(Arr.drop(process.argv, 2));
+	const { policy, sides, files } = yield* requestOf(Arr.drop(process.argv, 2));
 	const chosen = selected({ cases, files: Arr.map(files, (file) => path.relative(root, path.resolve(file))) });
 
 	if (Arr.isReadonlyArrayEmpty(chosen)) {
-		return yield* UsageError.make({ message: `no prompt case has ${Arr.join(files, ", ")} in its context` });
+		yield* Console.log(`no prompt case has ${Arr.join(files, ", ")} in its context; nothing to run`);
+
+		return 0;
 	}
 
-	const rows = yield* runCases({ root, cases: chosen, sides, ask: askPi });
+	const rows = yield* runCases({ root, cases: chosen, sides, policy, ask: askPi });
 	const finished = yield* Clock.currentTimeMillis;
 
 	yield* Console.log(reportOf(rows, finished - started));
