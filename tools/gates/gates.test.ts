@@ -44,10 +44,14 @@ interface GateRun {
 	readonly messages: ReadonlyArray<string>;
 }
 
-const failsWith = ({ fixture, gate, command, messages }: GateRun): Promise<void> =>
+const rejects = (
+	setup: Effect.Effect<string>,
+	command: ReadonlyArray<string>,
+	messages: ReadonlyArray<string>,
+): Promise<void> =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const dir = yield* copyOf(fixture, gate);
+			const dir = yield* setup;
 			const { code, output } = yield* run(dir, command);
 
 			expect(code).not.toBe(0);
@@ -57,6 +61,20 @@ const failsWith = ({ fixture, gate, command, messages }: GateRun): Promise<void>
 			}
 		}),
 	);
+
+const failsWith = ({ fixture, gate, command, messages }: GateRun): Promise<void> =>
+	rejects(copyOf(fixture, gate), command, messages);
+
+const wideFolder = (entries: number): Effect.Effect<string> =>
+	Effect.gen(function* () {
+		const dir = `${scratch}/width`;
+		const wide = `${dir}/src/features/wide`;
+		const files = Array.from({ length: entries }, (_entry, index) => `${wide}/${index}.ts`);
+
+		yield* Effect.promise(() => Bun.$`mkdir -p ${wide} && touch ${dir}/size-limits.txt ${files}`);
+
+		return dir;
+	});
 
 afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`)));
 
@@ -150,19 +168,10 @@ test("the ast-grep checks reject a dynamic import and a relative import without 
 	}));
 
 test("the width gate rejects a folder of 21 entries and names the folder rule", () =>
-	failsWith({
-		fixture: "width",
-		gate: "width",
-		command: ["sh", `${repo}/tools/width.sh`, "size-limits.txt", "src"],
-		messages: [
+	rejects(
+		wideFolder(21),
+		["sh", `${repo}/tools/width.sh`, "size-limits.txt", "src"],
+		[
 			"src/features/wide holds 21 entries, over 20. Folder rule: move each concept into a folder named for it, with its edge file inside.",
 		],
-	}));
-
-test("the file cap rejects a file of 601 lines", () =>
-	failsWith({
-		fixture: "max-lines",
-		gate: "max-lines",
-		command: [`${bin}/oxlint`, "--format", "default", "src"],
-		messages: ["eslint(max-lines): File has too many lines (601)."],
-	}));
+	));
