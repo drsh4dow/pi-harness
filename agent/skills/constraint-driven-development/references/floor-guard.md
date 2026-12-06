@@ -1,23 +1,22 @@
-# Floor guard: reference implementation
+# Floor guard
 
-Every numbered dimension in `CONSTRAINTS.md` maps to a de facto tool (Step 4). The **floor** does not: it is a diff-scoped check for the five moves in Step 6, and without a shipped reference every agent invents its own, so two runs (or a Python repo and a Go one) produce two different guards. That is the exact non-determinism this skill exists to remove.
-
-This is the reference. Adapt the patterns to your stack; keep the contract identical.
+The floor has no de facto tool, so this file is the reference guard for the five moves in Step 6 of [../SKILL.md](../SKILL.md). Adapt its patterns to the stack and keep its contract, so every run and every stack gets the same guard.
 
 ## Contract
 
-- **Input:** the diff between the merge base and the working tree (added _and_ removed lines, plus untracked files). A guard that reads only `git diff` misses new files and staged-but-uncommitted work.
-- **Detects the five Step 6 moves:** a weakened threshold in `CONSTRAINTS.md`, a test made easier (`.skip`, a deleted test file, an assertion removed from a test that stayed), a silenced checker (a new suppression comment), unfinished work (a stub or empty `catch`), a new Exceptions row.
-- **Exit codes:** `0` clean, `1` at least one floor violation (block the change), `2` the guard could not run (no merge base, not a git repo). Never let a `2` read as a `0`.
-- **Reports the rule and the location, never the matched secret value.** Redaction is not optional (Step 4).
-- **Tightening is silent, loosening is loud:** only surfaces moves that lower the bar.
+- Input is the diff from the merge base to the working tree, added and removed lines, plus untracked files. `git diff` alone misses new files.
+- It flags the five Step 6 moves, and a deleted test file or a removed rule counts as loosening.
+- A rule in `CONSTRAINTS.md` is a floor bullet, keyed by its text before the first colon, or a table row, keyed by its first cell. Each number takes a direction from the words around it. A minimum loosens by going down, a maximum by going up, and a number with no readable direction is reported on any change.
+- Exit `0` is clean, `1` is at least one floor violation and blocks the change, `2` means the guard could not run, such as no merge base or no git repo. A `2` never reads as a `0`.
+- It reports the rule and the location, never a matched secret value.
+- It reports only moves that lower the bar.
 
-## Reference (Node, ~stack-agnostic patterns)
+Run it from anywhere in the repo as `node floor-guard.mjs [--base <ref>]`. The base defaults to `origin/main`.
+
+## Reference
 
 ```js
 #!/usr/bin/env node
-// floor-guard.mjs — diff-scoped enforcement of the CONSTRAINTS.md floor.
-// Usage: node floor-guard.mjs [--base <ref>]   (default base: origin/main)
 import { execFileSync } from "node:child_process";
 
 const base = (() => {
@@ -25,8 +24,6 @@ const base = (() => {
 	return i > -1 ? process.argv[i + 1] : "origin/main";
 })();
 
-// `git diff --no-index` exits 1 whenever the two sides differ, which is the normal case for a
-// new file, so that output is kept. Any other failure is null, and null never reads as clean.
 const git = (args, { diffExit = false } = {}) => {
 	try {
 		return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -39,18 +36,13 @@ const bail = (msg) => {
 	process.exit(2);
 };
 
-// Run from the top of the work tree. `git ls-files` lists only the current directory's subtree,
-// relative to it, so a guard started in a subfolder would miss untracked files elsewhere and name
-// the rest differently from `git diff`, which always covers the whole tree.
 const top = git(["rev-parse", "--show-toplevel"])?.trim();
 if (!top) bail("not inside a git work tree");
 process.chdir(top);
 
-// Merge base; bail to exit 2 rather than pretending a shallow/rootless clone is clean.
 const mergeBase = git(["merge-base", base, "HEAD"])?.trim();
 if (!mergeBase) bail("no merge base against " + base);
 
-// Unified diff plus untracked files (git diff alone cannot see new files).
 const tracked = git(["diff", "--unified=0", mergeBase, "--"]);
 if (tracked === null) bail("could not diff against " + mergeBase);
 const untrackedFiles = git(["ls-files", "--others", "--exclude-standard"]);
@@ -66,10 +58,6 @@ const untracked = untrackedFiles
 	.join("\n");
 const diff = tracked + "\n" + untracked;
 
-// Walk the diff. `---` and `+++` are file headers only between a file's `diff` line and its first
-// `@@` hunk; inside a hunk every line is content, so an added `++i` (shown as `+++i`) or a removed
-// `-- comment` is a change, not a header. Both headers name the file, so a deletion
-// (`+++ /dev/null`) keeps its name.
 const added = [],
 	removed = [],
 	deleted = [];
@@ -96,13 +84,10 @@ const flag = (rule, f, text) => findings.push({ rule, file: f, text: text.trim()
 const isTest = (f) => /\.(test|spec)\.|_test\.|test_/.test(f);
 const isConstraints = (f) => /CONSTRAINTS\.md$/.test(f);
 
-// 1. Silenced checker — extend this list for your ecosystem.
 const SUPPRESSIONS =
 	/@ts-ignore|@ts-nocheck|eslint-disable|biome-ignore|# *noqa|# *type: *ignore|istanbul ignore|nosemgrep|gitleaks:allow|Stryker disable/;
-// 4. Unfinished work.
 const STUBS =
 	/throw new (Error|NotImplemented).*[Nn]ot implemented|catch\s*\(\w*\)\s*\{\s*\}|catch\s*\{\s*\}|\bTODO\b|\bpass\s*# *stub/;
-// 2. A test made easier (added skips).
 const SKIPS = /\.(skip|todo)\b|\bxit\(|\bxdescribe\(|@pytest\.mark\.skip|t\.Skip\(/;
 
 for (const { file, text } of added) {
@@ -112,7 +97,6 @@ for (const { file, text } of added) {
 	if (isConstraints(file) && /^\| *(W|E)\d+ *\|/.test(text)) flag("new-exception", file, text);
 }
 
-// 2b. A test file deleted, or an assertion removed from a test file that still exists.
 for (const f of deleted) if (isTest(f)) flag("test-deleted", f, "file deleted");
 for (const { file, text } of removed) {
 	if (isTest(file) && !deleted.includes(file) && /\b(expect|assert|should)\b/.test(text)) {
@@ -120,15 +104,6 @@ for (const { file, text } of removed) {
 	}
 }
 
-// 1b/2c. A rule in CONSTRAINTS.md weakened or removed. A rule is a floor bullet or a table row,
-// identified by the bullet's text before its first colon or by the row's first cell. Each number
-// carries a direction read from the words around it: a minimum (>=, at least, must not fall) is
-// loosened by going down, a maximum (<=, at most, under, must not grow) by going up. A number whose
-// direction cannot be read is reported whenever it changes, because the guard cannot tell
-// tightening from loosening and staying quiet is the wrong default. Numbers are paired within
-// their direction (the first minimum with the first minimum, and so on), so a number added
-// elsewhere in the text does not shift the pairing; a threshold with no counterpart after the
-// edit was removed, and an added one tightens.
 const ruleKey = (t) => {
 	const s = t.trim();
 	if (s.startsWith("|"))
@@ -139,7 +114,7 @@ const ruleKey = (t) => {
 				.filter(Boolean)[0] ?? ""
 		);
 	if (/^[-*] /.test(s)) return s.slice(2).split(":")[0].trim();
-	return null; // prose, headings, dates: not a rule
+	return null;
 };
 const isException = (t) => /^\| *(W|E)\d+ *\|/.test(t.trim());
 const MIN_BEFORE = /(>=|>|≥|at least|minimum|\bmin\b|no less than|not fall|not drop)\s*$/;
@@ -168,7 +143,7 @@ const addedRules = added.filter((l) => isConstraints(l.file) && ruleKey(l.text) 
 for (const r of removedRules) {
 	const a = addedRules.find((x) => ruleKey(x.text) === ruleKey(r.text));
 	if (!a) {
-		if (!isException(r.text)) flag("rule-removed", r.file, r.text); // dropping an exception tightens: silent
+		if (!isException(r.text)) flag("rule-removed", r.file, r.text);
 		continue;
 	}
 	const before = thresholds(r.text),
@@ -214,6 +189,6 @@ process.exit(1);
 
 ## Adapting it
 
-- **Patterns are the only stack-specific part.** Add your language's suppression and stub forms to the three regexes; the diff plumbing, the CONSTRAINTS.md checks, and the exit codes stay as-is.
-- **A `.constraintsignore`** (one glob per line) lets you exempt a path the guard would otherwise flag; check each added line's file against it before flagging, so a genuine exception is a tracked file rather than a loosened rule.
-- **This is a starting point, not a finished tool.** It is deliberately regex-shallow: it catches the cheap-road-to-green moves agents actually make, not a determined human hiding a change. That is the right trade for a check that runs on every diff. Once you outgrow it, move to a real runner (Escalation Path level 3).
+- Add your language's suppression, stub and skip forms to `SUPPRESSIONS`, `STUBS` and `SKIPS`. Keep the diff plumbing, the `CONSTRAINTS.md` checks and the exit codes as they are.
+- To exempt a path, add a `.constraintsignore` with one glob per line and check each added line's file against it before flagging. The exception is then a tracked file, not a loosened rule.
+- The patterns are regexes on purpose. They catch the cheap moves agents make on every diff, not a human hiding a change. Past that, move to a dedicated runner, level 3 of Escalation in [../SKILL.md](../SKILL.md).
