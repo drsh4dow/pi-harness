@@ -8,7 +8,16 @@ import * as Str from "effect/String";
 
 import { terminalNameOf } from "#src/client/terminals/index.ts";
 import { treeReader } from "#src/features/cost/index.ts";
-import { type Loaded, type Run, type Session, type Sessions, scenario } from "#tools/driver/index.ts";
+import {
+	type Asked,
+	type Loaded,
+	type Run,
+	type Session,
+	type Sessions,
+	scenario,
+	scripted,
+	Turn,
+} from "#tools/driver/index.ts";
 import { atLevel, type ChildRole } from "./child.ts";
 import { entryKind } from "./recorded.ts";
 
@@ -19,8 +28,6 @@ const goal = "Prove that each delegate gets its brief, its level and its wake";
 const fact = "Levels scenario project fact: the build command is make all.";
 
 const ownerRule = "Levels scenario owner rule: push only to work branches.";
-
-const noRules = "no owner rules";
 
 const ownerLine = "one owner per slice";
 
@@ -122,39 +129,83 @@ const plantWork = (run: Run) =>
 		};
 	});
 
-const quoteTask = `Quote two lines from your system prompt, each on its own line and nothing else: the line that starts with "The user's goal", then the first line inside <owner-rules>, or the words "${noRules}" when your prompt has no <owner-rules> block.`;
+const levelTwoTask = "Start the level-three leaf, then report its result.";
 
-const leafTask =
-	"Run the bash command `until [ -e ~/levels-release ]; do sleep 0.1; done; echo $PI_OWNED_WORK_LEVEL`, then reply with its output alone.";
+const leafTask = "Wait for the release file, then report your level.";
 
-const levelTwoTask = Arr.join(
-	[
-		"This run tests how deep delegation goes, so do nothing else: read no files, run no playbook or skill.",
-		`Use the delegate tool once to start one leaf named "level three" with model ${model}. Its message is exactly the text between the lines BEGIN level three and END level three.`,
-		"BEGIN level three",
-		leafTask,
-		"END level three",
-		"Then end your turn. When its result wakes you, reply with that result alone.",
-	],
-	"\n",
-);
+const briefTask = "Report that your brief arrived.";
 
-const request = (sketch: string) =>
-	Arr.join(
-		[
-			"This run tests delegation, so do nothing else: read no files, run no playbook or skill.",
-			`Write the file ~/.local/state/pi-agent/levels-scenario/work/STATE.md with the single line "# Levels scenario" using the write tool.`,
-			`Then, in one turn, use the delegate tool three times with goal "${goal}", model ${model}, and no state or instructionsFile:`,
-			`- an owner named "level two" with design yours, whose message is exactly the text between the lines BEGIN level two and END level two;`,
-			`- an owner named "brief owner" with design ${sketch}, whose message is exactly: ${quoteTask}`,
-			`- a leaf named "brief leaf", whose message is exactly: ${quoteTask}`,
-			"BEGIN level two",
-			levelTwoTask,
-			"END level two",
-			"Then end your turn without waiting for them.",
-		],
-		"\n",
-	);
+const briefAnswer = "Levels scenario brief arrived.";
+
+const delegate = (input: Record<string, string>) => ({ name: "delegate", input: { model, ...input } });
+
+const rootTurn = ({ turn }: Asked) => {
+	if (turn === 0) {
+		return Turn.Tools({
+			calls: [
+				{
+					name: "write",
+					input: { path: "~/.local/state/pi-agent/levels-scenario/work/STATE.md", content: "# Levels scenario\n" },
+				},
+			],
+		});
+	}
+
+	return turn === 1
+		? Turn.Tools({
+				calls: [
+					delegate({ name: "level two", role: "owner", design: "yours", goal, message: levelTwoTask }),
+					delegate({
+						name: "brief owner",
+						role: "owner",
+						design: "~/design/rationale.md",
+						goal,
+						message: briefTask,
+					}),
+					delegate({ name: "brief leaf", role: "leaf", goal, message: briefTask }),
+				],
+			})
+		: Turn.Text({ text: "ok" });
+};
+
+const levelTwoTurn = ({ turn }: Asked) =>
+	turn === 0
+		? Turn.Tools({ calls: [delegate({ name: "level three", role: "leaf", message: leafTask })] })
+		: Turn.Text({ text: "done" });
+
+const levelThreeTurn = ({ turn, last }: Asked) =>
+	turn === 0
+		? Turn.Tools({
+				calls: [
+					{
+						name: "bash",
+						input: { command: "until [ -e ~/levels-release ]; do sleep 0.1; done; echo $PI_OWNED_WORK_LEVEL" },
+					},
+				],
+			})
+		: Turn.Text({ text: Str.trim(last) });
+
+const replies = new Map([
+	[levelTwoTask, levelTwoTurn],
+	[leafTask, levelThreeTurn],
+	[briefTask, () => Turn.Text({ text: briefAnswer })],
+]);
+
+const script = scripted({
+	reply: (asked) => {
+		if (asked.agent === "root") {
+			return rootTurn(asked);
+		}
+
+		const reply = replies.get(asked.task);
+
+		if (reply === undefined) {
+			throw new Error(`no scripted reply for the ${asked.agent} task ${asked.task}`);
+		}
+
+		return reply(asked);
+	},
+});
 
 const parentOf = (path: string) => Str.replace(/\/[^/]*$/u, "")(path);
 
@@ -221,7 +272,7 @@ const checkLevels = (run: Run) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 
-		yield* run.waitFor("the level-3 leaf running", "5 minutes", (sessions) => childNamed(sessions, "level three"));
+		yield* run.waitFor("the level-3 leaf running", "1 minute", (sessions) => childNamed(sessions, "level three"));
 
 		const levelTwo = yield* scopeOf(run, { name: "level two", level: 2, role: "owner" });
 		const levelThree = yield* scopeOf(run, { name: "level three", level: 3, role: "leaf" });
@@ -231,7 +282,7 @@ const checkLevels = (run: Run) =>
 	});
 
 const settled = (run: Run, name: string) =>
-	run.waitFor(`the root's wake from ${name}`, "5 minutes", (sessions) =>
+	run.waitFor(`the root's wake from ${name}`, "1 minute", (sessions) =>
 		Option.all({ wake: wakeNamed(sessions.root, name), child: childNamed(sessions, name) }),
 	);
 
@@ -248,11 +299,9 @@ const workBlockOf = (requests: ReadonlyArray<string>) =>
 
 const checkBriefOwner = (run: Run, { sketch, workLines }: Briefed) =>
 	Effect.gen(function* () {
-		const { wake, child } = yield* settled(run, "brief owner");
-		const text = wake.outcome.text ?? "";
+		const { child } = yield* settled(run, "brief owner");
 		const { requests } = child.session;
 
-		yield* run.say(`owner answered: ${text}`);
 		yield* run.say(`owner's <work>: ${workBlockOf(requests)}`);
 		yield* run.check(
 			sentAll(requests, `The user's goal: ${goal}`) && sentAll(requests, fact) && sentAll(requests, ownerRule),
@@ -265,10 +314,6 @@ const checkBriefOwner = (run: Run, { sketch, workLines }: Briefed) =>
 		yield* run.check(
 			sentAll(requests, `Build to the sketch ${sketch}.`),
 			`every request of the sketched owner says to build to the sketch ${sketch}`,
-		);
-		yield* run.check(
-			Str.includes(goal)(text) && Str.includes(ownerRule)(text),
-			`the owner quotes its goal and its first owner rule (it answered ${text})`,
 		);
 	});
 
@@ -295,8 +340,8 @@ const checkBriefLeaf = (run: Run, { workLines }: Briefed) =>
 			`every request of the leaf names STATE.md and the shared documents (${String(requests.length)} requests)`,
 		);
 		yield* run.check(
-			Str.includes(goal)(text) && Str.includes(noRules)(text) && !Str.includes(ownerRule)(text),
-			`the leaf quotes its goal and reports no owner rules (it answered ${text})`,
+			text === briefAnswer,
+			`the root's wake relays the leaf's last text "${briefAnswer}" (it relays "${text}")`,
 		);
 		yield* run.check(
 			version === run.pi.version && Arr.isReadonlyArrayNonEmpty(ours) && ours.length === extensions.length,
@@ -325,7 +370,7 @@ const checkCost = (run: Run, root: Session, leaf: Session) =>
 	});
 
 const levelsSettled = (run: Run) =>
-	run.waitFor("the root's wake from level two", "10 minutes", (sessions) =>
+	run.waitFor("the root's wake from level two", "1 minute", (sessions) =>
 		Option.all({
 			root: Option.some(sessions.root),
 			ownerWake: wakeNamed(sessions.root, "level two"),
@@ -376,11 +421,12 @@ const checkLevelWakes = (run: Run) =>
 scenario({
 	env: process.env,
 	model,
+	models: { "ultra-a": script.provider("ultra-a"), "ultra-b": script.provider("ultra-b") },
 	play: (run) =>
 		Effect.gen(function* () {
 			const briefed = yield* plantWork(run);
 
-			yield* run.root.prompt(request(briefed.sketch));
+			yield* run.root.prompt("Write STATE.md, then start the levels delegates.", "1 minute");
 			yield* checkLevels(run);
 			yield* checkBriefOwner(run, briefed);
 			yield* checkBriefLeaf(run, briefed);
