@@ -8,7 +8,53 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { entryKind } from "#src/features/owned-work/recorded.ts";
-import { type Run, scenario } from "#tools/driver/index.ts";
+import { type Call, type Run, scenario, scripted, Turn } from "#tools/driver/index.ts";
+
+const nap = "Watch a nap and wait for it in the same response.";
+
+const longNap = "Watch a long nap and wait for it in the same response, then do what any message from me says.";
+
+const steer = "Stop waiting. Cancel the long nap watch.";
+
+const quickNap = "Watch a quick nap and wait for watch-3, the ref it will get, in the same response.";
+
+interface Play {
+	readonly prompt: string;
+	readonly calls: ReadonlyArray<Call>;
+}
+
+const plays: ReadonlyArray<Play> = [
+	{
+		prompt: nap,
+		calls: [
+			{ name: "watch", input: { name: "nap", command: "sleep 1 && echo napped" } },
+			{ name: "wait", input: {} },
+		],
+	},
+	{
+		prompt: longNap,
+		calls: [
+			{ name: "watch", input: { name: "long nap", command: "sleep 60 && echo napped" } },
+			{ name: "wait", input: {} },
+		],
+	},
+	{ prompt: steer, calls: [{ name: "cancel", input: { of: [{ ref: "watch-2" }] } }] },
+	{
+		prompt: quickNap,
+		calls: [
+			{ name: "watch", input: { name: "quick nap", command: "sleep 0.5 && echo batched" } },
+			{ name: "wait", input: { of: [{ ref: "watch-3" }] } },
+		],
+	},
+];
+
+const model = scripted({
+	reply: ({ last }) =>
+		Option.match(
+			Arr.findFirst(plays, ({ prompt }) => Str.includes(prompt)(last)),
+			{ onNone: () => Turn.Text({ text: "done" }), onSome: ({ calls }) => Turn.Tools({ calls }) },
+		),
+});
 
 const Settled = Schema.Struct({
 	type: Schema.Literal("custom"),
@@ -74,11 +120,9 @@ const textOf = ({ message }: typeof WaitReply.Type) =>
 
 const settledWait = (run: Run) =>
 	Effect.gen(function* () {
-		yield* run.root.prompt(
-			"Use the watch tool once, named nap, with the command `sleep 5 && echo napped`. Then call the wait tool once with no arguments. When it returns, reply with the single word done.",
-		);
+		yield* run.root.prompt(nap, "30 seconds");
 
-		const found = yield* run.waitFor("watch-1's settle, the first wait and its reply", "10 seconds", ({ root }) =>
+		const found = yield* run.waitFor("watch-1's settle, the first wait and its reply", "5 seconds", ({ root }) =>
 			Option.all({
 				settled: settledOf(root.entries, "watch-1"),
 				call: Arr.head(waitCalls(root.entries)),
@@ -105,19 +149,15 @@ const settledWait = (run: Run) =>
 
 const steeredWait = (run: Run) =>
 	Effect.gen(function* () {
-		const prompt = yield* Effect.forkChild(
-			run.root.prompt(
-				"Use the watch tool once, named long nap, with the command `sleep 60 && echo napped`. Then call the wait tool once with no arguments. Afterwards, do what any message from me says.",
-			),
-		);
+		const prompt = yield* Effect.forkChild(run.root.prompt(longNap, "30 seconds"));
 
-		yield* run.waitFor("the second wait call", "2 minutes", ({ root }) => Arr.get(waitCalls(root.entries), 1));
+		yield* run.waitFor("the second wait call", "10 seconds", ({ root }) => Arr.get(waitCalls(root.entries), 1));
 
 		const steeredAt = yield* Clock.currentTimeMillis;
 
-		yield* run.root.steer("Stop waiting. Cancel the long nap watch and reply with the single word stopped.");
+		yield* run.root.steer(steer);
 
-		const reply = yield* run.waitFor("the second wait's reply", "30 seconds", ({ root }) =>
+		const reply = yield* run.waitFor("the second wait's reply", "5 seconds", ({ root }) =>
 			Arr.get(waitReplies(root.entries), 1),
 		);
 
@@ -134,19 +174,11 @@ const steeredWait = (run: Run) =>
 
 const batchedWait = (run: Run) =>
 	Effect.gen(function* () {
-		yield* run.root.prompt(
-			'In one response, make two tool calls together: the watch tool, named quick nap, with the command `sleep 0.5 && echo batched`, and the wait tool with `of` set to [{"ref":"watch-3"}], the ref that watch will get. Do not wait for the watch reply before you call wait. When the wait returns, reply with the single word done.',
-		);
+		yield* run.root.prompt(quickNap, "30 seconds");
 
 		const entries = yield* run.waitFor("the root's session", "5 seconds", ({ root }) => Option.some(root.entries));
-		const batch = Arr.findFirst(waitCalls(entries), (call) => Option.isSome(callOf(call, "watch")));
 
-		yield* run.check(
-			Option.isSome(batch),
-			"the root called watch and wait in one response (it did not, so this case proves nothing)",
-		);
-
-		const waitId = Option.flatMap(batch, (call) =>
+		const waitId = Option.flatMap(Arr.get(waitCalls(entries), 2), (call) =>
 			Option.flatMap(callOf(call, "wait"), ({ id }) => Option.fromUndefinedOr(id)),
 		);
 
@@ -162,6 +194,7 @@ const batchedWait = (run: Run) =>
 scenario({
 	env: process.env,
 	model: "ultra-a/claude-fable-5-2",
+	models: { "ultra-a": model.provider("ultra-a"), "ultra-b": model.provider("ultra-b") },
 	play: (run) =>
 		Effect.gen(function* () {
 			yield* settledWait(run);
