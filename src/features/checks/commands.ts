@@ -4,8 +4,9 @@ import * as Str from "effect/String";
 
 const checkPatterns: ReadonlyArray<RegExp> = [
 	/^(?:bun|npm|pnpm|yarn)(?: +-[\w-]+(?:=\S+| +[^\s;&|()-]\S*)?)*?(?: run(?: +-[\w-]+(?:=\S+| +[^\s;&|()-]\S*)?)*?)? (?:check|test|lint|typecheck)(?:[:-]\S*)?(?=[\s;&|)]|$)/u,
+	/^(?:bun|npm|pnpm|yarn)(?: +-[\w-]+(?:=\S+| +[^\s;&|()-]\S*)?)*? run(?: +-[\w-]+(?:=\S+| +[^\s;&|()-]\S*)?)*? (?:types|boundaries|sg|width|knip|fmt:check)(?=[\s;&|)]|$)/u,
 	/^(?:just|make)(?: +[^\s;&|()]+)*? +(?:check|test|lint|typecheck)[\w:-]*(?=[\s;&|)]|$)/u,
-	/^(?:(?:npx|bunx|pnpm exec|uv run|poetry run|python3? -m) +)*(?:vitest|jest|pytest|tsc|mypy|ruff check|eslint|oxlint|cargo (?:test|check|clippy|nextest)|go (?:test|vet))(?=[\s;&|)]|$)/u,
+	/^(?:(?:npx|bunx|pnpm exec|uv run|poetry run|python3? -m) +)*(?:vitest|jest|pytest|tsc|mypy|ruff check|eslint|oxlint|oxfmt(?: +[^\s;&|()]+)*? +--check|cargo (?:test|check|clippy|nextest)|go (?:test|vet))(?=[\s;&|)]|$)/u,
 ];
 
 const keywords = /^(?:(?:if|then|else|elif|do|while|until|time|!|\{)\s+)*/u;
