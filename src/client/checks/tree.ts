@@ -47,6 +47,16 @@ const treeOf = ({ root, index }: { readonly root: string; readonly index: string
 		return Option.map(written, Str.trim);
 	});
 
+export const fileAt =
+	({ root, tree }: Worktree) =>
+	(path: string) =>
+		gitAt(["cat-file", "blob", `${tree}:${path}`], { cwd: root });
+
+export const entriesAt =
+	({ root, tree }: Worktree) =>
+	(paths: ReadonlyArray<string>) =>
+		gitAt(["ls-tree", "--full-tree", tree, "--", ...paths], { cwd: root });
+
 const locate = [
 	"rev-parse",
 	"--path-format=absolute",

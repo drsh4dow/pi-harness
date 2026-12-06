@@ -8,6 +8,8 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import {
+	entriesAt,
+	fileAt,
 	holdPlace,
 	type Holder,
 	keptBytes,
@@ -23,11 +25,37 @@ import {
 	type Worktree,
 	worktreeAt,
 } from "#src/client/checks/index.ts";
+import { type CheckInputs, checkInputsOf } from "./gates.ts";
 
 export const checkSlotsFor = (cores: number) => Math.max(2, Math.floor(cores / 4));
 
-const receiptKey = ({ tree, repo, prefix }: Worktree, command: ReadonlyArray<string>) => {
-	const bytes = new TextEncoder().encode(Arr.join([tree, repo, prefix, ...command], "\0"));
+interface Covered {
+	readonly inputs: Option.Option<CheckInputs>;
+	readonly ids: string;
+}
+
+const idsOf = (worktree: Worktree, inputs: Option.Option<CheckInputs>) =>
+	Option.match(inputs, {
+		onNone: () => Effect.succeedSome(worktree.tree),
+		onSome: entriesAt(worktree),
+	});
+
+const coveredOf = (worktree: Worktree, command: ReadonlyArray<string>) =>
+	Effect.gen(function* () {
+		const packageJson = worktree.prefix === "" ? yield* fileAt(worktree)("package.json") : Option.none();
+		const inputs = Option.flatMap(packageJson, checkInputsOf(command));
+		const ids = yield* idsOf(worktree, inputs);
+
+		return Option.match(ids, {
+			onNone: (): Covered => ({ inputs: Option.none(), ids: worktree.tree }),
+			onSome: (listed): Covered => ({ inputs, ids: listed }),
+		});
+	});
+
+const inputsText = Arr.join(", ");
+
+const receiptKey = ({ repo, prefix }: Worktree, { ids }: Covered, command: ReadonlyArray<string>) => {
+	const bytes = new TextEncoder().encode(Arr.join([ids, repo, prefix, ...command], "\0"));
 
 	return Effect.map(
 		Effect.promise(() => crypto.subtle.digest("SHA-256", bytes)),
@@ -90,28 +118,50 @@ const shellWord = (word: string) =>
 
 const shownOf = (command: ReadonlyArray<string>) => Arr.join(Arr.map(command, shellWord), " ");
 
-const served = (key: string, { command, root, tree, stdout, stderr, passedAt, seconds }: Receipt) =>
+const passedOn = ({ inputs }: Covered, { tree, root, passedAt }: Receipt) =>
+	Option.match(inputs, {
+		onNone: () => `on this tree, ${idOf(tree)}, in ${root} at ${passedAt}`,
+		onSome: (paths) =>
+			`on tree ${idOf(tree)} in ${root} at ${passedAt}, with the same ${inputsText(paths)} as this tree`,
+	});
+
+const served = (key: string, covered: Covered, receipt: Receipt) =>
 	Effect.andThen(
-		replay({ stdout, stderr }),
+		replay(receipt),
 		Console.error(
-			`check: receipt ${idOf(key)}: \`${shownOf(command)}\` passed on this tree, ${idOf(tree)}, in ${root} at ${passedAt}, taking ${String(seconds)} s, so it did not run again. \`check --fresh -- ${shownOf(command)}\` runs it again.`,
+			`check: receipt ${idOf(key)}: \`${shownOf(receipt.command)}\` passed ${passedOn(covered, receipt)}, taking ${String(receipt.seconds)} s, so it did not run again. \`check --fresh -- ${shownOf(receipt.command)}\` runs it again.`,
 		),
 	);
+
+const heldBy = Option.match({
+	onNone: () => "",
+	onSome: (paths: CheckInputs) => ` It holds until ${inputsText(paths)} change.`,
+});
 
 const recordPass = (
 	{ home, command, cwd }: CheckRun,
 	{
 		key,
 		worktree,
+		covered,
 		seconds,
 		ran,
-	}: { readonly key: string; readonly worktree: Worktree; readonly seconds: number; readonly ran: Ran },
+	}: {
+		readonly key: string;
+		readonly worktree: Worktree;
+		readonly covered: Covered;
+		readonly seconds: number;
+		readonly ran: Ran;
+	},
 ) =>
 	Effect.gen(function* () {
 		const after = yield* worktreeAt(cwd);
+		const idsAfter = Option.isSome(after) ? yield* idsOf(after.value, covered.inputs) : Option.none();
 
-		if (Option.getOrUndefined(after)?.tree !== worktree.tree) {
-			return yield* Console.error("check: passed, but the tree changed while it ran, so it has no receipt.");
+		if (Option.getOrUndefined(idsAfter) !== covered.ids) {
+			const changed = Option.match(covered.inputs, { onNone: () => "the tree", onSome: inputsText });
+
+			return yield* Console.error(`check: passed, but ${changed} changed while it ran, so it has no receipt.`);
 		}
 
 		if (Option.isNone(ran.output)) {
@@ -126,7 +176,7 @@ const recordPass = (
 		yield* recordReceipt(receiptsFolder(home))(key, { ...worktree, ...ran.output.value, command, passedAt, seconds });
 
 		return yield* Console.error(
-			`check: receipt ${idOf(key)}: \`${shownOf(command)}\` passed on tree ${idOf(worktree.tree)} in ${worktree.root}, taking ${String(seconds)} s.`,
+			`check: receipt ${idOf(key)}: \`${shownOf(command)}\` passed on tree ${idOf(worktree.tree)} in ${worktree.root}, taking ${String(seconds)} s.${heldBy(covered.inputs)}`,
 		);
 	});
 
@@ -142,18 +192,19 @@ const runInSlot = ({ command, cwd, home, slots, poll, nice }: CheckRun) => {
 
 const checkedOn = (run: CheckRun, worktree: Worktree) =>
 	Effect.gen(function* () {
-		const key = yield* receiptKey(worktree, run.command);
+		const covered = yield* coveredOf(worktree, run.command);
+		const key = yield* receiptKey(worktree, covered, run.command);
 		const kept = run.fresh ? Option.none() : yield* receiptOf(receiptsFolder(run.home))(key);
 
 		if (Option.isSome(kept)) {
-			return yield* Effect.as(served(key, kept.value), 0);
+			return yield* Effect.as(served(key, covered, kept.value), 0);
 		}
 
 		const [took, ran] = yield* runInSlot(run);
 		const seconds = Math.round(Duration.toMillis(took) / 100) / 10;
 
 		if (ran.exitCode === 0) {
-			yield* recordPass(run, { key, worktree, seconds, ran });
+			yield* recordPass(run, { key, worktree, covered, seconds, ran });
 		}
 
 		return ran.exitCode;
