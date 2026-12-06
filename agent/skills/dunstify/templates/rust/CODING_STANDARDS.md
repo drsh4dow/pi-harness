@@ -44,24 +44,26 @@ Add `src/features/<name>/mod.rs` with its `mod` lines and re-exports, then run `
 
 ## Rules and their gates
 
-| Rule | Gate | What it prints and the fix |
+The Fix column pairs a tool's own text with its fix where the message names none.
+
+| Rule | Gate | Fix |
 | --- | --- | --- |
-| Code is formatted. | `cargo fmt --all --check` | `Diff in <file>`: run `cargo fmt --all`. |
-| Every lint of the ceiling holds, and a block nests at most 5 deep. | `cargo clippy --workspace --all-targets -- -D warnings`, ledger `[workspace.lints]` in `Cargo.toml`, `clippy.toml` | `error:` with the lint's name, such as `clippy::dbg-macro`: follow its `help:` line. A lint that is wrong for this repo goes to the user. |
-| The code type-checks. | the same clippy run | `error[E0308]: mismatched types`, or another `error[E…]`: fix the type. `rustc --explain <code>` explains each one. |
-| Code outside a folder reaches it only through its `mod.rs`. | rustc visibility | `error[E0603]: module \`<name>\` is private`: import what the folder's `mod.rs` re-exports, or add the `pub(crate) use` there. |
-| `src/` holds the rows of the map, and each row imports only its Imports column. | `ast-grep scan --rule boundaries.yml src xtask` | each rule's message names the fix |
-| Each API in `clippy.toml` belongs to its owner. | the same clippy run | `use of a disallowed method`, `type` or `macro`, with a note naming the function to call |
-| No comments in `src/` or `xtask/`. | `ast-grep scan --rule no-comments.yml src xtask` | `Delete this comment.` |
-| A file holds at most 5,000 tokens, counted as its bytes divided by 4. | `sh tools/file-size.sh size-limits.txt` | `<path> is <n> tokens, over the cap of <cap>`, which names the folder rule |
-| A folder holds at most 20 entries. | `sh tools/width.sh size-limits.txt src xtask/src` | `<path> holds <n> entries`, which names the folder rule |
-| The registry matches the feature folders. | `cargo run --quiet --package xtask --bin registry -- --check` | `src/features/mod.rs differs from the folders under src/features/` |
-| An exception ends by its `until` date. | `sh tools/expiry.sh size-limits.txt boundaries.yml` | `expired on <date>` |
-| Markdown lives only in the paths of `markdown-paths.txt`. | `sh tools/markdown.sh markdown-paths.txt` | `<path> is markdown outside markdown-paths.txt` |
-| No dependency goes unused. | `cargo machete` | `<crate> -- <manifest>:` and the dependency: delete it from the manifest. |
-| Each dependency has an allowed license, a known source and no advisory. | `cargo deny --offline check`, `deny.toml` | `error[rejected]`, `error[vulnerability]` and the other `error[…]` codes: upgrade the crate, or take the license or advisory to the user. |
-| Tests pass. | `cargo test --workspace` | `test result: FAILED`: fix the code, or the test when the behavior changed on purpose. |
-| Each gate fails on its fixture with its message. | `xtask/tests/gates/` in `cargo test` | the gate and the message it missed |
+| Code is formatted. | `cargo fmt --all --check` | on `Diff in`, run `cargo fmt --all` |
+| Every lint of the ceiling holds, and a block nests at most 5 deep. | `cargo clippy --workspace --all-targets -- -D warnings`, ledger `[workspace.lints]` in `Cargo.toml`, `clippy.toml` | follow the lint's `help:` line. A lint that is wrong for this repo goes to the user |
+| The code type-checks. | the same clippy run | on `error[E…]`, fix the type. `rustc --explain <code>` explains each one |
+| Code outside a folder reaches it only through its `mod.rs`. | rustc visibility | on `E0603`, import what the folder's `mod.rs` re-exports, or add the `pub(crate) use` there |
+| `src/` holds the rows of the map, and each row imports only its Imports column. | `ast-grep scan --rule boundaries.yml src xtask` | |
+| Each API in `clippy.toml` belongs to its owner. | the same clippy run | |
+| No comments in `src/` or `xtask/`. | `ast-grep scan --rule no-comments.yml src xtask` | |
+| A file holds at most 5,000 tokens, counted as its bytes divided by 4. | `sh tools/file-size.sh size-limits.txt` | |
+| A folder holds at most 20 entries. | `sh tools/width.sh size-limits.txt src xtask/src` | |
+| The registry matches the feature folders. | `cargo run --quiet --package xtask --bin registry -- --check` | |
+| An exception ends by its `until` date. | `sh tools/expiry.sh size-limits.txt boundaries.yml` | |
+| Markdown lives only in the paths of `markdown-paths.txt`. | `sh tools/markdown.sh markdown-paths.txt` | |
+| No dependency goes unused. | `cargo machete` | delete the dependency from the manifest |
+| Each dependency has an allowed license, a known source and no advisory. | `cargo deny --offline check`, `deny.toml` | upgrade the crate, or take the license or advisory to the user |
+| Tests pass. | `cargo test --workspace` | fix the code, or the test when the behavior changed on purpose |
+| Each gate fails on its fixture with its message. | `xtask/tests/gates/` in `cargo test` | |
 
 ## Rules that need judgment
 

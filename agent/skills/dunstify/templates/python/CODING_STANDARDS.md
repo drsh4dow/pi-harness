@@ -6,18 +6,18 @@
 
 One runtime, so the package `app` in `src/app/` is the runtime directory and no `shared` contract exists.
 
-| Noun                        | Place                                                                                       | Job                                                                                   | Writer              | Imports                                                             |
-| --------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------- |
-| Entry file                  | `src/app/__main__.py`                                                                       | runs the command its arguments name, from the registry                                | none                | `app.registry`, edge files of `app.client` and `app.primitives`     |
-| Registry                    | `src/app/registry.py`                                                                       | `COMMANDS`, written by `uv run python tools/registry.py` from the reserved files      | none                | feature edge files                                                  |
-| Feature                     | `src/app/features/<name>/`: <fill-features>                                                 | one owned folder of product work                                                      | none                | its own files, edge files of features, `app.client`, `app.primitives` |
-| Reserved file               | `src/app/features/<name>/_command.py`                                                       | defines `command`, which the feature's `__init__.py` re-exports                       | as a feature        | as a feature                                                        |
-| Client `<fill-store-owner>` | `src/app/client/<fill-store-owner>/`                                                        | the one writer of `<fill-store-file>`                                                 | `<fill-store-file>` | its own files, client edge files, `app.primitives`                  |
-| Primitives                  | `src/app/primitives/`                                                                       | knows no feature and no outside system, owns no state                                 | none                | its own files                                                       |
-| Edge file                   | `__init__.py` of every feature, client module and module of `primitives/`, at every depth   | the one module outside code imports, which re-exports its names through `__all__`     | as its folder       | as its folder                                                       |
-| Inner module                | every module and package inside a feature, a client module or a module of `primitives/`     | a part of its parent, named with a leading `_`, such as `_store.py` or `_totals/`        | as its parent    | its own files and what its parent may import                        |
-| Tests                       | `tests/`                                                                                    | behavior through the entry file and edge files, and `tests/test_gates.py`             | none                | any module of `app`                                                 |
-| Tooling                     | `tools/`, `rules/`, `gate_fixtures/`, root config files                                     | the gate scripts, the registry generator and the fixtures `tests/test_gates.py` runs  | none                | outside `src/`                                                      |
+| Noun | Place | Job | Writer | Imports |
+| --- | --- | --- | --- | --- |
+| Entry file | `src/app/__main__.py` | runs the command its arguments name, from the registry | none | `app.registry`, edge files of `app.client` and `app.primitives` |
+| Registry | `src/app/registry.py` | `COMMANDS`, written by `uv run python tools/registry.py` from the reserved files | none | feature edge files |
+| Feature | `src/app/features/<name>/`: <fill-features> | one owned folder of product work | none | its own files, edge files of features, `app.client`, `app.primitives` |
+| Reserved file | `src/app/features/<name>/_command.py` | defines `command`, which the feature's `__init__.py` re-exports | as a feature | as a feature |
+| Client `<fill-store-owner>` | `src/app/client/<fill-store-owner>/` | the one writer of `<fill-store-file>` | `<fill-store-file>` | its own files, client edge files, `app.primitives` |
+| Primitives | `src/app/primitives/` | knows no feature and no outside system, owns no state | none | its own files |
+| Edge file | `__init__.py` of every feature, client module and module of `primitives/`, at every depth | the one module outside code imports, which re-exports its names through `__all__` | as its folder | as its folder |
+| Inner module | every module and package inside a feature, a client module or a module of `primitives/` | a part of its parent, named with a leading `_`, such as `_store.py` or `_totals/` | as its parent | its own files and what its parent may import |
+| Tests | `tests/` | behavior through the entry file and edge files, and `tests/test_gates.py` | none | any module of `app` |
+| Tooling | `tools/`, `rules/`, `gate_fixtures/`, root config files | the gate scripts, the registry generator and the fixtures `tests/test_gates.py` runs | none | outside `src/` |
 
 Import a name from the edge file that re-exports it, as in `from app.client.<fill-store-owner> import <name>`.
 
@@ -41,27 +41,27 @@ Add `src/app/features/<name>/_command.py` defining `command`, and `src/app/featu
 
 ## Rules and their gates
 
-`make gates` runs them in this order. Where a tool's message names no fix, the last column does.
+`make gates` runs them in this order. The Fix column pairs a gate with its fix where its message names none.
 
-| Rule                                                                              | Gate                                                    | Message                                                                               | Fix                                                                                                          |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| A folder holds at most 20 entries.                                                | `sh tools/width.sh size-limits.txt src`                 | `<path> holds <n> entries, over 20. Folder rule: …`                                   | in the message                                                                                               |
-| A file holds at most 5,000 tokens.                                                | `sh tools/file-size.sh size-limits.txt`                 | `<path> is <n> tokens, over the cap of 5000. Apply the folder rule: …`                | in the message                                                                                               |
-| An exception ends by its `until` date.                                            | `sh tools/expiry.sh size-limits.txt pyproject.toml`     | `<file>:<line> expired on <date>. …`                                                  | in the message                                                                                               |
-| Markdown lives only in the paths of `markdown-paths.txt`.                         | `sh tools/markdown.sh markdown-paths.txt`               | `<path> is markdown outside markdown-paths.txt. …`                                    | in the message                                                                                               |
-| Each module inside a feature, a client module or a module of `primitives/` is private. | the naming gate, the `find` line of `make gates`   | `<path> is importable past its edge file. Rename it with a leading underscore.`       | in the message                                                                                               |
-| Code is formatted.                                                                | `uv run ruff format --check .`                          | `File would be reformatted`                                                           | run `uv run ruff format`                                                                                     |
-| The registry matches the reserved files.                                          | `uv run python tools/registry.py --check`               | `src/app/registry.py differs from the reserved files …`                               | in the message                                                                                               |
-| No comments in `src/`, `tests/` or `tools/`, directives included.                 | `uv run ast-grep scan --rule rules/no-comments.yml …`   | `Delete this comment. …`                                                              | in the message                                                                                               |
-| Every stable ruff rule holds.                                                     | `uv run ruff check .`, ledger `pyproject.toml`          | `<code> <what it found>`                                                              | change the code. `uv run ruff rule <code>` shows the spelling that passes                                    |
-| A call split over lines puts one argument per line, with a trailing comma.        | ruff `COM812`                                           | `COM812 [*] Trailing comma missing`, and `ruff format --check` warns that `COM812` "may cause conflicts" | run `uv run ruff check --fix`, then `uv run ruff format`, which write one argument per line with a trailing comma. `COM812` stays on |
-| Each banned API belongs to its owner.                                             | ruff `TID251`, from `banned-api` and `per-file-ignores` | `` `<api>` is banned: Call <function>. ``                                             | in the message                                                                                               |
-| A module imports only layers below it.                                            | `uv run lint-imports`, `.importlinter`                  | `app.<lower> is not allowed to import app.<higher>`                                   | move what both need into `app.client` or `app.primitives` by the placement order                             |
-| Outside code enters a module through its edge file.                               | `uv run lint-imports`, `.importlinter`                  | `Private modules may only be imported from within their parent package`               | import the name from the module's `__init__.py`, and add it there to `__all__`                               |
-| A feature, a client or a primitive never imports the registry.                    | `uv run lint-imports`, `.importlinter`                  | `app.<module> is not allowed to import app.registry`                                  | take what you need as an argument from the entry file                                                        |
-| No argument goes unused and no code is unreachable.                               | `uv run vulture src --min-confidence 100`               | `unused variable '<name>' (100% confidence)`, `unreachable code after '<statement>'`  | delete the argument or the code                                                                              |
-| The code type-checks under basedpyright's `all`.                                  | `uv run basedpyright`                                   | `error: <what it found> (report<Rule>)`                                               | change the code or its types. `reportAny` and `reportUnknown…` mean: parse the value into a type where it enters |
-| Each gate fails on its fixture with its message.                                  | `tests/test_gates.py` in `uv run pytest -q`             | the failed assertion with the gate's output                                           | a new ban needs `gate_fixtures/bans/<api>.py`, one spelling per line                                         |
+| Rule | Gate | Fix |
+| --- | --- | --- |
+| A folder holds at most 20 entries. | `sh tools/width.sh size-limits.txt src` | |
+| A file holds at most 5,000 tokens. | `sh tools/file-size.sh size-limits.txt` | |
+| An exception ends by its `until` date. | `sh tools/expiry.sh size-limits.txt pyproject.toml` | |
+| Markdown lives only in the paths of `markdown-paths.txt`. | `sh tools/markdown.sh markdown-paths.txt` | |
+| Each module inside a feature, a client module or a module of `primitives/` is private. | the naming gate, the `find` line of `make gates` | |
+| Code is formatted. | `uv run ruff format --check .` | run `uv run ruff format` |
+| The registry matches the reserved files. | `uv run python tools/registry.py --check` | |
+| No comments in `src/`, `tests/` or `tools/`, directives included. | `uv run ast-grep scan --rule rules/no-comments.yml …` | |
+| Every stable ruff rule holds. | `uv run ruff check .`, ledger `pyproject.toml` | change the code. `uv run ruff rule <code>` shows the spelling that passes |
+| A call split over lines puts one argument per line, with a trailing comma. | ruff `COM812` | run `uv run ruff check --fix`, then `uv run ruff format`. `COM812` stays on although `ruff format --check` warns it "may cause conflicts" |
+| Each banned API belongs to its owner. | ruff `TID251`, from `banned-api` and `per-file-ignores` | |
+| A module imports only layers below it. | `uv run lint-imports`, `.importlinter` | move what both need into `app.client` or `app.primitives` by the placement order |
+| Outside code enters a module through its edge file. | `uv run lint-imports`, `.importlinter` | import the name from the module's `__init__.py`, and add it there to `__all__` |
+| A feature, a client or a primitive never imports the registry. | `uv run lint-imports`, `.importlinter` | take what you need as an argument from the entry file |
+| No argument goes unused and no code is unreachable. | `uv run vulture src --min-confidence 100` | delete the argument or the code |
+| The code type-checks under basedpyright's `all`. | `uv run basedpyright` | change the code or its types. For `reportAny` and `reportUnknown…`, parse the value into a type where it enters |
+| Each gate fails on its fixture with its message. | `tests/test_gates.py` in `uv run pytest -q` | a new ban needs `gate_fixtures/bans/<api>.py`, one spelling per line |
 
 ## Rules that need judgment
 
