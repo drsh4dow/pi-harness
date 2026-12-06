@@ -22,7 +22,7 @@ const checkBin = `${import.meta.dirname}/../../../agent/bin/check`;
 
 const spawned = (argv: ReadonlyArray<string>, { cwd, home }: { readonly cwd: string; readonly home: string }) =>
 	Effect.gen(function* () {
-		const env = { PATH: path, HOME: home, RUNS: `${home}/runs` };
+		const env = { PATH: path, HOME: home, RUNS: `${home}/runs`, PI_CHECK_POLL_MS: "20" };
 		const child = Bun.spawn([...argv], { cwd, env, stderr: "pipe" });
 		const read = Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
 		const [out, err, code] = yield* Effect.promise(() => read);
@@ -67,7 +67,7 @@ const world = (name: string) =>
 
 const passing = 'echo run >> "$RUNS"; echo tests ok';
 
-test(
+test.concurrent(
 	"a second run on the same tree prints the first run's receipt and output instead of running, in its own folder only",
 	() =>
 		run(
@@ -91,7 +91,7 @@ test(
 	spawnLimit,
 );
 
-test(
+test.concurrent(
 	"an untracked file, an edit to a tracked file, or --fresh runs it again",
 	() =>
 		run(
@@ -113,7 +113,7 @@ test(
 	spawnLimit,
 );
 
-test(
+test.concurrent(
 	"a failing run keeps its exit code and leaves no receipt, and neither does a pass that changed the tree",
 	() =>
 		run(
@@ -139,7 +139,7 @@ test(
 	spawnLimit,
 );
 
-test(
+test.concurrent(
 	"a check's own stdout and stderr stay apart, the same on a receipt as on the run, with the receipt on stderr",
 	() =>
 		run(
@@ -159,7 +159,7 @@ test(
 	spawnLimit,
 );
 
-test(
+test.concurrent(
 	"a pass that printed more than a receipt keeps has no receipt",
 	() =>
 		run(
@@ -178,7 +178,7 @@ test(
 	spawnLimit,
 );
 
-test(
+test.concurrent(
 	"a second worktree of the same repo at the same tree gets the first one's receipt",
 	() =>
 		run(
@@ -202,7 +202,7 @@ test(
 	spawnLimit,
 );
 
-test(
+test.concurrent(
 	"a clone with the same tree runs the check in its own folder",
 	() =>
 		run(
@@ -222,7 +222,7 @@ test(
 	spawnLimit,
 );
 
-test(
+test.concurrent(
 	"check with no command after --, or with an option it does not know, prints its usage and exits 2",
 	() =>
 		run(
@@ -249,13 +249,13 @@ const slotHolders = (home: string, count: number) =>
 		return Effect.map(names, (found) => Arr.filter(found, Str.endsWith(".json")).length === count);
 	});
 
-test(
+test.concurrent(
 	"with PI_CHECK_SLOTS=1, a second check queues until the first one's slot frees",
 	() =>
 		run(
 			Effect.gen(function* () {
 				const { fs, home, repo } = yield* world("one-slot");
-				const env = { PATH: path, HOME: home, PI_CHECK_SLOTS: "1" };
+				const env = { PATH: path, HOME: home, PI_CHECK_SLOTS: "1", PI_CHECK_POLL_MS: "20" };
 
 				const started = (script: string) =>
 					Bun.spawn([checkBin, "--", "sh", "-c", script], { cwd: repo, env, stderr: "pipe" });
@@ -279,7 +279,7 @@ test(
 	spawnLimit,
 );
 
-test(
+test.concurrent(
 	"--nice runs the check 10 steps nicer than a plain one",
 	() =>
 		run(
@@ -294,7 +294,7 @@ test(
 	spawnLimit,
 );
 
-test(
+test.concurrent(
 	"a receipt shows the command quoted so a shell reads back the same words",
 	() =>
 		run(
@@ -311,7 +311,7 @@ test(
 	spawnLimit,
 );
 
-test(
+test.concurrent(
 	"outside a git worktree a check runs every time and records no receipt",
 	() =>
 		run(

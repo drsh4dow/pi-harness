@@ -45,11 +45,13 @@ const queued = ({
 	what,
 	folder,
 	places,
+	poll,
 	holder,
 }: {
 	readonly what: string;
 	readonly folder: string;
 	readonly places: number;
+	readonly poll: Duration.Duration;
 	readonly holder: Omit<Holder, "pid">;
 }) =>
 	Effect.gen(function* () {
@@ -62,7 +64,7 @@ const queued = ({
 			return Console.error(`${what}: queued, ${String(ahead)} ahead of this one. Running: ${holdersText(holders)}`);
 		};
 
-		yield* holdPlace({ folder, places, holder, onWait });
+		yield* holdPlace({ folder, places, poll, holder, onWait });
 
 		if (waited) {
 			const now = yield* Clock.currentTimeMillis;
@@ -76,6 +78,7 @@ export interface CheckRun {
 	readonly cwd: string;
 	readonly home: string;
 	readonly slots: number;
+	readonly poll: Duration.Duration;
 	readonly nice: boolean;
 	readonly fresh: boolean;
 }
@@ -127,10 +130,10 @@ const recordPass = (
 		);
 	});
 
-const runInSlot = ({ command, cwd, home, slots, nice }: CheckRun) => {
+const runInSlot = ({ command, cwd, home, slots, poll, nice }: CheckRun) => {
 	const argv: Arr.NonEmptyReadonlyArray<string> = nice ? ["nice", "-n", "10", ...command] : command;
 	const holder = { command: shownOf(command), cwd };
-	const place = queued({ what: "check", folder: `${queuesFolder(home)}/check-slots`, places: slots, holder });
+	const place = queued({ what: "check", folder: `${queuesFolder(home)}/check-slots`, places: slots, poll, holder });
 
 	const timed = Effect.timed(runShown({ command: argv, cwd }));
 
@@ -167,14 +170,15 @@ export const runCheck = (run: CheckRun) =>
 export interface QueueRun {
 	readonly name: string;
 	readonly places: number;
+	readonly poll: Duration.Duration;
 	readonly command: Arr.NonEmptyReadonlyArray<string>;
 	readonly cwd: string;
 	readonly home: string;
 }
 
-export const runQueued = ({ name, places, command, cwd, home }: QueueRun) => {
+export const runQueued = ({ name, places, poll, command, cwd, home }: QueueRun) => {
 	const holder = { command: shownOf(command), cwd };
-	const place = queued({ what: `queue ${name}`, folder: `${queuesFolder(home)}/${name}`, places, holder });
+	const place = queued({ what: `queue ${name}`, folder: `${queuesFolder(home)}/${name}`, places, poll, holder });
 
 	const ran = Effect.map(runShown({ command, cwd }), ({ exitCode }) => exitCode);
 
