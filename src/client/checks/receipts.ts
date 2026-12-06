@@ -1,5 +1,8 @@
+import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 export const Receipt = Schema.Struct({
@@ -27,6 +30,29 @@ export const receiptOf = (folder: string) => (key: string) =>
 		return Effect.option(Effect.flatMap(read, Schema.decodeUnknownEffect(receiptJson)));
 	});
 
+const keptFor = Duration.toMillis(Duration.days(7));
+
+const pruned = (folder: string) =>
+	Effect.gen(function* () {
+		const fs = yield* FileSystem.FileSystem;
+		const now = yield* Clock.currentTimeMillis;
+		const names = yield* fs.readDirectory(folder);
+
+		const prune = (path: string) =>
+			Effect.gen(function* () {
+				const { mtime } = yield* fs.stat(path);
+
+				if (Option.exists(mtime, (date) => now - date.getTime() > keptFor)) {
+					yield* fs.remove(path);
+				}
+			});
+
+		yield* Effect.forEach(names, (name) => Effect.ignore(prune(`${folder}/${name}`)), {
+			concurrency: 16,
+			discard: true,
+		});
+	});
+
 export const recordReceipt = (folder: string) => (key: string, receipt: Receipt) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
@@ -36,4 +62,5 @@ export const recordReceipt = (folder: string) => (key: string, receipt: Receipt)
 		yield* fs.makeDirectory(folder, { recursive: true });
 		yield* fs.writeFileString(aside, json);
 		yield* fs.rename(aside, `${folder}/${key}.json`);
+		yield* Effect.ignoreCause(pruned(folder));
 	});
