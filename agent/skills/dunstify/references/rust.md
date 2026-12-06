@@ -93,7 +93,7 @@ These pairs are no collision:
 
 `question_mark_used` and `question_mark` look like a pair, but clippy silences `question_mark` while `question_mark_used` is on, so `question_mark_used` goes to the user's list. rustc `missing_docs` wants a doc comment on every crate, which the comment check rejects. With the comment check, clippy `missing_errors_doc`, `missing_panics_doc` and `missing_safety_doc` forbid a public function that returns `Result`, can panic or is `unsafe`, and `undocumented_unsafe_blocks` forbids an `unsafe` block. Those four are bans, so they go to the user's list. `single_call_fn` flags every helper a module keeps behind its interface, so it goes to the user's list too.
 
-Clippy's `--fix` and `cargo fmt` converge on the ceiling, as the `fix-then-format` folder proves. A mover may run `cargo clippy --fix` and then `cargo fmt` before it fixes the rest by hand. `--fix` leaves a suffixed literal such as `1u32` as it is, since the two suffix lints undo each other's fix.
+Clippy's `--fix` and `cargo fmt` converge on the ceiling. A mover may run `cargo clippy --fix` and then `cargo fmt` before it fixes the rest by hand. `--fix` leaves a suffixed literal such as `1u32` as it is, since the two suffix lints undo each other's fix.
 
 ## Boundaries
 
