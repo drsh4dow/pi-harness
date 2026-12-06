@@ -8,6 +8,7 @@ import { findings } from "./findings.ts";
 import { guides } from "./guides.ts";
 import { memory } from "./memory.ts";
 import { messages } from "./messages.ts";
+import { models } from "./models.ts";
 import { roles } from "./roles.ts";
 import { runbook } from "./runbook.ts";
 import { statechart } from "./statechart.ts";
@@ -22,6 +23,7 @@ export const cases: ReadonlyArray<PromptCase> = [
 	...docs,
 	...memory,
 	...messages,
+	...models,
 	...roles,
 	...runbook,
 	...statechart,
