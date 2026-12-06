@@ -80,6 +80,24 @@ holds the run's id or its core's session. It looks only under a folder the servi
 `PI_DRIVER_SERVICE=1`, where no service of the run's own mounts them. It is not a sandbox: a hostile process, such as one that starts a
 `systemd-run --user` service of its own outside the run's, is out of its scope.
 
+## Run them all
+
+```sh
+bun tools/driver/run-all.ts            # the fast scenarios
+bun tools/driver/run-all.ts --live     # and the live ones
+bun tools/driver/run-all.ts failover   # only the scenarios named
+```
+
+It starts each scenario with `bun <file>`, all at once, so each runs in its own service. It prints one line per
+scenario as it ends: `pass`, `fail`, `broken` or `interrupted` from its exit code, its name, its wall time and its
+evidence folder. Each scenario's full output goes to a log under the folder it names on its first line, and a
+scenario that did not pass prints its log's path. It exits 0 when every scenario passed, and 1 otherwise, a name that
+matches no scenario included.
+
+`tools/driver/scenarios.ts` lists every scenario as fast or live, and a test fails when a scenario is missing from it.
+A fast scenario talks to a local scripted model, so it spends no model calls. A live one needs a real model, as
+compaction and the merge gate do, so it runs only with `--live`, which a name needs too.
+
 ## Write one
 
 A scenario is a file named `<fact>.scenario.ts` beside the code whose runtime behavior it proves. It calls `scenario`

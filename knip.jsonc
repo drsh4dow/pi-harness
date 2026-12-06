@@ -7,6 +7,8 @@
 		// pi loads these by path
 		"tools/driver/sessions/probe.ts",
 		"tools/prompts/capture.ts",
+		// commands run with bun <file>
+		"tools/driver/run-all.ts",
 		"tools/**/*.{test,scenario}.ts",
 	],
 	"project": ["src/**/*.ts", "tools/**/*.ts", "agent/extensions/**/*.ts", "agent/bin/**/*.ts"],
