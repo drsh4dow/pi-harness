@@ -43,8 +43,15 @@ interface Call {
 
 export type Ask<Requirements> = (call: Call) => Effect.Effect<string, { readonly message: string }, Requirements>;
 
-const trials = 5;
-const passAt = 4;
+export interface TrialPolicy {
+	readonly trials: number;
+	readonly passAt: number;
+}
+
+export const standard: TrialPolicy = { trials: 3, passAt: 3 };
+
+export const strict: TrialPolicy = { trials: 5, passAt: 4 };
+
 const concurrentCalls = 40;
 const callTimeout = "30 seconds";
 const answerFormat = "Answer with one letter on the first line, then one line of at most 15 words with your reason.";
@@ -60,7 +67,7 @@ export const selected = ({
 		? cases
 		: Arr.filter(cases, ({ context }) => Arr.some(context, (file) => Arr.contains(files, file)));
 
-const resultOf = (right: Letter, outcomes: ReadonlyArray<Outcome>): Result => {
+const resultOf = (passAt: number, right: Letter, outcomes: ReadonlyArray<Outcome>): Result => {
 	const rightAnswers = Arr.filter(outcomes, (outcome) => Outcome.$is("Answer")(outcome) && outcome.letter === right);
 	const noAnswers = Arr.filter(outcomes, Outcome.$is("NoAnswer"));
 
@@ -104,11 +111,13 @@ export const runCases = <Requirements>({
 	root,
 	cases,
 	sides,
+	policy: { trials, passAt },
 	ask,
 }: {
 	readonly root: string;
 	readonly cases: ReadonlyArray<PromptCase>;
 	readonly sides: ReadonlyArray<Side>;
+	readonly policy: TrialPolicy;
 	readonly ask: Ask<Requirements>;
 }) =>
 	Effect.gen(function* () {
@@ -129,7 +138,7 @@ export const runCases = <Requirements>({
 			promptCase,
 			side,
 			outcomes: caseOutcomes,
-			result: resultOf(promptCase.right, caseOutcomes),
+			result: resultOf(passAt, promptCase.right, caseOutcomes),
 		}));
 	});
 

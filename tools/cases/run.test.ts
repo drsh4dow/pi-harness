@@ -15,7 +15,19 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { git } from "#src/client/git/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
-import { type Ask, exitCodeOf, type PromptCase, type Row, runCases, selected, workingTree } from "./run.ts";
+import { cases as core } from "./cases/index.ts";
+import {
+	type Ask,
+	exitCodeOf,
+	type PromptCase,
+	type Row,
+	runCases,
+	selected,
+	standard,
+	strict,
+	type TrialPolicy,
+	workingTree,
+} from "./run.ts";
 
 type Reply = Effect.Effect<string, { readonly message: string }>;
 
@@ -50,13 +62,13 @@ const folderWith = Effect.fn("folderWith")(function* (files: Readonly<Record<str
 	return root;
 });
 
-const resultsOf = (replies: ReadonlyArray<Reply>) =>
+const resultsOf = (policy: TrialPolicy, replies: ReadonlyArray<Reply>) =>
 	Effect.gen(function* () {
 		const root = yield* folderWith({ "rules.md": "Rules.\n" });
 		const ask = yield* scripted(replies);
 		const clock = yield* TestClock.make();
 
-		const running = runCases({ root, cases: [promptCase(["rules.md"])], sides: [workingTree], ask });
+		const running = runCases({ root, cases: [promptCase(["rules.md"])], sides: [workingTree], policy, ask });
 		const fiber = yield* Effect.forkChild(Effect.provideService(running, Clock.Clock, clock));
 		const done = Effect.sync(() => fiber.pollUnsafe() !== undefined);
 
@@ -88,11 +100,21 @@ const row = (side: Row["side"], result: Row["result"]): Row => ({
 	result,
 });
 
-test("a case passes with four right answers of five and fails with three", () =>
+test("by default a case passes with three right answers of three and fails with two", () =>
 	inTest(
 		Effect.gen(function* () {
-			const fourRight = yield* resultsOf(Arr.map(["**B**", "B", "B\nwhy", "A", "B"], answer));
-			const threeRight = yield* resultsOf(Arr.map(["B", "A", "B", "A", "B"], answer));
+			const threeRight = yield* resultsOf(standard, Arr.map(["**B**", "B\nwhy", "B"], answer));
+			const twoRight = yield* resultsOf(standard, Arr.map(["B", "A", "B"], answer));
+
+			expect([threeRight, twoRight]).toEqual([["pass"], ["fail"]]);
+		}),
+	));
+
+test("under the strict policy a case passes with four right answers of five and fails with three", () =>
+	inTest(
+		Effect.gen(function* () {
+			const fourRight = yield* resultsOf(strict, Arr.map(["**B**", "B", "B\nwhy", "A", "B"], answer));
+			const threeRight = yield* resultsOf(strict, Arr.map(["B", "A", "B", "A", "B"], answer));
 
 			expect([fourRight, threeRight]).toEqual([["pass"], ["fail"]]);
 		}),
@@ -101,14 +123,29 @@ test("a case passes with four right answers of five and fails with three", () =>
 test("a call that fails or outlasts its timeout gives no answer, which errors a case only when it could change the result", () =>
 	inTest(
 		Effect.gen(function* () {
-			const couldPass = yield* resultsOf([answer("B"), answer("B"), answer("B"), failed, hung]);
-			const oneShort = yield* resultsOf([answer("B"), answer("B"), answer("B"), answer("A"), failed]);
-			const passed = yield* resultsOf([answer("B"), answer("B"), answer("B"), answer("B"), hung]);
-			const failedAnyway = yield* resultsOf([answer("B"), answer("A"), answer("A"), failed, hung]);
+			const couldPass = yield* resultsOf(strict, [answer("B"), answer("B"), answer("B"), failed, hung]);
+			const oneShort = yield* resultsOf(strict, [answer("B"), answer("B"), answer("B"), answer("A"), failed]);
+			const passed = yield* resultsOf(strict, [answer("B"), answer("B"), answer("B"), answer("B"), hung]);
+			const failedAnyway = yield* resultsOf(strict, [answer("B"), answer("A"), answer("A"), failed, hung]);
+			const standardCouldPass = yield* resultsOf(standard, [answer("B"), answer("B"), hung]);
+			const standardFailed = yield* resultsOf(standard, [answer("B"), answer("A"), failed]);
 
-			expect([couldPass, oneShort, passed, failedAnyway]).toEqual([["errored"], ["errored"], ["pass"], ["fail"]]);
+			expect([couldPass, oneShort, passed, failedAnyway, standardCouldPass, standardFailed]).toEqual([
+				["errored"],
+				["errored"],
+				["pass"],
+				["fail"],
+				["errored"],
+				["fail"],
+			]);
 		}),
 	));
+
+test("the core list holds 15 prompt cases with unique names", () => {
+	const names = Arr.map(core, ({ name }) => name);
+
+	expect([names.length, Arr.dedupe(names).length]).toEqual([15, 15]);
+});
 
 const committed = Effect.fn("committed")(function* (files: Readonly<Record<string, string>>) {
 	const root = yield* folderWith(files);
@@ -135,6 +172,7 @@ test("with a base ref, a case reads its context files in order at the ref and in
 				root,
 				cases: [promptCase(["rules.md", "extra.md"])],
 				sides: [{ kind: "ref", ref: "HEAD" }, workingTree],
+				policy: standard,
 				ask: recordingAsk(prompts),
 			});
 
@@ -166,6 +204,7 @@ test("a context file added after the base ref reads as empty at the ref, and a r
 					root,
 					cases: [promptCase(["rules.md", "new.md"])],
 					sides: [{ kind: "ref", ref }],
+					policy: standard,
 					ask: recordingAsk(prompts),
 				});
 
