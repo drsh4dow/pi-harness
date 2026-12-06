@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
+import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -14,7 +15,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { cases } from "./cases/index.ts";
-import { askClaude } from "./claude.ts";
+import { askClaude, modelIdentity } from "./claude.ts";
 import {
 	exitCodeOf,
 	Outcome,
@@ -29,7 +30,12 @@ import {
 } from "./run.ts";
 
 const root = Str.replace(/\/tools\/cases$/u, "")(import.meta.dirname);
-const usage = "usage: bun run cases [--strict] [--base <git-ref>] [<prompt-file>...]";
+const usage = "usage: bun run cases [--strict] [--fresh] [--base <git-ref>] [<prompt-file>...]";
+
+const cacheDir = Config.NonEmptyString("XDG_CACHE_HOME").pipe(
+	Config.orElse(() => Config.map(Config.NonEmptyString("HOME"), (home) => `${home}/.cache`)),
+	Config.map((cache) => `${cache}/pi-cases`),
+);
 
 class UsageError extends Schema.TaggedError<UsageError, { readonly brand: unique symbol }>()("UsageError", {
 	message: Schema.String,
@@ -37,24 +43,31 @@ class UsageError extends Schema.TaggedError<UsageError, { readonly brand: unique
 
 interface Request {
 	readonly policy: TrialPolicy;
+	readonly fresh: boolean;
 	readonly sides: ReadonlyArray<Side>;
 	readonly files: ReadonlyArray<string>;
 }
 
 const requestOf = (argv: ReadonlyArray<string>): Effect.Effect<Request, UsageError> => {
 	const policy = Arr.contains(argv, "--strict") ? strict : standard;
-	const args = Arr.filter(argv, (arg) => arg !== "--strict");
+	const fresh = Arr.contains(argv, "--fresh");
+	const args = Arr.filter(argv, (arg) => arg !== "--strict" && arg !== "--fresh");
 
 	return Option.match(
 		Arr.findFirstIndex(args, (arg) => arg === "--base"),
 		{
-			onNone: () => Effect.succeed({ policy, sides: [workingTree], files: args }),
+			onNone: () => Effect.succeed({ policy, fresh, sides: [workingTree], files: args }),
 			onSome: (at) => {
 				const [before, [, ref, ...after]] = Arr.splitAt(args, at);
 
 				return ref === undefined
 					? UsageError.make({ message: usage })
-					: Effect.succeed({ policy, sides: [{ kind: "ref", ref }, workingTree], files: [...before, ...after] });
+					: Effect.succeed({
+							policy,
+							fresh,
+							sides: [{ kind: "ref", ref }, workingTree],
+							files: [...before, ...after],
+						});
 			},
 		},
 	);
@@ -78,15 +91,21 @@ const reportOf = (rows: ReadonlyArray<Row>, millis: number) => {
 	const nameWidth = Math.max(...Arr.map(rows, ({ promptCase }) => promptCase.name.length));
 	const sideWidth = Math.max(...Arr.map(rows, ({ side }) => sideName(side).length));
 	const lines = Arr.map(rows, lineOf(nameWidth, sideWidth));
+	const caseCount = Arr.dedupe(Arr.map(rows, ({ promptCase }) => promptCase.name)).length;
+	const outcomes = Arr.flatMap(rows, (row) => row.outcomes);
+	const fromCache = Arr.filter(outcomes, (outcome) => Outcome.$is("Answer")(outcome) && outcome.source === "cache");
+	const live = outcomes.length - fromCache.length;
+	const seconds = (millis / 1000).toFixed(1);
+	const summary = `${caseCount} cases, ${outcomes.length} trials: ${fromCache.length} from cache, ${live} live; wall time ${seconds} s`;
 
-	return Arr.join([...lines, `wall time ${(millis / 1000).toFixed(1)} s`], "\n");
+	return Arr.join([...lines, summary], "\n");
 };
 
 const program = Effect.gen(function* () {
 	const path = yield* Path.Path;
 	const started = yield* Clock.currentTimeMillis;
 
-	const { policy, sides, files } = yield* requestOf(Arr.drop(process.argv, 2));
+	const { policy, fresh, sides, files } = yield* requestOf(Arr.drop(process.argv, 2));
 	const chosen = selected({ cases, files: Arr.map(files, (file) => path.relative(root, path.resolve(file))) });
 
 	if (Arr.isReadonlyArrayEmpty(chosen)) {
@@ -95,8 +114,18 @@ const program = Effect.gen(function* () {
 		return 0;
 	}
 
+	const dir = yield* cacheDir;
 	const ask = yield* askClaude({});
-	const rows = yield* runCases({ root, cases: chosen, sides, policy, ask });
+
+	const rows = yield* runCases({
+		root,
+		cases: chosen,
+		sides,
+		policy,
+		ask,
+		cache: { dir, model: modelIdentity, reads: !fresh },
+	});
+
 	const finished = yield* Clock.currentTimeMillis;
 
 	yield* Console.log(reportOf(rows, finished - started));
@@ -120,6 +149,7 @@ NodeRuntime.runMain(
 			UsageError: stopped,
 			GitError: ({ args, why }) => stopped({ message: `${Arr.join(args, " ")}: ${why}` }),
 			PlatformError: stopped,
+			ConfigError: () => stopped({ message: "bun run cases has nowhere to cache: set HOME or XDG_CACHE_HOME" }),
 		}),
 		Effect.scoped,
 		Effect.provide(NodeServices.layer),

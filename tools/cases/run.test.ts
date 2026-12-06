@@ -6,6 +6,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
+import * as Order from "effect/Order";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Rec from "effect/Record";
 import * as Ref from "effect/Ref";
@@ -18,6 +19,8 @@ import { eventually } from "#src/primitives/eventually.ts";
 import { cases as core } from "./cases/index.ts";
 import {
 	type Ask,
+	type Cache,
+	type Call,
 	exitCodeOf,
 	Outcome,
 	type PromptCase,
@@ -43,16 +46,10 @@ const promptCase = (context: PromptCase["context"]): PromptCase => ({
 	right: "B",
 });
 
-const scripted = (replies: ReadonlyArray<Reply>) =>
-	Effect.map(
-		Ref.make(0),
-		(calls): Ask<never> =>
-			() =>
-				Effect.flatMap(
-					Ref.getAndUpdate(calls, (count) => count + 1),
-					(count) => replies[count] ?? Effect.never,
-				),
-	);
+const scripted =
+	(replies: ReadonlyArray<Reply>): Ask<never> =>
+	({ trial }) =>
+		replies[trial] ?? Effect.never;
 
 const folderWith = Effect.fn("folderWith")(function* (files: Readonly<Record<string, string>>) {
 	const fs = yield* FileSystem.FileSystem;
@@ -63,13 +60,21 @@ const folderWith = Effect.fn("folderWith")(function* (files: Readonly<Record<str
 	return root;
 });
 
+const cacheIn = Effect.fn("cacheIn")(function* () {
+	const fs = yield* FileSystem.FileSystem;
+	const dir = yield* fs.makeTempDirectoryScoped();
+
+	return { dir: `${dir}/pi-cases`, model: "model", reads: true } satisfies Cache;
+});
+
 const rowsOf = (policy: TrialPolicy, replies: ReadonlyArray<Reply>) =>
 	Effect.gen(function* () {
 		const root = yield* folderWith({ "rules.md": "Rules.\n" });
-		const ask = yield* scripted(replies);
+		const ask = scripted(replies);
 		const clock = yield* TestClock.make();
+		const cache = yield* cacheIn();
 
-		const running = runCases({ root, cases: [promptCase(["rules.md"])], sides: [workingTree], policy, ask });
+		const running = runCases({ root, cases: [promptCase(["rules.md"])], sides: [workingTree], policy, ask, cache });
 		const fiber = yield* Effect.forkChild(Effect.provideService(running, Clock.Clock, clock));
 		const done = Effect.sync(() => fiber.pollUnsafe() !== undefined);
 
@@ -122,7 +127,7 @@ test("a reply answers with its first letter, bold or followed by a stop, and an 
 			const empty = yield* rowsOf(standard, Arr.map(["", "B", "B"], answer));
 
 			expect(Arr.flatMap(lettered, ({ outcomes }) => outcomes)).toEqual(
-				Arr.replicate(Outcome.Answer({ letter: "B" }), 3),
+				Arr.replicate(Outcome.Answer({ letter: "B", source: "live" }), 3),
 			);
 			expect(Arr.flatMap(empty, ({ outcomes }) => Arr.map(outcomes, ({ _tag }) => _tag))).toEqual([
 				"NoAnswer",
@@ -196,6 +201,7 @@ test("with a base ref, a case reads its context files in order at the ref and in
 				sides: [{ kind: "ref", ref: "HEAD" }, workingTree],
 				policy: standard,
 				ask: recordingAsk(prompts),
+				cache: yield* cacheIn(),
 			});
 
 			const received = yield* Ref.get(prompts);
@@ -220,6 +226,7 @@ test("a context file added after the base ref reads as empty at the ref, and a r
 			yield* fs.writeFileString(`${root}/new.md`, "Give the reason.\n");
 
 			const prompts = yield* Ref.make<ReadonlyArray<string>>([]);
+			const cache = yield* cacheIn();
 
 			const run = (ref: string) =>
 				runCases({
@@ -228,6 +235,7 @@ test("a context file added after the base ref reads as empty at the ref, and a r
 					sides: [{ kind: "ref", ref }],
 					policy: standard,
 					ask: recordingAsk(prompts),
+					cache,
 				});
 
 			const rows = yield* run("HEAD");
@@ -237,6 +245,149 @@ test("a context file added after the base ref reads as empty at the ref, and a r
 			expect(Arr.map(rows, ({ result }) => result)).toEqual(["fail"]);
 			expect(Arr.dedupe(received)).toEqual(["Skip the reason.\n\n\n"]);
 			expect(stopped._tag).toBe("GitError");
+		}),
+	));
+
+const sourcesOf = (rows: ReadonlyArray<Row>) =>
+	Arr.flatMap(rows, ({ outcomes }) =>
+		Arr.map(outcomes, Outcome.$match({ Answer: ({ letter, source }) => `${letter} ${source}`, NoAnswer: () => "-" })),
+	);
+
+const countingAsk =
+	(calls: Ref.Ref<ReadonlyArray<Call>>, reply: (call: Call) => Reply): Ask<never> =>
+	(call) =>
+		Effect.andThen(Ref.update(calls, Arr.append(call)), reply(call));
+
+test("a rerun on the same text, model and trial reads every trial from the cache and asks nothing", () =>
+	inTest(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const root = yield* folderWith({ "rules.md": "Rules.\n" });
+			const cache = yield* cacheIn();
+			const calls = yield* Ref.make<ReadonlyArray<Call>>([]);
+			const ask = countingAsk(calls, ({ trial }) => answer(trial === 0 ? "A" : "B"));
+
+			const run = runCases({
+				root,
+				cases: [promptCase(["rules.md"])],
+				sides: [workingTree],
+				policy: standard,
+				ask,
+				cache,
+			});
+
+			const first = yield* run;
+			const second = yield* run;
+			const asked = yield* Ref.get(calls);
+			const entries = yield* fs.readDirectory(cache.dir);
+
+			expect([sourcesOf(first), sourcesOf(second)]).toEqual([
+				["A live", "B live", "B live"],
+				["A cache", "B cache", "B cache"],
+			]);
+			expect(
+				Arr.sort(
+					Arr.map(asked, ({ trial }) => trial),
+					Order.Number,
+				),
+			).toEqual([0, 1, 2]);
+			expect(entries.length).toBe(3);
+		}),
+	));
+
+test("a changed system prompt, trial index or model misses the cache", () =>
+	inTest(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const root = yield* folderWith({ "rules.md": "Rules.\n" });
+			const cache = yield* cacheIn();
+			const calls = yield* Ref.make<ReadonlyArray<Call>>([]);
+			const ask = countingAsk(calls, () => answer("B"));
+
+			const run = (policy: TrialPolicy, model: string) =>
+				runCases({
+					root,
+					cases: [promptCase(["rules.md"])],
+					sides: [workingTree],
+					policy,
+					ask,
+					cache: { ...cache, model },
+				});
+
+			yield* run(standard, "model");
+			const moreTrials = yield* run(strict, "model");
+
+			yield* fs.writeFileString(`${root}/rules.md`, "Changed rules.\n");
+			const changedPrompt = yield* run(standard, "model");
+			const otherModel = yield* run(standard, "other model");
+
+			expect([sourcesOf(moreTrials), sourcesOf(changedPrompt), sourcesOf(otherModel)]).toEqual([
+				["B cache", "B cache", "B cache", "B live", "B live"],
+				["B live", "B live", "B live"],
+				["B live", "B live", "B live"],
+			]);
+			expect((yield* Ref.get(calls)).length).toBe(3 + 2 + 3 + 3);
+		}),
+	));
+
+test("a fresh run asks again for every trial and overwrites what the cache holds", () =>
+	inTest(
+		Effect.gen(function* () {
+			const root = yield* folderWith({ "rules.md": "Rules.\n" });
+			const cache = yield* cacheIn();
+			const letter = yield* Ref.make("A");
+			const ask: Ask<never> = () => Ref.get(letter);
+
+			const run = (reads: boolean) =>
+				runCases({
+					root,
+					cases: [promptCase(["rules.md"])],
+					sides: [workingTree],
+					policy: standard,
+					ask,
+					cache: { ...cache, reads },
+				});
+
+			yield* run(true);
+			yield* Ref.set(letter, "B");
+			const fresh = yield* run(false);
+			const cached = yield* run(true);
+
+			expect([sourcesOf(fresh), sourcesOf(cached)]).toEqual([
+				["B live", "B live", "B live"],
+				["B cache", "B cache", "B cache"],
+			]);
+		}),
+	));
+
+test("a trial that fails or gives no letter is never cached", () =>
+	inTest(
+		Effect.gen(function* () {
+			const root = yield* folderWith({ "rules.md": "Rules.\n" });
+			const cache = yield* cacheIn();
+			const calls = yield* Ref.make<ReadonlyArray<Call>>([]);
+			const ask = countingAsk(calls, ({ trial }) => [failed, answer(""), answer("B")][trial] ?? failed);
+
+			const run = runCases({
+				root,
+				cases: [promptCase(["rules.md"])],
+				sides: [workingTree],
+				policy: standard,
+				ask,
+				cache,
+			});
+
+			yield* run;
+			const second = yield* run;
+			const asked = yield* Ref.get(calls);
+
+			expect(sourcesOf(second)).toEqual(["-", "-", "B cache"]);
+			expect(
+				Arr.sort(
+					Arr.map(asked, ({ trial }) => trial),
+					Order.Number,
+				),
+			).toEqual([0, 0, 1, 1, 2]);
 		}),
 	));
 

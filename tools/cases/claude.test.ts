@@ -120,7 +120,7 @@ const askWith = Effect.fn("askWith")(function* (fetch: typeof globalThis.fetch) 
 const inTest = <Value, Failure>(effect: Effect.Effect<Value, Failure, FileSystem.FileSystem | Scope.Scope>) =>
 	effect.pipe(Effect.scoped, Effect.provide(NodeServices.layer), Effect.runPromise);
 
-const call = { systemPrompt: "Rules of the house.", question: "Which line? Answer with one letter only." };
+const call = { systemPrompt: "Rules of the house.", question: "Which line? Answer with one letter only.", trial: 0 };
 
 const accountsOf = (asked: ReadonlyArray<Asked>) => Arr.map(asked, ({ account }) => account);
 
