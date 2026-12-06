@@ -21,6 +21,8 @@ import {
 	type Ask,
 	type Cache,
 	type Call,
+	casesFor,
+	changedFiles,
 	exitCodeOf,
 	Outcome,
 	type PromptCase,
@@ -391,14 +393,60 @@ test("a trial that fails or gives no letter is never cached", () =>
 		}),
 	));
 
-test("naming prompt files selects the cases whose context holds one of them, and naming none selects all", () => {
+test("naming prompt files selects the cases whose context holds one of them, and naming none selects none", () => {
 	const playbook = promptCase(["agent/playbooks/a.md"]);
 	const principles = promptCase(["agent/principles/b.md", "agent/principles/c.md"]);
 	const cases = [playbook, principles];
 
 	expect(selected({ cases, files: ["agent/principles/c.md"] })).toEqual([principles]);
-	expect(selected({ cases, files: [] })).toEqual(cases);
+	expect(selected({ cases, files: [] })).toEqual([]);
 });
+
+test("a file committed or left untracked since the base counts as changed, and an unchanged file does not", () =>
+	inTest(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const root = yield* committed({ "kept.md": "Kept.\n", "edited.md": "Old.\n" });
+			const inRepo = (...args: ReadonlyArray<string>) => git({ args: ["-C", root, ...args] });
+
+			yield* inRepo("branch", "base");
+			yield* fs.writeFileString(`${root}/edited.md`, "New.\n");
+			yield* inRepo(
+				"-c",
+				"user.name=t",
+				"-c",
+				"user.email=t@t",
+				"-c",
+				"commit.gpgsign=false",
+				"commit",
+				"-qam",
+				"edit",
+			);
+			yield* fs.writeFileString(`${root}/untracked.md`, "Untracked.\n");
+
+			const changed = yield* changedFiles({ root, base: "base" });
+
+			expect(Arr.sort(changed, Str.Order)).toEqual(["edited.md", "untracked.md"]);
+		}),
+	));
+
+test("the changed selection picks the cases on changed files, and all picks every case", () =>
+	inTest(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const root = yield* committed({ "kept.md": "Kept.\n", "edited.md": "Old.\n" });
+			const onKept = promptCase(["kept.md"]);
+			const onEdited = promptCase(["kept.md", "edited.md"]);
+			const cases = [onKept, onEdited];
+
+			yield* fs.writeFileString(`${root}/edited.md`, "New.\n");
+
+			const changed = yield* casesFor({ root, cases, selection: { kind: "changed", base: "HEAD" } });
+			const all = yield* casesFor({ root, cases, selection: { kind: "all" } });
+
+			expect([changed, all]).toEqual([[onEdited], cases]);
+		}),
+	));
 
 test("the exit code follows the working-tree rows: 1 when one fails, else 2 when one errored", () => {
 	const base = { kind: "ref", ref: "main" } as const;

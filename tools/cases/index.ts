@@ -7,71 +7,24 @@ import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
 import type * as Runtime from "effect/Runtime";
-import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { requestOf } from "./args.ts";
 import { cases } from "./cases/index.ts";
 import { askClaude, modelIdentity } from "./claude.ts";
-import {
-	exitCodeOf,
-	Outcome,
-	type Row,
-	runCases,
-	type Side,
-	selected,
-	standard,
-	strict,
-	type TrialPolicy,
-	workingTree,
-} from "./run.ts";
+import { casesFor, exitCodeOf, Outcome, type Row, runCases, type Selection, type Side } from "./run.ts";
 
 const root = Str.replace(/\/tools\/cases$/u, "")(import.meta.dirname);
-const usage = "usage: bun run cases [--strict] [--fresh] [--base <git-ref>] [<prompt-file>...]";
 
 const cacheDir = Config.NonEmptyString("XDG_CACHE_HOME").pipe(
 	Config.orElse(() => Config.map(Config.NonEmptyString("HOME"), (home) => `${home}/.cache`)),
 	Config.map((cache) => `${cache}/pi-cases`),
 );
-
-class UsageError extends Schema.TaggedError<UsageError, { readonly brand: unique symbol }>()("UsageError", {
-	message: Schema.String,
-}) {}
-
-interface Request {
-	readonly policy: TrialPolicy;
-	readonly fresh: boolean;
-	readonly sides: ReadonlyArray<Side>;
-	readonly files: ReadonlyArray<string>;
-}
-
-const requestOf = (argv: ReadonlyArray<string>): Effect.Effect<Request, UsageError> => {
-	const policy = Arr.contains(argv, "--strict") ? strict : standard;
-	const fresh = Arr.contains(argv, "--fresh");
-	const args = Arr.filter(argv, (arg) => arg !== "--strict" && arg !== "--fresh");
-
-	return Option.match(
-		Arr.findFirstIndex(args, (arg) => arg === "--base"),
-		{
-			onNone: () => Effect.succeed({ policy, fresh, sides: [workingTree], files: args }),
-			onSome: (at) => {
-				const [before, [, ref, ...after]] = Arr.splitAt(args, at);
-
-				return ref === undefined
-					? UsageError.make({ message: usage })
-					: Effect.succeed({
-							policy,
-							fresh,
-							sides: [{ kind: "ref", ref }, workingTree],
-							files: [...before, ...after],
-						});
-			},
-		},
-	);
-};
 
 const sideName = (side: Side) => (side.kind === "ref" ? side.ref : side.kind);
 
@@ -101,15 +54,29 @@ const reportOf = (rows: ReadonlyArray<Row>, millis: number) => {
 	return Arr.join([...lines, summary], "\n");
 };
 
+const noneSelected = Match.type<Selection>().pipe(
+	Match.discriminatorsExhaustive("kind")({
+		files: ({ files }) => `no prompt case has ${Arr.join(files, ", ")} in its context; nothing to run`,
+		changed: ({ base }) => `no prompt case has a file changed since ${base} in its context; nothing to run`,
+		all: () => "the core list holds no prompt case; nothing to run",
+	}),
+);
+
 const program = Effect.gen(function* () {
 	const path = yield* Path.Path;
 	const started = yield* Clock.currentTimeMillis;
 
-	const { policy, fresh, sides, files } = yield* requestOf(Arr.drop(process.argv, 2));
-	const chosen = selected({ cases, files: Arr.map(files, (file) => path.relative(root, path.resolve(file))) });
+	const { policy, fresh, sides, selection: given } = yield* requestOf(Arr.drop(process.argv, 2));
+
+	const selection: Selection =
+		given.kind === "files"
+			? { kind: "files", files: Arr.map(given.files, (file) => path.relative(root, path.resolve(file))) }
+			: given;
+
+	const chosen = yield* casesFor({ root, cases, selection });
 
 	if (Arr.isReadonlyArrayEmpty(chosen)) {
-		yield* Console.log(`no prompt case has ${Arr.join(files, ", ")} in its context; nothing to run`);
+		yield* Console.log(noneSelected(selection));
 
 		return 0;
 	}
