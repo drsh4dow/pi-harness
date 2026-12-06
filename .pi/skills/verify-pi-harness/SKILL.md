@@ -50,7 +50,7 @@ Write the prompt to `$run/prompt.txt`. Run Doctor, then start the root with the 
 "$skill/scripts/headless-root.sh" "$run/agent" "$run/project" "$run/prompt.txt" "$run" 900
 ```
 
-It prints `exit <code> after <s> s` once the root ends. `0` is a finished run, `124` is the deadline, `2` is a terminal core that never came up. A sixth argument `provider/id` replaces the default model from your `settings.json`. A cheaper root changes the behavior you measure, so use one only for a mechanism check.
+In its closing `exit <code>` line, `0` is a finished run, `124` is the deadline, `2` is a terminal core that never came up. A sixth argument `provider/id` replaces the default model from your `settings.json`. A cheaper root changes the behavior you measure, so use one only for a mechanism check.
 
 ## Staged runs
 
@@ -73,7 +73,7 @@ bun "$skill/scripts/snapshot.ts" check "$skill/evals/dunstify.json" <snapshot-di
 "$skill/scripts/doctor.sh" "$run/checkout" "$run/agent"
 ```
 
-Every line reads `ok` and it exits 0. It checks that the agent folder runs the pinned checkout, that the checkout is its own repo with no remote, that `bun install` ran there, that `auth.json` resolves, that `herdr-core` and `hc` are on PATH and that the systemd user manager answers. Its last two lines name the pi version and the pinned commit. For a scenario the driver is its own doctor. Its exit 2 means it could not build the run, and nothing was tested.
+Start the root only when every line reads `ok`, it exits 0 and its last line names the commit under test. For a scenario the driver is its own doctor. Its exit 2 means it could not build the run, and nothing was tested.
 
 ## Drive
 
@@ -114,15 +114,15 @@ systemctl --user list-units --plain --no-legend 'pi-ow-*' | diff "$run/units.bef
 
 ## Helpers
 
-| Script | Invocation | What it does |
-| --- | --- | --- |
-| `scripts/pin-checkout.sh` | `pin-checkout.sh <repo> <commit> <dir>` | Fetches the commit into a new repo at `<dir>`, detached, with no remote. The only way to make a run's checkout. |
-| `scripts/make-agent-dir.sh` | `make-agent-dir.sh <checkout> <agent-dir>` | Links each `agent/` entry the checkout ships, links your `auth.json` and copies your `settings.json`, `models.json` and `models-store.json`. |
-| `scripts/doctor.sh` | `doctor.sh <checkout> <agent-dir>` | The read-only check above. |
-| `scripts/headless-root.sh` | `headless-root.sh <agent-dir> <project-dir> <prompt-file> <run-dir> <deadline-seconds> [provider/id]` | Runs `pi -p` on the agent folder in the project, with a scratch HOME, a private terminal core and every `PI_*` and `HC_*` variable of the caller unset. Every run shares one bun install cache, `~/.cache/pi-verify-pi-harness/bun-install`. Stops it with SIGINT at the deadline. |
-| `scripts/seed-root.sh` | `seed-root.sh [--dry-run] <snapshot-dir> <agent-dir> <run-dir> <deadline-seconds> [provider/id]` | Starts a headless root from a snapshot, as Staged runs says. |
-| `scripts/snapshot.ts` | `bun snapshot.ts save\|check\|rekey ...`, usage on no argument | Writes, checks and rekeys a snapshot. |
-| `scripts/snapshot-key.ts` | `bun snapshot-key.ts <manifest> <stage> [--repo <dir>]` | Prints a stage's key and the hash of each file it covers. |
+`pin-checkout.sh`, `seed-root.sh`, `snapshot.ts` and `snapshot-key.ts` print their usage when run with no argument. Launch and Doctor show the arguments of the others.
+
+- `scripts/pin-checkout.sh` is the only way to make a run's checkout.
+- `scripts/make-agent-dir.sh` builds the run's agent folder from that checkout.
+- `scripts/doctor.sh` runs before every headless root.
+- `scripts/headless-root.sh` runs one root with every `PI_*` and `HC_*` variable of the caller unset. Every run shares one bun install cache, `~/.cache/pi-verify-pi-harness/bun-install`.
+- `scripts/seed-root.sh` starts a root from a snapshot, as Staged runs says.
+- `scripts/snapshot.ts` saves, checks and rekeys a snapshot.
+- `scripts/snapshot-key.ts` prints a stage's key and the hash of each file it covers.
 
 ## Gotchas
 
