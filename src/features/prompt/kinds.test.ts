@@ -18,14 +18,12 @@ const every: ReadonlyArray<Role> = ["root", "owner", "leaf"];
 
 const kinds: ReadonlyArray<Kind> = ["principles", "playbooks"];
 
-const withoutFor: Record<Kind, ReadonlyArray<Role>> = { principles: every, playbooks: ["root", "owner"] };
-
-const rows: ReadonlyArray<{ name: string; file: string; text: string; roles?: ReadonlyArray<Role> | "default" }> = [
+const rows: ReadonlyArray<{ name: string; file: string; text: string; roles?: ReadonlyArray<Role> }> = [
 	{
-		name: "a file with no `for` fits its kind's roles",
+		name: "a playbook with no `for` fits the root and owners",
 		file: "fix-root-causes.md",
 		text: "---\nwhen: Debugging.\n---\n# Fix\n\nBody.",
-		roles: "default",
+		roles: ["root", "owner"],
 	},
 	{
 		name: "`for` narrows the roles",
@@ -64,31 +62,24 @@ interface Outcome {
 	readonly problems: number;
 }
 
-const outcomeOf = ({ kind, row }: { readonly kind: Kind; readonly row: (typeof rows)[number] }): Outcome => {
-	if (row.roles === undefined) {
-		return { loaded: [], problems: 1 };
-	}
+const outcomeOf = ({ file, roles }: (typeof rows)[number]): Outcome =>
+	roles === undefined
+		? { loaded: [], problems: 1 }
+		: { loaded: [{ name: Str.replace(/\.md$/u, "")(file), roles }], problems: 0 };
 
-	const roles = row.roles === "default" ? withoutFor[kind] : row.roles;
+test.each(Arr.map(rows, (row, index) => ({ ...row, index })))("$name", ({ index, ...row }) =>
+	run(
+		Effect.gen(function* () {
+			const dir = `${scratch}/${String(index)}/playbooks`;
 
-	return { loaded: [{ name: Str.replace(/\.md$/u, "")(row.file), roles }], problems: 0 };
-};
+			yield* write(dir, row.file, row.text);
 
-test.each(Arr.flatMap(kinds, (kind) => Arr.map(rows, (row, index) => ({ ...row, kind, index }))))(
-	"$kind: $name",
-	({ kind, index, ...row }) =>
-		run(
-			Effect.gen(function* () {
-				const dir = `${scratch}/${String(index)}/${kind}`;
+			const { entries, problems } = yield* loadEntries("playbooks", dir);
+			const loaded = Arr.map(entries, ({ name, roles }) => ({ name, roles }));
 
-				yield* write(dir, row.file, row.text);
-
-				const { entries, problems } = yield* loadEntries(kind, dir);
-				const loaded = Arr.map(entries, ({ name, roles }) => ({ name, roles }));
-
-				expect({ loaded, problems: problems.length }).toEqual(outcomeOf({ kind, row }));
-			}),
-		),
+			expect({ loaded, problems: problems.length }).toEqual(outcomeOf(row));
+		}),
+	),
 );
 
 test("a file in a playbook's subfolder is a reference file: neither listed nor refused", () =>

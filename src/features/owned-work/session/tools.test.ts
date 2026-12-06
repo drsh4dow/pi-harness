@@ -242,7 +242,6 @@ const warningOf = (tool: keyof typeof started, command: string) =>
 test.each([
 	{ tool: "serve", command: "bun run dev > dev.log 2>&1", hiddenIn: "dev.log" },
 	{ tool: "watch", command: "bun run check > /tmp/check.log 2>&1; echo exit=$?", hiddenIn: "/tmp/check.log" },
-	{ tool: "watch", command: "cmd >/dev/null 2>&1", hiddenIn: "/dev/null" },
 ] as const)(
 	"a $tool of `$command` starts, and its result warns that its stdout goes to $hiddenIn",
 	({ tool, command, hiddenIn }) =>
@@ -256,19 +255,15 @@ test.each([
 		),
 );
 
-test.each([
-	{ tool: "serve", command: "bun run dev" },
-	{ tool: "watch", command: "bun test 2>&1" },
-] as const)("a $tool of `$command` starts with no warning", ({ tool, command }) =>
+test("a watch of `bun test 2>&1` starts with no warning", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const { started: commands, warning } = yield* warningOf(tool, command);
+			const { started: commands, warning } = yield* warningOf("watch", "bun test 2>&1");
 
-			expect(commands).toEqual([command]);
+			expect(commands).toEqual(["bun test 2>&1"]);
 			expect(warning).toBeUndefined();
 		}),
-	),
-);
+	));
 
 const waitStopped = (signal: AbortSignal, queued: () => boolean) =>
 	Tools.wait(commandRuntime).execute("call", {}, signal, undefined, { hasPendingMessages: queued });

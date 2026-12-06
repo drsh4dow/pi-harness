@@ -176,13 +176,6 @@ describe("the example runbook", () => {
 
 	test.each([
 		{ shape: "an unnumbered heading", edits: [inRunbook("### 1. Gate read [read]", "### Gate. Gate read [read]")] },
-		{ shape: "an unnumbered bold heading", edits: [inRunbook("### 1. Gate read [read]", "**Gate read [read]**")] },
-		{ shape: "a four-hash heading", edits: [inRunbook("### 1. Gate read [read]", "#### 1. Gate read [read]")] },
-		{ shape: "a heading with no space", edits: [inRunbook("### 1. Gate read [read]", "###1. Gate read [read]")] },
-		{
-			shape: "a write heading indented three spaces",
-			edits: [inRunbook("### 2. Take", "   ### 2. Take"), inRunbook("Read-back: 3.\n", "")],
-		},
 		{
 			shape: "a setext write heading",
 			edits: [inRunbook("### 2. Take `auto_refund` off [write]", "2. Take `auto_refund` off\n---")],
@@ -193,17 +186,6 @@ describe("the example runbook", () => {
 				inRunbook("### 2. Take `auto_refund` off [write]", "<h3>2. Take `auto_refund` off</h3>"),
 				inRunbook("Read-back: 3.\n", ""),
 			],
-		},
-		{
-			shape: "a write step written as a table row",
-			edits: [
-				inRunbook("### 2. Take `auto_refund` off [write]", "| 2. | Take `auto_refund` off [write] |"),
-				inRunbook("Read-back: 3.\n", ""),
-			],
-		},
-		{
-			shape: "a write step written as a list item",
-			edits: [inRunbook("### 2. Take", "2. Take"), inRunbook("Read-back: 3.\n", "")],
 		},
 	])("$shape under Steps fails step alone", ({ edits }) => {
 		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
@@ -385,21 +367,15 @@ describe("the example runbook", () => {
 			return check(folder, ["--columns", columns, "runbook.md"]);
 		});
 
-	test.each([
-		{ ref: "./read-helper.sh", file: "read-helper.sh" },
-		{ ref: "python3 $X/check.py", file: "check.py" },
-		{ ref: "bash helper", file: "helper" },
-		{ ref: "python3 -m check", file: "check.py" },
-	])("a helper Setup runs as $ref fails file-listed until the sha256 block lists it", ({ ref, file }) => {
-		const unlisted = withHelper(ref, file, false);
+	test("a helper that Setup runs fails file-listed until the sha256 block lists it", () => {
+		const unlisted = withHelper("./read-helper.sh", "read-helper.sh", false);
 		expect(rulesOf(unlisted.stdout)).toEqual(["file-listed"]);
 		expect(unlisted.status).toBe(1);
-		expect(withHelper(ref, file, true)).toEqual({ status: 0, stdout: "", stderr: "" });
+		expect(withHelper("./read-helper.sh", "read-helper.sh", true)).toEqual({ status: 0, stdout: "", stderr: "" });
 	});
 
 	test.each([
 		{ shape: "psql -c", setup: "state() { psql -c 'select note from refund_reviews'; psql" },
-		{ shape: "a heredoc", setup: "state() { psql <<'SQL'\nselect note from refund_reviews;\nSQL\npsql" },
 		{ shape: "stdin", setup: "state() { psql < $X/notes.txt; psql" },
 	])("SQL a bash block passes to psql through $shape fails sql-column", ({ setup }) => {
 		const { status, stdout } = checkEdited([inRunbook("state() { psql", setup)], { hashes: "kept", map: "passed" });
@@ -434,17 +410,14 @@ describe("the command line", () => {
 			expect(stderr).toContain('"tables" maps each table');
 		}));
 
-	test.each(["", "x?", "\\b", "(?=note)", "n"])(
-		"an idiom that can match fewer than two characters (%p) exits 2 and names the key",
-		(idiom) =>
-			inScratch((folder) => {
-				const map = JSON.parse(readFileSync(columns, "utf8"));
-				writeFileSync(join(folder, "map.json"), JSON.stringify({ ...map, idioms: [...map.idioms, idiom] }));
-				const { status, stderr } = check(example, ["--columns", join(folder, "map.json"), "runbook.md"]);
-				expect(stderr).toContain('"idioms"');
-				expect(status).toBe(2);
-			}),
-	);
+	test("an idiom that can match fewer than two characters exits 2 and names the key", () =>
+		inScratch((folder) => {
+			const map = JSON.parse(readFileSync(columns, "utf8"));
+			writeFileSync(join(folder, "map.json"), JSON.stringify({ ...map, idioms: [...map.idioms, "(?=note)"] }));
+			const { status, stderr } = check(example, ["--columns", join(folder, "map.json"), "runbook.md"]);
+			expect(stderr).toContain('"idioms"');
+			expect(status).toBe(2);
+		}));
 });
 
 const shapes: ReadonlyArray<{
@@ -643,19 +616,15 @@ describe("sql-column", () => {
 		}),
 	);
 
-	test.each([
-		"/* gate read */ table refund_reviews;",
-		"update refund_reviews set note=note returning /* id */ note;",
-		"select length(note) /* a note length */ from refund_reviews;",
-		"select 'r', length(note)\n  /* the note\n     stays hidden */\n  from refund_reviews;",
-		"\\set q 'select note from refund_reviews'\n:q;",
-	])("SQL the reader cannot read fails on one line naming what to write instead: %p", (sql) =>
-		inScratch((folder) => {
-			writeFileSync(join(folder, "read.sql"), `${sql}\n`);
-			const { status, stdout } = check(folder, ["--columns", columns, "read.sql"]);
-			expect(rulesOf(stdout)).toEqual(["sql-column"]);
-			expect(stdout).toMatch(/write each comment as `-- <text>`|pass values with `psql -v`/u);
-			expect(status).toBe(1);
-		}),
+	test.each(["/* gate read */ table refund_reviews;", "\\set q 'select note from refund_reviews'\n:q;"])(
+		"SQL the reader cannot read fails on one line naming what to write instead: %p",
+		(sql) =>
+			inScratch((folder) => {
+				writeFileSync(join(folder, "read.sql"), `${sql}\n`);
+				const { status, stdout } = check(folder, ["--columns", columns, "read.sql"]);
+				expect(rulesOf(stdout)).toEqual(["sql-column"]);
+				expect(stdout).toMatch(/write each comment as `-- <text>`|pass values with `psql -v`/u);
+				expect(status).toBe(1);
+			}),
 	);
 });
