@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -43,6 +44,7 @@ test("interrupting ran ends a command that ignores SIGTERM", () =>
 				] as const,
 				env: { PATH: path },
 				cwd: "/",
+				forceKillAfter: Duration.millis(100),
 			};
 
 			const running = yield* Effect.forkChild(ran(command));

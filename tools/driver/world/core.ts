@@ -1,4 +1,5 @@
 import * as Arr from "effect/Array";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as ChildProcess from "effect/process/ChildProcess";
@@ -22,6 +23,7 @@ export const ran = Effect.fn("ran")(function* (command: {
 	readonly argv: Argv;
 	readonly env: Env;
 	readonly cwd: string;
+	readonly forceKillAfter?: Duration.Input;
 }) {
 	const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 	const [program, ...args] = command.argv;
@@ -32,7 +34,7 @@ export const ran = Effect.fn("ran")(function* (command: {
 			env: command.env,
 			stdin: "ignore",
 			detached: false,
-			forceKillAfter: "2 seconds",
+			forceKillAfter: command.forceKillAfter ?? "2 seconds",
 		}),
 	);
 
