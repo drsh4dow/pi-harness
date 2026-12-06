@@ -75,7 +75,7 @@ const textOf = ({ message }: typeof WaitReply.Type) =>
 const settledWait = (run: Run) =>
 	Effect.gen(function* () {
 		yield* run.root.prompt(
-			"Use the watch tool once, named nap, with the command `sleep 15 && echo napped`. Then call the wait tool once with no arguments. When it returns, reply with the single word done.",
+			"Use the watch tool once, named nap, with the command `sleep 5 && echo napped`. Then call the wait tool once with no arguments. When it returns, reply with the single word done.",
 		);
 
 		const found = yield* run.waitFor("watch-1's settle, the first wait and its reply", "10 seconds", ({ root }) =>
@@ -107,7 +107,7 @@ const steeredWait = (run: Run) =>
 	Effect.gen(function* () {
 		const prompt = yield* Effect.forkChild(
 			run.root.prompt(
-				"Use the watch tool once, named long nap, with the command `sleep 300 && echo napped`. Then call the wait tool once with no arguments. Afterwards, do what any message from me says.",
+				"Use the watch tool once, named long nap, with the command `sleep 60 && echo napped`. Then call the wait tool once with no arguments. Afterwards, do what any message from me says.",
 			),
 		);
 
@@ -135,7 +135,7 @@ const steeredWait = (run: Run) =>
 const batchedWait = (run: Run) =>
 	Effect.gen(function* () {
 		yield* run.root.prompt(
-			'In one response, make two tool calls together: the watch tool, named quick nap, with the command `sleep 5 && echo batched`, and the wait tool with `of` set to [{"ref":"watch-3"}], the ref that watch will get. Do not wait for the watch reply before you call wait. When the wait returns, reply with the single word done.',
+			'In one response, make two tool calls together: the watch tool, named quick nap, with the command `sleep 0.5 && echo batched`, and the wait tool with `of` set to [{"ref":"watch-3"}], the ref that watch will get. Do not wait for the watch reply before you call wait. When the wait returns, reply with the single word done.',
 		);
 
 		const entries = yield* run.waitFor("the root's session", "5 seconds", ({ root }) => Option.some(root.entries));
