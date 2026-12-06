@@ -153,7 +153,23 @@ test("stdinEnded interrupts once stdin closes", () =>
 test("a scenario where systemd-run cannot start a service exits 2 and says so", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const scenario = Bun.spawn([process.execPath, `${import.meta.dirname}/../false-fact.scenario.ts`], {
+			const fs = yield* FileSystem.FileSystem;
+			const folder = yield* fs.makeTempDirectoryScoped({ directory: "/tmp" });
+			const file = `${folder}/false-fact.scenario.ts`;
+
+			yield* fs.writeFileString(
+				file,
+				`import { scenario } from "${import.meta.dirname}/../index.ts";
+
+scenario({
+	env: process.env,
+	model: "ultra-a/claude-fable-5-2",
+	play: (run) => run.check(run.pi.version === "0.0.0", "pi runs version 0.0.0"),
+});
+`,
+			);
+
+			const scenario = Bun.spawn([process.execPath, file], {
 				stdout: "pipe",
 				env: { ...Bun.env, PATH: "/nonexistent" },
 			});
@@ -163,7 +179,7 @@ test("a scenario where systemd-run cannot start a service exits 2 and says so", 
 
 			expect(code).toBe(2);
 			expect(output).toContain("broken false-fact: the driver runs a scenario as a systemd user service");
-		}),
+		}).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 	));
 
 const touchedIn = ({
