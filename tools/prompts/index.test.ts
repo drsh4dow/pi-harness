@@ -7,6 +7,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
+import { aliases } from "#src/features/owned-work/index.ts";
+
 const repo = Str.replace(/\/tools\/prompts$/u, "")(import.meta.dirname);
 
 const fakePi = `#!${process.execPath}
@@ -75,11 +77,16 @@ test("prompts captures each kind of pi through this checkout's capture extension
 			const sections = Arr.drop(Str.split(report, "\n## "), 1);
 			const captureOptions = ` -e ${root}/tools/prompts/capture.ts -p -- `;
 			const rootSection = Arr.findFirst(sections, Str.startsWith("Root agent"));
+			const pinned = `--model ${aliases.code.provider}/${aliases.code.id} `;
 
 			expect({
 				code,
 				missingKinds: Arr.filter(kinds, (kind) => !Str.includes(kind)(report)),
 				withoutCapture: Arr.filter(sections, (section) => !Str.includes(captureOptions)(section)),
+				unpinned: Arr.filter(
+					["Stock pi", "Root agent"],
+					(kind) => !Option.exists(Arr.findFirst(sections, Str.startsWith(kind)), Str.includes(pinned)),
+				),
 				packageBins: Str.includes("node_modules/.bin")(report),
 				borrowedDuringRun: Option.exists(rootSection, Str.includes("borrowed.json")),
 				borrowedAfter,
@@ -87,6 +94,7 @@ test("prompts captures each kind of pi through this checkout's capture extension
 				code: 0,
 				missingKinds: [],
 				withoutCapture: [],
+				unpinned: [],
 				packageBins: false,
 				borrowedDuringRun: true,
 				borrowedAfter: false,
