@@ -52,7 +52,7 @@ Terms from the owned-work feature. See ADRs 0002, 0006, 0008, 0020, 0036 and 003
 - **Answer.** The last assistant text of a delegate's run, its reply to its parent.
 - **Answer cap.** The most of an answer that one wake carries, the same for every delegate.
 - **Profile.** Who a delegate is, from the frontmatter of its instructions file: its model, thinking level, whether it is read-only, and its role.
-- **Model alias.** A name for one model and the work it is for, such as judgment or worker, that a delegate call or a profile gives in place of a model id. Not a **role**.
+- **Model alias.** A name for one model, its thinking level and the work it is for, such as code or mechanical, that a delegate call or a profile gives in place of a model id. Not a **role**.
 - **Panel.** The models a skill runs one delegate on each, for work such as competing designs or a review. Each seat is a **model alias** or a `provider/id`.
 - **Model table.** The aliases and the panel: the models a delegate call may name.
 - **Claude account.** One Claude login as its own provider, with Anthropic's models and its own credential: the personal subscriptions ultra-a and ultra-b, and the enterprise account ent.
