@@ -11,5 +11,3 @@ export {
 } from "./claude-usage/index.ts";
 
 export { OpencodeGo, opencodeGoFetchLayer } from "./opencode-go/index.ts";
-
-export { routerExtensionOf } from "./phi-router/index.ts";

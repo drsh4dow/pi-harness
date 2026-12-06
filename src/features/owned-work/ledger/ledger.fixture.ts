@@ -64,7 +64,6 @@ const briefOf = (world: World, act: Data.TaggedEnum.Value<Act, "Start">) => {
 		model: { provider: "a", id: "b" },
 		goal: "Cap the retries.",
 		readOnly: false,
-		lineage: "open",
 	} as const;
 
 	const none = Option.none();

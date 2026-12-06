@@ -86,11 +86,6 @@ const failovers: ReadonlyArray<{
 		goes: "move ent",
 	},
 	{
-		name: "a phi/auto selection is the router's to move, not the failover's",
-		request: { current: on("phi"), runnableModel, limits: allLimited },
-		goes: "none",
-	},
-	{
 		name: "a session on no Claude account has nowhere to go",
 		request: { current: { ...opus, provider: "openai", id: "gpt-6.1-sol" }, runnableModel, limits: allLimited },
 		goes: "none",

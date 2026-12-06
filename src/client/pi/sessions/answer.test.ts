@@ -65,7 +65,7 @@ test("an answer whose entry the child edited reads as edited, so the text it rep
 				assistantReply({ text: "Jane Roe, born 1950-01-02.", stopReason: "stop" }),
 			);
 
-			session.appendContextEdit(answer, { content: "[sealed h1] The answer still held patient identifiers." });
+			session.appendContextEdit(answer, { content: "[edited] The child replaced this answer." });
 
 			const id = session.getSessionId();
 
@@ -76,7 +76,7 @@ test("an answer whose entry the child edited reads as edited, so the text it rep
 			expect(reply).toEqual(
 				Option.some(
 					ChildReply.Answered({
-						text: "[sealed h1] The answer still held patient identifiers.",
+						text: "[edited] The child replaced this answer.",
 						file: `${scratch}/${id}.answer.md`,
 					}),
 				),

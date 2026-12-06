@@ -18,7 +18,6 @@ import { piHost, stepsFileOf } from "#src/client/pi/index.ts";
 import { StateFolder, stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { guideFiles, readGuides } from "#src/features/loaded/index.ts";
 import { selfFromEnv } from "#src/features/owned-work/index.ts";
-import { phiSessionHeaders } from "#src/features/phi/index.ts";
 import { lastFolder } from "#src/features/state-folder/index.ts";
 import { guidesToRestore, noGuides } from "./guides.ts";
 import {
@@ -141,7 +140,6 @@ const attempt = Effect.fn("attempt")(function* ({
 						signal,
 						cacheRetention: "none",
 						sessionId: uuidv7(),
-						headers: phiSessionHeaders({ model, session: ctx.sessionManager.getSessionId() }),
 					},
 				)
 				.result(),

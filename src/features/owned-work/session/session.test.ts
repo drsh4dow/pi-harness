@@ -13,7 +13,6 @@ import { ClaudeUsage } from "#src/client/providers/index.ts";
 import { Hc, HerdrApp, Slices } from "#src/client/terminals/index.ts";
 import { Ledger, Transitions } from "#src/features/owned-work/ledger/index.ts";
 import { MonotonicNanos, WorkRef } from "#src/features/owned-work/work.ts";
-import { LineageStanding } from "#src/features/phi/index.ts";
 import { take } from "./handover.ts";
 import { awaitOn, cancelUnless, type Current, delegatesDirOf, end, exitsWhenPromptResolves } from "./session.ts";
 
@@ -157,7 +156,6 @@ test("a session that shuts down for a reload is forgotten before its ledger free
 		Layer.mock(Gh)({}),
 		Layer.mock(BriefSources)({}),
 		Layer.mock(ClaudeUsage)({}),
-		Layer.succeed(LineageStanding, "open"),
 		NodeServices.layer,
 	);
 

@@ -263,7 +263,6 @@ test.each([
 	{ cwd: "/tmp/trial-7", scope: "trial" },
 	{ cwd: "/home/u/.pi/.worktrees/pi-harness/fix", scope: "harness" },
 	{ cwd: "/home/u/.local/state/pi-agent/pi-harness/run-1", scope: "harness" },
-	{ cwd: "/home/u/code/phi-router", scope: "harness" },
 	{ cwd: "/home/u/app", scope: "product" },
 ])("a session run in $cwd is $scope work", ({ cwd, scope }) => {
 	expect(scopeIn(cwd)).toEqual(Option.some(scope));

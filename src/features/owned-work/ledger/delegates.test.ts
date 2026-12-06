@@ -135,7 +135,6 @@ const parentEnv = inheritedEnv({
 	PI_OWNED_WORK_LEVEL: "2",
 	PI_OWNED_WORK_ROLE: "owner",
 	PI_OWNED_WORK_SLICE: "pi-ow-test-delegate1",
-	PHI_ROUTER_SESSION: "root-session-of-another-pi",
 });
 
 const brief = {
@@ -148,7 +147,6 @@ const brief = {
 	destinationFile: Option.none(),
 	sharedDocuments: [],
 	instructions: Option.none(),
-	lineage: "open" as const,
 };
 
 interface Launched {
@@ -206,7 +204,7 @@ const launchRows = [
 			tools: ["+codemode"],
 			excluded: [],
 			thinking: ["high"],
-			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner", PHI_STANDING: "open" },
+			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner" },
 		},
 	},
 	{
@@ -218,7 +216,7 @@ const launchRows = [
 			tools: ["+codemode"],
 			excluded: ["edit,write"],
 			thinking: [],
-			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "4", PI_OWNED_WORK_ROLE: "leaf", PHI_STANDING: "open" },
+			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "4", PI_OWNED_WORK_ROLE: "leaf" },
 		},
 	},
 	{
@@ -230,7 +228,7 @@ const launchRows = [
 			tools: ["+codemode"],
 			excluded: [],
 			thinking: [],
-			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_ROLE: "owner", PHI_STANDING: "open" },
+			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_ROLE: "owner" },
 		},
 	},
 	{

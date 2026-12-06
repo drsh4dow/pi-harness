@@ -34,7 +34,7 @@ const looseFiles = [
 
 const skillFolders = ["agent/skills", "src/features/web"];
 
-const untrackedRuntimePaths = ["agent/sessions/", "agent/phi-router.json"];
+const untrackedRuntimePaths = ["agent/sessions/"];
 
 type Reference = { readonly at: string } & (
 	| { readonly kind: "skill"; readonly name: string; readonly form: "mention" | "command" | "bareName" }

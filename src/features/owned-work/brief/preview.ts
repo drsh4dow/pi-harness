@@ -105,7 +105,6 @@ export const stagedLaunches = Effect.fn("stagedLaunches")(function* ({ cwd, dir,
 				state: Option.some(state),
 				...workFiles,
 				...roleFields,
-				lineage: "open",
 			};
 
 			const spec = yield* launch(cli)({

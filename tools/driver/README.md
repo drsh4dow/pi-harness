@@ -55,10 +55,10 @@ pid or lead that group.
 
 With `PI_DRIVER_SERVICE=1` already set, `bun <file>` plays the run in the process you started, with no service of its
 own. That is how a run stays inside a network namespace that only you made, where loopback is the whole network, as
-`src/features/phi/` scenarios need:
+a scenario that sets `offline: true` needs:
 
 ```sh
-unshare -rn sh -c 'ip link set lo up && PI_DRIVER_SERVICE=1 bun src/features/phi/wire.scenario.ts'
+unshare -rn sh -c 'ip link set lo up && PI_DRIVER_SERVICE=1 bun <file>.scenario.ts'
 ```
 
 A scenario that sets `offline: true` fails before pi starts when its process sees a network interface besides
@@ -178,11 +178,11 @@ included, sees them.
   window as `contextWindow`, which the driver reads back.
 
 - `files` is a function from the run's `{ home, project }` folders to JSON files the run writes under HOME before the
-  root starts. Each key is a path under HOME, such as phi-router's `.config/phi-router/config.json`, and each value
+  root starts. Each key is a path under HOME, such as `.config/<tool>/config.json`, and each value
   is the JSON object the file holds. The driver writes each file owner-only, in owner-only folders.
 
 - `rootEnv` sets variables in the root's environment after the driver's own, so it can set the XDG folders the driver
-  drops, such as the `XDG_STATE_HOME` of a phi-router started outside the run. Delegates inherit them.
+  drops, such as the `XDG_STATE_HOME` of a service started outside the run. Delegates inherit them.
 
 - `contextWindow` forces compaction in a few turns. It gives the root's model a window of that many tokens and
   replaces your compaction settings, which may reserve more than the whole window, with a reserve of a quarter of it,

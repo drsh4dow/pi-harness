@@ -32,7 +32,6 @@ import {
 import { modelKeyOf, modelNameOf, modelOf, type ModelTable, modelTable } from "#src/features/owned-work/models.ts";
 import { withReview } from "#src/features/owned-work/review/index.ts";
 import { BadDelegate, StartRequest, WorkRef } from "#src/features/owned-work/work.ts";
-import type { LineageStanding } from "#src/features/phi/index.ts";
 import {
 	delegateGuidelines,
 	GroupParams,
@@ -56,7 +55,7 @@ const resultOf = (json: JsonValue, isError: boolean) =>
 		isError,
 	}));
 
-type CallServices = ToolServices | LineageStanding | NodeServices.NodeServices;
+type CallServices = ToolServices | NodeServices.NodeServices;
 
 type Runtime = PiHost<Ledger | CallServices, never>;
 
@@ -104,10 +103,9 @@ const relaunched = Effect.fn("relaunched")(function* ({
 	const request = yield* parseContinuation(ref, call);
 	const continuation = yield* ledger.continuation(request);
 	const wanted = modelNameOf(modelKeyOf(continuation.brief.model));
-	const { model, substitution, standing } = yield* modelOf(ctx, table, wanted);
-	const handle = yield* ledger.start({ ...continuation, brief: { ...continuation.brief, model, lineage: standing } });
+	const model = yield* modelOf(ctx, table, wanted);
 
-	return { handle, substitution };
+	return yield* ledger.start({ ...continuation, brief: { ...continuation.brief, model } });
 });
 
 const delegateTool = (
@@ -139,21 +137,19 @@ const delegateTool = (
 
 						const fresh = yield* freshCall(call);
 						const inherited = yield* ownBrief(ownSession);
-						const { brief, cwd, substitution } = yield* parseCall({ ctx, table, roles, inherited }, fresh);
+						const { brief, cwd } = yield* parseCall({ ctx, table, roles, inherited }, fresh);
 						const reviewed = yield* withReview(fresh.reviews)(brief);
 						const childSession = { ...place, cwd: Option.getOrElse(cwd, () => place.cwd), id: uuidv7() };
 
-						const handle = yield* ledger.start(
+						return yield* ledger.start(
 							StartRequest.Delegate({
 								brief: reviewed,
 								childSession,
 								group: Option.fromUndefinedOr(call.group),
 							}),
 						);
-
-						return { handle, substitution };
 					}),
-				Out.delegated,
+				Out.handle,
 			),
 	} satisfies ToolDefinition<DelegateParams, JsonValue>;
 };

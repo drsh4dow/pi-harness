@@ -295,7 +295,7 @@ export const parseCall = Effect.fn("parseCall")(function* (
 		}),
 	);
 
-	const { model, substitution, standing } = yield* modelOf(ctx, table, wanted);
+	const model = yield* modelOf(ctx, table, wanted);
 	const work = yield* workOf(parent, call, cwd);
 
 	const roleFields = yield* roleFieldsFor({
@@ -317,8 +317,7 @@ export const parseCall = Effect.fn("parseCall")(function* (
 		),
 		readOnly: Option.exists(profile, (own) => own.readOnly),
 		instructions: Option.map(profile, ({ file, text }) => ({ file, text })),
-		lineage: standing,
 	};
 
-	return { brief, cwd, substitution };
+	return { brief, cwd };
 });

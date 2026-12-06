@@ -55,7 +55,7 @@ Terms from the owned-work feature. See ADRs 0002, 0006, 0008, 0020, 0036 and 003
 - **Model alias.** A name for one model and the work it is for, such as judgment or worker, that a delegate call or a profile gives in place of a model id. Not a **role**.
 - **Panel.** The models a skill runs one delegate on each, for work such as competing designs or a review. Each seat is a **model alias** or a `provider/id`.
 - **Model table.** The aliases and the panel: the models a delegate call may name.
-- **Claude account.** One Claude login as its own provider, with Anthropic's models and its own credential: the personal subscriptions ultra-a and ultra-b, and ent, the **BAA account**.
+- **Claude account.** One Claude login as its own provider, with Anthropic's models and its own credential: the personal subscriptions ultra-a and ultra-b, and the enterprise account ent.
 - **Limited account.** A Claude account that answered 429, until the reset that reply names. A session that hits a 429 moves to an account that is not limited, or waits for the first one back.
 - **Role.** What an agent is for: root, owner or leaf. The root is the pi at the human's terminal, and a delegate's parent names its role. A prompt file's frontmatter `for` lists the roles it fits.
 - **Orchestrator.** A root or an **owner**. It reads, runs the playbook, writes briefs, judges answers, does the git work, writes its own state, and may run a build, test, check or scenario itself. It hands every edit of another file to a **leaf**.
@@ -152,19 +152,6 @@ Terms from the loaded feature and herdr-app's Skills panel. See ADR 0003.
 - **Marker.** A guide and one line of its body whose presence in a session shows the guide reached it.
 - **Guide event.** A moment, such as a commit or an edit of a `.ts` file, that the guides it names are written for.
 - **Guide gate.** The harness holding back a tool call that is a guide event, once per context, while a guide its event names is listed in the agent's prompt and not in context. Its reason names those guides and says to run the call again. See ADR 0032.
-
-## PHI routing
-
-Terms for the harness's side of PHI routing. phi-router routes each request of a session on a `phi` model, and [its glossary](https://github.com/drsh4dow/phi-router/blob/main/GLOSSARY.md) defines its own terms, such as **open account**, **BAA account**, **lane**, **verdict**, **stub**, **pin** and **BAA repo**. See ADRs 0015, 0021, 0027 and 0035.
-
-- **`phi` model.** A model of the `phi` provider that phi-router's pi package registers: `phi/auto`, `phi/sealed`, and `phi/<id>` for each Anthropic model of pi's catalog.
-- **BAA provider.** A pi provider whose models may read PHI, so it runs outside phi-router: `ent`, then `openai`.
-- **Protected session.** A session on a `phi` model. Its codemode scripts may not call models.
-- **Standing.** Where a session's delegates may run: `open`, `routing` or `held`, from loosest to strictest. A session's standing is the strictest of its lineage's standing and the standing of every model the session has run on, on any branch, the current one included. `phi/sealed` is held, any other `phi` model is routing, and every other model is open, BAA provider or not. A launch never loosens the `PHI_STANDING` it inherited.
-- **Protected lineage.** A root started on a `phi` model and every delegate under it, at any depth. Each delegate gets its parent's standing in `PHI_STANDING`, so a delegate that runs on a BAA provider stays routing or held.
-- **Held parent.** A session whose standing is held. Its delegates run on a BAA provider or `phi/sealed`, never on `phi/<id>`.
-- **Routing parent.** A session whose standing is routing. Its delegates run on `phi/<id>` when phi-router carries the id.
-- **Canary.** A synthetic identifier planted in a scenario's files, so the scenario can search request bodies for it. Never real PHI.
 
 ## Compaction
 

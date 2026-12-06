@@ -1,7 +1,7 @@
 id: delegate-model-lookup
 language: TypeScript
 severity: error
-message: Call modelOf from src/features/owned-work/models.ts, which resolves aliases, provider/id names and the PHI gate in one place.
+message: Call modelOf from src/features/owned-work/models.ts, which resolves aliases and provider/id names in one place.
 files:
    - src/features/owned-work/**
 ignores:

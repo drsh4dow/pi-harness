@@ -103,21 +103,21 @@ const rows: ReadonlyArray<{
 	},
 	{
 		name: "a package the root loaded an extension from is taken",
-		asked: { setup: { settings: { compaction, packages: ["/r/phi-router"] } } },
+		asked: { setup: { settings: { compaction, packages: ["/r/sample-pkg"] } } },
 		loaded: {
-			settings: { compaction, packages: ["/r/phi-router"] },
-			extensions: ["/r/phi-router/plugins/pi/extension.mjs"],
+			settings: { compaction, packages: ["/r/sample-pkg"] },
+			extensions: ["/r/sample-pkg/plugins/pi/extension.mjs"],
 		},
 		expected: [],
 	},
 	{
 		name: "a package the root loaded nothing from is a miss, even when a sibling folder shares its prefix",
-		asked: { setup: { settings: { compaction, packages: ["/r/phi-router"] } } },
+		asked: { setup: { settings: { compaction, packages: ["/r/sample-pkg"] } } },
 		loaded: {
-			settings: { compaction, packages: ["/r/phi-router"] },
-			extensions: ["/r/phi-router-old/plugins/pi/extension.mjs"],
+			settings: { compaction, packages: ["/r/sample-pkg"] },
+			extensions: ["/r/sample-pkg-old/plugins/pi/extension.mjs"],
 		},
-		expected: ["it loaded no extension from the package /r/phi-router"],
+		expected: ["it loaded no extension from the package /r/sample-pkg"],
 	},
 	{
 		name: "a models.json error is the human's own when the setup sets no models",

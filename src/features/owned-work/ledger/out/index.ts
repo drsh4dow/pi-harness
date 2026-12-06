@@ -30,7 +30,6 @@ export const HandleOut = Type.Object({
 	group: Type.Optional(Type.String()),
 	ready: Type.Optional(Type.Boolean()),
 	next: Type.Optional(Type.String()),
-	substituted: Type.Optional(Type.String()),
 	warning: Type.Optional(Type.String()),
 });
 
@@ -180,17 +179,6 @@ const handleOut = ({ ref, kind, terminal, group, ready }: Handle) => ({
 	),
 });
 
-const delegatedOut = ({
-	handle,
-	substitution,
-}: {
-	readonly handle: Handle;
-	readonly substitution: Option.Option<string>;
-}) => ({
-	...handleOut(handle),
-	...Option.match(substitution, { onNone: () => ({}), onSome: (substituted) => ({ substituted }) }),
-});
-
 const warningOf = (redirect: string) =>
 	`Its stdout goes to ${redirect}, so the human watching its pane cannot see it. It still runs. Next time let it print. A watch's wake carries its last lines and log path, and \`| tee <file>\` keeps a copy of a serve's output.`;
 
@@ -250,7 +238,6 @@ const text = (json: JsonValue): Effect.Effect<string> => Effect.orDie(encode(jso
 export const Out = {
 	handle: handleOut,
 	command: commandOut,
-	delegated: delegatedOut,
 	reason: reasonOut,
 	result: resultOut,
 	entry: entryOut,
