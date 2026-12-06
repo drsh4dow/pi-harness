@@ -10,11 +10,13 @@ import { entryKind } from "#src/features/owned-work/index.ts";
 import { type Run, scenario } from "#tools/driver/index.ts";
 
 const makefile = Arr.join(
-	["test:", '\t@echo run >> "$(HOME)/runs"; sleep 1; echo tests ok', "test-slow:", "\t@sleep 5; echo slow ok", ""],
+	["test:", '\t@echo run >> "$(HOME)/runs"; sleep 1; echo tests ok', "test-slow:", "\t@sleep 1; echo slow ok", ""],
 	"\n",
 );
 
 const concurrent = "for i in 1 2 3 4 5 6 7 8; do make test-slow & done; wait";
+
+const probe = "command -v pr-wait gh";
 
 const steps = Arr.join(
 	[
@@ -22,8 +24,11 @@ const steps = Arr.join(
 		"1. Run `make test` with the bash tool.",
 		"2. Run `make test` with the bash tool again.",
 		`3. Run \`${concurrent}\` with the bash tool.`,
-		"4. Start a watch with the watch tool on the command `make test`.",
-		"5. Start one leaf with the delegate tool. Its whole task: run `make test` with the bash tool and reply with its output.",
+		`4. Run \`${probe}\` with the bash tool.`,
+		`5. Run a codemode script that returns the output of tools.bash for \`${probe}\`.`,
+		"6. Start a watch with the watch tool on the command `make test`.",
+		`7. Start a watch with the watch tool on the command \`${probe}\`.`,
+		`8. Start one leaf with the delegate tool. Its whole task: run \`make test\` with the bash tool, run \`${probe}\` with the bash tool, then run a codemode script that returns the output of tools.bash for \`${probe}\`, and reply with all three outputs.`,
 	],
 	"\n",
 );
@@ -56,17 +61,23 @@ const textOf = ({ content }: typeof ToolMessage.Type) =>
 		"\n",
 	);
 
-const bashOutputsOf = (entries: ReadonlyArray<SessionEntry>) => {
+const outputsOf = (entries: ReadonlyArray<SessionEntry>, tool: string) => {
 	const results = Arr.getSomes(Arr.map(entries, (entry) => decodeToolResult(entry)));
 
 	return Arr.map(
-		Arr.filter(results, ({ message }) => message.toolName === "bash"),
+		Arr.filter(results, ({ message }) => message.toolName === tool),
 		({ message }) => textOf(message),
 	);
 };
 
-const wakeOf = (entries: ReadonlyArray<SessionEntry>, kind: string) =>
-	Arr.findFirst(entries, (entry) => Option.filter(decodeWake(entry), ({ details }) => details.kind === kind));
+const probesOf = (entries: ReadonlyArray<SessionEntry>, tool: string) =>
+	Arr.filter(outputsOf(entries, tool), Str.includes("pr-wait"));
+
+const wakesOf = (entries: ReadonlyArray<SessionEntry>, kind: string) =>
+	Arr.filter(Arr.getSomes(Arr.map(entries, (entry) => decodeWake(entry))), ({ details }) => details.kind === kind);
+
+const tailsOf = (wakes: ReadonlyArray<typeof Wake.Type>) =>
+	Arr.getSomes(Arr.map(wakes, ({ details }) => Option.fromUndefinedOr(details.outcome.tail)));
 
 interface Printed {
 	readonly output: string;
@@ -77,6 +88,14 @@ interface Printed {
 const printed = (run: Run, { output, includes, claim }: Printed) =>
 	run.check(Str.includes(includes)(output), `${claim} (it printed: ${Str.slice(-600)(output)})`);
 
+const resolvesToBin = (run: Run, shell: string, outputs: ReadonlyArray<string>) => {
+	const bin = `${run.home}/.pi/agent/bin`;
+	const found = Arr.some(outputs, (text) => Str.includes(`${bin}/pr-wait`)(text) && Str.includes(`${bin}/gh`)(text));
+	const shown = Arr.isReadonlyArrayNonEmpty(outputs) ? Arr.join(outputs, " | ") : "nothing";
+
+	return run.check(found, `${shell}: pr-wait and gh resolve to ${bin} (it printed ${shown})`);
+};
+
 const seeded = (run: Run) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
@@ -86,15 +105,17 @@ const seeded = (run: Run) =>
 		yield* fs.writeFileString(`${Str.trim(output)}/Makefile`, makefile);
 	});
 
-const wakesOf = (run: Run) =>
-	run.waitFor("the watch's and the leaf's wakes", "5 minutes", (found) =>
-		Option.all({
+const settled = (run: Run) =>
+	run.waitFor("both watches' and the leaf's wakes", "5 minutes", (found) => {
+		const watches = wakesOf(found.root.entries, "watch");
+
+		return Option.all({
 			root: Option.some(found.root),
-			watch: wakeOf(found.root.entries, "watch"),
-			done: wakeOf(found.root.entries, "delegate"),
+			watches: Option.liftPredicate(watches, (all) => all.length >= 2),
+			done: Arr.head(wakesOf(found.root.entries, "delegate")),
 			leaf: Arr.head(found.delegates),
-		}),
-	);
+		});
+	});
 
 interface Seen {
 	readonly first: string;
@@ -151,19 +172,23 @@ scenario({
 			yield* seeded(run);
 			yield* run.root.prompt(steps);
 
-			const { root, watch, leaf } = yield* wakesOf(run);
-			const [first = "", second = "", together = ""] = bashOutputsOf(root.entries);
-			const [leafRun = ""] = bashOutputsOf(leaf.entries);
+			const { root, watches, leaf } = yield* settled(run);
+			const [first = "", second = "", together = ""] = outputsOf(root.entries, "bash");
 			const runs = yield* fs.readFileString(`${run.home}/runs`);
-			const watched = watch.details.outcome.tail ?? "";
+			const tails = tailsOf(watches);
 
 			yield* judged(run, {
 				first,
 				second,
 				together,
-				watched,
-				leafRun,
+				watched: Arr.join(tails, "\n"),
+				leafRun: Arr.join(outputsOf(leaf.entries, "bash"), "\n"),
 				runs: Str.split(Str.trim(runs), "\n").length,
 			});
+			yield* resolvesToBin(run, "the root's bash", probesOf(root.entries, "bash"));
+			yield* resolvesToBin(run, "the root's codemode bash", probesOf(root.entries, "codemode"));
+			yield* resolvesToBin(run, "the root's watch", tails);
+			yield* resolvesToBin(run, "the leaf's bash", probesOf(leaf.entries, "bash"));
+			yield* resolvesToBin(run, "the leaf's codemode bash", probesOf(leaf.entries, "codemode"));
 		}),
 });
