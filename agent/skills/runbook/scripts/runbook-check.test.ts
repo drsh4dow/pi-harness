@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,18 +14,23 @@ interface Edit {
 	readonly to: string;
 }
 
-const inScratch = <T>(body: (folder: string) => T): T => {
+const inScratch = async <T>(body: (folder: string) => Promise<T>): Promise<T> => {
 	const folder = mkdtempSync(join(tmpdir(), "runbook-check-"));
 	try {
-		return body(folder);
+		return await body(folder);
 	} finally {
 		rmSync(folder, { recursive: true, force: true });
 	}
 };
 
-const check = (cwd: string, args: ReadonlyArray<string>) => {
-	const run = spawnSync("python3", [checker, ...args], { cwd, encoding: "utf8" });
-	return { status: run.status, stdout: run.stdout, stderr: run.stderr };
+const check = async (cwd: string, args: ReadonlyArray<string>) => {
+	const run = Bun.spawn(["python3", checker, ...args], { cwd, stdout: "pipe", stderr: "pipe" });
+	const [stdout, stderr, status] = await Promise.all([
+		new Response(run.stdout).text(),
+		new Response(run.stderr).text(),
+		run.exited,
+	]);
+	return { status, stdout, stderr };
 };
 
 const rulesOf = (stdout: string) => Array.from(stdout.matchAll(/^\S+:\d+: ([a-z-]+): /gmu), (match) => match[1]);
@@ -56,7 +60,7 @@ const checkEdited = (
 	edits: ReadonlyArray<Edit>,
 	{ hashes, map }: { readonly hashes: "kept" | "rehashed"; readonly map: "passed" | "none" },
 ) =>
-	inScratch((folder) => {
+	inScratch(async (folder) => {
 		cpSync(example, folder, { recursive: true });
 		applyEdits(folder, edits);
 		if (hashes === "rehashed") {
@@ -162,13 +166,13 @@ const passing: ReadonlyArray<{ readonly shape: string; readonly edits: ReadonlyA
 	},
 ];
 
-describe("the example runbook", () => {
-	test("passes with its column map: exit 0, no output", () => {
-		expect(check(example, ["--columns", columns, "runbook.md"])).toEqual({ status: 0, stdout: "", stderr: "" });
+describe.concurrent("the example runbook", () => {
+	test("passes with its column map: exit 0, no output", async () => {
+		expect(await check(example, ["--columns", columns, "runbook.md"])).toEqual({ status: 0, stdout: "", stderr: "" });
 	});
 
-	test.each(mutations)("a $rule mutation fails on that rule alone", ({ rule, edits, hashes }) => {
-		const { status, stdout } = checkEdited(edits, { hashes, map: "passed" });
+	test.each(mutations)("a $rule mutation fails on that rule alone", async ({ rule, edits, hashes }) => {
+		const { status, stdout } = await checkEdited(edits, { hashes, map: "passed" });
 		expect(rulesOf(stdout)).toEqual([rule]);
 		expect(stdout.trimEnd().split("\n").at(-1)).toBe("1 problems");
 		expect(status).toBe(1);
@@ -187,8 +191,8 @@ describe("the example runbook", () => {
 				inRunbook("Read-back: 3.\n", ""),
 			],
 		},
-	])("$shape under Steps fails step alone", ({ edits }) => {
-		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
+	])("$shape under Steps fails step alone", async ({ edits }) => {
+		const { status, stdout } = await checkEdited(edits, { hashes: "kept", map: "passed" });
 		expect(rulesOf(stdout)).toEqual(["step"]);
 		expect(status).toBe(1);
 	});
@@ -204,28 +208,28 @@ describe("the example runbook", () => {
 			edits: [inRunbook("### 2. Take", "## 2. Take"), inRunbook("Read-back: 3.\n", "")],
 			needle: "`## 2. Take `auto_refund` off [write]` is no section of the template",
 		},
-	])("$shape fails section", ({ edits, needle }) => {
-		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
+	])("$shape fails section", async ({ edits, needle }) => {
+		const { status, stdout } = await checkEdited(edits, { hashes: "kept", map: "passed" });
 		expect(rulesOf(stdout)).toContain("section");
 		expect(stdout).toContain(needle);
 		expect(status).toBe(1);
 	});
 
-	test("Steps with no numbered step fails step on each heading and on the section", () => {
+	test("Steps with no numbered step fails step on each heading and on the section", async () => {
 		const edits = [
 			inRunbook("### 1. Gate read [read]", "### Gate. Gate read [read]"),
 			inRunbook("### 2. Take", "### Flip. Take"),
 			inRunbook("### 3. Read back [read]", "### Readback. Read back [read]"),
 		];
-		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
+		const { status, stdout } = await checkEdited(edits, { hashes: "kept", map: "passed" });
 		expect(rulesOf(stdout)).toEqual(["step", "step", "step", "step"]);
 		expect(stdout).toContain("Steps has no step");
 		expect(status).toBe(1);
 	});
 
-	test("a ~~~sql block fails fence alone, like a ```sql one", () => {
+	test("a ~~~sql block fails fence alone, like a ```sql one", async () => {
 		const pasted = inRunbook("Read-back: 3.\n", "Read-back: 3.\n\n~~~sql\nselect note from refund_reviews;\n~~~\n");
-		const { status, stdout } = checkEdited([pasted], { hashes: "kept", map: "passed" });
+		const { status, stdout } = await checkEdited([pasted], { hashes: "kept", map: "passed" });
 		expect(rulesOf(stdout)).toEqual(["fence"]);
 		expect(status).toBe(1);
 	});
@@ -278,14 +282,14 @@ describe("the example runbook", () => {
 			rule: "prose-expect",
 			edits: [inRunbook("Read-back: 3.\n", "Read-back: 3, which prints `auto_refund | false | lead.example`.\n")],
 		},
-	])("$shape fails $rule alone", ({ rule, edits }) => {
-		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
+	])("$shape fails $rule alone", async ({ rule, edits }) => {
+		const { status, stdout } = await checkEdited(edits, { hashes: "kept", map: "passed" });
 		expect(rulesOf(stdout)).toEqual([rule]);
 		expect(status).toBe(1);
 	});
 
-	test("a write that reads back with an earlier read fails read-back alone", () => {
-		const { status, stdout } = checkEdited([inRunbook("Read-back: 3.\n", "Read-back: 1.\n")], {
+	test("a write that reads back with an earlier read fails read-back alone", async () => {
+		const { status, stdout } = await checkEdited([inRunbook("Read-back: 3.\n", "Read-back: 1.\n")], {
 			hashes: "kept",
 			map: "passed",
 		});
@@ -293,8 +297,8 @@ describe("the example runbook", () => {
 		expect(status).toBe(1);
 	});
 
-	test("a write that reads back with itself fails read-back alone", () => {
-		const { status, stdout } = checkEdited([inRunbook("Read-back: 3.\n", "Read-back: 2.\n")], {
+	test("a write that reads back with itself fails read-back alone", async () => {
+		const { status, stdout } = await checkEdited([inRunbook("Read-back: 3.\n", "Read-back: 2.\n")], {
 			hashes: "kept",
 			map: "passed",
 		});
@@ -302,17 +306,21 @@ describe("the example runbook", () => {
 		expect(status).toBe(1);
 	});
 
-	test("a failure that warns it proves no absence is no conclusion of one", () => {
+	test("a failure that warns it proves no absence is no conclusion of one", async () => {
 		const warning = inRunbook("Run step 3 (read: 3).", "Run step 3.");
-		expect(checkEdited([warning], { hashes: "kept", map: "passed" }).status).toBe(0);
+		expect((await checkEdited([warning], { hashes: "kept", map: "passed" })).status).toBe(0);
 	});
 
-	test.each(passing)("$shape passes", ({ edits }) => {
-		expect(checkEdited(edits, { hashes: "kept", map: "passed" })).toEqual({ status: 0, stdout: "", stderr: "" });
+	test.each(passing)("$shape passes", async ({ edits }) => {
+		expect(await checkEdited(edits, { hashes: "kept", map: "passed" })).toEqual({
+			status: 0,
+			stdout: "",
+			stderr: "",
+		});
 	});
 
 	test("a SQL path Setup builds from an earlier variable resolves", () =>
-		inScratch((folder) => {
+		inScratch(async (folder) => {
 			cpSync(example, folder, { recursive: true });
 			mkdirSync(join(folder, "sql"));
 			renameSync(join(folder, "write.sql"), join(folder, "sql", "write.sql"));
@@ -321,42 +329,46 @@ describe("the example runbook", () => {
 				inRunbook("-f $X/write.sql", "-f $S/write.sql"),
 				inRunbook("  write.sql\n```", "  $S/write.sql\n```"),
 			]);
-			expect(check(folder, ["--columns", columns, "runbook.md"])).toEqual({ status: 0, stdout: "", stderr: "" });
+			expect(await check(folder, ["--columns", columns, "runbook.md"])).toEqual({
+				status: 0,
+				stdout: "",
+				stderr: "",
+			});
 		}));
 
-	test("an expect line made only of placeholders fails expect-line", () => {
+	test("an expect line made only of placeholders fails expect-line", async () => {
 		const edits = [
 			inRunbook(
 				"exit=0\n```\n\n- Else, `auto_refund | false`",
 				"<row>\n… <n>\nexit=0\n```\n\n- Else, `auto_refund | false`",
 			),
 		];
-		const { status, stdout } = checkEdited(edits, { hashes: "kept", map: "passed" });
+		const { status, stdout } = await checkEdited(edits, { hashes: "kept", map: "passed" });
 		expect(rulesOf(stdout)).toEqual(["expect-line", "expect-line"]);
 		expect(stdout).toContain("only placeholders");
 		expect(status).toBe(1);
 	});
 
-	test("a step command that holds a shell variable matches the expanded command its log records", () => {
+	test("a step command that holds a shell variable matches the expanded command its log records", async () => {
 		const command = inRunbook(
 			"rec $X/runs/2-write.prod.log flip false",
 			"rec $X/runs/2-write.prod.log psql -X -v by=${BY} -f $X/write.sql",
 		);
 		const logged = (line: string): Edit => ({ file: "runs/2-write.log", from: "$ flip false", to: line });
 		const expanded = logged("$ psql -X -v by=lead.example -f /home/ops/runbooks/ORD-0000/write.sql");
-		expect(checkEdited([command, expanded], { hashes: "kept", map: "passed" })).toEqual({
+		expect(await checkEdited([command, expanded], { hashes: "kept", map: "passed" })).toEqual({
 			status: 0,
 			stdout: "",
 			stderr: "",
 		});
 		const other = logged("$ psql -X -v by=lead.example -f /home/ops/runbooks/ORD-0000/read.sql");
-		const { status, stdout } = checkEdited([command, other], { hashes: "kept", map: "passed" });
+		const { status, stdout } = await checkEdited([command, other], { hashes: "kept", map: "passed" });
 		expect(rulesOf(stdout)).toEqual(["expect-source"]);
 		expect(status).toBe(1);
 	});
 
 	const withHelper = (ref: string, file: string, listed: boolean) =>
-		inScratch((folder) => {
+		inScratch(async (folder) => {
 			cpSync(example, folder, { recursive: true });
 			writeFileSync(join(folder, file), "#!/bin/sh\necho checked\n");
 			applyEdits(folder, [inRunbook("state() { psql", `state() { ${ref}; psql`)]);
@@ -367,54 +379,61 @@ describe("the example runbook", () => {
 			return check(folder, ["--columns", columns, "runbook.md"]);
 		});
 
-	test("a helper that Setup runs fails file-listed until the sha256 block lists it", () => {
-		const unlisted = withHelper("./read-helper.sh", "read-helper.sh", false);
+	test("a helper that Setup runs fails file-listed until the sha256 block lists it", async () => {
+		const unlisted = await withHelper("./read-helper.sh", "read-helper.sh", false);
 		expect(rulesOf(unlisted.stdout)).toEqual(["file-listed"]);
 		expect(unlisted.status).toBe(1);
-		expect(withHelper("./read-helper.sh", "read-helper.sh", true)).toEqual({ status: 0, stdout: "", stderr: "" });
+		expect(await withHelper("./read-helper.sh", "read-helper.sh", true)).toEqual({
+			status: 0,
+			stdout: "",
+			stderr: "",
+		});
 	});
 
 	test.each([
 		{ shape: "psql -c", setup: "state() { psql -c 'select note from refund_reviews'; psql" },
 		{ shape: "stdin", setup: "state() { psql < $X/notes.txt; psql" },
-	])("SQL a bash block passes to psql through $shape fails sql-column", ({ setup }) => {
-		const { status, stdout } = checkEdited([inRunbook("state() { psql", setup)], { hashes: "kept", map: "passed" });
+	])("SQL a bash block passes to psql through $shape fails sql-column", async ({ setup }) => {
+		const { status, stdout } = await checkEdited([inRunbook("state() { psql", setup)], {
+			hashes: "kept",
+			map: "passed",
+		});
 		expect(rulesOf(stdout)).toEqual(["sql-column"]);
 		expect(stdout).toContain("psql -f <file>.sql");
 		expect(status).toBe(1);
 	});
 
-	test("without a column map, sql-column checks nothing and says so on stderr", () => {
+	test("without a column map, sql-column checks nothing and says so on stderr", async () => {
 		const notice = "runbook-check: sql-column was not checked: no --columns <map.json> given\n";
-		expect(checkEdited([printNote], { hashes: "rehashed", map: "none" })).toEqual({
+		expect(await checkEdited([printNote], { hashes: "rehashed", map: "none" })).toEqual({
 			status: 0,
 			stdout: "",
 			stderr: notice,
 		});
-		expect(check(example, ["read.sql"])).toEqual({ status: 0, stdout: "", stderr: notice });
+		expect(await check(example, ["read.sql"])).toEqual({ status: 0, stdout: "", stderr: notice });
 	});
 });
 
-describe("the command line", () => {
-	test("no runbook prints the usage and exits 2", () => {
-		const { status, stderr } = check(example, []);
+describe.concurrent("the command line", () => {
+	test("no runbook prints the usage and exits 2", async () => {
+		const { status, stderr } = await check(example, []);
 		expect(status).toBe(2);
 		expect(stderr).toContain("Usage: runbook-check [--columns <map.json>] <runbook.md | file.sql>");
 	});
 
 	test("a map of the wrong shape exits 2 and names the key", () =>
-		inScratch((folder) => {
+		inScratch(async (folder) => {
 			writeFileSync(join(folder, "map.json"), JSON.stringify({ tables: { orders: { note: "text" } } }));
-			const { status, stderr } = check(example, ["--columns", join(folder, "map.json"), "runbook.md"]);
+			const { status, stderr } = await check(example, ["--columns", join(folder, "map.json"), "runbook.md"]);
 			expect(status).toBe(2);
 			expect(stderr).toContain('"tables" maps each table');
 		}));
 
 	test("an idiom that can match fewer than two characters exits 2 and names the key", () =>
-		inScratch((folder) => {
+		inScratch(async (folder) => {
 			const map = JSON.parse(readFileSync(columns, "utf8"));
 			writeFileSync(join(folder, "map.json"), JSON.stringify({ ...map, idioms: [...map.idioms, "(?=note)"] }));
-			const { status, stderr } = check(example, ["--columns", join(folder, "map.json"), "runbook.md"]);
+			const { status, stderr } = await check(example, ["--columns", join(folder, "map.json"), "runbook.md"]);
 			expect(stderr).toContain('"idioms"');
 			expect(status).toBe(2);
 		}));
@@ -601,13 +620,13 @@ const shapes: ReadonlyArray<{
 	},
 ];
 
-describe("sql-column", () => {
+describe.concurrent("sql-column", () => {
 	test.each(shapes)("$shape: the safe form passes and the leak fails on each printed column", (shape) =>
-		inScratch((folder) => {
+		inScratch(async (folder) => {
 			writeFileSync(join(folder, "ok.sql"), `${shape.ok}\n`);
 			writeFileSync(join(folder, "leak.sql"), `${shape.leak}\n`);
-			expect(check(folder, ["--columns", columns, "ok.sql"])).toEqual({ status: 0, stdout: "", stderr: "" });
-			const leak = check(folder, ["--columns", columns, "leak.sql"]);
+			expect(await check(folder, ["--columns", columns, "ok.sql"])).toEqual({ status: 0, stdout: "", stderr: "" });
+			const leak = await check(folder, ["--columns", columns, "leak.sql"]);
 			expect(leak.status).toBe(1);
 			for (const needle of shape.needles) {
 				expect(leak.stdout).toContain(needle);
@@ -619,9 +638,9 @@ describe("sql-column", () => {
 	test.each(["/* gate read */ table refund_reviews;", "\\set q 'select note from refund_reviews'\n:q;"])(
 		"SQL the reader cannot read fails on one line naming what to write instead: %p",
 		(sql) =>
-			inScratch((folder) => {
+			inScratch(async (folder) => {
 				writeFileSync(join(folder, "read.sql"), `${sql}\n`);
-				const { status, stdout } = check(folder, ["--columns", columns, "read.sql"]);
+				const { status, stdout } = await check(folder, ["--columns", columns, "read.sql"]);
 				expect(rulesOf(stdout)).toEqual(["sql-column"]);
 				expect(stdout).toMatch(/write each comment as `-- <text>`|pass values with `psql -v`/u);
 				expect(status).toBe(1);
