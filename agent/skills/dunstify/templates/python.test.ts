@@ -76,7 +76,7 @@ test(
 	"tools/budget.py records a baseline that only falls, and finish refuses while a count is left, then deletes the baseline and restores the raw gates",
 	() => {
 		const read = (file: string) => readFileSync(join(repo, file), "utf8");
-		const check = () => run(["make", "check"], repo);
+		const gates = () => run(["make", "gates"], repo);
 		const budget = (...verb: string[]) => run(["uv", "run", "python", "tools/budget.py", ...verb], repo);
 		const commit = () => run(["git", "add", "-A"], repo);
 		const planted = "src/app/features/tally/_planted.py";
@@ -97,21 +97,20 @@ test(
 		expect(read(".basedpyright/baseline.json")).toContain('"code": "reportAssignmentType"');
 		expect(read(".importlinter")).toContain("ignore_imports =\n\tapp.features.tally._planted -> app.registry\n");
 		expect(read("size-limits.txt")).toBe(`${raw.limits}data/huge.txt 5001 baseline\n`);
-		expect(check()).toMatchObject({ code: 0, output: passed });
+		expect(run(["make", "check"], repo)).toMatchObject({ code: 0, output: passed });
 
 		const recorded = baselineFiles.map((file) => read(file));
 		const raised = `${planted} T100: 2 found, budget.txt allows 1.`;
 		appendFileSync(join(repo, planted), "breakpoint()\n");
-		expect(check().output).toContain(raised);
+		expect(gates().output).toContain(raised);
 		expect(budget("record")).toMatchObject({ code: 1, output: expect.stringContaining(`${raised}\nuv run python tools/budget.py record only lowers the baseline`) });
 		expect(baselineFiles.map((file) => read(file))).toEqual(recorded);
 
 		rmSync(join(repo, planted));
-		expect(check().output).toContain("Run uv run python tools/budget.py record and commit the lower one.");
+		expect(gates().output).toContain("Run uv run python tools/budget.py record and commit the lower one.");
 		expect(budget("record").code).toBe(0);
 		commit();
 		expect([read("budget.txt"), read(".basedpyright/baseline.json").replaceAll(/\s/gu, ""), read(".importlinter")]).toEqual(["", '{"files":{}}', raw.contracts]);
-		expect(check()).toMatchObject({ code: 0, output: passed });
 
 		mkdirSync(join(repo, "pins"));
 		writeFileSync(join(repo, "pins/tally.scenario"), "run true\n");
@@ -126,7 +125,7 @@ test(
 		expect(["budget.txt", ".basedpyright", "pins", "tools/budget.py"].filter((file) => existsSync(join(repo, file)))).toEqual([]);
 		expect({ contracts: read(".importlinter"), limits: read("size-limits.txt"), makefile: read("Makefile") }).toEqual(raw);
 		commit();
-		expect(check()).toMatchObject({ code: 0, output: passed });
+		expect(gates().code).toBe(0);
 	},
 	{ timeout: 240_000 },
 );

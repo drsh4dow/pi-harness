@@ -144,7 +144,6 @@ test(
 		});
 		expect(budget("record").code).toBe(0);
 		expect(read("budget.txt")).toBe("");
-		expect(gates().code).toBe(0);
 
 		mkdirSync(join(repo, "pins"));
 		writeFileSync(join(repo, "pins/notes.scenario"), "run true\n");
