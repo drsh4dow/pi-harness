@@ -1,0 +1,40 @@
+name: dunstify-templates
+
+on:
+   pull_request:
+      paths:
+         - "agent/skills/dunstify/**"
+         - ".github/workflows/dunstify-templates.yml"
+   push:
+      branches: [main]
+      paths:
+         - "agent/skills/dunstify/**"
+         - ".github/workflows/dunstify-templates.yml"
+
+jobs:
+   templates:
+      runs-on: ubuntu-latest
+      steps:
+         - uses: actions/checkout@v5
+         - uses: oven-sh/setup-bun@v2
+           with:
+              bun-version: 1.4.5
+         - uses: actions/setup-node@v5
+           with:
+              node-version: 26
+         - run: bun install --frozen-lockfile
+         - uses: astral-sh/setup-uv@v10.4.2
+           with:
+              version: 0.13.9
+              python-version: "3.14"
+         - uses: taiki-e/install-action@v2
+           with:
+              tool: just@1.59.0,cargo-deny@0.20.2,cargo-machete@0.9.2
+         - run: rustup toolchain install
+           working-directory: agent/skills/dunstify/templates/rust
+         - uses: actions/cache@v4
+           with:
+              path: /tmp/dunstify-rust-kit
+              key: dunstify-rust-kit-${{ runner.os }}-${{ hashFiles('agent/skills/dunstify/templates/rust.test.ts', 'agent/skills/dunstify/templates/rust/rust-toolchain.toml', 'agent/skills/dunstify/templates/rust/**/Cargo.toml', 'agent/skills/dunstify/templates/rust/**/Cargo.lock') }}
+              restore-keys: dunstify-rust-kit-${{ runner.os }}-
+         - run: bun run test:templates
