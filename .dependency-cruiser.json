@@ -55,7 +55,7 @@
 			"severity": "error",
 			"comment": "Test code imports its own folder, index.ts files, src/primitives/ and tools/driver/index.ts.",
 			"from": {
-				"path": "^(src/(?:features|client)/[^/]+)/(.+\\.(?:test|fixture|scenario)\\.ts$|corpus/)"
+				"path": "^(src/(?:features|client)/[^/]+)/.+\\.(?:test|fixture|scenario)\\.ts$"
 			},
 			"to": {
 				"path": "^(src|tools|agent)/",

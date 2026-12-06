@@ -30,7 +30,6 @@ import {
 	piSessionsLayer,
 	unwrapMessage,
 } from "#src/client/pi/index.ts";
-import { routerExtensionOf } from "#src/client/providers/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import {
 	type Hc,
@@ -45,22 +44,12 @@ import { inheritedEnv, Self, selfFromEnv, withAgentBin } from "#src/features/own
 import { Ledger, ledgerLayer } from "#src/features/owned-work/ledger/index.ts";
 import { firstRefAfter } from "#src/features/owned-work/recorded.ts";
 import type { Settled } from "#src/features/owned-work/work.ts";
-import { LineageStanding, lineageFromEnv, rootSessionEnv } from "#src/features/phi/index.ts";
 import { forkInTab, restoreDraft } from "./fork.ts";
 import * as Handover from "./handover.ts";
 import { hostLayer, messageOf, type Relay } from "./host.ts";
 import { Tools, type ToolServices } from "./tools.ts";
 
-type RuntimeServices =
-	| Ledger
-	| ToolServices
-	| LineageStanding
-	| Hc
-	| Slices
-	| PiCli
-	| PiSessions
-	| HerdrApp
-	| NodeServices.NodeServices;
+type RuntimeServices = Ledger | ToolServices | Hc | Slices | PiCli | PiSessions | HerdrApp | NodeServices.NodeServices;
 
 interface Session {
 	readonly host: PiHost<RuntimeServices, never>;
@@ -80,8 +69,7 @@ interface Parts {
 }
 
 const servicesOf = (pi: ExtensionAPI, parts: Pick<Start, "childExtensions"> & Parts) => {
-	const router = routerExtensionOf(pi.getCommands());
-	const cli = piCliLayer([...parts.childExtensions, ...Option.toArray(router)]);
+	const cli = piCliLayer(parts.childExtensions);
 	const hc = hcLayer({ agentKey: parts.agentKey, parent: parts.parent });
 	const host = hostLayer({ pi, relay: parts.relay });
 	const own = Layer.mergeAll(hc, host, parts.slices, piSessionsLayer, cli, herdrAppLayer);
@@ -95,16 +83,14 @@ const runtimeOf = (pi: ExtensionAPI, { ctx, env, childExtensions, inheritance, s
 	const relay: Relay = { waiter: Option.none() };
 	const firstRef = firstRefAfter(ctx.sessionManager.getEntries());
 	const passEnv = inheritedEnv(env);
-	const delegateEnv = { ...passEnv, ...rootSessionEnv({ env, session: ctx.sessionManager.getSessionId() }) };
 	const handover = Handover.stateOf(inheritance);
-	const ledger = ledgerLayer({ self, cwd: ctx.cwd, passEnv: delegateEnv, firstRef, handover });
+	const ledger = ledgerLayer({ self, cwd: ctx.cwd, passEnv, firstRef, handover });
 
 	const slices = Self.$is("Root")(self)
 		? slicesLayer({ slice: sliceOf(agentKey), rootPid: Option.some(process.pid) })
 		: slicesLayer({ slice: self.slice, rootPid: Option.none() });
 
-	const standing = Layer.succeed(LineageStanding, lineageFromEnv(env));
-	const services = Layer.merge(servicesOf(pi, { agentKey, parent, relay, slices, childExtensions }), standing);
+	const services = servicesOf(pi, { agentKey, parent, relay, slices, childExtensions });
 	const host = piHost(Layer.provideMerge(ledger, services));
 
 	return { host, lineage: { agentKey, stamp }, relay, ownTerminal: parent, passEnv };

@@ -2,14 +2,12 @@ import { expect, test } from "bun:test";
 
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { piHost } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
-import { LineageStanding } from "#src/features/phi/index.ts";
 import { modelKeyOf, modelNameOf, modelOf, modelTable } from "./models.ts";
 import { BadDelegate } from "./work.ts";
 
@@ -45,15 +43,15 @@ const modelRegistry = {
 };
 
 const startsOn = ({ parent, name, starts }: { parent: string; name: string; starts: string }) => {
-	const caller = { model: onAccount(parent), cwd: "/", modelRegistry, sessionManager: SessionManager.inMemory("/") };
-	const placed = Effect.provideService(modelOf(caller, modelTable, modelNameOf(name)), LineageStanding, "open");
+	const caller = { model: onAccount(parent), cwd: "/", modelRegistry };
+	const placed = modelOf(caller, modelTable, modelNameOf(name));
 
 	return host.run(
 		Effect.match(placed, {
 			onFailure: ({ why }) => {
 				expect(`refused: ${why}`).toBe(starts);
 			},
-			onSuccess: ({ model }) => {
+			onSuccess: (model) => {
 				expect(modelKeyOf(model)).toBe(starts);
 			},
 		}),
@@ -89,20 +87,15 @@ test("a delegate placed on a provider that has no login is refused with BadDeleg
 			getApiKeyForProvider: (provider: string) => Promise.resolve(provider === "openai" ? undefined : provider),
 			hasConfiguredAuth: ({ provider }: Model<Api>) => provider !== "openai",
 		},
-		sessionManager: SessionManager.inMemory("/"),
 	};
 
-	const placed = Effect.provideService(
-		modelOf(caller, modelTable, modelNameOf("investigator")),
-		LineageStanding,
-		"held",
-	);
+	const placed = modelOf(caller, modelTable, modelNameOf("investigator"));
 
 	return host.run(
 		Effect.map(Effect.flip(placed), (refusal) => {
 			expect(refusal).toBeInstanceOf(BadDelegate);
 			expect(refusal.why).toBe(
-				"model openai/gpt-6.1-sol has no login on this machine, so its delegate could not start: log in to openai or name another model",
+				"model openai/gpt-6.1-sol, which the alias investigator names, has no login on this machine, so its delegate could not start: log in to openai or name another model",
 			);
 		}),
 	);
@@ -116,20 +109,15 @@ test("a delegate placed on a provider whose id another registry provider repeats
 			...modelRegistry,
 			getAll: () => [...registered, onAccount("OpenAI", "gpt-6.1-sol")],
 		},
-		sessionManager: SessionManager.inMemory("/"),
 	};
 
-	const placed = Effect.provideService(
-		modelOf(caller, modelTable, modelNameOf("investigator")),
-		LineageStanding,
-		"held",
-	);
+	const placed = modelOf(caller, modelTable, modelNameOf("investigator"));
 
 	return host.run(
 		Effect.map(Effect.flip(placed), (refusal) => {
 			expect(refusal).toBeInstanceOf(BadDelegate);
 			expect(refusal.why).toBe(
-				"model openai/gpt-6.1-sol runs on provider openai, but the model registry also holds provider OpenAI, and pi's --provider cannot tell provider ids apart that differ only in case: rename one in models.json or name another model",
+				"model openai/gpt-6.1-sol, which the alias investigator names, runs on provider openai, but the model registry also holds provider OpenAI, and pi's --provider cannot tell provider ids apart that differ only in case: rename one in models.json or name another model",
 			);
 		}),
 	);

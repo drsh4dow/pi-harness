@@ -16,7 +16,6 @@ import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { Gh, GhError } from "#src/client/github/index.ts";
 import { type Design, piHost } from "#src/client/pi/index.ts";
 import { ClaudeUsage, ClaudeUsageError } from "#src/client/providers/index.ts";
-import { LineageStanding, type Standing } from "#src/features/phi/index.ts";
 import type { DelegateParams } from "./brief/index.ts";
 import type { Brief, ChildRole } from "./child.ts";
 import { continueMessage, Ledger } from "./ledger/index.ts";
@@ -119,7 +118,6 @@ const ledger = Layer.mock(Ledger)({
 						destinationFile: Option.none(),
 						sharedDocuments: [],
 						instructions: Option.none(),
-						lineage: "open",
 					},
 					childSession: { id: request.ref, cwd: "/", dir: "/d" },
 					group: request.group,
@@ -159,17 +157,7 @@ const unread = Effect.fail(ClaudeUsageError.make({ message: "this test reads no 
 
 const noMeters = Layer.mock(ClaudeUsage)({ plan: () => unread, probe: () => unread });
 
-export const servicesIn = (lineage: Standing) =>
-	Layer.mergeAll(
-		Layer.provideMerge(briefSourcesLayer, NodeServices.layer),
-		ledger,
-		home,
-		gh,
-		noMeters,
-		Layer.succeed(LineageStanding, lineage),
-	);
-
-const services = servicesIn("open");
+const services = Layer.mergeAll(Layer.provideMerge(briefSourcesLayer, NodeServices.layer), ledger, home, gh, noMeters);
 
 export const runtime = ManagedRuntime.make(services);
 
@@ -193,7 +181,7 @@ export const callerOf = (
 				Promise.resolve(Arr.some(getAll(), (model) => model.provider === provider) ? provider : undefined),
 			hasConfiguredAuth: (model: Model<Api>) => Arr.some(getAll(), ({ provider }) => provider === model.provider),
 		},
-		sessionManager: { getBranch: () => [], getEntries: () => [], getSessionId: () => "parent" },
+		sessionManager: { getBranch: () => [], getSessionId: () => "parent" },
 	};
 
 	return caller;

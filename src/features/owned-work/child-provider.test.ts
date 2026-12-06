@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
-import { ModelRuntime, resolveCliModel, SessionManager } from "@earendil-works/pi-coding-agent";
+import { ModelRuntime, resolveCliModel } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -12,7 +12,6 @@ import * as Option from "effect/Option";
 
 import { PiCli, piCliLayer, type StagedBrief } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
-import { LineageStanding, type Standing } from "#src/features/phi/index.ts";
 import { modelNameOf, modelOf, modelTable } from "./models.ts";
 
 const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
@@ -26,7 +25,6 @@ const onUltra = on("ultra-a", opus.id);
 const registry = [
 	onEnt,
 	onUltra,
-	on("phi", "sealed"),
 	on("openai", "gpt-6.1-sol"),
 	on("openrouter", "openai/gpt-6.1-sol"),
 	on("proxy/openai", "gpt-6.1-sol"),
@@ -80,7 +78,6 @@ const runtimeWith = (logins: ReadonlyArray<string>) =>
 interface Row {
 	readonly from: string;
 	readonly parent: Model<Api>;
-	readonly lineage: Standing;
 	readonly name: string;
 	readonly logins: ReadonlyArray<string>;
 	readonly provider: string;
@@ -97,14 +94,9 @@ const childResolves = (row: Row) =>
 				getApiKeyForProvider: (provider: string) => Promise.resolve(provider),
 				hasConfiguredAuth: () => true,
 			},
-			sessionManager: SessionManager.inMemory("/"),
 		};
 
-		const placement = yield* Effect.provideService(
-			modelOf(caller, modelTable, modelNameOf(row.name)),
-			LineageStanding,
-			row.lineage,
-		);
+		const placed = yield* modelOf(caller, modelTable, modelNameOf(row.name));
 
 		const pi = yield* PiCli;
 
@@ -112,7 +104,7 @@ const childResolves = (row: Row) =>
 			session: { id: "child", cwd: "/", dir: staging },
 			name: "scout",
 			message: "Review it.",
-			model: placement.model,
+			model: placed,
 			thinking: Option.none(),
 			readOnly: false,
 			brief: leafBrief,
@@ -126,45 +118,40 @@ const childResolves = (row: Row) =>
 
 const rows: ReadonlyArray<Row> = [
 	{
-		from: "a held parent, with only openrouter logged in,",
+		from: "an ent parent, with only openrouter logged in,",
 		parent: onEnt,
-		lineage: "held",
 		name: "investigator",
 		logins: ["openrouter"],
 		provider: "openai",
 		id: "gpt-6.1-sol",
 	},
 	{
-		from: "a held parent, with only openrouter logged in,",
+		from: "an ent parent, with only openrouter logged in,",
 		parent: onEnt,
-		lineage: "held",
 		name: "openai/gpt-6.1-sol",
 		logins: ["openrouter"],
 		provider: "openai",
 		id: "gpt-6.1-sol",
 	},
 	{
-		from: "an open parent, with proxy/openai and openrouter logged in,",
+		from: "an ultra-a parent, with proxy/openai and openrouter logged in,",
 		parent: onUltra,
-		lineage: "open",
 		name: "proxy/openai/gpt-6.1-sol",
 		logins: ["proxy/openai", "openrouter"],
 		provider: "proxy/openai",
 		id: "gpt-6.1-sol",
 	},
 	{
-		from: "an open parent, with openrouter logged in,",
+		from: "an ultra-a parent, with openrouter logged in,",
 		parent: onUltra,
-		lineage: "open",
 		name: "openrouter/openai/gpt-6.1-sol",
 		logins: ["openrouter"],
 		provider: "openrouter",
 		id: "openai/gpt-6.1-sol",
 	},
 	{
-		from: "an open parent, with openrouter logged in,",
+		from: "an ultra-a parent, with openrouter logged in,",
 		parent: onUltra,
-		lineage: "open",
 		name: "openrouter/openrouter/auto",
 		logins: ["openrouter"],
 		provider: "openrouter",

@@ -77,7 +77,7 @@ const kindOfFolder = new Map([
 const startedName =
 	/(?:^|\/)(?<date>\d{4}-\d{2}-\d{2})T(?<hours>\d{2})-(?<minutes>\d{2})-(?<seconds>\d{2})-(?<millis>\d{3})Z_[^/]*\.jsonl$/u;
 
-const harnessFolders = ["/.pi", "pi-agent/pi", "phi-router"];
+const harnessFolders = ["/.pi", "pi-agent/pi"];
 
 const scopeOf = (cwd: string): Scope => {
 	if (Str.startsWith("/tmp")(cwd)) {

@@ -16,7 +16,6 @@ import {
 	stepsFileOf,
 } from "#src/client/pi/index.ts";
 import { type RunSpec, terminalNameOf } from "#src/client/terminals/index.ts";
-import { isRootSessionVariable, lineageEnv, type Standing } from "#src/features/phi/index.ts";
 import type { ReviewTarget } from "#src/features/pr/index.ts";
 
 export const levels = 3;
@@ -79,9 +78,7 @@ export const atLevel = ({ level, role }: { readonly level: number; readonly role
 
 export const inheritedEnv = (env: Readonly<Record<string, string | undefined>>): Readonly<Record<string, string>> =>
 	Rec.filterMap(env, (value, key) =>
-		value === undefined || /^HC_TERMINAL_|^PI_OWNED_WORK_/u.test(key) || isRootSessionVariable(key)
-			? Result.failVoid
-			: Result.succeed(value),
+		value === undefined || /^HC_TERMINAL_|^PI_OWNED_WORK_/u.test(key) ? Result.failVoid : Result.succeed(value),
 	);
 
 export const withAgentBin = (agentDir: string) => (env: Readonly<Record<string, string | undefined>>) => {
@@ -102,7 +99,6 @@ export const childExtensions: ReadonlyArray<string> = [
 	`${extensionsFolder}/prompt/index.ts`,
 	`${extensionsFolder}/web/index.ts`,
 	`${extensionsFolder}/claude-accounts/index.ts`,
-	`${extensionsFolder}/phi/index.ts`,
 	`${extensionsFolder}/compaction/index.ts`,
 	`${extensionsFolder}/cache/index.ts`,
 	`${extensionsFolder}/loaded/index.ts`,
@@ -117,7 +113,6 @@ interface BriefCommon extends Omit<ChildPi, "session" | "brief"> {
 	readonly destinationFile: Option.Option<string>;
 	readonly sharedDocuments: ReadonlyArray<string>;
 	readonly instructions: Option.Option<{ readonly file: string; readonly text: string }>;
-	readonly lineage: Standing;
 }
 
 export type Brief =
@@ -181,11 +176,7 @@ export const launch = (cli: (typeof PiCli)["Service"]) => (request: LaunchReques
 		(argv): Pick<RunSpec, "name" | "argv" | "env"> => ({
 			name: terminalNameOf(request.brief.name),
 			argv: ["choom", "-n", oomScoreAdj, "--", ...argv],
-			env: {
-				...request.passEnv,
-				...env,
-				...lineageEnv({ inherited: request.passEnv, lineage: request.brief.lineage }),
-			},
+			env: { ...request.passEnv, ...env },
 		}),
 	);
 };

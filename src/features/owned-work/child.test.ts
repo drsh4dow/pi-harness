@@ -3,9 +3,7 @@ import { expect, test } from "bun:test";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import type { PiCli } from "#src/client/pi/index.ts";
-import type { Standing } from "#src/features/phi/index.ts";
-import { atLevel, type Brief, type ChildRole, childExtensions, launch, selfFromEnv, withAgentBin } from "./child.ts";
+import { atLevel, type ChildRole, childExtensions, selfFromEnv, withAgentBin } from "./child.ts";
 
 const binRows = [
 	{
@@ -76,47 +74,3 @@ test("every child extension is an entrypoint pi can load", () => {
 		expect(Bun.file(entry).size).toBeGreaterThan(0);
 	}
 });
-
-const unstagedCli: (typeof PiCli)["Service"] = {
-	launch: () => Effect.succeed(["pi"] as const),
-	unstage: () => Effect.void,
-	release: Effect.void,
-	adopt: () => Effect.void,
-};
-
-const leafWith = (lineage: Standing): Brief => ({
-	name: "scout",
-	role: "leaf",
-	model: { provider: "ent", id: "claude-opus-5-5" },
-	message: "Read it.",
-	goal: "Cap the retries.",
-	thinking: Option.none(),
-	readOnly: false,
-	state: Option.none(),
-	facts: Option.none(),
-	destinationFile: Option.none(),
-	sharedDocuments: [],
-	instructions: Option.none(),
-	lineage,
-});
-
-const standingLaunched = (passEnv: Readonly<Record<string, string>>, lineage: Standing) =>
-	Effect.map(
-		launch(unstagedCli)({
-			brief: leafWith(lineage),
-			level: 2,
-			childSession: { id: "c", cwd: "/", dir: "/d" },
-			passEnv,
-		}),
-		({ env }) => env["PHI_STANDING"],
-	);
-
-test("a launch never loosens an inherited PHI_STANDING: held stays held under an open brief, and with none inherited the brief's routing is written", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const underHeld = yield* standingLaunched({ PATH: "/bin", PHI_STANDING: "held" }, "open");
-			const fromBrief = yield* standingLaunched({ PATH: "/bin" }, "routing");
-
-			expect({ underHeld, fromBrief }).toEqual({ underHeld: "held", fromBrief: "routing" });
-		}),
-	));
