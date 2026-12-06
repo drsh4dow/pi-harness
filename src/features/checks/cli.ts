@@ -1,6 +1,7 @@
 import * as Arr from "effect/Array";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -31,6 +32,8 @@ const home = Config.String("HOME");
 
 const checkSlots = Config.withDefault(Config.Int("PI_CHECK_SLOTS"), checkSlotsFor(navigator.hardwareConcurrency));
 
+const poll = Config.map(Config.withDefault(Config.Int("PI_CHECK_POLL_MS"), 1000), Duration.millis);
+
 const checkOptions = new Set(["--nice", "--fresh"]);
 
 export const checkCli = ({ args, cwd }: { readonly args: ReadonlyArray<string>; readonly cwd: string }) =>
@@ -45,6 +48,7 @@ export const checkCli = ({ args, cwd }: { readonly args: ReadonlyArray<string>; 
 
 		const { options, command } = parsed.value;
 		const slots = yield* checkSlots;
+		const pollEvery = yield* poll;
 		const homeFolder = yield* home;
 
 		return yield* reported("check")(
@@ -53,6 +57,7 @@ export const checkCli = ({ args, cwd }: { readonly args: ReadonlyArray<string>; 
 				cwd,
 				home: homeFolder,
 				slots,
+				poll: pollEvery,
 				nice: options.includes("--nice"),
 				fresh: options.includes("--fresh"),
 			}),
@@ -85,6 +90,9 @@ export const queueCli = ({ args, cwd }: { readonly args: ReadonlyArray<string>; 
 		}
 
 		const homeFolder = yield* home;
+		const pollEvery = yield* poll;
 
-		return yield* reported(`queue ${name}`)(runQueued({ ...parsed.value, name, cwd, home: homeFolder }));
+		return yield* reported(`queue ${name}`)(
+			runQueued({ ...parsed.value, name, cwd, home: homeFolder, poll: pollEvery }),
+		);
 	});

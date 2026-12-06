@@ -1,5 +1,5 @@
 import * as Arr from "effect/Array";
-import * as Duration from "effect/Duration";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import type * as PlatformError from "effect/PlatformError";
@@ -64,6 +64,7 @@ const holdersIn = (folder: string, tickets: ReadonlyArray<string>) =>
 interface Place {
 	readonly folder: string;
 	readonly places: number;
+	readonly poll: Duration.Duration;
 	readonly onWait: (wait: Wait) => Effect.Effect<void>;
 }
 
@@ -97,7 +98,7 @@ const waitTurn =
 				yield* reportChange(place, { holding, ahead });
 			}
 
-			yield* Effect.sleep(Duration.seconds(1));
+			yield* Effect.sleep(place.poll);
 			yield* waitTurn(place, ticket)(now);
 		});
 

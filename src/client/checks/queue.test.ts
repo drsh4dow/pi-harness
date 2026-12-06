@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Latch from "effect/Latch";
@@ -11,6 +12,8 @@ import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { holdPlace } from "./queue.ts";
 
 const folder = scratchFolder("queue-client-test");
+
+const poll = Duration.millis(20);
 
 const run = <Value, Failure>(body: Effect.Effect<Value, Failure, FileSystem.FileSystem>) =>
 	Effect.runPromise(Effect.provide(body, NodeServices.layer));
@@ -32,6 +35,7 @@ const holder = (counts: { holding: number; most: number }, settled: Latch.Latch,
 			yield* holdPlace({
 				folder: late,
 				places: 1,
+				poll,
 				holder: { command: "check", cwd: late },
 				onWait: () => settled.open,
 			});
@@ -82,14 +86,14 @@ const laneWith = (name: string, others: ReadonlyArray<string>) =>
 	});
 
 const holds = (lane: string, places: number) =>
-	holdPlace({ folder: lane, places, holder: { command: "check", cwd: lane }, onWait: () => Effect.void });
+	holdPlace({ folder: lane, places, poll, holder: { command: "check", cwd: lane }, onWait: () => Effect.void });
 
 const placeOrWait = (lane: string, places: number) =>
 	Effect.gen(function* () {
 		const waited = yield* Latch.make();
 
 		const place = Effect.scoped(
-			holdPlace({ folder: lane, places, holder: { command: "check", cwd: lane }, onWait: () => waited.open }),
+			holdPlace({ folder: lane, places, poll, holder: { command: "check", cwd: lane }, onWait: () => waited.open }),
 		);
 
 		return yield* Effect.raceFirst(Effect.as(place, "held"), Effect.as(waited.await, "waited"));

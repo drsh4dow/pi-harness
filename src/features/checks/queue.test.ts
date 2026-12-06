@@ -17,7 +17,7 @@ const run = <Value, Failure>(body: Effect.Effect<Value, Failure, FileSystem.File
 const queued = (dir: string, script: string) =>
 	Bun.spawn([`${import.meta.dirname}/../../../agent/bin/queue`, "lane", "--", "sh", "-c", script], {
 		cwd: dir,
-		env: { PATH: Bun.env["PATH"] ?? "", HOME: dir },
+		env: { PATH: Bun.env["PATH"] ?? "", HOME: dir, PI_CHECK_POLL_MS: "20" },
 		stderr: "pipe",
 	});
 
