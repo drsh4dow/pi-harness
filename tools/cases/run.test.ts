@@ -69,7 +69,7 @@ const cacheIn = Effect.fn("cacheIn")(function* () {
 	return { dir: `${dir}/pi-cases`, model: "model", reads: true } satisfies Cache;
 });
 
-const rowsOf = (policy: TrialPolicy, replies: ReadonlyArray<Reply>) =>
+const resultsOf = (policy: TrialPolicy, replies: ReadonlyArray<Reply>) =>
 	Effect.gen(function* () {
 		const root = yield* folderWith({ "rules.md": "Rules.\n" });
 		const ask = scripted(replies);
@@ -82,14 +82,10 @@ const rowsOf = (policy: TrialPolicy, replies: ReadonlyArray<Reply>) =>
 
 		yield* eventually(Effect.andThen(clock.adjust("10 seconds"), done), "20 seconds");
 
-		return yield* Fiber.join(fiber);
-	});
+		const rows = yield* Fiber.join(fiber);
 
-const resultsOf = (policy: TrialPolicy, replies: ReadonlyArray<Reply>) =>
-	Effect.map(
-		rowsOf(policy, replies),
-		Arr.map(({ result }) => result),
-	);
+		return Arr.map(rows, ({ result }) => result);
+	});
 
 const answer = (reply: string): Reply => Effect.succeed(reply);
 
@@ -119,23 +115,6 @@ test("by default a case passes with three right answers of three and fails with 
 			const twoRight = yield* resultsOf(standard, Arr.map(["B", "A", "B"], answer));
 
 			expect([threeRight, twoRight]).toEqual([["pass"], ["fail"]]);
-		}),
-	));
-
-test("a reply answers with its first letter, bold or followed by a stop, and an empty reply gives no answer", () =>
-	inTest(
-		Effect.gen(function* () {
-			const lettered = yield* rowsOf(standard, Arr.map(["B", "**B**", "B."], answer));
-			const empty = yield* rowsOf(standard, Arr.map(["", "B", "B"], answer));
-
-			expect(Arr.flatMap(lettered, ({ outcomes }) => outcomes)).toEqual(
-				Arr.replicate(Outcome.Answer({ letter: "B", source: "live" }), 3),
-			);
-			expect(Arr.flatMap(empty, ({ outcomes }) => Arr.map(outcomes, ({ _tag }) => _tag))).toEqual([
-				"NoAnswer",
-				"Answer",
-				"Answer",
-			]);
 		}),
 	));
 
@@ -259,6 +238,65 @@ const countingAsk =
 	(calls: Ref.Ref<ReadonlyArray<Call>>, reply: (call: Call) => Reply): Ask<never> =>
 	(call) =>
 		Effect.andThen(Ref.update(calls, Arr.append(call)), reply(call));
+
+test("a reply answers with its first letter, bold or followed by a stop, and an empty reply gives no answer", () =>
+	inTest(
+		Effect.gen(function* () {
+			const root = yield* folderWith({ "rules.md": "Rules.\n" });
+
+			const run = (replies: ReadonlyArray<string>) =>
+				Effect.flatMap(cacheIn(), (cache) =>
+					runCases({
+						root,
+						cases: [promptCase(["rules.md"])],
+						sides: [workingTree],
+						policy: standard,
+						ask: scripted(Arr.map(replies, answer)),
+						cache,
+					}),
+				);
+
+			const lettered = yield* run(["B", "**B**", "B."]);
+			const empty = yield* run(["", "B", "B"]);
+
+			expect([sourcesOf(lettered), sourcesOf(empty)]).toEqual([
+				["B live", "B live", "B live"],
+				["-", "B live", "B live"],
+			]);
+		}),
+	));
+
+test("an empty cache entry, as a run killed mid-write leaves, misses the cache and the trial asks again", () =>
+	inTest(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const root = yield* folderWith({ "rules.md": "Rules.\n" });
+			const cache = yield* cacheIn();
+			const calls = yield* Ref.make<ReadonlyArray<Call>>([]);
+			const ask = countingAsk(calls, () => answer("B"));
+
+			const run = runCases({
+				root,
+				cases: [promptCase(["rules.md"])],
+				sides: [workingTree],
+				policy: standard,
+				ask,
+				cache,
+			});
+
+			yield* run;
+
+			const entries = yield* fs.readDirectory(cache.dir);
+
+			yield* Effect.forEach(entries, (entry) => fs.writeFileString(`${cache.dir}/${entry}`, ""));
+
+			const rerun = yield* run;
+
+			expect(entries.length).toBe(3);
+			expect(sourcesOf(rerun)).toEqual(["B live", "B live", "B live"]);
+			expect((yield* Ref.get(calls)).length).toBe(6);
+		}),
+	));
 
 test("a rerun on the same text, model and trial reads every trial from the cache and asks nothing", () =>
 	inTest(

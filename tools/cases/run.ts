@@ -138,12 +138,13 @@ const keyOf = (model: string, { systemPrompt, question, trial }: Call) => {
 	);
 };
 
-const cachedTrial = <Requirements>(ask: Ask<Requirements>, { dir, model, reads }: Cache, staging: string) =>
+const cachedTrial = <Requirements>(ask: Ask<Requirements>, { dir, model, reads }: Cache) =>
 	Effect.fn("cachedTrial")(function* (call: Call) {
 		const fs = yield* FileSystem.FileSystem;
 		const key = yield* keyOf(model, call);
 		const file = `${dir}/${key}`;
-		const hit = reads ? yield* Effect.option(fs.readFileString(file)) : Option.none();
+		const read = Effect.map(Effect.option(fs.readFileString(file)), Option.filter(Str.isNonEmpty));
+		const hit = reads ? yield* read : Option.none();
 
 		if (Option.isSome(hit)) {
 			return outcomeOf("cache")(hit.value);
@@ -155,8 +156,7 @@ const cachedTrial = <Requirements>(ask: Ask<Requirements>, { dir, model, reads }
 		);
 
 		if (Outcome.$is("Answer")(outcome)) {
-			yield* fs.writeFileString(`${staging}/${key}`, outcome.letter);
-			yield* fs.rename(`${staging}/${key}`, file);
+			yield* fs.writeFileString(file, outcome.letter);
 		}
 
 		return outcome;
@@ -199,8 +199,6 @@ export const runCases = <Requirements>({
 
 		yield* fs.makeDirectory(cache.dir, { recursive: true });
 
-		const staging = yield* fs.makeTempDirectoryScoped({ directory: cache.dir });
-
 		const pairs = Arr.flatMap(cases, (promptCase) => Arr.map(sides, (side) => ({ promptCase, side })));
 
 		const calls = yield* Effect.forEach(pairs, ({ promptCase, side }) =>
@@ -213,7 +211,7 @@ export const runCases = <Requirements>({
 			),
 		);
 
-		const outcomes = yield* Effect.forEach(Arr.flatten(calls), cachedTrial(ask, cache, staging), {
+		const outcomes = yield* Effect.forEach(Arr.flatten(calls), cachedTrial(ask, cache), {
 			concurrency: concurrentCalls,
 		});
 
@@ -223,7 +221,7 @@ export const runCases = <Requirements>({
 			outcomes: caseOutcomes,
 			result: resultOf(passAt, promptCase.right, caseOutcomes),
 		}));
-	}).pipe(Effect.scoped);
+	});
 
 export const exitCodeOf = (rows: ReadonlyArray<Row>) => {
 	const results = Arr.map(
