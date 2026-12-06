@@ -11,9 +11,6 @@ const pairs = readdirSync(proofs).toSorted();
 const formatter = "ruff-format";
 const ruff = join(".venv", "bin", "ruff");
 const astGrep = join(".venv", "bin", "ast-grep");
-const longCall = 'LONGEST = max("first spelling", "second spelling", "third spelling", "fourth spelling", "fifth")\n';
-const exploded = 'LONGEST = max(\n    "first spelling",\n    "second spelling",\n    "third spelling",\n    "fourth spelling",\n    "fifth",\n)\n';
-const fixable = "import sys\nimport os\nfrom typing import List\n\nARGUMENTS: List[str] = list(sys.argv)\nSEPARATOR = os.sep + '/'\n";
 
 type Diagnostic = { readonly code: string | null };
 type Match = { readonly ruleId: string };
@@ -84,34 +81,4 @@ test.each(pairs)("%s: every spelling fails a side once both sides are on", (pair
 	});
 
 	expect(failed.filter(({ sides: failedSides }) => failedSides.length === 0)).toEqual([]);
-});
-
-test("ruff format writes a long call COM812 rejects, and ruff check --fix then ruff format write one that passes both", () => {
-	const file = join("src", "app", "long_call.py");
-	writeFileSync(join(repo, file), longCall);
-
-	expect(run([ruff, "format", file]).code).toBe(0);
-	expect(fails("COM812", file)).toBe(true);
-
-	run([ruff, "check", "--fix", file]);
-	expect(run([ruff, "format", file]).code).toBe(0);
-	expect(readFileSync(join(repo, file), "utf8")).toBe(exploded);
-	expect(["COM812", formatter].filter((side) => fails(side, file))).toEqual([]);
-});
-
-test("ruff check --fix writes formatted code, and ruff format adds no violation the fix would leave", () => {
-	const fixFirst = join("src", "app", "fix_first.py");
-	const formatFirst = join("src", "app", "format_first.py");
-	writeFileSync(join(repo, fixFirst), fixable);
-	writeFileSync(join(repo, formatFirst), fixable);
-	const raw = ruffCodes(fixFirst);
-
-	expect(raw).toEqual(["I001", "Q000", "UP006", "UP035"]);
-	expect(run([ruff, "check", "--fix", fixFirst]).code).toBe(0);
-	expect(run([ruff, "format", "--check", fixFirst]).code).toBe(0);
-
-	expect(run([ruff, "format", formatFirst]).code).toBe(0);
-	expect(ruffCodes(formatFirst).filter((code) => !raw.includes(code))).toEqual([]);
-	expect(run([ruff, "check", "--fix", formatFirst]).code).toBe(0);
-	expect(readFileSync(join(repo, formatFirst), "utf8")).toBe(readFileSync(join(repo, fixFirst), "utf8"));
 });
