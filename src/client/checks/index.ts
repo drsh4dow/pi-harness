@@ -4,4 +4,4 @@ export { type Receipt, receiptOf, receiptsFolder, recordReceipt } from "./receip
 
 export { keptBytes, type Ran, replay, runShown } from "./run.ts";
 
-export { type Worktree, worktreeAt } from "./tree.ts";
+export { entriesAt, fileAt, type Worktree, worktreeAt } from "./tree.ts";
