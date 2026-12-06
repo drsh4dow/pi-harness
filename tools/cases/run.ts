@@ -20,8 +20,10 @@ export type Side = { readonly kind: "ref"; readonly ref: string } | { readonly k
 
 export const workingTree: Side = { kind: "working tree" };
 
+type Source = "cache" | "live";
+
 export type Outcome = Data.TaggedEnum<{
-	Answer: { readonly letter: string };
+	Answer: { readonly letter: string; readonly source: Source };
 	NoAnswer: { readonly why: string };
 }>;
 
@@ -39,6 +41,13 @@ export interface Row {
 export interface Call {
 	readonly systemPrompt: string;
 	readonly question: string;
+	readonly trial: number;
+}
+
+export interface Cache {
+	readonly dir: string;
+	readonly model: string;
+	readonly reads: boolean;
 }
 
 export type Ask<Requirements> = (call: Call) => Effect.Effect<string, { readonly message: string }, Requirements>;
@@ -78,17 +87,45 @@ const resultOf = (passAt: number, right: Letter, outcomes: ReadonlyArray<Outcome
 	return rightAnswers.length + noAnswers.length >= passAt ? "errored" : "fail";
 };
 
-const outcomeOf = (reply: string) =>
+const outcomeOf = (source: Source) => (reply: string) =>
 	Option.match(Option.fromNullishOr(/[A-Za-z]/u.exec(reply)?.[0]), {
 		onNone: () => Outcome.NoAnswer({ why: `no letter in the reply: ${reply}` }),
-		onSome: (letter) => Outcome.Answer({ letter }),
+		onSome: (letter) => Outcome.Answer({ letter, source }),
 	});
 
-const trial = <Requirements>(ask: Ask<Requirements>, call: Call) =>
-	ask(call).pipe(
-		Effect.timeout(callTimeout),
-		Effect.match({ onFailure: ({ message }) => Outcome.NoAnswer({ why: message }), onSuccess: outcomeOf }),
+const keyOf = (model: string, { systemPrompt, question, trial }: Call) => {
+	const fields = Arr.map([model, systemPrompt, question, String(trial)], (field) => `${field.length}:${field}`);
+	const bytes = new TextEncoder().encode(Arr.join(fields, ""));
+
+	return Effect.map(
+		Effect.promise(() => crypto.subtle.digest("SHA-256", bytes)),
+		(digest) => Buffer.from(digest).toString("hex"),
 	);
+};
+
+const cachedTrial = <Requirements>(ask: Ask<Requirements>, { dir, model, reads }: Cache, staging: string) =>
+	Effect.fn("cachedTrial")(function* (call: Call) {
+		const fs = yield* FileSystem.FileSystem;
+		const key = yield* keyOf(model, call);
+		const file = `${dir}/${key}`;
+		const hit = reads ? yield* Effect.option(fs.readFileString(file)) : Option.none();
+
+		if (Option.isSome(hit)) {
+			return outcomeOf("cache")(hit.value);
+		}
+
+		const outcome = yield* ask(call).pipe(
+			Effect.timeout(callTimeout),
+			Effect.match({ onFailure: ({ message }) => Outcome.NoAnswer({ why: message }), onSuccess: outcomeOf("live") }),
+		);
+
+		if (Outcome.$is("Answer")(outcome)) {
+			yield* fs.writeFileString(`${staging}/${key}`, outcome.letter);
+			yield* fs.rename(`${staging}/${key}`, file);
+		}
+
+		return outcome;
+	});
 
 const textAt = (root: string, side: Side) =>
 	Effect.fn("textAt")(function* (file: string) {
@@ -113,24 +150,35 @@ export const runCases = <Requirements>({
 	sides,
 	policy: { trials, passAt },
 	ask,
+	cache,
 }: {
 	readonly root: string;
 	readonly cases: ReadonlyArray<PromptCase>;
 	readonly sides: ReadonlyArray<Side>;
 	readonly policy: TrialPolicy;
 	readonly ask: Ask<Requirements>;
+	readonly cache: Cache;
 }) =>
 	Effect.gen(function* () {
+		const fs = yield* FileSystem.FileSystem;
+
+		yield* fs.makeDirectory(cache.dir, { recursive: true });
+
+		const staging = yield* fs.makeTempDirectoryScoped({ directory: cache.dir });
+
 		const pairs = Arr.flatMap(cases, (promptCase) => Arr.map(sides, (side) => ({ promptCase, side })));
 
 		const calls = yield* Effect.forEach(pairs, ({ promptCase, side }) =>
-			Effect.map(Effect.forEach(promptCase.context, textAt(root, side)), (texts): Call => ({
-				systemPrompt: Arr.join(texts, "\n\n"),
-				question: `${promptCase.question}\n\n${answerFormat}`,
-			})),
+			Effect.map(Effect.forEach(promptCase.context, textAt(root, side)), (texts) =>
+				Arr.makeBy(trials, (trial): Call => ({
+					systemPrompt: Arr.join(texts, "\n\n"),
+					question: `${promptCase.question}\n\n${answerFormat}`,
+					trial,
+				})),
+			),
 		);
 
-		const outcomes = yield* Effect.forEach(Arr.flatMap(calls, Arr.replicate(trials)), (call) => trial(ask, call), {
+		const outcomes = yield* Effect.forEach(Arr.flatten(calls), cachedTrial(ask, cache, staging), {
 			concurrency: concurrentCalls,
 		});
 
@@ -140,7 +188,7 @@ export const runCases = <Requirements>({
 			outcomes: caseOutcomes,
 			result: resultOf(passAt, promptCase.right, caseOutcomes),
 		}));
-	});
+	}).pipe(Effect.scoped);
 
 export const exitCodeOf = (rows: ReadonlyArray<Row>) => {
 	const results = Arr.map(

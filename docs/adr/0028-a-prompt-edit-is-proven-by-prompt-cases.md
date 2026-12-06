@@ -16,7 +16,8 @@ The prompt layer states the intent of TigerBeetle's Tiger Style without naming i
 
 ## Consequences
 
-- A prompt case measures the choice a model states with the options in view, on one model with thinking off. It shows which way a text steers that choice, not what an agent writes deep in a long task.
+- A prompt case measures the choice a model states with the options in view, on one model at the lowest thinking it allows. That is adaptive thinking at effort low, because claude-opus-5-5 rejects disabled thinking. It shows which way a text steers that choice, not what an agent writes deep in a long task.
 - Nothing runs a prompt case on its own, so a case can go stale until the next edit to its file.
 - Code-enforced behaviors get code tests, not prompt cases.
 - A case runs 3 trials by default and passes at 3 right answers. `--strict` runs 5 trials and passes at 4.
+- Results are cached by content, so a rerun on unchanged text makes no model calls. `--fresh` asks again and replaces the cached results.

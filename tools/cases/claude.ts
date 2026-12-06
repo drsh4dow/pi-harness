@@ -8,6 +8,7 @@ import * as Function from "effect/Function";
 import * as MutableRef from "effect/MutableRef";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
+import * as Rec from "effect/Record";
 
 import {
 	type AccountId,
@@ -35,6 +36,11 @@ const order = Arr.dedupe(
 );
 
 const request = { maxTokens: 16, reasoning: "low" } as const satisfies SimpleStreamOptions;
+
+export const modelIdentity = Arr.join(
+	[`${home}/${modelId}`, ...Arr.map(Rec.toEntries(request), ([name, value]) => `${name} ${String(value)}`)],
+	", ",
+);
 
 const unnamedResetWait = { minutes: 1 };
 
