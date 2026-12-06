@@ -28,6 +28,7 @@ Status `keep` means we keep the local difference. `dropped 2026-12-03` means the
 | Upstream's never-block-on-the-human principle logs a problem and fixes it in the next round. We only fix a skill or playbook that breaks mid-task, in its own PR. | looser    | Commit 9275cea2 says `root.md` holds all of it. `root.md` lacks this clause.                                   | keep               |
 | Upstream's `bug-fix.md` and `autonomous-run.md` wake with `/loop`. We wake with a `watch` on `sleep` or `gh pr checks --watch`.                                   | different | Cursor's `/loop`, which pi lacks                                                                               | keep               |
 | Upstream's `opening-a-pr.md` runs `/deslop` before a commit. We run one `code-simplification` pass over the whole diff.                                           | different | Cursor's `cursor-team-kit`, which pi lacks                                                                     | keep               |
+| Upstream's no-prose audits `.cursor/rules/**` and `.cursor/skills/**` and ends "Use for /no-prose." Ours audits `.pi/**` and `.agents/skills/**` and drops it.    | different | Cursor's folders, which pi lacks. Pi names the command `/skill:no-prose`, as commit 136de0eb did for reframe.  | keep               |
 
 ## Delegates and their context
 
