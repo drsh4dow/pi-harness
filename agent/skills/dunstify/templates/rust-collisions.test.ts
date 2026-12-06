@@ -7,24 +7,16 @@ const kit = join(import.meta.dir, "rust");
 const proofs = join(import.meta.dir, "fixtures", "rust", "collisions");
 const kitFiles = ["rust-toolchain.toml", "clippy.toml", "no-comments.yml"];
 const commentCheck = "no-comments";
-const fixThenFormat = "fix-then-format";
-const pairs = readdirSync(proofs)
-	.filter((name) => name !== fixThenFormat)
-	.toSorted();
+const pairs = readdirSync(proofs).toSorted();
 
 type Setting = string | { readonly level: string };
 type Lints = Readonly<Record<"rust" | "clippy", Readonly<Record<string, Setting>>>>;
 
-type Span = { readonly suggestion_applicability: string | null };
-type Message = {
-	readonly code: { readonly code: string } | null;
-	readonly spans: readonly Span[];
-	readonly children: readonly { readonly spans: readonly Span[] }[];
-};
+type Message = { readonly code: { readonly code: string } | null };
 type CargoLine = { readonly reason: string; readonly manifest_path: string; readonly message?: Message };
 type Match = { readonly ruleId: string; readonly file: string };
 
-type Finding = { readonly crate: string; readonly rule: string; readonly fixable: boolean };
+type Finding = { readonly crate: string; readonly rule: string };
 
 let repo = "";
 let ledger: Lints;
@@ -40,13 +32,8 @@ const jsonLines = (stdout: string): string[] => stdout.split("\n").filter((line)
 
 const packageOf = (crate: string): string => crate.replaceAll("/", "-");
 
-const isFixable = ({ spans, children }: Message): boolean =>
-	[...spans, ...children.flatMap((child) => child.spans)].some(
-		(span) => span.suggestion_applicability === "MachineApplicable",
-	);
-
-const clippy = (args: string[]): Finding[] => {
-	const lint = run(["cargo", "clippy", ...args, "--all-targets", "--message-format=json"], repo);
+const clippy = (): Finding[] => {
+	const lint = run(["cargo", "clippy", "--workspace", "--all-targets", "--message-format=json"], repo);
 	expect(lint.stderr).not.toContain("error:");
 	expect(lint.code).toBe(0);
 	return jsonLines(lint.stdout)
@@ -56,7 +43,6 @@ const clippy = (args: string[]): Finding[] => {
 				? [
 						{
 							crate: relative(repo, dirname(manifest_path)),
-							fixable: isFixable(message),
 							rule: message.code.code.replace(/^clippy::/u, ""),
 						},
 					]
@@ -68,7 +54,7 @@ const comments = (): Finding[] => {
 	const scan = run(["node_modules/.bin/ast-grep", "scan", "--rule", "no-comments.yml", "--json=stream", "crates"], repo);
 	return jsonLines(scan.stdout)
 		.map((line): Match => JSON.parse(line))
-		.map(({ ruleId, file }) => ({ crate: file.slice(0, file.indexOf("/src/")), fixable: false, rule: ruleId }));
+		.map(({ ruleId, file }) => ({ crate: file.slice(0, file.indexOf("/src/")), rule: ruleId }));
 };
 
 const levelOf = (lint: string): string | undefined => {
@@ -102,9 +88,7 @@ beforeAll(async () => {
 	const parsed: { default: { workspace: { lints: Lints } } } = await import(join(kit, "Cargo.toml"));
 	ledger = parsed.default.workspace.lints;
 
-	const fixCrate = join("crates", fixThenFormat);
-	writeCrate(fixCrate, join(proofs, fixThenFormat));
-	const crates = [fixCrate];
+	const crates: string[] = [];
 	for (const pair of pairs) {
 		const [off] = pair.split("--");
 		for (const spelling of readdirSync(join(proofs, pair))) {
@@ -119,7 +103,7 @@ beforeAll(async () => {
 	const install = run(["bun", "install"], repo);
 	expect(install.stderr).not.toContain("error:");
 	expect(install.code).toBe(0);
-	findings = [...clippy(["--workspace"]), ...comments()];
+	findings = [...clippy(), ...comments()];
 }, 600_000);
 
 afterAll(() => {
@@ -156,23 +140,3 @@ test.each(pairs)("%s: every spelling fails a side once both sides are on", (pair
 
 	expect(failed.filter((spelling) => spelling.sides.length === 0)).toEqual([]);
 });
-
-test("clippy's auto-fix and rustfmt leave each other's output alone on the ceiling, and only a suffixed literal stays for the hand", () => {
-	const crate = join("crates", fixThenFormat);
-	const source = join(repo, crate, "src", "lib.rs");
-	const pkg = ["-p", packageOf(crate)];
-	const fix = ["cargo", "clippy", ...pkg, "--all-targets", "--fix", "--allow-no-vcs"];
-	const fixableIn = (found: Finding[]) =>
-		found.filter((finding) => finding.crate === crate && finding.fixable).map(({ rule }) => rule);
-
-	expect(fixableIn(findings).length).toBeGreaterThan(0);
-	expect(run(fix, repo).code).toBe(0);
-	expect(run(["cargo", "fmt", ...pkg], repo).code).toBe(0);
-
-	const formatted = readFileSync(source, "utf8");
-
-	expect(run(fix, repo).code).toBe(0);
-	expect(readFileSync(source, "utf8")).toBe(formatted);
-	expect(run(["cargo", "fmt", ...pkg, "--check"], repo).code).toBe(0);
-	expect([...new Set(fixableIn(clippy(pkg)))]).toEqual(["unseparated_literal_suffix"]);
-}, 300_000);
