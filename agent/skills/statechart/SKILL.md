@@ -9,33 +9,13 @@ Draw how a TLA+ system moves between states or how a Lean 4 proof works, in the 
 
 ## Run
 
-`scripts/statechart` runs `scripts/statechart.ts` with Node 22.18 to 22.x, Node 23.6 or later, Bun 1.1.5 or later, or Deno 2.0 or later. The first positional argument picks TLA+ or Lean 4 mode. `--out DIR` must be new or empty in both modes.
+Run `scripts/statechart` with no arguments for its usage, flags, defaults, view exports and exit codes. The first positional argument picks TLA+ or Lean 4 mode. Work in a scratch folder outside the repo, and point `--out` there so charts stay out of your checkout.
 
-### TLA+ models
-
-Work in a scratch folder outside the repo, write a TLA+ spec and its config, and run:
-
-```sh
-<skill dir>/scripts/statechart SPEC.tla [--config FILE] [--view FILE] [--out DIR]
-```
-
-The first TLA+ run installs TLC and Java with mise and needs network access. `--tactics` applies only to `.lean` files and exits 2 on `.tla` inputs.
-
-### Lean 4 proofs
-
-Run against a `.lean` file pinned to Lean `v4.34.1`, or a standalone `.lean` file with no `lean-toolchain`:
-
-```sh
-<skill dir>/scripts/statechart FILE.lean THEOREM [--view FILE] [--tactics] [--out DIR]
-```
-
+- The first TLA+ run installs TLC and Java with mise and needs network access.
+- A Lean 4 file must pin Lean `v4.34.1`, or be a standalone `.lean` file with no `lean-toolchain`.
 - `THEOREM` takes a full declaration name or a unique dotted suffix in `FILE.lean`. Unsafe declarations and non-theorem definitions exit 2.
-- Point `--out` at a scratch folder outside the repo so charts stay out of your checkout. Without `--out`, output goes to `<short-theorem>-proof` beside `FILE.lean`.
-- `--view FILE` applies a plain-English view module to `lemmas.mmd` and `proof.mmd`.
-- `--tactics` shows raw Lean tactic lines inside `proof.mmd` boxes.
-- `--config` applies only to TLA+ specs and exits 2 on `.lean` inputs.
-- Toolchain lookup checks `LEAN_SYSROOT`, then `lean` and `lake` on `PATH` from the package root, then a pinned `mise` `http:lean` install for `v4.34.1`. Every resolved binary must report `v4.34.1`. Any other pin or version exits 2.
-- Runs on a Lake package call `lake setup-file` in place. `lake setup-file` writes the gitignored `.lake/` folder and may create `lake-manifest.json` when the package has none. Copy the Lake package into a temporary folder first so `.lake/` stays out of your checkout.
+- Toolchain lookup checks `LEAN_SYSROOT`, then `lean` and `lake` on `PATH` from the package root, then a pinned `mise` `http:lean` install for `v4.34.1`. Every resolved binary must report `v4.34.1`.
+- A run on a Lake package calls `lake setup-file` in place, which writes the gitignored `.lake/` folder and may create `lake-manifest.json`. Copy the Lake package into a temporary folder first.
 
 ## TLA+ workflow
 
@@ -47,11 +27,7 @@ Run against a `.lean` file pinned to Lean `v4.34.1`, or a standalone `.lean` fil
 
 ### Pick the TLA+ chart
 
-Put the operator's state labels, arrow labels, phases, colors, and title in a `--view FILE` module. Its `state(vars)` export picks the chart shape:
-
-- A string draws a flat chart: `export const state = (v) => (v.paid ? "Paid" : "Paying");`
-- An array draws parent states: `export const state = (v) => v.main.split(".");`
-- An object draws one parallel region per key: `export const state = (v) => ({ Playback: v.playback, Volume: v.volume });`
+Put the operator's state labels, arrow labels, phases, colors, and title in a `--view FILE` module. The usage names the chart shape each return type of `state(vars)` draws. For parent states, split a dotted name, such as `(v) => v.main.split(".")`.
 
 Label states with what the operator sees or cares about, such as "Paying" or "Lease held, write pending", without variable names. In `vars`, a TLA+ sequence is an object keyed from 1, so `v.pc[1]` is `pc[1]`. A set is an array.
 
@@ -59,11 +35,7 @@ Export `step(action, from, to)` to label arrows from the TLC action name and the
 
 When a step requires a condition, append it in brackets in the operator's words, such as `you press play [while the file loads]`. In a regions chart, omit brackets for other regions. The command adds other-region conditions automatically, such as `[when Offline]`, and custom brackets overwrite them. When an unlabeled value decides the target state, name the outcome in the label, such as "the roster read fails".
 
-The view can also export three optional properties:
-
-- `group(vars)` returns a phase name. A chart state gets no color when its model states belong to different groups.
-- `colors` maps each group name to `blue`, `orange`, `purple`, `yellow`, `teal`, `tan`, or `pink`.
-- `title` sets the chart heading.
+A chart state gets no `group()` color when its model states belong to different groups.
 
 Make `state()`, `group()`, and `step()` depend only on their arguments. The command calls `state()` and `group()` at most once per model state, calls `step()` at most once per step, and reuses those answers for both the chart and `report.md`.
 
@@ -89,8 +61,8 @@ Aim for 20 arrows or fewer. First coarsen `state()` labels. Merge values that be
 
 One run elaborates `FILE.lean` once and writes up to four files into `--out`:
 
-- `lemmas.mmd` draws the theorem dependency `flowchart TD`, capped at 60 nodes. Each lemma leads with its docstring summary, clipped on word or clause boundaries, above its short name, and the legend notes `Arrows mean uses`. Solid edges cross compiler auxiliaries only. Dotted `via def` edges cross user definitions, opaques, or inductives. Thick edges trace shortest unproven paths.
-- `proof.mmd` draws the proof tree `flowchart TD` when the theorem has tactic steps, capped at 40 blocks. Boxes omit type and binder preambles and strip repeated parent prefixes like `mp.` from nested splits. They translate the standard Lean case tags `mp`, `mpr`, `inl`, `inr`, `zero`, `succ`, `nil`, `cons`, `true`, and `false` into plain English. Without `--tactics`, boxes omit raw tactic scripts and show claims, new local assumptions, invoked lemmas, and outcomes: `Proven`, `Unproven gap (sorry)`, `Failing step`, `Open goal`, or `Depends on unproven gap`.
+- `lemmas.mmd` draws the theorem dependency `flowchart TD`, capped at 60 nodes. Dotted `via def` edges cross user definitions, opaques, or inductives. Thick edges trace shortest unproven paths.
+- `proof.mmd` draws the proof tree `flowchart TD` when the theorem has tactic steps, capped at 40 blocks. Each box shows a claim, new local assumptions, invoked lemmas, and an outcome: `Proven`, `Unproven gap (sorry)`, `Failing step`, `Open goal`, or `Depends on unproven gap`.
 - `report.md` lists the audit verdict, shortest unproven paths, full axiom list, untruncated hypotheses, goals, and tactic scripts per block, lemma statements, and Lean diagnostics scoped to the target theorem.
 - `facts.json` stores `format: 1` JSON from `scripts/lean/Extract.lean`.
 
@@ -110,14 +82,9 @@ The compiler enforces three soundness rules:
 - A view can never change trust classes or turn an unproven branch green. Status classes, red or amber shapes, thick edges, and trust badges always come from Lean facts.
 - When a view hides a clean supporting lemma, the compiler bridges transitive dependency edges across it, preserves all axioms so `checkAxioms` still agrees with `Lean.collectAxioms`, and records the hidden count in the chart legend and `report.md`.
 
-### Exit codes and trust boundary
+### Trust boundary
 
-- Exit `0` means a closed proof that uses at most `propext`, `Classical.choice`, and `Quot.sound`.
-- Exit `1` means an audit finding: `sorry`, a failing step in the target theorem, an open goal, unchecked native code such as `native_decide` or `Lean.ofReduceBool`, or a custom axiom.
-- Exit `2` means invalid arguments, a bad `--view` export or soundness violation, an unsupported Lean pin, a `module`-header file, a missing or ambiguous theorem, or a `checkAxioms` or `checkTree` invariant failure.
-- Exit `130` or `143` means `SIGINT` or `SIGTERM` stopped the run, killed the worker process group, and wrote nothing.
-
-Tactic extraction elaborates package code, so Lean charts explain proofs and do not replace a standalone build or axiom verification gate.
+Exit 0 allows only the axioms `propext`, `Classical.choice`, and `Quot.sound`. Unchecked native code such as `native_decide` or `Lean.ofReduceBool` exits 1. Tactic extraction elaborates package code, so Lean charts explain proofs and do not replace a standalone build or axiom verification gate.
 
 ## Show the chart
 

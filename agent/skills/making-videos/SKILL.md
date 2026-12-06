@@ -45,11 +45,9 @@ Take these in order. Each ends on its done-when.
 3. **Voice.** `scripts/narrate.py script.json` writes `narration.wav` and `voice.json`, the clock every later block reads. It prints the voice that ran; say which one. When no voice in its chain works (a bad key, no credits, a spent daily quota), stop and ask the step 0 question again. When `narrate.py` prints more than 175 words a minute while speaking in a Gemini voice, slow it with `--style`, never by stretching its audio. Mark has no speed setting, so take his pace as it comes, up to 205, and do not add commas or split lines to slow him. A voice at 0.7, stretched again so each caption held 1.5 s, sounded to the viewer "like it is talking 0.5x"; that hold is for captions-only videos, which run `--voice captions`. With checkpoints on, first render a chapter in two or three voices with `--voices` and wait for the user's pick. Done when `narrate.py` reports a longest quiet gap of 0.5 s or less in the voice that will ship. Every take and scene is timed to this file, so a later voice change means new takes.
 4. **Picture.** Read the reference for where the picture comes from:
 
-   | Picture                                                     | Read                                                         |
-   | ----------------------------------------------------------- | ------------------------------------------------------------ |
-   | A web app in a browser                                      | [references/capture-web.md](references/capture-web.md)       |
-   | An Android or iOS app                                       | [references/capture-mobile.md](references/capture-mobile.md) |
-   | Motion graphics, a promo, an explainer, a terminal tutorial | [references/compose.md](references/compose.md)               |
+   - A web app in a browser: [references/capture-web.md](references/capture-web.md).
+   - An Android or iOS app: [references/capture-mobile.md](references/capture-mobile.md).
+   - Motion graphics, a promo, an explainer or a terminal tutorial: [references/compose.md](references/compose.md).
 
    Re-take or re-cut before the watch only for what a watcher would rank a blocker: a false or unshown claim, a privacy break, or a failed check. A miss on another rule, such as a screen still for over 2 s, is a should-fix that step 8 leaves to the user.
    Done when you have looked at full-size frames of every take or scene yourself, and each logged click or tap lands on the frame where the UI reacts, measured on the take's clock.
@@ -77,14 +75,5 @@ Take these in order. Each ends on its done-when.
 ## Scripts
 
 All in `scripts/`. Each prints `--help`, takes parameters, and has a self-test; `scripts/self-test` runs them all. Run each as an executable so its `uv run --quiet --script` shebang installs what it declares. The tools they need are in [references/setup.md](references/setup.md).
-
-| Script                                                                   | Block                                                                          |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| `narrate.py`, `tts.py`                                                   | voice: lines to `narration.wav` and `voice.json`, cached per line              |
-| `window.py`, `drive.py`, `cdp.mjs`, `mask.js`                            | web capture: full window on Xvfb, human input, events log, privacy mask        |
-| `cut.py`                                                                 | cut takes from `EDIT.json`: one scale, rings, outlines, captions, chips, voice |
-| `mix.sh`, `music.sh`                                                     | voice plus an optional music bed, ducked, to -16 LUFS                          |
-| `check.sh` (runs `sync.py`, `framing.py`, `overlays.py`, `framediff.py`) | checks on the export; `--setup` checks the machine first                       |
-| `frames.py`                                                              | frames by index for your eyes and the watchers'                                |
 
 `templates/remotion/` is the starter for composed films.
