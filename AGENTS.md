@@ -2,20 +2,18 @@
 
 Run `bun run check` before every push. It must exit 0.
 
-Read `CODING_STANDARDS.md` before you write code, change a gate's config, or change the harness's prompts.
-
-Markdown documents as well as anything that goes into the agent system prompt should be treated as code, as it is the most critical piece of infrastructure for agents, no dead prose.
+Markdown and everything that reaches the system prompt is code. Delete dead prose.
 
 ## Agent skills
 
 ### Issue tracker
 
-Issues live in this repo's GitHub Issues, managed with `gh`. See `docs/agents/issue-tracker.md`.
+GitHub Issues in this repo, managed with `gh`. PRs are not a request surface. The `gh` operations, Wayfinding operations included, live in `agent/skills/setup-matt-pocock-skills/issue-tracker-github.md`.
 
 ### Triage labels
 
-The five default triage labels, used as-is. See `docs/agents/triage-labels.md`.
+The five default triage labels, used as-is.
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context. `GLOSSARY.md` and `docs/adr/` at the repo root.
