@@ -1,7 +1,7 @@
 ---
 name: sharpen
 description: Make a task deeper, not bigger, then rewrite its prompt. Use when asked to sharpen a task or prompt.
-disable-model-invocation: true
+for: [root]
 ---
 
 I want a deeper version of this task, not a bigger one. Before rewriting it, do four things:

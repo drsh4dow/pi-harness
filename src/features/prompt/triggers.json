@@ -720,6 +720,18 @@
 			}
 		]
 	},
+	"sharpen": {
+		"positive": [
+			{
+				"prompt": "I want a deeper version of this task, not a bigger one. Don't start it yet."
+			}
+		],
+		"negative": [
+			{
+				"prompt": "Restate in your own words what you think my goals are"
+			}
+		]
+	},
 	"shipping": {
 		"positive": [
 			{
