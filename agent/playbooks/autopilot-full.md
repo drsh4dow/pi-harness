@@ -1,5 +1,5 @@
 ---
-when: A queue of independent PRs run to merged with full autonomy. One owner per PR carries build through merge, and the root swarm-verifies each PR before its owner merges ("autopilot this queue", "full autopilot", one-owner-per-PR programs).
+when: Autopilot a PR queue, one owner per PR, to merged, or in no-merge mode to a verified stack the operator lands.
 for: [root]
 ---
 
@@ -30,5 +30,13 @@ A verdict covers one patch and green CI covers one head. Step 4 runs a full swar
    On the operator's go, arm a `watch` on `sleep 3600`, rearmed at each tick, to audit until no delegated work is left, because long runs drift and agents stall silently. Each tick re-reads this playbook from trunk and fixes drift, such as an unreported head or an unrecorded agent, by having its owner record it, because drift is a gap in the record, not a stall. It probes every agent, down to the leaf lanes, and judges each by its side effects, because status text and summaries can hide a stuck child. An agent is stuck when it errors, cannot start turns, or shows nothing new past its stuck-after runtime, and so is an owner that has neither pushed nor written a trail row by the first tick. One waiting on you or the operator is not stuck, so answer it. Replace a stuck agent at once, without waiting for its stop to land. A tick that changed something for the operator ends by catching them up per the **ketchup** skill, and one that changed nothing stays quiet.
 
 7. **Stand down at once on the operator's stop.** A hold reaches every owner as a zero-writes order. Each reports where it stands and keeps its brief until the operator releases it.
+
+#### No-merge mode
+
+Run this mode when the operator lands the PRs ("autopilot, don't merge", "build the stack, I'll land it").
+
+- **In place of step 5, stop at verified.** Stop when each PR is verified and green at its current head, then hand the PRs to the operator. After the handoff, nobody pushes without the operator's go. Every tick's `watch` command names the mode (`sleep 3600 && echo autopilot-full no-merge mode`), so each tick sees the no-merge rule.
+- **Stack a PR only when it builds on another PR.** This is the one exception to step 3. Base the PR on the other PR's branch in place of trunk, per `playbooks/opening-a-pr.md`. In place of step 2's rebase onto trunk, each PR rebases onto its parent PR's branch, and the stack root rebases onto trunk. A new head on the lower PR restacks the PRs above it, and a PR whose `git patch-id` the restack leaves unchanged keeps its verdict.
+- The reply lists each PR with its verdict in place of what merged.
 
 **Reply:** catch the operator up per the **ketchup** skill, covering each PR's state and verdict, what merged, countersigns and why, open operator gates, and known limits, with links to each PR and the trails.

@@ -1,5 +1,5 @@
 ---
-when: Debugging anything, or about to add a guard, retry, fallback, or clamp at the place where a symptom showed up.
+when: Debugging, or about to add a guard, retry, fallback, or clamp where a symptom showed up.
 ---
 
 # Fix Root Causes

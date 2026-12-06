@@ -1,5 +1,5 @@
 ---
-when: Asked to land or ship a green stack. The half after Babysit. Independently verifying a green stack, then landing the contiguous verified run bottom-up through `gh stack`.
+when: Asked to land or ship a green stack, verifying each PR, then landing the verified run bottom-up.
 for: [root]
 ---
 

@@ -13,7 +13,7 @@ import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
 import type { Static } from "typebox";
 
-import { Design, PiCli, piCliLayer, readStagedBrief } from "#src/client/pi/index.ts";
+import { Design, PiCli, piCliLayer, readStagedBrief, type StagedBrief } from "#src/client/pi/index.ts";
 import { callerOf, delegate, host, pinned, runtime, started, table } from "#src/features/owned-work/brief.fixture.ts";
 import { type Brief, launch } from "#src/features/owned-work/child.ts";
 import { Tools } from "#src/features/owned-work/session/index.ts";
@@ -216,6 +216,50 @@ test("a verifier's staged brief names the pull request and the head its parent p
 			);
 
 			expect(staged).toMatchObject({ role: "leaf", review: { pr: "o/r#7", head: pinned.head } });
+		}),
+	));
+
+const stagedFor = (call: Static<DelegateParams>, id: string) =>
+	startedBy(delegate, call).pipe(Effect.flatMap(stagedAs(id, 2)), Effect.flatMap(readStagedBrief));
+
+const publishOf = (brief: StagedBrief) => ({
+	role: brief.role,
+	allowPublish: brief.role === "leaf" ? Option.fromUndefinedOr(brief.allowPublish) : Option.none(),
+});
+
+test("a leaf started with allowPublish stages it, and one started without it stages none", () =>
+	staging.runPromise(
+		Effect.gen(function* () {
+			const publishing = yield* stagedFor({ ...leafCall, goal, allowPublish: true }, "publishing");
+			const plain = yield* stagedFor({ ...leafCall, goal }, "plain");
+
+			expect(Arr.map([publishing, plain], publishOf)).toEqual([
+				{ role: "leaf", allowPublish: Option.some(true) },
+				{ role: "leaf", allowPublish: Option.none() },
+			]);
+		}),
+	));
+
+test("an owner call that names allowPublish is a tool error, and starts nothing", () =>
+	runtime.runPromise(
+		Effect.gen(function* () {
+			const { isError, details } = yield* Effect.promise(() =>
+				delegate.execute(
+					"call",
+					{ ...leafCall, role: "owner", design: "yours", goal, allowPublish: true },
+					undefined,
+					undefined,
+					callerOf(),
+				),
+			);
+
+			const { message } = yield* Schema.decodeUnknownEffect(Refusal)(details);
+
+			expect({ isError, started: started.splice(0), names: Str.includes("`allowPublish`")(message) }).toEqual({
+				isError: true,
+				started: [],
+				names: true,
+			});
 		}),
 	));
 

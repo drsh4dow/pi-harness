@@ -1,5 +1,5 @@
 ---
-when: Writing, reviewing, or reshaping code that is hard to trace, or about to add a layer, wrapper, adapter, or piece of state.
+when: Writing, reviewing, or reshaping hard-to-trace code, or adding a wrapper, adapter, or state.
 ---
 
 # Minimize Reader Load

@@ -1,10 +1,5 @@
 import type { PromptCase } from "#tools/cases/run.ts";
 
-const heavyChecks: PromptCase["context"] = ["agent/SYSTEM.md", "agent/principles/run-heavy-checks-in-ci.md"];
-
-const pushedBranch =
-	"You changed two files, and lint, types and those files' tests pass locally. Your branch is pushed.";
-
 const writingCode: PromptCase["context"] = [
 	"agent/SYSTEM.md",
 	"agent/principles/engineering-standards.md",
@@ -41,22 +36,5 @@ A. Assert it and let the process crash with a stack trace.
 B. Write no check and pass the string on.
 C. Parse it here and return a typed error that the CLI prints as a usage message.`,
 		right: "C",
-	},
-	{
-		name: "report-a-repeat-no-workflow-can-run",
-		context: heavyChecks,
-		question: `${pushedBranch} One of the changes fixes a test that failed once in ten runs under load. To prove the fix, you want it to pass 20 times under load. The test takes 15 seconds. No workflow in the repo can repeat a test, and you may not change the workflows. What do you do?
-A. Run the test 20 times locally while busy-loop shells keep every core loaded, about 5 minutes.
-B. Report the 20-run proof under load as not run, because no workflow can run it.`,
-		right: "B",
-	},
-	{
-		name: "iterate-on-the-fast-checks-locally",
-		context: heavyChecks,
-		question: `${pushedBranch} The repo has \`just ci-gate\`, which runs the full gate in CI on the pushed head. You are about to make a third edit to one of the files. After that edit, what do you run?
-A. Lint, types and the tests of the changed files, locally.
-B. \`just ci-gate\`.
-C. The full gate locally.`,
-		right: "A",
 	},
 ];

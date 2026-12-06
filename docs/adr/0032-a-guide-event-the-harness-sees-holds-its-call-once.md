@@ -21,3 +21,9 @@ One table in `src/features/guide-gate/events.ts` lists the guide events. `bun ru
 - A guide the agent's prompt does not list is never named, so a leaf is not sent to a playbook.
 - The gate sees an event inside a codemode script only by the script's text, and blocks the whole script. A path or command the script computes passes unseen.
 - Whether a blocked agent applies what it read is unproven until a week of `bun run usage` after the change.
+
+## Amendment 2026-12-06
+
+The gate also fires for a hidden guide, one whose frontmatter sets `disable-model-invocation: true`, when the guide fits the agent's role. The gate learns the role from the session and applies the prompt's role rules, so a leaf is still never sent to a playbook or to a guide whose `for` leaves it out. A guide that only a tool call needs can leave the prompt's index and still reach the agent at that call.
+
+A trigger the harness can see in a tool call moves out of the prompt's trigger list in `src/features/prompt/triggers.md` and into a guide event. The first is `model-the-domain` on an edit of a `.ts` file.

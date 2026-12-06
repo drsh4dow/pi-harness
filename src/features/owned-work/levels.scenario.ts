@@ -8,6 +8,7 @@ import * as Str from "effect/String";
 
 import { terminalNameOf } from "#src/client/terminals/index.ts";
 import { treeReader } from "#src/features/cost/index.ts";
+import { stateTemplate } from "#src/features/state-folder/index.ts";
 import {
 	type Asked,
 	type Loaded,
@@ -145,7 +146,10 @@ const rootTurn = ({ turn }: Asked) => {
 			calls: [
 				{
 					name: "write",
-					input: { path: "~/.local/state/pi-agent/levels-scenario/work/STATE.md", content: "# Levels scenario\n" },
+					input: {
+						path: "~/.local/state/pi-agent/levels-scenario/work/STATE.md",
+						content: `# Levels scenario\n\n${stateTemplate}`,
+					},
 				},
 			],
 		});

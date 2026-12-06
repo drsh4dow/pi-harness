@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
-import type * as ChildProcess from "effect/process/ChildProcess";
+import type * as PlatformError from "effect/PlatformError";
+import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
@@ -30,3 +31,16 @@ export const stdoutOf = <Failure>({
 			Effect.map(({ stdout }) => stdout),
 		),
 	);
+
+export const passthrough = ({
+	binary,
+	args,
+}: {
+	readonly binary: string;
+	readonly args: ReadonlyArray<string>;
+}): Effect.Effect<ChildProcessSpawner.ExitCode, PlatformError.PlatformError, ChildProcessSpawner.ChildProcessSpawner> =>
+	Effect.flatMap(ChildProcessSpawner.ChildProcessSpawner, (spawner) => {
+		const command = ChildProcess.make(binary, args, { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+
+		return Effect.scoped(Effect.flatMap(spawner.spawn(command), (handle) => handle.exitCode));
+	});

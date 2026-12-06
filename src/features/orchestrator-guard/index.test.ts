@@ -1,9 +1,14 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 
 import type { ToolCallEvent } from "@earendil-works/pi-coding-agent";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 
-import { orchestratorGuard, refusalOf } from "./index.ts";
+import { PiCli, piCliLayer, type StagedBrief } from "#src/client/pi/index.ts";
+import { orchestratorGuard, publishRefusal, refusalOf } from "./index.ts";
 
 const home = "/home/u";
 const sessionDir = "/home/u/.pi/agent/sessions/--home-u-repo--";
@@ -30,17 +35,28 @@ interface Call {
 	readonly env: Readonly<Record<string, string>>;
 	readonly event: ToolCallEvent;
 	readonly session?: string;
+	readonly id?: string;
 }
 
-const guarded = ({ env, event, session = sessionDir }: Call) =>
+const guarded = ({ env, event, session = sessionDir, id = "self" }: Call) =>
 	Effect.promise(() =>
-		orchestratorGuard(env)(event, { cwd: "/home/u/repo", sessionManager: { getSessionDir: () => session } }),
+		orchestratorGuard(env)(event, {
+			cwd: "/home/u/repo",
+			sessionManager: { getSessionDir: () => session, getSessionId: () => id },
+		}),
 	);
 
 const expectRefused = (call: Call, refused: { readonly tool: "edit" | "write"; readonly path: string }) =>
 	Effect.runPromise(
 		Effect.map(guarded(call), (result) => {
 			expect(result).toEqual({ block: true, reason: refusalOf(refused) });
+		}),
+	);
+
+const expectBlocked = (call: Call, reason: string) =>
+	Effect.runPromise(
+		Effect.map(guarded(call), (result) => {
+			expect(result).toEqual({ block: true, reason });
 		}),
 	);
 
@@ -115,3 +131,142 @@ test("a call that is not an edit or a write goes through", () =>
 	expectThrough([
 		{ env: root, event: { type: "tool_call", toolCallId: "c3", toolName: "bash", input: { command: "touch a" } } },
 	]));
+
+const briefs = `${Bun.env["TMPDIR"] ?? "/tmp"}/orchestrator-guard-test-${String(process.pid)}`;
+
+const plainBrief: Extract<StagedBrief, { readonly role: "leaf" }> = {
+	role: "leaf",
+	goal: "Cap the retries.",
+	state: Option.none(),
+	facts: Option.none(),
+	destinationFile: Option.none(),
+	sharedDocuments: [],
+	instructions: Option.none(),
+};
+
+const staged = (id: string, brief: StagedBrief) =>
+	Effect.flatMap(PiCli, (pi) =>
+		Effect.andThen(
+			pi.launch({
+				session: { id, cwd: "/", dir: briefs },
+				name: id,
+				message: "m",
+				model: { provider: "a", id: "b" },
+				thinking: Option.none(),
+				readOnly: false,
+				brief,
+			}),
+			pi.release,
+		),
+	);
+
+const stagingLayer = Layer.provideMerge(piCliLayer([]), NodeServices.layer);
+
+const stagedBoth = Effect.all([
+	staged("plain", plainBrief),
+	staged("publishing", { ...plainBrief, allowPublish: true }),
+]);
+
+beforeAll(() => Effect.runPromise(Effect.provide(stagedBoth, stagingLayer)));
+
+afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${briefs}`.quiet())));
+
+const bash = (command: string): ToolCallEvent => ({
+	type: "tool_call",
+	toolCallId: "c4",
+	toolName: "bash",
+	input: { command },
+});
+
+const codemode = (code: string): ToolCallEvent => ({
+	type: "tool_call",
+	toolCallId: "c5",
+	toolName: "codemode",
+	input: { code },
+});
+
+const plainLeaf = (event: ToolCallEvent): Call => ({ env: leaf, event, session: briefs, id: "plain" });
+
+const publishingLeaf = (event: ToolCallEvent): Call => ({ env: leaf, event, session: briefs, id: "publishing" });
+
+const published = [
+	'git commit -m "Cap the retries"',
+	"cd repo && git push origin t2/a4-leaf-guard",
+	"git -C . commit -am wip",
+	"FOO=1 git push",
+	"gh pr create --title x --body y",
+	"gh pr merge 3",
+	"git --no-pager -c user.name=x commit -m x",
+	'  BAR="a b" git -C "my repo" push',
+	"bun test; git push",
+	"bun test || git push",
+	"bun test | git push",
+	"sleep 1 & git push",
+	"bun test\ngit commit -m x",
+	"(git push)",
+	"echo $(git commit -m x)",
+];
+
+const notPublished = [
+	"git grep 'git commit'",
+	'rg "git push" src',
+	"echo 'gh pr create'",
+	'git log --grep="git commit"',
+	"echo 'done; git push now'",
+	'echo "(git commit -m x)"',
+	"bun run check",
+	"bun test",
+	"git status",
+	"git commit-graph write",
+	"git pushx",
+	"gh pr view 3",
+	"legit commit",
+];
+
+test("the publish refusal says the brief does not allow committing or publishing and asks for the action in the answer", () => {
+	expect(publishRefusal).toContain("brief does not allow committing or publishing");
+	expect(publishRefusal).toContain("answer");
+});
+
+test.each(published)("a leaf's bash command that commits or publishes is refused: %s", (command) =>
+	expectBlocked(plainLeaf(bash(command)), publishRefusal),
+);
+
+test.each([
+	'await tools.bash({command: "git commit -m x", timeout: 30});',
+	"await tools.bash({ command: `cd repo && git push`, timeout: 30 });",
+	"await tools.bash({'command': 'gh pr merge 3'});",
+	'await tools.watch({name: "x", command: "FOO=1 git push"});',
+	String.raw`await tools.bash({command: "bun test\ngit push"});`,
+])("a leaf's codemode script that hands such a command to a tool is refused: %s", (code) =>
+	expectBlocked(plainLeaf(codemode(code)), publishRefusal),
+);
+
+test.each(notPublished)("a leaf's bash command that only names those words goes through: %s", (command) =>
+	expectThrough([plainLeaf(bash(command))]),
+);
+
+test("a leaf's codemode script that holds the words in a string it runs no command with goes through", () =>
+	expectThrough([
+		plainLeaf(codemode('const note = "git commit -m x"; return note;')),
+		plainLeaf(codemode('const steps = [{ subcommand: "git push" }]; return steps;')),
+		plainLeaf(codemode("await tools.bash({command: \"git grep 'git push'\", timeout: 30});")),
+		plainLeaf(codemode('await tools.bash({command: "bun run check", timeout: 600});')),
+	]));
+
+test("a leaf whose brief allows publishing commits and publishes", () =>
+	expectThrough([
+		...Arr.map(published, (command) => publishingLeaf(bash(command))),
+		publishingLeaf(codemode('await tools.bash({command: "git commit -m x", timeout: 30});')),
+	]));
+
+test("a leaf whose brief cannot be read is refused a commit", () =>
+	expectBlocked({ env: leaf, event: bash("git commit -m x"), session: briefs, id: "unstaged" }, publishRefusal));
+
+test("a root's and an owner's commits and publishes go through", () =>
+	expectThrough(
+		Arr.flatMap(published, (command) => [
+			{ env: root, event: bash(command) },
+			{ env: owner, event: bash(command) },
+		]),
+	));

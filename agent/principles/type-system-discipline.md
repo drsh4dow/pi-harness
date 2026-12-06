@@ -1,5 +1,5 @@
 ---
-when: Designing types or a function signature, reviewing a signature, or writing code in any statically typed language.
+when: Designing or reviewing types or a signature, or writing code in a statically typed language.
 ---
 
 # Type System Discipline

@@ -1,5 +1,5 @@
 ---
-when: Removing or sunsetting an old system, API, or feature; migrating users off it; migrating a production database schema without downtime, such as renaming or dropping a column; or deciding whether to maintain or sunset code.
+when: Sunsetting or removing old code, an API, or a feature, migrating users off it, or a zero-downtime column change.
 ---
 
 # Deprecation and Migration
@@ -64,6 +64,8 @@ Before deprecating anything, answer these questions:
 **Default to advisory.** Use compulsory only when the maintenance cost or risk justifies forcing migration. Compulsory deprecation requires providing migration tooling, documentation, and support — you can't just announce a deadline.
 
 ## The Migration Process
+
+Plan the move straight to the target state. Add an interim version, a stepping-stone architecture, or compatibility code only when live consumers or production data must keep working during the move, as in the patterns below.
 
 ### Step 1: Build the Replacement
 

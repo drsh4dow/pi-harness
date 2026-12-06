@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { guideFilesIn, inContext, loadGuides } from "#src/features/loaded/index.ts";
+import { stateTemplate } from "#src/features/state-folder/index.ts";
 import { type Run, type ScenarioFailed, scenario } from "#tools/driver/index.ts";
 import { denseFiller, guideLines, markerOf, plantInWorktree, restores } from "./guide.fixture.ts";
 import { type Compaction, compactionsIn, keptHolds } from "./session.fixture.ts";
@@ -118,7 +119,8 @@ const startLeaf = (run: Run, project: string) =>
 			Arr.join(
 				[
 					"Do these two things, then end your turn without waiting for anything.",
-					"1. Use the write tool to create ~/.local/state/pi-agent/demo/work/STATE.md with exactly the line `# Demo`.",
+					"1. Use the write tool to create ~/.local/state/pi-agent/demo/work/STATE.md with exactly the line `# Demo`, a blank line, and these lines.",
+					Str.trimEnd(stateTemplate),
 					`2. Use the delegate tool to start one leaf named reader on the model ${model}. Its task message is the following three lines, copied exactly:`,
 					...leafTask(marker, files),
 				],
@@ -238,7 +240,7 @@ const rootCompacts = (run: Run, round: number) =>
 		const stateFile = `${run.home}/.local/state/pi-agent/demo/work/STATE.md`;
 		const before = yield* compactionCount(run);
 
-		yield* fs.writeFileString(stateFile, `# Demo\nmarker: ${marker}\n`);
+		yield* fs.writeFileString(stateFile, `# Demo\nmarker: ${marker}\n\n${stateTemplate}`);
 
 		const fed = yield* feed(run, { round, before, turn: 0 });
 

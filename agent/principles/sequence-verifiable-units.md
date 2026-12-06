@@ -1,5 +1,6 @@
 ---
-when: Multi-step work such as sweeps, migrations, or runs of similar edits, and deciding how to order commits or PRs.
+when: Multi-step work such as sweeps, migrations, or runs of similar edits, or ordering commits or PRs.
+for: [root, owner]
 ---
 
 # Sequence work into verifiable units

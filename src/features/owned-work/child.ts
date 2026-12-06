@@ -121,11 +121,13 @@ export type Brief =
 			readonly ownerRules: Option.Option<string>;
 			readonly design: Design;
 			readonly review?: never;
+			readonly allowPublish?: never;
 	  })
 	| (BriefCommon & {
 			readonly role: "leaf";
 			readonly ownerRules?: never;
 			readonly review?: ReviewTarget;
+			readonly allowPublish?: boolean;
 	  });
 
 const stagedOf = (brief: Brief, session: ChildSession): StagedBrief => {
@@ -148,13 +150,16 @@ const stagedOf = (brief: Brief, session: ChildSession): StagedBrief => {
 		};
 	}
 
+	const plain = { role: "leaf" as const, ...common };
+	const leaf = brief.allowPublish === true ? { ...plain, allowPublish: true } : plain;
+
 	if (brief.review === undefined) {
-		return { role: "leaf", ...common };
+		return leaf;
 	}
 
 	const { repo, number, head } = brief.review;
 
-	return { role: "leaf", ...common, review: { pr: `${repo}#${String(number)}`, head } };
+	return { ...leaf, review: { pr: `${repo}#${String(number)}`, head } };
 };
 
 export interface LaunchRequest {

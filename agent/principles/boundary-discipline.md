@@ -1,5 +1,5 @@
 ---
-when: Wiring validation, error handling, parsing, or a framework adapter, or deciding where a check or a piece of logic belongs.
+when: Wiring validation, error handling, parsing, or a framework adapter, or deciding where a check belongs.
 ---
 
 # Boundary Discipline

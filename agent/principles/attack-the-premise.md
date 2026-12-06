@@ -1,5 +1,5 @@
 ---
-when: Two or more fixes that share one premise have failed the same gate, a third bug has turned up at the same boundary, or you are about to try another fix that rests on the same belief.
+when: Two fixes resting on one premise failed the same gate, or a third bug turned up at the same boundary.
 ---
 
 # Attack the Premise

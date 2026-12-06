@@ -4,21 +4,22 @@ import {
 	type ToolCallEvent,
 	type ToolCallEventResult,
 } from "@earendil-works/pi-coding-agent";
-import * as NodePath from "@effect/platform-node/NodePath";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Str from "effect/String";
 
-import { piHost } from "#src/client/pi/index.ts";
+import { piHost, readStagedBrief } from "#src/client/pi/index.ts";
 import { selfFromEnv } from "#src/features/owned-work/index.ts";
+import { publishes } from "./publish.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
 interface Caller {
 	readonly cwd: string;
-	readonly sessionManager: Pick<ExtensionContext["sessionManager"], "getSessionDir">;
+	readonly sessionManager: Pick<ExtensionContext["sessionManager"], "getSessionDir" | "getSessionId">;
 }
 
 interface Edit {
@@ -81,6 +82,21 @@ const isOwnState = Effect.fn("isOwnState")(function* ({
 export const refusalOf = ({ tool, path }: Edit) =>
 	`The harness refused this ${tool} of ${path}. A root or an owner edits only its own state: ~/.local/state/pi-agent/, its session folder and /tmp. Any other edit is hands-on work for a leaf. Hand it over with the \`delegate\` tool, role leaf, in a brief that names the file and the change, then judge its result.`;
 
+export const publishRefusal =
+	"The harness refused this command. Your brief does not allow committing or publishing, so you run no `git commit`, `git push`, `gh pr create` or `gh pr merge`. Name the needed action in your answer instead, and your parent takes it.";
+
+const allowsPublish = ({ sessionManager }: Caller) =>
+	readStagedBrief({ dir: sessionManager.getSessionDir(), id: sessionManager.getSessionId() }).pipe(
+		Effect.map((brief) => brief.role === "leaf" && brief.allowPublish === true),
+		Effect.orElseSucceed(() => false),
+	);
+
+const leafDecision = Effect.fn("leafDecision")(function* (event: ToolCallEvent, ctx: Caller) {
+	return publishes(event) && !(yield* allowsPublish(ctx))
+		? Option.some<ToolCallEventResult>({ block: true, reason: publishRefusal })
+		: Option.none();
+});
+
 const decide = Effect.fn("decide")(function* ({
 	env,
 	event,
@@ -90,16 +106,16 @@ const decide = Effect.fn("decide")(function* ({
 	readonly event: ToolCallEvent;
 	readonly ctx: Caller;
 }) {
-	const edit = editOf(event);
-
-	if (Option.isNone(edit)) {
-		return Option.none();
-	}
-
 	const { role } = yield* selfFromEnv(env);
-	const home = env["HOME"];
 
 	if (role === "leaf") {
+		return yield* leafDecision(event, ctx);
+	}
+
+	const edit = editOf(event);
+	const home = env["HOME"];
+
+	if (Option.isNone(edit)) {
 		return Option.none();
 	}
 
@@ -110,7 +126,7 @@ const decide = Effect.fn("decide")(function* ({
 });
 
 export const orchestratorGuard = (env: Env) => {
-	const host = piHost(NodePath.layer);
+	const host = piHost(NodeServices.layer);
 
 	return (event: ToolCallEvent, ctx: Caller): Promise<ToolCallEventResult | undefined> =>
 		host.run(

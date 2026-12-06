@@ -1,7 +1,7 @@
 ---
 name: writing-good-commits
 description: Committing, or rewording or resizing commits during a rebase.
-disable-model-invocation: false
+disable-model-invocation: true
 ---
 
 # Writing good commits

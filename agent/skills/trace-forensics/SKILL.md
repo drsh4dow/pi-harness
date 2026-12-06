@@ -1,8 +1,11 @@
 ---
-when: Diagnose a captured profiling artifact (cpuprofile, trace, spindump, heap snapshot) handed to you after the fact. The deliverable is a diagnosis, not a fix.
+name: trace-forensics
+description: "Diagnose a captured profiling artifact (cpuprofile, trace, spindump, heap snapshot) handed to you after the fact. The deliverable is a diagnosis, not a fix."
+disable-model-invocation: true
+for: [root, owner]
 ---
 
-### Trace forensics
+# Trace forensics
 
 **You own the diagnosis from the artifact.**
 

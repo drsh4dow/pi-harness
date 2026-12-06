@@ -1,5 +1,6 @@
 ---
-when: You catch yourself writing the same instruction a second time, or notice the same correction coming up again.
+when: Writing the same instruction twice, or seeing the same agent mistake repeat.
+for: [root, owner]
 ---
 
 # Encode Lessons in Structure

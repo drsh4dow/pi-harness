@@ -48,8 +48,7 @@
 		],
 		"negative": [
 			{
-				"prompt": "Restate in your own words what my goal is",
-				"owner": "in-your-own-words"
+				"prompt": "Restate in your own words what my goal is"
 			}
 		]
 	},
@@ -64,8 +63,7 @@
 		],
 		"negative": [
 			{
-				"prompt": "Reflect on this session and turn the lessons into skill edits",
-				"owner": "reflect"
+				"prompt": "Reflect on this session and turn the lessons into skill edits"
 			}
 		]
 	},
@@ -92,30 +90,18 @@
 			},
 			{
 				"prompt": "Full autopilot: one owner per PR, merge them as they pass"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Autopilot, don't merge: build the stack and I'll land it",
-				"owner": "autopilot-stack"
-			}
-		]
-	},
-	"autopilot-stack": {
-		"positive": [
+			},
 			{
 				"prompt": "autopilot, don't merge"
 			},
 			{
 				"prompt": "Stack them, don't ship. Build the stack, I'll land it"
+			},
+			{
+				"prompt": "Full autopilot on this queue, merge everything"
 			}
 		],
-		"negative": [
-			{
-				"prompt": "Full autopilot on this queue, merge everything",
-				"owner": "autopilot-full"
-			}
-		]
+		"negative": []
 	},
 	"babysit": {
 		"positive": [
@@ -262,54 +248,6 @@
 			}
 		]
 	},
-	"constraint-driven-development": {
-		"positive": [
-			{
-				"prompt": "Set up quality constraints for this project — I want to define our bar before the agent writes more code"
-			},
-			{
-				"prompt": "We have no written standards. Ask me what I care about and write it down with sane defaults"
-			},
-			{
-				"prompt": "The agent keeps adding @ts-ignore and skipping tests to get green. How do I stop that?"
-			},
-			{
-				"prompt": "What coverage threshold should we enforce, and where should it run so it doesn't slow us down?"
-			},
-			{
-				"prompt": "I care about accessibility and web performance — set those up as enforced constraints"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Review this pull request across correctness and security",
-				"owner": "code-review-and-quality"
-			},
-			{
-				"prompt": "Add a deploy stage to our pipeline with a manual approval gate"
-			},
-			{
-				"prompt": "Write a failing test for this bug before we fix it",
-				"owner": "tdd"
-			}
-		]
-	},
-	"correct": {
-		"positive": [
-			{
-				"prompt": "That's wrong, and stop agents from repeating this mistake in this repo"
-			},
-			{
-				"prompt": "Make it impossible for agents to make this class of mistake again"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Reflect on this session and turn the lessons into skill edits",
-				"owner": "reflect"
-			}
-		]
-	},
 	"create-formal-verification-skill": {
 		"positive": [
 			{
@@ -353,6 +291,19 @@
 			{
 				"prompt": "Model-check the retry state machine and keep the check in the project",
 				"owner": "create-formal-verification-skill"
+			}
+		]
+	},
+	"deep-research": {
+		"positive": [
+			{
+				"prompt": "Research the Stripe webhooks docs and save the findings as a cited markdown file"
+			}
+		],
+		"negative": [
+			{
+				"prompt": "How does the extractor model work?",
+				"owner": "investigation"
 			}
 		]
 	},
@@ -405,24 +356,6 @@
 			{
 				"prompt": "Harden the login endpoint against brute force attacks",
 				"owner": "security-and-hardening"
-			}
-		]
-	},
-	"dumpfile": {
-		"positive": [
-			{
-				"prompt": "Put this screenshot in the PR description"
-			},
-			{
-				"prompt": "Link the screen recording of the bug in the issue"
-			},
-			{
-				"prompt": "Post the before and after images as a comment on the PR"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Commit the new logo image to the assets folder"
 			}
 		]
 	},
@@ -511,19 +444,6 @@
 			}
 		]
 	},
-	"in-your-own-words": {
-		"positive": [
-			{
-				"prompt": "Restate in your own words what you think my goals are"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "I want a deeper version of this task, not a bigger one",
-				"owner": "sharpen"
-			}
-		]
-	},
 	"interrogate": {
 		"positive": [
 			{
@@ -537,6 +457,9 @@
 			},
 			{
 				"prompt": "A second review of the same PR fails again"
+			},
+			{
+				"prompt": "Settle this contested design by trying to break it"
 			}
 		],
 		"negative": [
@@ -567,7 +490,7 @@
 		"negative": [
 			{
 				"prompt": "Research the Stripe API and save the findings as a cited markdown file in docs/",
-				"owner": "research"
+				"owner": "deep-research"
 			}
 		]
 	},
@@ -587,19 +510,6 @@
 			{
 				"prompt": "What was I working on last week?",
 				"owner": "recall"
-			}
-		]
-	},
-	"ketchup-video": {
-		"positive": [
-			{
-				"prompt": "Catch me up as a video"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Catch me up on what changed",
-				"owner": "ketchup"
 			}
 		]
 	},
@@ -623,19 +533,6 @@
 			{
 				"prompt": "Refine my rough idea for the onboarding flow",
 				"owner": "align"
-			}
-		]
-	},
-	"no-comments": {
-		"positive": [
-			{
-				"prompt": "I am about to ask for review of my own diff"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Review this pull request before I merge it",
-				"owner": "code-review-and-quality"
 			}
 		]
 	},
@@ -712,8 +609,7 @@
 		],
 		"negative": [
 			{
-				"prompt": "Make the new button pixel-exact with the old implementation",
-				"owner": "visual-parity"
+				"prompt": "Make the new button pixel-exact with the old implementation"
 			}
 		]
 	},
@@ -770,51 +666,6 @@
 			}
 		]
 	},
-	"reflect": {
-		"positive": [
-			{
-				"prompt": "Reflect on this session and turn the lessons into skill edits"
-			},
-			{
-				"prompt": "reflect"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "You made a mistake, make it impossible from now on",
-				"owner": "correct"
-			}
-		]
-	},
-	"research": {
-		"positive": [
-			{
-				"prompt": "Research the Stripe webhooks docs and save the findings as a cited markdown file"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "How does the extractor model work?",
-				"owner": "investigation"
-			}
-		]
-	},
-	"runtime-forensics": {
-		"positive": [
-			{
-				"prompt": "The app leaks memory overnight, diagnose it from live instrumentation"
-			},
-			{
-				"prompt": "pi spins the CPU while idle, find out why"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Here is a cpuprofile from production, what is hot?",
-				"owner": "trace-forensics"
-			}
-		]
-	},
 	"security-and-hardening": {
 		"positive": [
 			{
@@ -866,19 +717,6 @@
 			{
 				"prompt": "What was I working on last week?",
 				"owner": "recall"
-			}
-		]
-	},
-	"sharpen": {
-		"positive": [
-			{
-				"prompt": "I want a deeper version of this task, not a bigger one. Don't start it yet."
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Restate in your own words what you think my goals are",
-				"owner": "in-your-own-words"
 			}
 		]
 	},
@@ -1021,37 +859,6 @@
 			}
 		]
 	},
-	"trace-forensics": {
-		"positive": [
-			{
-				"prompt": "Here is a cpuprofile from production, what is hot?"
-			},
-			{
-				"prompt": "Analyze this heap snapshot and spindump"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "The server leaks memory, instrument it live",
-				"owner": "runtime-forensics"
-			}
-		]
-	},
-	"visual-parity": {
-		"positive": [
-			{
-				"prompt": "Make the new button pixel-exact with the old implementation"
-			},
-			{
-				"prompt": "Migrate the styles from CSS modules to Tailwind with no visual change"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Make this page responsive and accessible"
-			}
-		]
-	},
 	"wizard": {
 		"positive": [
 			{
@@ -1070,41 +877,6 @@
 		"negative": [
 			{
 				"prompt": "Add a timeout option to the config loader"
-			}
-		]
-	},
-	"worktree-cleanup": {
-		"positive": [
-			{
-				"prompt": "what's using my disk"
-			},
-			{
-				"prompt": "Clean up the worktrees that have no open PR"
-			},
-			{
-				"prompt": "Free up space and delete old simulators"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Commit the worktree",
-				"owner": "writing-good-commits"
-			}
-		]
-	},
-	"writing-good-commits": {
-		"positive": [
-			{
-				"prompt": "Commit this work and open a pull request"
-			},
-			{
-				"prompt": "Write me a commit message for this diff."
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Open a PR for this branch",
-				"owner": "opening-a-pr"
 			}
 		]
 	}

@@ -1,5 +1,5 @@
 ---
-when: "Preparing a production deploy or launch: what must be in place before shipping, a pre-launch checklist, or a rollback plan."
+when: Preparing a production deploy or launch, such as a pre-launch checklist or a rollback plan.
 ---
 
 # Shipping and Launch

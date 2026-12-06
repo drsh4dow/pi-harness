@@ -16,6 +16,9 @@ const runs = Hook({ event: "run starts" });
 
 const brief = '{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[],"instructions":"Review."}';
 
+const publishingBrief =
+	'{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[],"instructions":"Review.","allowPublish":true}';
+
 const rows: ReadonlyArray<Row> = [
 	{
 		name: "a delegate that failed on a provider error wakes with a next that names its continuation, and nothing runs it again until the parent continues it, by default after checking its last tool call",
@@ -107,6 +110,27 @@ const rows: ReadonlyArray<Row> = [
 		],
 	},
 	{
+		name: "a leaf whose brief allows publishing keeps allowPublish in the brief its continuation stages",
+		role: "root",
+		acts: [
+			runs,
+			Start({ kind: "delegate", name: "committer", allowPublish: true }),
+			Launched({
+				terminal: "t1",
+				expect: (sessionIdOf) => ({ session: sessionIdOf("t1"), brief: publishingBrief, message: "Review it." }),
+			}),
+			Answer({ terminal: "t1", text: "committed", end: exit(0) }),
+			TurnEnds({ expect: "continue: delegate-1 done: committed" }),
+			Start({ kind: "delegate", continues: "delegate-1", message: "Push it too." }),
+			Launched({
+				terminal: "t2",
+				expect: (sessionIdOf) => ({ session: sessionIdOf("t1"), brief: publishingBrief, message: "Push it too." }),
+			}),
+			Answer({ terminal: "t2", text: "pushed", end: exit(0) }),
+			TurnEnds({ expect: "continue: delegate-2 done: pushed" }),
+		],
+	},
+	{
 		name: "continuing a live delegate, a ref this agent never started, or work that is not a delegate is refused with the reason, before anything spawns",
 		role: "root",
 		acts: [
@@ -191,11 +215,18 @@ test("a fresh call with no name or no message is a tool error that names the fie
 test("a continuation that names a field of the brief it keeps is a tool error that names each, and continues nothing", () =>
 	runtime.runPromise(
 		Effect.map(
-			outcomeOf({ continues: "delegate-1", name: "renamed", goal: "Other goal.", model: "deep", reviews: "7" }),
+			outcomeOf({
+				continues: "delegate-1",
+				name: "renamed",
+				goal: "Other goal.",
+				model: "deep",
+				reviews: "7",
+				allowPublish: true,
+			}),
 			(outcome) => {
 				expect(outcome).toEqual(
 					refusedWith(
-						"a continuation keeps the brief it started with: leave out `name`, `goal`, `model`, `reviews`",
+						"a continuation keeps the brief it started with: leave out `name`, `goal`, `model`, `reviews`, `allowPublish`",
 					),
 				);
 			},

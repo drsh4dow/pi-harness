@@ -1,5 +1,6 @@
 ---
-when: Concurrent actors such as delegates, processes, or workers might write the same file, branch, key, or state object.
+when: Concurrent delegates, processes, or workers might write the same file, branch, key, or state.
+for: [root, owner]
 ---
 
 # Separate Before Serializing Shared State

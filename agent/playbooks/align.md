@@ -1,11 +1,11 @@
 ---
-when: Build work whose destination is not settled, such as a vague idea or a request whose acceptance criteria you cannot write without guessing a product call, or asked to align, refine an idea, or define done before building. Never an audit, a report, or a fully specified edit.
+when: Build work with an unsettled destination, such as a vague idea, or asked to align, refine an idea, or define done.
 for: [root]
 ---
 
 ### Align
 
-**The human owns the destination. Settle it with them before you build, then build without stopping.** This is the only playbook that questions the human unprompted.
+**The human owns the destination. Settle it with them before you build, then build without stopping.** This is the only playbook that questions the human unprompted. It never runs for an audit, a report, or a fully specified edit.
 
 1. Restate the goal and the problem in your own words.
 2. Read the glossary entries and the ADRs that cover the area.

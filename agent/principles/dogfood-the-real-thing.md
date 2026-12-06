@@ -1,5 +1,5 @@
 ---
-when: A change alters what a running app, CLI, or service does, once its tests are green or when it has no cheap test target.
+when: A change alters what a running app, CLI, or service does, once tests pass or with no cheap test.
 ---
 
 # Dogfood the Real Thing

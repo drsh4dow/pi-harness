@@ -1,5 +1,5 @@
 ---
-when: Sustained, scientific improvement of one metric against a target. Loop hypotheses with before/after measurement, a decision log, and one commit per accepted win. Distinct from Perf issue, which is a one-off fix.
+when: Improving one metric against a target in a measured loop, with a decision log and one commit per accepted win.
 ---
 
 ### Hillclimb

@@ -5,7 +5,6 @@ import {
 	type NormalizedBuildSystemPromptOptions,
 	type Skill,
 } from "@earendil-works/pi-coding-agent";
-import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
@@ -30,7 +29,6 @@ const options = (overrides: Partial<NormalizedBuildSystemPromptOptions>): Normal
 const root: Layers = {
 	roleFile: "<role>\nroot\n</role>",
 	guides: "Read guides.\n",
-	triggers: "At each of these:\n\n- Code: model-the-domain.\n",
 	brief: Option.none(),
 	principlesIndex: Option.none(),
 	playbooksIndex: Option.none(),
@@ -49,8 +47,7 @@ const composed = (given: NormalizedBuildSystemPromptOptions, layers: Layers) => 
 	return given;
 };
 
-const guideBlocks =
-	"<guides>\nRead guides.\n</guides>\n\n<triggers>\nAt each of these:\n\n- Code: model-the-domain.\n</triggers>";
+const guideBlocks = "<guides>\nRead guides.\n</guides>";
 
 const preambleRows: ReadonlyArray<{ name: string; shared: string; layers: Layers; expect: string }> = [
 	{
@@ -60,7 +57,7 @@ const preambleRows: ReadonlyArray<{ name: string; shared: string; layers: Layers
 		expect: `you are a coding agent.\n\n<role>\nroot\n</role>\n\n${guideBlocks}`,
 	},
 	{
-		name: "an owner reads SYSTEM.md, its role file, its goal, state folder and the sketch to build to, project facts, owner rules and instructions, the guides, triggers and principles index, then the playbooks workflow and index",
+		name: "an owner reads SYSTEM.md, its role file, its goal, state folder and the sketch to build to, project facts, owner rules and instructions, the guides and principles index, then the playbooks workflow and index",
 		shared: "you are a coding agent.",
 		layers: {
 			...root,
@@ -122,7 +119,7 @@ const preambleRows: ReadonlyArray<{ name: string; shared: string; layers: Layers
 			}),
 		},
 		expect:
-			"<role>\nleaf\n</role>\n\n<work>\nThe user's goal: Cap the retries.\n</work>\n\n<review>\nYou verify pull request o/r#7 at head 9c1e2a0. Review that commit. End your answer with one of these as its last line: `VERDICT: PASS`, `VERDICT: PASS+NOTES`, `VERDICT: FAIL`, or `VERDICT: INCOMPLETE` when you could not finish. Your parent's ledger records it for that head, and an answer without it records incomplete.\n</review>\n\n<guides>\nRead guides.\n</guides>\n\n<triggers>\nAt each of these:\n\n- Code: model-the-domain.\n</triggers>",
+			"<role>\nleaf\n</role>\n\n<work>\nThe user's goal: Cap the retries.\n</work>\n\n<review>\nYou verify pull request o/r#7 at head 9c1e2a0. Review that commit. End your answer with one of these as its last line: `VERDICT: PASS`, `VERDICT: PASS+NOTES`, `VERDICT: FAIL`, or `VERDICT: INCOMPLETE` when you could not finish. Your parent's ledger records it for that head, and an answer without it records incomplete.\n</review>\n\n<guides>\nRead guides.\n</guides>",
 	},
 	{
 		name: "with no SYSTEM.md the role layer still comes first",
@@ -243,14 +240,4 @@ test("pi keeps only the skills the role may load, so its own list never brings b
 	const fitting = [skill("handoff", "Hand off.")];
 
 	expect(composed(options({ skills: loaded }), { ...root, skillsForRole: fitting }).skills).toEqual(fitting);
-});
-
-const listing = (...names: ReadonlyArray<string>) =>
-	composed(options({}), { ...root, skillsForRole: Arr.map(names, (name) => skill(name, "A skill.")) }).customPrompt;
-
-test("only an agent that lists architect, arena or interrogate reads their trigger, naming the ones it lists", () => {
-	expect([listing("tdd"), listing("architect", "interrogate", "tdd")]).toEqual([
-		`you are a coding agent.\n\n<role>\nroot\n</role>\n\n${guideBlocks}`,
-		`you are a coding agent.\n\n<role>\nroot\n</role>\n\n<guides>\nRead guides.\n</guides>\n\n<triggers>\nAt each of these:\n\n- Code: model-the-domain.\n- A one-way-door shape: \`architect\`. A contested design: \`interrogate\`.\n</triggers>`,
-	]);
 });

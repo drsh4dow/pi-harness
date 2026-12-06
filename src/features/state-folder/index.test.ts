@@ -18,6 +18,9 @@ const home = `${Bun.env["TMPDIR"] ?? "/tmp"}/state-folder-test-${String(process.
 const folder = (work: string) => `${home}/.local/state/pi-agent/pi/${work}`;
 const logScript = `${import.meta.dir}/../../../agent/skills/show-me-your-work/scripts/log.sh`;
 
+const sections =
+	"## Destination\n\n## Standing instructions\n\n## Waiting on you\n\n## Decisions in force\n\n## Steps\n\n## Status\n\n";
+
 interface Call {
 	readonly input: string;
 	readonly run: Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem>;
@@ -74,7 +77,7 @@ beforeAll(() =>
 
 			for (const work of ["alpha", "beta", "gamma", "delta", "epsilon"]) {
 				yield* fs.makeDirectory(folder(work), { recursive: true });
-				yield* fs.writeFileString(`${folder(work)}/STATE.md`, `# ${work}\n`);
+				yield* fs.writeFileString(`${folder(work)}/STATE.md`, `# ${work}\n\n${sections}`);
 			}
 
 			yield* fs.writeFileString(`${folder("delta")}/STATE.md`, `# delta\n${Str.repeat(30_000)("x")}\n`);
@@ -84,7 +87,7 @@ beforeAll(() =>
 
 const writeState = (work: string): Call => ({
 	input: `{"path":"${folder(work)}/STATE.md","content":"# updated"}`,
-	run: write(`${folder(work)}/STATE.md`, "# updated\n"),
+	run: write(`${folder(work)}/STATE.md`, `# updated\n\n${sections}`),
 });
 
 const writeFile = (path: string, text: string): Call => ({ input: `{"path":"${path}"}`, run: write(path, text) });
@@ -193,10 +196,25 @@ test("a write of a STATE.md whose waiting items all open with a bold lead leaves
 		Effect.gen(function* () {
 			const checked = yield* writeStateText(
 				"beta",
-				"# beta\n\n## Waiting on you\n- **Merge PR 3.** I wait.\n  - a detail\n## Steps\n### task\n- [ ] Ship.\n",
+				Str.replace(
+					"## Waiting on you\n",
+					"## Waiting on you\n- **Merge PR 3.** I wait.\n  - a detail\n",
+				)(`# beta\n\n${sections}`),
 			);
 
 			expect(checked).toEqual(Option.none());
+		}),
+	));
+
+test("a write of STATE.md without ## Status comes back as an error naming it, with the six sections to copy", () =>
+	runTest(
+		Effect.gen(function* () {
+			const checked = yield* writeStateText("gamma", `# gamma\n\n${Str.replace("## Status\n\n", "")(sections)}`);
+
+			const texts = textsOf(checked);
+
+			expect(texts[1]).toContain('"## Status"');
+			expect(texts[1]).toContain(sections);
 		}),
 	));
 
@@ -296,7 +314,7 @@ const writeBeta = (feature: ReturnType<ReturnType<typeof stateFolder>>) =>
 		const input = { path: `${folder("beta")}/STATE.md`, content: "# beta" };
 
 		yield* Effect.promise(() => feature.toolCall({ type: "tool_call", toolCallId: "w", toolName: "write", input }));
-		yield* write(input.path, "# beta\n");
+		yield* write(input.path, `# beta\n\n${sections}`);
 		yield* Effect.promise(() =>
 			feature.toolResult({
 				type: "tool_result",

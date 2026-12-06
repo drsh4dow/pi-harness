@@ -1,5 +1,5 @@
 ---
-when: Designing commands, lifecycle steps, migrations, or processing loops that can crash, restart, or be retried partway through.
+when: Designing commands, lifecycle steps, migrations, or loops that can crash, restart, or retry partway.
 ---
 
 # Make Operations Idempotent

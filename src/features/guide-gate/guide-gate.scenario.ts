@@ -7,6 +7,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { stateTemplate } from "#src/features/state-folder/index.ts";
 import { type Asked, type Call, type Run, type Session, scenario, scripted, Turn } from "#tools/driver/index.ts";
 
 const held = "held this call back once";
@@ -22,6 +23,8 @@ const heredoc = Arr.join(
 	[
 		`mkdir -p ${capFolder} && cat > ${capFolder}/STATE.md <<EOF`,
 		"# State",
+		"",
+		Str.trimEnd(stateTemplate),
 		String.raw`$(head -c 25000 /dev/zero | tr '\0' x)`,
 		"EOF",
 	],
@@ -55,17 +58,24 @@ const heldGuidePaths = (text: string) =>
 		(match) => match.groups?.["path"] ?? "",
 	);
 
-const skillPath = (system: string, name: string) =>
+const hiddenSkillPath = (system: string, name: string) =>
 	Option.map(
-		Arr.findFirst(Str.split(system, '<available_skills dir="'), (chunk) =>
-			Str.includes(`\n- ${name}: `)(Str.split(chunk, "</available_skills>")[0] ?? ""),
+		Option.fromNullishOr(
+			/<available_skills dir="(?<dir>[^"]*\/\.pi\/agent\/skills)">/u.exec(system)?.groups?.["dir"],
 		),
-		(chunk) => `${Str.split(chunk, '"')[0] ?? ""}/${name}/SKILL.md`,
+		(dir) => `${dir}/${name}/SKILL.md`,
 	);
 
 const delegate = (name: string, message: string): Call => ({
 	name: "delegate",
-	input: { name, message, role: "leaf", model: leafModel, goal: "Prove what guide-gate and orchestrator-guard allow" },
+	input: {
+		name,
+		message,
+		role: "leaf",
+		model: leafModel,
+		goal: "Prove what guide-gate and orchestrator-guard allow",
+		allowPublish: true,
+	},
 });
 
 const rootReply = ({ last }: Asked): Turn => {
@@ -119,8 +129,8 @@ const leafReply = ({ task, turn, last, system }: Asked): Turn => {
 	}
 
 	if (turn === 0 && reader) {
-		return Option.match(skillPath(system, "writing-good-commits"), {
-			onNone: () => said("writing-good-commits is not listed in my prompt"),
+		return Option.match(hiddenSkillPath(system, "writing-good-commits"), {
+			onNone: () => said("my prompt lists no agent skills dir"),
 			onSome: (path) => run1({ name: "read", input: { path } }),
 		});
 	}
@@ -343,8 +353,8 @@ const leaves = Effect.fn("leaves")(function* (run: Run, repo: string) {
 	yield* run.say(describe(reader.ran));
 	yield* run.say(describe(writer.ran));
 	yield* run.check(
-		lists("writing-good-commits") && !lists("code-simplification"),
-		"the leaf's prompt lists writing-good-commits and not code-simplification",
+		!lists("writing-good-commits") && !lists("code-simplification"),
+		"the leaf's prompt lists neither writing-good-commits, a hidden skill, nor code-simplification",
 	);
 	yield* run.check(
 		committer.ran.isError &&

@@ -1,5 +1,5 @@
 ---
-when: Sequencing an addition, refactor, or rewrite, or about to build on code that carries dead code, redundant checks, or stub references.
+when: Sequencing an addition, refactor, or rewrite, or building on dead code, redundant checks, or stubs.
 ---
 
 # Subtract Before You Add

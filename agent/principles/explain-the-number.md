@@ -1,5 +1,5 @@
 ---
-when: Before you measure, and before you trust, report, or act on a number you measured, such as a speedup, regression, throughput, latency, or eval result.
+when: Before measuring, and before trusting, reporting, or acting on a measured speedup, latency, or eval.
 ---
 
 # Explain the Number

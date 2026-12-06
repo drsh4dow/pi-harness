@@ -1,5 +1,5 @@
 ---
-when: Any non-trivial work, such as edits, migrations, analyses, or checks, where a codemod, script, or generator could do the work or prove it.
+when: Non-trivial edits, migrations, analyses, or checks a codemod, script, or generator could do or prove.
 ---
 
 # Build the Lever

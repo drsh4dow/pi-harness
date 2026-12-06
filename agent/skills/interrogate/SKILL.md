@@ -1,6 +1,6 @@
 ---
 name: interrogate
-description: Adversaries on several models try to break a change or design, and only findings proven by a run survive. Use before shipping a change to concurrency, retries, stored data or a state model; once a second review of the same PR fails; or when asked to interrogate a change.
+description: Adversaries on several models try to break a change or design, and only findings proven by a run survive. Use before shipping a change to concurrency, retries, stored data or a state model; for a contested design; once a second review of the same PR fails; or when asked to interrogate a change.
 for: [root, owner]
 ---
 
@@ -10,7 +10,7 @@ Adversaries try to break a change or a design. A finding survives only when a ru
 
 ## Frame
 
-The scope is what the user names. Otherwise it is the branch diff from its merge base with the base branch, through the working tree. State the intent with the **in-your-own-words** skill, from the acceptance criteria when a ticket, a spec, or `STATE.md` holds them, and otherwise from the user's message, the commits, and the PR description. Ask the user when the intent is unclear.
+The scope is what the user names. Otherwise it is the branch diff from its merge base with the base branch, through the working tree. State in your own words the user's goal and the problem the change solves. Take them from the acceptance criteria when a ticket, a spec, or `STATE.md` holds them, and otherwise from the user's message, the commits, and the PR description. Ask the user when the intent is unclear.
 
 ## Fan out
 

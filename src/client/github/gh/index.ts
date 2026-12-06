@@ -4,9 +4,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import type * as PlatformError from "effect/PlatformError";
 import * as ChildProcess from "effect/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -41,19 +40,6 @@ const gh = (args: ReadonlyArray<string>) =>
 	stdoutOf({
 		command: ChildProcess.make("gh", args, { stdin: Stream.empty }),
 		failed: (why) => GhError.make({ args: ["gh", ...args], why }),
-	});
-
-export const ghPassthrough = ({
-	binary,
-	args,
-}: {
-	readonly binary: string;
-	readonly args: ReadonlyArray<string>;
-}): Effect.Effect<ChildProcessSpawner.ExitCode, PlatformError.PlatformError, ChildProcessSpawner.ChildProcessSpawner> =>
-	Effect.flatMap(ChildProcessSpawner.ChildProcessSpawner, (spawner) => {
-		const command = ChildProcess.make(binary, args, { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
-
-		return Effect.scoped(Effect.flatMap(spawner.spawn(command), (handle) => handle.exitCode));
 	});
 
 const asGhError = ({ args, why }: GitError) => GhError.make({ args, why });

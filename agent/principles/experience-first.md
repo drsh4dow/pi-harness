@@ -1,5 +1,6 @@
 ---
-when: Product, UX, or feature-scope tradeoffs, or implementation convenience pulling against what the consumer of the work will experience.
+when: Product, UX, or scope tradeoffs, or implementation convenience against what the work's user experiences.
+for: [root, owner]
 ---
 
 # Experience First

@@ -16,7 +16,7 @@ const Audience = Schema.Struct({ for: Schema.optionalKey(Roles) });
 
 const decodeAudience = Schema.decodeUnknownEffect(Audience);
 
-const rolesOf = Effect.fn("rolesOf")(function* (filePath: string) {
+export const rolesOf = Effect.fn("rolesOf")(function* (filePath: string) {
 	const text = yield* agentFileText(filePath);
 	const { frontmatter } = yield* Effect.try({ try: () => parseFrontmatter(text), catch: String });
 	const fields = yield* decodeAudience(frontmatter);
@@ -45,17 +45,11 @@ export const skillsFor = <Found extends Pick<Skill, "filePath">>({
 		return { skills: Arr.flatten(fitting), problems };
 	});
 
-const rule = `Skills are workflows, not suggestions.
+const rule = `Skills are workflows, not suggestions. A loaded skill is binding when its trigger matches and no exclusion does. Run every step in order, each to its completion criterion, and apply every reference rule. A small task, hurry, or a familiar skill is no reason to skip a step, since the description is not the workflow. A step already done counts once you record its result.
 
-Run: a loaded skill is binding when its trigger matches and no exclusion does. Run every step in order, each to its completion criterion, and apply every reference rule. A playbook's steps name the skills they need.
+A skill's file is \`<dir>/<name>/SKILL.md\`, with the \`dir\` its list names, or the path in parentheses after its name. Relative paths in a skill resolve against its directory.
 
-Rank: the rest of this prompt outranks a skill. A step that asks the user follows your role, so a delegate returns the gap as its answer. A step that publishes, messages, or rewrites shared history waits for the authorization your role requires. A step your role rules out, such as a leaf's unrequested commit, is done once your answer names it.
-
-No reason to skip: a small task, a familiar skill (the description is not the workflow), hurry, or a step already done (record its result).
-
-A skill's file is \`<dir>/<name>/SKILL.md\`, with the \`dir\` its list names, or the path in parentheses after its name. Relative paths in a skill resolve against its directory. Tool calls take absolute paths.
-
-A user message naming \`/skill:<name>\` or \`/skills:<name>\` asks for that skill, listed or not: find \`<name>/SKILL.md\` in each listed \`dir\`, then anywhere on disk, and load and run it as if listed. Say it is missing only when no such file exists.`;
+A user message naming \`/skill:<name>\` or \`/skills:<name>\` asks for that skill, listed or not. Find \`<name>/SKILL.md\` in each listed \`dir\`, then anywhere on disk, and run it as if listed.`;
 
 type Listed = Pick<Skill, "name" | "description" | "filePath" | "disableModelInvocation">;
 

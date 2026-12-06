@@ -1,5 +1,5 @@
 ---
-when: Refactoring, sizing a diff, or tempted to add an abstraction, a layer, or a signal threaded through several functions.
+when: Refactoring, sizing a diff, or tempted to add an abstraction, layer, or signal threaded through calls.
 ---
 
 # Laziness Protocol

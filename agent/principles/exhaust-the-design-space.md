@@ -1,5 +1,6 @@
 ---
-when: Facing a novel UI interaction, product design choice, or architectural decision with no precedent in the codebase.
+when: Designing a novel UI or interaction where feel decides over logic, with no precedent.
+for: [root, owner]
 ---
 
 # Exhaust the Design Space
