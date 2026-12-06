@@ -9,6 +9,7 @@
 	"scripts": {
 		"prepare": "effect-tsgo patch --oxlint --tsrs && git config core.hooksPath .githooks",
 		"fmt": "oxfmt",
+		"fmt:check": "oxfmt --check",
 		"lint": "oxlint src tools agent/extensions agent/bin",
 		"types": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/tsbuildinfo",
 		"test": "sh tools/test.sh",
@@ -18,7 +19,7 @@
 		"prompts": "bun tools/prompts/index.ts",
 		"cases": "bun tools/cases/index.ts",
 		"usage": "bun tools/usage/index.ts",
-		"check": "oxfmt --check && bun run --parallel lint types boundaries sg width knip test",
+		"check": "bun run --parallel fmt:check lint types boundaries sg width knip test",
 		"boundaries": "depcruise src tools agent/extensions agent/bin --output-type err-long",
 		"sg": "ast-grep scan src tools agent/extensions agent/bin",
 		"knip": "knip --no-progress",
@@ -50,6 +51,74 @@
 		"tsrs": "7.1.0-beta.tsrs5",
 		"typebox": "1.3.27",
 		"typescript": "7.0.2"
+	},
+	"checkInputs": {
+		"lint": [
+			"src",
+			"tools",
+			"agent/extensions",
+			"agent/bin",
+			"bun.lock",
+			".gitignore",
+			"oxlint.config.ts",
+			"oxlint-effect.json",
+			"tsconfig.json"
+		],
+		"types": [
+			"src",
+			"tools",
+			"agent/extensions",
+			"agent/bin",
+			"bun.lock",
+			".gitignore",
+			"tsconfig.json"
+		],
+		"boundaries": [
+			"src",
+			"tools",
+			"agent/extensions",
+			"agent/bin",
+			"bun.lock",
+			".gitignore",
+			".dependency-cruiser.json",
+			"tsconfig.json"
+		],
+		"sg": [
+			"src",
+			"tools",
+			"agent/extensions",
+			"agent/bin",
+			"bun.lock",
+			".gitignore",
+			"sgconfig.yml"
+		],
+		"width": [
+			"src",
+			"tools",
+			"agent/extensions",
+			"agent/bin",
+			"bun.lock",
+			".gitignore",
+			"size-limits.txt"
+		],
+		"knip": [
+			"src",
+			"tools",
+			"agent/extensions",
+			"agent/bin",
+			"bun.lock",
+			".gitignore",
+			"knip.jsonc",
+			"tsconfig.json",
+			".github",
+			".githooks",
+			".dependency-cruiser.json",
+			"oxlint.config.ts",
+			"oxlint-effect.json",
+			".oxfmtrc.json",
+			"bunfig.toml",
+			"sgconfig.yml"
+		]
 	},
 	"trustedDependencies": [
 		"@ast-grep/cli",
