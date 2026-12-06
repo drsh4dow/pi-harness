@@ -36,7 +36,7 @@ export interface Row {
 	readonly result: Result;
 }
 
-interface Call {
+export interface Call {
 	readonly systemPrompt: string;
 	readonly question: string;
 }
@@ -54,7 +54,7 @@ export const strict: TrialPolicy = { trials: 5, passAt: 4 };
 
 const concurrentCalls = 40;
 const callTimeout = "30 seconds";
-const answerFormat = "Answer with one letter on the first line, then one line of at most 15 words with your reason.";
+const answerFormat = "Answer with one letter only.";
 
 export const selected = ({
 	cases,

@@ -9,17 +9,13 @@ import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
-import * as ChildProcess from "effect/process/ChildProcess";
-import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as Runtime from "effect/Runtime";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { stdoutOf } from "#src/client/child-process/index.ts";
-import { aliases } from "#src/features/owned-work/index.ts";
 import { cases } from "./cases/index.ts";
+import { askClaude } from "./claude.ts";
 import {
-	type Ask,
 	exitCodeOf,
 	Outcome,
 	type Row,
@@ -33,38 +29,11 @@ import {
 } from "./run.ts";
 
 const root = Str.replace(/\/tools\/cases$/u, "")(import.meta.dirname);
-const model = `${aliases.mechanical.provider}/${aliases.mechanical.id}`;
 const usage = "usage: bun run cases [--strict] [--base <git-ref>] [<prompt-file>...]";
 
 class UsageError extends Schema.TaggedError<UsageError, { readonly brand: unique symbol }>()("UsageError", {
 	message: Schema.String,
 }) {}
-
-const askPi: Ask<ChildProcessSpawner.ChildProcessSpawner> = ({ systemPrompt, question }) =>
-	stdoutOf({
-		command: ChildProcess.make(
-			"pi",
-			[
-				"-p",
-				"--no-tools",
-				"--no-session",
-				"--no-extensions",
-				"-e",
-				`${root}/agent/extensions/claude-accounts/index.ts`,
-				"--no-skills",
-				"--no-context-files",
-				"--thinking",
-				"off",
-				"--model",
-				model,
-				"--system-prompt",
-				systemPrompt,
-				question,
-			],
-			{ cwd: root, stdin: "ignore" },
-		),
-		failed: (why) => ({ message: `pi: ${why}` }),
-	});
 
 interface Request {
 	readonly policy: TrialPolicy;
@@ -126,7 +95,8 @@ const program = Effect.gen(function* () {
 		return 0;
 	}
 
-	const rows = yield* runCases({ root, cases: chosen, sides, policy, ask: askPi });
+	const ask = yield* askClaude({});
+	const rows = yield* runCases({ root, cases: chosen, sides, policy, ask });
 	const finished = yield* Clock.currentTimeMillis;
 
 	yield* Console.log(reportOf(rows, finished - started));
@@ -151,6 +121,7 @@ NodeRuntime.runMain(
 			GitError: ({ args, why }) => stopped({ message: `${Arr.join(args, " ")}: ${why}` }),
 			PlatformError: stopped,
 		}),
+		Effect.scoped,
 		Effect.provide(NodeServices.layer),
 	),
 	{ teardown: exitCode },

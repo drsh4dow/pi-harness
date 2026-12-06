@@ -19,6 +19,7 @@ import { cases as core } from "./cases/index.ts";
 import {
 	type Ask,
 	exitCodeOf,
+	Outcome,
 	type PromptCase,
 	type Row,
 	runCases,
@@ -62,7 +63,7 @@ const folderWith = Effect.fn("folderWith")(function* (files: Readonly<Record<str
 	return root;
 });
 
-const resultsOf = (policy: TrialPolicy, replies: ReadonlyArray<Reply>) =>
+const rowsOf = (policy: TrialPolicy, replies: ReadonlyArray<Reply>) =>
 	Effect.gen(function* () {
 		const root = yield* folderWith({ "rules.md": "Rules.\n" });
 		const ask = yield* scripted(replies);
@@ -74,10 +75,14 @@ const resultsOf = (policy: TrialPolicy, replies: ReadonlyArray<Reply>) =>
 
 		yield* eventually(Effect.andThen(clock.adjust("10 seconds"), done), "20 seconds");
 
-		const rows = yield* Fiber.join(fiber);
-
-		return Arr.map(rows, ({ result }) => result);
+		return yield* Fiber.join(fiber);
 	});
+
+const resultsOf = (policy: TrialPolicy, replies: ReadonlyArray<Reply>) =>
+	Effect.map(
+		rowsOf(policy, replies),
+		Arr.map(({ result }) => result),
+	);
 
 const answer = (reply: string): Reply => Effect.succeed(reply);
 
@@ -107,6 +112,23 @@ test("by default a case passes with three right answers of three and fails with 
 			const twoRight = yield* resultsOf(standard, Arr.map(["B", "A", "B"], answer));
 
 			expect([threeRight, twoRight]).toEqual([["pass"], ["fail"]]);
+		}),
+	));
+
+test("a reply answers with its first letter, bold or followed by a stop, and an empty reply gives no answer", () =>
+	inTest(
+		Effect.gen(function* () {
+			const lettered = yield* rowsOf(standard, Arr.map(["B", "**B**", "B."], answer));
+			const empty = yield* rowsOf(standard, Arr.map(["", "B", "B"], answer));
+
+			expect(Arr.flatMap(lettered, ({ outcomes }) => outcomes)).toEqual(
+				Arr.replicate(Outcome.Answer({ letter: "B" }), 3),
+			);
+			expect(Arr.flatMap(empty, ({ outcomes }) => Arr.map(outcomes, ({ _tag }) => _tag))).toEqual([
+				"NoAnswer",
+				"Answer",
+				"Answer",
+			]);
 		}),
 	));
 
