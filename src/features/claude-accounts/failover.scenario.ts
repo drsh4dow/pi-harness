@@ -9,7 +9,7 @@ import * as Str from "effect/String";
 
 import { type Run, scenario } from "#tools/driver/index.ts";
 
-const limitedFor = { "ultra-a": 20, "ultra-b": 60 } as const;
+const limitedFor = { "ultra-a": 3, "ultra-b": 6 } as const;
 
 type Limited = keyof typeof limitedFor;
 
