@@ -10,7 +10,7 @@ export const markerOf = (name: string) =>
 export const guideLines = (name: string) =>
 	Arr.makeBy(20, (at) => `Line ${String(at)} of the ${name} test principle, which marks it in context.`);
 
-export const guideText = ({ name, lines }: { readonly name: string; readonly lines: ReadonlyArray<string> }) =>
+const guideText = ({ name, lines }: { readonly name: string; readonly lines: ReadonlyArray<string> }) =>
 	`---\nwhen: Never. This principle exists only for a compaction test.\n---\n\n# ${name}\n\n${Arr.join(lines, "\n")}\n`;
 
 export const plantInWorktree = ({
