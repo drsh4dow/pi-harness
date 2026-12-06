@@ -11,6 +11,6 @@ when: Writing, porting, or editing a SKILL.md, playbook, principle, role, SYSTEM
 3. Test cases if structural. Skip if subjective.
 4. Run **Opening a PR**.
 
-When in doubt, delete. Keep only prose that changes a decision. A rule carries its reason in one clause when the reason decides a case the rule does not name. A reason that only restates its rule stays out. Match tone to scope. Point at structural sources (types, READMEs, config) per **principle-encode-lessons-in-structure**. Delegate to other skills by path. Don't restate. A workflow you keep hitting but isn't captured → propose a new skill.
+When in doubt, delete. Keep only prose that changes a decision. A rule carries its reason in one clause when the reason decides a case the rule does not name. A reason that only restates its rule stays out. Match tone to scope. Point at structural sources (types, READMEs, config) per **principle-encode-lessons-in-structure**. Delegate to other skills by path. Don't restate. When a workflow you keep hitting isn't captured, propose a new skill.
 
 **Reply:** summary of the skill, key design decisions, validation notes.

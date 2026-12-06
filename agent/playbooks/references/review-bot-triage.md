@@ -90,12 +90,12 @@ Append new candidate learnings here during or after babysitting when they look t
 ### Manual reimplementations of native browser behavior
 
 - Confidence: candidate
-- Skip when: Practically never. When a diff replaces native browser behavior with a manual equivalent (native sticky → JS-positioned clones, native scroll targeting → forwarded wheel/touch events, paint-order occlusion → masks/clip-path), the review bot's logic-bug findings against that code have been consistently legitimate.
+- Skip when: Practically never. When a diff replaces native browser behavior with a manual equivalent (native sticky replaced by JS-positioned clones, native scroll targeting by forwarded wheel/touch events, paint-order occlusion by masks/clip-path), the review bot's logic-bug findings against that code have been consistently legitimate.
 - Do not skip when: The finding concerns event-forwarding gaps (wheel deltaMode, touch pans, scroll-chaining at edges, tap slop), mask/clip hit-testing divergence, or observer-vs-React state timing races in such code. Default to fix.
 - Example signal: "masks do not affect hit-testing", "overlay blocks wheel scroll", "ignores deltaMode", "runs in the IntersectionObserver callback before React applies state".
 - Source: one sticky-occlusion PR: six review bot passes, roughly eighteen findings, every one fixed rather than dismissed.
 
-### Contract-test drift claims are cheaply verifiable — run the test first
+### Contract-test drift claims are cheap to verify, so run the test first
 
 - Confidence: candidate
 - Skip when: Never skip the verification itself; it costs one command. When a PR
@@ -104,7 +104,7 @@ Append new candidate learnings here during or after babysitting when they look t
   matches the doc" (or vice versa), run that test on the PR tip before
   classifying. A red run confirms the claim empirically; a green run is a
   concrete disproof for the dismissal reply.
-- Do not skip when: n/a — this is a verification shortcut, not a dismissal
+- Do not skip when: n/a, since this is a verification shortcut, not a dismissal
   pattern. Note that repeat-pass lean-dismiss heuristics would misfire here:
   prose-pinning tests drift precisely BECAUSE earlier fix rounds edit the prose.
 - Example signal: "Contract test omits the pre-fix wait" on a PR whose earlier
