@@ -486,7 +486,7 @@ export default defineConfig({
 		},
 		{
 			// the user kept a fixed 20 s wait before the first pr-wait reading, made a ledger line 2026-11-25
-			files: ["src/features/pr/review-wakes.scenario.ts"],
+			files: ["src/features/pr/merge-gate.scenario.ts"],
 			rules: {
 				"eslint/no-restricted-properties": [
 					"error",
