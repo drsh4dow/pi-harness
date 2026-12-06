@@ -8,8 +8,6 @@
 		"tools/driver/sessions/probe.ts",
 		"tools/prompts/capture.ts",
 		"tools/**/*.{test,scenario}.ts",
-		// commands run with bun <file>
-		"tools/loaded/replay.ts",
 	],
 	"project": ["src/**/*.ts", "tools/**/*.ts", "agent/extensions/**/*.ts", "agent/bin/**/*.ts"],
 	"ignore": ["tools/oxlint/anti-slop/**", "tools/oxlint/fixtures/**", "tools/gates/fixtures/**"],
