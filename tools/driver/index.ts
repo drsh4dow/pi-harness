@@ -37,6 +37,10 @@ export type { Loaded, Session, Sessions } from "./sessions/index.ts";
 
 export type { Exited } from "./world/index.ts";
 
+export { scripted, Turn } from "./scripted/index.ts";
+
+export type { Agent, Asked, Call, Script, Scripted, ScriptedProvider, Usage } from "./scripted/index.ts";
+
 export interface Scenario<Failure> extends Setup {
 	readonly env: Readonly<Record<string, string | undefined>>;
 	readonly model: `${string}/${string}`;

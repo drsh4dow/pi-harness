@@ -1,0 +1,77 @@
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
+
+import { type Asked, askedOf } from "./asked.ts";
+import { responseOf, type Turn, type Usage } from "./turn.ts";
+
+export type { Agent, Asked } from "./asked.ts";
+
+export { Turn } from "./turn.ts";
+
+export type { Call, Usage } from "./turn.ts";
+
+export interface ScriptedProvider extends Schema.JsonObject {
+	readonly baseUrl: string;
+	readonly compat: { readonly supportsMessageThreads: false };
+}
+
+export interface Scripted {
+	readonly provider: (name: string) => ScriptedProvider;
+	readonly asked: () => ReadonlyArray<Asked>;
+}
+
+export interface Script {
+	readonly reply: (asked: Asked) => Turn;
+	readonly usage?: Usage;
+}
+
+const providerOf = (url: string) =>
+	Option.fromNullishOr(/^\/(?<name>[^/]+)\/v1\/messages$/u.exec(new URL(url).pathname)?.groups?.["name"]);
+
+class ReplyThrew extends Schema.TaggedError<ReplyThrew, { readonly brand: unique symbol }>()("ReplyThrew", {
+	message: Schema.String,
+}) {}
+
+const broken = (message: string) =>
+	Response.json({ type: "error", error: { type: "api_error", message } }, { status: 500 });
+
+export const scripted = ({ reply, usage = { input: 100, output: 5 } }: Script): Scripted => {
+	const log: Array<Asked> = [];
+
+	const answer = (provider: string, request: Request) =>
+		Effect.gen(function* () {
+			const body = yield* Effect.promise(() => request.text());
+			const asked = yield* askedOf({ provider, body });
+
+			log.push(asked);
+
+			const turn = yield* Effect.try({
+				try: () => reply(asked),
+				catch: (error) => ReplyThrew.make({ message: Predicate.isError(error) ? error.message : String(error) }),
+			});
+
+			return yield* responseOf({ turn, answering: { id: String(log.length), model: asked.model, usage } });
+		}).pipe(Effect.match({ onFailure: ({ message }) => broken(message), onSuccess: (response) => response }));
+
+	const server = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		fetch: (request) =>
+			Option.match(providerOf(request.url), {
+				onNone: () => new Response("not found", { status: 404 }),
+				onSome: (provider) => Effect.runPromise(answer(provider, request)),
+			}),
+	});
+
+	server.unref();
+
+	return {
+		provider: (name) => ({
+			baseUrl: `http://127.0.0.1:${String(server.port)}/${name}`,
+			compat: { supportsMessageThreads: false },
+		}),
+		asked: () => [...log],
+	};
+};
