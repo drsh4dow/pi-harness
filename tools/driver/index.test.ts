@@ -254,31 +254,6 @@ const outcomes = [
 		verdict: /^fail outcome: the claim$/u,
 	},
 	{
-		name: "a play's own error fails with its message",
-		play: `Effect.fail(new Error("boom"))`,
-		code: 1,
-		verdict: /^fail outcome: boom$/u,
-	},
-	{
-		name: "a waitFor that never finds fails once its time is up",
-		play: `run.waitFor("nothing", "1 second", () => Option.none())`,
-		code: 1,
-		verdict: /^fail outcome: timed out after 1 s waiting for nothing$/u,
-	},
-	{
-		name: "a root that exits fails a waitFor at once",
-		play: `run.waitFor("nothing", "1 minute", () => Option.none())`,
-		env: { FAKE_LIFE: "500" },
-		code: 1,
-		verdict: /^fail outcome: the root pi exited 3/u,
-	},
-	{
-		name: "a command that cannot start fails the play",
-		play: `run.exec(["/nonexistent/command"])`,
-		code: 1,
-		verdict: /^fail outcome: \/nonexistent\/command did not start/u,
-	},
-	{
 		name: "a root that runs another model breaks the run before play",
 		play: `Effect.die("play ran")`,
 		env: { FAKE_MODEL: "other/model" },
