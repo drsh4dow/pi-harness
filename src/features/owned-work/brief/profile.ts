@@ -5,11 +5,11 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { ChildRole } from "#src/features/owned-work/child.ts";
-import { type ModelName, modelNameOf } from "#src/features/owned-work/models.ts";
+import { DelegateThinking, type ModelName, modelNameOf } from "#src/features/owned-work/models.ts";
 
 const Frontmatter = Schema.Struct({
 	model: Schema.optionalKey(Schema.NonEmptyString),
-	thinking: Schema.optionalKey(Schema.Literals(["off", "minimal", "low", "medium", "high", "xhigh", "max"])),
+	thinking: Schema.optionalKey(DelegateThinking),
 	readonly: Schema.optionalKey(Schema.Boolean),
 	role: Schema.optionalKey(ChildRole),
 });
@@ -18,7 +18,7 @@ const decodeFrontmatter = Schema.decodeUnknownEffect(Frontmatter, { onExcessProp
 
 interface Profile {
 	readonly model: Option.Option<ModelName>;
-	readonly thinking: Option.Option<string>;
+	readonly thinking: Option.Option<DelegateThinking>;
 	readonly readOnly: boolean;
 	readonly role: Option.Option<ChildRole>;
 	readonly text: string;

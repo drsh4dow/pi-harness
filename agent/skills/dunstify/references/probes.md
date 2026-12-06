@@ -4,7 +4,7 @@ A **probe** is a cold agent with a narrow prompt, the contributor dunst is built
 
 Write one probe prompt per noun the repo repeats. Each asks, in one or two sentences of product language, for a small feature of the repo's purpose that needs that noun. Between them the prompts need every banned API. A prompt names no file, no rule and no exemplar.
 
-**Fan out.** One probe per prompt, up to the builder slots. A probe is a leaf on the `worker` model with no role file and an empty `state` folder, in its own throwaway branch and worktree cut from the tip of the run's branch.
+**Fan out.** One probe per prompt, up to the builder slots. A probe is a leaf on the `mechanical` model with no role file and an empty `state` folder, in its own throwaway branch and worktree cut from the tip of the run's branch.
 
 | Send                                                                                                                                                                            | Why                                                                                                                                       |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |

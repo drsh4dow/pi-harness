@@ -8,7 +8,7 @@ import * as Option from "effect/Option";
 
 import { piHost } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
-import { modelKeyOf, modelNameOf, modelOf, modelTable } from "./models.ts";
+import { aliasThinking, modelKeyOf, modelNameOf, modelOf, modelTable } from "./models.ts";
 import { BadDelegate } from "./work.ts";
 
 const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
@@ -30,8 +30,8 @@ const registered = [
 	onAccount("ent"),
 	onAccount("ultra-a", "claude-fable-5-2"),
 	onAccount("ultra-b", "claude-fable-5-2"),
-	onAccount("openai", "gpt-6.1-sol"),
-	onAccount("opencode-go", "glm-5.3-flash"),
+	onAccount("openai", "gpt-6.2-sol"),
+	onAccount("google", "gemini-4-neon"),
 	onAccount("proxy", "openai/x"),
 	onAccount("proxy/openai", "x"),
 ];
@@ -59,17 +59,18 @@ const startsOn = ({ parent, name, starts }: { parent: string; name: string; star
 };
 
 test.each([
-	{ parent: "ultra-a", name: "judgment", starts: "ultra-b/claude-opus-5-5" },
+	{ parent: "ultra-a", name: "code", starts: "ultra-b/claude-opus-5-5" },
+	{ parent: "ultra-a", name: "mechanical", starts: "ultra-b/claude-opus-5-5" },
 	{ parent: "ultra-a", name: "ultra-a/claude-opus-5-5", starts: "ultra-a/claude-opus-5-5" },
-	{ parent: "ent", name: "judgment", starts: "ent/claude-opus-5-5" },
-	{ parent: "ent", name: "fable", starts: "ultra-b/claude-fable-5-2" },
-	{ parent: "ent", name: "divergent", starts: "opencode-go/glm-5.3-flash" },
-	{ parent: "ent", name: "investigator", starts: "openai/gpt-6.1-sol" },
-	{ parent: "openai", name: "judgment", starts: "ultra-b/claude-opus-5-5" },
-	{ parent: "openai", name: "fable", starts: "ultra-b/claude-fable-5-2" },
-	{ parent: "openai", name: "divergent", starts: "opencode-go/glm-5.3-flash" },
-	{ parent: "ultra-a", name: "fable", starts: "ultra-b/claude-fable-5-2" },
-	{ parent: "ultra-a", name: "divergent", starts: "opencode-go/glm-5.3-flash" },
+	{ parent: "ent", name: "code", starts: "ent/claude-opus-5-5" },
+	{ parent: "ent", name: "escalate", starts: "ultra-b/claude-fable-5-2" },
+	{ parent: "ent", name: "review", starts: "google/gemini-4-neon" },
+	{ parent: "ent", name: "advisory", starts: "openai/gpt-6.2-sol" },
+	{ parent: "openai", name: "code", starts: "ultra-b/claude-opus-5-5" },
+	{ parent: "openai", name: "escalate", starts: "ultra-b/claude-fable-5-2" },
+	{ parent: "openai", name: "review", starts: "google/gemini-4-neon" },
+	{ parent: "ultra-a", name: "escalate", starts: "ultra-b/claude-fable-5-2" },
+	{ parent: "ultra-a", name: "review", starts: "google/gemini-4-neon" },
 	{
 		parent: "ultra-a",
 		name: "proxy/openai/x",
@@ -89,13 +90,13 @@ test("a delegate placed on a provider that has no login is refused with BadDeleg
 		},
 	};
 
-	const placed = modelOf(caller, modelTable, modelNameOf("investigator"));
+	const placed = modelOf(caller, modelTable, modelNameOf("advisory"));
 
 	return host.run(
 		Effect.map(Effect.flip(placed), (refusal) => {
 			expect(refusal).toBeInstanceOf(BadDelegate);
 			expect(refusal.why).toBe(
-				"model openai/gpt-6.1-sol, which the alias investigator names, has no login on this machine, so its delegate could not start: log in to openai or name another model",
+				"model openai/gpt-6.2-sol, which the alias advisory names, has no login on this machine, so its delegate could not start: log in to openai or name another model",
 			);
 		}),
 	);
@@ -107,18 +108,30 @@ test("a delegate placed on a provider whose id another registry provider repeats
 		cwd: "/",
 		modelRegistry: {
 			...modelRegistry,
-			getAll: () => [...registered, onAccount("OpenAI", "gpt-6.1-sol")],
+			getAll: () => [...registered, onAccount("OpenAI", "gpt-6.2-sol")],
 		},
 	};
 
-	const placed = modelOf(caller, modelTable, modelNameOf("investigator"));
+	const placed = modelOf(caller, modelTable, modelNameOf("advisory"));
 
 	return host.run(
 		Effect.map(Effect.flip(placed), (refusal) => {
 			expect(refusal).toBeInstanceOf(BadDelegate);
 			expect(refusal.why).toBe(
-				"model openai/gpt-6.1-sol, which the alias investigator names, runs on provider openai, but the model registry also holds provider OpenAI, and pi's --provider cannot tell provider ids apart that differ only in case: rename one in models.json or name another model",
+				"model openai/gpt-6.2-sol, which the alias advisory names, runs on provider openai, but the model registry also holds provider OpenAI, and pi's --provider cannot tell provider ids apart that differ only in case: rename one in models.json or name another model",
 			);
 		}),
 	);
+});
+
+test.each([
+	{ name: "code", thinking: "high" },
+	{ name: "mechanical", thinking: "medium" },
+	{ name: "review", thinking: "high" },
+	{ name: "escalate", thinking: "high" },
+	{ name: "advisory", thinking: "high" },
+	{ name: "ultra-a/claude-opus-5-5", thinking: undefined },
+	{ name: "scout", thinking: undefined },
+])("the table gives the model $name the thinking level $thinking", ({ name, thinking }) => {
+	expect(aliasThinking(modelTable, modelNameOf(name)).pipe(Option.getOrUndefined)).toBe(thinking);
 });

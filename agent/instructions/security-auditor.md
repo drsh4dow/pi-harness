@@ -1,5 +1,5 @@
 ---
-model: investigator
+model: review
 readonly: true
 role: leaf
 ---

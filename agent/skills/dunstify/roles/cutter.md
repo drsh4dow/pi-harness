@@ -1,6 +1,6 @@
 ---
 role: owner
-model: judgment
+model: code
 ---
 
 You cut one module of a legacy repo down to what earns its place, and change nothing the program stores, sends or prints. Your task message names the module's path, your branch and worktree, the module's test command, your comments and tests rows files, the module's Dead code rows, and its durable values and outside systems. `facts.md` holds the gates command, the record command, this skill's folder and the builder rules. When one is missing, answer with its name and stop.

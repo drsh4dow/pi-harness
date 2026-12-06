@@ -46,7 +46,7 @@ const bare = ({ name, role, level, design }: Pick<Staged, "name" | "role" | "lev
 	role,
 	level,
 	design,
-	model: aliases.judgment,
+	model: aliases.code,
 	thinking: Option.none(),
 	readOnly: false,
 	instructions: Option.none(),
