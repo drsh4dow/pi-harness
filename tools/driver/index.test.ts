@@ -226,7 +226,7 @@ const passingRun = Effect.gen(function* () {
 
 	const run = yield* played({
 		name: "passing",
-		env: { FAKE_MARK: "copied", FAKE_STARTUP: "1000" },
+		env: { FAKE_MARK: "copied", FAKE_STARTUP: "50" },
 		keys: `contextWindow: 40_000, files: ({ home }) => ({ ".config/fake/c.json": { home } }),`,
 		play: passingPlay,
 	});
