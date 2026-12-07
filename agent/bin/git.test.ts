@@ -46,8 +46,14 @@ const worldIn = (root: string) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 
-		yield* Effect.forEach(["real", "tools", "bun", "home"], (folder) => fs.makeDirectory(`${root}/${folder}`));
+		yield* Effect.forEach(["real", "tools", "bun", "home", "other"], (folder) =>
+			fs.makeDirectory(`${root}/${folder}`),
+		);
 		yield* fs.writeFileString(`${root}/real/git`, fakeGit, { mode: 0o755 });
+		const shim = yield* fs.readFileString(`${import.meta.dirname}/git`);
+
+		yield* fs.writeFileString(`${root}/other/git`, shim, { mode: 0o755 });
+		yield* fs.writeFileString(`${root}/other/git.ts`, "");
 		yield* fs.symlink(Bun.which("readlink") ?? "/usr/bin/readlink", `${root}/tools/readlink`);
 		yield* fs.symlink(process.execPath, `${root}/bun/bun`);
 		yield* fs.symlink(import.meta.dirname, `${root}/bin`);
@@ -82,6 +88,7 @@ const gitRun = (row: Row) =>
 			cwd: `${root}/${row.cwd ?? "repo"}`,
 			env: { PATH: Str.replaceAll("<root>", root)(path), HOME: `${root}/home`, GIT_CONFIG_NOSYSTEM: "1" },
 			stderr: "pipe",
+			timeout: 3000,
 		});
 
 		const out = yield* Effect.promise(() => new Response(run.stdout).text());
@@ -154,6 +161,13 @@ const rows: ReadonlyArray<Row> = [
 		path: "<root>/bin:<root>/again:<root>/real:<root>/tools:<root>/bun",
 		args: ["push", "origin", "work"],
 		expect: { code: 0, out: "REAL[push][origin][work]", firstLine: "" },
+	},
+	{
+		name: "skips another harness checkout's git on PATH and runs the real git",
+		on: "work",
+		path: "<root>/bin:<root>/other:<root>/real:<root>/tools",
+		args: ["-c", "core.pager=cat", "log", "--format=%s", "-1"],
+		expect: { code: 0, out: "first", firstLine: "" },
 	},
 	{
 		name: "exits 127 when no other git is on PATH",
