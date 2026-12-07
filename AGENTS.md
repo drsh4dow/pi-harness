@@ -16,4 +16,4 @@ The five default triage labels, used as-is.
 
 ### Domain docs
 
-Single-context. `GLOSSARY.md` and `docs/adr/` at the repo root.
+Single-context. `GLOSSARY.md` at the repo root.

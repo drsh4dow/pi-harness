@@ -2,8 +2,6 @@
 
 ## Layout
 
-See ADR 0014.
-
 - **Host.** The program that loads an entrypoint: pi.
 - **Entrypoint.** The file the host loads for one extension or one command. It only wires a feature into pi or argv.
 - **Feature.** One piece of harness behavior, kept in its own folder.
@@ -34,7 +32,7 @@ Terms from the prompt feature, which builds every agent's system prompt. The roo
 
 ## Owned work
 
-Terms from the owned-work feature. See ADRs 0002, 0006, 0020, 0036 and 0037.
+Terms from the owned-work feature.
 
 - **Owned work.** Every delegate, serve, watch and group a pi process started. It survives a reload, and stops when the process quits or leaves its session.
 - **Handover.** What a reload passes from one load of the owned-work extension to the next in the same process, so the work keeps running.
@@ -126,7 +124,7 @@ Terms from the usage feature, which shows `/usage`.
 
 ## Cost
 
-Terms from the cost feature, the cache feature and herdr-app's status bar. See ADR 0004.
+Terms from the cost feature, the cache feature and herdr-app's status bar.
 
 - **Spend.** What a session tree, delegates included, priced its model calls at, at the list price pi stored on each. Unlike an **Estimate**, it covers one session tree.
 - **Cache miss.** A reply that rewrote at full price a large part of the prompt the session's last model call had sent, once some call in the session has read or written the cache.
@@ -143,7 +141,7 @@ Terms from the claude-accounts feature, which makes each **Claude account** a pi
 
 ## Loaded
 
-Terms from the loaded feature and herdr-app's Skills panel. See ADR 0003.
+Terms from the loaded feature and herdr-app's Skills panel.
 
 - **Guide.** A skill, a principle or a playbook: a file of instructions an agent reads into its context when its trigger matches.
 - **Guide name.** A principle's or a playbook's file name without `.md`. Only a file directly in its folder has one. The files in its subfolders are **reference files**.
@@ -151,11 +149,11 @@ Terms from the loaded feature and herdr-app's Skills panel. See ADR 0003.
 - **Context label.** The hc label on an agent's own terminal that lists the guides in its context.
 - **Marker.** A guide and one line of its body whose presence in a session shows the guide reached it.
 - **Guide event.** A moment, such as a commit or an edit of a `.ts` file, that the guides it names are written for.
-- **Guide gate.** The harness holding back a tool call that is a guide event, once per context, while a guide its event names fits the agent's role and is not in context, whether the prompt lists the guide or hides it. Its reason names those guides and says to run the call again. See ADR 0032.
+- **Guide gate.** The harness holding back a tool call that is a guide event, once per context, while a guide its event names fits the agent's role and is not in context, whether the prompt lists the guide or hides it. Its reason names those guides and says to run the call again.
 
 ## Compaction
 
-Terms for what an agent keeps when pi compacts its session. See ADR 0010.
+Terms for what an agent keeps when pi compacts its session.
 
 - **Compaction summary.** The text the harness writes, in the root and in every delegate, to stand in for the turns a compaction drops. It holds the **anchor**, the **narrative**, the **restored guides**, and the names of the **listed guides**.
 - **Anchor.** The document a compaction summary carries whole: a root's state file, or a delegate's task message, with an owner's **steps file** after it.
@@ -188,16 +186,16 @@ Terms for the cache feature. **Cache miss** is under Cost.
 
 ## Merge
 
-Terms for what lets an agent merge a pull request. See ADR 0009.
+Terms for what lets an agent merge a pull request.
 
 - **Verdict.** A verifier's recorded result on one pull request at one head commit: a pass, a pass with notes, a fail, or incomplete. Not the check a direct fetch gets in Web.
 - **Carry.** A verdict carries to a newer head when the pull request's diff there is the same patch as at the verdict's head.
 - **Merge gate.** The check that refuses an agent's merge of a pull request unless a pass verdict sits at its head or carries to it.
-- **Push guard.** The check that refuses an agent's push to a **shared branch** on a remote that is not a local path. See ADR 0038.
+- **Push guard.** The check that refuses an agent's push to a **shared branch** on a remote that is not a local path.
 
 ## Work
 
-Terms from the root role for the work the human hands the agent. See ADRs 0018, 0019, 0020 and 0029.
+Terms from the root role for the work the human hands the agent.
 
 - **Destination.** What the end product should be, in the human's words "the shared understanding we settle in a discussion about the end product". It is settled once its **acceptance criteria** can be written without guessing a product call.
 - **Acceptance criteria.** A task's own checks, settled with the human: each is a behavior the agent can run or observe that shows the destination is reached.
@@ -212,7 +210,7 @@ Terms from the root role for the work the human hands the agent. See ADRs 0018, 
 - **Trunk.** The shared branch a PR targets. Not to be confused with main: a PR against staging has staging as its trunk.
 - **Work branch.** A branch that is not shared. It is the agent's own to create, rebase, stack, and merge PRs between.
 - **State folder.** The folder where work that outlives a turn keeps its state file and its decision trail, outside the repo. Agents write it through their tools.
-- **State file.** A work's `STATE.md`, its one memory file, which every root compaction carries whole. See ADR 0033.
+- **State file.** A work's `STATE.md`, its one memory file, which every root compaction carries whole.
 - **Steps.** The checklist of the playbooks an agent runs: one line per step, plus its own items. The first open line is the current step.
   _Avoid_: todo list
 - **Steps file.** An owner's own file for its **steps**, named in its brief and carried by its compaction.
@@ -236,7 +234,7 @@ Terms from the root role for the work the human hands the agent. See ADRs 0018, 
 
 ## Driver
 
-Terms from the scenario driver, which proves a runtime fact against the real pi. See ADR 0026.
+Terms from the scenario driver, which proves a runtime fact against the real pi.
 
 - **Run core.** The terminal core a driver run starts for itself, which every pi of the run starts its delegates in.
 - **Message.** A prompt or a steering message as a scenario writes it: its text, or its text and images.
