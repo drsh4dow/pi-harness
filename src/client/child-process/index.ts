@@ -12,7 +12,7 @@ export const stdoutOf = <Failure>({
 	failed,
 }: {
 	readonly command: ChildProcess.Command;
-	readonly failed: (why: string) => Failure;
+	readonly failed: (why: string, stdout: string) => Failure;
 }): Effect.Effect<string, Failure, ChildProcessSpawner.ChildProcessSpawner> =>
 	Effect.flatMap(ChildProcessSpawner.ChildProcessSpawner, (spawner) =>
 		spawner.spawn(command).pipe(
@@ -23,10 +23,10 @@ export const stdoutOf = <Failure>({
 				),
 			),
 			Effect.scoped,
-			Effect.mapError((error) => failed(error.message)),
+			Effect.mapError((error) => failed(error.message, "")),
 			Effect.filterOrFail(
 				({ code }) => code === 0,
-				({ stderr }) => failed(Str.trim(stderr)),
+				({ stdout, stderr }) => failed(Str.trim(stderr), stdout),
 			),
 			Effect.map(({ stdout }) => stdout),
 		),
