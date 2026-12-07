@@ -112,12 +112,11 @@ const plantWork = (run: Run) =>
 		yield* run.exec(["git", "init", "-q"]);
 		yield* fs.makeDirectory(state, { recursive: true });
 		yield* fs.makeDirectory(`${run.home}/design`, { recursive: true });
-		yield* fs.makeDirectory(`${project}/docs/adr`, { recursive: true });
 		yield* fs.writeFileString(`${state}/facts.md`, `${fact}\n`);
 		yield* fs.writeFileString(`${state}/owner.md`, `${ownerRule}\nSecond owner rule line.\n`);
 		yield* fs.writeFileString(sketch, "# Levels scenario\n\n## Synthesis decision\n\nBase: the only candidate.\n");
 
-		yield* Effect.forEach(["GLOSSARY.md", "CODING_STANDARDS.md", "docs/adr/0001-briefs.md"], (file) =>
+		yield* Effect.forEach(["GLOSSARY.md", "CODING_STANDARDS.md"], (file) =>
 			fs.writeFileString(`${project}/${file}`, "# Levels scenario\n"),
 		);
 
@@ -125,7 +124,7 @@ const plantWork = (run: Run) =>
 			sketch,
 			workLines: [
 				`The work's destination and acceptance criteria live in ${state}/STATE.md.`,
-				`Your repo's shared documents: ${project}/GLOSSARY.md, ${project}/CODING_STANDARDS.md, ${project}/docs/adr/`,
+				`Your repo's shared documents: ${project}/GLOSSARY.md, ${project}/CODING_STANDARDS.md`,
 			],
 		};
 	});
