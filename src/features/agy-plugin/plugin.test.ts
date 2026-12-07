@@ -96,3 +96,22 @@ test("a global rule file one byte past agy's 24,000-byte cut is warned about wit
 			});
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
+
+test("a global rule file that is a symlink is measured by the file it points to", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const home = yield* homeWith("linked", {});
+			const target = `${scratch}/dotfiles/AGENTS.md`;
+
+			yield* fs.makeDirectory(`${scratch}/dotfiles`, { recursive: true });
+			yield* fs.writeFileString(target, Str.repeat(24_001)("a"));
+			yield* fs.symlink(target, `${home}/.gemini/config/AGENTS.md`);
+
+			const warnings = yield* ruleFileWarnings(home);
+
+			expect(warnings).toEqual([
+				`pi-agy: ${home}/.gemini/config/AGENTS.md is 24001 bytes; agy truncates rule files past 24000 bytes`,
+			]);
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));

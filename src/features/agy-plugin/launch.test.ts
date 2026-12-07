@@ -4,7 +4,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Order from "effect/Order";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { PI_OWNED_WORK_BRIEF } from "#src/client/agy/index.ts";
@@ -12,8 +14,18 @@ import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { launchPlan } from "./launch.ts";
 import { pluginFiles } from "./plugin.ts";
 
-const settings = (workspace: string) =>
-	`{"enableTerminalSandbox":false,"trustedWorkspaces":["${workspace}"],"permissions":{"deny":["write_file(${workspace}/**)","edit_file(${workspace}/**)"]}}`;
+const settings = (workspace: string) => ({
+	enableTerminalSandbox: false,
+	trustedWorkspaces: [workspace],
+	permissions: { deny: [`write_file(${workspace}/**)`, `edit_file(${workspace}/**)`] },
+});
+
+const decodeJson = Schema.decodeOption(Schema.fromJsonString(Schema.Json));
+
+const settingsDecoded = (args: ReadonlyArray<string>) =>
+	Arr.map(args, (arg, index) =>
+		args[index - 1] === "--settings" ? Option.getOrElse(decodeJson(arg), () => arg) : arg,
+	);
 
 test("the launch plan marks a root harness session, puts the bin folder first on PATH, and keeps the caller's flags last", () => {
 	const plan = launchPlan({
@@ -32,7 +44,7 @@ test("the launch plan marks a root harness session, puts the bin folder first on
 		args: ["--model", "gemini-4-neon-high", "-p", "ship it"],
 	});
 
-	expect(plan).toEqual({
+	expect({ ...plan, args: settingsDecoded(plan.args) }).toEqual({
 		args: [
 			"--agent",
 			"pi-root",
@@ -133,6 +145,7 @@ test("pi-agy validates and installs the generated plugin, warns of an oversized 
 
 			const [staged = "", strict] = yield* logged(world, "validated");
 			const env = yield* logged(world, "env");
+			const args = yield* logged(world, "args");
 
 			const stagedFiles = yield* Effect.forEach(pluginFiles({ hookCommand: `${bin}/agy-hook` }), ({ path }) =>
 				Effect.map(fs.readFileString(`${world}/log/staged/${path}`), (content) => ({ path, content })),
@@ -145,7 +158,7 @@ test("pi-agy validates and installs the generated plugin, warns of an oversized 
 				installed: yield* logged(world, "installed"),
 				stagedFiles,
 				stagedLeft: yield* fs.exists(staged),
-				args: yield* logged(world, "args"),
+				args: settingsDecoded(args),
 			}).toEqual({
 				calls: ["plugin validate", "plugin install", "--agent pi-root"],
 				strict: "--strict",

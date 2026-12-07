@@ -32,10 +32,15 @@ export type PostToolUseInput = typeof PostToolUseInput.Type;
 
 export const HookInput = Schema.Union([SessionStartInput, PreToolUseInput, PostToolUseInput]);
 
-export interface HookOutput {
-	readonly SessionStart: {
-		readonly injectSteps?: ReadonlyArray<{ readonly systemMessage: { readonly systemMessage: string } }>;
-	};
-	readonly PreToolUse: { readonly decision: "allow" | "deny"; readonly reason?: string };
-	readonly PostToolUse: Readonly<Record<string, never>>;
-}
+const SystemMessageStep = Schema.Struct({ systemMessage: Schema.Struct({ systemMessage: Schema.String }) });
+
+export const HookOutput = {
+	SessionStart: Schema.Struct({ injectSteps: SystemMessageStep.pipe(Schema.Array, Schema.optionalKey) }),
+	PreToolUse: Schema.Struct({
+		decision: Schema.Literals(["allow", "deny"]),
+		reason: Schema.optionalKey(Schema.String),
+	}),
+	PostToolUse: Schema.Struct({}),
+};
+
+export type HookOutput = { readonly [Event in keyof typeof HookOutput]: (typeof HookOutput)[Event]["Type"] };
