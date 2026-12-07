@@ -1,5 +1,5 @@
 #!/bin/sh
-# It looks git up as the shell does (no globbing, an empty entry is the current folder, only regular files), minus itself.
+# It looks git up as the shell does (no globbing, an empty entry is the current folder, only regular files), minus every harness git, whose real folder holds git.ts.
 # A builtin other than push runs at once, since git never lets an alias stand for a builtin.
 self=$(readlink -f "$0")
 path="$PATH:"
@@ -7,7 +7,7 @@ set -f
 IFS=:
 for dir in $path; do
 	candidate=${dir:-.}/git
-	if [ -f "$candidate" ] && [ -x "$candidate" ] && [ "$(readlink -f "$candidate")" != "$self" ]; then
+	if [ -f "$candidate" ] && [ -x "$candidate" ] && real=$(readlink -f "$candidate") && [ ! -f "${real%/*}/git.ts" ]; then
 		skip=
 		command=
 		for arg; do

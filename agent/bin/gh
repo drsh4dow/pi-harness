@@ -1,12 +1,12 @@
 #!/bin/sh
-# It looks gh up as the shell does (no globbing, an empty entry is the current folder, only regular files), minus itself.
+# It looks gh up as the shell does (no globbing, an empty entry is the current folder, only regular files), minus every harness gh, whose real folder holds merge-gate.ts.
 self=$(readlink -f "$0")
 path="$PATH:"
 set -f
 IFS=:
 for dir in $path; do
 	candidate=${dir:-.}/gh
-	if [ -f "$candidate" ] && [ -x "$candidate" ] && [ "$(readlink -f "$candidate")" != "$self" ]; then
+	if [ -f "$candidate" ] && [ -x "$candidate" ] && real=$(readlink -f "$candidate") && [ ! -f "${real%/*}/merge-gate.ts" ]; then
 		case "$*" in
 		*[Mm][Ee][Rr][Gg][Ee]*) exec bun "${self%/*}/merge-gate.ts" "$candidate" "$@" ;;
 		esac

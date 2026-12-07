@@ -34,6 +34,11 @@ const worldIn = (root: string) =>
 		}
 
 		yield* fs.makeDirectory(`${root}/directory/gh`, { recursive: true });
+		yield* fs.makeDirectory(`${root}/other`);
+		const shim = yield* fs.readFileString(`${import.meta.dirname}/gh`);
+
+		yield* fs.writeFileString(`${root}/other/gh`, shim, { mode: 0o755 });
+		yield* fs.writeFileString(`${root}/other/merge-gate.ts`, "");
 		yield* fs.makeDirectory(`${root}/tools`);
 		yield* fs.symlink(Bun.which("readlink") ?? "/usr/bin/readlink", `${root}/tools/readlink`);
 		yield* fs.symlink(import.meta.dirname, `${root}/bin`);
@@ -56,6 +61,7 @@ const ghWith = (path: string) =>
 		const run = Bun.spawn([`${root}/bin/gh`, "a", "b c", "owner:branch", ""], {
 			cwd: `${root}/current`,
 			env: { PATH: `${root}/bin:${Str.replaceAll("<root>", root)(path)}:${root}/tools` },
+			timeout: 3000,
 		});
 
 		const out = yield* Effect.promise(() => new Response(run.stdout).text());
@@ -67,6 +73,11 @@ const rows = [
 	{
 		name: "hands its arguments to the next gh on PATH",
 		path: "<root>/real",
+		expect: { code: 0, out: "REAL[a][b c][owner:branch][]" },
+	},
+	{
+		name: "skips another harness checkout's gh on PATH",
+		path: "<root>/other:<root>/real",
 		expect: { code: 0, out: "REAL[a][b c][owner:branch][]" },
 	},
 	{
