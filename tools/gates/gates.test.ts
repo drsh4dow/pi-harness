@@ -152,7 +152,7 @@ test("the comment check rejects a line comment, a doc comment and an oxlint-disa
 		gate: "no-comments",
 		command: [`${bin}/ast-grep`, "scan", "--config", `${repo}/sgconfig.yml`, "--filter", "^no-comments", "src"],
 		messages: [
-			"Delete this comment. Say it with a name, a type, an assertion, a test or an issue. A choice that passes the ADR bar goes in an ADR, and a fact from outside the repository goes in the commit body.",
+			"Delete this comment. Say it with a name, a type, an assertion, a test or an issue. A decision or a fact from outside the repository goes in the commit body.",
 			"// Says what the next line does.",
 			"/** Says what wire is. */",
 			"// oxlint-disable-next-line eslint/no-console",

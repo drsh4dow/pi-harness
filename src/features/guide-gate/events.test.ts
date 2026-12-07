@@ -39,7 +39,6 @@ const cases = [
 		fired: ["git commit"],
 	},
 	{ tool: "write", argsJson: "{}", path: "db/migrations/0001_init.sql", fired: ["edit a migration or schema"] },
-	{ tool: "write", argsJson: "{}", path: "docs/adr/0003-routing.md", fired: ["edit an ADR"] },
 	{
 		tool: "codemode",
 		argsJson: String.raw`{"code":"await tools.edit({ \"path\": \"/repo/GLOSSARY.md\", edits: [] })"}`,

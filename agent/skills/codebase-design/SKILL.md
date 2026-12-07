@@ -81,7 +81,7 @@ An exception, such as a file over the cap or a rule off for one file, is narrow 
 
 ## Why lives in code
 
-Say each reason with a name, a type, an assertion, a test or an issue. A choice that passes the ADR bar goes in an ADR, and a fact from outside the repo goes in the commit body. Leave an existing comment in place until the no-comments skill, which a root or an owner runs, moves its reason to one of those homes and deletes it.
+Say each reason with a name, a type, an assertion, a test or an issue. A decision or a fact from outside the repo goes in the commit body. Leave an existing comment in place until the no-comments skill, which a root or an owner runs, moves its reason to one of those homes and deletes it.
 
 ## Deep modules
 

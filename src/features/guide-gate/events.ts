@@ -70,7 +70,6 @@ export const guideEvents: ReadonlyArray<GuideEvent> = [
 	},
 	{ name: "edit a test", guides: ["test-behavior-not-implementation"], trigger: edit(testFile), blocks: true },
 	{ name: "edit GLOSSARY", guides: ["domain-modeling"], trigger: edit(/GLOSSARY[^/]*\.md$/u), blocks: false },
-	{ name: "edit an ADR", guides: ["documentation-and-adrs"], trigger: edit(/\/adr\/[^/]+\.md$/u), blocks: false },
 	{ name: "group of 3+ leaves", guides: ["swarm"], trigger: { kind: "group", size: 3 }, blocks: true },
 	{
 		name: "local media in a PR or issue",

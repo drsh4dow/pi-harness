@@ -334,14 +334,8 @@
 			}
 		]
 	},
-	"documentation-and-adrs": {
+	"documentation": {
 		"positive": [
-			{
-				"prompt": "Write an ADR for choosing Postgres over MongoDB"
-			},
-			{
-				"prompt": "Document the architecture decision behind the queue design"
-			},
 			{
 				"prompt": "Update the documentation for the new setup flow and record why it changed"
 			},
