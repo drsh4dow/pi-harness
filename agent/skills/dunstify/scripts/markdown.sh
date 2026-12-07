@@ -11,7 +11,7 @@ while IFS= read -r file; do
 		[ -n "$pattern" ] || continue
 		case $file in $pattern) allowed=1 ;; esac
 	done <"$paths"
-	[ "$allowed" ] || { echo "$file is markdown outside $paths. Say it in a name, a type, an assertion, a test or an ADR, or list the path in $paths as an architecture change."; bad=1; }
+	[ "$allowed" ] || { echo "$file is markdown outside $paths. Say it in a name, a type, an assertion, a test or a commit message, or list the path in $paths as an architecture change."; bad=1; }
 done <"${TMPDIR:-/tmp}/markdown.$$"
 rm -f "${TMPDIR:-/tmp}/markdown.$$"
 exit $bad

@@ -53,7 +53,7 @@ No linter ships these gates, so a builder builds them:
 - **Width** fails when a folder under the source root holds more than 20 entries, and its message names the folder rule. Copy [`scripts/width.sh`](../scripts/width.sh) into `tools/` and run it as `sh tools/width.sh size-limits.txt <source root>...`. It skips what git ignores, such as `__pycache__`, and fails with its usage when a root is missing.
 - **Reserved files** fails when a registry the map replaces differs from the reserved files it lists. A registry the map keeps has no such gate. Each noun that new product work adds, such as a route, a card or a command, has a reserved filename inside its feature, such as `features/<name>/route.tsx`. Where the stack discovers files in one line, such as `import.meta.glob`, no registry file exists and the gate is that import. Otherwise a generator in the project's language writes the registry from the reserved files, and the check runs it with `--check`, which exits 1 on any difference and names the reserved filename to add instead.
 - **Expiry** fails when an exception passes its date. Copy [`scripts/expiry.sh`](../scripts/expiry.sh) into `tools/` and run it as `sh tools/expiry.sh size-limits.txt <linter config>`.
-- **Markdown** fails on a `.md` file git tracks or would track outside the paths listed in `markdown-paths.txt`, one shell pattern per line, such as `README.md`, `AGENTS.md`, `CODING_STANDARDS.md` and `docs/adr/*`. Copy [`scripts/markdown.sh`](../scripts/markdown.sh) into `tools/` and run it as `sh tools/markdown.sh markdown-paths.txt`.
+- **Markdown** fails on a `.md` file git tracks or would track outside the paths listed in `markdown-paths.txt`, one shell pattern per line, such as `README.md`, `AGENTS.md` and `CODING_STANDARDS.md`. Copy [`scripts/markdown.sh`](../scripts/markdown.sh) into `tools/` and run it as `sh tools/markdown.sh markdown-paths.txt`.
 
 `size-limits.txt` sits at the repo root, and File size and Width both read it. Each line raises the cap of one file or folder, such as a folder of test data, as `<path> <limit> <reason...>` split by spaces, with a file's limit in tokens and a folder's in entries. A path with a space in it cannot be listed.
 
@@ -67,7 +67,7 @@ Build the comment check as an ast-grep rule, shaped like this one for TypeScript
 id: no-comments
 language: TypeScript
 severity: error
-message: Delete this comment. Say it with a name, a type, an assertion, a test or an issue. A choice that passes the ADR bar goes in an ADR, and a fact from outside the repository goes in the commit body.
+message: Delete this comment. Say it with a name, a type, an assertion, a test or an issue. A decision or a fact from outside the repository goes in the commit body.
 rule:
    kind: comment
    not:

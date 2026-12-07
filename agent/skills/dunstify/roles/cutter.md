@@ -15,7 +15,7 @@ Read the **codebase-design** skill and the repo's `CODING_STANDARDS.md`. Edit on
    Check: each passes on the untouched module, and fails once you change its value in the code by hand. Restore the code.
 3. **Cut the tests.** Confirm each row of your tests file by reading its test. Delete each Tautology, Mock echo, Text and Wiring test, each copy but the one its row keeps, and each Inner test whose value an interface test now pins.
    Check: the test count and test lines before and after. Name each row you kept against its class, with the reason.
-4. **Cut the comments.** Move each row of your comments file to its destination as step 3 of the **no-comments** skill says, with your rows file in place of Comment Sicko's report. A destination outside your module, such as an ADR, a glossary entry or an issue, becomes a row of `carry.tsv` beside your rows files, with the comment's whole text, and the comment goes. Keep a suppression directive whose violation you cannot fix inside the module.
+4. **Cut the comments.** Move each row of your comments file to its destination as step 3 of the **no-comments** skill says, with your rows file in place of Comment Sicko's report. A destination outside your module, such as a glossary entry or an issue, becomes a row of `carry.tsv` beside your rows files, with the comment's whole text, and the comment goes. Keep a suppression directive whose violation you cannot fix inside the module.
    Check: the Comments gate counts zero in your module but the directives you kept, each named.
 5. **Cut the dead code.** Delete what each of your Dead code rows names.
    Check: the gates command exits 0.
