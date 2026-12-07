@@ -151,3 +151,20 @@ test.each([
 		}),
 	),
 );
+
+test("agy-hook prints nothing on stdout, names the missing key on stderr and exits 1 for a PreToolUse with no tool call", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const { code, stdout, stderr } = yield* Effect.flatMap(
+				encode({ ...session, hookEventName: "PreToolUse", stepIdx: 4 }),
+				hookRun,
+			);
+
+			expect({
+				code,
+				stdout,
+				said: Str.startsWith("agy-hook: ")(stderr),
+				named: Str.includes('["toolCall"]')(stderr),
+			}).toEqual({ code: 1, stdout: "", said: true, named: true });
+		}),
+	));

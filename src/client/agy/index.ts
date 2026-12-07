@@ -2,13 +2,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-export {
-	HookInput,
-	type HookOutput,
-	type PostToolUseInput,
-	type PreToolUseInput,
-	type SessionStartInput,
-} from "./hook.ts";
+export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput, type SessionStartInput } from "./hook.ts";
 
 export {
 	type AgyError,
