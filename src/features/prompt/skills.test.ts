@@ -103,6 +103,40 @@ test("every shipped skill's `for` names known roles", () =>
 		}),
 	));
 
+const routed = ["correct", "ketchup-video", "reflect", "reframe", "sharpen"];
+
+test("`reframe` and `sharpen` reach only the root's model, and `correct`, `reflect` and `ketchup-video` reach no role's model", () =>
+	run(
+		Effect.gen(function* () {
+			const skills = yield* shippedSkills;
+
+			const seen = yield* Effect.forEach(every, (role) =>
+				Effect.map(skillsFor({ role, skills }), (forRole) => {
+					const listed = Arr.filter(forRole.skills, ({ name }) => routed.includes(name));
+					const modelSees = Arr.filter(listed, ({ disableModelInvocation }) => !disableModelInvocation);
+
+					return {
+						role,
+						listed: Arr.sort(
+							Arr.map(listed, ({ name }) => name),
+							Str.Order,
+						),
+						modelSees: Arr.sort(
+							Arr.map(modelSees, ({ name }) => name),
+							Str.Order,
+						),
+					};
+				}),
+			);
+
+			expect(seen).toEqual([
+				{ role: "root", listed: routed, modelSees: ["reframe", "sharpen"] },
+				{ role: "owner", listed: [], modelSees: [] },
+				{ role: "leaf", listed: [], modelSees: [] },
+			]);
+		}),
+	));
+
 const dirOf = (filePath: string) => Str.replace(/\/SKILL\.md$/u, "")(filePath);
 
 const nameOf = (filePath: string) => Str.replace(/^.*\//u, "")(dirOf(filePath));
