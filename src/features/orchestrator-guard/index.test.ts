@@ -8,7 +8,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { PiCli, piCliLayer, type StagedBrief } from "#src/client/pi/index.ts";
-import { orchestratorGuard, publishRefusal, refusalOf } from "./index.ts";
+import { orchestratorGuard, publishRefusal, refusal, refusalOf, type Session } from "./index.ts";
 
 const home = "/home/u";
 const sessionDir = "/home/u/.pi/agent/sessions/--home-u-repo--";
@@ -269,4 +269,76 @@ test("a root's and an owner's commits and publishes go through", () =>
 			{ env: root, event: bash(command) },
 			{ env: owner, event: bash(command) },
 		]),
+	));
+
+const artifacts = "/home/u/.gemini/antigravity-cli/brain/c1";
+
+type OutsidePi = Session<string>;
+
+const outsidePi: OutsidePi = {
+	role: "root",
+	cwd: "/home/u/repo",
+	home: Option.some(home),
+	sessionFolder: Option.some(artifacts),
+	brief: Effect.die("a root reads no brief"),
+};
+
+const briefAllowing = (allowPublish: boolean): OutsidePi["brief"] => Effect.succeed({ ...plainBrief, allowPublish });
+
+const leafWith = (brief: OutsidePi["brief"]): OutsidePi => ({ ...outsidePi, role: "leaf", brief });
+
+const writeOf = (path: string) => ({ toolName: "write", input: { path, content: "" } });
+
+const commit = { toolName: "bash", input: { command: "git commit -m x" } };
+
+const reasons = (calls: ReadonlyArray<readonly [OutsidePi, { readonly toolName: string; readonly input: unknown }]>) =>
+	Effect.forEach(calls, ([session, call]) => Effect.map(refusal({ session, call }), Option.getOrUndefined));
+
+test("outside pi, a root may write its state, /tmp and the session folder it is given, and nothing else", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const found = yield* reasons([
+				[outsidePi, writeOf(`${artifacts}/plan.md`)],
+				[outsidePi, writeOf("~/.local/state/pi-agent/work/STATE.md")],
+				[outsidePi, writeOf("/tmp/x")],
+				[outsidePi, writeOf("src/a.ts")],
+				[{ ...outsidePi, sessionFolder: Option.none() }, writeOf(`${artifacts}/plan.md`)],
+				[{ ...outsidePi, home: Option.none() }, writeOf("/tmp/x")],
+			]);
+
+			expect(found).toEqual([
+				undefined,
+				undefined,
+				undefined,
+				refusalOf({ tool: "write", path: "src/a.ts" }),
+				refusalOf({ tool: "write", path: `${artifacts}/plan.md` }),
+				refusalOf({ tool: "write", path: "/tmp/x" }),
+			]);
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test("outside pi, a leaf commits only when the brief it is given allows publishing", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const found = yield* reasons([
+				[leafWith(briefAllowing(true)), commit],
+				[leafWith(briefAllowing(false)), commit],
+				[leafWith(Effect.fail("unreadable")), commit],
+				[leafWith(briefAllowing(false)), writeOf("src/a.ts")],
+			]);
+
+			expect(found).toEqual([undefined, publishRefusal, publishRefusal, undefined]);
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test("a call whose input does not fit its tool is not refused", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const found = yield* reasons([
+				[outsidePi, { toolName: "write", input: { file: "src/a.ts" } }],
+				[leafWith(briefAllowing(false)), { toolName: "bash", input: { cmd: "git commit -m x" } }],
+			]);
+
+			expect(found).toEqual([undefined, undefined]);
+		}).pipe(Effect.provide(NodeServices.layer)),
 	));
