@@ -13,14 +13,16 @@ const ToolCall = Schema.Struct({
 	args: Schema.Record(Schema.String, Schema.Unknown),
 });
 
+const toolEvent = { ...session, artifactDirectoryPath: Schema.optionalKey(Schema.String), toolCall: ToolCall };
+
 const SessionStartInput = Schema.Struct({ hookEventName: Schema.Literal("SessionStart"), ...session });
 
-const PreToolUseInput = Schema.Struct({ hookEventName: Schema.Literal("PreToolUse"), ...session, toolCall: ToolCall });
+const PreToolUseInput = Schema.Struct({ hookEventName: Schema.Literal("PreToolUse"), ...toolEvent });
 
 const PostToolUseInput = Schema.Struct({
 	hookEventName: Schema.Literal("PostToolUse"),
-	...session,
-	toolCall: ToolCall,
+	...toolEvent,
+	result: Schema.optionalKey(Schema.String),
 	error: Schema.optionalKey(Schema.String),
 });
 
@@ -34,13 +36,16 @@ export const HookInput = Schema.Union([SessionStartInput, PreToolUseInput, PostT
 
 const SystemMessageStep = Schema.Struct({ systemMessage: Schema.Struct({ systemMessage: Schema.String }) });
 
+const Deny = Schema.Struct({ decision: Schema.Literal("deny"), reason: Schema.String });
+
+const Overwrite = Schema.Struct({ CommandLine: Schema.String });
+
+const Allow = Schema.Struct({ decision: Schema.Literal("allow"), overwrite: Schema.optionalKey(Overwrite) });
+
 export const HookOutput = {
 	SessionStart: Schema.Struct({ injectSteps: SystemMessageStep.pipe(Schema.Array, Schema.optionalKey) }),
-	PreToolUse: Schema.Struct({
-		decision: Schema.Literals(["allow", "deny"]),
-		reason: Schema.optionalKey(Schema.String),
-	}),
-	PostToolUse: Schema.Struct({}),
+	PreToolUse: Schema.Union([Deny, Allow]),
+	PostToolUse: Schema.Struct({ overwriteResult: Schema.optionalKey(Schema.String) }),
 };
 
 export type HookOutput = { readonly [Event in keyof typeof HookOutput]: (typeof HookOutput)[Event]["Type"] };
