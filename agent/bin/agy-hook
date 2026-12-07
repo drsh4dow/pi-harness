@@ -1,2 +1,5 @@
 #!/bin/sh
-exec bun "$(dirname "$(readlink -f "$0")")/agy-hook.ts"
+# bun must not load the workspace's .env files, or a plain agy session could pass as a harness one.
+bin=${0%/*}
+[ -f "$bin/../build/agy-hook.js" ] && exec bun --no-env-file "$bin/../build/agy-hook.js"
+exec bun --no-env-file "$bin/agy-hook.ts"

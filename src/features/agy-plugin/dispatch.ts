@@ -1,9 +1,20 @@
 import * as Cause from "effect/Cause";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { HookInput, HookOutput, isHarnessSession } from "#src/client/agy/index.ts";
+import {
+	buildHook,
+	type HookBuild,
+	hookDrifted,
+	hookFiles,
+	HookInput,
+	HookOutput,
+	isHarnessSession,
+	PI_AGY_HOOK_REBUILT,
+	rerunHook,
+} from "#src/client/agy/index.ts";
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -65,3 +76,73 @@ export const dispatch = <Services = never>(handlers: Handlers<Services>) => {
 		);
 	});
 };
+
+type OutputDecoders = {
+	readonly [Event in HookEvent]: (text: string) => Effect.Effect<HookOutput[Event], Schema.SchemaError>;
+};
+
+const decodeOutput: OutputDecoders = {
+	SessionStart: Schema.decodeEffect(Schema.fromJsonString(HookOutput.SessionStart)),
+	PreToolUse: Schema.decodeEffect(Schema.fromJsonString(HookOutput.PreToolUse)),
+	PostToolUse: Schema.decodeEffect(Schema.fromJsonString(HookOutput.PostToolUse)),
+};
+
+interface HookRun extends Run {
+	readonly build: Option.Option<HookBuild>;
+}
+
+const rebuilt = <Event extends HookEvent>(event: Event, build: HookBuild, { stdin, env }: Omit<Run, "agentDir">) =>
+	env[PI_AGY_HOOK_REBUILT] === "1"
+		? failed(event, `the hook sources changed again while ${build.outfile} was rebuilt for this call; retry it`)
+		: Console.error(`agy-hook: hook sources changed since ${build.outfile} was built; rebuilding`).pipe(
+				Effect.andThen(buildHook(build)),
+				Effect.andThen(rerunHook({ outfile: build.outfile, stdin, env: { ...env, [PI_AGY_HOOK_REBUILT]: "1" } })),
+				Effect.flatMap(decodeOutput[event]),
+				Effect.catchTags({
+					HookBundleError: ({ why }) =>
+						failed(event, `${build.outfile} is out of date and rebuilding it failed: ${why}`),
+					SchemaError: ({ message }) =>
+						failed(event, `the rebuilt ${build.outfile} gave no ${event} answer: ${message}`),
+				}),
+			);
+
+const builtFromSource = (agentDir: string) =>
+	buildHook(hookFiles(agentDir)).pipe(
+		Effect.asVoid,
+		Effect.catchTag("HookBundleError", ({ bundle, why }) =>
+			Console.error(`agy-hook: building ${bundle} failed: ${why}`),
+		),
+	);
+
+type Rebuilding = Effect.Services<ReturnType<typeof buildHook>>;
+
+const stamped = <Services>(
+	handlers: Handlers<Services>,
+	{ stdin, agentDir, build }: HookRun,
+): Handlers<Services | Rebuilding> => {
+	const checked =
+		<Event extends HookEvent>(event: Event) =>
+		(call: Call<Event>): Effect.Effect<HookOutput[Event], never, Services | Rebuilding> =>
+			Option.isSome(build)
+				? Effect.flatMap(
+						hookDrifted(build.value),
+						(drifted): Effect.Effect<HookOutput[Event], never, Services | Rebuilding> =>
+							drifted ? rebuilt(event, build.value, { stdin, env: call.env }) : handlers[event](call),
+					)
+				: Effect.tap(handlers[event](call), () => builtFromSource(agentDir));
+
+	return {
+		SessionStart: checked("SessionStart"),
+		PreToolUse: checked("PreToolUse"),
+		PostToolUse: checked("PostToolUse"),
+	};
+};
+
+export const runHook =
+	<Services>(handlers: Handlers<Services>) =>
+	(run: HookRun) =>
+		dispatch(stamped(handlers, run))(run).pipe(
+			Effect.flatMap(Console.log),
+			Effect.as(0),
+			Effect.catchTag("SchemaError", ({ message }) => Effect.as(Console.error(`agy-hook: ${message}`), 1)),
+		);

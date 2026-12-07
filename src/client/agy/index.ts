@@ -2,6 +2,8 @@ import type * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+export { buildHook, type HookBuild, hookDrifted, hookFiles, inlinedHookBuild, rerunHook } from "./bundle.ts";
+
 export { cacheHomeOf, claimHeld, type Conversation, heldEvents } from "./held.ts";
 
 export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput, type SessionStartInput } from "./hook.ts";
@@ -18,6 +20,8 @@ export {
 export { transcriptTexts, withoutLineNumbers } from "./transcript.ts";
 
 export const PI_HARNESS_AGY = "PI_HARNESS_AGY";
+
+export const PI_AGY_HOOK_REBUILT = "PI_AGY_HOOK_REBUILT";
 
 export const PI_OWNED_WORK_ROLE = "PI_OWNED_WORK_ROLE";
 

@@ -1,12 +1,15 @@
 import * as Arr from "effect/Array";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
+import * as Path from "effect/Path";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 
 import {
 	type AgyError,
+	buildHook,
+	hookFiles,
 	launchArgs,
 	PI_HARNESS_AGY,
 	PI_OWNED_WORK_ROLE,
@@ -54,11 +57,15 @@ export const launchPlan = ({ binDir, cwd, env, args }: Launch): LaunchPlan => {
 const notLaunched = ({ args, why }: AgyError) =>
 	Effect.as(Console.error(`pi-agy: ${Arr.join(args, " ")} failed\n${why}`), 1);
 
+const unbuilt = ({ bundle, why }: { readonly bundle: string; readonly why: string }) =>
+	Effect.as(Console.error(`pi-agy: building ${bundle} failed\n${why}`), 1);
+
 export const piAgy = ({ home, ...launch }: Launch & { readonly home: string }) => {
 	const agy = passthrough({ binary: "agy", ...launchPlan(launch) });
 
-	return syncPlugin({ binDir: launch.binDir, home }).pipe(
+	return Effect.flatMap(Path.Path, (path) => buildHook(hookFiles(path.dirname(launch.binDir)))).pipe(
+		Effect.andThen(syncPlugin({ binDir: launch.binDir, home })),
 		Effect.andThen(agy),
-		Effect.catchTag("AgyError", notLaunched),
+		Effect.catchTags({ AgyError: notLaunched, HookBundleError: unbuilt }),
 	);
 };
