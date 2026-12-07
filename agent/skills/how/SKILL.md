@@ -1,7 +1,6 @@
 ---
 name: how
 description: Asked how something works, for a code walkthrough before a change, or where code should live. `why` covers motivation.
-for: [root, owner]
 ---
 
 # How
