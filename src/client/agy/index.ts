@@ -1,3 +1,7 @@
+import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+
 export {
 	HookInput,
 	type HookOutput,
@@ -6,7 +10,93 @@ export {
 	type SessionStartInput,
 } from "./hook.ts";
 
+export {
+	type AgyError,
+	installPlugin,
+	oversizedRuleFiles,
+	type PluginFile,
+	ruleFileByteLimit,
+	stagePlugin,
+} from "./plugin.ts";
+
 export const PI_HARNESS_AGY = "PI_HARNESS_AGY";
+
+export const PI_OWNED_WORK_ROLE = "PI_OWNED_WORK_ROLE";
+
+export const PI_OWNED_WORK_BRIEF = "PI_OWNED_WORK_BRIEF";
 
 export const isHarnessSession = (env: Readonly<Record<string, string | undefined>>): boolean =>
 	env[PI_HARNESS_AGY] === "1";
+
+export type AgentName = "pi-root" | "pi-leaf";
+
+export const agentTools = [
+	"read_file",
+	"write_file",
+	"edit_file",
+	"run_command",
+	"manage_task",
+	"update_steps",
+	"ask_question",
+	"search_web",
+	"schedule",
+] as const;
+
+export const nativeSubagentTools = [
+	"invoke_subagent",
+	"define_subagent",
+	"manage_subagents",
+	"send_message",
+	"swarm",
+	"run_workflow",
+] as const;
+
+type Writes = "outside-workspace" | "none";
+
+const deniedPaths: Readonly<Record<Writes, (workspace: string) => string>> = {
+	"outside-workspace": (workspace) => `${workspace}/**`,
+	none: () => "*",
+};
+
+const SessionSettings = Schema.Struct({
+	enableTerminalSandbox: Schema.Literal(false),
+	trustedWorkspaces: Schema.Array(Schema.String),
+	permissions: Schema.Struct({ deny: Schema.Array(Schema.String) }),
+});
+
+type SessionSettings = typeof SessionSettings.Type;
+
+const settingsJson = Schema.encodeOption(Schema.fromJsonString(SessionSettings));
+
+export const sessionSettings = ({
+	workspace,
+	writes,
+}: {
+	readonly workspace: string;
+	readonly writes: Writes;
+}): SessionSettings => {
+	const denied = deniedPaths[writes](workspace);
+
+	return {
+		enableTerminalSandbox: false,
+		trustedWorkspaces: [workspace],
+		permissions: { deny: Arr.map(["write_file", "edit_file"], (tool) => `${tool}(${denied})`) },
+	};
+};
+
+export const launchArgs = ({
+	agent,
+	settings,
+	args,
+}: {
+	readonly agent: AgentName;
+	readonly settings: SessionSettings;
+	readonly args: ReadonlyArray<string>;
+}): ReadonlyArray<string> => [
+	"--agent",
+	agent,
+	"--dangerously-skip-permissions",
+	"--settings",
+	Option.getOrThrow(settingsJson(settings)),
+	...args,
+];

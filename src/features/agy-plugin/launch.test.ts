@@ -1,0 +1,198 @@
+import { expect, test } from "bun:test";
+
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Order from "effect/Order";
+import * as Str from "effect/String";
+
+import { PI_OWNED_WORK_BRIEF } from "#src/client/agy/index.ts";
+import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
+import { launchPlan } from "./launch.ts";
+import { pluginFiles } from "./plugin.ts";
+
+const settings = (workspace: string) =>
+	`{"enableTerminalSandbox":false,"trustedWorkspaces":["${workspace}"],"permissions":{"deny":["write_file(${workspace}/**)","edit_file(${workspace}/**)"]}}`;
+
+test("the launch plan marks a root harness session, puts the bin folder first on PATH, and keeps the caller's flags last", () => {
+	const plan = launchPlan({
+		binDir: "/pi/agent/bin",
+		cwd: "/work/repo",
+		env: {
+			HOME: "/home/u",
+			PATH: "/usr/bin:/bin",
+			EDITOR: undefined,
+			PI_HARNESS_AGY: "0",
+			PI_OWNED_WORK_ROLE: "leaf",
+			PI_OWNED_WORK_LEVEL: "3",
+			PI_OWNED_WORK_SLICE: "review",
+			[PI_OWNED_WORK_BRIEF]: "/state/briefs/review.json",
+		},
+		args: ["--model", "gemini-4-neon-high", "-p", "ship it"],
+	});
+
+	expect(plan).toEqual({
+		args: [
+			"--agent",
+			"pi-root",
+			"--dangerously-skip-permissions",
+			"--settings",
+			settings("/work/repo"),
+			"--model",
+			"gemini-4-neon-high",
+			"-p",
+			"ship it",
+		],
+		env: { HOME: "/home/u", PATH: "/pi/agent/bin:/usr/bin:/bin", PI_HARNESS_AGY: "1", PI_OWNED_WORK_ROLE: "root" },
+	});
+});
+
+test("with no PATH to inherit, the launch plan's PATH is the bin folder alone", () => {
+	const { env } = launchPlan({ binDir: "/pi/agent/bin", cwd: "/work/repo", env: {}, args: [] });
+
+	expect(env["PATH"]).toBe("/pi/agent/bin");
+});
+
+const scratch = scratchFolder("agy-plugin-launch");
+
+const binDir = `${import.meta.dirname}/../../../agent/bin`;
+
+const fakeAgy = (validate: string) => `#!/bin/sh
+log=\${0%/*}/../log
+printf '%s\\n' "$1 $2" >> "$log/calls"
+case "$1 $2" in
+"plugin validate")
+	printf '%s\\n' "$3" "$4" > "$log/validated"
+	cp -r "$3" "$log/staged"
+	${validate}
+	;;
+"plugin install") printf '%s\\n' "$3" > "$log/installed" ;;
+*)
+	printf '%s\\n' "$@" > "$log/args"
+	env > "$log/env"
+	exit 7
+	;;
+esac
+`;
+
+const worldWith = (name: string, validate: string) =>
+	Effect.gen(function* () {
+		const fs = yield* FileSystem.FileSystem;
+		const world = yield* fs.realPath(scratch).pipe(Effect.map((real) => `${real}/${name}`));
+
+		yield* Effect.forEach(["bin", "log", "link", "home/.gemini/config"], (folder) =>
+			fs.makeDirectory(`${world}/${folder}`, { recursive: true }),
+		);
+		yield* fs.writeFileString(`${world}/bin/agy`, fakeAgy(validate), { mode: 0o755 });
+		yield* fs.symlink(`${binDir}/pi-agy`, `${world}/link/pi-agy`);
+		yield* fs.writeFileString(`${world}/home/.gemini/config/AGENTS.md`, Str.repeat(24_001)("a"));
+		yield* fs.writeFileString(`${world}/.env`, "FROM_WORKSPACE_DOTENV=1\n");
+
+		return world;
+	});
+
+const linesOf = (text: string) => Arr.filter(Str.split(text, "\n"), Str.isNonEmpty);
+
+const piAgyIn = (world: string, args: ReadonlyArray<string>) =>
+	Effect.gen(function* () {
+		const run = Bun.spawn([`${world}/link/pi-agy`, ...args], {
+			cwd: world,
+			env: {
+				...Bun.env,
+				PATH: `${world}/bin:${Bun.env["PATH"] ?? ""}`,
+				HOME: `${world}/home`,
+				PI_OWNED_WORK_LEVEL: "3",
+			},
+			stdout: "ignore",
+			stderr: "pipe",
+		});
+
+		const { code, stderr } = yield* Effect.all({
+			code: Effect.promise(() => run.exited),
+			stderr: Effect.promise(() => new Response(run.stderr).text()),
+		});
+
+		return { code, stderr: linesOf(stderr) };
+	});
+
+const logged = (world: string, file: string) =>
+	Effect.flatMap(FileSystem.FileSystem, (fs) => Effect.map(fs.readFileString(`${world}/log/${file}`), linesOf));
+
+const warning = (world: string) =>
+	`pi-agy: ${world}/home/.gemini/config/AGENTS.md is 24001 bytes; agy truncates rule files past 24000 bytes`;
+
+test("pi-agy validates and installs the generated plugin, warns of an oversized rule file, then runs agy as the root, without the workspace's .env, and exits with its code", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const world = yield* worldWith("launched", ":");
+			const bin = yield* fs.realPath(binDir);
+
+			const got = yield* piAgyIn(world, ["--model", "gemini-4-neon-high", "-p", "say hi"]);
+
+			const [staged = "", strict] = yield* logged(world, "validated");
+			const env = yield* logged(world, "env");
+
+			const stagedFiles = yield* Effect.forEach(pluginFiles({ hookCommand: `${bin}/agy-hook` }), ({ path }) =>
+				Effect.map(fs.readFileString(`${world}/log/staged/${path}`), (content) => ({ path, content })),
+			);
+
+			expect(got).toEqual({ code: 7, stderr: [warning(world)] });
+			expect({
+				calls: yield* logged(world, "calls"),
+				strict,
+				installed: yield* logged(world, "installed"),
+				stagedFiles,
+				stagedLeft: yield* fs.exists(staged),
+				args: yield* logged(world, "args"),
+			}).toEqual({
+				calls: ["plugin validate", "plugin install", "--agent pi-root"],
+				strict: "--strict",
+				installed: [staged],
+				stagedFiles: [...pluginFiles({ hookCommand: `${bin}/agy-hook` })],
+				stagedLeft: false,
+				args: [
+					"--agent",
+					"pi-root",
+					"--dangerously-skip-permissions",
+					"--settings",
+					settings(world),
+					"--model",
+					"gemini-4-neon-high",
+					"-p",
+					"say hi",
+				],
+			});
+			expect({
+				marked: Arr.sort(
+					Arr.filter(env, (line) => /^PI_(?:HARNESS_AGY|OWNED_WORK_)/u.test(line)),
+					Order.String,
+				),
+				path: Arr.filter(env, Str.startsWith(`PATH=${bin}:${world}/bin:`)).length,
+				fromDotenv: Arr.filter(env, Str.startsWith("FROM_WORKSPACE_DOTENV=")),
+			}).toEqual({ marked: ["PI_HARNESS_AGY=1", "PI_OWNED_WORK_ROLE=root"], path: 1, fromDotenv: [] });
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+const rejecting = `echo "  ✗ agents/pi-root.md: the frontmatter has no description"
+	echo "Error: validation failed: 1 error, 0 warnings" >&2
+	exit 1`;
+
+test("pi-agy shows what agy's validation rejected, installs nothing, starts no session and exits 1", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const world = yield* worldWith("rejected", rejecting);
+
+			const { code, stderr } = yield* piAgyIn(world, ["-p", "say hi"]);
+
+			expect({ code, said: Arr.drop(stderr, 1), calls: yield* logged(world, "calls") }).toEqual({
+				code: 1,
+				said: [
+					"✗ agents/pi-root.md: the frontmatter has no description",
+					"Error: validation failed: 1 error, 0 warnings",
+				],
+				calls: ["plugin validate"],
+			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
