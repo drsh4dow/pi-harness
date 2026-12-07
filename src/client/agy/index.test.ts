@@ -1,8 +1,17 @@
 import { expect, test } from "bun:test";
 
 import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
 
-import { agentTools, isHarnessSession, launchArgs, nativeSubagentTools, sessionSettings } from "./index.ts";
+import {
+	agentTools,
+	isHarnessSession,
+	launchArgs,
+	nativeSubagentTools,
+	PI_OWNED_WORK_ROLE,
+	sessionRole,
+	sessionSettings,
+} from "./index.ts";
 
 test("the agents' tools hold run_command, none of agy's six subagent tools, and one name for reading a file", () => {
 	const listed: ReadonlyArray<string> = agentTools;
@@ -24,6 +33,24 @@ test.each([
 ])("PI_HARNESS_AGY: $name", ({ env, harness }) => {
 	expect(isHarnessSession(env)).toBe(harness);
 });
+
+test.each([
+	{ name: "absent is a root", role: undefined, got: "root" },
+	{ name: "root is a root", role: "root", got: "root" },
+	{ name: "leaf is a leaf", role: "leaf", got: "leaf" },
+	{ name: "empty fails to decode", role: "", got: "SchemaError" },
+	{ name: "any other value fails to decode", role: "owner", got: "SchemaError" },
+])("PI_OWNED_WORK_ROLE: $name", ({ role, got }) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const read = yield* sessionRole({ [PI_OWNED_WORK_ROLE]: role }).pipe(
+				Effect.catchTag("SchemaError", (error) => Effect.succeed(error._tag)),
+			);
+
+			expect(read).toBe(got);
+		}),
+	),
+);
 
 test.each([
 	{

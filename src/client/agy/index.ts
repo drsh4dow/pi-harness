@@ -1,3 +1,4 @@
+import type * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -20,6 +21,12 @@ export const PI_OWNED_WORK_BRIEF = "PI_OWNED_WORK_BRIEF";
 
 export const isHarnessSession = (env: Readonly<Record<string, string | undefined>>): boolean =>
 	env[PI_HARNESS_AGY] === "1";
+
+const decodeRole = Schema.decodeUnknownEffect(Schema.Literals(["root", "leaf"]));
+
+export const sessionRole = (
+	env: Readonly<Record<string, string | undefined>>,
+): Effect.Effect<"root" | "leaf", Schema.SchemaError> => decodeRole(env[PI_OWNED_WORK_ROLE] ?? "root");
 
 export type AgentName = "pi-root" | "pi-leaf";
 
