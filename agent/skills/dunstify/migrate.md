@@ -150,11 +150,11 @@ Then start one `mover` per place the copy scout names as the home of a real copy
 | Role            | Send                                                                                            | Why                                                                                |
 | --------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `copy-scout`    | The places of the layout map, and `copies.tsv` in the state folder as its rows file             | A copy is logic in two places, so the places are the scan's modules                |
-| `carry-builder` | Its branch and worktree, and the path of every `cuts/<module>/carry.tsv`                        | It writes each ADR, term and issue once, however many modules carried it           |
+| `carry-builder` | Its branch and worktree, and the path of every `cuts/<module>/carry.tsv`                        | It writes each term and issue once, however many modules carried it                |
 | `doc-builder`   | Its branch and worktree, its pass, and for `gate` each message a gate scout quoted with its fix | A reviewer can keep the passes they agree with, since each is one commit           |
 | `mover`         | What step 5 sends, with the copies its place receives as its parts                              | It points every caller at the one home with its move script, as it moved the place |
 
-**Returns.** Each role's Answer: the real copies with their homes, the ADRs, terms and issues written, three doc commits, and each home's branch.
+**Returns.** Each role's Answer: the real copies with their homes, the terms and issues written, three doc commits, and each home's branch.
 
 **Root checks.** Every checklist item carries its evidence. Fold each branch as it returns, and each mover's as step 5 says. Once every branch has folded, run the full check on the tip.
 

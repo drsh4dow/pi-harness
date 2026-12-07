@@ -23,14 +23,14 @@ const runMarkdown = (files: string[], paths: string) => {
 };
 
 test("markdown on a listed path passes", () => {
-	expect(runMarkdown(["README.md", "docs/adr/0001-layout.md"], "README.md\ndocs/adr/*\n").status).toBe(0);
+	expect(runMarkdown(["README.md", "docs/guide.md"], "README.md\ndocs/*\n").status).toBe(0);
 });
 
 test("markdown off every listed path fails and names the file", () => {
 	const { status, output } = runMarkdown(["README.md", "src/features/reports/NOTES.md"], "README.md\n");
 	expect(status).toBe(1);
 	expect(output).toBe(
-		"src/features/reports/NOTES.md is markdown outside markdown-paths.txt. Say it in a name, a type, an assertion, a test or an ADR, or list the path in markdown-paths.txt as an architecture change.\n",
+		"src/features/reports/NOTES.md is markdown outside markdown-paths.txt. Say it in a name, a type, an assertion, a test or a commit message, or list the path in markdown-paths.txt as an architecture change.\n",
 	);
 });
 
