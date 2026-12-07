@@ -13,6 +13,8 @@ export {
 	stagePlugin,
 } from "./plugin.ts";
 
+export { transcriptTexts, withoutLineNumbers } from "./transcript.ts";
+
 export const PI_HARNESS_AGY = "PI_HARNESS_AGY";
 
 export const PI_OWNED_WORK_ROLE = "PI_OWNED_WORK_ROLE";
