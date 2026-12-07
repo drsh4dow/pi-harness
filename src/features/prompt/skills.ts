@@ -1,4 +1,4 @@
-import { parseFrontmatter, type Skill } from "@earendil-works/pi-coding-agent";
+import type { Skill } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Function from "effect/Function";
@@ -10,6 +10,7 @@ import * as Str from "effect/String";
 
 import { agentFileText } from "#src/client/pi/index.ts";
 import { Role, Roles } from "#src/features/owned-work/index.ts";
+import { parseFrontmatter } from "#src/primitives/frontmatter.ts";
 import type { Problem } from "./kinds.ts";
 
 const Audience = Schema.Struct({ for: Schema.optionalKey(Roles) });
