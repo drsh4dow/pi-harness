@@ -7,7 +7,16 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 
-import { ContextLabel, guideFilesIn, inContext, labelKey, type Loaded, loadGuides } from "./index.ts";
+import {
+	ContextLabel,
+	contextLabelOf,
+	guideFilesIn,
+	inContext,
+	labelKey,
+	type Loaded,
+	loadedFrom,
+	loadGuides,
+} from "./index.ts";
 
 const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/loaded-test-${String(process.pid)}`;
 
@@ -61,6 +70,29 @@ test("a playbook read whole is in context as a playbook, and a reference file in
 			expect(Arr.map(loaded, ({ kind, name, state }) => ({ kind, name, state }))).toEqual([
 				{ kind: "playbook", name: "bug-fix", state: "full" },
 			]);
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test("a skills folder lists each skill as a guide, and texts that hold one put it in the context label", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const dir = `${scratch}/listed-skills`;
+			const skill = `---\nname: tdd\n---\n\n# TDD\n\n${lines("listed tdd")}\n`;
+
+			yield* fs.makeDirectory(`${dir}/tdd`, { recursive: true });
+			yield* fs.writeFileString(`${dir}/tdd/SKILL.md`, skill);
+
+			const skills = yield* guideFilesIn("skill", dir);
+			const playbooksDir = yield* playbooksFolder;
+			const playbooks = yield* guideFilesIn("playbook", playbooksDir);
+			const index = yield* loadGuides([...skills, ...playbooks]);
+			const loaded = loadedFrom({ index, seen: [{ text: skill, by: "agent" }] });
+
+			expect(contextLabelOf({ index, loaded })).toEqual({
+				loaded: [{ kind: "skill", name: "tdd", path: `${dir}/tdd/SKILL.md`, state: "full", by: "agent" }],
+				available: { skill: 1, principle: 0, playbook: 1 },
+			});
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 

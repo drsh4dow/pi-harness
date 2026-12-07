@@ -1,4 +1,4 @@
-export { agentFileText, type MarkdownFile, markdownIn } from "./agent-files/index.ts";
+export { agentFileText, type MarkdownFile, markdownIn, skillFilesIn } from "./agent-files/index.ts";
 
 export {
 	type ChildPi,
