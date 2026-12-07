@@ -161,9 +161,8 @@ class BriefUnreadable extends Schema.TaggedError<BriefUnreadable, { readonly bra
 	{ file: Schema.String, why: Schema.String },
 ) {}
 
-export const readStagedBrief = Effect.fn("readStagedBrief")(function* (session: Pick<SessionAddress, "dir" | "id">) {
+export const readBriefFile = Effect.fn("readBriefFile")(function* (file: string) {
 	const fs = yield* FileSystem.FileSystem;
-	const file = stagedFiles(session).brief;
 
 	const json = yield* Effect.mapError(fs.readFileString(file), (error) =>
 		BriefUnreadable.make({ file, why: error.reason._tag }),
@@ -173,6 +172,9 @@ export const readStagedBrief = Effect.fn("readStagedBrief")(function* (session: 
 		BriefUnreadable.make({ file, why: error.message }),
 	);
 });
+
+export const readStagedBrief = (session: Pick<SessionAddress, "dir" | "id">) =>
+	readBriefFile(stagedFiles(session).brief);
 
 export const unwrapMessage =
 	(session: Pick<SessionAddress, "dir" | "id">) =>
