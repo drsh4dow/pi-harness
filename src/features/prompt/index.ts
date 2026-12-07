@@ -10,13 +10,14 @@ import * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
 
 import { agentFileText, piHost, readStagedBrief, type StagedBrief } from "#src/client/pi/index.ts";
-import type { GuideFile } from "#src/features/loaded/index.ts";
 import { type Role, Self, selfFromEnv } from "#src/features/owned-work/index.ts";
 import { compose } from "./compose.ts";
-import { entryAt, entryIndex, type Kind, loadEntries } from "./kinds.ts";
-import { rolesOf, skillsFor } from "./skills.ts";
+import { entryIndex, type Kind, loadEntries } from "./kinds.ts";
+import { skillsFor } from "./skills.ts";
 
 export { briefBlocks } from "./compose.ts";
+
+export { guidesFor } from "./fitting.ts";
 
 const indexOf = Effect.fn("indexOf")(function* (kind: Kind, agentDir: string, role: Role) {
 	const dir = `${agentDir}/${kind}`;
@@ -24,19 +25,6 @@ const indexOf = Effect.fn("indexOf")(function* (kind: Kind, agentDir: string, ro
 
 	return { index: entryIndex({ kind, role, dir, entries }), problems };
 });
-
-const kindOf: Record<Exclude<GuideFile["kind"], "skill">, Kind> = { principle: "principles", playbook: "playbooks" };
-
-const rolesOfGuide = ({ kind, path }: GuideFile) =>
-	kind === "skill" ? rolesOf(path) : Effect.map(entryAt(kindOf[kind], path), ({ roles }) => roles);
-
-export const guidesFor = ({ role, guides }: { readonly role: Role; readonly guides: ReadonlyArray<GuideFile> }) =>
-	Effect.filter(guides, (guide) =>
-		rolesOfGuide(guide).pipe(
-			Effect.map((roles) => roles.includes(role)),
-			Effect.orElseSucceed(() => false),
-		),
-	);
 
 interface LayerSources {
 	readonly agentDir: string;
