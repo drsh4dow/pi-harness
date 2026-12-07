@@ -1,13 +1,19 @@
 import { afterAll, expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Str from "effect/String";
 
 const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/git-wrapper-test-${String(process.pid)}`;
 
-const realGit = Bun.which("git") ?? "/usr/bin/git";
+const systemPath = Arr.join(
+	Arr.filter(Str.split(Bun.env["PATH"] ?? "", ":"), (entry) => !/\/agent\/bin\/?$/u.test(entry)),
+	":",
+);
+
+const realGit = Bun.which("git", { PATH: systemPath }) ?? "/usr/bin/git";
 
 const fakeGit = `#!/bin/sh
 for arg; do

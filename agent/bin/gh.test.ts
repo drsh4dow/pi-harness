@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Rec from "effect/Record";
@@ -9,6 +10,13 @@ import * as Str from "effect/String";
 import { patchIdOf, recordVerdict, verdictsFolder } from "#src/features/pr/index.ts";
 
 const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/gh-wrapper-test-${String(process.pid)}`;
+
+const systemPath = Arr.join(
+	Arr.filter(Str.split(Bun.env["PATH"] ?? "", ":"), (entry) => !/\/agent\/bin\/?$/u.test(entry)),
+	":",
+);
+
+const realGit = Bun.which("git", { PATH: systemPath }) ?? "/usr/bin/git";
 
 const worldIn = (root: string) =>
 	Effect.gen(function* () {
@@ -110,7 +118,7 @@ const passIn = (home: string) =>
 const gatedWorld = (root: string, verdict: boolean) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
-		const tools = { readlink: Bun.which("readlink") ?? "/usr/bin/readlink", git: Bun.which("git") ?? "/usr/bin/git" };
+		const tools = { readlink: Bun.which("readlink") ?? "/usr/bin/readlink", git: realGit };
 
 		yield* fs.makeDirectory(`${root}/real`, { recursive: true });
 		yield* fs.makeDirectory(`${root}/tools`);
