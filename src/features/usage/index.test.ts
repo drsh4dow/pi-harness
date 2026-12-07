@@ -89,6 +89,11 @@ test("/usage shows a card that fills in, then stores the finished card as one en
 							body: unreadable("opencode-go has no login. Run /login opencode-go."),
 						},
 						{
+							account: "antigravity",
+							via: "agy usage",
+							body: unreadable("NotFound: ChildProcess.spawn (agy usage --json)"),
+						},
+						{
 							account: "google",
 							via: "estimate from pi's sessions at list prices",
 							body: {

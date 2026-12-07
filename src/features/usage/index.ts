@@ -12,6 +12,7 @@ import * as Schema from "effect/Schema";
 
 import { piHost, spendSince } from "#src/client/pi/index.ts";
 import {
+	antigravityUsage,
 	type ClaudeUsage,
 	claudeUsageFetchLayer,
 	OpencodeGo,
@@ -22,7 +23,11 @@ import { type Account, accounts, keyOf, type Login, planOf } from "#src/features
 import { type Block, blockOf, Card, type Meter, type Outcome, readAtOf } from "./card.ts";
 import { cardComponent, liveCard } from "./view.ts";
 
-type Services = ClaudeUsage | OpencodeGo | Effect.Services<ReturnType<typeof spendSince>>;
+type Services =
+	| ClaudeUsage
+	| OpencodeGo
+	| Effect.Services<typeof antigravityUsage>
+	| Effect.Services<ReturnType<typeof spendSince>>;
 
 type Unreadable = Extract<Outcome, { readonly kind: "unreadable" }>;
 
@@ -67,6 +72,12 @@ const opencodeGo: Source = {
 		}),
 };
 
+const antigravity: Source = {
+	account: "antigravity",
+	via: "agy usage",
+	read: () => Effect.mapBoth(antigravityUsage, { onFailure: ({ message }) => message, onSuccess: windowMeters }),
+};
+
 const estimated = ["google", "openai"] as const;
 
 const estimatedSpends = Effect.gen(function* () {
@@ -93,6 +104,7 @@ const estimateSource = (provider: (typeof estimated)[number], spends: Spends): S
 const sourcesOf = (spends: Spends): ReadonlyArray<Source> => [
 	...Arr.map(accounts, claudeSource),
 	opencodeGo,
+	antigravity,
 	...Arr.map(estimated, (provider) => estimateSource(provider, spends)),
 ];
 
@@ -175,7 +187,8 @@ export const usage = (pi: Host) => {
 	);
 
 	pi.registerCommand("usage", {
-		description: "Show what every account has used: Claude plans, extra usage, OpenCode Go, Google and OpenAI spend",
+		description:
+			"Show what every account has used: Claude plans, extra usage, OpenCode Go, Antigravity, Google and OpenAI spend",
 		handler: (_args, ctx) => host.run(showUsage(pi, ctx)),
 	});
 
