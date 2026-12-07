@@ -2,6 +2,8 @@ import type * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+export { cacheHomeOf, claimHeld, type Conversation, heldEvents } from "./held.ts";
+
 export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput, type SessionStartInput } from "./hook.ts";
 
 export {
