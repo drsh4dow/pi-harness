@@ -8,16 +8,13 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { piHost } from "#src/client/pi/index.ts";
 import { labelTerminal, ownTerminal } from "#src/client/terminals/index.ts";
-import { type GuideKind, type Index, inContext } from "./context.ts";
+import { type Index, inContext } from "./context.ts";
 import { type GuideFile, guideFilesIn, loadGuides } from "./guides.ts";
-import { ContextLabel, labelKey } from "./label.ts";
-
-const encodeLabel = Schema.encodeEffect(Schema.fromJsonString(ContextLabel));
+import { type ContextLabel, contextLabelOf, labelKey, labelText, publishContext } from "./label.ts";
 
 const skillPrefix = "skill:";
 
@@ -31,16 +28,11 @@ const skillFiles = (commands: ReadonlyArray<SlashCommandInfo>) =>
 		}),
 	);
 
-const countOf = (index: Index, kind: GuideKind) => Arr.length(Arr.filter(index.guides, (guide) => guide.kind === kind));
-
-const labelOf = (index: Index, ctx: ExtensionContext): ContextLabel => ({
-	loaded: inContext({ index, entries: ctx.sessionManager.buildSessionProjection().entries }),
-	available: {
-		skill: countOf(index, "skill"),
-		principle: countOf(index, "principle"),
-		playbook: countOf(index, "playbook"),
-	},
-});
+const labelOf = (index: Index, ctx: ExtensionContext): ContextLabel =>
+	contextLabelOf({
+		index,
+		loaded: inContext({ index, entries: ctx.sessionManager.buildSessionProjection().entries }),
+	});
 
 interface Publisher {
 	index: Option.Option<Index>;
@@ -68,10 +60,11 @@ const refresh = Effect.fn("refresh")(function* (publisher: Publisher, ctx: Exten
 		return;
 	}
 
-	const text = yield* encodeLabel(labelOf(publisher.index.value, ctx));
+	const label = labelOf(publisher.index.value, ctx);
+	const text = yield* labelText(label);
 
 	if (text !== publisher.published) {
-		yield* labelTerminal({ terminal: terminal.value, labels: { [labelKey]: text } });
+		yield* publishContext(label);
 		publisher.published = text;
 	}
 });
