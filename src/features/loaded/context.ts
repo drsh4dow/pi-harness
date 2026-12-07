@@ -1,5 +1,5 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import { contentText } from "@earendil-works/pi-ai";
+import { contentText } from "@earendil-works/pi-ai/utils/text";
 import type { ProjectedSessionEntry } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
@@ -29,6 +29,11 @@ export const Loaded = Schema.Struct({
 export type Loaded = typeof Loaded.Type;
 
 type Loader = Loaded["by"];
+
+export interface Seen {
+	readonly text: string;
+	readonly by: Loader;
+}
 
 const minLineLength = 20;
 const fullShare = 0.9;
@@ -146,21 +151,20 @@ const stateOf = (seen: number, total: number) => {
 	return seen >= Math.min(partialLines, total) ? "partial" : undefined;
 };
 
-export const inContext = ({
-	index,
-	entries,
-}: {
-	readonly index: Index;
-	readonly entries: ReadonlyArray<ProjectedSessionEntry>;
-}): ReadonlyArray<Loaded> => {
+interface Marked {
+	readonly marks: Marks;
+	readonly by: Loader;
+}
+
+const tally = (index: Index, marked: ReadonlyArray<Marked>): ReadonlyArray<Loaded> => {
 	const found = new Map<number, { readonly lines: Set<number>; readonly by: Loader }>();
 
-	for (const message of Arr.flatMap(entries, (entry) => entry.messages)) {
-		for (const [guide, lines] of marksOf(index, message)) {
+	for (const { marks, by } of marked) {
+		for (const [guide, lines] of marks) {
 			const prior = found.get(guide);
 
 			if (prior === undefined) {
-				found.set(guide, { lines: new Set(lines), by: loaderOf(message) });
+				found.set(guide, { lines: new Set(lines), by });
 			} else {
 				for (const line of lines) {
 					prior.lines.add(line);
@@ -178,3 +182,30 @@ export const inContext = ({
 			: [{ kind: guide.kind, name: guide.name, path: guide.path, state, by }];
 	});
 };
+
+export const inContext = ({
+	index,
+	entries,
+}: {
+	readonly index: Index;
+	readonly entries: ReadonlyArray<ProjectedSessionEntry>;
+}): ReadonlyArray<Loaded> =>
+	tally(
+		index,
+		Arr.map(
+			Arr.flatMap(entries, (entry) => entry.messages),
+			(message) => ({ marks: marksOf(index, message), by: loaderOf(message) }),
+		),
+	);
+
+export const loadedFrom = ({
+	index,
+	seen,
+}: {
+	readonly index: Index;
+	readonly seen: ReadonlyArray<Seen>;
+}): ReadonlyArray<Loaded> =>
+	tally(
+		index,
+		Arr.map(seen, ({ text, by }) => ({ marks: marksIn(index, text), by })),
+	);

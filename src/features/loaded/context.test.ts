@@ -7,7 +7,7 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { assistantReply } from "#src/primitives/assistant-reply.fixture.ts";
-import { guidesOf, indexOf, inContext } from "./context.ts";
+import { guidesOf, indexOf, inContext, loadedFrom, type Seen } from "./context.ts";
 
 const body = (name: string) =>
 	Arr.makeBy(10, (line) => `Line ${String(line)} of the ${name} guide, long enough to mark it.`);
@@ -196,4 +196,27 @@ test("one index sees a context edit that replaces a read", () => {
 	session.appendContextEdit(read, { content: [{ type: "text", text: "The read was cut." }] });
 
 	expect({ before, after: names() }).toEqual({ before: ["tdd"], after: [] });
+});
+
+const loadedFromTexts = (seen: ReadonlyArray<Seen>) =>
+	Arr.map(loadedFrom({ index: index(), seen }), ({ name, state, by }) => ({ name, state, by }));
+
+test("texts seen outside a pi session load guides by the same rules: whole, partial, quoted, and by whom", () => {
+	const lines = body("lever");
+	const firstLines = Arr.join(Arr.take(lines, 4), "\n");
+	const restLines = Arr.join(Arr.drop(lines, 4), "\n");
+	const quoted = Arr.join(Arr.take(lines, 2), "\n");
+
+	const seen: ReadonlyArray<Seen> = [
+		{ text: `<skill name="tdd">\n${tdd.text}\n</skill>`, by: "person" },
+		{ text: firstLines, by: "agent" },
+		{ text: restLines, by: "person" },
+	];
+
+	expect(loadedFromTexts(seen)).toEqual([
+		{ name: "tdd", state: "full", by: "person" },
+		{ name: "build-the-lever", state: "full", by: "agent" },
+	]);
+
+	expect(loadedFromTexts([{ text: quoted, by: "agent" }])).toEqual([]);
 });
