@@ -17,7 +17,7 @@ import { pluginFiles } from "./plugin.ts";
 const settings = (workspace: string) => ({
 	enableTerminalSandbox: false,
 	trustedWorkspaces: [workspace],
-	permissions: { deny: [`write_file(${workspace}/**)`, `edit_file(${workspace}/**)`] },
+	permissions: { deny: [`write_file(${workspace})`] },
 });
 
 const decodeJson = Schema.decodeOption(Schema.fromJsonString(Schema.Json));
