@@ -1,7 +1,7 @@
 import type { ToolCallEvent } from "@earendil-works/pi-coding-agent";
 import * as Schema from "effect/Schema";
 
-import { throughCheck } from "./commands.ts";
+import { wrapChecks } from "./commands.ts";
 
 const runsCommands = new Set(["bash", "watch"]);
 
@@ -14,8 +14,7 @@ export const checks =
 	(pi: {
 		readonly on: (event: "tool_call", handler: (call: Pick<ToolCallEvent, "toolName" | "input">) => void) => void;
 	}) => {
-		const nice = env["PI_OWNED_WORK_ROLE"] === "leaf" ? " --nice" : "";
-		const wrap = throughCheck(`'${bin}'${nice} -- `);
+		const wrap = wrapChecks({ bin, env });
 
 		pi.on("tool_call", ({ toolName, input }) => {
 			if (runsCommands.has(toolName) && isCommandCall(input)) {

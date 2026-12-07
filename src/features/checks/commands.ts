@@ -61,3 +61,12 @@ export const throughCheck =
 	(prefix: string) =>
 	(line: string): string =>
 		Arr.reduce(Arr.reverse(commandStarts(line)), line, throughCheckAt(prefix));
+
+export const wrapChecks = ({
+	bin,
+	env,
+}: {
+	readonly bin: string;
+	readonly env: Readonly<Record<string, string | undefined>>;
+}): ((command: string) => string) =>
+	throughCheck(`'${bin}'${env["PI_OWNED_WORK_ROLE"] === "leaf" ? " --nice" : ""} -- `);
