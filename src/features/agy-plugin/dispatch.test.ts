@@ -36,7 +36,9 @@ const answersOf = (
 	hook: typeof agyHook,
 	env: Readonly<Record<string, string | undefined>>,
 ): Effect.Effect<ReadonlyArray<string>, Schema.SchemaError> =>
-	Effect.forEach(events, (event) => Effect.flatMap(encode(payloads[event]), (stdin) => hook({ stdin, env })));
+	Effect.forEach(events, (event) =>
+		Effect.flatMap(encode(payloads[event]), (stdin) => hook({ stdin, env, agentDir: "/pi/agent" })),
+	);
 
 const recording = () => {
 	const handled: Array<string> = [];
