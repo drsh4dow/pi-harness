@@ -79,14 +79,14 @@ const readFirst = "Read the parts of them that cover your area before you name a
 test("a delegate in a git repo reads in <work> where the work's STATE.md and the repo's shared documents are", () =>
 	staging.runPromise(
 		Effect.gen(function* () {
-			const repo = yield* repoWith("documented", ["GLOSSARY.md", "CODING_STANDARDS.md", "docs/adr/0001-retries.md"]);
+			const repo = yield* repoWith("documented", ["GLOSSARY.md", "CODING_STANDARDS.md"]);
 			const block = yield* workBlockOf({ ...leaf, state: alignedState, cwd: `${repo}/src` }, "documented");
 
 			expect(block).toEqual(
 				workBlock([
 					`The work's state folder: ${alignedState}`,
 					`The work's destination and acceptance criteria live in ${alignedState}/STATE.md.`,
-					`Your repo's shared documents: ${repo}/GLOSSARY.md, ${repo}/CODING_STANDARDS.md, ${repo}/docs/adr/`,
+					`Your repo's shared documents: ${repo}/GLOSSARY.md, ${repo}/CODING_STANDARDS.md`,
 					readFirst,
 				]),
 			);

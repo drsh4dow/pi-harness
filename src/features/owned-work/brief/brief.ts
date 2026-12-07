@@ -24,7 +24,7 @@ import { BadDelegate } from "#src/features/owned-work/work.ts";
 import { lastFolder } from "#src/features/state-folder/index.ts";
 import { parseProfile } from "./profile.ts";
 
-const sharedDocumentAliases = [["GLOSSARY.md", "GLOSSARY-MAP.md"], ["CODING_STANDARDS.md"], ["docs/adr/"]];
+const sharedDocumentAliases = [["GLOSSARY.md", "GLOSSARY-MAP.md"], ["CODING_STANDARDS.md"]];
 
 export const workFilesOf = Effect.fn("workFilesOf")(
 	function* (folder: string, state: Option.Option<string>) {

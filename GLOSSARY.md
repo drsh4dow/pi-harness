@@ -204,7 +204,7 @@ Terms from the root role for the work the human hands the agent.
 - **Approach.** How the work reaches the destination. The agent owns it, and it "is more malleable", because "things has to be adapted given the discoveries of unknowns".
 - **Spec.** The document that holds the destination, with its acceptance criteria and constraints, for work that spans sessions. It leaves the approach to whoever builds it.
 - **Grant.** The human's words, such as "run until done", that let the agent work without stopping for the rest of the session.
-- **Shared documents.** The three documents every role reads for the area it works in: the glossary for what a word means, the coding standards for the mechanical rules, and the ADRs for why the code is the way it is.
+- **Shared documents.** The two documents every role reads for the area it works in: the glossary for what a word means, and the coding standards for the mechanical rules. Use the **why** skill for why the code is the way it is.
 - **Handoff PR.** A PR against trunk that the human reviews, one per independent slice of the work and one for the slices coupled in code. Not to be confused with a handoff note, which one session writes for the next.
 - **Shared branch.** In the human's words, "a branch that is used by multiple people, for example staging or prod", or main. The agent's work reaches one only through PRs.
 - **Trunk.** The shared branch a PR targets. Not to be confused with main: a PR against staging has staging as its trunk.
