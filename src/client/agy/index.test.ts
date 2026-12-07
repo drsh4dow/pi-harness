@@ -27,14 +27,14 @@ test.each([
 
 test.each([
 	{
-		name: "a session that writes outside its workspace only is denied write_file and edit_file under the workspace",
+		name: "a session that writes outside its workspace only is denied write_file on the workspace",
 		writes: "outside-workspace" as const,
-		deny: ["write_file(/work/repo/**)", "edit_file(/work/repo/**)"],
+		deny: ["write_file(/work/repo)"],
 	},
 	{
-		name: "a session that writes nothing is denied write_file and edit_file everywhere",
+		name: "a session that writes nothing is denied write_file everywhere",
 		writes: "none" as const,
-		deny: ["write_file(*)", "edit_file(*)"],
+		deny: ["write_file(*)"],
 	},
 ])("$name, with the sandbox off and the workspace trusted", ({ writes, deny }) => {
 	expect(sessionSettings({ workspace: "/work/repo", writes })).toEqual({
@@ -56,7 +56,7 @@ test("the launch flags name the agent, skip permission prompts, carry the settin
 		"pi-leaf",
 		"--dangerously-skip-permissions",
 		"--settings",
-		String.raw`{"enableTerminalSandbox":false,"trustedWorkspaces":["/work/a \"quoted\" repo"],"permissions":{"deny":["write_file(*)","edit_file(*)"]}}`,
+		String.raw`{"enableTerminalSandbox":false,"trustedWorkspaces":["/work/a \"quoted\" repo"],"permissions":{"deny":["write_file(*)"]}}`,
 		"--output-format",
 		"stream-json",
 		"-p",

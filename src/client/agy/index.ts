@@ -1,4 +1,3 @@
-import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -48,7 +47,7 @@ export const nativeSubagentTools = [
 type Writes = "outside-workspace" | "none";
 
 const deniedPaths: Readonly<Record<Writes, (workspace: string) => string>> = {
-	"outside-workspace": (workspace) => `${workspace}/**`,
+	"outside-workspace": (workspace) => workspace,
 	none: () => "*",
 };
 
@@ -68,15 +67,11 @@ export const sessionSettings = ({
 }: {
 	readonly workspace: string;
 	readonly writes: Writes;
-}): SessionSettings => {
-	const denied = deniedPaths[writes](workspace);
-
-	return {
-		enableTerminalSandbox: false,
-		trustedWorkspaces: [workspace],
-		permissions: { deny: Arr.map(["write_file", "edit_file"], (tool) => `${tool}(${denied})`) },
-	};
-};
+}): SessionSettings => ({
+	enableTerminalSandbox: false,
+	trustedWorkspaces: [workspace],
+	permissions: { deny: [`write_file(${deniedPaths[writes](workspace)})`] },
+});
 
 export const launchArgs = ({
 	agent,
