@@ -44,7 +44,13 @@ const statePath = "/.local/state/pi-agent/";
 const segment = "[^/\\s\"'`$\\\\;|&<>()*?{}]+";
 const escaped = Str.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
-const foldersIn = ({ home, input }: { readonly home: string; readonly input: string }): ReadonlyArray<string> => {
+export const foldersIn = ({
+	home,
+	input,
+}: {
+	readonly home: string;
+	readonly input: string;
+}): ReadonlyArray<string> => {
 	const homes = Arr.join([escaped(home), "~", String.raw`\$HOME`, String.raw`\$\{HOME\}`], "|");
 	const pattern = new RegExp(`(?:${homes})${escaped(statePath)}(${segment}/${segment})`, "gu");
 	const named = Arr.getSomes(Arr.map([...Str.matchAll(pattern)(input)], (match) => Option.fromNullishOr(match[1])));
@@ -74,7 +80,13 @@ const changedNames = (before: Fingerprint, after: Fingerprint) =>
 
 const byLine = Order.mapInput(Order.Number, ({ line }: FormatProblem) => line);
 
-const reportOn = Effect.fn("reportOn")(function* (folder: string, name: string) {
+export const reportOn = Effect.fn("reportOn")(function* ({
+	folder,
+	name,
+}: {
+	readonly folder: string;
+	readonly name: string;
+}) {
 	const stateFolder = yield* StateFolder;
 	const path = `${folder}/${name}`;
 
@@ -120,7 +132,7 @@ export const finishCall = Effect.fn("finishCall")(function* (
 	const changed = Arr.filter(changes, ({ names }) => names.length > 0);
 
 	const reports = yield* Effect.forEach(changed, ({ folder, names }) =>
-		Effect.forEach(names, (name) => reportOn(folder, name)),
+		Effect.forEach(names, (name) => reportOn({ folder, name })),
 	);
 
 	const checked = Arr.match(Arr.getSomes(Arr.flatten(reports)), {
@@ -147,12 +159,20 @@ interface Tracker {
 	publishedLabel: string;
 }
 
+export const publishState = Effect.fn("publishState")(function* (folder: string) {
+	const terminal = yield* ownTerminal;
+
+	if (Option.isSome(terminal)) {
+		yield* labelTerminal({ terminal: terminal.value, labels: { [labelKey]: folder } });
+	}
+});
+
 const publish = Effect.fn("publish")(function* (tracker: Tracker) {
 	const terminal = yield* ownTerminal;
 	const text = Option.getOrElse(tracker.lastWritten, () => "");
 
 	if (Option.isSome(terminal) && text !== tracker.publishedLabel) {
-		yield* labelTerminal({ terminal: terminal.value, labels: { [labelKey]: text } });
+		yield* publishState(text);
 		tracker.publishedLabel = text;
 	}
 });
