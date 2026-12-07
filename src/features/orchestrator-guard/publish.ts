@@ -1,8 +1,12 @@
-import { isToolCallEventType, type ToolCallEvent } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
+
+export interface ToolUse {
+	readonly toolName: string;
+	readonly input: unknown;
+}
 
 const gitGlobals = String.raw`(?:\s+(?:-C\s+\S+|-c\s+\S+|--no-pager))*`;
 
@@ -31,13 +35,14 @@ const commandsIn = (code: string) =>
 
 const codeOf = Schema.decodeUnknownOption(Schema.Struct({ code: Schema.String }));
 
-export const publishes = (event: ToolCallEvent) => {
-	if (isToolCallEventType("bash", event)) {
-		return runsPublish(event.input.command);
+const commandOf = Schema.decodeUnknownOption(Schema.Struct({ command: Schema.String }));
+
+export const publishes = ({ toolName, input }: ToolUse) => {
+	if (toolName === "bash") {
+		return Option.exists(commandOf(input), ({ command }) => runsPublish(command));
 	}
 
 	return (
-		event.toolName === "codemode" &&
-		Option.exists(codeOf(event.input), ({ code }) => Arr.some(commandsIn(code), runsPublish))
+		toolName === "codemode" && Option.exists(codeOf(input), ({ code }) => Arr.some(commandsIn(code), runsPublish))
 	);
 };
