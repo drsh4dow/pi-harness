@@ -8,7 +8,7 @@ Markdown and everything that reaches the system prompt is code. Delete dead pros
 
 ### Issue tracker
 
-GitHub Issues in this repo, managed with `gh`. PRs are not a request surface. The `gh` operations, Wayfinding operations included, live in `agent/skills/setup-matt-pocock-skills/issue-tracker-github.md`.
+GitHub Issues in this repo, managed with `gh`. PRs are not a request surface.
 
 ### Triage labels
 

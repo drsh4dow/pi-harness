@@ -8,7 +8,7 @@ for: [root]
 
 Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.
 
-The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/skill:setup-matt-pocock-skills`.
+Use the issue tracker and triage labels configured in `AGENTS.md` or `CLAUDE.md`. If none are listed, ask the user where issues live.
 
 ## Process
 
@@ -54,10 +54,10 @@ The granularity and the blocking edges are the approach, so they are yours to se
 
 Write each ticket's title and body with the **writing-good-tickets** skill. A snippet a prototype produced may stay in the body when it states a decision more precisely than prose, trimmed to the decision and marked as from the prototype.
 
-Publish the tickets per your role's publishing rule. **How** depends on the tracker `/skill:setup-matt-pocock-skills` configured; the tickets are the same either way, only the shape of the blocking edges changes:
+Publish the tickets per your role's publishing rule. **How** depends on the repo's tracker; the tickets are the same either way, only the shape of the blocking edges changes:
 
 - For **local files**, write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered in dependency order (blockers first) after the highest `<NN>` already in that folder, from `01` in an empty one, with the title as its `# <NN>: <title>` line above the body. Its `## Context` section opens with a `Blocked by <NN>: <title>` line per blocker, and a ticket with none starts immediately. One ticket per new file, never a single combined file.
-- For **a real issue tracker (GitHub, Linear, …)**, publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking relationship where it has one; otherwise open its `## Context` section with a `Blocked by #<n>` line per blocker. If the source was an existing issue, make each ticket its sub-issue (tracker doc's operation). Apply the `ready-for-agent` triage label unless instructed otherwise; the tickets are agent-grabbable by construction.
+- For **a real issue tracker (GitHub, Linear, …)**, publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking relationship where it has one; otherwise open its `## Context` section with a `Blocked by #<n>` line per blocker. If the source was an existing issue, make each ticket its sub-issue. Apply the `ready-for-agent` triage label unless instructed otherwise; the tickets are agent-grabbable by construction.
 
 Under a ticket template with no `## Context` section, the `Blocked by` lines go where the **writing-good-tickets** skill puts what fits no section.
 
