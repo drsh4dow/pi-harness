@@ -43,11 +43,12 @@ const decodeSeen = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array
 const runUsage = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
 	const agentDir = yield* fs.makeTempDirectoryScoped();
+	const emptyPath = yield* fs.makeTempDirectoryScoped();
 
 	yield* fs.makeDirectory(`${agentDir}/sessions`);
 
 	const pi = Bun.spawn([process.execPath, "-e", fakePi], {
-		env: { HOME: Bun.env["HOME"] ?? "", PI_CODING_AGENT_DIR: agentDir },
+		env: { HOME: Bun.env["HOME"] ?? "", PI_CODING_AGENT_DIR: agentDir, PATH: emptyPath },
 		stdout: "pipe",
 		stderr: "pipe",
 	});
@@ -86,6 +87,14 @@ test("/usage shows a card that fills in, then stores the finished card as one en
 							account: "opencode-go",
 							via: "OpenCode Go usage API",
 							body: unreadable("opencode-go has no login. Run /login opencode-go."),
+						},
+						{
+							account: "google",
+							via: "estimate from pi's sessions at list prices",
+							body: {
+								kind: "read",
+								rows: [{ kind: "note", name: "last 30 days", text: "$0.00 over 0 replies", quiet: false }],
+							},
 						},
 						{
 							account: "openai",
