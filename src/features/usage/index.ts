@@ -67,21 +67,34 @@ const opencodeGo: Source = {
 		}),
 };
 
-const openai: Source = {
-	account: "openai",
+const estimated = ["google", "openai"] as const;
+
+const estimatedSpends = Effect.gen(function* () {
+	const now = yield* DateTime.now;
+	const since = DateTime.subtract(now, { days: estimateDays });
+	const request = { root: `${getAgentDir()}/sessions`, providers: estimated, since };
+
+	return yield* Effect.mapError(spendSince(request), ({ path, why }) => `${path}: ${why}`);
+});
+
+type Spends = typeof estimatedSpends;
+
+const estimateSource = (provider: (typeof estimated)[number], spends: Spends): Source => ({
+	account: provider,
 	via: "estimate from pi's sessions at list prices",
 	read: () =>
-		Effect.gen(function* () {
-			const now = yield* DateTime.now;
-			const since = DateTime.subtract(now, { days: estimateDays });
-			const request = { root: `${getAgentDir()}/sessions`, provider: "openai", since };
-			const spend = yield* Effect.mapError(spendSince(request), ({ path, why }) => `${path}: ${why}`);
+		Effect.map(spends, (spendOf) => {
+			const { usd, replies } = spendOf(provider);
 
-			return [{ kind: "estimate", usd: spend.usd, replies: spend.replies, pastDays: estimateDays }];
+			return [{ kind: "estimate", usd, replies, pastDays: estimateDays }];
 		}),
-};
+});
 
-const sources: ReadonlyArray<Source> = [...Arr.map(accounts, claudeSource), opencodeGo, openai];
+const sourcesOf = (spends: Spends): ReadonlyArray<Source> => [
+	...Arr.map(accounts, claudeSource),
+	opencodeGo,
+	...Arr.map(estimated, (provider) => estimateSource(provider, spends)),
+];
 
 const outcomeOf = (source: Source, ctx: ExtensionCommandContext) =>
 	source.read(ctx).pipe(
@@ -115,6 +128,8 @@ type Host = Pick<ExtensionAPI, "appendEntry" | "registerCommand" | "registerEntr
 
 const showUsage = (pi: Host, ctx: ExtensionCommandContext) =>
 	Effect.gen(function* () {
+		const spends = yield* Effect.cached(estimatedSpends);
+		const sources = sourcesOf(spends);
 		const reading = Arr.map(sources, ({ account, via }): Block => ({ account, via, body: { kind: "reading" } }));
 		const live = liveCard(reading);
 
@@ -160,7 +175,7 @@ export const usage = (pi: Host) => {
 	);
 
 	pi.registerCommand("usage", {
-		description: "Show what every account has used: Claude plans, extra usage, OpenCode Go, OpenAI spend",
+		description: "Show what every account has used: Claude plans, extra usage, OpenCode Go, Google and OpenAI spend",
 		handler: (_args, ctx) => host.run(showUsage(pi, ctx)),
 	});
 

@@ -6,9 +6,9 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-export interface SpendRequest {
+export interface SpendRequest<Provider extends string = string> {
 	readonly root: string;
-	readonly provider: string;
+	readonly providers: ReadonlyArray<Provider>;
 	readonly since: DateTime.Utc;
 }
 
@@ -56,42 +56,43 @@ const sessionFiles = ({ root, since }: SpendRequest) =>
 		);
 	});
 
-const costOf =
-	({ provider, since }: SpendRequest) =>
-	(line: string): Option.Option<number> => {
-		const priced = Str.includes(`"provider":"${provider}"`)(line) ? decodeReply(line) : Option.none();
+interface Priced {
+	readonly provider: string;
+	readonly cost: number;
+}
 
-		const counted = Option.filter(
-			priced,
-			({ message }) => message.provider === provider && message.timestamp >= DateTime.toEpochMillis(since),
-		);
+const pricedOf = ({ providers, since }: SpendRequest) => {
+	const mentions = Arr.map(providers, (provider) => Str.includes(`"provider":"${provider}"`));
 
-		return Option.map(counted, ({ message }) => message.usage.cost.total);
+	return (line: string): Option.Option<Priced> => {
+		const priced = Arr.some(mentions, (mentioned) => mentioned(line)) ? decodeReply(line) : Option.none();
+
+		const counted = Option.filter(priced, ({ message }) => message.timestamp >= DateTime.toEpochMillis(since));
+
+		return Option.map(counted, ({ message }) => ({ provider: message.provider, cost: message.usage.cost.total }));
 	};
-
-const spendIn = (text: string, request: SpendRequest): Estimate => {
-	const costs = Arr.getSomes(Arr.map(Str.split("\n")(text), costOf(request)));
-
-	return { usd: Arr.reduce(costs, 0, (sum, cost) => sum + cost), replies: costs.length };
 };
 
-const total = (spends: ReadonlyArray<Estimate>): Estimate => ({
-	usd: Arr.reduce(spends, 0, (sum, { usd }) => sum + usd),
-	replies: Arr.reduce(spends, 0, (sum, { replies }) => sum + replies),
-});
+const estimateOf = (replies: ReadonlyArray<Priced>, provider: string): Estimate => {
+	const counted = Arr.filter(replies, (reply) => reply.provider === provider);
 
-export const spendSince = (request: SpendRequest) =>
+	return { usd: Arr.reduce(counted, 0, (sum, { cost }) => sum + cost), replies: counted.length };
+};
+
+export const spendSince = <Provider extends string>(request: SpendRequest<Provider>) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const files = yield* sessionFiles(request);
+		const priced = pricedOf(request);
 
 		const read = (file: string) =>
 			Effect.mapBoth(fs.readFileString(file), {
 				onFailure: unreadable(file),
-				onSuccess: (text) => spendIn(text, request),
+				onSuccess: (text) => Arr.getSomes(Arr.map(Str.split("\n")(text), priced)),
 			});
 
-		const spends = yield* Effect.forEach(files, read, { concurrency: 8 });
+		const replies = yield* Effect.forEach(files, read, { concurrency: 8 });
+		const counted = Arr.flatten(replies);
 
-		return total(spends);
+		return (provider: Provider) => estimateOf(counted, provider);
 	});
