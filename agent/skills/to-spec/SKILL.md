@@ -10,7 +10,7 @@ Use the issue tracker and triage labels configured in `AGENTS.md` or `CLAUDE.md`
 
 ## Process
 
-1. Explore the repo to understand the current state of the codebase, if you haven't already. Use the project's domain glossary vocabulary throughout the spec, and respect any ADRs in the area you're touching.
+1. Explore the repo with the **how** and **why** skills if you have not already. Use the project's domain glossary vocabulary throughout the spec, and respect the prior decisions **why** surfaces.
 
 2. Sketch out the seams at which you're going to test the feature. Existing seams should be preferred to new ones. Use the highest seam possible. If new seams are needed, propose them at the highest point you can. The fewer seams across the codebase, the better - the ideal number is one.
 
@@ -34,7 +34,7 @@ The checks that show the destination is reached. Each is one behavior and how to
 
 Only what binds whoever builds it:
 
-- One-way doors: a schema, a wire format, a public contract, an ADR.
+- One-way doors: a schema, a wire format, a public contract.
 - Choices the human made, in their words.
 - The seam the acceptance criteria are checked at, from step 2.
 

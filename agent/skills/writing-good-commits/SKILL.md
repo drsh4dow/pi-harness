@@ -27,7 +27,7 @@ Use `type(scope): subject`, at most 72 characters.
 
 ## Body
 
-Most commits are a subject alone. Write a body only for a fact from outside the repository that forced the change or shaped it, such as a failure seen in a real run that no test reproduces, a measured number, a dependency's behavior, or a constraint someone set. State it in at most three sentences after a blank line, wrapped at 72 columns. Cite another commit as `abc1234 ("subject")`.
+Most commits are a subject alone. Write a body only for the why the diff cannot show, which the **why** skill reads back later: an architecture choice and the alternatives you rejected, or a fact from outside the repository that forced the change or shaped it, such as a failure seen in a real run that no test reproduces, a measured number, a dependency's behavior, or a constraint someone set. State it in at most three sentences after a blank line, wrapped at 72 columns. Cite another commit as `abc1234 ("subject")`.
 
 ## Trailers
 
