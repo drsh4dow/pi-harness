@@ -126,8 +126,8 @@ const rows: ReadonlyArray<Row> = [
 				terminal: "t2",
 				expect: (sessionIdOf) => ({ session: sessionIdOf("t1"), brief: publishingBrief, message: "Push it too." }),
 			}),
-			Answer({ terminal: "t2", text: "pushed", end: exit(0) }),
-			TurnEnds({ expect: "continue: delegate-2 done: pushed" }),
+			End({ terminal: "t2", end: killed(9) }),
+			TurnEnds({ expect: "continue: delegate-2 failed: oom" }),
 		],
 	},
 	{
