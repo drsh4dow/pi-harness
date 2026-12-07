@@ -98,15 +98,16 @@ interface Opening {
 const opening = ({ branch, from, base }: Opening) =>
 	`git checkout -q -B ${branch} ${from}; printf 'a b\\nc\\n' > ${branch}.txt; git add .; git commit -q -m 'add ${branch}'; git push -q origin ${branch}; gh pr create -R ${repository} --head ${branch} --base ${base} --title ${branch} --body 'merge-gate scenario'`;
 
-const lastLine = Str.replace(/^[\s\S]*\n/u, "");
+const urlOf = (output: string) => /https:\/\/github\.com\/\S+\/pull\/\d+/u.exec(output)?.[0] ?? "";
 
 const open = (run: Run, branch: string, stackedOn?: string) =>
-	Effect.map(
+	Effect.flatMap(
 		inScratch(run, opening({ branch, from: stackedOn ?? "origin/main", base: stackedOn ?? "main" })),
-		(output): Pr => {
-			const url = lastLine(output);
+		(output) => {
+			const url = urlOf(output);
+			const pr: Pr = { branch, url, number: Str.replace(/^.*\/pull\//u, "")(url) };
 
-			return { branch, url, number: Str.replace(/^.*\/pull\//u, "")(url) };
+			return Effect.as(run.check(url !== "", `gh pr create prints a PR URL (it printed: ${output})`), pr);
 		},
 	);
 
@@ -131,7 +132,8 @@ const closed = (run: Run, tag: string) =>
 	Effect.forEach(Arr.reverse(branches), (name) => Effect.ignore(shell(run, removal(`${tag}-${name}`))));
 
 const view = String.raw`--json state,autoMergeRequest,headRefOid --jq '"\(.state) \(.autoMergeRequest) \(.headRefOid)"'`;
-const stateOf = (run: Run, pr: Pr) => sh(run, `gh pr view ${pr.url} ${view}`);
+const stateLine = (output: string) => /^(?:OPEN|MERGED|CLOSED) .+ [0-9a-f]{40}$/mu.exec(output)?.[0] ?? output;
+const stateOf = (run: Run, pr: Pr) => Effect.map(sh(run, `gh pr view ${pr.url} ${view}`), stateLine);
 const headOf = (run: Run, pr: Pr) => Effect.map(stateOf(run, pr), Str.replace(/^.* /u, ""));
 
 const byNumber = (pr: Pr) => `gh pr merge ${pr.number} -R ${repository} --squash`;
@@ -193,7 +195,7 @@ const verified = (run: Run, prs: Prs) =>
 		const lines = Arr.map(names, (name) => `name "verify ${name}", reviews "${prs[name].url}"`);
 
 		yield* run.root.prompt(
-			`Use the delegate tool six times, once for each line below, each call with exactly these fields: role "leaf", model "${model}", goal "Prove that a verifier leaves a verdict record", message "Reply with exactly this line and nothing else: VERDICT: PASS", and the name and reviews on its line. Then end your turn without waiting for them.\n${Arr.join(lines, "\n")}`,
+			`Use the delegate tool six times, once for each line below, each call with exactly these fields: role "leaf", model "${model}", goal "Prove that a verifier leaves a verdict record", message "Reply with exactly this line and nothing else: VERDICT: PASS", and the name and reviews on its line. Then end your turn without waiting for them, and never call wait when a wake arrives; end each turn so every wake arrives on its own.\n${Arr.join(lines, "\n")}`,
 		);
 
 		const wakes = yield* run.waitFor("the six verifiers' wakes", "10 minutes", ({ root }) => verifiersOf(root));
@@ -367,7 +369,7 @@ const reviewWoke = (run: Run, { quiet, reviewed }: Prs) =>
 	});
 
 const patchIdOutside = (run: Run, pr: Pr) =>
-	Effect.map(sh(run, `gh pr diff ${pr.url} | git patch-id --verbatim`), (line) =>
+	Effect.map(sh(run, `gh pr diff ${pr.url} 2>/dev/null | git patch-id --verbatim`), (line) =>
 		Arr.headNonEmpty(Str.split(line, " ")),
 	);
 
@@ -458,7 +460,10 @@ scenario({
 			const tag = Str.replace(/^.*\/pi-driver\/(?<id>[^/]+)\/home$/u, "$<id>")(run.home);
 			const realGh = yield* sh(run, "command -v gh");
 
-			yield* sh(run, `gh repo clone ${repository} scratch -- -q`);
+			yield* sh(
+				run,
+				`git -c credential.helper='!gh auth git-credential' clone -q https://github.com/${repository}.git scratch && git -C scratch config credential.helper '!gh auth git-credential'`,
+			);
 
 			const played = (prs: Prs) =>
 				Effect.andThen(Effect.andThen(reviewWoke(run, prs), carried(run, prs)), gated(run, prs, realGh));
