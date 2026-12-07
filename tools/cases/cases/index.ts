@@ -2,8 +2,17 @@ import type { PromptCase } from "#tools/cases/run.ts";
 import { cadence } from "./cadence.ts";
 import { checks } from "./checks.ts";
 import { dispute } from "./dispute.ts";
+import { feature } from "./feature.ts";
 import { findings } from "./findings.ts";
 import { models } from "./models.ts";
 import { roles } from "./roles.ts";
 
-export const cases: ReadonlyArray<PromptCase> = [...checks, ...findings, ...cadence, ...dispute, ...models, ...roles];
+export const cases: ReadonlyArray<PromptCase> = [
+	...checks,
+	...findings,
+	...cadence,
+	...dispute,
+	...feature,
+	...models,
+	...roles,
+];
