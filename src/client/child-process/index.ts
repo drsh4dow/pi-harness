@@ -35,12 +35,14 @@ export const stdoutOf = <Failure>({
 export const passthrough = ({
 	binary,
 	args,
+	env,
 }: {
 	readonly binary: string;
 	readonly args: ReadonlyArray<string>;
+	readonly env?: Readonly<Record<string, string>>;
 }): Effect.Effect<ChildProcessSpawner.ExitCode, PlatformError.PlatformError, ChildProcessSpawner.ChildProcessSpawner> =>
 	Effect.flatMap(ChildProcessSpawner.ChildProcessSpawner, (spawner) => {
-		const command = ChildProcess.make(binary, args, { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+		const command = ChildProcess.make(binary, args, { stdin: "inherit", stdout: "inherit", stderr: "inherit", env });
 
 		return Effect.scoped(Effect.flatMap(spawner.spawn(command), (handle) => handle.exitCode));
 	});
