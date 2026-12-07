@@ -1,4 +1,4 @@
-import { uuidv7 } from "@earendil-works/pi-ai";
+import { uuidv7 } from "@earendil-works/pi-ai/utils/uuid";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -18,7 +18,7 @@ export const sourceStampLayer: Layer.Layer<SourceStamp, never, FileSystem.FileSy
 	Effect.map(FileSystem.FileSystem, (fs) =>
 		SourceStamp.of({
 			of: (files) =>
-				Effect.forEach(files, (file) => fs.readFileString(file)).pipe(
+				Effect.forEach(files, (file) => fs.readFileString(file), { concurrency: "unbounded" }).pipe(
 					Effect.map((texts) => Hash.string(Arr.join(texts, "\n"))),
 					Effect.orElseSucceed(() => Hash.string(uuidv7())),
 				),
