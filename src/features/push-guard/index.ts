@@ -6,6 +6,7 @@ import * as Result from "effect/Result";
 import * as Str from "effect/String";
 
 import { git } from "#src/client/git/index.ts";
+import { publishAllowed, publishRefusal } from "#src/features/publish-gate/index.ts";
 import { destinationOf, invocationOf, type PushPlan, pushPlanOf } from "./plan.ts";
 import { type Repository, refusalOf } from "./verdict.ts";
 
@@ -50,9 +51,10 @@ interface Call {
 	readonly argv: ReadonlyArray<string>;
 	readonly env: Readonly<Record<string, string>>;
 	readonly depth: number;
+	readonly mayPublish: boolean;
 }
 
-const refusalIn = ({ argv, env, depth }: Call): Effect.Effect<Option.Option<string>, never, GitServices> =>
+const refusalIn = ({ argv, env, depth, mayPublish }: Call): Effect.Effect<Option.Option<string>, never, GitServices> =>
 	Effect.gen(function* () {
 		const { globals, command, args } = invocationOf(argv);
 		const ask: Ask = (asked) => Effect.option(git({ args: [...globals, ...asked], env }));
@@ -68,6 +70,10 @@ const refusalIn = ({ argv, env, depth }: Call): Effect.Effect<Option.Option<stri
 				return Option.none();
 			}
 
+			if (!mayPublish) {
+				return Option.some(publishRefusal);
+			}
+
 			return refusalOf({ plan: plan.value, repository: yield* repositoryOf(plan.value, ask) });
 		}
 
@@ -79,7 +85,7 @@ const refusalIn = ({ argv, env, depth }: Call): Effect.Effect<Option.Option<stri
 
 		const words = Arr.filter(Str.split(Str.trim(alias.value), /\s+/u), Str.isNonEmpty);
 
-		return yield* refusalIn({ argv: [...globals, ...words, ...args], env, depth: depth - 1 });
+		return yield* refusalIn({ argv: [...globals, ...words, ...args], env, depth: depth - 1, mayPublish });
 	});
 
 export const pushRefusal = ({
@@ -93,5 +99,5 @@ export const pushRefusal = ({
 		value !== undefined && Str.startsWith("GIT_")(key) ? Result.succeed(value) : Result.failVoid,
 	);
 
-	return refusalIn({ argv, env: gitEnv, depth: aliasDepth });
+	return refusalIn({ argv, env: gitEnv, depth: aliasDepth, mayPublish: publishAllowed(env) });
 };

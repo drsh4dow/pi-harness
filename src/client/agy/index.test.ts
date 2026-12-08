@@ -1,14 +1,21 @@
 import { expect, test } from "bun:test";
 
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
+import * as Str from "effect/String";
 
+import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import {
 	agentTools,
 	isHarnessSession,
 	launchArgs,
 	nativeSubagentTools,
 	PI_OWNED_WORK_ROLE,
+	printOutputOf,
+	printRun,
 	sessionRole,
 	sessionSettings,
 } from "./index.ts";
@@ -63,6 +70,11 @@ test.each([
 		writes: "none" as const,
 		deny: ["write_file(*)"],
 	},
+	{
+		name: "a session that writes anywhere is denied nothing",
+		writes: "anywhere" as const,
+		deny: [],
+	},
 ])("$name, with the sandbox off and the workspace trusted", ({ writes, deny }) => {
 	expect(sessionSettings({ workspace: "/work/repo", writes })).toEqual({
 		enableTerminalSandbox: false,
@@ -90,3 +102,89 @@ test("the launch flags name the agent, skip permission prompts, carry the settin
 		"review it",
 	]);
 });
+
+const scratch = scratchFolder("agy-print-run");
+
+const fakeAgy = `#!/bin/sh
+printf '%s\\0' "$@" > "\${0%/*}/args"
+printf '{"event":"init","conversation_id":"c2"}\\n{"event":"result"}\\n'
+exit 3
+`;
+
+const stdout = '{"event":"init","conversation_id":"c2"}\n{"event":"result"}\n';
+
+const message = `Review it's "quoted" diff.\nThen answer.`;
+
+const printed = (world: string, conversation: Option.Option<string>) =>
+	Effect.gen(function* () {
+		const fs = yield* FileSystem.FileSystem;
+		const dir = `${world}/a dir`;
+		const settings = sessionSettings({ workspace: "/work/repo", writes: "none" });
+		const output = printOutputOf({ dir, id: "d1" });
+
+		yield* fs.makeDirectory(dir, { recursive: true });
+		yield* fs.makeDirectory(`${world}/bin`);
+		yield* fs.writeFileString(`${world}/bin/agy`, fakeAgy, { mode: 0o755 });
+		yield* fs.writeFileString(`${dir}/d1.message`, `${message}\n`);
+
+		const argv = printRun({
+			model: "gemini-4-neon-high",
+			settings,
+			conversation,
+			prompt: `${dir}/d1.message`,
+			output,
+		});
+
+		const run = Bun.spawn([...argv], { env: { PATH: `${world}/bin:${Bun.env["PATH"] ?? ""}` }, stdout: "pipe" });
+
+		const { code, shown } = yield* Effect.all({
+			code: Effect.promise(() => run.exited),
+			shown: Effect.promise(() => new Response(run.stdout).text()),
+		});
+
+		const args = yield* fs.readFileString(`${world}/bin/args`);
+
+		return {
+			code,
+			shown,
+			output,
+			teed: yield* fs.readFileString(output),
+			args: Arr.dropRight(Str.split(args, "\0"), 1),
+			flags: launchArgs({ agent: "pi-leaf", settings, args: [] }),
+		};
+	});
+
+test.each([
+	{ name: "a fresh run passes no conversation", world: "fresh", conversation: Option.none<string>(), resumed: [] },
+	{
+		name: "a continued run resumes its conversation",
+		world: "resumed",
+		conversation: Option.some("c1"),
+		resumed: ["--conversation", "c1"],
+	},
+])(
+	"a print run gives agy every flag before -p and the prompt file's text, tees its stdout to the output file, and exits with agy's code: $name",
+	({ world, conversation, resumed }) =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const { flags, ...got } = yield* printed(`${scratch}/${world}`, conversation);
+
+				expect(got).toEqual({
+					code: 3,
+					shown: stdout,
+					output: `${scratch}/${world}/a dir/d1.agy.json`,
+					teed: stdout,
+					args: [
+						"--model",
+						"gemini-4-neon-high",
+						...flags,
+						...resumed,
+						"--output-format",
+						"stream-json",
+						"-p",
+						message,
+					],
+				});
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
+);

@@ -4,8 +4,6 @@ import { sessionStart } from "./session-start.ts";
 
 export { piAgy } from "./launch.ts";
 
-export { pluginFiles } from "./plugin.ts";
-
 const handlers = { SessionStart: sessionStart, PreToolUse: preToolUse, PostToolUse: postToolUse };
 
 export const agyHook = dispatch(handlers);

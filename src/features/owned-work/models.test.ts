@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -22,7 +23,7 @@ const meters = Layer.mock(ClaudeUsage)({
 	probe: () => Effect.succeed(weekly(10)),
 });
 
-const host = piHost(meters);
+const host = piHost(Layer.merge(meters, NodeServices.layer));
 
 const registered = [
 	onAccount("ultra-a"),

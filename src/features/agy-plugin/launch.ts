@@ -14,9 +14,9 @@ import {
 	PI_HARNESS_AGY,
 	PI_OWNED_WORK_ROLE,
 	sessionSettings,
+	syncPlugin,
 } from "#src/client/agy/index.ts";
 import { passthrough } from "#src/client/child-process/index.ts";
-import { syncPlugin } from "./plugin.ts";
 
 type Environment = Readonly<Record<string, string | undefined>>;
 

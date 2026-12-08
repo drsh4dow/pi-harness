@@ -59,9 +59,17 @@ export interface ChildPi {
 	readonly brief: StagedBrief;
 }
 
+interface StagedFiles {
+	readonly message: string;
+	readonly brief: string;
+}
+
 export class PiCli extends Context.Service<
 	PiCli,
 	{
+		readonly stage: (
+			child: Pick<ChildPi, "session" | "message" | "brief">,
+		) => Effect.Effect<StagedFiles, PlatformError.PlatformError>;
 		readonly launch: (
 			child: ChildPi,
 		) => Effect.Effect<readonly [string, ...Array<string>], PlatformError.PlatformError>;
@@ -71,7 +79,7 @@ export class PiCli extends Context.Service<
 	}
 >()("pi-harness/client/pi/cli/PiCli") {}
 
-const stagedFiles = ({ dir, id }: Pick<SessionAddress, "dir" | "id">) => ({
+const stagedFiles = ({ dir, id }: Pick<SessionAddress, "dir" | "id">): StagedFiles => ({
 	message: `${dir}/${id}.message`,
 	brief: `${dir}/${id}.brief.json`,
 });
@@ -81,7 +89,7 @@ const ownerOnly = 0o600;
 const argvOf = (
 	childExtensions: ReadonlyArray<string>,
 	{ session, name, model, thinking, readOnly }: ChildPi,
-	files: ReturnType<typeof stagedFiles>,
+	files: StagedFiles,
 ) =>
 	[
 		"pi",
@@ -122,19 +130,22 @@ export const piCliLayer = (childExtensions: ReadonlyArray<string>): Layer.Layer<
 
 			yield* Effect.addFinalizer(() => remove(staged));
 
-			return PiCli.of({
-				launch: (child) => {
-					const files = stagedFiles(child.session);
-					const write = (file: string, text: string) => fs.writeFileString(file, text, { mode: ownerOnly });
+			const stage = (child: Pick<ChildPi, "session" | "message" | "brief">) => {
+				const files = stagedFiles(child.session);
+				const write = (file: string, text: string) => fs.writeFileString(file, text, { mode: ownerOnly });
 
-					return Effect.all([
-						fs.makeDirectory(child.session.dir, { recursive: true, mode: 0o700 }),
-						fs.chmod(child.session.dir, 0o700),
-						Effect.sync(() => staged.add(files.message).add(files.brief)),
-						write(files.message, child.message),
-						Effect.flatMap(encodeBrief(child.brief), (json) => write(files.brief, json)),
-					]).pipe(Effect.as(argvOf(childExtensions, child, files)));
-				},
+				return Effect.all([
+					fs.makeDirectory(child.session.dir, { recursive: true, mode: 0o700 }),
+					fs.chmod(child.session.dir, 0o700),
+					Effect.sync(() => staged.add(files.message).add(files.brief)),
+					write(files.message, child.message),
+					Effect.flatMap(encodeBrief(child.brief), (json) => write(files.brief, json)),
+				]).pipe(Effect.as(files));
+			};
+
+			return PiCli.of({
+				stage,
+				launch: (child) => Effect.map(stage(child), (files) => argvOf(childExtensions, child, files)),
 				unstage: (session) => remove(Rec.values(stagedFiles(session))),
 				release: Effect.sync(() => {
 					staged.clear();

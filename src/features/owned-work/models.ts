@@ -1,6 +1,7 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
 import type { ExtensionContext, ModelRegistry } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
+import * as Config from "effect/Config";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Function from "effect/Function";
@@ -10,6 +11,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { agyReady, syncPlugin } from "#src/client/agy/index.ts";
 import { accountOf, type PlanReader, roomiestAccount } from "#src/features/claude-accounts/index.ts";
 import { BadDelegate } from "./work.ts";
 
@@ -29,6 +31,8 @@ export const splitAtFirstSlash = (key: ModelKey): RegistryEntry => {
 };
 
 const isModelKey = (name: string): name is ModelKey => Str.includes("/")(name);
+
+export const runsOnAgy = ({ provider }: Pick<RegistryEntry, "provider">): boolean => provider === "agy";
 
 export type ModelName = Data.TaggedEnum<{
 	Alias: { readonly alias: string };
@@ -72,8 +76,8 @@ export const aliases = {
 		use: "low-effort mechanical work only: mechanical edits, file and chat sweeps such as recall, scouting, and classifiers",
 	},
 	review: {
-		provider: "google",
-		id: "gemini-4-neon",
+		provider: "agy",
+		id: "gemini-4-neon-high",
 		thinking: "high",
 		use: "a panel seat, and independent code review, security audit, or second opinion on Anthropic-authored work",
 	},
@@ -127,6 +131,10 @@ export const aliasThinking: {
 );
 
 const aliasedModel = (ctx: ModelCaller, { provider: home, id }: Alias) => {
+	if (runsOnAgy({ provider: home })) {
+		return { provider: home, id };
+	}
+
 	const registry = ctx.modelRegistry.getAll();
 
 	const own = Option.filter(Option.fromUndefinedOr(ctx.model), ({ provider }) =>
@@ -199,10 +207,35 @@ const placementOf = Effect.fn("placementOf")(function* (ctx: ModelCaller, { spel
 	return { provider: roomiest.id, id: model.id };
 });
 
+const agentBin = `${import.meta.dirname}/../../../agent/bin`;
+
+const agyPreflight = Effect.gen(function* () {
+	const home = yield* Effect.orElseSucceed(Config.String("HOME"), () => "~");
+
+	yield* agyReady;
+	yield* syncPlugin({ binDir: agentBin, home });
+}).pipe(
+	Effect.catchTags({
+		AgyError: ({ args, why }) => Effect.fail(`${Arr.join(args, " ")} failed: ${why}`),
+		PlatformError: ({ message }) => Effect.fail(message),
+	}),
+);
+
 export const modelOf = Effect.fn("modelOf")(function* (ctx: ModelCaller, table: ModelTable, name: ModelName) {
 	const resolved = yield* resolvedOf(ctx, table, name);
-	const model = yield* placementOf(ctx, resolved);
 	const { whyClause } = resolved;
+
+	if (runsOnAgy(resolved.model)) {
+		yield* Effect.mapError(agyPreflight, (why) =>
+			BadDelegate.make({
+				why: `model ${modelKeyOf(resolved.model)}${whyClause} runs on agy, which could not start its delegate: ${why}: install agy and log in, or name another model`,
+			}),
+		);
+
+		return resolved.model;
+	}
+
+	const model = yield* placementOf(ctx, resolved);
 	const key = modelKeyOf(model);
 	const registry = ctx.modelRegistry.getAll();
 	const { provider } = model;

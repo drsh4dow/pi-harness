@@ -140,8 +140,14 @@ const spawnFailed = (state: LedgerState, ref: WorkRef, why: string): Step<Option
 const endWork = (draft: Draft, work: Work, end: TerminalEnd): void => {
 	const command = Match.valueTags(work, {
 		Delegate: (delegate) =>
-			Option.liftPredicate(Command.ReadAnswer({ ref: delegate.ref, session: delegate.childSession, end }), () =>
-				Draft.isLive(delegate),
+			Option.liftPredicate(
+				Command.ReadAnswer({
+					ref: delegate.ref,
+					session: delegate.childSession,
+					model: delegate.brief.model,
+					end,
+				}),
+				() => Draft.isLive(delegate),
 			),
 		Watch: (watch) =>
 			Option.map(

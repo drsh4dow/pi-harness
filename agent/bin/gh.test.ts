@@ -8,6 +8,7 @@ import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
 import { patchIdOf, recordVerdict, verdictsFolder } from "#src/features/pr/index.ts";
+import { publishRefusal } from "#src/features/publish-gate/index.ts";
 
 const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/gh-wrapper-test-${String(process.pid)}`;
 
@@ -143,14 +144,22 @@ const gatedWorld = (root: string, verdict: boolean) =>
 		}
 	});
 
-const gatedRun = (verdict: boolean, args: ReadonlyArray<string>) =>
+interface GatedRow {
+	readonly name: string;
+	readonly verdict: boolean;
+	readonly args: ReadonlyArray<string>;
+	readonly env?: Readonly<Record<string, string>>;
+	readonly expect: { readonly code: number; readonly out: string; readonly firstLine: string };
+}
+
+const gatedRun = ({ verdict, args, env }: GatedRow) =>
 	Effect.gen(function* () {
 		const root = yield* freshRoot;
 
 		yield* gatedWorld(root, verdict);
 
 		const run = Bun.spawn([`${root}/bin/gh`, ...args], {
-			env: { PATH: `${root}/bin:${root}/real:${root}/tools`, HOME: `${root}/home` },
+			env: { ...env, PATH: `${root}/bin:${root}/real:${root}/tools`, HOME: `${root}/home` },
 			stderr: "pipe",
 		});
 
@@ -160,7 +169,55 @@ const gatedRun = (verdict: boolean, args: ReadonlyArray<string>) =>
 		return { code: yield* Effect.promise(() => run.exited), out, firstLine: Str.split(Str.trim(err), "\n")[0] ?? "" };
 	});
 
-const gatedRows = [
+const leaf = { PI_OWNED_WORK_ROLE: "leaf" };
+
+const refusedLeaf = { code: 1, out: "", firstLine: publishRefusal };
+
+const pinnedMerge = { code: 0, out: `REAL[pr][merge][7][--squash][--match-head-commit][${head}]`, firstLine: "" };
+
+const gatedRows: ReadonlyArray<GatedRow> = [
+	{
+		name: "refuses pr create to a leaf whose brief does not allow publishing",
+		verdict: false,
+		env: leaf,
+		args: ["-R", "o/r", "pr", "create", "--fill"],
+		expect: refusedLeaf,
+	},
+	{
+		name: "refuses a merge with a pass at its head to a leaf whose brief does not allow publishing",
+		verdict: true,
+		env: leaf,
+		args: ["pr", "merge", "7", "--squash"],
+		expect: refusedLeaf,
+	},
+	{
+		name: "hands a leaf's issue create to the real gh unchanged",
+		verdict: false,
+		env: leaf,
+		args: ["issue", "create", "--title", "t"],
+		expect: { code: 0, out: "REAL[issue][create][--title][t]", firstLine: "" },
+	},
+	{
+		name: "hands pr create to the real gh for a leaf whose brief allows publishing",
+		verdict: false,
+		env: { ...leaf, PI_OWNED_WORK_PUBLISH: "1" },
+		args: ["pr", "create", "--fill"],
+		expect: { code: 0, out: "REAL[pr][create][--fill]", firstLine: "" },
+	},
+	{
+		name: "hands a merge with a pass at its head to the real gh for a leaf whose brief allows publishing",
+		verdict: true,
+		env: { ...leaf, PI_OWNED_WORK_PUBLISH: "1" },
+		args: ["pr", "merge", "7", "--squash"],
+		expect: pinnedMerge,
+	},
+	{
+		name: "hands an owner's pr create to the real gh",
+		verdict: false,
+		env: { PI_OWNED_WORK_ROLE: "owner" },
+		args: ["pr", "create", "--fill"],
+		expect: { code: 0, out: "REAL[pr][create][--fill]", firstLine: "" },
+	},
 	{
 		name: "refuses a merge with no verdict before the real gh merges",
 		verdict: false,
@@ -171,7 +228,7 @@ const gatedRows = [
 		name: "hands a merge with a pass at its head to the real gh, pinned to that head",
 		verdict: true,
 		args: ["pr", "merge", "7", "--squash"],
-		expect: { code: 0, out: `REAL[pr][merge][7][--squash][--match-head-commit][${head}]`, firstLine: "" },
+		expect: pinnedMerge,
 	},
 	{
 		name: "hands a call that only names a merge to the real gh unchanged",
@@ -184,7 +241,7 @@ const gatedRows = [
 test.each(gatedRows)("the gh wrapper $name", (row) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const got = yield* gatedRun(row.verdict, row.args);
+			const got = yield* gatedRun(row);
 
 			expect(got).toEqual(row.expect);
 		}).pipe(Effect.provide(NodeServices.layer)),

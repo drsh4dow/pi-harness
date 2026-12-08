@@ -7,7 +7,7 @@ import * as Str from "effect/String";
 
 import { type TerminalAddress, TerminalEnd } from "#src/client/terminals/index.ts";
 import type { VerdictRecord } from "#src/features/pr/index.ts";
-import type { ChildSession, Role } from "./child.ts";
+import type { Brief, ChildSession, Role } from "./child.ts";
 import {
 	FailReason,
 	logOf,
@@ -37,7 +37,12 @@ export type Command = Data.TaggedEnum<{
 	Kill: { readonly terminal: TerminalAddress };
 	ShowInGroup: { readonly terminal: TerminalAddress; readonly group: WorkRef; readonly name: string };
 	StopSlice: { readonly ref: WorkRef };
-	ReadAnswer: { readonly ref: WorkRef; readonly session: ChildSession; readonly end: TerminalEnd };
+	ReadAnswer: {
+		readonly ref: WorkRef;
+		readonly session: ChildSession;
+		readonly model: Brief["model"];
+		readonly end: TerminalEnd;
+	};
 	ReadTail: { readonly watch: WatchWork; readonly terminal: TerminalAddress; readonly end: TerminalEnd };
 	ArmDeadline: { readonly ref: WorkRef; readonly after: Duration.Duration };
 	Disarm: { readonly ref: WorkRef };

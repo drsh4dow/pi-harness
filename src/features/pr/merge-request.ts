@@ -157,6 +157,12 @@ const apiMergeOf = (argv: ReadonlyArray<string>): Option.Option<MergeRequest> =>
 		: Option.none();
 };
 
+export const publishesPr = (argv: ReadonlyArray<string>) => {
+	const [command, sub] = parsed(argv).positionals;
+
+	return command === "pr" && (sub === "create" || sub === "merge");
+};
+
 export const mergeRequestOf = (argv: ReadonlyArray<string>): Option.Option<MergeRequest> => {
 	const { positionals, flags } = parsed(argv);
 	const [command, sub = "", target] = positionals;
