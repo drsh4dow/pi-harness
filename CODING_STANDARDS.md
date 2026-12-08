@@ -13,7 +13,7 @@ One runtime, the bun process that pi and the bin commands run in, so `src/` is t
 - **Client group.** `src/client/<group>/` (`pi`, `terminals`, `providers`, `github`) holds related clients as inner modules behind one `index.ts`.
 - **Pi host.** `src/client/pi/host/` is the one place that runs an Effect.
 - **Git.** `src/client/git/` runs git with the caller's repository variables, such as `GIT_DIR`, dropped.
-- **Child process.** `src/client/child-process/` runs a command for its stdout, for the git, gh and agy clients and the agy plugin's `agy-prompt` call, or hands it the caller's terminal, for the `git` and `gh` wrappers and the `pi-agy` launcher in `agent/bin/`.
+- **Child process.** `src/client/child-process/` runs a command for its stdout, for the git, gh and agy clients and the agy plugin's `agy-prompt` call, or hands it the caller's terminal, for the `git` and `gh` wrappers in `agent/bin/` and the delegate that ow-spawn runs.
 - **Agy.** `src/client/agy/` holds what a harness session of the Antigravity CLI is made of: its env variables, agents and tools, launch flags, hook wire types and plugin install.
 - **Primitives.** `src/primitives/` knows no feature and owns no state.
 - **Inner module.** Any folder inside a feature, a client or `devtools/<name>/` holds a concept with its own `index.ts`.
@@ -33,6 +33,7 @@ Each durable value has one writer.
 - **The installed agy plugin, `~/.gemini/config/plugins/pi-harness/`.** `src/client/agy/`, through `agy plugin install`.
 - **Delegate staged files, the reply file, systemd units, hc terminals, the heartbeat log.** `src/client/pi/cli/`, `src/client/pi/sessions/`, `src/client/terminals/systemd/`, `src/client/terminals/hc/`, `src/client/terminals/heartbeat/`.
 - **An agy delegate's print output, `<id>.agy.json`.** The `tee` in the print run that `src/client/agy/` builds.
+- **The agy root's model list, `antigravity/catalog.json` in the user agent folder.** The `pi-antigravity-acp` package.
 - **Driver run folders, `system-prompts.md`.** `devtools/driver/`, `devtools/prompts/`.
 - **The agy hook bundle `agent/build/agy-hook.js` with its bytecode `agy-hook.js.jsc`, and the held-event store `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/<conversationId>/held/`.** `src/client/agy/`.
 
@@ -71,4 +72,5 @@ What is left is what the callers use, and it stays in `index.ts`.
 - **A prompt file names a model by its alias.** A skill, playbook, role or instructions file names an alias from `src/features/owned-work/models.ts`, never a model id.
 - **A read-only profile says so in words too.** `readonly: true` drops only the `edit` and `write` tools and bash still writes, so its instructions tell the delegate to edit nothing.
 - **Vendored code keeps its upstream.** `devtools/oxlint/anti-slop/` changes only by rerunning the upstream install script its `UPSTREAM.md` names, at the commit it records. The code inside skills and playbooks (`scripts/`, `templates/`, `cli/`) is outside oxfmt and oxlint, and `bun run test:skills` and `bun run test:templates` run its tests, which CI runs only when a skill changes.
+- **A dependency patch changes only through `bun patch`.** Run `bun patch <name>@<version>`, edit the package under `node_modules/`, then run `bun patch --commit node_modules/<name>`, which rewrites `patches/` and `patchedDependencies`. `tsc` checks a package that ships `.ts` sources under this repo's flags, so a patch leaves no unused import, local or parameter.
 - **Herdr-App and Herdr-Core** follow `~/.config/herdr-app/AGENTS.md`. Read it before you change them.

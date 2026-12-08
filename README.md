@@ -112,7 +112,7 @@ For a small change, just say it: "rename `fetchUser` to `loadUser`".
 
 ## Run the main agent on Antigravity CLI
 
-`agent/bin/pi-agy` starts Google's Antigravity CLI, `agy`, as the main agent. It reads the same prompt and guides as pi, under the same guards, and starts pi helper agents through Herdr's `hc`. This setup was verified with `agy` 1.5.25 at `/usr/sbin/agy`, signed in to a Google AI Ultra account, on `gemini-4-neon-xhigh`.
+pi runs Google's Antigravity CLI, `agy`, as the main agent when you pick one of its models in `/model`. pi starts `agy acp`, the Agent Client Protocol server of `agy`, and shows its text, thinking, tool calls and diffs in pi's own transcript. `agy` runs its own loop and tools on your Google account. It reads the same prompt and guides as pi, under the same guards, and starts pi helper agents through Herdr's `hc`. The npm package `pi-antigravity-acp` 0.2.2 does the ACP work, with the patch in `patches/`. This setup targets `agy` 1.5.25, signed in to a Google AI Ultra account, on `gemini-4-neon` at `xhigh`.
 
 ### Install agy
 
@@ -120,30 +120,45 @@ For a small change, just say it: "rename `fetchUser` to `loadUser`".
 2. Run `agy` and choose **Google OAuth** to sign in through your browser. Once you are signed in, `agy usage --json` prints `"status":"SUCCESS"`.
 3. Turn off training on your data, as the next section shows.
 
-You don't install the harness plugin yourself. On each launch, `pi-agy` builds the hook bundle `agent/build/agy-hook.js` and writes the `pi-harness` plugin to a temp folder. The plugin holds `plugin.json`, `hooks.json`, and the `pi-root` and `pi-leaf` agents. `pi-agy` then runs `agy plugin validate <dir> --strict` and `agy plugin install <dir>`, which copies the plugin to `~/.gemini/config/plugins/pi-harness/`. The hooks point at `agent/bin/agy-hook` in this checkout. pi's `delegate` tool and `ow-spawn` validate and install the plugin the same way before each agy helper agent.
+You don't install the harness plugin yourself. Before pi starts `agy`, it builds the hook bundle `agent/build/agy-hook.js` and writes the `pi-harness` plugin to a temp folder. The plugin holds `plugin.json`, `hooks.json`, and the `pi-root` and `pi-leaf` agents. pi then runs `agy plugin validate <dir> --strict` and `agy plugin install <dir>`, which copies the plugin to `~/.gemini/config/plugins/pi-harness/`. The hooks point at `agent/bin/agy-hook` in this checkout. pi's `delegate` tool and `ow-spawn` validate and install the plugin the same way before each agy helper agent.
 
-`agy` loads its global rule files into every session, on top of the harness prompt. So `pi-agy` and pi's agy helper agents refuse to start while any of these files holds text, and name each such file with its size in bytes: `~/.gemini/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.gemini/config/AGENTS.md`, `~/.gemini/config/GEMINI.md`, and each `~/.gemini/config/rules/*.md`. A missing file, an empty or whitespace-only file, or a link to `/dev/null` passes.
+`agy` loads its global rule files into every session, on top of the harness prompt. So pi refuses to start `agy` while any of these files holds text, as the main agent or as a helper agent, and names each such file with its size in bytes: `~/.gemini/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.gemini/config/AGENTS.md`, `~/.gemini/config/GEMINI.md`, and each `~/.gemini/config/rules/*.md`. A missing file, an empty or whitespace-only file, or a link to `/dev/null` passes. For the main agent, the refusal is a notice in pi. Empty the file and send your message again.
 
 ### Turn off training on your data
 
 Section 5 of the [Antigravity terms](https://antigravity.google/terms/) says Google uses your interactions to improve its products and machine-learning models, and that Google employees and contractors may read them. To turn this off, type `/config` in `agy` and set **Enable Telemetry** to off. The [Antigravity settings docs](https://antigravity.google/docs/settings/) say that `agy` saves this choice with your account, not in `settings.json`, and that business accounts always have it off. With telemetry off, Google still uses your data to run the service. To delete the interactions Google already holds, email antigravity-support@google.com.
 
-### Start an agy session
+### Pick an agy model in pi
 
-Open a Herdr terminal in the repo you want to work on, and run:
+1. Open pi in a Herdr terminal, in the repo you want to work on.
+2. Type `/model` and pick `antigravity/gemini-4-neon`. Until pi first connects to `agy`, the list holds only `antigravity/default`, the model `agy` itself is set to. The first time, pick `antigravity/default`, type `/agy mode` and press Esc. `agy` then reports its models, and from then on `/model` lists `gemini-4-neon`.
+3. Press Shift+Tab until the thinking level reads `xhigh`.
 
-```bash
-~/.pi/agent/bin/pi-agy
+To start at `xhigh` each time, add the model to `modelThinkingLevels` in your own `~/.pi/agent/settings.json`:
+
+```json
+{
+	"modelThinkingLevels": {
+		"antigravity/gemini-4-neon": "xhigh"
+	}
+}
 ```
 
-`pi-agy` runs `agy --agent pi-root --dangerously-skip-permissions --settings <json>`, followed by any arguments you pass, such as `--model gemini-4-neon-high`. When you pass no `--model`, it passes `--model gemini-4-neon-xhigh`. It sets the following:
+With this setting, a `/model` switch to `gemini-4-neon` from another model runs at `xhigh`, and `pi -c` restores it.
+
+If your `settings.json` has an `enabledModels` list, add `"antigravity/gemini-4-neon"` to it. By default, `/model` shows only the models on that list.
+
+You can also start pi on the model with `pi --model antigravity/gemini-4-neon:xhigh`.
+
+Your first message to an agy model starts `agy acp --agent pi-root --dangerously-skip-permissions` in the current folder. pi sets the following for that `agy` process only:
 
 - `PI_HARNESS_AGY=1`, which turns on the plugin's hooks and prompt. A plain `agy` session lacks it, so the hooks let every tool call through and add no prompt.
-- `PI_OWNED_WORK_ROLE=root`. It drops every other `PI_OWNED_WORK_*` variable from your shell.
+- `PI_OWNED_WORK_ROLE=root`. It drops every other `PI_OWNED_WORK_*` variable from pi's environment.
 - `agent/bin` first on `PATH`, so `git` and `gh` in `run_command` run the harness shims, with their push guard and merge gate.
-- `enableTerminalSandbox: false`, the current folder in `trustedWorkspaces`, and the deny rule `write_file(<current folder>)` in `permissions.deny`, for this session only. `agy` applies the rule to `write_file` and `edit_file`, so the main agent hands every edit in the repo to a helper agent.
 
-When the session starts, the plugin's `SessionStart` hook runs `agent/bin/agy-prompt` and adds the root prompt it prints to the conversation.
+When the session starts, the plugin's `SessionStart` hook runs `agent/bin/agy-prompt` and adds the root prompt it prints to the conversation. `agy` asks for no permissions. Its `PreToolUse` hook is the gate, so the main agent hands every edit in the repo to a helper agent.
+
+pi sends `agy` your messages and nothing of its own. pi's system prompt and tools stay in pi, and pi's `/compact` and automatic compaction do nothing on an agy model, because `agy` keeps its own context. A pi session that never picks an agy model starts no `agy` and installs no plugin.
 
 ### How the agy main agent starts helper agents
 
@@ -177,14 +192,17 @@ With `--reviews <pr>`, the helper agent ends its answer with a `VERDICT:` line. 
 ### Known limits
 
 - `agy` has no hook that runs before it compacts a conversation, so an agy session gets no harness compaction summary.
-- `agy` lets a tool call through when its `PreToolUse` hook exits non-zero, prints bad JSON or nothing, or times out. The harness hook prints an explicit deny when its own code fails. The static `permissions.deny` rule still blocks the main agent's writes in the repo when the hook never answers.
-- A failing `SessionStart` hook does not stop the session. The session runs without the harness prompt. `ow-spawn` runs `agy-prompt` before each agy helper agent and refuses to start one when it fails, but `pi-agy` does not check it before the main agent starts.
+- `agy` lets a tool call through when its `PreToolUse` hook exits non-zero, prints bad JSON or nothing, or times out. The harness hook prints an explicit deny when its own code fails. An agy helper agent that may not write also runs under a static `permissions.deny` rule. The main agent has no such rule, so nothing blocks its writes in the repo when the hook never answers.
+- A failing `SessionStart` hook does not stop the session. The session runs without the harness prompt. `ow-spawn` runs `agy-prompt` before each agy helper agent and refuses to start one when it fails, but pi does not check it before the main agent starts.
+- When you switch to an agy model in the middle of a pi session, pi sends `agy` the earlier visible conversation as one block of context, cut to 24,000 characters.
+- pi keeps one thinking level for the session. Without a `modelThinkingLevels` entry, an agy model you switch to from another model runs at that model's level until you change it.
+- A pi model you switch to after an agy model reads each agy tool output cut to its first 2,000 characters, with a line that gives the full length. The transcript row shows up to 20,000.
 - A hook deny or a settings deny shows as a tool step in state `ERROR`, with `tool call denied by pre-tool hook: ...` or `Matches user-configured deny rule`. It does not fill `denied_actions`, and the run still ends `SUCCESS`.
 - An agy helper agent gets its brief as one argument of `agy -p`, so a brief over about 128 KiB fails with exit code 126.
 - Each agy helper agent spends about 3 seconds before it starts, on `agy usage --json` and the plugin install.
 - A helper agent that `ow-spawn` starts runs with `PI_PROGRAM_STATUS=0`, so it reports no working or idle status to `hc`. `hc wait --children all` counts it as working until it exits.
 - Two launches that install the plugin at the same moment are untested.
-- Section 6 of the [Antigravity terms](https://antigravity.google/terms/) forbids using Antigravity OAuth tokens outside the Antigravity runtime, modifying or bypassing that runtime, and using it as a raw model proxy for another agent loop. The harness runs unmodified `agy` through its flags, custom agents, plugins and hooks. It reads no `agy` token, and pi never routes its own model calls through `agy`.
+- Section 6 of the [Antigravity terms](https://antigravity.google/terms/) forbids using Antigravity OAuth tokens outside the Antigravity runtime, modifying or bypassing that runtime, and using it as a raw model proxy for another agent loop. The harness runs unmodified `agy` through its ACP server, print mode, flags, custom agents, plugins and hooks. It reads no `agy` token, and pi never sends its own system prompt, tools or compaction prompts to `agy`.
 
 ## Coming from pi-setup
 
