@@ -246,7 +246,7 @@ const settleGroup = (draft: Draft, holder: Group): void => {
 	markDelivered(draft, taken);
 };
 
-const failure = (end: TerminalEnd): Outcome =>
+const failure = (end: TerminalEnd): Data.TaggedEnum.Value<Outcome, "Failed"> =>
 	Outcome.Failed({
 		reason: Match.valueTags(end, {
 			Exited: ({ code, signal }) =>

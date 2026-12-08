@@ -55,6 +55,8 @@ export type Outcome = Data.TaggedEnum<{
 
 export const Outcome = Data.taggedEnum<Outcome>();
 
+export type DelegateOutcome = Data.TaggedEnum.Value<Outcome, "Done" | "Failed">;
+
 export type Identity =
 	| { readonly kind: "delegate"; readonly name: string; readonly session: string }
 	| { readonly kind: "watch" | "serve"; readonly name: string; readonly command: string }
