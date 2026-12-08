@@ -8,7 +8,7 @@ import type { ChildReply } from "#src/client/pi/index.ts";
 import { type TerminalAddress, TerminalEnd, type TerminalSnapshot } from "#src/client/terminals/index.ts";
 import type { Role } from "#src/features/owned-work/child.ts";
 import { modelKeyOf } from "#src/features/owned-work/models.ts";
-import { doneOf } from "#src/features/owned-work/review/index.ts";
+import { failedReviews, outcomeOf } from "#src/features/owned-work/review/index.ts";
 import {
 	Command,
 	Draft,
@@ -197,19 +197,17 @@ interface DelegateEnd {
 }
 
 const answered = (state: LedgerState, { ref, end, reply }: DelegateEnd): Woke => {
-	const outcome = Option.match(reply, {
-		onNone: () => Draft.failure(end),
-		onSome: Match.valueTags({
-			Answered: ({ text, file }) =>
-				Draft.isCleanExit(end) ? doneOf({ state, ref, text, file }) : Draft.failure(end),
-			Errored: ({ why }) =>
-				Option.isSome(Draft.exitCode(end))
-					? Outcome.Failed({ reason: FailReason.Errored({ why }) })
-					: Draft.failure(end),
-		}),
-	});
+	const delegate = Option.filter(Option.fromNullishOr(state.work.get(ref)), Work.$is("Delegate"));
 
-	return settleJob(state, ref, { outcome, end: Option.some(end) });
+	return Option.match(delegate, {
+		onNone: () => Draft.woke(Draft.of(state)),
+		onSome: ({ brief, childSession }) => {
+			const priorFails = failedReviews(state)(brief);
+			const outcome = outcomeOf({ brief, childSession, end, reply, priorFails });
+
+			return settleJob(state, ref, { outcome, end: Option.some(end) });
+		},
+	});
 };
 
 interface WatchEnd {
