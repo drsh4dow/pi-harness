@@ -4,6 +4,7 @@ import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
 import type { SessionShutdownEvent, SessionStartEvent } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -112,7 +113,7 @@ const bridges = { opened: 0 };
 
 const freshPath = () => `${scratch}/${String((bridges.opened += 1))}/pi.sock`;
 
-const bridged = (path: string) =>
+const bridged = (path: string, servicesFor = servicesOf) =>
 	Effect.gen(function* () {
 		const world: Outside = {
 			specs: [],
@@ -121,7 +122,7 @@ const bridged = (path: string) =>
 			human: { queuedMessage: false, asked: 0 },
 		};
 
-		const host = piHost(servicesOf(world));
+		const host = piHost(servicesFor(world));
 		const session = { getSessionDir: () => scratch, getSessionId: () => "root" };
 		const tools = Tools.register({ registerTool: Function.constVoid }, host, root, { dir: scratch }, session);
 
@@ -207,6 +208,20 @@ test("a tool that dies gets an error reply, and the bridge still answers the nex
 				died: [true, "Defect"],
 				after: false,
 			});
+		}),
+	));
+
+test("a bridge whose host's services die as they start fails to open with that defect", () =>
+	run(
+		Effect.gen(function* () {
+			const noUserManager = new Error("no user manager");
+
+			const dying = (world: Outside) =>
+				Layer.merge(servicesOf(world), Layer.effectDiscard(Effect.die(noUserManager)));
+
+			const died = yield* bridged(freshPath(), dying).pipe(Effect.sandbox, Effect.flip, Effect.map(Cause.squash));
+
+			expect(died).toBe(noUserManager);
 		}),
 	));
 

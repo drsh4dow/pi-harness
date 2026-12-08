@@ -5,12 +5,13 @@ import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type { Static, TSchema } from "typebox";
 import { Check, Errors } from "typebox/value";
 
-import { type ControlSocketError, listen, type PiHost } from "#src/client/pi/index.ts";
+import { ControlSocketError, listen, type PiHost } from "#src/client/pi/index.ts";
 import type { Caller } from "#src/features/owned-work/brief/index.ts";
 import { Ledger, Out, Waiting } from "#src/features/owned-work/ledger/index.ts";
 import { WaitParams } from "./params.ts";
@@ -142,7 +143,7 @@ const opened = ({ host, path, ...bridged }: Opening) =>
 		const bound = yield* Deferred.make<string, ControlSocketError>();
 		const markBound = Deferred.succeed(bound, path);
 
-		host.fork(
+		const fiber = host.fork(
 			listen({ path, handle: answer(bridged) }).pipe(
 				Effect.andThen(markBound),
 				Effect.andThen(Effect.never),
@@ -152,7 +153,16 @@ const opened = ({ host, path, ...bridged }: Opening) =>
 			),
 		);
 
-		yield* Deferred.await(bound);
+		const stopWatching = fiber.addObserver((exit) => {
+			Deferred.doneUnsafe(
+				bound,
+				Exit.isFailure(exit)
+					? Exit.failCause(exit.cause)
+					: Exit.fail(ControlSocketError.make({ path, why: "control socket stopped before binding" })),
+			);
+		});
+
+		yield* Effect.ensuring(Deferred.await(bound), Effect.sync(stopWatching));
 	});
 
 export const Bridge = { opened };
