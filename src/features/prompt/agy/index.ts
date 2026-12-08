@@ -4,10 +4,10 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 
-import { type agentTools, PI_OWNED_WORK_BRIEF, PI_OWNED_WORK_ROLE } from "#src/client/agy/index.ts";
+import { PI_OWNED_WORK_BRIEF, PI_OWNED_WORK_ROLE } from "#src/client/agy/index.ts";
 import { agentFileText, readBriefFile } from "#src/client/pi/index.ts";
 import { Role } from "#src/features/owned-work/index.ts";
 import { type Layers, preamble } from "#src/features/prompt/compose.ts";
@@ -15,27 +15,17 @@ import { layersOf } from "#src/features/prompt/extension.ts";
 import { skillsSection } from "#src/features/prompt/skills.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
 
-type PiTool = "read" | "write" | "edit" | "bash";
-
-const agyToolOf: Readonly<Record<PiTool, (typeof agentTools)[number]>> = {
-	read: "read_file",
-	write: "write_file",
-	edit: "edit_file",
-	bash: "run_command",
-};
-
-const toolLines = Arr.map(Rec.toEntries(agyToolOf), ([pi, agy]) => `- \`${pi}\` is \`${agy}\``);
-
-const toolsBlock = `<tools>
-The files this prompt points to name pi's tools. In this session, call the agy tool each one stands for:
-${Arr.join(toolLines, "\n")}
-</tools>`;
-
 const skillsBlock = (layers: Layers) =>
 	Option.map(skillsSection(layers.skillsForRole), (section) => `<skills>\n${section}\n</skills>`);
 
-const agyPromptText = ({ shared, layers }: { readonly shared: string; readonly layers: Layers }): string =>
-	Arr.join([preamble({ shared, layers }), toolsBlock, ...Option.toArray(skillsBlock(layers))], "\n\n");
+interface AgyPromptParts {
+	readonly shared: string;
+	readonly layers: Layers;
+	readonly tools: string;
+}
+
+const agyPromptText = ({ shared, layers, tools }: AgyPromptParts): string =>
+	Arr.join([preamble({ shared, layers }), Str.trim(tools), ...Option.toArray(skillsBlock(layers))], "\n\n");
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -59,6 +49,7 @@ export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({ binDir, cwd, en
 	const briefFile = Option.fromUndefinedOr(vars[PI_OWNED_WORK_BRIEF]);
 	const brief = yield* Effect.transposeOption(Option.map(briefFile, readBriefFile));
 	const shared = yield* agentFileText(`${agentDir}/SYSTEM.md`);
+	const tools = yield* agentFileText(`${import.meta.dirname}/tools.md`);
 	const { skills } = loadSkills({ cwd, agentDir, skillPaths: webSkillPaths, includeDefaults: true });
 
 	const { layers, problems } = yield* layersOf({
@@ -68,7 +59,7 @@ export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({ binDir, cwd, en
 		loaded: skills,
 	});
 
-	return { prompt: agyPromptText({ shared, layers }), problems };
+	return { prompt: agyPromptText({ shared, layers, tools }), problems };
 });
 
 const printed = Effect.fn("printed")(function* (session: AgySession) {
