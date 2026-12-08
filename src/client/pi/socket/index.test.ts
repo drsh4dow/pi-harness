@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NodeSocketServer from "@effect/platform-node/NodeSocketServer";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -9,7 +10,7 @@ import * as Latch from "effect/Latch";
 import type * as Scope from "effect/Scope";
 
 import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
-import { ControlSocketError, controlSocketOf, listen, ownProcess, request } from "./index.ts";
+import { ControlSocketError, controlSocketOf, listen, ownProcess, reachable, request } from "./index.ts";
 
 const scratch = scratchFolder("pi-control-socket");
 
@@ -182,6 +183,101 @@ test("a peer that hangs up before its reply aborts the signal its handler holds"
 			yield* handling.await;
 			yield* Fiber.interrupt(peer);
 			yield* hungUp.await;
+		}),
+	));
+
+test("a socket that listens is reachable, and the check hands its handler no line and leaves it answering", () =>
+	run(
+		Effect.gen(function* () {
+			const path = freshPath();
+			const handled: Array<string> = [];
+
+			yield* listen({
+				path,
+				handle: (line) =>
+					Effect.as(
+						Effect.sync(() => handled.push(line)),
+						line,
+					),
+			});
+
+			const live = yield* reachable(path);
+			const reply = yield* request({ path, line: "ping" });
+
+			expect({ live, reply, handled }).toEqual({ live: true, reply: "ping", handled: ["ping"] });
+		}),
+	));
+
+const privateFolder = Effect.gen(function* () {
+	const fs = yield* FileSystem.FileSystem;
+	const folder = freshFolder();
+
+	yield* fs.makeDirectory(folder, { mode: 0o700 });
+
+	return folder;
+});
+
+const deadSocketIn = (folder: string) =>
+	Effect.gen(function* () {
+		const fs = yield* FileSystem.FileSystem;
+		const path = `${folder}/dead.sock`;
+		const bindAndExit = 'require("node:net").createServer().listen(process.argv[1], () => process.exit(0))';
+
+		yield* Effect.promise(() => Bun.spawn(["bun", "-e", bindAndExit, path]).exited);
+		yield* fs.chmod(path, 0o600);
+
+		return path;
+	});
+
+test("a missing path, a socket whose listener closed, a socket left by a process that died and a regular file are not reachable", () =>
+	run(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const [empty, dying, holding] = yield* Effect.all([privateFolder, privateFolder, privateFolder]);
+			const missing = `${empty}/pi.sock`;
+			const closed = freshPath();
+
+			yield* Effect.scoped(listen({ path: closed, handle: (line) => Effect.succeed(line) }));
+
+			const dead = yield* deadSocketIn(dying);
+			const regular = `${holding}/pi.sock`;
+
+			yield* fs.writeFileString(regular, "not a socket", { mode: 0o600 });
+
+			const found = yield* Effect.forEach([missing, closed, dead, regular], reachable);
+
+			expect({ dead: yield* fs.exists(dead), found }).toEqual({ dead: true, found: [false, false, false, false] });
+		}),
+	));
+
+test("a socket that listens in a folder other users can reach is not reachable, though the same socket in a private folder is", () =>
+	run(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+
+			const listening = (folder: string) =>
+				Effect.gen(function* () {
+					const path = `${folder}/pi.sock`;
+					const server = yield* NodeSocketServer.make({ path });
+
+					yield* fs.chmod(path, 0o600);
+					yield* Effect.forkScoped(server.run(() => Effect.void));
+
+					return path;
+				});
+
+			const open = freshFolder();
+
+			yield* fs.makeDirectory(open);
+			yield* fs.chmod(open, 0o755);
+
+			const ownerOnly = yield* privateFolder;
+
+			const [exposed, kept] = yield* Effect.forEach([open, ownerOnly], (folder) =>
+				Effect.flatMap(listening(folder), reachable),
+			);
+
+			expect({ exposed, kept }).toEqual({ exposed: false, kept: true });
 		}),
 	));
 
