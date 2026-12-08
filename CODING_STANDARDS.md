@@ -33,8 +33,8 @@ Each durable value has one writer.
 - **The installed agy plugin, `~/.gemini/config/plugins/pi-harness/`.** `src/client/agy/`, through `agy plugin install`.
 - **The harness settings in agy's settings file, `~/.gemini/antigravity-cli/settings.json`.** `src/client/agy/`. agy writes the file's other keys.
 - **Delegate staged files, the reply file, systemd units, hc terminals, the heartbeat log.** `src/client/pi/cli/`, `src/client/pi/sessions/`, `src/client/terminals/systemd/`, `src/client/terminals/hc/`, `src/client/terminals/heartbeat/`.
-- **An agy delegate's print output, `<id>.agy.json`.** The `tee` in the print run that `src/client/agy/` builds.
-- **The agy root's model list, `antigravity/catalog.json` in the user agent folder.** The `pi-antigravity-acp` package.
+- **An agy delegate's log, `<id>.agy.log` beside its child session.** agy, through the `--log-file` flag that `src/client/agy/` builds.
+- **The model list of agy sessions, `antigravity/catalog.json` in the user agent folder.** The `pi-antigravity-acp` package.
 - **Driver run folders, `system-prompts.md`.** `devtools/driver/`, `devtools/prompts/`.
 - **The agy hook bundle `agent/build/agy-hook.js` with its bytecode `agy-hook.js.jsc`, the held-event store `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/<conversationId>/held/`, and the skill mask `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/skill-mask/`.** `src/client/agy/`.
 
