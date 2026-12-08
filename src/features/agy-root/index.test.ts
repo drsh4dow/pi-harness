@@ -155,7 +155,7 @@ const idle = { agyCalled: false, bundled: false, models: ["default", "gemini-4-n
 const launched = (world: string) => [
 	"plugin validate",
 	"plugin install",
-	`acp --agent pi-root --dangerously-skip-permissions --add-dir ${world}/home/.cache/pi-agent/agy/skill-mask`,
+	`acp --agent pi-root --add-dir ${world}/home/.cache/pi-agent/agy/skill-mask`,
 ];
 
 const maskStub = `---

@@ -11,14 +11,12 @@ import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import {
 	agentTools,
 	isHarnessSession,
-	launchArgs,
 	PI_OWNED_WORK_BRIEF,
 	PI_OWNED_WORK_ROLE,
 	printOutputOf,
 	printRun,
 	rootSessionEnv,
 	sessionRole,
-	sessionSettings,
 } from "./index.ts";
 
 test("the agents' tools hold run_command, none of agy's six subagent tools, and one name for reading a file", () => {
@@ -93,45 +91,6 @@ test("with no PATH to inherit, a root session's PATH is the bin folder alone", (
 	expect(rootSessionEnv({ binDir: "/pi/agent/bin", env: {} }).PATH).toBe("/pi/agent/bin");
 });
 
-test.each([
-	{
-		name: "a session that writes nothing is denied write_file everywhere",
-		writes: "none" as const,
-		deny: ["write_file(*)"],
-	},
-	{
-		name: "a session that writes anywhere is denied nothing",
-		writes: "anywhere" as const,
-		deny: [],
-	},
-])("$name, with the sandbox off and the workspace trusted", ({ writes, deny }) => {
-	expect(sessionSettings({ workspace: "/work/repo", writes })).toEqual({
-		enableTerminalSandbox: false,
-		trustedWorkspaces: ["/work/repo"],
-		permissions: { deny },
-	});
-});
-
-test("the launch flags name the agent, skip permission prompts, carry the settings as JSON, and come before the caller's", () => {
-	const args = launchArgs({
-		agent: "pi-leaf",
-		settings: sessionSettings({ workspace: '/work/a "quoted" repo', writes: "none" }),
-		args: ["--output-format", "stream-json", "-p", "review it"],
-	});
-
-	expect(args).toEqual([
-		"--agent",
-		"pi-leaf",
-		"--dangerously-skip-permissions",
-		"--settings",
-		String.raw`{"enableTerminalSandbox":false,"trustedWorkspaces":["/work/a \"quoted\" repo"],"permissions":{"deny":["write_file(*)"]}}`,
-		"--output-format",
-		"stream-json",
-		"-p",
-		"review it",
-	]);
-});
-
 const scratch = scratchFolder("agy-print-run");
 
 const fakeAgy = `#!/bin/sh
@@ -148,7 +107,6 @@ const printed = (world: string, conversation: Option.Option<string>) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const dir = `${world}/a dir`;
-		const settings = sessionSettings({ workspace: "/work/repo", writes: "none" });
 		const output = printOutputOf({ dir, id: "d1" });
 
 		yield* fs.makeDirectory(dir, { recursive: true });
@@ -158,7 +116,7 @@ const printed = (world: string, conversation: Option.Option<string>) =>
 
 		const argv = printRun({
 			model: "gemini-4-neon-xhigh",
-			settings,
+			agent: "pi-read-only",
 			conversation,
 			prompt: `${dir}/d1.message`,
 			output,
@@ -179,7 +137,6 @@ const printed = (world: string, conversation: Option.Option<string>) =>
 			output,
 			teed: yield* fs.readFileString(output),
 			args: Arr.dropRight(Str.split(args, "\0"), 1),
-			flags: launchArgs({ agent: "pi-leaf", settings, args: [] }),
 		};
 	});
 
@@ -192,11 +149,11 @@ test.each([
 		resumed: ["--conversation", "c1"],
 	},
 ])(
-	"a print run gives agy every flag before -p and the prompt file's text, tees its stdout to the output file, and exits with agy's code: $name",
+	"a print run gives agy its model and agent and no other launch flag before -p and the prompt file's text, tees its stdout to the output file, and exits with agy's code: $name",
 	({ world, conversation, resumed }) =>
 		Effect.runPromise(
 			Effect.gen(function* () {
-				const { flags, ...got } = yield* printed(`${scratch}/${world}`, conversation);
+				const got = yield* printed(`${scratch}/${world}`, conversation);
 
 				expect(got).toEqual({
 					code: 3,
@@ -206,7 +163,8 @@ test.each([
 					args: [
 						"--model",
 						"gemini-4-neon-xhigh",
-						...flags,
+						"--agent",
+						"pi-read-only",
 						...resumed,
 						"--output-format",
 						"stream-json",

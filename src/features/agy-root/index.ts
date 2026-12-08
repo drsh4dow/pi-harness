@@ -40,10 +40,7 @@ const rootLaunch = Effect.fn("rootLaunch")(
 
 		const skillMask = yield* syncSkillMask({ home, cacheHome });
 
-		return {
-			args: ["acp", "--agent", "pi-root", "--dangerously-skip-permissions", "--add-dir", skillMask],
-			env: rootSessionEnv({ binDir, env }),
-		};
+		return { args: ["acp", "--agent", "pi-root", "--add-dir", skillMask], env: rootSessionEnv({ binDir, env }) };
 	},
 	Effect.catchTags({
 		AgyError: ({ args, why }) => Effect.fail(`${Arr.join(args, " ")} failed\n${why}`),

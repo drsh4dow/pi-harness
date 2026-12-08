@@ -289,31 +289,15 @@ const answered = (response: string) =>
 		`{"event":"result","result":{"conversation_id":"${conversation}","status":"SUCCESS","response":${Option.getOrElse(jsonString(response), () => "")}}}`,
 	);
 
-const settings = (deny: string) =>
-	`{"enableTerminalSandbox":false,"trustedWorkspaces":["${sessionRoot}"],"permissions":{"deny":[${deny}]}}`;
-
 const agyArgs = ({
-	deny,
+	agent,
 	resumed = [],
 	message,
 }: {
-	deny: string;
+	agent: "pi-leaf" | "pi-read-only";
 	resumed?: ReadonlyArray<string>;
 	message: string;
-}) => [
-	"--model",
-	"gemini-4-neon-xhigh",
-	"--agent",
-	"pi-leaf",
-	"--dangerously-skip-permissions",
-	"--settings",
-	settings(deny),
-	...resumed,
-	"--output-format",
-	"stream-json",
-	"-p",
-	message,
-];
+}) => ["--model", "gemini-4-neon-xhigh", "--agent", agent, ...resumed, "--output-format", "stream-json", "-p", message];
 
 const leafEnv = (session: string, extra: ReadonlyArray<string> = []) => [
 	"PI_HARNESS_AGY=1",
@@ -331,7 +315,7 @@ const verdict = "The retry cap holds.\n\nVERDICT: PASS";
 
 const agyRows: ReadonlyArray<Row> = [
 	{
-		name: "a reviews leaf on agy runs agy -p as a pi-leaf denied every write, in its choom prefix and slice, with its staged brief, and its VERDICT line records a verdict",
+		name: "a reviews leaf on agy runs agy -p as the pi-read-only agent with no other launch flag, in its choom prefix and slice, with its staged brief, and its VERDICT line records a verdict",
 		role: "root",
 		acts: [
 			runs,
@@ -347,7 +331,7 @@ const agyRows: ReadonlyArray<Row> = [
 				terminal: "t1",
 				expect: (sessionIdOf) => ({
 					prefix: ["choom", "-n", "333", "--"],
-					args: agyArgs({ deny: '"write_file(*)"', message: "Review it." }),
+					args: agyArgs({ agent: "pi-read-only", message: "Review it." }),
 					env: leafEnv(sessionIdOf("t1")),
 					brief: leafBrief(',"review":{"pr":"o/r#9","head":"h9"}'),
 				}),
@@ -372,7 +356,7 @@ const agyRows: ReadonlyArray<Row> = [
 		],
 	},
 	{
-		name: "a read-only leaf on agy is denied every write, and a leaf allowed to publish is denied none and gets PI_OWNED_WORK_PUBLISH",
+		name: "a read-only leaf on agy runs as the pi-read-only agent, and a leaf allowed to publish runs as pi-leaf and gets PI_OWNED_WORK_PUBLISH",
 		role: "root",
 		acts: [
 			runs,
@@ -384,7 +368,7 @@ const agyRows: ReadonlyArray<Row> = [
 				terminal: "t1",
 				expect: (sessionIdOf) => ({
 					prefix: ["choom", "-n", "333", "--"],
-					args: agyArgs({ deny: '"write_file(*)"', message: "Review it." }),
+					args: agyArgs({ agent: "pi-read-only", message: "Review it." }),
 					env: leafEnv(sessionIdOf("t1")),
 					brief: leafBrief(),
 				}),
@@ -393,7 +377,7 @@ const agyRows: ReadonlyArray<Row> = [
 				terminal: "t2",
 				expect: (sessionIdOf) => ({
 					prefix: ["choom", "-n", "333", "--"],
-					args: agyArgs({ deny: "", message: "Review it." }),
+					args: agyArgs({ agent: "pi-leaf", message: "Review it." }),
 					env: leafEnv(sessionIdOf("t2"), ["PI_OWNED_WORK_PUBLISH=1"]),
 					brief: leafBrief(',"allowPublish":true'),
 				}),
@@ -456,7 +440,11 @@ const agyRows: ReadonlyArray<Row> = [
 				terminal: "t2",
 				expect: (sessionIdOf) => ({
 					prefix: ["choom", "-n", "333", "--"],
-					args: agyArgs({ deny: "", resumed: ["--conversation", conversation], message: "Also check the docs." }),
+					args: agyArgs({
+						agent: "pi-leaf",
+						resumed: ["--conversation", conversation],
+						message: "Also check the docs.",
+					}),
 					env: leafEnv(sessionIdOf("t1")),
 					brief: leafBrief(),
 				}),
