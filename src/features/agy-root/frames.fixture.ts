@@ -18,16 +18,19 @@ export const pluginDirOf = (run: Run) => `${run.home}/.gemini/config/plugins/pi-
 
 const framesOf = (run: Run) => `${runFolderOf(run)}/agy-frames`;
 
-const loggingAgyShim = (frames: string) => `#!/bin/sh
+const loggingAgyShim = (frames: string, agy: string) => `#!/bin/bash
 mkdir -p '${frames}'
 echo "$$ $*" >>'${frames}/spawns.txt'
-tee -a '${frames}/'$$.out.jsonl | /usr/sbin/agy "$@" | tee -a '${frames}/'$$.in.jsonl
+[ "$1" = acp ] || exec '${agy}' "$@"
+tee -a '${frames}/'$$.out.jsonl | '${agy}' "$@" | tee -a '${frames}/'$$.in.jsonl
+exit "\${PIPESTATUS[1]}"
 `;
 
 export const installShim = Effect.fn("installShim")(function* (run: Run) {
 	const fs = yield* FileSystem.FileSystem;
+	const agy = Bun.which("agy") ?? "/agy-is-not-on-PATH";
 
-	yield* fs.writeFileString(`${runFolderOf(run)}/bin/agy`, loggingAgyShim(framesOf(run)), { mode: 0o755 });
+	yield* fs.writeFileString(`${runFolderOf(run)}/bin/agy`, loggingAgyShim(framesOf(run), agy), { mode: 0o755 });
 });
 
 export const linesOf = (text: string) => Arr.filter(Str.split(text, "\n"), Str.isNonEmpty);
