@@ -237,7 +237,7 @@ const goalMissing = BadDelegate.make({
 	why: "name a `goal`: the user's goal in one sentence. A root's call must name it, and every delegate below inherits it",
 });
 
-interface Parent {
+export interface Parent {
 	readonly ctx: Caller;
 	readonly table: ModelTable;
 	readonly roles: ReadonlyArray<ChildRole>;

@@ -17,7 +17,13 @@ import { type BriefSources, briefSourcesLayer } from "#src/client/brief-sources/
 import { type Gh, ghLayer } from "#src/client/github/index.ts";
 import { makeSessionFolder, type PiHost, readStagedBrief, type SessionAddress } from "#src/client/pi/index.ts";
 import { type ClaudeUsage, claudeUsageFetchLayer } from "#src/client/providers/index.ts";
-import { type Caller, type DelegateParams, delegateParams, parseCall } from "#src/features/owned-work/brief/index.ts";
+import {
+	type Caller,
+	type DelegateParams,
+	delegateParams,
+	type Parent,
+	parseCall,
+} from "#src/features/owned-work/brief/index.ts";
 import { type ChildRole, type ChildSession, childRoles, Self } from "#src/features/owned-work/child.ts";
 import {
 	freshCall,
@@ -108,6 +114,18 @@ const relaunched = Effect.fn("relaunched")(function* ({
 	return yield* ledger.start({ ...continuation, brief: { ...continuation.brief, model } });
 });
 
+const delegateStart = Effect.fn("delegateStart")(function* (
+	parent: Parent & { readonly place: Omit<ChildSession, "id"> },
+	call: Parameters<typeof parseCall>[1],
+) {
+	const { place } = parent;
+	const { brief, cwd } = yield* parseCall(parent, call);
+	const reviewed = yield* withReview(call.reviews)(brief);
+	const childSession = { ...place, cwd: Option.getOrElse(cwd, () => place.cwd), id: uuidv7() };
+
+	return StartRequest.Delegate({ brief: reviewed, childSession, group: Option.fromUndefinedOr(call.group) });
+});
+
 const delegateTool = (
 	runtime: Runtime,
 	roles: ReadonlyArray<ChildRole>,
@@ -137,17 +155,10 @@ const delegateTool = (
 
 						const fresh = yield* freshCall(call);
 						const inherited = yield* ownBrief(ownSession);
-						const { brief, cwd } = yield* parseCall({ ctx, table, roles, inherited }, fresh);
-						const reviewed = yield* withReview(fresh.reviews)(brief);
-						const childSession = { ...place, cwd: Option.getOrElse(cwd, () => place.cwd), id: uuidv7() };
 
-						return yield* ledger.start(
-							StartRequest.Delegate({
-								brief: reviewed,
-								childSession,
-								group: Option.fromUndefinedOr(call.group),
-							}),
-						);
+						const request = yield* delegateStart({ ctx, table, roles, inherited, place }, fresh);
+
+						return yield* ledger.start(request);
 					}),
 				Out.handle,
 			),
