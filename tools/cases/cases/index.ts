@@ -1,4 +1,5 @@
 import type { PromptCase } from "#tools/cases/run.ts";
+import { agy } from "./agy.ts";
 import { cadence } from "./cadence.ts";
 import { checks } from "./checks.ts";
 import { dispute } from "./dispute.ts";
@@ -15,4 +16,5 @@ export const cases: ReadonlyArray<PromptCase> = [
 	...feature,
 	...models,
 	...roles,
+	...agy,
 ];

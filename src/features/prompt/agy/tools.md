@@ -4,4 +4,21 @@ The files this prompt points to name pi's tools. In this session, call the agy t
 - `write` is `write_file`
 - `edit` is `edit_file`
 - `bash` is `run_command`
+- `web_search` is `search_web`
+- `web_fetch` has no agy tool. Fetch a page with `run_command` and `curl -sL <url>`.
+
+This session has no `codemode`, `delegate`, `wait`, `group`, `cancel`, `watch` or `serve` tool. In their place:
+
+- For `codemode`, make each tool call on its own, and chain shell steps in one `run_command`.
+- For `serve`, run `hc run --bg --name <name> -- <command>`. It keeps running, `hc read <name> --lines 20` shows its output, and `hc kill <name>` stops it.
+- For `watch` on a command, run `hc run --bg --name <name> -- <command>`, then `hc wait <name>`.
+- For `cancel`, run `hc kill <name>`.
 </tools>
+
+<delegation>
+In place of `delegate`, `wait` and `group`, start each delegate with ow-spawn in an hc terminal of its own, through `run_command`:
+1. Write the brief to a file under `/tmp`, such as `/tmp/<name>.md`.
+2. Start the delegate with `hc run --bg --name <name> -- <ow-spawn> --role leaf --model <alias> --goal "<one sentence>" --message-file /tmp/<name>.md`. Each `delegate` parameter a guide names is the ow-spawn flag of the same name in kebab case: `--role`, `--model`, `--cwd`, `--goal`, `--message`, `--reviews`, `--allow-publish`, `--instructions-file`, `--design`, `--state` and `--group`. So `instructionsFile: <path>` is `--instructions-file <path>`, and `allowPublish: true` is `--allow-publish`. Start independent delegates one after another, and give the delegates of one piece of work the same `--group "<words>"`.
+3. Wait with `hc wait --children all --timeout <seconds>`. A reply with `"reason":"timeout"` means delegates still run, so run the same wait again. A delegate has no time limit.
+4. Read each result with `hc read <name> --lines 20`. Its last line, `ow-spawn: answered answer=<file>` or `ow-spawn: errored answer=<file>`, names the answer file. A `--reviews` run adds `verdict=<pass|pass+notes|fail|incomplete> <file>`, the verdict the merge gate reads.
+</delegation>
