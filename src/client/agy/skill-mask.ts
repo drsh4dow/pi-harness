@@ -4,7 +4,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Random from "effect/Random";
 
 const maskStub = `---
-description: Left out by the pi harness, which leaves ~/.agents/skills out of the agy root as pi does.
+description: Left out by the pi harness, which leaves ~/.agents/skills out of every agy session as pi does.
 disable-model-invocation: true
 ---
 `;

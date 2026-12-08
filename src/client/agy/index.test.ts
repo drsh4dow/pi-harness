@@ -115,6 +115,7 @@ const printed = (world: string, conversation: Option.Option<string>) =>
 		const argv = printRun({
 			model: "gemini-4-neon-xhigh",
 			agent: "pi-read-only",
+			skillMask: `${world}/skill mask`,
 			conversation,
 			prompt: `${dir}/d1.message`,
 			output,
@@ -147,7 +148,7 @@ test.each([
 		resumed: ["--conversation", "c1"],
 	},
 ])(
-	"a print run gives agy its model and agent and no other launch flag before -p and the prompt file's text, tees its stdout to the output file, and exits with agy's code: $name",
+	"a print run gives agy its model, agent and skill mask and no other launch flag before -p and the prompt file's text, tees its stdout to the output file, and exits with agy's code: $name",
 	({ world, conversation, resumed }) =>
 		Effect.runPromise(
 			Effect.gen(function* () {
@@ -163,6 +164,8 @@ test.each([
 						"gemini-4-neon-xhigh",
 						"--agent",
 						"pi-read-only",
+						"--add-dir",
+						`${scratch}/${world}/skill mask`,
 						...resumed,
 						"--output-format",
 						"stream-json",
