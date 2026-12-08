@@ -9,8 +9,8 @@ import * as Str from "effect/String";
 
 import { PI_OWNED_WORK_BRIEF, PI_OWNED_WORK_ROLE } from "#src/client/agy/index.ts";
 import { agentFileText, readBriefFile } from "#src/client/pi/index.ts";
-import { Role } from "#src/features/owned-work/index.ts";
-import { type Layers, preamble } from "#src/features/prompt/compose.ts";
+import { delegateGuidelines, ownerGuidelines, Role } from "#src/features/owned-work/index.ts";
+import { bullets, type Layers, preamble } from "#src/features/prompt/compose.ts";
 import { layersOf } from "#src/features/prompt/extension.ts";
 import { skillsSection } from "#src/features/prompt/skills.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
@@ -22,8 +22,12 @@ const codemodeBlock = /\n*<codemode>[\s\S]*?<\/codemode>/u;
 
 const delegationBlock = /\n*<delegation>[\s\S]*?<\/delegation>/u;
 
+const delegateRules = `<rules>\n${bullets([...delegateGuidelines, ...ownerGuidelines])}\n</rules>`;
+
 const toolsFor = ({ text, role, binDir }: { readonly text: string; readonly role: Role; readonly binDir: string }) =>
-	role === "root" ? Str.replaceAll("<ow-spawn>", `${binDir}/ow-spawn`)(text) : Str.replace(delegationBlock, "")(text);
+	role === "root"
+		? Arr.join([Str.trim(Str.replaceAll("<ow-spawn>", `${binDir}/ow-spawn`)(text)), delegateRules], "\n\n")
+		: Str.replace(delegationBlock, "")(text);
 
 const AgyEnv = Schema.Struct({
 	[PI_OWNED_WORK_ROLE]: Schema.optional(Role),
