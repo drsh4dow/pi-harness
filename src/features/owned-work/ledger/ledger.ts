@@ -95,7 +95,7 @@ interface Kit {
 
 const commandChild = atLevel({ level: levels, role: "leaf" });
 
-const workLabel = {
+export const workLabel = {
 	kind: "ow.kind",
 	group: "ow.group",
 	groupName: "ow.group.name",

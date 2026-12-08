@@ -218,6 +218,13 @@ export const labelTerminal = ({
 	readonly labels: Readonly<Record<string, string>>;
 }) => Effect.flatMap(socketPath, (socket) => change(socket, "terminal.label", { terminal, labels }));
 
+const agentLabel = (agentKey: string) => ({ "ow.agent": agentKey });
+
+export const workLabels = ({ agentKey, ref }: { readonly agentKey: string; readonly ref: string }) => ({
+	...agentLabel(agentKey),
+	"ow.ref": ref,
+});
+
 const notSubscribed = HcError.make({
 	method: "events.subscribe",
 	kind: "timeout",
@@ -231,13 +238,13 @@ export const hcLayer = (options: HcOptions): Layer.Layer<Hc> =>
 			const socket = yield* socketPath;
 			const feed = yield* makeFeed;
 			const scope = yield* Effect.scope;
-			const agent = { "ow.agent": options.agentKey };
+			const agent = agentLabel(options.agentKey);
 			const subscription = yield* Effect.cached(Effect.forkIn(follow(socket, agent, feed), scope));
 			const parent = Option.getOrNull(options.parent);
 
 			return Hc.of({
 				run: Effect.fn("Hc.run")(function* ({ ref, name, labels, argv: program, cwd, env }) {
-					const own = { ...agent, "ow.ref": ref };
+					const own = workLabels({ agentKey: options.agentKey, ref });
 
 					yield* subscription;
 					yield* Effect.mapError(Effect.timeout(feed.subscribed.await, "10 seconds"), () => notSubscribed);

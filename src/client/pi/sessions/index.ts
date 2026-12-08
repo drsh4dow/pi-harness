@@ -85,7 +85,7 @@ const assistantMessages = (file: string, dir: string) => {
 
 export const stepsFileOf = ({ dir, id }: Pick<SessionAddress, "dir" | "id">) => `${dir}/${id}.steps.md`;
 
-const answerFileOf = ({ dir, id }: Pick<SessionAddress, "dir" | "id">) => `${dir}/${id}.answer.md`;
+export const answerFileOf = ({ dir, id }: Pick<SessionAddress, "dir" | "id">) => `${dir}/${id}.answer.md`;
 
 const lastReply = ({ cwd, id, dir }: SessionAddress) =>
 	Option.flatMap(Option.fromUndefinedOr(SessionManager.findById(cwd, id, dir)), (file) =>
