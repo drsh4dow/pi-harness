@@ -117,7 +117,7 @@ const refuseGlobalRuleText = (home: string) =>
 		Effect.filterOrFail(Arr.isReadonlyArrayEmpty, (files) => GlobalRuleText.make({ files })),
 	);
 
-export type AgentName = "pi-root" | "pi-leaf";
+export type AgentName = "pi-root" | "pi-leaf" | "pi-read-only";
 
 export const agentTools = [
 	"read_file",
@@ -131,17 +131,28 @@ export const agentTools = [
 	"schedule",
 ] as const;
 
-const descriptions: Readonly<Record<AgentName, string>> = {
-	"pi-root": "The pi harness root agent, which plans the work and hands bounded tasks to pi workers.",
-	"pi-leaf": "The pi harness leaf agent, which carries out one bounded task.",
+interface Agent {
+	readonly description: string;
+	readonly tools: ReadonlyArray<(typeof agentTools)[number]>;
+}
+
+const agents: Readonly<Record<AgentName, Agent>> = {
+	"pi-root": {
+		description: "The pi harness root agent, which plans the work and hands bounded tasks to pi workers.",
+		tools: agentTools,
+	},
+	"pi-leaf": {
+		description: "The pi harness leaf agent, which carries out one bounded task.",
+		tools: agentTools,
+	},
+	"pi-read-only": {
+		description:
+			"The pi harness read-only leaf agent, which carries out one bounded task without the write and edit tools.",
+		tools: Arr.filter(agentTools, (tool) => tool !== "write_file" && tool !== "edit_file"),
+	},
 };
 
-const tools = Arr.join(
-	Arr.map(agentTools, (tool) => `  - ${tool}`),
-	"\n",
-);
-
-const agentFile = (name: string, description: string): PluginFile => ({
+const agentFile = (name: string, { description, tools }: Agent): PluginFile => ({
 	path: `agents/${name}.md`,
 	content: `---
 name: ${name}
@@ -149,7 +160,10 @@ description: ${description}
 mainAgent: true
 subagent: false
 tools:
-${tools}
+${Arr.join(
+	Arr.map(tools, (tool) => `  - ${tool}`),
+	"\n",
+)}
 ---
 
 The pi harness injects this agent's instructions when the session starts.
@@ -171,10 +185,11 @@ export const pluginFiles = ({ hookCommand }: { readonly hookCommand: string }): 
 				name: "pi-harness",
 				displayName: "pi harness",
 				version: "0.1.0",
-				description: "Runs agy as a pi harness session: the pi-root and pi-leaf agents and their hooks.",
+				description:
+					"Runs agy as a pi harness session: the pi-root, pi-leaf and pi-read-only agents and their hooks.",
 			}),
 		},
-		...Arr.map(Rec.toEntries(descriptions), ([name, description]) => agentFile(name, description)),
+		...Arr.map(Rec.toEntries(agents), ([name, agent]) => agentFile(name, agent)),
 		{
 			path: "hooks.json",
 			content: json({ "pi-harness": { SessionStart: [hook], PreToolUse: onEveryTool, PostToolUse: onEveryTool } }),

@@ -29,11 +29,12 @@ const manifestFields = Schema.decodeOption(Schema.fromJsonString(Schema.Record(S
 const manifest = (content: string) =>
 	Option.map(manifestFields(content), (fields) => ({ name: fields["name"], fields: Rec.keys(fields) }));
 
-test("the plugin is its manifest, the two agents and the hooks, with nothing copied in", () => {
+test("the plugin is its manifest, the three agents and the hooks, with nothing copied in", () => {
 	expect(Arr.map(files, ({ path }) => path)).toEqual([
 		"plugin.json",
 		"agents/pi-root.md",
 		"agents/pi-leaf.md",
+		"agents/pi-read-only.md",
 		"hooks.json",
 	]);
 	expect(Option.flatMap(contentOf("plugin.json"), manifest)).toEqual(
@@ -41,7 +42,23 @@ test("the plugin is its manifest, the two agents and the hooks, with nothing cop
 	);
 });
 
-test.each(["pi-root", "pi-leaf"])("%s is a main agent, never a subagent, with exactly the shared tools", (name) => {
+const readOnlyTools: Arr.NonEmptyReadonlyArray<string> = [
+	"read_file",
+	"run_command",
+	"manage_task",
+	"update_steps",
+	"ask_question",
+	"search_web",
+	"schedule",
+];
+
+const agentRows: ReadonlyArray<{ name: string; holds: string; tools: Arr.NonEmptyReadonlyArray<string> }> = [
+	{ name: "pi-root", holds: "the shared tools", tools: agentTools },
+	{ name: "pi-leaf", holds: "the shared tools", tools: agentTools },
+	{ name: "pi-read-only", holds: "the shared tools without write_file and edit_file", tools: readOnlyTools },
+];
+
+test.each(agentRows)("$name is a main agent, never a subagent, with exactly $holds", ({ name, tools: listed }) => {
 	const [, frontmatter = "", body = ""] = Str.split(
 		Option.getOrElse(contentOf(`agents/${name}.md`), () => ""),
 		"---\n",
@@ -55,7 +72,7 @@ test.each(["pi-root", "pi-leaf"])("%s is a main agent, never a subagent, with ex
 		"subagent: false",
 		"",
 	]);
-	expect(Str.split(Str.trimEnd(tools), "\n")).toEqual(Arr.map(agentTools, (tool) => `  - ${tool}`));
+	expect(Str.split(Str.trimEnd(tools), "\n")).toEqual(Arr.map(listed, (tool) => `  - ${tool}`));
 	expect(body).toContain("injects");
 });
 
