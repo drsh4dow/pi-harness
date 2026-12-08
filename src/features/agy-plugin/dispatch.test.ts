@@ -11,26 +11,14 @@ import { PI_HARNESS_AGY } from "#src/client/agy/index.ts";
 import { stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { dispatch, type Handlers } from "./dispatch.ts";
 import { agyHook } from "./index.ts";
-
-const session = {
-	artifactDirectoryPath: "/home/u/.gemini/antigravity/brain/7d1f6c1e-0b1f-4f0a-9a43-2f3c5a1d9e10",
-	conversationId: "7d1f6c1e-0b1f-4f0a-9a43-2f3c5a1d9e10",
-	cwd: "/home/u/repo",
-	lastUserInput: "run the tests",
-	modelName: "gemini-4-neon-high",
-	rootConversationId: "7d1f6c1e-0b1f-4f0a-9a43-2f3c5a1d9e10",
-	transcriptPath: "/home/u/.gemini/antigravity/brain/7d1f6c1e-0b1f-4f0a-9a43-2f3c5a1d9e10/transcript_full.jsonl",
-	workspacePaths: ["/home/u/repo"],
-};
-
-const toolCall = { id: "toolu_01", name: "run_command", args: { CommandLine: "bun test", Cwd: "/home/u/repo" } };
+import { recordedPayloads } from "./payloads.fixture.ts";
 
 const encode = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
 const payloads = {
-	SessionStart: { ...session, hookEventName: "SessionStart" },
-	PreToolUse: { ...session, hookEventName: "PreToolUse", stepIdx: 4, toolCall },
-	PostToolUse: { ...session, hookEventName: "PostToolUse", stepIdx: 4, toolCall, error: "" },
+	SessionStart: recordedPayloads.SessionStart,
+	PreToolUse: recordedPayloads.PreToolUse.run_command,
+	PostToolUse: recordedPayloads.PostToolUse.run_command,
 };
 
 const events = ["SessionStart", "PreToolUse", "PostToolUse"] as const;
@@ -107,7 +95,7 @@ test("with PI_HARNESS_AGY=1, each event's handler gets its decoded input and the
 					"{}",
 				],
 				handled: [
-					"SessionStart in /home/u/repo as root",
+					"SessionStart in /home/u/work as root",
 					"PreToolUse run_command",
 					'PostToolUse run_command error ""',
 				],
