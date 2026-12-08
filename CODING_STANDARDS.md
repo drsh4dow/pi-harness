@@ -35,7 +35,7 @@ Each durable value has one writer.
 - **An agy delegate's print output, `<id>.agy.json`.** The `tee` in the print run that `src/client/agy/` builds.
 - **The agy root's model list, `antigravity/catalog.json` in the user agent folder.** The `pi-antigravity-acp` package.
 - **Driver run folders, `system-prompts.md`.** `devtools/driver/`, `devtools/prompts/`.
-- **The agy hook bundle `agent/build/agy-hook.js` with its bytecode `agy-hook.js.jsc`, and the held-event store `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/<conversationId>/held/`.** `src/client/agy/`.
+- **The agy hook bundle `agent/build/agy-hook.js` with its bytecode `agy-hook.js.jsc`, the held-event store `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/<conversationId>/held/`, and the skill mask `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/skill-mask/`.** `src/client/agy/`.
 
 These registries stay, since each is a selection, or a tool fails on a missing entry:
 

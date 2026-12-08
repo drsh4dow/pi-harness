@@ -150,7 +150,7 @@ If your `settings.json` has an `enabledModels` list, add `"antigravity/gemini-4-
 
 You can also start pi on the model with `pi --model antigravity/gemini-4-neon:xhigh`.
 
-Your first message to an agy model starts `agy acp --agent pi-root --dangerously-skip-permissions` in the current folder. pi sets the following for that `agy` process only:
+Your first message to an agy model starts `agy acp --agent pi-root --dangerously-skip-permissions --add-dir ${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/skill-mask` in the current folder. The added folder holds a disabled stub for each skill in `~/.agents/skills`, which keeps those skills out of the agy root's prompt, as pi keeps them out of its own. pi sets the following for that `agy` process only:
 
 - `PI_HARNESS_AGY=1`, which turns on the plugin's hooks and prompt. A plain `agy` session lacks it, so the hooks let every tool call through and add no prompt.
 - `PI_OWNED_WORK_ROLE=root`. It drops every other `PI_OWNED_WORK_*` variable from pi's environment.
