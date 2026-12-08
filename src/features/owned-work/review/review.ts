@@ -1,15 +1,25 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { Type } from "typebox";
 
 import type { Gh } from "#src/client/github/index.ts";
-import type { Brief } from "#src/features/owned-work/child.ts";
+import type { ChildReply } from "#src/client/pi/index.ts";
+import type { TerminalEnd } from "#src/client/terminals/index.ts";
+import type { Brief, ChildSession } from "#src/features/owned-work/child.ts";
 import { modelKeyOf } from "#src/features/owned-work/models.ts";
-import type { LedgerState } from "#src/features/owned-work/step.ts";
-import { BadDelegate, Outcome, type Reviewed, Work, type WorkRef } from "#src/features/owned-work/work.ts";
+import { Draft, type LedgerState } from "#src/features/owned-work/step.ts";
+import {
+	type Answer,
+	BadDelegate,
+	FailReason,
+	Outcome,
+	type Reviewed,
+	type Work,
+} from "#src/features/owned-work/work.ts";
 import { pin, type ReviewTarget, VerdictResult } from "#src/features/pr/index.ts";
 import { answerOf } from "./answer.ts";
 
@@ -77,26 +87,48 @@ const isFailOn =
 				: false,
 		);
 
-interface Reply {
-	readonly state: LedgerState;
-	readonly ref: WorkRef;
-	readonly text: string;
-	readonly file: string;
+export const failedReviews =
+	(state: LedgerState) =>
+	({ review }: Brief): number =>
+		review === undefined ? 0 : Arr.filter([...state.work.values()], isFailOn(review)).length;
+
+interface Ended {
+	readonly brief: Brief;
+	readonly childSession: ChildSession;
+	readonly end: TerminalEnd;
+	readonly reply: Option.Option<ChildReply>;
+	readonly priorFails: number;
 }
 
-const reviewedOf = ({ state, ref, text, file }: Reply): Option.Option<Reviewed> => {
-	const delegate = Option.filter(Option.fromNullishOr(state.work.get(ref)), Work.$is("Delegate"));
+const reviewedOf = (
+	{ brief, childSession, priorFails }: Ended,
+	{ text, file }: Pick<Answer, "text" | "file">,
+): Option.Option<Reviewed> =>
+	Option.map(Option.fromUndefinedOr(brief.review), (target) => {
+		const result = Option.getOrElse(lastLineVerdict(text), (): VerdictResult => "incomplete");
+		const verifier = { name: brief.name, session: childSession.id, model: modelKeyOf(brief.model) };
+		const fails = result === "fail" ? priorFails + 1 : 0;
 
-	return Option.flatMap(delegate, ({ brief, childSession }) =>
-		Option.map(Option.fromUndefinedOr(brief.review), (target) => {
-			const result = Option.getOrElse(lastLineVerdict(text), (): VerdictResult => "incomplete");
-			const verifier = { name: brief.name, session: childSession.id, model: modelKeyOf(brief.model) };
-			const fails = result === "fail" ? Arr.filter([...state.work.values()], isFailOn(target)).length + 1 : 0;
+		return { record: { ...target, result, verifier, answer: file }, escalation: escalationOf(fails, target) };
+	});
 
-			return { record: { ...target, result, verifier, answer: file }, escalation: escalationOf(fails, target) };
+export const outcomeOf = (ended: Ended): Outcome => {
+	const { end, reply } = ended;
+
+	return Option.match(reply, {
+		onNone: () => Draft.failure(end),
+		onSome: Match.valueTags({
+			Answered: (answered) =>
+				Draft.isCleanExit(end)
+					? Outcome.Done({
+							answer: answerOf(answered.file)(answered.text),
+							verdict: reviewedOf(ended, answered),
+						})
+					: Draft.failure(end),
+			Errored: ({ why }) =>
+				Option.isSome(Draft.exitCode(end))
+					? Outcome.Failed({ reason: FailReason.Errored({ why }) })
+					: Draft.failure(end),
 		}),
-	);
+	});
 };
-
-export const doneOf = (reply: Reply): Outcome =>
-	Outcome.Done({ answer: answerOf(reply.file)(reply.text), verdict: reviewedOf(reply) });
