@@ -166,7 +166,11 @@ ow-spawn: answered answer=<answer file>
 ow-spawn: errored answer=<answer file>
 ```
 
-It exits 0 for `answered` and 1 for `errored`. With `--reviews <pr>`, the helper agent ends its answer with a `VERDICT:` line. `ow-spawn` records that verdict for the PR's head commit in `~/.local/state/pi-agent/verdicts/` and adds ` verdict=<pass|pass+notes|fail|incomplete> <verdict file>` to the `answered` line. The merge gate in `agent/bin/gh` reads that file before it lets `gh pr merge` through.
+It exits 0 for `answered` and 1 for `errored`, and prints the reason for `errored` on the line above.
+
+When `ow-spawn` cannot start the helper agent, it prints `ow-spawn: not started: <reason>` as its last line, writes no answer file, and exits 1. That happens on a bad or repeated flag, where it also prints the usage line above, when `HC_TERMINAL_ID` is unset or its terminal has no name, on an unknown model, when the model registry fails to load, and when `agy-prompt` fails or prints nothing.
+
+With `--reviews <pr>`, the helper agent ends its answer with a `VERDICT:` line. `ow-spawn` records that verdict for the PR's head commit in `~/.local/state/pi-agent/verdicts/` and adds ` verdict=<pass|pass+notes|fail|incomplete> <verdict file>` to the `answered` line. The merge gate in `agent/bin/gh` reads that file before it lets `gh pr merge` through. When `ow-spawn` cannot write the verdict file, it prints the reason above, ends the `answered` line with ` verdict=unrecorded`, and exits 1. From the second failed review of the same PR on, it prints a line above the last line that names the next step: run interrogate after the second fail, and redesign or report the work as blocked after a later one.
 
 ### Known limits
 
