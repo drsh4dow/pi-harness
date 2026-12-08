@@ -158,6 +158,24 @@ test("a second failed review of one pull request says so above the last line", (
 		});
 	}));
 
+const unrecorded = {
+	world: "review-unrecorded",
+	argv: reviewing,
+	last: answering("VERDICT: PASS"),
+	verdictsUnwritable: true,
+};
+
+test("a review whose verdict record cannot be written says why above a verdict=unrecorded last line, and exits 1", () =>
+	spawned(unrecorded, (got) => {
+		expect(got.report).toEqual({
+			lines: [
+				`ow-spawn: no verdict record at ${pinned.head}: BadResource: FileSystem.makeDirectory (${verdictsIn(got.world)}/o/r/7)`,
+				`ow-spawn: answered answer=${got.answer} verdict=unrecorded`,
+			],
+			exitCode: 1,
+		});
+	}));
+
 const erroredReview = { world: "review-errored", argv: reviewing, childExit: 1, last: answering("VERDICT: PASS") };
 
 test("a review whose child errored leaves no verdict record", () =>
