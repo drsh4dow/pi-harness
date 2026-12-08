@@ -85,7 +85,7 @@ const runtimeOf = (pi: ExtensionAPI, { ctx, env, childExtensions, inheritance, s
 	const firstRef = firstRefAfter(ctx.sessionManager.getEntries());
 	const passEnv = inheritedEnv(env);
 	const handover = Handover.stateOf(inheritance);
-	const ledger = ledgerLayer({ self, cwd: ctx.cwd, passEnv, allowPublish: publishAllowed(env), firstRef, handover });
+	const ledger = ledgerLayer({ self, passEnv, allowPublish: publishAllowed(env), firstRef, handover });
 
 	const slices = Self.$is("Root")(self)
 		? slicesLayer({ slice: sliceOf(agentKey), rootPid: Option.some(process.pid) })
@@ -104,7 +104,7 @@ const placeOf = (self: Self, ctx: ExtensionContext, env: Env) => {
 	const sessionDir = ctx.sessionManager.getSessionDir();
 	const tmpDir = Option.getOrElse(Option.filter(Option.fromUndefinedOr(env["TMPDIR"]), Str.isNonEmpty), () => "/tmp");
 
-	return { cwd: ctx.cwd, dir: Self.$is("Root")(self) ? delegatesDirOf({ sessionDir, tmpDir }) : sessionDir };
+	return { dir: Self.$is("Root")(self) ? delegatesDirOf({ sessionDir, tmpDir }) : sessionDir };
 };
 
 interface Start {

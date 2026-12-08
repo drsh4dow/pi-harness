@@ -17,7 +17,6 @@ type PaneCommand = CommandRequest | WatchWork;
 
 interface Frame {
 	readonly ref: WorkRef;
-	readonly cwd: string;
 	readonly shown: PaneCommand;
 }
 
@@ -73,15 +72,15 @@ const extrasOf = (shown: PaneCommand): ReadonlyArray<string> =>
 		],
 	});
 
-const headerOf = ({ ref, cwd, shown }: Frame): ReadonlyArray<string> => {
+const headerOf = ({ ref, shown }: Frame): ReadonlyArray<string> => {
 	const [first, ...rest] = Arr.map(Str.split(shown.command, "\n"), visible);
-	const where = Arr.join([shown.name, ref, cwd, `started ${shown.startTime}`, ...extrasOf(shown)], " · ");
+	const where = Arr.join([shown.name, ref, shown.cwd, `started ${shown.startTime}`, ...extrasOf(shown)], " · ");
 
 	return Arr.map([`$ ${first}`, ...Arr.map(rest, (line) => `  ${line}`), visible(where)], Str.trimEnd);
 };
 
-export const framedArgv = ({ ref, cwd, request }: { ref: WorkRef; cwd: string; request: CommandRequest }) => {
-	const header = Arr.join(headerOf({ ref, cwd, shown: request }), "\n");
+export const framedArgv = ({ ref, request }: { ref: WorkRef; request: CommandRequest }) => {
+	const header = Arr.join(headerOf({ ref, shown: request }), "\n");
 
 	return Match.valueTags(request, {
 		Serve: ({ command }) => ["-c", serveScript, "sh", header, command],

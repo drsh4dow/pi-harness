@@ -95,6 +95,7 @@ export type Work = Data.TaggedEnum<{
 	Watch: Common & {
 		readonly name: string;
 		readonly command: string;
+		readonly cwd: string;
 		readonly startTime: string;
 		readonly deadline: Option.Option<Duration.Duration>;
 		readonly log: string;
@@ -123,10 +124,16 @@ export const logOf = (work: Work): Option.Option<string> =>
 
 export type StartRequest = Data.TaggedEnum<{
 	Delegate: { readonly brief: Brief; readonly childSession: ChildSession; readonly group: Option.Option<string> };
-	Serve: { readonly name: string; readonly command: string; readonly ready: Option.Option<string> };
+	Serve: {
+		readonly name: string;
+		readonly command: string;
+		readonly cwd: string;
+		readonly ready: Option.Option<string>;
+	};
 	Watch: {
 		readonly name: string;
 		readonly command: string;
+		readonly cwd: string;
 		readonly deadline: Option.Option<Duration.Duration>;
 		readonly log: string;
 	};

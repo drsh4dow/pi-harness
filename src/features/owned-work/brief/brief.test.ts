@@ -219,7 +219,8 @@ const briefRows: ReadonlyArray<BriefRow> = [
 	},
 	{
 		name: "a cwd through a symlink starts in the real folder, where the child's session says it ran",
-		call: { name: "m", message: "m", role: "leaf", model: "quick", cwd: "../link" },
+		call: { name: "m", message: "m", role: "leaf", model: "quick", cwd: "link" },
+		caller: { cwd: fixtures },
 		expect: handed({ cwd: `${fixtures}/work` }),
 	},
 	{

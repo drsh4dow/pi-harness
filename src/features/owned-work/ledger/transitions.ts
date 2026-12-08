@@ -57,8 +57,8 @@ const startedOf = (request: TimedRequest, ref: WorkRef, now: MonotonicNanos): St
 				childSessionId: childSession.id,
 			}),
 		],
-		Watch: ({ name, command, startTime, deadline, log }): Started => [
-			Work.Watch({ ...job, name, command, startTime, deadline, log }),
+		Watch: ({ name, command, cwd, startTime, deadline, log }): Started => [
+			Work.Watch({ ...job, name, command, cwd, startTime, deadline, log }),
 			WorkEntry.CommandStarted({ handle: ref, kind: "watch", name, command }),
 		],
 		Serve: ({ name, command }): Started => [

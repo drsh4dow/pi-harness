@@ -225,7 +225,7 @@ const loadOf =
 			const own = yield* Scope.fork(scope);
 			const clients = Layer.mergeAll(piSessionsLayer, piCliLayer(["/entrypoint.ts"]));
 			const passEnv = { HOME: sessionRoot, PATH: `${agentBin}:${Bun.env["PATH"] ?? ""}` };
-			const ledger = ledgerLayer({ self, cwd: sessionRoot, passEnv, allowPublish: false, firstRef: 1, handover });
+			const ledger = ledgerLayer({ self, passEnv, allowPublish: false, firstRef: 1, handover });
 			const layer = Layer.provide(Layer.provideMerge(ledger, clients), Layer.succeedContext(kept));
 			const context = yield* Layer.buildWithScope(layer, own);
 

@@ -44,7 +44,7 @@ const toolsOf = (self: Self) => {
 		},
 		runtime,
 		self,
-		{ cwd: "/", dir: "/d" },
+		{ dir: "/d" },
 		{ getSessionDir: () => "/d", getSessionId: () => "self" },
 	);
 
@@ -117,7 +117,7 @@ test.each(Arr.map(levelRows, (row) => ({ ...row, starts: startsOf(row) })))(
 
 const ownSession = Option.some({ dir: "/d", id: "self" });
 
-const delegate = Tools.delegate(runtime, ["owner", "leaf"], { cwd: "/", dir: "/d" }, modelTable, ownSession);
+const delegate = Tools.delegate(runtime, ["owner", "leaf"], { dir: "/d" }, modelTable, ownSession);
 
 const validated = (tool: Pick<ToolDefinition, "name" | "description" | "parameters">, args: JsonObject) => () => {
 	validateToolArguments(tool, { type: "toolCall", id: "c", name: tool.name, arguments: args });
@@ -137,7 +137,7 @@ test("pi refuses a delegate role other than owner or leaf", () => {
 });
 
 test("pi refuses an owner from an owner's delegate tool", () => {
-	const owners = Tools.delegate(runtime, ["leaf"], { cwd: "/", dir: "/d" }, modelTable, ownSession);
+	const owners = Tools.delegate(runtime, ["leaf"], { dir: "/d" }, modelTable, ownSession);
 
 	expect(validated(owners, { name: "review", message: "Review it.", role: "owner" })).toThrow();
 	expect(validated(owners, { name: "review", message: "Review it.", role: "leaf" })).not.toThrow();
@@ -150,7 +150,7 @@ const RoleDescription = Schema.Struct({
 const decodeRoleDescription = Schema.decodeUnknownOption(RoleDescription);
 
 const roleDescriptionOf = (roles: ReadonlyArray<ChildRole>) => {
-	const { parameters } = Tools.delegate(runtime, roles, { cwd: "/", dir: "/d" }, modelTable, ownSession);
+	const { parameters } = Tools.delegate(runtime, roles, { dir: "/d" }, modelTable, ownSession);
 
 	return decodeRoleDescription(parameters).pipe(
 		Option.map(({ properties }) => properties.role.description),
@@ -218,19 +218,19 @@ const commandRuntime = piHost(
 	),
 );
 
-const commandPlace = {
-	cwd: "/",
-	dir: `${Bun.env["TMPDIR"] ?? "/tmp"}/owned-work-tools-commands-${String(process.pid)}`,
-};
+const commandPlace = { dir: `${Bun.env["TMPDIR"] ?? "/tmp"}/owned-work-tools-commands-${String(process.pid)}` };
 
 const Warned = Schema.Struct({ warning: Schema.optionalKey(Schema.String) });
 
 const noAbort = new AbortController().signal;
 
+const caller = { cwd: "/caller" };
+
 const started = {
-	serve: (call: { name: string; command: string }) => Tools.serve(commandRuntime).execute("call", call, noAbort),
+	serve: (call: { name: string; command: string }) =>
+		Tools.serve(commandRuntime).execute("call", call, noAbort, undefined, caller),
 	watch: (call: { name: string; command: string }) =>
-		Tools.watch(commandRuntime, commandPlace).execute("call", call, noAbort),
+		Tools.watch(commandRuntime, commandPlace).execute("call", call, noAbort, undefined, caller),
 };
 
 const warningOf = (tool: keyof typeof started, command: string) =>

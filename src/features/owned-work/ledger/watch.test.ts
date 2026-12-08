@@ -77,6 +77,7 @@ const watchPush = (row: PushRow) =>
 			...StartRequest.Watch({
 				name: "push",
 				command: "git push origin work",
+				cwd: `${root}/repo`,
 				deadline: Option.none(),
 				log: `${root}/push.log`,
 			}),
@@ -85,10 +86,7 @@ const watchPush = (row: PushRow) =>
 
 		const passEnv = inheritedEnv({ ...row.env, ...home });
 
-		const spec = commandSpec({ cwd: `${root}/repo`, passEnv, allowPublish: publishAllowed(row.env) })(
-			WorkRef("watch-1"),
-			request,
-		);
+		const spec = commandSpec({ passEnv, allowPublish: publishAllowed(row.env) })(WorkRef("watch-1"), request);
 
 		const child = Bun.spawn([...spec.argv], { cwd: spec.cwd, env: spec.env, stdout: "ignore", stderr: "ignore" });
 		const code = yield* Effect.promise(() => child.exited);
