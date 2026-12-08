@@ -6,7 +6,7 @@ disable-model-invocation: false
 
 # Writing good tickets
 
-A ticket hands one problem to someone who was not in the conversation, a developer or an agent, who takes it to one PR. It answers, in order: what goes wrong today and for whom, what shows it, how anyone will know it is fixed, and what to read before starting. The closing PR proves each `## Done when` item with a witness, per the **writing-good-prs** skill.
+A ticket hands one problem to someone who was not in the conversation, a developer or an agent, who takes it to one PR. It answers, in order: what goes wrong today and for whom, what shows it, how anyone will know it is fixed, and what to read before starting. The closing PR proves each `## Done when` item with a witness.
 
 Edit the prose with the **unslop** skill: read its `SKILL.md` in full and apply it. Follow the repository's tracker conventions, starting from its issue tracker record, `docs/agents/issue-tracker.md`, when it has one.
 
@@ -165,7 +165,7 @@ Size each ticket as a vertical slice. It cuts a narrow path through every layer 
 
 Write the body to a file and run the three gates.
 
-1. **Structure.** Run `../writing-good-prs/scripts/check-body.ts ticket <body-file> --title "<title>"`, with `--template <path>` when the ticket has a template, saved to a file. A parent issue that holds a spec keeps the spec's headings, so pass `--template` with a file that lists them, which still checks paths and the title. Fix each printed problem and rerun until it exits 0. Exit 0 means the headings and title parse and the body names no path on your machine, such as one under `~/`, even inside a code block. It says nothing about the case the body makes.
+1. **Structure.** Run `scripts/check-body.ts <body-file> --title "<title>"`, with `--template <path>` when the ticket has a template, saved to a file. A parent issue that holds a spec keeps the spec's headings, so pass `--template` with a file that lists them, which still checks paths and the title. Fix each printed problem and rerun until it exits 0. Exit 0 means the headings and title parse and the body names no path on your machine, such as one under `~/`, even inside a code block. It says nothing about the case the body makes.
 2. **Implementer read.** Start one delegate with `instructionsFile: ~/.pi/agent/instructions/cold-reader.md`, and give it only the title and the body file. Ask it to:
    1. Retell the problem as one story, with who it costs, and name the witness that shows it, or write `none visible`.
    2. For each Done-when item, say exactly what it would run and what result counts as done, or write `unclear`.

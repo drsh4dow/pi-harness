@@ -20,13 +20,6 @@ const cases = [
 		path: undefined,
 		fired: ["create a PR"],
 	},
-	{
-		tool: "bash",
-		argsJson:
-			'{"command":"bun /home/u/.pi/agent/skills/writing-good-prs/scripts/publish-pr.ts create /tmp/body.md --title x"}',
-		path: undefined,
-		fired: ["create a PR"],
-	},
 	{ tool: "bash", argsJson: '{"command":"gh issue create --title t"}', path: undefined, fired: ["create a ticket"] },
 	{ tool: "edit", argsJson: "{}", path: "src/app.ts", fired: ["edit .ts"] },
 	{ tool: "write", argsJson: "{}", path: "src/app.test.ts", fired: ["edit .ts", "edit a test"] },
