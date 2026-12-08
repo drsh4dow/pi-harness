@@ -151,7 +151,7 @@ const Line = Schema.fromJsonString(Schema.Json);
 test("ow sends one line with the tool, its params and its folder, prints the details, and exits 1 on an error reply or no socket", () =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
-		const path = `${scratch}/pi.sock`;
+		const path = `${scratch}/socket/pi.sock`;
 		const lines = yield* Ref.make<ReadonlyArray<string>>([]);
 
 		yield* fs.writeFileString(`${scratch}/brief.md`, "Fix a.\n");

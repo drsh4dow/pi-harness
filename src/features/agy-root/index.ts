@@ -20,7 +20,7 @@ import {
 	syncPlugin,
 	syncSkillMask,
 } from "#src/client/agy/index.ts";
-import { controlSocketOf, piHost } from "#src/client/pi/index.ts";
+import { controlSocketOf, ownProcess, piHost } from "#src/client/pi/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 
 interface Launcher {
@@ -42,7 +42,7 @@ const sessionLaunch = Effect.fn("sessionLaunch")(
 
 		const skillMask = yield* syncSkillMask({ home, cacheHome });
 
-		return acpLaunch({ session, skillMask, binDir, env, socket: controlSocketOf(env, process.pid) });
+		return acpLaunch({ session, skillMask, binDir, env, socket: controlSocketOf(env, ownProcess()) });
 	},
 	Effect.catchTags({
 		SchemaError: ({ message }) => Effect.fail(`pi cannot tell which agy session to start from its env: ${message}`),

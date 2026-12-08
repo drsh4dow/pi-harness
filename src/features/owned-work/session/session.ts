@@ -23,6 +23,7 @@ import * as Str from "effect/String";
 
 import {
 	controlSocketOf,
+	ownProcess,
 	type PiCli,
 	piCliLayer,
 	type PiHost,
@@ -256,7 +257,7 @@ export const end = (current: Current) => (event: SessionShutdownEvent) => {
 
 export const ownedWork =
 	(childExtensions: ReadonlyArray<string>) =>
-	(agentDir: string, processEnv: Env, socket = controlSocketOf(processEnv, process.pid)) =>
+	(agentDir: string, processEnv: Env, socket = controlSocketOf(processEnv, ownProcess())) =>
 	(pi: SessionPi) => {
 		const env = withAgentBin(agentDir)(processEnv);
 		const host = piHost(Layer.provideMerge(sourceStampLayer, NodeServices.layer));

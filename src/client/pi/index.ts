@@ -26,4 +26,4 @@ export {
 	stepsFileOf,
 } from "./sessions/index.ts";
 
-export { ControlSocketError, controlSocketOf, listen, request } from "./socket/index.ts";
+export { ControlSocketError, controlSocketOf, listen, ownProcess, request } from "./socket/index.ts";

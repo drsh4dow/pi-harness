@@ -110,7 +110,7 @@ const sentTo =
 
 const bridges = { opened: 0 };
 
-const freshPath = () => `${scratch}/${String((bridges.opened += 1))}.sock`;
+const freshPath = () => `${scratch}/${String((bridges.opened += 1))}/pi.sock`;
 
 const bridged = (path: string) =>
 	Effect.gen(function* () {
