@@ -54,12 +54,15 @@ const flagsIn = (argv: ReadonlyArray<string>, found = noFlags): Result.Result<Fl
 	}
 
 	const switchKey = switchFlags.get(flag);
+	const key = switchKey ?? valuedFlags.get(flag);
+
+	if (key !== undefined && (key in found.values || key in found.switched)) {
+		return Result.fail(`${flag} is given twice`);
+	}
 
 	if (switchKey !== undefined) {
 		return flagsIn(Arr.drop(argv, 1), { ...found, switched: { ...found.switched, [switchKey]: true } });
 	}
-
-	const key = valuedFlags.get(flag);
 
 	if (key === undefined) {
 		return Result.fail(`${flag} is not a flag`);

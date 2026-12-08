@@ -84,6 +84,16 @@ const refusals = [
 	},
 	{ name: "a name, which is the terminal's", argv: ["--name", "scout"], why: "--name is not a flag" },
 	{ name: "a flag with no value", argv: ["--message", "Do it.", "--goal"], why: "--goal needs a value" },
+	{
+		name: "a flag given twice",
+		argv: ["--message", "Do it.", "--goal", "x", "--goal", "y"],
+		why: "--goal is given twice",
+	},
+	{
+		name: "a switch given twice",
+		argv: ["--allow-publish", "--allow-publish"],
+		why: "--allow-publish is given twice",
+	},
 	{ name: "no brief", argv: ["--role", "leaf"], why: "give the brief with --message or --message-file" },
 	{
 		name: "a brief given twice",
