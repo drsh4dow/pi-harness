@@ -14,10 +14,13 @@ import {
 } from "./frames.fixture.ts";
 
 const model = scripted({
-	reply: ({ turn }) =>
-		turn === 0
-			? Turn.Tools({ calls: [{ name: "bash", input: { command: "echo scripted-ok" } }] })
-			: Turn.Text({ text: "done" }),
+	reply: ({ turn, last }) => {
+		if (turn === 0) {
+			return Turn.Tools({ calls: [{ name: "bash", input: { command: "echo scripted-ok" } }] });
+		}
+
+		return Turn.Text({ text: Str.trim(last) === "scripted-ok" ? "done" : `bash failed: ${last}` });
+	},
 });
 
 scenario({
@@ -40,7 +43,10 @@ scenario({
 			const gemini = yield* fs.exists(`${run.home}/.gemini`);
 			const spawns = yield* spawnsOf(run);
 
-			yield* run.check(Option.contains(reply, "done"), "the Claude root finished its scripted turn");
+			yield* run.check(
+				Option.contains(reply, "done"),
+				`the Claude root ran bash and finished its scripted turn (it replied ${Option.getOrElse(reply, () => "nothing")})`,
+			);
 			yield* run.check(
 				agyRoot,
 				`the root loaded the agy-root extension (it loaded ${Arr.join(loaded.extensions, ", ")})`,
