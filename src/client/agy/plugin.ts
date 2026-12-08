@@ -41,15 +41,15 @@ export const agyReady = Effect.flatMap(agy(usageArgs), (stdout) =>
 	),
 );
 
-export const installPlugin = (dir: string) =>
+const installPlugin = (dir: string) =>
 	Effect.asVoid(Effect.andThen(agy(["plugin", "validate", dir, "--strict"]), agy(["plugin", "install", dir])));
 
-export interface PluginFile {
+interface PluginFile {
 	readonly path: string;
 	readonly content: string;
 }
 
-export const stagePlugin = Effect.fn("stagePlugin")(function* (files: ReadonlyArray<PluginFile>) {
+const stagePlugin = Effect.fn("stagePlugin")(function* (files: ReadonlyArray<PluginFile>) {
 	const fs = yield* FileSystem.FileSystem;
 	const path = yield* Path.Path;
 	const dir = yield* fs.makeTempDirectoryScoped({ prefix: "pi-agy-plugin-" });
@@ -66,7 +66,7 @@ export const stagePlugin = Effect.fn("stagePlugin")(function* (files: ReadonlyAr
 	return dir;
 });
 
-export const ruleFileByteLimit = 24_000;
+const ruleFileByteLimit = 24_000;
 
 const globalRuleFiles = [
 	".gemini/AGENTS.md",
@@ -75,7 +75,7 @@ const globalRuleFiles = [
 	".gemini/config/GEMINI.md",
 ];
 
-export const oversizedRuleFiles = Effect.fn("oversizedRuleFiles")(function* (home: string) {
+const oversizedRuleFiles = Effect.fn("oversizedRuleFiles")(function* (home: string) {
 	const fs = yield* FileSystem.FileSystem;
 
 	const sized = yield* Effect.forEach(globalRuleFiles, (file) => {

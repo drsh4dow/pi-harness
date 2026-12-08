@@ -26,8 +26,6 @@ const PostToolUseInput = Schema.Struct({
 	error: Schema.optionalKey(Schema.String),
 });
 
-export type SessionStartInput = typeof SessionStartInput.Type;
-
 export type PreToolUseInput = typeof PreToolUseInput.Type;
 
 export type PostToolUseInput = typeof PostToolUseInput.Type;

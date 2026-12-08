@@ -9,21 +9,9 @@ export { buildHook, type HookBuild, hookDrifted, hookFiles, inlinedHookBuild, re
 
 export { cacheHomeOf, claimHeld, type Conversation, heldEvents } from "./held.ts";
 
-export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput, type SessionStartInput } from "./hook.ts";
+export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "./hook.ts";
 
-export {
-	type AgentName,
-	agentTools,
-	type AgyError,
-	agyReady,
-	installPlugin,
-	oversizedRuleFiles,
-	type PluginFile,
-	pluginFiles,
-	ruleFileByteLimit,
-	stagePlugin,
-	syncPlugin,
-} from "./plugin.ts";
+export { agentTools, type AgyError, agyReady, pluginFiles, syncPlugin } from "./plugin.ts";
 
 export { transcriptTexts, withoutLineNumbers } from "./transcript.ts";
 
