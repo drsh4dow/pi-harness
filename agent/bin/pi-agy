@@ -1,3 +1,2 @@
 #!/bin/sh
-# bun must not load the workspace's .env files into the environment agy inherits.
 exec bun --no-env-file "$(dirname "$(readlink -f "$0")")/pi-agy.ts" "$@"

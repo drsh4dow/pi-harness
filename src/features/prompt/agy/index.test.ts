@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
@@ -164,6 +165,39 @@ test.each([
 		}).pipe(Effect.provide(NodeServices.layer)),
 	),
 );
+
+const agyPromptBin = `${import.meta.dirname}/../../../../agent/bin/agy-prompt`;
+
+const rootSession = {
+	...Rec.filter(Bun.env, (_value, name) => !Str.startsWith("PI_OWNED_WORK_")(name)),
+	PI_OWNED_WORK_ROLE: "root",
+};
+
+const printedIn = (workspace: string) =>
+	Effect.suspend(() => {
+		const run = Bun.spawn([agyPromptBin], { cwd: workspace, env: rootSession, stdout: "pipe", stderr: "ignore" });
+
+		return Effect.all({
+			code: Effect.promise(() => run.exited),
+			stdout: Effect.promise(() => new Response(run.stdout).text()),
+		});
+	});
+
+test("agy-prompt prints the same prompt after the workspace's .env sets PI_OWNED_WORK_BRIEF", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const workspace = `${dir}/workspace`;
+
+			yield* fs.makeDirectory(workspace, { recursive: true });
+
+			const before = yield* printedIn(workspace);
+
+			yield* fs.writeFileString(`${workspace}/.env`, `PI_OWNED_WORK_BRIEF=${briefFile}\n`);
+
+			expect({ code: before.code, after: yield* printedIn(workspace) }).toEqual({ code: 0, after: before });
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
 
 test("with no brief set, a leaf's prompt has no brief blocks", () =>
 	Effect.runPromise(

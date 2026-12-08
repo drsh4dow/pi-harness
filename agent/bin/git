@@ -1,8 +1,5 @@
 #!/bin/sh
-# It looks git up as the shell does (no globbing, an empty entry is the current folder, only regular files), minus every harness git, whose real folder holds git.ts.
 # A builtin other than push runs at once, since git never lets an alias stand for a builtin.
-# git.ts refuses a leaf's push to a remote that is not a local path unless PI_OWNED_WORK_PUBLISH is 1, which the owned-work launcher sets for a brief that allows publishing.
-# A leaf's commit runs: test suites commit in temp fixture repos with the leaf's env, and a local commit reaches a pull request only through a push.
 self=$(readlink -f "$0")
 path="$PATH:"
 set -f

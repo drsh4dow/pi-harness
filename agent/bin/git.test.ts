@@ -48,10 +48,20 @@ const worldIn = (root: string) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 
-		yield* Effect.forEach(["real", "tools", "bun", "home", "other"], (folder) =>
-			fs.makeDirectory(`${root}/${folder}`),
+		yield* Effect.forEach(["real", "tools", "bun", "home", "other", "star*", "current", "directory/git"], (folder) =>
+			fs.makeDirectory(`${root}/${folder}`, { recursive: true }),
 		);
 		yield* fs.writeFileString(`${root}/real/git`, fakeGit, { mode: 0o755 });
+		yield* Effect.forEach(
+			[
+				["star*", "GLOB"],
+				["current", "CURRENT"],
+			],
+			([where, name]) =>
+				fs.writeFileString(`${root}/${where}/git`, `#!/bin/sh\nprintf ${name}; printf '[%s]' "$@"\n`, {
+					mode: 0o755,
+				}),
+		);
 		const shim = yield* fs.readFileString(`${import.meta.dirname}/git`);
 
 		yield* fs.writeFileString(`${root}/other/git`, shim, { mode: 0o755 });
@@ -224,6 +234,28 @@ const rows: ReadonlyArray<Row> = [
 		path: "<root>/bin:<root>/other:<root>/real:<root>/tools",
 		args: ["-c", "core.pager=cat", "log", "--format=%s", "-1"],
 		expect: { code: 0, out: "first", firstLine: "" },
+	},
+	{
+		name: "skips a folder named git",
+		on: "work",
+		path: "<root>/bin:<root>/directory:<root>/real:<root>/tools",
+		args: ["-c", "core.pager=cat", "log", "--format=%s", "-1"],
+		expect: { code: 0, out: "first", firstLine: "" },
+	},
+	{
+		name: "reads an empty entry as the current folder",
+		on: "work",
+		cwd: "current",
+		path: "<root>/bin::<root>/real:<root>/tools",
+		args: ["status"],
+		expect: { code: 0, out: "CURRENT[status]", firstLine: "" },
+	},
+	{
+		name: "never expands a pattern in PATH",
+		on: "work",
+		path: "<root>/bin:<root>/st*:<root>/tools",
+		args: ["status"],
+		expect: { code: 127, out: "", firstLine: `git: no git on PATH but ${import.meta.dirname}/git` },
 	},
 	{
 		name: "exits 127 when no other git is on PATH",
