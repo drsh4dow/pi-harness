@@ -115,7 +115,7 @@ For a small change, just say it: "rename `fetchUser` to `loadUser`".
 
 ## Run the main agent on Antigravity CLI
 
-pi runs Google's Antigravity CLI, `agy`, as the main agent when you pick one of its models in `/model`. pi starts `agy acp`, the Agent Client Protocol server of `agy`, and shows its text, thinking, tool calls and diffs in pi's own transcript. `agy` runs its own loop and tools on your Google account. It reads the same prompt and guides as pi, under the same guards, and starts pi helper agents through Herdr's `hc`. The npm package `pi-antigravity-acp` 0.2.2 does the ACP work, with the patch in `patches/`. This setup targets `agy` 1.5.25, signed in to a Google AI Ultra account, on `gemini-4-neon` at `xhigh`.
+pi runs Google's Antigravity CLI, `agy`, as the main agent when you pick one of its models in `/model`. pi starts `agy acp`, the Agent Client Protocol server of `agy`, and shows its text, thinking, tool calls and diffs in pi's own transcript. `agy` runs its own loop and tools on your Google account. It reads the same prompt and guides as pi, under the same guards, and starts helper agents, test runs and dev servers through pi's own owned work. The npm package `pi-antigravity-acp` 0.2.2 does the ACP work, with the patch in `patches/`. This setup targets `agy` 1.5.25, signed in to a Google AI Ultra account, on `gemini-4-neon` at `xhigh`.
 
 ### Install agy
 
@@ -160,7 +160,7 @@ If your `settings.json` has an `enabledModels` list, add `"antigravity/gemini-4-
 
 You can also start pi on the model with `pi --model antigravity/gemini-4-neon:xhigh`.
 
-Your first message to an agy model starts `agy acp --agent pi-root --add-dir ${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/skill-mask` in the current folder. An `/agy mode`, `/agy login`, `/agy logout` or `/agy sessions` command starts it too, under any model. The added folder holds a disabled stub for each skill in `~/.agents/skills`, which keeps those skills out of the prompt of the agy root and of every agy helper agent, as pi keeps them out of its own. `--agent` and `--add-dir` are the only launch flags, because no `agy` setting picks the main agent or adds a folder. That `agy` process gets pi's own environment with two changes. pi drops every `PI_OWNED_WORK_*` variable and sets `PI_OWNED_WORK_ROLE=root`. pi also puts `agent/bin` first on `PATH`, because no `agy` setting can set `PATH`.
+Your first message to an agy model starts `agy acp --agent pi-root --add-dir ${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/skill-mask` in the current folder. An `/agy mode`, `/agy login`, `/agy logout` or `/agy sessions` command starts it too, under any model. The added folder holds a disabled stub for each skill in `~/.agents/skills`, which keeps those skills out of the prompt of the agy root and of every agy helper agent, as pi keeps them out of its own. `--agent` and `--add-dir` are the only launch flags, because no `agy` setting picks the main agent or adds a folder. That `agy` process gets pi's own environment with three changes. pi drops every `PI_OWNED_WORK_*` variable, then sets `PI_OWNED_WORK_ROLE=root` and sets `PI_OWNED_WORK_SOCK` to the control socket of its owned work. pi also puts `agent/bin` first on `PATH`, because no `agy` setting can set `PATH`.
 
 `run_command` in `agy` runs with the `bin` folder of `agy` first on `PATH`, followed by the `PATH` of the process that started `agy`. So `git` and `gh` in `run_command` run the harness shims in `agent/bin`, with their push guard and merge gate.
 
@@ -168,9 +168,29 @@ When the session starts, the plugin's `SessionStart` hook runs `agent/bin/agy-pr
 
 pi sends `agy` your messages. After a switch to an agy model mid-session, it also sends the earlier visible conversation, the other model's replies and tool output included, as one block of context. pi's system prompt and tools stay in pi, and pi's `/compact` and automatic compaction do nothing on an agy model, because `agy` keeps its own context. A pi session that never picks an agy model and runs none of those `/agy` commands starts no `agy` and installs no plugin.
 
-### How the agy main agent starts helper agents
+### How the agy main agent starts work
 
-An agy session has no `delegate` tool. Its prompt tells it to start each helper agent with `agent/bin/ow-spawn`, in an hc terminal of its own:
+An agy session has none of pi's `watch`, `serve`, `delegate`, `group`, `cancel` and `wait` tools, so the main agent runs `agent/bin/ow` in their place. pi's owned work listens for it on a control socket, `${XDG_RUNTIME_DIR:-/tmp}/pi-ow-<pid>.sock` with mode 0600, while the main session runs. Each `ow` call sends one tool call to that socket and prints the reply as JSON:
+
+```text
+ow watch --name <name> [--deadline <seconds>] -- <command...>
+ow serve --name <name> [--ready <text>] -- <command...>
+ow delegate --name <name> <the ow-spawn flags below> [--continues <ref>]
+ow group --name <name> <ref>...
+ow cancel <ref>...
+ow wait [--timeout <seconds>] [<ref>...]
+ow ls
+```
+
+Each subcommand takes the parameters of the pi tool of the same name, and its work joins the same ledger as the work of pi's own tools, with its pane in Herdr's agents list. A watch, serve or delegate starts in the folder `ow` runs in. `ow ls` lists the work that still runs.
+
+The main agent starts work with `ow` and ends its turn. pi wakes it with each result in a new turn, and you can talk to it meanwhile. A result that arrives while the main agent is mid-turn reaches it when that turn ends, and the turn is not cancelled. `ow wait` blocks until a job is ready and prints `{ ready, running, messagePending, note }`, but it hands over no result. `agy` moves a command that runs longer than about 10 seconds to the background, so a result that `ow wait` handed over could land in output no one reads. Closing the session or switching away from it stops every watch, serve and delegate it started, and removes the socket.
+
+`ow` runs only inside pi. With `PI_OWNED_WORK_SOCK` unset, it exits 1 and names `ow-spawn`.
+
+### How agy outside pi starts helper agents
+
+An `agy` you start in a shell has no control socket. Its prompt tells it to start each helper agent with `agent/bin/ow-spawn`, in an hc terminal of its own:
 
 ```text
 hc run --bg --name <name> -- ~/.pi/agent/bin/ow-spawn --role leaf|owner --model <alias> --goal "<one sentence>" (--message "<brief>" | --message-file <path>) [--cwd <dir>] [--reviews <pr number or URL>] [--allow-publish] [--instructions-file <path>] [--design yours|<sketch path>] [--state <dir>] [--group "<words>"]
@@ -178,7 +198,7 @@ hc run --bg --name <name> -- ~/.pi/agent/bin/ow-spawn --role leaf|owner --model 
 
 Each flag is the kebab-case name of a pi `delegate` tool parameter, with the same meaning and checks. `--model` takes an alias such as `code` for Claude or `review` for `agy` on `gemini-4-neon` at `xhigh`, or a `provider/id`. Give the brief with `--message` or `--message-file`, not both. `ow-spawn --help` or `-h` prints the usage line, starts nothing and exits 0. `ow-spawn` has no flag for `continues`, so it cannot rerun a finished helper agent.
 
-The main agent then works in this order:
+That session then works in this order:
 
 1. It runs the `hc run` line above. `ow-spawn` refuses to start when `HC_TERMINAL_ID` is unset or its terminal has no name, so it runs only inside a terminal that `hc run --name` started.
 2. It waits with `hc wait --children all --timeout <seconds>`. A reply with `"reason":"timeout"` means a helper agent still runs, so it waits again. The timeout only sets how long one `hc wait` lasts, so a helper agent has no time limit.
