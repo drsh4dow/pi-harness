@@ -8,6 +8,7 @@ import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
+import { delegateGuidelines, ownerGuidelines } from "#src/features/owned-work/index.ts";
 import { agyPromptOf } from "./index.ts";
 
 const dir = `${Bun.env["TMPDIR"] ?? "/tmp"}/agy-prompt-test-${String(process.pid)}`;
@@ -138,6 +139,48 @@ test("the root's prompt starts delegates with ow-spawn by its full path and coll
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
+test("the root's prompt holds pi's delegate and owner rules as a rules block after its delegation block and before its skills", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const prompt = yield* promptFor({ PI_OWNED_WORK_ROLE: "root" });
+			const bullets = Arr.map([...delegateGuidelines, ...ownerGuidelines], (rule) => `- ${rule}`);
+			const rules = `<rules>\n${Arr.join(bullets, "\n")}\n</rules>`;
+
+			const positions = Arr.getSomes(
+				Arr.map(["</delegation>", rules, "<skills>"], (mark) => Str.indexOf(mark)(prompt)),
+			);
+
+			expect({ missing: missingFrom(prompt, [rules]), positions }).toEqual({
+				missing: [],
+				positions: Arr.sort(positions, Order.Number),
+			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test.each(["owner", "leaf"])("the %s's prompt holds none of pi's delegate rules", (role) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const prompt = yield* promptFor({ PI_OWNED_WORK_ROLE: role });
+			const rootOnly = ["<rules>", ...delegateGuidelines, ...ownerGuidelines];
+
+			expect(Arr.filter(rootOnly, (text) => Str.includes(text)(prompt))).toEqual([]);
+		}).pipe(Effect.provide(NodeServices.layer)),
+	),
+);
+
+test.each(["root", "leaf"])("the %s's prompt asks for what the human reads in its reply or its state folder", (role) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const prompt = yield* promptFor({ PI_OWNED_WORK_ROLE: role });
+
+			const sentence =
+				"Give anything the human must read or review inline in your reply, or as a file in your state folder, `~/.local/state/pi-agent/<project>/<work>/`, rather than as an agy artifact in your brain folder.";
+
+			expect(missingFrom(prompt, [sentence])).toEqual([]);
+		}).pipe(Effect.provide(NodeServices.layer)),
+	),
+);
+
 test("a leaf's prompt has no way to start delegates", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
@@ -216,6 +259,6 @@ test("with no brief set, a leaf's prompt has no brief blocks", () =>
 		Effect.gen(function* () {
 			const prompt = yield* promptFor({ PI_OWNED_WORK_ROLE: "leaf" });
 
-			expect(Str.includes("<work>")(prompt)).toBe(false);
+			expect(Str.includes("<work>\n")(prompt)).toBe(false);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
