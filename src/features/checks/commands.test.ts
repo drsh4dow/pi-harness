@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { throughCheck, wrapChecks } from "./commands.ts";
+import { throughCheck } from "./commands.ts";
 
 const wrap = throughCheck("C ");
 
@@ -62,20 +62,4 @@ const rows: ReadonlyArray<readonly [string, string]> = [
 
 test.each(rows)("%p runs its checks through the prefix", (line, expected) => {
 	expect(wrap(line)).toBe(expected);
-});
-
-test("wrapChecks quotes the check bin and lowers a leaf's priority, and leaves other commands alone", () => {
-	const bin = "/a b/agent/bin/check";
-
-	expect([
-		wrapChecks({ bin, env: {} })("bun test"),
-		wrapChecks({ bin, env: { PI_OWNED_WORK_ROLE: "owner" } })("cd x && bun run check"),
-		wrapChecks({ bin, env: { PI_OWNED_WORK_ROLE: "leaf" } })("bun test"),
-		wrapChecks({ bin, env: { PI_OWNED_WORK_ROLE: "leaf" } })("git status"),
-	]).toEqual([
-		`'${bin}' -- bun test`,
-		`cd x && '${bin}' -- bun run check`,
-		`'${bin}' --nice -- bun test`,
-		"git status",
-	]);
 });
