@@ -42,7 +42,7 @@ import {
 	workLabel,
 } from "#src/features/owned-work/index.ts";
 import { recordVerdict, type ReviewTarget, verdictsFolder, verdictsOf } from "#src/features/pr/index.ts";
-import { callOf, usage } from "./flags.ts";
+import { asksForHelp, callOf, usage } from "./flags.ts";
 import { Models } from "./models.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -212,6 +212,10 @@ const settled = Effect.fn("settled")(function* (
 });
 
 const held = Effect.fn("held")(function* (request: Request) {
+	if (asksForHelp(request.argv)) {
+		return { lines: [usage], exitCode: 0 } satisfies Report;
+	}
+
 	const ready = yield* started(request);
 	const spec = yield* launched(request, ready);
 	const [binary, ...args] = spec.argv;

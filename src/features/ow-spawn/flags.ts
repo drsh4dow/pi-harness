@@ -39,6 +39,9 @@ const switchFlags = keyed(switches);
 export const usage =
 	'usage: hc run --bg --name <name> -- ow-spawn --role leaf|owner --model <alias> --goal "<one sentence>" (--message "<brief>" | --message-file <path>) [--cwd <dir>] [--reviews <pr number or URL>] [--allow-publish] [--instructions-file <path>] [--design yours|<sketch path>] [--state <dir>] [--group "<words>"]';
 
+export const asksForHelp = (argv: ReadonlyArray<string>) =>
+	Arr.some(argv, (word) => word === "--help" || word === "-h");
+
 interface Flags {
 	readonly values: Readonly<Record<string, string>>;
 	readonly switched: Readonly<Record<string, true>>;
