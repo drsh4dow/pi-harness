@@ -1,7 +1,10 @@
 import * as Arr from "effect/Array";
 import type * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Rec from "effect/Record";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 
 import type { AgentName } from "./plugin.ts";
 
@@ -35,6 +38,27 @@ const decodeRole = Schema.decodeUnknownEffect(Schema.Literals(["root", "leaf"]))
 export const sessionRole = (
 	env: Readonly<Record<string, string | undefined>>,
 ): Effect.Effect<"root" | "leaf", Schema.SchemaError> => decodeRole(env[PI_OWNED_WORK_ROLE] ?? "root");
+
+export const rootSessionEnv = ({
+	binDir,
+	env,
+}: {
+	readonly binDir: string;
+	readonly env: Readonly<Record<string, string | undefined>>;
+}) => {
+	const inherited = Rec.filterMap(env, (value, key) =>
+		value === undefined || Str.startsWith("PI_OWNED_WORK_")(key) ? Result.failVoid : Result.succeed(value),
+	);
+
+	const path = env["PATH"] ?? "";
+
+	return {
+		...inherited,
+		[PI_HARNESS_AGY]: "1",
+		[PI_OWNED_WORK_ROLE]: "root",
+		PATH: path === "" ? binDir : `${binDir}:${path}`,
+	};
+};
 
 type Writes = "outside-workspace" | "none" | "anywhere";
 

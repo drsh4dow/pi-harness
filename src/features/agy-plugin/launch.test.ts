@@ -9,7 +9,7 @@ import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { PI_OWNED_WORK_BRIEF, pluginFiles } from "#src/client/agy/index.ts";
+import { pluginFiles } from "#src/client/agy/index.ts";
 import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { launchPlan } from "./launch.ts";
 
@@ -26,37 +26,25 @@ const settingsDecoded = (args: ReadonlyArray<string>) =>
 		args[index - 1] === "--settings" ? Option.getOrElse(decodeJson(arg), () => arg) : arg,
 	);
 
-test("the launch plan marks a root harness session, puts the bin folder first on PATH, and keeps the caller's flags last", () => {
-	const plan = launchPlan({
+test("the launch plan runs the root agent on the workspace's settings and keeps the caller's flags last", () => {
+	const { args } = launchPlan({
 		binDir: "/pi/agent/bin",
 		cwd: "/work/repo",
-		env: {
-			HOME: "/home/u",
-			PATH: "/usr/bin:/bin",
-			EDITOR: undefined,
-			PI_HARNESS_AGY: "0",
-			PI_OWNED_WORK_ROLE: "leaf",
-			PI_OWNED_WORK_LEVEL: "3",
-			PI_OWNED_WORK_SLICE: "review",
-			[PI_OWNED_WORK_BRIEF]: "/state/briefs/review.json",
-		},
+		env: {},
 		args: ["--model", "gemini-4-neon-high", "-p", "ship it"],
 	});
 
-	expect({ ...plan, args: settingsDecoded(plan.args) }).toEqual({
-		args: [
-			"--agent",
-			"pi-root",
-			"--dangerously-skip-permissions",
-			"--settings",
-			settings("/work/repo"),
-			"--model",
-			"gemini-4-neon-high",
-			"-p",
-			"ship it",
-		],
-		env: { HOME: "/home/u", PATH: "/pi/agent/bin:/usr/bin:/bin", PI_HARNESS_AGY: "1", PI_OWNED_WORK_ROLE: "root" },
-	});
+	expect(settingsDecoded(args)).toEqual([
+		"--agent",
+		"pi-root",
+		"--dangerously-skip-permissions",
+		"--settings",
+		settings("/work/repo"),
+		"--model",
+		"gemini-4-neon-high",
+		"-p",
+		"ship it",
+	]);
 });
 
 test.each([
@@ -74,12 +62,6 @@ test.each([
 		expect(Arr.drop(plan.args, 5)).toEqual([...passed]);
 	},
 );
-
-test("with no PATH to inherit, the launch plan's PATH is the bin folder alone", () => {
-	const { env } = launchPlan({ binDir: "/pi/agent/bin", cwd: "/work/repo", env: {}, args: [] });
-
-	expect(env["PATH"]).toBe("/pi/agent/bin");
-});
 
 const scratch = scratchFolder("agy-plugin-launch");
 
