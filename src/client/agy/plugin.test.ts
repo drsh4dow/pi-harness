@@ -122,12 +122,12 @@ case "$1 $2" in
 esac
 `;
 
-const syncScript = (count: number) => `
+const syncScript = (count: number, binDir: string) => `
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import { globalRuleTextMessage, syncPlugin } from "#src/client/agy/index.ts";
 
-const sync = syncPlugin({ binDir: "/pi/agent/bin", home: Bun.env.HOME ?? "" }).pipe(
+const sync = syncPlugin({ binDir: "${binDir}", home: Bun.env.HOME ?? "" }).pipe(
 	Effect.as("ok"),
 	Effect.catchTags({
 		AgyError: ({ why }) => Effect.succeed(why),
@@ -159,13 +159,13 @@ const syncWorld = (name: string, agy = racingAgy) =>
 		return world;
 	});
 
-const syncsIn = (world: string, count: number) =>
+const syncsIn = (world: string, count: number, binDir = "/pi/agent/bin") =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 
 		yield* fs.writeFileString(`${world}/calls`, "");
 
-		const run = Bun.spawn(["bun", "--no-env-file", "-e", syncScript(count)], {
+		const run = Bun.spawn(["bun", "--no-env-file", "-e", syncScript(count, binDir)], {
 			cwd: repoRoot,
 			env: { PATH: `${world}/bin:${Bun.env["PATH"] ?? ""}`, HOME: `${world}/home` },
 			stdout: "pipe",
@@ -210,6 +210,22 @@ test("eight syncs racing into one HOME all succeed and leave the shipped plugin,
 				racing: { results: Arr.replicate("ok", 8), installs: 8 },
 				installed: shipped,
 				later: { results: ["ok"], installs: 0 },
+			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test("a sync that spells the same bin folder another way installs nothing over the plugin an earlier sync installed", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const world = yield* syncWorld("same-folder");
+
+			const first = yield* syncsIn(world, 1);
+			const respelled = yield* syncsIn(world, 1, "/pi/src/features/owned-work/../../../agent/bin/");
+
+			expect({ first, respelled, installed: yield* installedIn(world) }).toEqual({
+				first: { results: ["ok"], installs: 1 },
+				respelled: { results: ["ok"], installs: 0 },
+				installed: shipped,
 			});
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
