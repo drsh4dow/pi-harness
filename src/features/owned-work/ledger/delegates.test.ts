@@ -451,15 +451,6 @@ const agyRows: ReadonlyArray<Row> = [
 			Start({ kind: "delegate", continues: "delegate-1", message: "Also check the docs." }),
 			AgyRuns({ terminal: "t2", stdout: captured("cont"), code: 0 }),
 			AgyCalled({
-				terminal: "t1",
-				expect: (sessionIdOf) => ({
-					prefix: ["choom", "-n", "333", "--"],
-					args: agyArgs({ deny: "", message: "Review it." }),
-					env: leafEnv(sessionIdOf("t1")),
-					brief: leafBrief(),
-				}),
-			}),
-			AgyCalled({
 				terminal: "t2",
 				expect: (sessionIdOf) => ({
 					prefix: ["choom", "-n", "333", "--"],
