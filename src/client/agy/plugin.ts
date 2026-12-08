@@ -75,7 +75,7 @@ const globalRuleFiles = [
 	".gemini/config/GEMINI.md",
 ];
 
-const oversizedRuleFiles = Effect.fn("oversizedRuleFiles")(function* (home: string) {
+export const ruleFileWarnings = Effect.fn("ruleFileWarnings")(function* (home: string) {
 	const fs = yield* FileSystem.FileSystem;
 
 	const sized = yield* Effect.forEach(globalRuleFiles, (file) => {
@@ -84,7 +84,13 @@ const oversizedRuleFiles = Effect.fn("oversizedRuleFiles")(function* (home: stri
 		return Effect.option(Effect.map(fs.stat(path), ({ size }) => ({ path, bytes: Number(size) })));
 	});
 
-	return Arr.filter(Arr.getSomes(sized), ({ bytes }) => bytes > ruleFileByteLimit);
+	const oversized = Arr.filter(Arr.getSomes(sized), ({ bytes }) => bytes > ruleFileByteLimit);
+
+	return Arr.map(
+		oversized,
+		({ path, bytes }) =>
+			`pi-agy: ${path} is ${String(bytes)} bytes; agy truncates rule files past ${String(ruleFileByteLimit)} bytes`,
+	);
 });
 
 export type AgentName = "pi-root" | "pi-leaf";
@@ -151,15 +157,6 @@ export const pluginFiles = ({ hookCommand }: { readonly hookCommand: string }): 
 		},
 	];
 };
-
-export const ruleFileWarnings = (home: string) =>
-	Effect.map(
-		oversizedRuleFiles(home),
-		Arr.map(
-			({ path, bytes }) =>
-				`pi-agy: ${path} is ${String(bytes)} bytes; agy truncates rule files past ${String(ruleFileByteLimit)} bytes`,
-		),
-	);
 
 export const syncPlugin = Effect.fn("syncPlugin")(function* ({
 	binDir,
