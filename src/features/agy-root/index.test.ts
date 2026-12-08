@@ -4,6 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Order from "effect/Order";
 import * as Regex from "effect/RegExp";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
@@ -193,10 +194,12 @@ test(
 					`${world}/home/.cache/pi-agent/agy/skill-mask/.agents/skills/omarchy/SKILL.md`,
 				);
 
+				const marked = Arr.filter(got.env, Str.startsWith("PI_OWNED_WORK_"));
+
 				expect({
 					pi: got.pi,
 					calls: got.calls,
-					marked: Arr.filter(got.env, Str.startsWith("PI_OWNED_WORK_")),
+					marked: Arr.sort(marked, Order.String),
 					path: Arr.filter(got.env, Str.startsWith(`PATH=${world}/agent/bin:${world}/fake:`)).length,
 					masked,
 					settings: yield* fs.readFileString(settingsIn(world)),
