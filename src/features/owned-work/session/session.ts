@@ -44,6 +44,7 @@ import { inheritedEnv, Self, selfFromEnv, withAgentBin } from "#src/features/own
 import { Ledger, ledgerLayer } from "#src/features/owned-work/ledger/index.ts";
 import { firstRefAfter } from "#src/features/owned-work/recorded.ts";
 import type { Settled } from "#src/features/owned-work/work.ts";
+import { publishAllowed } from "#src/features/publish-gate/index.ts";
 import { forkInTab, restoreDraft } from "./fork.ts";
 import * as Handover from "./handover.ts";
 import { hostLayer, messageOf, type Relay } from "./host.ts";
@@ -84,7 +85,7 @@ const runtimeOf = (pi: ExtensionAPI, { ctx, env, childExtensions, inheritance, s
 	const firstRef = firstRefAfter(ctx.sessionManager.getEntries());
 	const passEnv = inheritedEnv(env);
 	const handover = Handover.stateOf(inheritance);
-	const ledger = ledgerLayer({ self, cwd: ctx.cwd, passEnv, firstRef, handover });
+	const ledger = ledgerLayer({ self, cwd: ctx.cwd, passEnv, allowPublish: publishAllowed(env), firstRef, handover });
 
 	const slices = Self.$is("Root")(self)
 		? slicesLayer({ slice: sliceOf(agentKey), rootPid: Option.some(process.pid) })
