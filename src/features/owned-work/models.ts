@@ -11,7 +11,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { agyReady, syncPlugin } from "#src/client/agy/index.ts";
+import { agyModel, agyReady, syncPlugin } from "#src/client/agy/index.ts";
 import { accountOf, type PlanReader, roomiestAccount } from "#src/features/claude-accounts/index.ts";
 import { BadDelegate } from "./work.ts";
 
@@ -48,10 +48,12 @@ export const DelegateThinking = Schema.Literals(["high", "medium"]);
 
 export type DelegateThinking = typeof DelegateThinking.Type;
 
+type AliasThinking = DelegateThinking | "xhigh";
+
 export interface Alias {
 	readonly provider: string;
 	readonly id: string;
-	readonly thinking: DelegateThinking;
+	readonly thinking: AliasThinking;
 	readonly use: string;
 }
 
@@ -77,8 +79,8 @@ export const aliases = {
 	},
 	review: {
 		provider: "agy",
-		id: "gemini-4-neon-high",
-		thinking: "high",
+		id: agyModel,
+		thinking: "xhigh",
 		use: "a panel seat, and independent code review, security audit, or second opinion on Anthropic-authored work",
 	},
 	escalate: {
@@ -121,9 +123,9 @@ export const modelDescription = (table: ModelTable) => {
 };
 
 export const aliasThinking: {
-	(name: ModelName): (table: ModelTable) => Option.Option<DelegateThinking>;
-	(table: ModelTable, name: ModelName): Option.Option<DelegateThinking>;
-} = Function.dual(2, (table: ModelTable, name: ModelName): Option.Option<DelegateThinking> =>
+	(name: ModelName): (table: ModelTable) => Option.Option<AliasThinking>;
+	(table: ModelTable, name: ModelName): Option.Option<AliasThinking>;
+} = Function.dual(2, (table: ModelTable, name: ModelName): Option.Option<AliasThinking> =>
 	ModelName.$match(name, {
 		Spelled: () => Option.none(),
 		Alias: ({ alias }) => Option.map(Rec.get(table.aliases, alias), (entry) => entry.thinking),

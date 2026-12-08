@@ -133,7 +133,7 @@ const printed = (world: string, conversation: Option.Option<string>) =>
 		yield* fs.writeFileString(`${dir}/d1.message`, `${message}\n`);
 
 		const argv = printRun({
-			model: "gemini-4-neon-high",
+			model: "gemini-4-neon-xhigh",
 			settings,
 			conversation,
 			prompt: `${dir}/d1.message`,
@@ -181,7 +181,7 @@ test.each([
 					teed: stdout,
 					args: [
 						"--model",
-						"gemini-4-neon-high",
+						"gemini-4-neon-xhigh",
 						...flags,
 						...resumed,
 						"--output-format",

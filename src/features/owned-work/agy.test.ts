@@ -55,7 +55,7 @@ interface Named {
 	readonly model: string;
 }
 
-const spelled: Named = { table, model: "agy/gemini-4-neon-high" };
+const spelled: Named = { table, model: "agy/gemini-4-neon-xhigh" };
 
 const review: Named = { table: modelTable, model: "review" };
 
@@ -87,7 +87,7 @@ const linesIn = (file: string) =>
 		Effect.map(fs.readFileString(file), (text) => Arr.filter(Str.split(text, "\n"), Str.isNonEmpty)),
 	);
 
-test("a review delegate under a parent on google starts on agy/gemini-4-neon-high once it syncs the pi-harness plugin into the HOME its child gets and checks agy's login", () =>
+test("a review delegate under a parent on google starts on agy/gemini-4-neon-xhigh once it syncs the pi-harness plugin into the HOME its child gets and checks agy's login", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -113,7 +113,7 @@ test("a review delegate under a parent on google starts on agy/gemini-4-neon-hig
 					kind: "delegate",
 					next: "call wait, or end your turn and delegate-1 wakes you",
 				},
-				started: ["agy/gemini-4-neon-high"],
+				started: ["agy/gemini-4-neon-xhigh"],
 				calls: ["usage --json", "plugin validate <staged> --strict", "plugin install <staged>"],
 				staged: [...files],
 				home: Bun.env["HOME"] ?? "",
@@ -143,7 +143,7 @@ test.each([
 
 const agyNames = [
 	{ name: "the review alias", named: review },
-	{ name: "a spelled agy/gemini-4-neon-high", named: spelled },
+	{ name: "a spelled agy/gemini-4-neon-xhigh", named: spelled },
 ];
 
 test.each(agyNames)("an owner on $name is refused with BadDelegate, since agy runs leaves only", ({ named }) =>
@@ -161,7 +161,7 @@ test.each(agyNames)("an owner on $name is refused with BadDelegate, since agy ru
 				details: {
 					error: "BadDelegate",
 					message:
-						"model agy/gemini-4-neon-high runs on agy, which runs leaves only: name role `leaf` or another model",
+						"model agy/gemini-4-neon-xhigh runs on agy, which runs leaves only: name role `leaf` or another model",
 				},
 				started: [],
 			});

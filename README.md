@@ -112,7 +112,7 @@ For a small change, just say it: "rename `fetchUser` to `loadUser`".
 
 ## Run the main agent on Antigravity CLI
 
-`agent/bin/pi-agy` starts Google's Antigravity CLI, `agy`, as the main agent. It reads the same prompt and guides as pi, under the same guards, and starts pi helper agents through Herdr's `hc`. This setup was verified with `agy` 1.5.25 at `/usr/sbin/agy`, signed in to a Google AI Ultra account, on `gemini-4-neon-high`.
+`agent/bin/pi-agy` starts Google's Antigravity CLI, `agy`, as the main agent. It reads the same prompt and guides as pi, under the same guards, and starts pi helper agents through Herdr's `hc`. This setup was verified with `agy` 1.5.25 at `/usr/sbin/agy`, signed in to a Google AI Ultra account, on `gemini-4-neon-xhigh`.
 
 ### Install agy
 
@@ -134,7 +134,7 @@ Open a Herdr terminal in the repo you want to work on, and run:
 ~/.pi/agent/bin/pi-agy
 ```
 
-`pi-agy` runs `agy --agent pi-root --dangerously-skip-permissions --settings <json>`, followed by any arguments you pass, such as `--model gemini-4-neon-high`. It sets the following:
+`pi-agy` runs `agy --agent pi-root --dangerously-skip-permissions --settings <json>`, followed by any arguments you pass, such as `--model gemini-4-neon-high`. When you pass no `--model`, it passes `--model gemini-4-neon-xhigh`. It sets the following:
 
 - `PI_HARNESS_AGY=1`, which turns on the plugin's hooks and prompt. A plain `agy` session lacks it, so the hooks let every tool call through and add no prompt.
 - `PI_OWNED_WORK_ROLE=root`. It drops every other `PI_OWNED_WORK_*` variable from your shell.
@@ -151,7 +151,7 @@ An agy session has no `delegate` tool. Its prompt tells it to start each helper 
 hc run --bg --name <name> -- ~/.pi/agent/bin/ow-spawn --role leaf|owner --model <alias> --goal "<one sentence>" (--message "<brief>" | --message-file <path>) [--cwd <dir>] [--reviews <pr number or URL>] [--allow-publish] [--instructions-file <path>] [--design yours|<sketch path>] [--state <dir>] [--group "<words>"]
 ```
 
-Each flag is the kebab-case name of a pi `delegate` tool parameter, with the same meaning and checks. `--model` takes an alias such as `code` for Claude or `review` for `agy` on `gemini-4-neon-high`, or a `provider/id`. Give the brief with `--message` or `--message-file`, not both. `ow-spawn --help` or `-h` prints the usage line, starts nothing and exits 0. `ow-spawn` has no flag for `continues`, so it cannot rerun a finished helper agent.
+Each flag is the kebab-case name of a pi `delegate` tool parameter, with the same meaning and checks. `--model` takes an alias such as `code` for Claude or `review` for `agy` on `gemini-4-neon-xhigh`, or a `provider/id`. Give the brief with `--message` or `--message-file`, not both. `ow-spawn --help` or `-h` prints the usage line, starts nothing and exits 0. `ow-spawn` has no flag for `continues`, so it cannot rerun a finished helper agent.
 
 The main agent then works in this order:
 

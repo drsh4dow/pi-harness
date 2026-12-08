@@ -245,7 +245,7 @@ test("an agy reviewer runs after agy-prompt in its env, and its printed answer b
 				{
 					...pinned,
 					result: "pass",
-					verifier: { name: "verify-7", session: got.session, model: "agy/gemini-4-neon-high" },
+					verifier: { name: "verify-7", session: got.session, model: "agy/gemini-4-neon-xhigh" },
 					answer: got.answer,
 				},
 			],
