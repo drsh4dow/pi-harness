@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import type { SessionBeforeCompactEvent } from "@earendil-works/pi-coding-agent";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 
@@ -22,7 +23,11 @@ import { carriedNote, narrativeCap } from "./summary.ts";
 
 const carriedTail = `\nPrior narrative.\n\n<task>\n${task}\n</task>\n\n<read-files>\nsrc/a.ts\nsrc/new.ts\n</read-files>\n\n<modified-files>\nsrc/b.ts\n</modified-files>`;
 
-const failedRows: ReadonlyArray<{ readonly name: string; readonly ctx: () => Ctx }> = [
+const failedRows: ReadonlyArray<{
+	readonly name: string;
+	readonly ctx: () => Ctx;
+	readonly event?: (event: SessionBeforeCompactEvent) => SessionBeforeCompactEvent;
+}> = [
 	{
 		name: "a narrative call that throws",
 		ctx: () => modelWith([() => Promise.reject(new Error("socket closed"))]).ctx,
@@ -43,14 +48,15 @@ const failedRows: ReadonlyArray<{ readonly name: string; readonly ctx: () => Ctx
 				stopReason: "toolUse",
 			}).ctx,
 	},
-	{ name: "a session with no model", ctx: () => ({ model: undefined, modelRegistry: answering().ctx.modelRegistry }) },
+	{ name: "a session with no model", ctx: () => ({ ...answering().ctx, model: undefined }) },
 	{
 		name: "a narrative step that throws outside the model call",
-		ctx: () => ({
-			get model(): Ctx["model"] {
-				throw new Error("the registry is gone");
+		ctx: () => answering().ctx,
+		event: (event) => ({
+			...event,
+			get customInstructions(): string {
+				throw new Error("the instructions are gone");
 			},
-			modelRegistry: answering().ctx.modelRegistry,
 		}),
 	},
 ];
@@ -58,7 +64,8 @@ const failedRows: ReadonlyArray<{ readonly name: string; readonly ctx: () => Ctx
 test.each(failedRows)("$name carries the prior narrative, the anchor and the file lists", (row) =>
 	run(
 		Effect.gen(function* () {
-			const event = eventFor({ session: sessionWithPrior(), fileOps: ops({ read: ["src/new.ts"] }) });
+			const made = eventFor({ session: sessionWithPrior(), fileOps: ops({ read: ["src/new.ts"] }) });
+			const event = row.event?.(made) ?? made;
 			const { summary, details } = yield* compact({ env: delegateEnv, event, ctx: row.ctx() });
 
 			expect({

@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
+import { agyRootProvider } from "#src/client/agy/index.ts";
 import { piHost, stepsFileOf } from "#src/client/pi/index.ts";
 import { StateFolder, stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { guideFiles, readGuides } from "#src/features/loaded/index.ts";
@@ -53,6 +54,7 @@ interface Caller {
 	readonly modelRegistry: {
 		readonly streamSimple: (...args: Parameters<StreamSimple>) => Pick<ReturnType<StreamSimple>, "result">;
 	};
+	readonly ui: Pick<ExtensionContext["ui"], "notify">;
 }
 
 const stepsOf = Effect.fn("stepsOf")(function* (sessionManager: Caller["sessionManager"]) {
@@ -256,7 +258,15 @@ export const compaction =
 	}) => {
 		const host = piHost(Layer.provideMerge(stateFolderLayer, NodeServices.layer));
 
-		pi.on("session_before_compact", (event, ctx) =>
-			host.run<Compacted, never>(compact({ env, commands: pi.getCommands(), event, ctx })),
-		);
+		pi.on("session_before_compact", (event, ctx) => {
+			if (ctx.model?.provider !== agyRootProvider) {
+				return host.run<Compacted, never>(compact({ env, commands: pi.getCommands(), event, ctx }));
+			}
+
+			if (event.reason === "manual") {
+				ctx.ui.notify("Antigravity manages its own context, so Pi's compaction is skipped for this model.", "info");
+			}
+
+			return Promise.resolve({ cancel: true });
+		});
 	};
