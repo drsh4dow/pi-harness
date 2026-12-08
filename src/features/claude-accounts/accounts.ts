@@ -193,3 +193,19 @@ export const accountProvider = ({
 		api,
 	});
 };
+
+export const accountProviders = (
+	limited: (account: AccountId, back: DateTime.Utc) => void,
+): ReadonlyArray<Provider> => {
+	const anthropic = anthropicOf();
+
+	return Arr.map(accounts, (account) =>
+		accountProvider({
+			anthropic,
+			account,
+			limited: (back) => {
+				limited(account.id, back);
+			},
+		}),
+	);
+};

@@ -10,13 +10,7 @@ import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 
-import {
-	type AccountId,
-	accountProvider,
-	accounts,
-	anthropicOf,
-	isRateLimited,
-} from "#src/features/claude-accounts/index.ts";
+import { type AccountId, accountProviders, accounts, isRateLimited } from "#src/features/claude-accounts/index.ts";
 import { aliases } from "#src/features/owned-work/index.ts";
 import type { Ask, Call } from "./run.ts";
 
@@ -84,18 +78,8 @@ export const askClaude = Effect.fn("askClaude")(function* ({
 		(created) => Effect.promise(() => created.settleCredentialWrites()),
 	);
 
-	const anthropic = anthropicOf();
-
-	for (const account of accounts) {
-		runtime.registerNativeProvider(
-			accountProvider({
-				anthropic,
-				account,
-				limited: (back) => {
-					limit(account.id, back);
-				},
-			}),
-		);
+	for (const provider of accountProviders(limit)) {
+		runtime.registerNativeProvider(provider);
 	}
 
 	yield* Effect.promise(() => runtime.listCredentials());

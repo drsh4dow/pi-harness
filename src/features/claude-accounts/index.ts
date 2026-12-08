@@ -6,12 +6,12 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
-import { type AccountId, accountOf, accountProvider, accounts, accountsHost, anthropicOf } from "./accounts.ts";
+import { type AccountId, accountOf, accountProviders, accounts, accountsHost } from "./accounts.ts";
 import { endedOnRateLimit, failOver } from "./failover.ts";
 
 export { type Account, type AccountId, accountOf, accounts, type Login } from "./accounts.ts";
 
-export { accountProvider, anthropicOf } from "./accounts.ts";
+export { accountProviders } from "./accounts.ts";
 
 export { isRateLimited } from "./failover.ts";
 
@@ -107,19 +107,14 @@ export const switchAccount = (pi: Pi) => (args: string, ctx: CommandSession) =>
 	});
 
 export const claudeAccounts = (pi: ExtensionAPI) => {
-	const anthropic = anthropicOf();
 	const limits = new Map<AccountId, DateTime.Utc>();
 
-	for (const account of accounts) {
-		pi.registerProvider(
-			accountProvider({
-				anthropic,
-				account,
-				limited: (back) => {
-					limits.set(account.id, back);
-				},
-			}),
-		);
+	const providers = accountProviders((account, back) => {
+		limits.set(account, back);
+	});
+
+	for (const provider of providers) {
+		pi.registerProvider(provider);
 	}
 
 	pi.on("agent_end", (event, ctx) =>
