@@ -50,7 +50,7 @@ const orchestrator = ({ owSpawn, project, out }: Paths) => {
 	const spawn = ({ name, goal, message }: Delegate) =>
 		`hc run --bg --json --name ${name} -- ${owSpawn} --role leaf --model mechanical --cwd ${quoted(project)} --goal ${quoted(goal)} --message ${quoted(message)} >${out}/${name}.run.json 2>&1`;
 
-	const read = ({ name }: Delegate) => `hc read ${name} --lines 20 >${out}/${name}.read.txt 2>&1`;
+	const read = ({ name }: Delegate) => `hc read ${name} | grep "^ow-spawn:" >${out}/${name}.read.txt 2>&1`;
 
 	return Arr.join(
 		[

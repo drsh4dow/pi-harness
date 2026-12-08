@@ -81,7 +81,13 @@ test("in agy, the refusal hands the edit to a leaf started with ow-spawn and col
 
 	expect({
 		missing: Arr.filter(
-			["src/a.ts", "hands-on work for a leaf", "ow-spawn with `--role leaf`", "hc wait --children all", "hc read"],
+			[
+				"src/a.ts",
+				"hands-on work for a leaf",
+				"ow-spawn with `--role leaf`",
+				"hc wait --children all",
+				'hc read <name> | grep "^ow-spawn:"',
+			],
 			(text) => !Str.includes(text)(reason),
 		),
 		namesDelegateTool: Str.includes("`delegate` tool")(reason),

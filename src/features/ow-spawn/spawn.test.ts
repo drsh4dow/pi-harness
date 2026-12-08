@@ -147,11 +147,11 @@ const earlierFail: VerdictRecord = {
 
 const secondFail = { world: "review-fail", argv: reviewing, last: answering("VERDICT: FAIL"), earlier: [earlierFail] };
 
-test("a second failed review of one pull request says so above the last line", () =>
+test("a second failed review of one pull request says so on an ow-spawn line above the last line", () =>
 	spawned(secondFail, (got) => {
 		expect(got.report).toEqual({
 			lines: [
-				`This is the second failed review of o/r#7. Run interrogate on head ${pinned.head} before a third serial review.`,
+				`ow-spawn: This is the second failed review of o/r#7. Run interrogate on head ${pinned.head} before a third serial review.`,
 				`ow-spawn: answered answer=${got.answer} verdict=fail ${verdictFile(got.world, got.session)}`,
 			],
 			exitCode: 0,

@@ -187,7 +187,10 @@ const reportOf = (verdicts: string, answer: string, outcome: DelegateOutcome) =>
 							exitCode: 1,
 						}),
 						onSuccess: (file): Report => ({
-							lines: [...Option.toArray(escalation), `${answered} verdict=${record.result} ${file}`],
+							lines: [
+								...Arr.map(Option.toArray(escalation), (next) => `ow-spawn: ${next}`),
+								`${answered} verdict=${record.result} ${file}`,
+							],
 							exitCode: 0,
 						}),
 					}),

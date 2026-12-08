@@ -124,7 +124,7 @@ test("the root's prompt starts delegates with ow-spawn by its full path and coll
 			const held = [
 				`hc run --bg --name <name> -- ${agentDir}/bin/ow-spawn --role leaf`,
 				"hc wait --children all",
-				"hc read <name>",
+				'hc read <name> | grep "^ow-spawn:"',
 				"<git>\nKeep history linear.\n</git>",
 			];
 
