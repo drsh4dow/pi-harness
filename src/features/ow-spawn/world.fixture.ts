@@ -254,6 +254,7 @@ export interface Run {
 	readonly env?: Readonly<Record<string, string>>;
 	readonly earlier?: ReadonlyArray<VerdictRecord>;
 	readonly models?: Layer.Layer<Models>;
+	readonly verdictsUnwritable?: boolean;
 }
 
 const worldOf = (name: string) => `${scratch}/${name}`;
@@ -294,6 +295,7 @@ export const spawnedIn = Effect.fn("spawnedIn")(function* ({
 	prompt = "echo 'You are a leaf.'",
 	env = { HC_TERMINAL_ID: "t5" },
 	earlier = [],
+	verdictsUnwritable = false,
 }: Run) {
 	const fs = yield* FileSystem.FileSystem;
 	const world = worldOf(name);
@@ -303,6 +305,12 @@ export const spawnedIn = Effect.fn("spawnedIn")(function* ({
 	yield* fs.writeFileString(`${world}/bin/agy-prompt`, `#!/bin/sh\nenv > ${world}/prompt.env\n${prompt}\n`);
 	yield* fs.chmod(`${world}/bin/agy-prompt`, 0o755);
 	yield* Effect.forEach(earlier, recordVerdict(verdictsIn(world)));
+
+	if (verdictsUnwritable) {
+		yield* fs.makeDirectory(`${world}/home/.local/state/pi-agent`, { recursive: true });
+		yield* fs.writeFileString(verdictsIn(world), "a file where the verdicts folder goes");
+	}
+
 	yield* passthrough({ binary: "sh", args: ["-c", `ps -o pgid= -p ${String(process.pid)} > ${world}/own.group`] });
 
 	const hc = yield* fakeHc(`${world}/hc.sock`, terminalName);

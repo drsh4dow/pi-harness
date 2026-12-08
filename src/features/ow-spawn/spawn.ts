@@ -180,8 +180,11 @@ const reportOf = (verdicts: string, answer: string, outcome: DelegateOutcome) =>
 				onSome: ({ record, escalation }) =>
 					Effect.match(recordVerdict(verdicts)(record), {
 						onFailure: ({ message }): Report => ({
-							lines: [`ow-spawn: no verdict record at ${record.head}: ${message}`, answered],
-							exitCode: 0,
+							lines: [
+								`ow-spawn: no verdict record at ${record.head}: ${message}`,
+								`${answered} verdict=unrecorded`,
+							],
+							exitCode: 1,
 						}),
 						onSuccess: (file): Report => ({
 							lines: [...Option.toArray(escalation), `${answered} verdict=${record.result} ${file}`],
