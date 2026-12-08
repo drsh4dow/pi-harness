@@ -66,9 +66,9 @@ test("a model reads the first 2,000 chars of an agy tool's output and a line wit
 
 	const { content, details } = toolResult(tool, "done");
 
-	expect({ model: Arr.map(content, ({ text }) => text), rendered: Str.takeLeft(details.output, 20_000) }).toEqual({
+	expect({ model: Arr.map(content, ({ text }) => text), rendered: details.output }).toEqual({
 		model: [`${Str.takeLeft(full, 2000)}\n[output cut to its first 2000 of ${full.length} chars]`],
-		rendered: Str.takeLeft(full, 20_000),
+		rendered: `${Str.takeLeft(full, 20_000)}\n[output cut to its first 20000 of ${full.length} chars]`,
 	});
 });
 
