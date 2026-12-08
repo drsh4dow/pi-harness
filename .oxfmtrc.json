@@ -26,7 +26,7 @@
 		"agent/skills/making-videos/scripts/**",
 		"agent/skills/making-videos/templates/**",
 		"agent/skills/dunstify/templates/**",
-		"agent/skills/writing-good-prs/scripts/**",
+		"agent/skills/writing-good-tickets/scripts/**",
 		"agent/skills/dumpfile/cli/**",
 		"agent/skills/statechart/scripts/**",
 		"agent/skills/constraint-driven-development/scripts/**"

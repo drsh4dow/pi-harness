@@ -1,14 +1,11 @@
 #!/usr/bin/env node
-// Print each problem in a PR body or ticket body, one per line, as <body-file>:<line>: <problem>.
-// A line that starts with "warning:" is a judgment call and leaves the exit code alone.
-// Exit: 0 clean or warnings only, 1 problems, 64 bad argument or unreadable file.
+// Print each problem in a ticket body, one per line, as <body-file>:<line>: <problem>.
+// Exit: 0 clean, 1 problems, 64 bad argument or unreadable file.
 
 // Without import statements the file runs as CommonJS or as an ES module, so a
 // copy of the skill under any package.json runs without a warning.
 const { readFileSync } = process.getBuiltinModule("node:fs");
 const { homedir } = process.getBuiltinModule("node:os");
-
-type Kind = "pr" | "ticket";
 
 // "+++" opens a Linear collapsible block.
 type Marker = "##" | "+++" | "#";
@@ -24,11 +21,9 @@ type Body = { preamble: Line[]; sections: Section[]; lines: Line[] };
 type Finding = { where: number | "title"; message: string };
 
 type Arguments = {
-  kind: Kind;
   bodyFile: string;
   title: string | undefined;
   template: string | undefined;
-  changedFiles: string | undefined;
 };
 
 class Failure {
@@ -39,37 +34,23 @@ class Failure {
   }
 }
 
-const defaultShapes: Record<Kind, readonly SectionRule[]> = {
-  pr: [
-    { heading: "Why", marker: "##", required: false },
-    { heading: "What changed", marker: "##", required: false },
-    { heading: "Scope", marker: "##", required: true },
-    { heading: "Tradeoffs", marker: "##", required: false },
-    { heading: "Blast Radius", marker: "##", required: false },
-    { heading: "Verification", marker: "##", required: false },
-  ],
-  ticket: [
-    { heading: "Problem", marker: "##", required: true },
-    { heading: "Done when", marker: "##", required: true },
-    { heading: "Non-goals", marker: "##", required: false },
-    { heading: "Suggested approach", marker: "##", required: false },
-    { heading: "Context", marker: "##", required: false },
-  ],
-};
+const defaultShape: readonly SectionRule[] = [
+  { heading: "Problem", marker: "##", required: true },
+  { heading: "Done when", marker: "##", required: true },
+  { heading: "Non-goals", marker: "##", required: false },
+  { heading: "Suggested approach", marker: "##", required: false },
+  { heading: "Context", marker: "##", required: false },
+];
 
-const usage =
-  "expected <pr|ticket> <body-file> [--title <title>] [--template <file>] [--changed-files <file>]";
+const usage = "expected <body-file> [--title <title>] [--template <file>]";
 
 function parseArguments(argv: readonly string[]): Arguments | Failure {
-  const [kind, bodyFile, ...options] = argv;
+  const [bodyFile, ...options] = argv;
 
-  if ((kind !== "pr" && kind !== "ticket") || bodyFile === undefined) {
-    return new Failure(usage);
-  }
+  if (bodyFile === undefined) return new Failure(usage);
 
   let title: string | undefined;
   let template: string | undefined;
-  let changedFiles: string | undefined;
 
   for (let index = 0; index < options.length; index += 2) {
     const value = options[index + 1];
@@ -80,14 +61,12 @@ function parseArguments(argv: readonly string[]): Arguments | Failure {
       title = value;
     } else if (options[index] === "--template") {
       template = value;
-    } else if (options[index] === "--changed-files") {
-      changedFiles = value;
     } else {
       return new Failure(usage);
     }
   }
 
-  return { kind, bodyFile, title, template, changedFiles };
+  return { bodyFile, title, template };
 }
 
 function readText(path: string): string | Failure {
@@ -141,11 +120,8 @@ function sectionOpener(text: string): { heading: string; marker: Marker } | null
   return null;
 }
 
-function templateShape(kind: Kind, template: string): SectionRule[] | Failure {
-  const optional =
-    kind === "pr"
-      ? new Set(["## tradeoffs", "## evidence"])
-      : new Set(defaultShapes.ticket.filter((rule) => !rule.required).map(headingKey));
+function templateShape(template: string): SectionRule[] | Failure {
+  const optional = new Set(defaultShape.filter((rule) => !rule.required).map(headingKey));
   const sections = parseBody(template).sections;
 
   if (sections.length === 0) return new Failure("the template has no ## headings or +++ blocks");
@@ -155,8 +131,6 @@ function templateShape(kind: Kind, template: string): SectionRule[] | Failure {
     marker,
     required: !optional.has(headingKey({ heading, marker })),
   }));
-
-  if (kind === "pr") return rules;
 
   return [...rules, { heading: "Notes for agents", marker: "#", required: false }];
 }
@@ -241,7 +215,7 @@ function proseLines(lines: readonly Line[]) {
   return lines.filter((_, index) => !inFence[index]);
 }
 
-function contentFindings(kind: Kind, body: Body): Finding[] {
+function contentFindings(body: Body): Finding[] {
   const findings: Finding[] = [];
 
   for (const line of body.preamble) {
@@ -258,27 +232,14 @@ function contentFindings(kind: Kind, body: Body): Finding[] {
   }
 
   for (const line of proseLines(body.lines)) {
-    const prose = line.text.replaceAll(/`[^`]*`/g, "").replaceAll(/\]\([^)]*\)/g, "]");
-
-    if (/[\u2013\u2014]/.test(kind === "pr" ? prose : line.text)) {
+    if (/[\u2013\u2014]/.test(line.text)) {
       findings.push({ where: line.number, message: "long dash, use a period or a comma" });
-    }
-
-    if (kind === "pr" && /[\u2018\u2019\u201C\u201D]/.test(prose)) {
-      findings.push({ where: line.number, message: "curly quote, use a straight quote" });
     }
 
     if (line.text.includes("<!--")) {
       findings.push({
         where: line.number,
         message: "template comment left in, replace or delete it",
-      });
-    }
-
-    if (kind === "pr" && /<details\b/i.test(prose)) {
-      findings.push({
-        where: line.number,
-        message: "a PR body has no <details>, cut the content or link it",
       });
     }
   }
@@ -289,11 +250,7 @@ function contentFindings(kind: Kind, body: Body): Finding[] {
   // output before and after, as in `a-61 end` → `a-61 b-62 end`.
   const witness = /https?:\/\/|!\[|<img|<video|<details|^\s*(```|~~~)|^\s*\||`[^`]+`\s*→\s*`[^`]+`/;
 
-  if (
-    kind === "ticket" &&
-    proof !== undefined &&
-    !proof.lines.some((line) => witness.test(line.text))
-  ) {
+  if (proof !== undefined && !proof.lines.some((line) => witness.test(line.text))) {
     findings.push({
       where: proof.line,
       message: `"${display(proof)}" shows no witness, paste the output, or add the table, media, or CI link that shows before and after`,
@@ -312,69 +269,8 @@ function contentFindings(kind: Kind, body: Body): Finding[] {
     });
   }
 
-  if (kind !== "pr") return findings;
-
-  const counted = body.lines.filter((line) => !sizeLine.test(line.text));
-  const headings = new Set(body.sections.map((section) => section.line));
-
-  if (!counted.some((line) => line.text.trim() !== "" && !headings.has(line.number))) {
-    findings.push({ where: 1, message: "body is empty" });
-  }
-
-  // publish-pr writes the size line under Scope, so Scope may be left empty.
-  for (const section of body.sections) {
-    if (headingKey(section) !== "## scope" && !section.lines.some((line) => line.text.trim() !== "")) {
-      findings.push({ where: section.line, message: `"${display(section)}" is empty, drop it` });
-    }
-  }
-
-  const length = counted.findLastIndex((line) => line.text.trim() !== "") + 1;
-
-  if (length > lineCap) {
-    findings.push({
-      where: counted[lineCap].number,
-      message: `body has ${length} lines, cut it to under ${lineCap + 1} and link the rest`,
-    });
-  }
-
   return findings;
 }
-
-const notChecked = /^\s*\*\*Not checked:\*\*/;
-
-const sizeLine = /^size: production \+\d+ -\d+, /;
-
-const lineCap = 39;
-
-const uiExtensions = [".tsx", ".jsx", ".css", ".scss", ".vue", ".svelte", ".html"];
-
-function screenshotFindings(changedFiles: string, body: Body): Finding[] {
-  const ui = changedFiles
-    .split("\n")
-    .map((path) => path.trim())
-    .filter((path) => uiExtensions.some((extension) => path.endsWith(extension)));
-  const shown = proseLines(body.lines).some(
-    (line) =>
-      /^\s*\|\s*Before\s*\|\s*After\s*\|/i.test(line.text) ||
-      (notChecked.test(line.text) && /screenshot/i.test(line.text)),
-  );
-
-  if (ui.length === 0 || shown) return [];
-
-  const named =
-    ui.length > 3 ? `${ui.slice(0, 3).join(", ")}, and ${ui.length - 3} more` : ui.join(", ");
-
-  return [
-    {
-      where: 1,
-      message: `the PR changes UI files (${named}) but has no "| Before | After |" table or "**Not checked:**" line naming the missing screenshots`,
-    },
-  ];
-}
-
-// A squash merge makes the PR title a commit subject, and writing-good-commits keeps a header
-// within 72.
-const prTitleCap = 72;
 
 // Places on the author's machine, which no reviewer can open. Pasted CI logs hold /home/runner/
 // and bare /tmp/ paths, so neither is here.
@@ -397,73 +293,12 @@ function localPathFindings(body: Body): Finding[] {
   });
 }
 
-// Words from a multi-PR run that only its orchestrator understands.
-const productionHistory =
-  /\b(intermediate PRs?|integration (branch|head|tip)|final PRs?|chunk branch)\b/i;
-
-function historyWarnings(body: Body): Finding[] {
-  return proseLines(body.lines).flatMap((line) => {
-    const match = line.text.match(productionHistory);
-
-    if (match === null) return [];
-
-    return [
-      {
-        where: line.number,
-        message: `warning: "${match[0]}" tells how the work was produced, describe the change at this head for a reader who has only the base, the diff, and the tickets`,
-      },
-    ];
-  });
-}
-
-// The forms that held most of the 65 open questions found in 2,439 3yhealth PRs, Aug-Oct 2026.
-// "should we", "not sure whether" and "confirm with" matched 36 passages there, and only 1 was one.
-// "Open question" outside a heading and "the owner's call" mostly named a Nexus entity or a decision made.
-const openQuestion =
-  /^\s*(#+|\*\*|- \*\*)\s*(open |unresolved )?questions?\b|\bquestions? for (the )?reviewers?\b|\bTBD\b|\bneeds? (a )?decision\b|\b(your|the reviewer'?s?|product'?s?) call\b|\blet me know\b|\bconfirm[.!?]?\s*$/i;
-
-function openQuestionWarnings(body: Body): Finding[] {
-  return proseLines(body.lines).flatMap((line) => {
-    const match = line.text.match(openQuestion);
-
-    if (match === null) return [];
-
-    return [
-      {
-        where: line.number,
-        message: `warning: "${match[0]}" may leave a choice open, settle it before you publish or name it in Scope`,
-      },
-    ];
-  });
-}
-
-function titleFindings(kind: Kind, title: string): Finding[] {
-  const length = [...title].length;
-  const form = titleFormFindings(kind, title);
-
-  if (kind !== "pr" || length <= prTitleCap) return form;
-
-  return [
-    { where: "title", message: `title is ${length} characters, cut it to ${prTitleCap} or fewer` },
-    ...form,
-  ];
-}
-
-function titleFormFindings(kind: Kind, title: string): Finding[] {
+function titleFindings(title: string): Finding[] {
   if (/[.\u2013\u2014]$/.test(title.trim())) {
     return [{ where: "title", message: "title ends with punctuation" }];
   }
 
-  if (
-    kind === "pr" &&
-    !/^(feat|fix|docs|refactor|test|chore|perf|build|ci|revert)(\([^)]+\))?!?: \S/.test(title)
-  ) {
-    return [
-      { where: "title", message: 'title is not Conventional Commits "type(scope): subject"' },
-    ];
-  }
-
-  if (kind === "ticket" && !/^[^:\s][^:]*: \S/.test(title)) {
+  if (!/^[^:\s][^:]*: \S/.test(title)) {
     return [{ where: "title", message: 'title is not "area: symptom"' }];
   }
 
@@ -489,11 +324,11 @@ function main(): number {
     return 64;
   }
 
-  let shape: readonly SectionRule[] = defaultShapes[args.kind];
+  let shape = defaultShape;
 
   if (args.template !== undefined) {
     const template = readText(args.template);
-    const parsed = template instanceof Failure ? template : templateShape(args.kind, template);
+    const parsed = template instanceof Failure ? template : templateShape(template);
 
     if (parsed instanceof Failure) {
       console.error(`check-body: ${args.template}: ${parsed.message}`);
@@ -503,30 +338,15 @@ function main(): number {
     shape = parsed;
   }
 
-  let changedFiles = "";
-
-  if (args.changedFiles !== undefined) {
-    const listed = readText(args.changedFiles);
-
-    if (listed instanceof Failure) {
-      console.error(`check-body: ${listed.message}`);
-      return 64;
-    }
-
-    changedFiles = listed;
-  }
-
   const body = parseBody(text);
   const problems = [
-    ...(args.title === undefined ? [] : titleFindings(args.kind, args.title)),
+    ...(args.title === undefined ? [] : titleFindings(args.title)),
     ...headingFindings(body, shape),
-    ...contentFindings(args.kind, body),
+    ...contentFindings(body),
     ...localPathFindings(body),
-    ...screenshotFindings(changedFiles, body),
   ];
-  const warnings = args.kind === "pr" ? [...historyWarnings(body), ...openQuestionWarnings(body)] : [];
 
-  for (const finding of [...problems, ...warnings].sort((a, b) => order(a) - order(b))) {
+  for (const finding of problems.sort((a, b) => order(a) - order(b))) {
     console.log(`${args.bodyFile}:${finding.where}: ${finding.message}`);
   }
 

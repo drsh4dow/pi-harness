@@ -67,7 +67,7 @@ test("the blocking rows are the seven events the triggers contract names", () =>
 		),
 	).toEqual([
 		["git commit", ["writing-good-commits", "code-simplification"]],
-		["create a PR", ["opening-a-pr", "writing-good-prs", "no-comments"]],
+		["create a PR", ["opening-a-pr", "no-comments"]],
 		["edit a migration or schema", ["blast-radius"]],
 		["edit .ts", ["typescript-best-practices", "type-system-discipline", "model-the-domain"]],
 		["edit a test", ["test-behavior-not-implementation"]],

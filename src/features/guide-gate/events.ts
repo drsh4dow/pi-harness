@@ -46,8 +46,8 @@ export const guideEvents: ReadonlyArray<GuideEvent> = [
 	},
 	{
 		name: "create a PR",
-		guides: ["opening-a-pr", "writing-good-prs", "no-comments"],
-		trigger: call(/gh pr create\b|publish-pr\.ts\\?"?\s+create\b/u),
+		guides: ["opening-a-pr", "no-comments"],
+		trigger: call(/gh pr create\b/u),
 		blocks: true,
 	},
 	{

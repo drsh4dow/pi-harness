@@ -14,7 +14,7 @@
 		"lint": "oxlint src devtools agent/extensions agent/bin",
 		"types": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/tsbuildinfo",
 		"test": "sh devtools/test.sh",
-		"test:skills": "sh devtools/test.sh ./agent/skills/runbook ./agent/skills/writing-good-prs ./agent/skills/dumpfile ./agent/skills/dunstify/scripts ./.pi/skills/verify-pi-harness",
+		"test:skills": "sh devtools/test.sh ./agent/skills/runbook ./agent/skills/writing-good-tickets ./agent/skills/dumpfile ./agent/skills/dunstify/scripts ./.pi/skills/verify-pi-harness",
 		"test:templates": "sh devtools/test.sh ./agent/skills/dunstify/templates",
 		"test:affected": "bun devtools/affected/index.ts",
 		"prompts": "bun devtools/prompts/index.ts",
