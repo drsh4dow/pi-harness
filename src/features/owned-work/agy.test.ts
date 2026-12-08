@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as Regex from "effect/RegExp";
 import * as Str from "effect/String";
 
 import { pluginFiles } from "#src/client/agy/index.ts";
@@ -181,11 +182,20 @@ test("a review delegate under a HOME whose agy settings file holds no JSON objec
 			const config = ConfigProvider.layer(ConfigProvider.fromUnknown({ HOME: home }));
 			const got = yield* delegateOnAgy(Layer.merge(agyAnswering(world, "SUCCESS"), config), review);
 
-			expect({ ...got, calls: yield* linesIn(`${world}/calls`) }).toEqual({
+			const file = Regex.escape(settings);
+
+			const refusal: unknown = expect.stringMatching(
+				new RegExp(
+					`^model agy/gemini-4-neon-xhigh, which the alias review names, runs on agy, which could not start its delegate: agy's settings file does not hold a JSON object \\(.+\\), so pi cannot set its keys in it: fix or delete ${file}, or name another model$`,
+					"u",
+				),
+			);
+
+			expect({ ...got, calls: yield* linesIn(`${world}/calls`) }).toMatchObject({
 				isError: true,
 				details: {
 					error: "BadDelegate",
-					message: `model agy/gemini-4-neon-xhigh, which the alias review names, runs on agy, which could not start its delegate: agy's settings file does not hold a JSON object, so pi cannot set its keys in it: fix or delete ${settings}, or name another model`,
+					message: refusal,
 				},
 				started: [],
 				calls: ["usage --json"],

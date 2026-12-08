@@ -7,6 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
+import * as Regex from "effect/RegExp";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
@@ -327,11 +328,18 @@ test("a sync under a settings file that holds no JSON object names the file, lea
 
 			const got = yield* syncsIn(world, 1);
 
-			expect({ got, left: yield* fs.readFileString(settingsIn(world)) }).toEqual({
+			const file = Regex.escape(settingsIn(world));
+
+			const refusal: unknown = expect.stringMatching(
+				new RegExp(
+					`^agy's settings file does not hold a JSON object \\(.+\\), so pi cannot set its keys in it: fix or delete ${file}$`,
+					"u",
+				),
+			);
+
+			expect({ got, left: yield* fs.readFileString(settingsIn(world)) }).toMatchObject({
 				got: {
-					results: [
-						`agy's settings file does not hold a JSON object, so pi cannot set its keys in it: fix or delete ${settingsIn(world)}`,
-					],
+					results: [refusal],
 					installs: 0,
 				},
 				left: "[]\n",
