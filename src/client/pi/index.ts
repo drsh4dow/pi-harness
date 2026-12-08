@@ -17,7 +17,7 @@ export { piHost, type PiHost } from "./host/index.ts";
 export {
 	answerFileOf,
 	appendedLines,
-	ChildReply,
+	type ChildReply,
 	PiSessions,
 	piSessionsLayer,
 	type SessionAddress,
