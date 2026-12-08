@@ -203,8 +203,12 @@ test(
 	spawnLimit,
 );
 
+const promptFixture = `#!/bin/sh
+echo "the agy-prompt fixture's prompt"
+`;
+
 test(
-	"the real agy-hook bundle answers each recorded payload as agyHook does from source",
+	"the real agy-hook bundle answers each recorded payload as agyHook does from source, SessionStart with its agent folder's agy-prompt",
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
@@ -213,9 +217,21 @@ test(
 				const folder = yield* realFolder("equivalence");
 				const agentDir = `${folder}/agent`;
 				const { outfile } = hookFiles(agentDir);
-				const payloads = yield* encodedPayloads;
 
-				yield* buildHook({ entry: `${root}/agent/bin/agy-hook.ts`, outfile });
+				const payloads = {
+					...(yield* encodedPayloads),
+					SessionStart: yield* encode({ ...recordedPayloads.SessionStart, cwd: folder }),
+				};
+
+				const injected = yield* encode({
+					injectSteps: [{ systemMessage: { systemMessage: "the agy-prompt fixture's prompt\n" } }],
+				});
+
+				const entry = yield* fs.readFileString(`${root}/agent/bin/agy-hook.ts`);
+
+				yield* fs.writeFileString(`${agentDir}/bin/agy-hook.ts`, fromRepo(entry, root));
+				yield* fs.writeFileString(`${agentDir}/bin/agy-prompt`, promptFixture, { mode: 0o755 });
+				yield* buildHook(hookFiles(agentDir));
 
 				const bundled = yield* Effect.forEach(Rec.values(payloads), (stdin) =>
 					Effect.map(run(["bun", "--no-env-file", outfile], stdin, rootEnv), ({ stdout }) => stdout),
@@ -225,7 +241,10 @@ test(
 					Effect.map(agyHook({ stdin, env: rootEnv, agentDir }), (answer) => `${answer}\n`),
 				);
 
-				expect(bundled).toEqual(fromSource);
+				expect({ sessionStart: fromSource[0], bundled }).toEqual({
+					sessionStart: `${injected}\n`,
+					bundled: fromSource,
+				});
 			}).pipe(Effect.provide(services)),
 		),
 	spawnLimit,
