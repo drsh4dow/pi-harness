@@ -116,30 +116,6 @@ test("a delegate placed on a provider whose id another registry provider repeats
 	);
 });
 
-test.each(["default", "gemini-4-neon"])(
-	"a delegate on the agy root's provider as antigravity/%s is refused with BadDelegate pointing at the alias review",
-	(id) => {
-		const name = `antigravity/${id}`;
-
-		const caller = {
-			model: onAccount("ent"),
-			cwd: "/",
-			modelRegistry: { ...modelRegistry, getAll: () => [...registered, onAccount("antigravity", id)] },
-		};
-
-		const placed = modelOf(caller, modelTable, modelNameOf(name));
-
-		return host.run(
-			Effect.map(Effect.flip(placed), (refusal) => {
-				expect(refusal).toBeInstanceOf(BadDelegate);
-				expect(refusal.why).toBe(
-					`model ${name} runs on provider antigravity, which only the agy root loads, so its delegate could not start: name the alias review for a Gemini delegate, or name another model`,
-				);
-			}),
-		);
-	},
-);
-
 test("the table gives the alias mechanical the thinking level medium", () => {
 	expect(aliasThinking(modelTable, modelNameOf("mechanical"))).toEqual(Option.some("medium"));
 });

@@ -58,7 +58,7 @@ interface Named {
 	readonly model: string;
 }
 
-const spelled: Named = { table, model: "agy/gemini-4-neon-xhigh" };
+const spelled: Named = { table, model: "antigravity/gemini-4-neon" };
 
 const review: Named = { table: modelTable, model: "review" };
 
@@ -90,7 +90,7 @@ const linesIn = (file: string) =>
 		Effect.map(fs.readFileString(file), (text) => Arr.filter(Str.split(text, "\n"), Str.isNonEmpty)),
 	);
 
-test("a review delegate under a parent on google starts on agy/gemini-4-neon-xhigh once it syncs the pi-harness plugin into the HOME its child gets and checks agy's login", () =>
+test("a review delegate under a parent on google starts on antigravity/gemini-4-neon once it syncs the pi-harness plugin into the HOME its child gets and checks agy's login", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -116,7 +116,7 @@ test("a review delegate under a parent on google starts on agy/gemini-4-neon-xhi
 					kind: "delegate",
 					next: "call wait, or end your turn and delegate-1 wakes you",
 				},
-				started: ["agy/gemini-4-neon-xhigh"],
+				started: ["antigravity/gemini-4-neon"],
 				calls: ["usage --json", "plugin validate <staged> --strict", "plugin install <staged>"],
 				staged: [...files],
 				home: Bun.env["HOME"] ?? "",
@@ -144,7 +144,7 @@ test("a review delegate on agy builds this agent folder's agy-hook.js bundle bef
 			expect({
 				started: got.started,
 				builtDuringStart: Option.exists(built, (mtime) => mtime.getTime() >= before),
-			}).toEqual({ started: ["agy/gemini-4-neon-xhigh"], builtDuringStart: true });
+			}).toEqual({ started: ["antigravity/gemini-4-neon"], builtDuringStart: true });
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
@@ -185,7 +185,7 @@ test("a review delegate under a HOME whose global rule file holds text is refuse
 				isError: true,
 				details: {
 					error: "BadDelegate",
-					message: `model agy/gemini-4-neon-xhigh, which the alias review names, runs on agy, which could not start its delegate: agy loads global rule files into every session: delete or empty ${home}/.gemini/config/AGENTS.md (25 bytes), or name another model`,
+					message: `model antigravity/gemini-4-neon, which the alias review names, runs on agy, which could not start its delegate: agy loads global rule files into every session: delete or empty ${home}/.gemini/config/AGENTS.md (25 bytes), or name another model`,
 				},
 				started: [],
 				calls: ["usage --json"],
@@ -211,7 +211,7 @@ test("a review delegate under a HOME whose agy settings file holds no JSON objec
 
 			const refusal: unknown = expect.stringMatching(
 				new RegExp(
-					`^model agy/gemini-4-neon-xhigh, which the alias review names, runs on agy, which could not start its delegate: agy's settings file does not hold a JSON object \\(.+\\), so pi cannot set its keys in it: fix or delete ${file}, or name another model$`,
+					`^model antigravity/gemini-4-neon, which the alias review names, runs on agy, which could not start its delegate: agy's settings file does not hold a JSON object \\(.+\\), so pi cannot set its keys in it: fix or delete ${file}, or name another model$`,
 					"u",
 				),
 			);
@@ -230,8 +230,28 @@ test("a review delegate under a HOME whose agy settings file holds no JSON objec
 
 const agyNames = [
 	{ name: "the review alias", named: review },
-	{ name: "a spelled agy/gemini-4-neon-xhigh", named: spelled },
+	{ name: "a spelled antigravity/gemini-4-neon", named: spelled },
 ];
+
+test.each(agyNames)(
+	"a leaf on $name starts on antigravity/gemini-4-neon, though its parent's registry holds no antigravity model",
+	({ named }) =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const fs = yield* FileSystem.FileSystem;
+				const world = `${scratch}/leaf/${named.model}`;
+
+				yield* fs.makeDirectory(world, { recursive: true });
+
+				const got = yield* delegateOnAgy(agyAnswering(world, "SUCCESS"), named);
+
+				expect({ isError: got.isError, started: got.started }).toEqual({
+					isError: false,
+					started: ["antigravity/gemini-4-neon"],
+				});
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
+);
 
 test.each(agyNames)("an owner on $name is refused with BadDelegate, since agy runs leaves only", ({ named }) =>
 	Effect.runPromise(
@@ -248,7 +268,7 @@ test.each(agyNames)("an owner on $name is refused with BadDelegate, since agy ru
 				details: {
 					error: "BadDelegate",
 					message:
-						"model agy/gemini-4-neon-xhigh runs on agy, which runs leaves only: name role `leaf` or another model",
+						"model antigravity/gemini-4-neon runs on agy, which runs leaves only: name role `leaf` or another model",
 				},
 				started: [],
 			});

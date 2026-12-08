@@ -7,7 +7,6 @@ import * as Rec from "effect/Record";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
-import { PI_OWNED_WORK_BRIEF } from "#src/client/agy/index.ts";
 import {
 	Hc,
 	HcError,
@@ -42,16 +41,8 @@ const argOf = (argv: ReadonlyArray<string>, flag: string) =>
 		(at) => Arr.get(argv, at + 1),
 	);
 
-const stagedBrief = /^(?<dir>.+)\/(?<id>[^/]+)\.brief\.json$/u;
-
-const stagedBriefSession = (spec: RunSpec) =>
-	Option.flatMap(Option.fromUndefinedOr(spec.env[PI_OWNED_WORK_BRIEF]), (file) =>
-		Option.fromUndefinedOr(stagedBrief.exec(file)?.groups),
-	).pipe(Option.map(({ dir = "", id = "" }) => ({ dir, id })));
-
 const recordSpawn = (world: Omit<World, "ledger" | "fs" | "reload">, spec: RunSpec, terminal: TerminalAddress) => {
-	const piSession = Option.all({ id: argOf(spec.argv, "--session-id"), dir: argOf(spec.argv, "--session-dir") });
-	const session = Option.orElse(piSession, () => stagedBriefSession(spec));
+	const session = Option.all({ id: argOf(spec.argv, "--session-id"), dir: argOf(spec.argv, "--session-dir") });
 
 	world.specs.set(terminal, spec);
 	world.slices.add(spec.ref);

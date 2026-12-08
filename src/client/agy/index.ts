@@ -1,12 +1,10 @@
-import * as Arr from "effect/Array";
-import type * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
+import * as Effect from "effect/Effect";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import type { AgentName } from "./plugin.ts";
+import { LeafAgent } from "./plugin.ts";
 
 export { buildHook, type HookBuild, hookDrifted, hookFiles, inlinedHookBuild, rerunHook } from "./bundle.ts";
 
@@ -14,7 +12,15 @@ export { cacheHomeOf, claimHeld, type Conversation, heldEvents } from "./held.ts
 
 export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "./hook.ts";
 
-export { agentTools, type AgyError, agyReady, globalRuleTextMessage, pluginFiles, syncPlugin } from "./plugin.ts";
+export {
+	agentTools,
+	type AgyError,
+	agyReady,
+	globalRuleTextMessage,
+	LeafAgent,
+	pluginFiles,
+	syncPlugin,
+} from "./plugin.ts";
 
 export { settingsNotObjectMessage } from "./settings.ts";
 
@@ -24,8 +30,6 @@ export { transcriptTexts, withoutLineNumbers } from "./transcript.ts";
 
 export const agyBaseModel = "gemini-4-neon";
 
-export const agyModel = `${agyBaseModel}-xhigh`;
-
 export const agyRootProvider = "antigravity";
 
 export const PI_AGY_HOOK_REBUILT = "PI_AGY_HOOK_REBUILT";
@@ -34,75 +38,84 @@ export const PI_OWNED_WORK_ROLE = "PI_OWNED_WORK_ROLE";
 
 export const PI_OWNED_WORK_BRIEF = "PI_OWNED_WORK_BRIEF";
 
+export const PI_OWNED_WORK_AGY_AGENT = "PI_OWNED_WORK_AGY_AGENT";
+
+export const PI_OWNED_WORK_AGY_LOG = "PI_OWNED_WORK_AGY_LOG";
+
 export type Host = "pi" | "agy";
 
-export const runsUnderAgy = (env: Readonly<Record<string, string | undefined>>): boolean =>
-	env["ANTIGRAVITY_AGENT"] === "1";
+type Env = Readonly<Record<string, string | undefined>>;
+
+export const runsUnderAgy = (env: Env): boolean => env["ANTIGRAVITY_AGENT"] === "1";
 
 const decodeRole = Schema.decodeUnknownEffect(Schema.Literals(["root", "leaf"]));
 
-export const sessionRole = (
-	env: Readonly<Record<string, string | undefined>>,
-): Effect.Effect<"root" | "leaf", Schema.SchemaError> => decodeRole(env[PI_OWNED_WORK_ROLE] ?? "root");
+export const sessionRole = (env: Env): Effect.Effect<"root" | "leaf", Schema.SchemaError> =>
+	decodeRole(env[PI_OWNED_WORK_ROLE] ?? "root");
 
-export const rootSessionEnv = ({
+export const HarnessSession = Schema.TaggedUnion({
+	Root: {},
+	Leaf: { agent: LeafAgent, logFile: Schema.String },
+});
+
+export type HarnessSession = typeof HarnessSession.Type;
+
+const decodeLeaf = Schema.decodeUnknownEffect(
+	Schema.Struct({ [PI_OWNED_WORK_AGY_AGENT]: LeafAgent, [PI_OWNED_WORK_AGY_LOG]: Schema.NonEmptyString }),
+);
+
+export const harnessSessionOf = Effect.fn("harnessSessionOf")(function* (env: Env) {
+	const role = yield* sessionRole(env);
+
+	if (role === "root") {
+		return HarnessSession.cases.Root.make({});
+	}
+
+	const leaf = yield* decodeLeaf(env);
+
+	return HarnessSession.cases.Leaf.make({
+		agent: leaf[PI_OWNED_WORK_AGY_AGENT],
+		logFile: leaf[PI_OWNED_WORK_AGY_LOG],
+	});
+});
+
+export const agyLogOf = ({ dir, id }: { readonly dir: string; readonly id: string }) => `${dir}/${id}.agy.log`;
+
+const keptOf = (env: Env, dropped: (key: string) => boolean) =>
+	Rec.filterMap(env, (value, key) => (value === undefined || dropped(key) ? Result.failVoid : Result.succeed(value)));
+
+const pathWith = (binDir: string, env: Env) => {
+	const path = env["PATH"] ?? "";
+
+	return path === "" ? binDir : `${binDir}:${path}`;
+};
+
+const rootSessionEnv = (binDir: string, env: Env) => ({
+	...keptOf(env, Str.startsWith("PI_OWNED_WORK_")),
+	[PI_OWNED_WORK_ROLE]: "root",
+	PATH: pathWith(binDir, env),
+});
+
+const leafSessionEnv = (binDir: string, env: Env) => ({
+	...keptOf(env, (key) => key === "PI_OWNED_WORK_SOCK" || Str.startsWith("ANTIGRAVITY_")(key)),
+	PATH: pathWith(binDir, env),
+});
+
+export const acpLaunch = ({
+	session,
+	skillMask,
 	binDir,
 	env,
 }: {
-	readonly binDir: string;
-	readonly env: Readonly<Record<string, string | undefined>>;
-}) => {
-	const inherited = Rec.filterMap(env, (value, key) =>
-		value === undefined || Str.startsWith("PI_OWNED_WORK_")(key) ? Result.failVoid : Result.succeed(value),
-	);
-
-	const path = env["PATH"] ?? "";
-
-	return {
-		...inherited,
-		[PI_OWNED_WORK_ROLE]: "root",
-		PATH: path === "" ? binDir : `${binDir}:${path}`,
-	};
-};
-
-export { lastConversation, printOutputOf, printReplyOf } from "./stream.ts";
-
-const printScript = `out=$1 prompt=$2
-shift 2
-message=$(cat -- "$prompt") || exit
-"$@" -p "$message" | tee -- "$out"`;
-
-export const printRun = ({
-	model,
-	agent,
-	skillMask,
-	conversation,
-	prompt,
-	output,
-}: {
-	readonly model: string;
-	readonly agent: AgentName;
+	readonly session: HarnessSession;
 	readonly skillMask: string;
-	readonly conversation: Option.Option<string>;
-	readonly prompt: string;
-	readonly output: string;
-}): ReadonlyArray<string> => [
-	"bash",
-	"-o",
-	"pipefail",
-	"-c",
-	printScript,
-	"agy-print",
-	output,
-	prompt,
-	"agy",
-	"--model",
-	model,
-	"--agent",
-	agent,
-	"--add-dir",
-	skillMask,
-	...Arr.flatMap(Option.toArray(conversation), (id) => ["--conversation", id]),
-	"--output-format",
-	"stream-json",
-];
+	readonly binDir: string;
+	readonly env: Env;
+}): { readonly args: Array<string>; readonly env: Readonly<Record<string, string>> } =>
+	HarnessSession.match(session, {
+		Root: () => ({ args: ["acp", "--agent", "pi-root", "--add-dir", skillMask], env: rootSessionEnv(binDir, env) }),
+		Leaf: ({ agent, logFile }) => ({
+			args: ["acp", "--agent", agent, "--add-dir", skillMask, "--log-file", logFile],
+			env: leafSessionEnv(binDir, env),
+		}),
+	});

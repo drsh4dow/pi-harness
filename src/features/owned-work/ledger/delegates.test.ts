@@ -3,9 +3,6 @@ import { afterAll, expect, test } from "bun:test";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Order from "effect/Order";
-import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
 
 import { Design, PiCli } from "#src/client/pi/index.ts";
 import type { RunSpec } from "#src/client/terminals/index.ts";
@@ -13,11 +10,11 @@ import { type ChildRole, inheritedEnv, launch } from "#src/features/owned-work/c
 import { StartRequest, WorkRef } from "#src/features/owned-work/work.ts";
 import { Act, type Row, runRow } from "./ledger.fixture.ts";
 import { commandSpec } from "./ledger.ts";
-import { agentBin, exit, killed, node, sessionRoot } from "./world.fixture.ts";
+import { exit, killed, node, sessionRoot } from "./world.fixture.ts";
 
-const { Hook, Start, Answer, Cancel, TurnEnds, Wakes, Leftovers, End, Delivered } = Act;
+const { Hook, Start, Answer, Cancel, TurnEnds, Wakes, Leftovers } = Act;
 
-const { AgyRuns, AgyCalled, AnswerFiles, VerdictRecords } = Act;
+const { AgyLaunched, AnswerFiles, VerdictRecords } = Act;
 
 const runs = Hook({ event: "run starts" });
 
@@ -273,144 +270,50 @@ test.each(launchRows)("$name", (row) =>
 	),
 );
 
-const captured = (name: "ok" | "cont") =>
-	Effect.promise(() => Bun.file(`${import.meta.dirname}/../../../client/agy/fixtures/${name}.jsonl`).text());
+const piOnAntigravity = ["pi", "--provider", "antigravity", "--model", "antigravity/gemini-4-neon"];
 
-const conversation = "a8303fdc-556a-490f-8865-6f46887f0896";
-
-const linesOf = (stream: string) => Str.split(Str.trim(stream), "\n");
-
-const okEndingIn = (result: string) =>
-	Effect.map(captured("ok"), (stream) => Arr.join([...Arr.take(linesOf(stream), 2), result], "\n"));
-
-const jsonString = Schema.encodeOption(Schema.fromJsonString(Schema.String));
-
-const answered = (response: string) =>
-	okEndingIn(
-		`{"event":"result","result":{"conversation_id":"${conversation}","status":"SUCCESS","response":${Option.getOrElse(jsonString(response), () => "")}}}`,
-	);
-
-const agyArgs = ({
-	agent,
-	resumed = [],
-	message,
-}: {
-	agent: "pi-leaf" | "pi-read-only";
-	resumed?: ReadonlyArray<string>;
-	message: string;
-}) => [
-	"--model",
-	"gemini-4-neon-xhigh",
-	"--agent",
-	agent,
-	"--add-dir",
-	skillMask,
-	...resumed,
-	"--output-format",
-	"stream-json",
-	"-p",
-	message,
-];
-
-const userSkills = ["tdd", "unslop"];
-
-const withUserSkills = Act.Drive({
-	run: (world) =>
-		Effect.orDie(
-			Effect.forEach(
-				userSkills,
-				(name) =>
-					Effect.andThen(
-						world.fs.makeDirectory(`${sessionRoot}/.agents/skills/${name}`, { recursive: true }),
-						world.fs.writeFileString(
-							`${sessionRoot}/.agents/skills/${name}/SKILL.md`,
-							`---\nname: ${name}\n---\n`,
-						),
-					),
-				{ discard: true },
-			),
-		),
+const agyEnv = (session: string, agent: "pi-leaf" | "pi-read-only", publish: Record<string, string> = {}) => ({
+	PI_OWNED_WORK_LEVEL: "2",
+	PI_OWNED_WORK_ROLE: "leaf",
+	...publish,
+	PI_OWNED_WORK_BRIEF: `${sessionRoot}/delegates/${session}.brief.json`,
+	PI_OWNED_WORK_AGY_AGENT: agent,
+	PI_OWNED_WORK_AGY_LOG: `${sessionRoot}/delegates/${session}.agy.log`,
 });
-
-const maskHoldsDisabledStubs = Act.Drive({
-	run: (world) =>
-		Effect.orDie(
-			Effect.gen(function* () {
-				const masked = `${skillMask}/.agents/skills`;
-				const entries = yield* world.fs.readDirectory(masked);
-				const names = Arr.sort(entries, Order.String);
-
-				const stubs = yield* Effect.forEach(names, (name) =>
-					Effect.map(world.fs.readFileString(`${masked}/${name}/SKILL.md`), (stub) => ({
-						name,
-						disabled: Str.includes("\ndisable-model-invocation: true\n")(stub),
-					})),
-				);
-
-				expect(stubs).toEqual(Arr.map(userSkills, (name) => ({ name, disabled: true })));
-			}),
-		),
-});
-
-const leafEnv = (session: string, extra: ReadonlyArray<string> = []) => [
-	`PI_OWNED_WORK_BRIEF=${sessionRoot}/delegates/${session}.brief.json`,
-	"PI_OWNED_WORK_LEVEL=2",
-	...extra,
-	"PI_OWNED_WORK_ROLE=leaf",
-	`PATH_FIRST=${agentBin}`,
-];
-
-const leafBrief = (extra = "") =>
-	`{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[],"instructions":"Review."${extra}}`;
-
-const skillMask = `${sessionRoot}/.cache/pi-agent/agy/skill-mask`;
 
 const verdict = "The retry cap holds.\n\nVERDICT: PASS";
 
 const agyRows: ReadonlyArray<Row> = [
 	{
-		name: "an agy delegate runs agy with the skill mask added, which holds a disabled stub for each skill in the ~/.agents/skills of the HOME agy runs under",
+		name: "an antigravity leaf starts as a child pi on the antigravity provider as the pi-leaf agent, with its staged brief and an agy log beside its child session, and its answer is its pi session's last reply",
 		role: "root",
 		acts: [
-			withUserSkills,
 			runs,
-			Start({ kind: "delegate", onAgy: true }),
-			AgyRuns({ terminal: "t1", stdout: answered("ok"), code: 0 }),
-			AgyCalled({
+			Start({ kind: "delegate", onAntigravity: true }),
+			AgyLaunched({
 				terminal: "t1",
-				expect: (sessionIdOf) => ({
-					prefix: ["choom", "-n", "333", "--"],
-					args: agyArgs({ agent: "pi-leaf", message: "Review it." }),
-					env: leafEnv(sessionIdOf("t1")),
-					brief: leafBrief(),
-				}),
+				expect: (sessionIdOf) => ({ pi: piOnAntigravity, env: agyEnv(sessionIdOf("t1"), "pi-leaf") }),
 			}),
-			maskHoldsDisabledStubs,
+			Answer({ terminal: "t1", text: "ok", end: exit(0) }),
 			TurnEnds({ expect: "continue: delegate-1 done: ok" }),
 		],
 	},
 	{
-		name: "a reviews leaf on agy runs agy -p as the pi-read-only agent with the skill mask as its one other launch flag, in its choom prefix and slice, with its staged brief, and its VERDICT line records a verdict",
+		name: "a reviews leaf on antigravity starts as the pi-read-only agent, and its VERDICT line records a verdict on the antigravity model",
 		role: "root",
 		acts: [
 			runs,
 			Start({
 				kind: "delegate",
 				name: "verifier",
-				onAgy: true,
+				onAntigravity: true,
 				verifies: { review: { repo: "o/r", number: 9, head: "h9", patchId: "p" } },
 			}),
-			Act.Slices({ expect: ["delegate-1"] }),
-			AgyRuns({ terminal: "t1", stdout: answered(verdict), code: 0 }),
-			AgyCalled({
+			AgyLaunched({
 				terminal: "t1",
-				expect: (sessionIdOf) => ({
-					prefix: ["choom", "-n", "333", "--"],
-					args: agyArgs({ agent: "pi-read-only", message: "Review it." }),
-					env: leafEnv(sessionIdOf("t1")),
-					brief: leafBrief(',"review":{"pr":"o/r#9","head":"h9"}'),
-				}),
+				expect: (sessionIdOf) => ({ pi: piOnAntigravity, env: agyEnv(sessionIdOf("t1"), "pi-read-only") }),
 			}),
+			Answer({ terminal: "t1", text: verdict, end: exit(0) }),
 			TurnEnds({ expect: `continue: delegate-1 done: ${verdict}` }),
 			AnswerFiles({ expect: [verdict] }),
 			VerdictRecords({
@@ -422,124 +325,52 @@ const agyRows: ReadonlyArray<Row> = [
 						head: "h9",
 						patchId: "p",
 						result: "pass",
-						verifier: { name: "verifier", session: sessionIdOf("t1"), model: "agy/gemini-4-neon-xhigh" },
+						verifier: { name: "verifier", session: sessionIdOf("t1"), model: "antigravity/gemini-4-neon" },
 						answer: `${sessionRoot}/delegates/${sessionIdOf("t1")}.answer.md`,
 					},
 				],
 			}),
-			Leftovers({ expect: ["t1.agy.json", "t1.answer.md"] }),
+			Leftovers({ expect: ["t1.answer.md"] }),
 		],
 	},
 	{
-		name: "a read-only leaf on agy runs as the pi-read-only agent, and a leaf allowed to publish runs as pi-leaf and gets PI_OWNED_WORK_PUBLISH",
+		name: "a read-only leaf on antigravity starts as the pi-read-only agent, and a leaf allowed to publish starts as pi-leaf and gets PI_OWNED_WORK_PUBLISH",
 		role: "root",
 		acts: [
 			runs,
-			Start({ kind: "delegate", onAgy: true, readOnly: true }),
-			Start({ kind: "delegate", onAgy: true, allowPublish: true }),
-			AgyRuns({ terminal: "t1", stdout: answered("read"), code: 0 }),
-			AgyRuns({ terminal: "t2", stdout: answered("pushed"), code: 0 }),
-			AgyCalled({
+			Start({ kind: "delegate", onAntigravity: true, readOnly: true }),
+			Start({ kind: "delegate", onAntigravity: true, allowPublish: true }),
+			AgyLaunched({
 				terminal: "t1",
-				expect: (sessionIdOf) => ({
-					prefix: ["choom", "-n", "333", "--"],
-					args: agyArgs({ agent: "pi-read-only", message: "Review it." }),
-					env: leafEnv(sessionIdOf("t1")),
-					brief: leafBrief(),
-				}),
+				expect: (sessionIdOf) => ({ pi: piOnAntigravity, env: agyEnv(sessionIdOf("t1"), "pi-read-only") }),
 			}),
-			AgyCalled({
+			AgyLaunched({
 				terminal: "t2",
 				expect: (sessionIdOf) => ({
-					prefix: ["choom", "-n", "333", "--"],
-					args: agyArgs({ agent: "pi-leaf", message: "Review it." }),
-					env: leafEnv(sessionIdOf("t2"), ["PI_OWNED_WORK_PUBLISH=1"]),
-					brief: leafBrief(',"allowPublish":true'),
+					pi: piOnAntigravity,
+					env: agyEnv(sessionIdOf("t2"), "pi-leaf", { PI_OWNED_WORK_PUBLISH: "1" }),
 				}),
 			}),
+			Answer({ terminal: "t1", text: "read", end: exit(0) }),
+			Answer({ terminal: "t2", text: "pushed", end: exit(0) }),
 			TurnEnds({ expect: "continue: delegate-1 done: read; delegate-2 done: pushed" }),
 		],
 	},
 	{
-		name: "an agy run that fails settles failed with agy's reason, even when agy exits 0",
+		name: "a continued antigravity leaf starts again under the same child session, with the same agy agent and log",
 		role: "root",
 		acts: [
 			runs,
-			Start({ kind: "delegate", onAgy: true }),
-			Start({ kind: "delegate", onAgy: true }),
-			AgyRuns({
-				terminal: "t1",
-				stdout: okEndingIn(
-					`{"event":"result","result":{"conversation_id":"${conversation}","status":"SUCCESS","response":"","denied_actions":[{"action":"command","display_name":"Bash"}]}}`,
-				),
-				code: 0,
-			}),
-			AgyRuns({ terminal: "t2", stdout: answered(" \n"), code: 0 }),
-			TurnEnds({
-				expect:
-					"continue: delegate-1 failed: errored: agy denied Bash; delegate-2 failed: errored: agy ended with an empty response",
-			}),
-		],
-	},
-	{
-		name: "an agy delegate that ended before agy wrote its output settles failed, naming the file it could not read",
-		role: "root",
-		acts: [
-			runs,
-			Start({ kind: "delegate", name: "scout", onAgy: true }),
-			End({ terminal: "t1", end: exit(0) }),
-			Act.Drive({
-				run: (world, perform) => {
-					const output = `${sessionRoot}/delegates/${world.sessions.get("t1")?.id ?? ""}.agy.json`;
-
-					return perform(
-						TurnEnds({
-							expect: `continue: delegate-1 failed: errored: cannot read agy's output ${output}: NotFound`,
-						}),
-					);
-				},
-			}),
-		],
-	},
-	{
-		name: "a continued agy delegate resumes the conversation its last run's init event named, under the same child session",
-		role: "root",
-		acts: [
-			runs,
-			Start({ kind: "delegate", name: "scout", onAgy: true }),
-			AgyRuns({ terminal: "t1", stdout: captured("ok"), code: 0 }),
-			TurnEnds({ expect: "continue: delegate-1 done: ok\n" }),
+			Start({ kind: "delegate", name: "scout", onAntigravity: true }),
+			Answer({ terminal: "t1", text: "ok", end: exit(0) }),
+			TurnEnds({ expect: "continue: delegate-1 done: ok" }),
 			Start({ kind: "delegate", continues: "delegate-1", message: "Also check the docs." }),
-			AgyRuns({ terminal: "t2", stdout: captured("cont"), code: 0 }),
-			AgyCalled({
+			AgyLaunched({
 				terminal: "t2",
-				expect: (sessionIdOf) => ({
-					prefix: ["choom", "-n", "333", "--"],
-					args: agyArgs({
-						agent: "pi-leaf",
-						resumed: ["--conversation", conversation],
-						message: "Also check the docs.",
-					}),
-					env: leafEnv(sessionIdOf("t1")),
-					brief: leafBrief(),
-				}),
+				expect: (sessionIdOf) => ({ pi: piOnAntigravity, env: agyEnv(sessionIdOf("t1"), "pi-leaf") }),
 			}),
-			TurnEnds({ expect: "continue: delegate-2 done: ok\n" }),
-			Delivered({
-				expect: (sessionIdOf) =>
-					Arr.map(["delegate-1", "delegate-2"], (ref) => ({
-						ref,
-						kind: "delegate",
-						name: "scout",
-						session: sessionIdOf("t1"),
-						outcome: {
-							status: "done",
-							text: "ok\n",
-							cut: false,
-							answer: `${sessionRoot}/delegates/${sessionIdOf("t1")}.answer.md`,
-						},
-					})),
-			}),
+			Answer({ terminal: "t2", text: "checked", end: exit(0) }),
+			TurnEnds({ expect: "continue: delegate-2 done: checked" }),
 		],
 	},
 ];

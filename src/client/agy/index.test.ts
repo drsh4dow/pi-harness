@@ -1,20 +1,20 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
+import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import {
+	acpLaunch,
 	agentTools,
+	agyLogOf,
+	HarnessSession,
+	harnessSessionOf,
+	PI_OWNED_WORK_AGY_AGENT,
+	PI_OWNED_WORK_AGY_LOG,
 	PI_OWNED_WORK_BRIEF,
 	PI_OWNED_WORK_ROLE,
-	printOutputOf,
-	printRun,
-	rootSessionEnv,
 	runsUnderAgy,
 	sessionRole,
 } from "./index.ts";
@@ -64,115 +64,112 @@ test.each([
 	),
 );
 
-test("a root session's env drops the caller's owned-work variables, sets the root role and puts the bin folder first on PATH", () => {
-	const env: Readonly<Record<string, string>> = rootSessionEnv({
-		binDir: "/pi/agent/bin",
-		env: {
-			HOME: "/home/u",
-			PATH: "/usr/bin:/bin",
-			EDITOR: undefined,
-			PI_OWNED_WORK_ROLE: "leaf",
-			PI_OWNED_WORK_LEVEL: "3",
-			PI_OWNED_WORK_SLICE: "review",
-			[PI_OWNED_WORK_BRIEF]: "/state/briefs/review.json",
-		},
-	});
-
-	expect(env).toEqual({
-		HOME: "/home/u",
-		PATH: "/pi/agent/bin:/usr/bin:/bin",
-		PI_OWNED_WORK_ROLE: "root",
-	});
-});
-
-test("with no PATH to inherit, a root session's PATH is the bin folder alone", () => {
-	expect(rootSessionEnv({ binDir: "/pi/agent/bin", env: {} }).PATH).toBe("/pi/agent/bin");
-});
-
-const scratch = scratchFolder("agy-print-run");
-
-const fakeAgy = `#!/bin/sh
-printf '%s\\0' "$@" > "\${0%/*}/args"
-printf '{"event":"init","conversation_id":"c2"}\\n{"event":"result"}\\n'
-exit 3
-`;
-
-const stdout = '{"event":"init","conversation_id":"c2"}\n{"event":"result"}\n';
-
-const message = `Review it's "quoted" diff.\nThen answer.`;
-
-const printed = (world: string, conversation: Option.Option<string>) =>
-	Effect.gen(function* () {
-		const fs = yield* FileSystem.FileSystem;
-		const dir = `${world}/a dir`;
-		const output = printOutputOf({ dir, id: "d1" });
-
-		yield* fs.makeDirectory(dir, { recursive: true });
-		yield* fs.makeDirectory(`${world}/bin`);
-		yield* fs.writeFileString(`${world}/bin/agy`, fakeAgy, { mode: 0o755 });
-		yield* fs.writeFileString(`${dir}/d1.message`, `${message}\n`);
-
-		const argv = printRun({
-			model: "gemini-4-neon-xhigh",
-			agent: "pi-read-only",
-			skillMask: `${world}/skill mask`,
-			conversation,
-			prompt: `${dir}/d1.message`,
-			output,
-		});
-
-		const run = Bun.spawn([...argv], { env: { PATH: `${world}/bin:${Bun.env["PATH"] ?? ""}` }, stdout: "pipe" });
-
-		const { code, shown } = yield* Effect.all({
-			code: Effect.promise(() => run.exited),
-			shown: Effect.promise(() => new Response(run.stdout).text()),
-		});
-
-		const args = yield* fs.readFileString(`${world}/bin/args`);
-
-		return {
-			code,
-			shown,
-			output,
-			teed: yield* fs.readFileString(output),
-			args: Arr.dropRight(Str.split(args, "\0"), 1),
-		};
-	});
+const log = agyLogOf({ dir: "/state/delegates", id: "d1" });
 
 test.each([
-	{ name: "a fresh run passes no conversation", world: "fresh", conversation: Option.none<string>(), resumed: [] },
+	{ name: "no role is the root", env: {}, got: HarnessSession.cases.Root.make({}) },
 	{
-		name: "a continued run resumes its conversation",
-		world: "resumed",
-		conversation: Option.some("c1"),
-		resumed: ["--conversation", "c1"],
+		name: "a leaf names its agent and its log file",
+		env: { [PI_OWNED_WORK_ROLE]: "leaf", [PI_OWNED_WORK_AGY_AGENT]: "pi-read-only", [PI_OWNED_WORK_AGY_LOG]: log },
+		got: HarnessSession.cases.Leaf.make({ agent: "pi-read-only", logFile: "/state/delegates/d1.agy.log" }),
 	},
-])(
-	"a print run gives agy its model, agent and skill mask and no other launch flag before -p and the prompt file's text, tees its stdout to the output file, and exits with agy's code: $name",
-	({ world, conversation, resumed }) =>
-		Effect.runPromise(
-			Effect.gen(function* () {
-				const got = yield* printed(`${scratch}/${world}`, conversation);
+])("the harness session pi starts: $name", ({ env, got }) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const read = yield* harnessSessionOf(env);
 
-				expect(got).toEqual({
-					code: 3,
-					shown: stdout,
-					output: `${scratch}/${world}/a dir/d1.agy.json`,
-					teed: stdout,
-					args: [
-						"--model",
-						"gemini-4-neon-xhigh",
-						"--agent",
-						"pi-read-only",
-						"--add-dir",
-						`${scratch}/${world}/skill mask`,
-						...resumed,
-						"--output-format",
-						"stream-json",
-						"-p",
-						message,
-					],
-				});
-			}).pipe(Effect.provide(NodeServices.layer)),
-		),
+			expect(read).toEqual(got);
+		}),
+	),
 );
+
+test.each([
+	{
+		name: "a leaf without an agent",
+		env: { [PI_OWNED_WORK_ROLE]: "leaf", [PI_OWNED_WORK_AGY_LOG]: log },
+		variable: PI_OWNED_WORK_AGY_AGENT,
+	},
+	{
+		name: "a leaf on the root's agent",
+		env: { [PI_OWNED_WORK_ROLE]: "leaf", [PI_OWNED_WORK_AGY_AGENT]: "pi-root", [PI_OWNED_WORK_AGY_LOG]: log },
+		variable: PI_OWNED_WORK_AGY_AGENT,
+	},
+	{
+		name: "a leaf without a log file",
+		env: { [PI_OWNED_WORK_ROLE]: "leaf", [PI_OWNED_WORK_AGY_AGENT]: "pi-leaf" },
+		variable: PI_OWNED_WORK_AGY_LOG,
+	},
+])("the harness session of $name fails to decode, naming $variable", ({ env, variable }) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const error = yield* Effect.flip(harnessSessionOf(env));
+
+			expect(error._tag).toBe("SchemaError");
+			expect(error.message).toContain(variable);
+		}),
+	),
+);
+
+const rootEnv = {
+	HOME: "/home/u",
+	PATH: "/usr/bin:/bin",
+	EDITOR: undefined,
+	HC_TERMINAL_ID: "t5",
+	ANTIGRAVITY_AGENT: "1",
+	ANTIGRAVITY_CONVERSATION_ID: "c1",
+	PI_OWNED_WORK_SOCK: "/run/owned-work.sock",
+};
+
+const leafEnv = {
+	...rootEnv,
+	[PI_OWNED_WORK_ROLE]: "leaf",
+	[PI_OWNED_WORK_BRIEF]: "/state/delegates/d1.brief.json",
+	[PI_OWNED_WORK_AGY_AGENT]: "pi-leaf",
+	[PI_OWNED_WORK_AGY_LOG]: log,
+};
+
+const launchOf = (session: HarnessSession, env: Readonly<Record<string, string | undefined>>) =>
+	acpLaunch({ session, skillMask: "/cache/skill-mask", binDir: "/pi/agent/bin", env });
+
+test("a root starts agy acp as pi-root with the skill mask, drops the caller's owned-work variables, sets the root role and puts the bin folder first on PATH", () => {
+	expect(launchOf(HarnessSession.cases.Root.make({}), rootEnv)).toEqual({
+		args: ["acp", "--agent", "pi-root", "--add-dir", "/cache/skill-mask"],
+		env: {
+			HOME: "/home/u",
+			PATH: "/pi/agent/bin:/usr/bin:/bin",
+			HC_TERMINAL_ID: "t5",
+			ANTIGRAVITY_AGENT: "1",
+			ANTIGRAVITY_CONVERSATION_ID: "c1",
+			PI_OWNED_WORK_ROLE: "root",
+		},
+	});
+});
+
+test.each(["pi-leaf", "pi-read-only"] as const)(
+	"a leaf starts agy acp as %s with the skill mask and its log file, keeps its role, brief and terminal, drops agy's own variables and the owned-work socket, and puts the bin folder first on PATH",
+	(agent) => {
+		const { args, env } = launchOf(HarnessSession.cases.Leaf.make({ agent, logFile: log }), leafEnv);
+
+		expect({
+			args,
+			kept: [env[PI_OWNED_WORK_ROLE], env[PI_OWNED_WORK_BRIEF], env["HC_TERMINAL_ID"]],
+			dropped: Arr.filter(
+				Rec.keys(env),
+				(key) => key === "PI_OWNED_WORK_SOCK" || Str.startsWith("ANTIGRAVITY_")(key),
+			),
+			path: env["PATH"],
+		}).toEqual({
+			args: ["acp", "--agent", agent, "--add-dir", "/cache/skill-mask", "--log-file", "/state/delegates/d1.agy.log"],
+			kept: ["leaf", "/state/delegates/d1.brief.json", "t5"],
+			dropped: [],
+			path: "/pi/agent/bin:/usr/bin:/bin",
+		});
+	},
+);
+
+test.each([
+	{ name: "a root", session: HarnessSession.cases.Root.make({}) },
+	{ name: "a leaf", session: HarnessSession.cases.Leaf.make({ agent: "pi-leaf", logFile: log }) },
+])("with no PATH to inherit, $name's PATH is the bin folder alone", ({ session }) => {
+	expect(launchOf(session, {}).env["PATH"]).toBe("/pi/agent/bin");
+});

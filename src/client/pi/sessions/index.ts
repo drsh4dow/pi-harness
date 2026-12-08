@@ -9,11 +9,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-
-import { printOutputOf, printReplyOf } from "#src/client/agy/index.ts";
 
 export { type Appended, appendedLines, sessionFileById } from "./follow.ts";
 
@@ -43,7 +40,6 @@ export class PiSessions extends Context.Service<
 	PiSessions,
 	{
 		readonly readAnswer: (session: SessionAddress) => Effect.Effect<Option.Option<ChildReply>>;
-		readonly readAgyAnswer: (session: SessionAddress) => Effect.Effect<ChildReply>;
 		readonly branch: (request: BranchRequest) => Effect.Effect<string, SessionUnwritable>;
 	}
 >()("pi-harness/client/pi/sessions/PiSessions") {}
@@ -92,12 +88,6 @@ const lastReply = ({ cwd, id, dir }: SessionAddress) =>
 		replyOf(assistantMessages(file, dir), answerFileOf({ dir, id })),
 	);
 
-const printedReplyOf = (session: SessionAddress) => (stream: string) =>
-	Result.match(printReplyOf(stream), {
-		onSuccess: (text) => ChildReply.Answered({ text, file: answerFileOf(session) }),
-		onFailure: (why) => ChildReply.Errored({ why }),
-	});
-
 const branchOf = ({ source, dir, leaf, note }: BranchRequest) => {
 	const manager = SessionManager.open(source, dir);
 	const copy = manager.createBranchedSession(leaf);
@@ -138,17 +128,6 @@ export const piSessionsLayer = Layer.effect(
 					Effect.orElseSucceed(Option.none),
 					Effect.tap((reply) => Effect.forEach(Option.toArray(reply), keep)),
 				),
-			readAgyAnswer: (session) => {
-				const output = printOutputOf(session);
-
-				return fs.readFileString(output).pipe(
-					Effect.map(printedReplyOf(session)),
-					Effect.catchTag("PlatformError", ({ reason }) =>
-						Effect.succeed(ChildReply.Errored({ why: `cannot read agy's output ${output}: ${reason._tag}` })),
-					),
-					Effect.tap(keep),
-				);
-			},
 		});
 	}),
 );
