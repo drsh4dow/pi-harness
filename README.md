@@ -4,6 +4,9 @@
 
 pi-harness is a config folder for the [pi](https://github.com/earendil-works/pi) coding agent, plus panels for the [Herdr](https://herdr.dev/) terminal app. You say what you want in plain words. The agent picks a workflow, agrees the plan with you, builds it with helper agents, and proves it works before it calls the job done.
 
+> [!WARNING]
+> This repo is my personal agent setup, tested only on Linux. I do not guarantee compatibility with other systems or non-breaking changes. You can fork it, study it, or adapt it to your preferences.
+
 ![A finished run in Herdr. On the left, the agent's report names the steps it skipped and the rules that changed its decisions. On the right, the Trace panel shows every step of its workflow, checked or skipped with a reason.](docs/media/hero.png)
 
 - **Proof, not claims.** Done means a run: the tests, the app driven like a user, and a review by a model from another vendor.
@@ -141,7 +144,7 @@ Section 5 of the [Antigravity terms](https://antigravity.google/terms/) says Goo
 2. Type `/model` and pick `antigravity/gemini-4-neon`. Once pi first connects to `agy`, the list also holds every other model `agy` reports.
 3. Press Shift+Tab until the thinking level reads `xhigh`.
 
-To start at `xhigh` each time, add the model to `modelThinkingLevels` in your own `~/.pi/agent/settings.json`:
+The tracked `agent/settings.json` sets `antigravity/gemini-4-neon` to `xhigh` in `modelThinkingLevels` and lists it in `enabledModels`. If you replace that file with your own `~/.pi/agent/settings.json`, add the model to `modelThinkingLevels` to start at `xhigh` each time:
 
 ```json
 {
@@ -215,9 +218,9 @@ With `--reviews <pr>`, the helper agent ends its answer with a `VERDICT:` line. 
 pi-harness took over the pi-setup repo with a new history. pi-setup's last commit lives on as the `v1` branch and the `v1-final` tag. A fork of pi-setup is unaffected.
 
 - **Stay on pi-setup.** In `~/.pi`, run `git remote set-branches --add origin v1 && git fetch origin && git branch -u origin/v1 main` before you pull again. Your checkout and your commits stay as they are, and later pulls on `main` follow `v1`.
-- **Switch to pi-harness.** Quit pi, move the old folder aside with `mv -T ~/.pi ~/.pi-setup`, then follow Install. After the clone, keep your logins, settings and history with `cp -r ~/.pi-setup/agent/{auth.json,settings.json,sessions} ~/.pi/agent/`. pi-setup ran pi through mise links into the old folder, so delete them with `rm ~/.config/mise/conf.d/pi-setup-*` and install pi again.
+- **Switch to pi-harness.** Quit pi, move the old folder aside with `mv -T ~/.pi ~/.pi-setup`, then follow Install. After the clone, keep your logins and history with `cp -r ~/.pi-setup/agent/{auth.json,sessions} ~/.pi/agent/`. To keep your old settings in place of the tracked `agent/settings.json`, copy `~/.pi-setup/agent/settings.json` too. pi-setup ran pi through mise links into the old folder, so delete them with `rm ~/.config/mise/conf.d/pi-setup-*` and install pi again.
 
-`mv -T` stops when `~/.pi-setup` already holds files. Pick another name and use it in the copy command too. If a pull already moved `~/.pi` to pi-harness, `git reflog` shows the commit it left.
+`mv -T` stops when `~/.pi-setup` already holds files. Pick another name and use it in the copy commands too. If a pull already moved `~/.pi` to pi-harness, `git reflog` shows the commit it left.
 
 ## Inside the repo
 
