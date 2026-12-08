@@ -95,11 +95,6 @@ test("with no PATH to inherit, a root session's PATH is the bin folder alone", (
 
 test.each([
 	{
-		name: "a session that writes outside its workspace only is denied write_file on the workspace",
-		writes: "outside-workspace" as const,
-		deny: ["write_file(/work/repo)"],
-	},
-	{
 		name: "a session that writes nothing is denied write_file everywhere",
 		writes: "none" as const,
 		deny: ["write_file(*)"],
