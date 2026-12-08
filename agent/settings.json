@@ -1,0 +1,80 @@
+{
+  "lastChangelogVersion": "1.8.0",
+  "defaultProvider": "antigravity",
+  "defaultModel": "gemini-4-neon",
+  "defaultThinkingLevel": "high",
+  "defaultTools": [
+    "+codemode"
+  ],
+  "theme": "catppuccin-mocha",
+  "modelThinkingLevels": {
+    "ultra-a/claude-opus-5-5": "high",
+    "ultra-b/claude-opus-5-5": "high",
+    "ent/claude-opus-5-5": "high",
+    "ultra-a/claude-haiku-5-5": "medium",
+    "ultra-b/claude-haiku-5-5": "medium",
+    "ent/claude-haiku-5-5": "medium",
+    "openai/gpt-6.1-sol": "high",
+    "antigravity/gemini-4-neon": "xhigh"
+  },
+  "enabledModels": [
+    "ultra-a/claude-opus-5-5",
+    "ultra-b/claude-opus-5-5",
+    "ent/claude-opus-5-5",
+    "ultra-a/claude-fable-5-2",
+    "ultra-b/claude-fable-5-2",
+    "openai/gpt-6.2-sol",
+    "antigravity/gemini-4-neon"
+  ],
+  "defaultProjectTrust": "always",
+  "skills": [
+    "!~/.agents/skills/**"
+  ],
+  "compaction": {
+    "modelOverrides": {
+      "ultra-a/claude-opus-5-5": {
+        "reserveTokens": 600000
+      },
+      "ultra-b/claude-opus-5-5": {
+        "reserveTokens": 600000
+      },
+      "ent/claude-opus-5-5": {
+        "reserveTokens": 600000
+      },
+      "ultra-a/claude-fable-5-2": {
+        "reserveTokens": 600000
+      },
+      "ultra-b/claude-fable-5-2": {
+        "reserveTokens": 600000
+      },
+      "ent/claude-fable-5-2": {
+        "reserveTokens": 600000
+      },
+      "opencode-go/glm-5.3-flash": {
+        "reserveTokens": 600000
+      },
+      "google/gemini-4-neon": {
+        "reserveTokens": 748576
+      }
+    },
+    "enabled": true
+  },
+  "warnings": {
+    "anthropicExtraUsage": false
+  },
+  "terminal": {
+    "showTerminalProgress": true
+  },
+  "treeFilterMode": "default",
+  "fullscreenExitOutput": "transcript",
+  "markdown": {
+    "mermaid": "streaming"
+  },
+  "packages": [],
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
+  }
+}
