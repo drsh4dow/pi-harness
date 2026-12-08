@@ -21,6 +21,7 @@ const framesOf = (run: Run) => `${runFolderOf(run)}/agy-frames`;
 const loggingAgyShim = (frames: string, agy: string) => `#!/bin/bash
 mkdir -p '${frames}'
 echo "$$ $*" >>'${frames}/spawns.txt'
+env | grep -E '^(PI_OWNED_WORK_|HC_TERMINAL_ID|ANTIGRAVITY_)' >'${frames}/'$$.env
 [ "$1" = acp ] || exec '${agy}' "$@"
 tee -a '${frames}/'$$.out.jsonl | '${agy}' "$@" | tee -a '${frames}/'$$.in.jsonl
 exit "\${PIPESTATUS[1]}"
@@ -35,7 +36,7 @@ export const installShim = Effect.fn("installShim")(function* (run: Run) {
 
 export const linesOf = (text: string) => Arr.filter(Str.split(text, "\n"), Str.isNonEmpty);
 
-const readLines = Effect.fn("readLines")(function* (file: string) {
+export const readLines = Effect.fn("readLines")(function* (file: string) {
 	const fs = yield* FileSystem.FileSystem;
 
 	if (!(yield* fs.exists(file))) {
@@ -48,6 +49,14 @@ const readLines = Effect.fn("readLines")(function* (file: string) {
 });
 
 export const spawnsOf = (run: Run) => readLines(`${framesOf(run)}/spawns.txt`);
+
+export const spawnFramesIn = Effect.fn("spawnFramesIn")(function* (
+	run: Run,
+	pid: string,
+	kind: "out.jsonl" | "in.jsonl" | "env",
+) {
+	return yield* readLines(`${framesOf(run)}/${pid}.${kind}`);
+});
 
 export const framesIn = Effect.fn("framesIn")(function* (run: Run, direction: "out" | "in") {
 	const fs = yield* FileSystem.FileSystem;
