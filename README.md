@@ -157,7 +157,7 @@ The main agent then works in this order:
 
 1. It runs the `hc run` line above. `ow-spawn` refuses to start when `HC_TERMINAL_ID` is unset or its terminal has no name, so it runs only inside a terminal that `hc run --name` started.
 2. It waits with `hc wait --children all --timeout <seconds>`. A reply with `"reason":"timeout"` means a helper agent still runs, so it waits again. The timeout only sets how long one `hc wait` lasts, so a helper agent has no time limit.
-3. It reads each result with `hc read <name> --lines 20`.
+3. It reads each result with `hc read <name> | grep "^ow-spawn:"`. The helper agent's own output fills the rest of the terminal, so this prints only the lines `ow-spawn` writes.
 
 `ow-spawn` stages the brief in `~/.local/state/pi-agent/delegates/`, labels its terminal for Herdr's agents list, and runs the helper agent in that terminal, inside a systemd user slice. It builds the helper agent's environment itself, because `hc run` passes on the environment of the `hc` server, not of the main agent. Before an agy helper agent, it runs `agy usage --json`, reinstalls the plugin, and checks that `agent/bin/agy-prompt` prints a prompt. When the helper agent exits, `ow-spawn` writes its answer to `~/.local/state/pi-agent/delegates/<id>.answer.md` and prints one of these last lines:
 

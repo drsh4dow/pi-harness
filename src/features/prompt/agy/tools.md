@@ -20,7 +20,7 @@ In place of `delegate`, `wait` and `group`, start each delegate with ow-spawn in
 1. Write the brief to a file under `/tmp`, such as `/tmp/<name>.md`.
 2. Start the delegate with `hc run --bg --name <name> -- <ow-spawn> --role leaf --model <alias> --goal "<one sentence>" --message-file /tmp/<name>.md`. Each `delegate` parameter a guide names is the ow-spawn flag of the same name in kebab case: `--role`, `--model`, `--cwd`, `--goal`, `--message`, `--reviews`, `--allow-publish`, `--instructions-file`, `--design`, `--state` and `--group`. So `instructionsFile: <path>` is `--instructions-file <path>`, and `allowPublish: true` is `--allow-publish`. Start independent delegates one after another, and give the delegates of one piece of work the same `--group "<words>"`.
 3. Wait with `hc wait --children all --timeout <seconds>`. A reply with `"reason":"timeout"` means delegates still run, so run the same wait again. A delegate has no time limit.
-4. Read each result with `hc read <name> --lines 20`. Its last line is one of these:
+4. Read each result with `hc read <name> | grep "^ow-spawn:"`. The delegate's own output fills the rest of its terminal, so this prints only ow-spawn's lines. The last of them is one of these:
    - `ow-spawn: not started: <why>`. The delegate never ran and has no answer file.
    - `ow-spawn: answered answer=<file>`.
    - `ow-spawn: errored answer=<file>`, with the reason on the line above.
