@@ -25,15 +25,6 @@ const delegationBlock = /\n*<delegation>[\s\S]*?<\/delegation>/u;
 const toolsFor = ({ text, role, binDir }: { readonly text: string; readonly role: Role; readonly binDir: string }) =>
 	role === "root" ? Str.replaceAll("<ow-spawn>", `${binDir}/ow-spawn`)(text) : Str.replace(delegationBlock, "")(text);
 
-interface AgyPromptParts {
-	readonly shared: string;
-	readonly layers: Layers;
-	readonly tools: string;
-}
-
-const agyPromptText = ({ shared, layers, tools }: AgyPromptParts): string =>
-	Arr.join([preamble({ shared, layers }), Str.trim(tools), ...Option.toArray(skillsBlock(layers))], "\n\n");
-
 type Env = Readonly<Record<string, string | undefined>>;
 
 const AgyEnv = Schema.Struct({
@@ -69,7 +60,12 @@ export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({ binDir, cwd, en
 		loaded: skills,
 	});
 
-	return { prompt: agyPromptText({ shared, layers, tools }), problems };
+	const prompt = Arr.join(
+		[preamble({ shared, layers }), Str.trim(tools), ...Option.toArray(skillsBlock(layers))],
+		"\n\n",
+	);
+
+	return { prompt, problems };
 });
 
 const printed = Effect.fn("printed")(function* (session: AgySession) {
