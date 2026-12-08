@@ -10,10 +10,10 @@ import * as Schema from "effect/Schema";
 import { type agentTools, PI_OWNED_WORK_BRIEF, PI_OWNED_WORK_ROLE } from "#src/client/agy/index.ts";
 import { agentFileText, readBriefFile } from "#src/client/pi/index.ts";
 import { Role } from "#src/features/owned-work/index.ts";
+import { type Layers, preamble } from "#src/features/prompt/compose.ts";
+import { layersOf } from "#src/features/prompt/extension.ts";
+import { skillsSection } from "#src/features/prompt/skills.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
-import { type Layers, preamble } from "./compose.ts";
-import { layersOf } from "./extension.ts";
-import { skillsSection } from "./skills.ts";
 
 type PiTool = "read" | "write" | "edit" | "bash";
 
