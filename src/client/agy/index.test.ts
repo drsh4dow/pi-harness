@@ -19,7 +19,7 @@ import {
 	sessionRole,
 } from "./index.ts";
 
-test("the agents' tools hold run_command, none of agy's six subagent tools, and one name for reading a file", () => {
+test("the agents' tools hold run_command, none of agy's six subagent tools, no schedule, and one name for reading a file", () => {
 	const listed: ReadonlyArray<string> = agentTools;
 
 	const nativeSubagentTools = [
@@ -34,8 +34,9 @@ test("the agents' tools hold run_command, none of agy's six subagent tools, and 
 	expect({
 		native: Arr.intersection(listed, nativeSubagentTools),
 		runs: listed.includes("run_command"),
+		schedules: listed.includes("schedule"),
 		readers: Arr.filter(listed, (tool) => tool === "read_file" || tool === "view_file"),
-	}).toEqual({ native: [], runs: true, readers: ["read_file"] });
+	}).toEqual({ native: [], runs: true, schedules: false, readers: ["read_file"] });
 });
 
 test.each([
