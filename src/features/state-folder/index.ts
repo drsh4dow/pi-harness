@@ -108,7 +108,7 @@ export const reportOn = Effect.fn("reportOn")(function* ({
 					[
 						`${path} changed on disk, so the call went through, but the file breaks its rules. Fix the file rather than redo the call.`,
 						...Arr.map(found, ({ line, message }) => `line ${String(line)}: ${message}`),
-						stateCheck.fix,
+						stateCheck.fix(),
 					],
 					"\n",
 				),

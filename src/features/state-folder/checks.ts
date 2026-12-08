@@ -157,5 +157,6 @@ export const stateCheck = {
 			...waitingProblems(lines),
 		];
 	},
-	fix: `STATE.md holds at most ${bytes(stateCap)}, because you take the whole file back at every compaction. Dated history and settled decisions go to the decision trail, decisions.tsv. Under ${waitingSection}, every top-level bullet is one item that opens with a bold lead: "- **<what the human must do>.** <what you did meanwhile, and what the human can say to change it>". Indent a line to keep it inside the item above. The file holds these sections in this order, with other headings and text free to sit between them:\n\n${stateTemplate}`,
+	fix: (): string =>
+		`STATE.md holds at most ${bytes(stateCap)}, because you take the whole file back at every compaction. Dated history and settled decisions go to the decision trail, decisions.tsv. Under ${waitingSection}, every top-level bullet is one item that opens with a bold lead: "- **<what the human must do>.** <what you did meanwhile, and what the human can say to change it>". Indent a line to keep it inside the item above. The file holds these sections in this order, with other headings and text free to sit between them:\n\n${stateTemplate}`,
 };

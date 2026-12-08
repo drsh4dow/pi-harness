@@ -87,5 +87,5 @@ test("STATE.md with ## Steps before ## Decisions in force fails at the line out 
 });
 
 test("the fix text carries the six sections in order, each followed by a blank line", () => {
-	expect(stateCheck.fix).toContain(sections);
+	expect(stateCheck.fix()).toContain(sections);
 });
