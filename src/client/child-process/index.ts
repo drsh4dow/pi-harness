@@ -32,6 +32,21 @@ export const stdoutOf = <Failure>({
 		),
 	);
 
+export const stdoutOfBinary = <Failure>({
+	binary,
+	args,
+	cwd,
+	env,
+	failed,
+}: {
+	readonly binary: string;
+	readonly args: ReadonlyArray<string>;
+	readonly cwd: string;
+	readonly env: Readonly<Record<string, string | undefined>>;
+	readonly failed: (why: string, stdout: string) => Failure;
+}): Effect.Effect<string, Failure, ChildProcessSpawner.ChildProcessSpawner> =>
+	stdoutOf({ command: ChildProcess.make(binary, args, { cwd, env }), failed });
+
 export const passthrough = ({
 	binary,
 	args,

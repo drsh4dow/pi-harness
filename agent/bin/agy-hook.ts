@@ -1,3 +1,4 @@
+import * as NodeChildProcessSpawner from "@effect/platform-node/NodeChildProcessSpawner";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -27,10 +28,16 @@ const program = Effect.gen(function* () {
 	});
 });
 
+const childProcessLayer = Layer.provide(
+	NodeChildProcessSpawner.layer,
+	Layer.merge(NodeFileSystem.layer, NodePath.layer),
+);
+
 NodeRuntime.runMain(
 	Effect.provide(program, [
 		Layer.provideMerge(sourceStampLayer, NodeFileSystem.layer),
 		Layer.provide(stateFolderLayer, NodeFileSystem.layer),
+		childProcessLayer,
 		NodePath.layer,
 		Layer.succeed(References.LogToStderr, true),
 	]),

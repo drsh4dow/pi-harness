@@ -13,7 +13,7 @@ One runtime, the bun process that pi and the bin commands run in, so `src/` is t
 - **Client group.** `src/client/<group>/` (`pi`, `terminals`, `providers`, `github`) holds related clients as inner modules behind one `index.ts`.
 - **Pi host.** `src/client/pi/host/` is the one place that runs an Effect.
 - **Git.** `src/client/git/` runs git with the caller's repository variables, such as `GIT_DIR`, dropped.
-- **Child process.** `src/client/child-process/` runs a command for its stdout, for the git, gh and agy clients, or hands it the caller's terminal, for the `git` and `gh` wrappers and the `pi-agy` launcher in `agent/bin/`.
+- **Child process.** `src/client/child-process/` runs a command for its stdout, for the git, gh and agy clients and the agy plugin's `agy-prompt` call, or hands it the caller's terminal, for the `git` and `gh` wrappers and the `pi-agy` launcher in `agent/bin/`.
 - **Agy.** `src/client/agy/` holds what a harness session of the Antigravity CLI is made of: its env variables, agents and tools, launch flags, hook wire types and plugin install.
 - **Primitives.** `src/primitives/` knows no feature and owns no state.
 - **Inner module.** Any folder inside a feature, a client or `tools/<name>/` holds a concept with its own `index.ts`.
