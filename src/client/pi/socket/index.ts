@@ -104,6 +104,33 @@ export const listen = <Services>({ path, handle }: { readonly path: string; read
 		}),
 	);
 
+const ownerOnlySocket = ({ type, uid, mode }: FileSystem.File.Info) =>
+	type === "Socket" && Option.contains(uid, ownProcess().uid) && mode % 0o100 === 0;
+
+export const reachable = (path: string): Effect.Effect<boolean, never, FileSystem.FileSystem | Path.Path> =>
+	Effect.gen(function* () {
+		const fs = yield* FileSystem.FileSystem;
+		const dir = (yield* Path.Path).dirname(path);
+
+		const folder = yield* fs.lstat(dir);
+
+		if (Option.isSome(ownerOnlyRefusal(dir, folder))) {
+			return false;
+		}
+
+		const entry = yield* fs.lstat(path);
+
+		if (!ownerOnlySocket(entry)) {
+			return false;
+		}
+
+		const socket = yield* NodeSocket.makeNet({ path, openTimeout: "1 second" });
+
+		yield* Effect.scoped(socket.reader);
+
+		return true;
+	}).pipe(Effect.orElseSucceed(() => false));
+
 const exchange = ({ path, line }: { readonly path: string; readonly line: string }) =>
 	Effect.map(NodeSocket.makeNet({ path }), (conn) =>
 		Stream.pipeThroughChannel(

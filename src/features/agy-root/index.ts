@@ -4,6 +4,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import { type Catalog, emptyCatalog } from "pi-antigravity-acp/src/catalog.ts";
 import antigravityAcp from "pi-antigravity-acp/src/index.ts";
@@ -14,13 +15,14 @@ import {
 	buildHook,
 	cacheHomeOf,
 	globalRuleTextMessage,
+	HarnessSession,
 	harnessSessionOf,
 	hookFiles,
 	settingsNotObjectMessage,
 	syncPlugin,
 	syncSkillMask,
 } from "#src/client/agy/index.ts";
-import { controlSocketOf, ownProcess, piHost } from "#src/client/pi/index.ts";
+import { controlSocketOf, ownProcess, piHost, reachable } from "#src/client/pi/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 
 interface Launcher {
@@ -42,7 +44,16 @@ const sessionLaunch = Effect.fn("sessionLaunch")(
 
 		const skillMask = yield* syncSkillMask({ home, cacheHome });
 
-		return acpLaunch({ session, skillMask, binDir, env, socket: controlSocketOf(env, ownProcess()) });
+		const socket = yield* HarnessSession.match(session, {
+			Root: () => {
+				const control = controlSocketOf(env, ownProcess());
+
+				return Effect.map(reachable(control), (open) => (open ? Option.some(control) : Option.none()));
+			},
+			Leaf: () => Effect.succeedNone,
+		});
+
+		return acpLaunch({ session, skillMask, binDir, env, socket });
 	},
 	Effect.catchTags({
 		SchemaError: ({ message }) => Effect.fail(`pi cannot tell which agy session to start from its env: ${message}`),

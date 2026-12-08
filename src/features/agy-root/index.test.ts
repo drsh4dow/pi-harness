@@ -40,6 +40,10 @@ esac
 `;
 
 const piScript = `
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Effect from "effect/Effect";
+
+import { controlSocketOf, listen, ownProcess } from "#src/client/pi/index.ts";
 import { agyRoot } from "#src/features/agy-root/index.ts";
 
 const [world, ...steps] = process.argv.slice(1);
@@ -81,20 +85,30 @@ const turn = async () => {
 	return { error: reply.errorMessage, ...(await made()) };
 };
 
-agyRoot({ agentDir: world + "/agent/bin/..", env: process.env })(pi);
-await handlers.get("session_start")({}, ctx);
+const session = async () => {
+	agyRoot({ agentDir: world + "/agent/bin/..", env: process.env })(pi);
+	await handlers.get("session_start")({}, ctx);
 
-const idle = { ...(await made()), models: provider.getModels().map(({ id }) => id) };
-const turns = [];
+	const idle = { ...(await made()), models: provider.getModels().map(({ id }) => id) };
+	const turns = [];
 
-await handlers.get("agent_start")({}, ctx);
+	await handlers.get("agent_start")({}, ctx);
 
-for (const step of steps) {
-	if (step === "turn") turns.push(await turn());
-	else await Bun.write(step, "");
-}
+	for (const step of steps) {
+		if (step === "turn") turns.push(await turn());
+		else await Bun.write(step, "");
+	}
 
-console.log(JSON.stringify({ provider: provider.id, idle, turns, notices, ownRole: process.env.PI_OWNED_WORK_ROLE ?? "unset" }));
+	return { provider: provider.id, idle, turns, notices, ownRole: process.env.PI_OWNED_WORK_ROLE ?? "unset" };
+};
+
+const control = listen({ path: controlSocketOf(process.env, ownProcess()), handle: (line) => Effect.succeed(line) });
+
+const got = await Effect.runPromise(
+	Effect.andThen(Effect.ignore(control), Effect.promise(session)).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+console.log(JSON.stringify(got));
 `;
 
 const builds = "console.log('{}');\n";
@@ -220,6 +234,43 @@ test(
 					path: 1,
 					masked: maskStub,
 					settings: '{\n  "toolPermission": "always-proceed"\n}\n',
+				});
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
+	{ timeout: 60_000 },
+);
+
+test(
+	"a root whose control socket does not open, as under an XDG_RUNTIME_DIR other users can reach, starts agy acp as the root without PI_OWNED_WORK_SOCK, even one pi inherited",
+	() =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const fs = yield* FileSystem.FileSystem;
+				const world = yield* worldWith({ name: "no-control-socket" });
+				const runtime = `${world}/run`;
+
+				yield* fs.makeDirectory(runtime);
+				yield* fs.chmod(runtime, 0o755);
+
+				const got = yield* piIn(world, ["turn"], {
+					XDG_RUNTIME_DIR: runtime,
+					PI_OWNED_WORK_SOCK: `${world}/stale.sock`,
+				});
+
+				expect({
+					pi: got.pi,
+					calls: got.calls,
+					marked: Arr.filter(got.env, Str.startsWith("PI_OWNED_WORK_")),
+				}).toEqual({
+					pi: {
+						provider: agyRootProvider,
+						idle,
+						turns: [{ error: fakeAgyDied, agyCalled: true, bundled: true }],
+						notices: [],
+						ownRole: "unset",
+					},
+					calls: launched(world),
+					marked: ["PI_OWNED_WORK_ROLE=root"],
 				});
 			}).pipe(Effect.provide(NodeServices.layer)),
 		),

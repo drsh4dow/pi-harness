@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -95,10 +96,10 @@ const pathWith = (binDir: string, env: Env) => {
 	return path === "" ? binDir : `${binDir}:${path}`;
 };
 
-const rootSessionEnv = (binDir: string, env: Env, socket: string) => ({
+const rootSessionEnv = (binDir: string, env: Env, socket: Option.Option<string>) => ({
 	...keptOf(env, Str.startsWith("PI_OWNED_WORK_")),
 	[PI_OWNED_WORK_ROLE]: "root",
-	[PI_OWNED_WORK_SOCK]: socket,
+	...Option.match(socket, { onNone: () => ({}), onSome: (path) => ({ [PI_OWNED_WORK_SOCK]: path }) }),
 	PATH: pathWith(binDir, env),
 });
 
@@ -118,7 +119,7 @@ export const acpLaunch = ({
 	readonly skillMask: string;
 	readonly binDir: string;
 	readonly env: Env;
-	readonly socket: string;
+	readonly socket: Option.Option<string>;
 }): { readonly args: Array<string>; readonly env: Readonly<Record<string, string>> } =>
 	HarnessSession.match(session, {
 		Root: () => ({

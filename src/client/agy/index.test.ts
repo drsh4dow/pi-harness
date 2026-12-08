@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
@@ -143,8 +144,11 @@ const leafEnv = {
 	[PI_OWNED_WORK_AGY_LOG]: log,
 };
 
-const launchOf = (session: HarnessSession, env: Readonly<Record<string, string | undefined>>) =>
-	acpLaunch({ session, skillMask: "/cache/skill-mask", binDir: "/pi/agent/bin", env, socket });
+const launchOf = (
+	session: HarnessSession,
+	env: Readonly<Record<string, string | undefined>>,
+	open: Option.Option<string> = Option.some(socket),
+) => acpLaunch({ session, skillMask: "/cache/skill-mask", binDir: "/pi/agent/bin", env, socket: open });
 
 test("a root starts agy acp as pi-root with the skill mask, drops the caller's owned-work variables, sets the root role and control socket, and puts the bin folder first on PATH", () => {
 	expect(launchOf(HarnessSession.cases.Root.make({}), rootEnv)).toEqual({
@@ -158,6 +162,15 @@ test("a root starts agy acp as pi-root with the skill mask, drops the caller's o
 			PI_OWNED_WORK_ROLE: "root",
 			PI_OWNED_WORK_SOCK: socket,
 		},
+	});
+});
+
+test("a root with no open control socket starts agy acp without PI_OWNED_WORK_SOCK, even one it inherits, so agy runs as agy outside pi", () => {
+	const { env } = launchOf(HarnessSession.cases.Root.make({}), rootEnv, Option.none());
+
+	expect({ sockets: Arr.filter(Rec.keys(env), (key) => key === PI_OWNED_WORK_SOCK), host: hostOf(env) }).toEqual({
+		sockets: [],
+		host: "agy",
 	});
 });
 
