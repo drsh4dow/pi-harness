@@ -137,16 +137,18 @@ const doneWhen = `## Done when
 
 const ticketBody = (tail = "", head = problem) => `${head}${doneWhen}${tail}`;
 
-function check(body: string, files: Record<string, string> = {}, args: string[] = []) {
+function check(body: string, template?: string, args: string[] = []) {
   const dir = mkdtempSync(join(tmpdir(), "check-body-test-"));
 
   try {
     writeFileSync(join(dir, "body.md"), body);
 
-    const flags = Object.entries(files).flatMap(([flag, content], index) => {
-      writeFileSync(join(dir, `${index}.txt`), content);
-      return [flag, join(dir, `${index}.txt`)];
-    });
+    const flags: string[] = [];
+
+    if (template !== undefined) {
+      writeFileSync(join(dir, "template.md"), template);
+      flags.push("--template", join(dir, "template.md"));
+    }
     const run = Bun.spawnSync([
       process.execPath,
       join(import.meta.dir, "check-body.ts"),
@@ -174,20 +176,20 @@ test.each([
   {
     name: "a ticket quoting a reporter with a curly apostrophe",
     body: bugBody.replace("returns a 500.", "returns a 500. A biller wrote: \u201Cit doesn\u2019t save\u201D."),
-    files: { "--template": bugTemplate },
+    template: bugTemplate,
   },
   {
     name: "a ticket filling ENG: Bug",
     body: bugBody,
-    files: { "--template": bugTemplate },
+    template: bugTemplate,
   },
   {
     name: "a ticket filling ENG: Task with a trailing # Notes for agents",
     body: taskBody(`${taskAgentNotes}\n${notesForAgents}`),
-    files: { "--template": taskTemplate },
+    template: taskTemplate,
   },
-])("passes $name", ({ body, files, args }) => {
-  expect(check(body, files, args)).toEqual({ exitCode: 0, printed: "" });
+])("passes $name", ({ body, template, args }) => {
+  expect(check(body, template, args)).toEqual({ exitCode: 0, printed: "" });
 });
 
 test.each([
@@ -204,30 +206,30 @@ test.each([
   {
     name: "an ENG: Bug ticket without Impact",
     body: bugBody.replace(impact, ""),
-    files: { "--template": bugTemplate },
+    template: bugTemplate,
     finding: 'body.md:1: missing "## Impact"',
   },
   {
     name: "an ENG: Bug ticket without the Agent notes block",
     body: bugBody.replace(bugAgentNotes, ""),
-    files: { "--template": bugTemplate },
+    template: bugTemplate,
     finding: 'body.md:1: missing "+++ Agent notes"',
   },
   {
     name: "an ENG: Task ticket with # Notes for agents before the Agent notes block",
     body: taskBody(`${notesForAgents}\n${taskAgentNotes}`),
-    files: { "--template": taskTemplate },
+    template: taskTemplate,
     finding: '"+++ Agent notes" is out of order or repeated',
   },
   {
     name: "a ticket with # Notes for agents and no template",
-    body: `## Problem\n\nExports over 10,000 rows fail.\n\n## Done when\n\n- [ ] A 50,000 row export downloads whole\n\n${notesForAgents}`,
+    body: ticketBody(`\n${notesForAgents}`),
     finding: 'body.md:9: unexpected heading "# Notes for agents"',
   },
   {
     name: "an ENG: Bug ticket whose Evidence shows no witness",
     body: bugBody.replace("Datadog trace: https://app.datadoghq.com/apm/trace/123", "The Datadog trace."),
-    files: { "--template": bugTemplate },
+    template: bugTemplate,
     finding: 'body.md:18: "## Evidence" shows no witness',
   },
   {
@@ -272,8 +274,8 @@ test.each([
     args: ["--title", "export: fails over 10,000 rows."],
     finding: "body.md:title: title ends with punctuation",
   },
-])("fails $name", ({ body, files, args, finding }) => {
-  const { exitCode, printed } = check(body, files, args);
+])("fails $name", ({ body, template, args, finding }) => {
+  const { exitCode, printed } = check(body, template, args);
 
   expect(printed).toContain(finding);
   expect(exitCode).toBe(1);
@@ -293,7 +295,7 @@ test.each([
 });
 
 test("refuses a template with no headings", () => {
-  const { exitCode, printed } = check(ticketBody(), { "--template": "Fill this in.\n" });
+  const { exitCode, printed } = check(ticketBody(), "Fill this in.\n");
 
   expect(printed).toBe("");
   expect(exitCode).toBe(64);
