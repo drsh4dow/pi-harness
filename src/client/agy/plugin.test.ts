@@ -50,7 +50,6 @@ const leafTools: Arr.NonEmptyReadonlyArray<string> = [
 	"manage_task",
 	"update_steps",
 	"search_web",
-	"schedule",
 ];
 
 const readOnlyTools: Arr.NonEmptyReadonlyArray<string> = [
@@ -59,7 +58,6 @@ const readOnlyTools: Arr.NonEmptyReadonlyArray<string> = [
 	"manage_task",
 	"update_steps",
 	"search_web",
-	"schedule",
 ];
 
 const agentRows: ReadonlyArray<{ name: string; holds: string; tools: Arr.NonEmptyReadonlyArray<string> }> = [

@@ -133,7 +133,6 @@ export const agentTools = [
 	"update_steps",
 	"ask_question",
 	"search_web",
-	"schedule",
 ] as const;
 
 interface Agent {
