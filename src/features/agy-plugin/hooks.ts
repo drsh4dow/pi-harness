@@ -25,7 +25,7 @@ import { foldersIn, publishState, reportOn } from "#src/features/state-folder/in
 import type { Handlers } from "./dispatch.ts";
 import { type PiCall, piCallOf } from "./translate.ts";
 
-type HookServices = Effect.Services<ReturnType<typeof transcriptTexts>> | StateFolder;
+export type HookServices = Effect.Services<ReturnType<typeof transcriptTexts>> | StateFolder;
 
 type ToolEvent = Parameters<Handlers<HookServices>["PreToolUse" | "PostToolUse"]>[0];
 

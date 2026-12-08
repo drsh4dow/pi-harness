@@ -9,7 +9,7 @@ import { cacheRootOf, noStoreLayer, Store, storeLayer } from "#src/client/web-ca
 import { webLayer } from "#src/client/web/index.ts";
 import { webTools } from "./tools.ts";
 
-const skillPaths = [import.meta.dirname];
+export const skillPaths = [import.meta.dirname];
 
 export const web = (env: Readonly<Record<string, string | undefined>>) => (pi: Pick<ExtensionAPI, "registerTool">) => {
 	const store = Option.match(cacheRootOf(env), {

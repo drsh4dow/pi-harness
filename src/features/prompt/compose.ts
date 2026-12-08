@@ -92,11 +92,9 @@ export const briefBlocks = (brief: StagedBrief): string => {
 	return Arr.join(blocks, "\n\n");
 };
 
-export const compose = (layers: Layers) => (event: BeforeAgentStartEvent) => {
-	const options = event.systemPromptOptions;
-
+export const preamble = ({ shared, layers }: { readonly shared: string; readonly layers: Layers }): string => {
 	const parts = [
-		options.customPrompt ?? "",
+		shared,
 		layers.roleFile,
 		...Option.toArray(Option.map(layers.brief, briefBlocks)),
 		block("guides", layers.guides),
@@ -104,7 +102,13 @@ export const compose = (layers: Layers) => (event: BeforeAgentStartEvent) => {
 		...Option.toArray(Option.map(layers.playbooksIndex, (index) => `${playbooksWorkflow}\n\n${index}`)),
 	];
 
-	options.customPrompt = Arr.join(Arr.filter(Arr.map(parts, Str.trim), Str.isNonEmpty), "\n\n");
+	return Arr.join(Arr.filter(Arr.map(parts, Str.trim), Str.isNonEmpty), "\n\n");
+};
+
+export const compose = (layers: Layers) => (event: BeforeAgentStartEvent) => {
+	const options = event.systemPromptOptions;
+
+	options.customPrompt = preamble({ shared: options.customPrompt ?? "", layers });
 	options.sections["rules"] = rulesSection(options);
 
 	options.skills = [...layers.skillsForRole];

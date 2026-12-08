@@ -1,12 +1,16 @@
 import { expect, test } from "bun:test";
 
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { PI_HARNESS_AGY } from "#src/client/agy/index.ts";
+import { stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { dispatch, type Handlers } from "./dispatch.ts";
+import { agyHook } from "./index.ts";
 
 const session = {
 	artifactDirectoryPath: "/home/u/.gemini/antigravity/brain/7d1f6c1e-0b1f-4f0a-9a43-2f3c5a1d9e10",
@@ -31,13 +35,21 @@ const payloads = {
 
 const events = ["SessionStart", "PreToolUse", "PostToolUse"] as const;
 
-const answersOf = (
-	hook: ReturnType<typeof recording>["hook"],
-	env: Readonly<Record<string, string | undefined>>,
-): Effect.Effect<ReadonlyArray<string>, Schema.SchemaError> =>
-	Effect.forEach(events, (event) =>
-		Effect.flatMap(encode(payloads[event]), (stdin) => hook({ stdin, env, agentDir: "/pi/agent" })),
-	);
+type Environment = Readonly<Record<string, string | undefined>>;
+
+type Hook<Services> = (run: {
+	readonly stdin: string;
+	readonly env: Environment;
+	readonly agentDir: string;
+}) => Effect.Effect<string, Schema.SchemaError, Services>;
+
+type Payload = (typeof payloads)[(typeof events)[number]];
+
+const answerOf = <Services>(hook: Hook<Services>, env: Environment, payload: Payload) =>
+	Effect.flatMap(encode(payload), (stdin) => hook({ stdin, env, agentDir: "/pi/agent" }));
+
+const answersOf = <Services>(hook: Hook<Services>, env: Environment) =>
+	Effect.forEach(events, (event) => answerOf(hook, env, payloads[event]));
 
 const recording = () => {
 	const handled: Array<string> = [];
@@ -103,13 +115,58 @@ test("with PI_HARNESS_AGY=1, each event's handler gets its decoded input and the
 		}),
 	));
 
-const hookBin = `${import.meta.dirname}/../../../agent/bin/agy-hook`;
+const binDir = `${import.meta.dirname}/../../../agent/bin`;
+
+const repo = `${import.meta.dirname}/../../..`;
+
+const inRepo = { ...payloads.SessionStart, cwd: repo };
+
+const rootEnv = { PATH: `${binDir}:${Bun.env["PATH"] ?? ""}`, PI_OWNED_WORK_ROLE: "root" };
+
+const agyPromptStdout = Effect.promise(() => {
+	const run = Bun.spawn(["agy-prompt"], { cwd: repo, env: rootEnv, stdout: "pipe", stderr: "inherit" });
+
+	return new Response(run.stdout).text();
+});
+
+const services = Layer.provideMerge(stateFolderLayer, NodeServices.layer);
+
+const spawnLimit = { timeout: 60_000 };
+
+test(
+	"the shipped SessionStart injects agy-prompt's stdout as one system message",
+	() =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const answer = yield* answerOf(agyHook, { ...rootEnv, PI_HARNESS_AGY: "1" }, inRepo);
+				const prompt = yield* agyPromptStdout;
+				const injected = yield* encode({ injectSteps: [{ systemMessage: { systemMessage: prompt } }] });
+
+				expect({ answer, holdsTools: Str.includes("<tools>")(prompt) }).toEqual({
+					answer: injected,
+					holdsTools: true,
+				});
+			}).pipe(Effect.provide(services)),
+		),
+	spawnLimit,
+);
+
+test("the shipped SessionStart adds nothing to a plain agy session", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const answer = yield* answerOf(agyHook, rootEnv, inRepo);
+
+			expect(answer).toEqual("{}");
+		}).pipe(Effect.provide(services)),
+	));
+
+const hookBin = `${binDir}/agy-hook`;
 
 const plainEnv = Rec.filter(Bun.env, (_value, name) => name !== PI_HARNESS_AGY);
 
-const hookRun = (stdin: string) =>
+const hookRun = (stdin: string, env: Environment = plainEnv, cwd = process.cwd()) =>
 	Effect.gen(function* () {
-		const run = Bun.spawn([hookBin], { stdin: new Blob([stdin]), env: plainEnv, stdout: "pipe", stderr: "pipe" });
+		const run = Bun.spawn([hookBin], { stdin: new Blob([stdin]), env, cwd, stdout: "pipe", stderr: "pipe" });
 
 		return yield* Effect.all({
 			code: Effect.promise(() => run.exited),
@@ -126,6 +183,28 @@ test("agy-hook answers a plain agy session's PreToolUse on stdout with an explic
 			expect(got).toEqual({ code: 0, stdout: '{"decision":"allow"}\n', stderr: "" });
 		}),
 	));
+
+test(
+	"agy-hook adds nothing to a plain agy session whose workspace .env sets PI_HARNESS_AGY=1 and a role",
+	() => {
+		const workspace = `${Bun.env["TMPDIR"] ?? "/tmp"}/agy-hook-dotenv-${String(process.pid)}`;
+		const removeWorkspace = Effect.promise(() => Bun.$`rm -rf ${workspace}`.quiet());
+
+		return Effect.runPromise(
+			Effect.gen(function* () {
+				yield* Effect.promise(() => Bun.write(`${workspace}/.env`, "PI_HARNESS_AGY=1\nPI_OWNED_WORK_ROLE=root\n"));
+
+				const { code, stdout } = yield* Effect.flatMap(
+					encode({ ...payloads.SessionStart, cwd: workspace }),
+					(stdin) => hookRun(stdin, { ...plainEnv, PATH: rootEnv.PATH }, workspace),
+				);
+
+				expect({ code, stdout }).toEqual({ code: 0, stdout: "{}\n" });
+			}).pipe(Effect.ensuring(removeWorkspace)),
+		);
+	},
+	spawnLimit,
+);
 
 test.each([
 	{ name: "is not JSON", stdin: "not json" },
@@ -160,3 +239,22 @@ test("agy-hook prints nothing on stdout, names the missing key on stderr and exi
 			}).toEqual({ code: 1, stdout: "", said: true, named: true });
 		}),
 	));
+
+test(
+	"agy-hook answers {} on stdout, says why agy-prompt failed on stderr and exits 0 for a harness SessionStart with no role",
+	() =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const { code, stdout, stderr } = yield* Effect.flatMap(encode(inRepo), (stdin) =>
+					hookRun(stdin, { PATH: rootEnv.PATH, PI_HARNESS_AGY: "1" }),
+				);
+
+				expect({ code, stdout, named: Str.includes("PI_OWNED_WORK_ROLE")(stderr) }).toEqual({
+					code: 0,
+					stdout: "{}\n",
+					named: true,
+				});
+			}),
+		),
+	spawnLimit,
+);
