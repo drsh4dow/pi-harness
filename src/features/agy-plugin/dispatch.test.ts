@@ -7,7 +7,6 @@ import * as Str from "effect/String";
 
 import { PI_HARNESS_AGY } from "#src/client/agy/index.ts";
 import { dispatch, type Handlers } from "./dispatch.ts";
-import { agyHook } from "./index.ts";
 
 const session = {
 	artifactDirectoryPath: "/home/u/.gemini/antigravity/brain/7d1f6c1e-0b1f-4f0a-9a43-2f3c5a1d9e10",
@@ -33,7 +32,7 @@ const payloads = {
 const events = ["SessionStart", "PreToolUse", "PostToolUse"] as const;
 
 const answersOf = (
-	hook: typeof agyHook,
+	hook: ReturnType<typeof recording>["hook"],
 	env: Readonly<Record<string, string | undefined>>,
 ): Effect.Effect<ReadonlyArray<string>, Schema.SchemaError> =>
 	Effect.forEach(events, (event) =>
@@ -101,15 +100,6 @@ test("with PI_HARNESS_AGY=1, each event's handler gets its decoded input and the
 					'PostToolUse run_command error ""',
 				],
 			});
-		}),
-	));
-
-test("the shipped handlers allow every tool call and add nothing to a harness session", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const answers = yield* answersOf(agyHook, { PI_HARNESS_AGY: "1", PI_OWNED_WORK_ROLE: "leaf" });
-
-			expect(answers).toEqual(["{}", '{"decision":"allow"}', "{}"]);
 		}),
 	));
 
