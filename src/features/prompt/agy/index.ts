@@ -7,7 +7,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { PI_OWNED_WORK_BRIEF, PI_OWNED_WORK_ROLE } from "#src/client/agy/index.ts";
+import { agyHostOf, type Host, PI_OWNED_WORK_BRIEF, PI_OWNED_WORK_ROLE } from "#src/client/agy/index.ts";
 import { agentFileText, readBriefFile } from "#src/client/pi/index.ts";
 import { delegateGuidelines, ownerGuidelines, Role } from "#src/features/owned-work/index.ts";
 import { bullets, type Layers, preamble } from "#src/features/prompt/compose.ts";
@@ -23,6 +23,11 @@ const codemodeBlock = /\n*<codemode>[\s\S]*?<\/codemode>/u;
 const delegationBlock = /\n*<delegation>[\s\S]*?<\/delegation>/u;
 
 const delegateRules = `<rules>\n${bullets([...delegateGuidelines, ...ownerGuidelines])}\n</rules>`;
+
+const toolsFiles: Readonly<Record<Exclude<Host, "pi">, string>> = {
+	agy: "tools.md",
+	"agy-in-pi": "tools-pi.md",
+};
 
 const toolsFor = ({ text, role, binDir }: { readonly text: string; readonly role: Role; readonly binDir: string }) =>
 	role === "root"
@@ -50,7 +55,7 @@ export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({ binDir, cwd, en
 	const brief = yield* Effect.transposeOption(Option.map(briefFile, readBriefFile));
 	const role = vars[PI_OWNED_WORK_ROLE] ?? "root";
 	const systemText = yield* agentFileText(`${agentDir}/SYSTEM.md`);
-	const toolsText = yield* agentFileText(`${import.meta.dirname}/tools.md`);
+	const toolsText = yield* agentFileText(`${import.meta.dirname}/${toolsFiles[agyHostOf(env)]}`);
 	const shared = Str.replace(codemodeBlock, "")(systemText);
 	const tools = toolsFor({ text: toolsText, role, binDir });
 	const { skills } = loadSkills({ cwd, agentDir, skillPaths: webSkillPaths, includeDefaults: true });
