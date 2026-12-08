@@ -20,5 +20,10 @@ In place of `delegate`, `wait` and `group`, start each delegate with ow-spawn in
 1. Write the brief to a file under `/tmp`, such as `/tmp/<name>.md`.
 2. Start the delegate with `hc run --bg --name <name> -- <ow-spawn> --role leaf --model <alias> --goal "<one sentence>" --message-file /tmp/<name>.md`. Each `delegate` parameter a guide names is the ow-spawn flag of the same name in kebab case: `--role`, `--model`, `--cwd`, `--goal`, `--message`, `--reviews`, `--allow-publish`, `--instructions-file`, `--design`, `--state` and `--group`. So `instructionsFile: <path>` is `--instructions-file <path>`, and `allowPublish: true` is `--allow-publish`. Start independent delegates one after another, and give the delegates of one piece of work the same `--group "<words>"`.
 3. Wait with `hc wait --children all --timeout <seconds>`. A reply with `"reason":"timeout"` means delegates still run, so run the same wait again. A delegate has no time limit.
-4. Read each result with `hc read <name> --lines 20`. Its last line, `ow-spawn: answered answer=<file>` or `ow-spawn: errored answer=<file>`, names the answer file. A `--reviews` run adds `verdict=<pass|pass+notes|fail|incomplete> <file>`, the verdict the merge gate reads.
+4. Read each result with `hc read <name> --lines 20`. Its last line is one of these:
+   - `ow-spawn: not started: <why>`. The delegate never ran and has no answer file.
+   - `ow-spawn: answered answer=<file>`.
+   - `ow-spawn: errored answer=<file>`, with the reason on the line above.
+
+A `--reviews` run adds ` verdict=<pass|pass+notes|fail|incomplete> <file>` to the `answered` line, the verdict the merge gate reads, or ` verdict=unrecorded` with the reason on the line above. From the second failed review of a PR on, the line above the last line names the next step. Exit code 0 means the delegate answered and, on a `--reviews` run, its verdict is recorded. Every other run exits 1.
 </delegation>
