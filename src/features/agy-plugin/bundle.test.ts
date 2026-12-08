@@ -14,6 +14,7 @@ import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import { stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { agyHook } from "./index.ts";
+import { recordedPayloads } from "./payloads.fixture.ts";
 
 const services = Layer.provideMerge(Layer.merge(sourceStampLayer, stateFolderLayer), NodeServices.layer);
 
@@ -23,37 +24,12 @@ const repo = `${import.meta.dirname}/../../..`;
 
 const spawnLimit = { timeout: 60_000 };
 
-const session = {
-	artifactDirectoryPath: "/home/u/.gemini/antigravity-cli/brain/007dbb64-8e84-4f3b-810a-25bf47f12b17",
-	conversationId: "007dbb64-8e84-4f3b-810a-25bf47f12b17",
-	cwd: "/home/u/work",
-	lastUserInput: "run echo hello",
-	modelName: "gemini-4-hydrogen-low",
-	rootConversationId: "007dbb64-8e84-4f3b-810a-25bf47f12b17",
-	transcriptPath:
-		"/home/u/.gemini/antigravity-cli/brain/007dbb64-8e84-4f3b-810a-25bf47f12b17/.system_generated/logs/transcript_full.jsonl",
-	workspacePaths: ["/home/u/work"],
-};
-
-const runCommand = {
-	args: { CommandLine: "echo hello", WaitMsBeforeAsync: 5000, toolSummary: "Echo hello" },
-	id: "call_9153708823573444122",
-	name: "run_command",
-};
-
 const encode = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
 const encodedPayloads = Effect.all({
-	SessionStart: encode({ ...session, hookEventName: "SessionStart" }),
-	PreToolUse: encode({ ...session, hookEventName: "PreToolUse", stepIdx: 9, toolCall: runCommand }),
-	PostToolUse: encode({
-		...session,
-		hookEventName: "PostToolUse",
-		stepIdx: 9,
-		toolCall: runCommand,
-		error: "",
-		result: "Command exited with code 0.\n\nCommand output:\nhello\r\n",
-	}),
+	SessionStart: encode(recordedPayloads.SessionStart),
+	PreToolUse: encode(recordedPayloads.PreToolUse.run_command),
+	PostToolUse: encode(recordedPayloads.PostToolUse.run_command),
 });
 
 const harness = { PATH: Bun.env["PATH"] ?? "", PI_HARNESS_AGY: "1", PI_OWNED_WORK_ROLE: "root" };
