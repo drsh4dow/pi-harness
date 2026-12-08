@@ -179,7 +179,7 @@ export interface LaunchRequest {
 	readonly passEnv: Readonly<Record<string, string>>;
 }
 
-const publishEnv = (brief: Brief) => (brief.allowPublish === true ? { PI_OWNED_WORK_PUBLISH: "1" } : {});
+export const publishEnv = (allowPublish: boolean) => (allowPublish ? { PI_OWNED_WORK_PUBLISH: "1" } : {});
 
 type PiCliService = (typeof PiCli)["Service"];
 
@@ -218,7 +218,7 @@ export const launch = (cli: PiCliService) => (request: LaunchRequest) => {
 	return Effect.map(run, ({ argv, env: runEnv }): Pick<RunSpec, "name" | "argv" | "env"> => ({
 		name: terminalNameOf(brief.name),
 		argv: ["choom", "-n", oomScoreAdj, "--", ...argv],
-		env: { ...request.passEnv, ...env, ...publishEnv(brief), ...runEnv },
+		env: { ...request.passEnv, ...env, ...publishEnv(brief.allowPublish === true), ...runEnv },
 	}));
 };
 

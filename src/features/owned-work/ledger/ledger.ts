@@ -14,7 +14,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { PiCli, PiSessions } from "#src/client/pi/index.ts";
 import { Hc, type HcError, type RunSpec, Slices, terminalNameOf } from "#src/client/terminals/index.ts";
-import { atLevel, launch, levels, readReply, type Self } from "#src/features/owned-work/child.ts";
+import { atLevel, launch, levels, publishEnv, readReply, type Self } from "#src/features/owned-work/child.ts";
 import { Command, Draft, type LedgerState, type Step, type Verdict } from "#src/features/owned-work/step.ts";
 import {
 	type ContinueRequest,
@@ -75,6 +75,7 @@ export interface LedgerOptions {
 	readonly self: Self;
 	readonly cwd: string;
 	readonly passEnv: Readonly<Record<string, string>>;
+	readonly allowPublish: boolean;
 	readonly firstRef: number;
 	readonly handover: Option.Option<LedgerState>;
 }
@@ -102,13 +103,13 @@ export const workLabel = {
 } as const;
 
 export const commandSpec =
-	(options: Pick<LedgerOptions, "cwd" | "passEnv">) =>
+	(options: Pick<LedgerOptions, "cwd" | "passEnv" | "allowPublish">) =>
 	(ref: WorkRef, request: CommandRequest): Omit<RunSpec, "labels"> => ({
 		ref,
 		name: terminalNameOf(request.name),
 		argv: ["choom", "-n", commandChild.oomScoreAdj, "--", "sh", ...framedArgv({ ref, cwd: options.cwd, request })],
 		cwd: options.cwd,
-		env: { ...options.passEnv, ...commandChild.env },
+		env: { ...options.passEnv, ...commandChild.env, ...publishEnv(options.allowPublish) },
 	});
 
 const specOf = (
