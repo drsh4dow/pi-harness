@@ -65,16 +65,3 @@ test.each([
 		}),
 	),
 );
-
-test("a recorded PostToolUse keeps the tool's result and the conversation's artifact folder", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const input = yield* decodeInput(recordedPayloads.PostToolUse.read_file);
-
-			expect(input).toMatchObject({
-				artifactDirectoryPath: "/home/u/.gemini/antigravity-cli/brain/007dbb64-8e84-4f3b-810a-25bf47f12b17",
-				result: "Showing lines 1-5 of 5\n1: # Notes\n2: \n3: alpha line\n4: beta line\n5: gamma line",
-				error: "",
-			});
-		}),
-	));

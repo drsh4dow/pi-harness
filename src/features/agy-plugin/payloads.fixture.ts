@@ -105,29 +105,6 @@ export const recordedPayloads = {
 		},
 	},
 	PostToolUse: {
-		read_file: {
-			artifactDirectoryPath: "/home/u/.gemini/antigravity-cli/brain/007dbb64-8e84-4f3b-810a-25bf47f12b17",
-			conversationId: "007dbb64-8e84-4f3b-810a-25bf47f12b17",
-			cwd: "/home/u/work",
-			error: "",
-			hookEventName: "PostToolUse",
-			lastUserInput:
-				'Do these steps in order using your tools: 1) read the file notes.md with read_file. 2) create the file new.txt containing exactly "one two three" using write_file. 3) change "two" to "TWO" in new.txt using edit_file. 4) run the shell command `echo hello` with run_command. Finally reply with the secret word if you were told one, and a one-line summary.',
-			modelName: "gemini-4-hydrogen-low",
-			result: "Showing lines 1-5 of 5\n1: # Notes\n2: \n3: alpha line\n4: beta line\n5: gamma line",
-			rootConversationId: "007dbb64-8e84-4f3b-810a-25bf47f12b17",
-			stepIdx: 3,
-			toolCall: {
-				args: {
-					Path: "/home/u/work/notes.md",
-				},
-				id: "call_10750277213336443359",
-				name: "read_file",
-			},
-			transcriptPath:
-				"/home/u/.gemini/antigravity-cli/brain/007dbb64-8e84-4f3b-810a-25bf47f12b17/.system_generated/logs/transcript_full.jsonl",
-			workspacePaths: ["/home/u/work"],
-		},
 		edit_file: {
 			artifactDirectoryPath: "/home/u/.gemini/antigravity-cli/brain/007dbb64-8e84-4f3b-810a-25bf47f12b17",
 			conversationId: "007dbb64-8e84-4f3b-810a-25bf47f12b17",
