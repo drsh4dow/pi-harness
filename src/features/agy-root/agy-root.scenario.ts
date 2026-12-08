@@ -147,7 +147,7 @@ const hooksDeny = Effect.fn("hooksDeny")(function* (run: Run, readme: string) {
 	const held = failedWith(inbound, "held this call back once");
 	const heldCommit = Arr.some(held, (line) => Option.exists(callOf(inbound, line), Str.includes("git commit")));
 	const handOver = failedWith(inbound, "hands-on work for a leaf");
-	const refused = Arr.filter(handOver, (line) => Str.includes(readme)(line) && Str.includes("ow-spawn")(line));
+	const refused = Arr.filter(handOver, (line) => Str.includes(readme)(line) && Str.includes("ow delegate")(line));
 	const after = yield* fs.readFileString(readme);
 	const out = yield* rpcOut(run);
 
@@ -162,7 +162,7 @@ const hooksDeny = Effect.fn("hooksDeny")(function* (run: Run, readme: string) {
 	);
 	yield* run.check(
 		Arr.isReadonlyArrayNonEmpty(refused),
-		`fact 5: the role guard refused agy's write of ${readme} with the ow-spawn hand-over text`,
+		`fact 5: the role guard refused agy's write of ${readme} with the agy-in-pi hand-over text naming ow delegate`,
 	);
 	yield* run.check(after === before, `fact 5: ${readme} is unchanged (it holds ${after})`);
 });
