@@ -139,6 +139,27 @@ test("the root's prompt starts delegates with ow-spawn by its full path and coll
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
+test("inside pi, the root's prompt starts work with ow and ends its turn, and names neither ow-spawn nor hc wait", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const prompt = yield* promptFor({ PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: `${dir}/pi-ow-1.sock` });
+
+			const held = [
+				"ow watch --name <name>",
+				"ow delegate --name <name> --role leaf",
+				"end your turn",
+				"</delegation>\n\n<rules>",
+			];
+
+			expect({
+				missing: missingFrom(prompt, held),
+				standalone: Arr.filter(["ow-spawn", "hc wait --children all", "hc run --bg"], (text) =>
+					Str.includes(text)(prompt),
+				),
+			}).toEqual({ missing: [], standalone: [] });
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
 test("the root's prompt holds pi's delegate and owner rules as a rules block after its delegation block and before its skills", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
