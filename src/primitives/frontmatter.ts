@@ -1,7 +1,7 @@
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
-export interface Frontmatter {
+interface Frontmatter {
 	readonly frontmatter: unknown;
 	readonly body: string;
 }

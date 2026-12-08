@@ -1,4 +1,4 @@
-export { type GuideKind, guidesOf, type Index, indexOf, inContext, Loaded, loadedFrom, type Seen } from "./context.ts";
+export { type GuideKind, guidesOf, type Index, indexOf, inContext, Loaded, loadedFrom } from "./context.ts";
 
 export { guideFiles, loaded } from "./extension.ts";
 
