@@ -175,7 +175,8 @@ An agy session has none of pi's `watch`, `serve`, `delegate`, `group`, `cancel` 
 ```text
 ow watch --name <name> [--deadline <seconds>] -- <command...>
 ow serve --name <name> [--ready <text>] -- <command...>
-ow delegate --name <name> <the ow-spawn flags below> [--continues <ref>]
+ow delegate --name <name> <the ow-spawn flags below>
+ow delegate --continues <ref> [--message <brief> | --message-file <path>] [--group <words>]
 ow group --name <name> <ref>...
 ow cancel <ref>...
 ow wait [--timeout <seconds>] [<ref>...]
