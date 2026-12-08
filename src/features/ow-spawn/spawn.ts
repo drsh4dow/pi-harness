@@ -158,8 +158,8 @@ const failedReviews = (verdicts: string, review: ReviewTarget | undefined) =>
 
 const isFail = ({ result }: { readonly result: string }) => result === "fail";
 
-const errored = (answer: string, why: string): Report => ({
-	lines: [`ow-spawn: ${why}`, `ow-spawn: errored answer=${answer}`],
+const errored = (why: string): Report => ({
+	lines: [`ow-spawn: ${why}`, "ow-spawn: errored"],
 	exitCode: 1,
 });
 
@@ -168,7 +168,7 @@ const reportOf = (verdicts: string, answer: string, outcome: DelegateOutcome) =>
 		Failed: ({ reason }) => {
 			const { reason: kind, detail } = Out.reason(reason);
 
-			return Effect.succeed(errored(answer, `${kind}: ${detail}`));
+			return Effect.succeed(errored(`${kind}: ${detail}`));
 		},
 		Done: ({ verdict }) => {
 			const answered = `ow-spawn: answered answer=${answer}`;
@@ -196,11 +196,7 @@ const reportOf = (verdicts: string, answer: string, outcome: DelegateOutcome) =>
 		},
 	});
 
-const settled = Effect.fn("settled")(function* (
-	{ home, start: { brief, childSession } }: Started,
-	code: number,
-	answer: string,
-) {
+const settled = Effect.fn("settled")(function* ({ home, start: { brief, childSession } }: Started, code: number) {
 	const sessions = yield* PiSessions;
 	const verdicts = verdictsFolder(home);
 	const end = TerminalEnd.Exited({ code: Option.some(code), signal: Option.none() });
@@ -208,7 +204,7 @@ const settled = Effect.fn("settled")(function* (
 	const priorFails = yield* failedReviews(verdicts, brief.review);
 	const outcome = outcomeOf({ brief, childSession, end, reply, priorFails });
 
-	return yield* reportOf(verdicts, answer, outcome);
+	return yield* reportOf(verdicts, answerFileOf(childSession), outcome);
 });
 
 const held = Effect.fn("held")(function* (request: Request) {
@@ -219,12 +215,11 @@ const held = Effect.fn("held")(function* (request: Request) {
 	const ready = yield* started(request);
 	const spec = yield* launched(request, ready);
 	const [binary, ...args] = spec.argv;
-	const answer = answerFileOf(ready.start.childSession);
 	const ran = yield* Effect.result(passthrough({ binary, args, env: spec.env, cwd: spec.cwd, detached: false }));
 
 	return yield* Result.match(ran, {
-		onFailure: ({ message }) => Effect.succeed(errored(answer, message)),
-		onSuccess: (code) => settled(ready, Number(code), answer),
+		onFailure: ({ message }) => Effect.succeed(errored(message)),
+		onSuccess: (code) => settled(ready, Number(code)),
 	});
 });
 

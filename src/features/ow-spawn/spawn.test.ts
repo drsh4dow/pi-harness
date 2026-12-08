@@ -111,27 +111,37 @@ test("a leaf allowed to publish gets the publish mark, which no other child inhe
 
 const failures = [
 	{
-		name: "its child exits non-zero",
+		name: "its child answers, then exits non-zero",
 		world: "exit-2",
 		childExit: 2,
 		why: "exited: exit code 2",
+		answerFile: true,
 	},
-	{ name: "its child leaves no answer", world: "silent", last: Option.none(), why: "exited: exit code 0" },
+	{
+		name: "its child leaves no answer",
+		world: "silent",
+		last: Option.none(),
+		why: "exited: exit code 0",
+		answerFile: false,
+	},
 	{
 		name: "its child's last call ended on a provider error",
 		world: "provider-error",
 		last: providerError("529 overloaded"),
 		why: "errored: 529 overloaded",
+		answerFile: false,
 	},
 ];
 
-test.each(failures)("ow-spawn says why, ends on an errored line and exits 1 when $name", ({ why, ...run }) =>
-	spawned({ argv: [...leaf, "--message", "Do it."], ...run }, (got) => {
-		expect(got.report).toEqual({
-			lines: [`ow-spawn: ${why}`, `ow-spawn: errored answer=${got.answer}`],
-			exitCode: 1,
-		});
-	}),
+test.each(failures)(
+	"ow-spawn says why, ends on an errored line that names no answer file, and exits 1 when $name",
+	({ why, answerFile, ...run }) =>
+		spawned({ argv: [...leaf, "--message", "Do it."], ...run }, (got) => {
+			expect({ report: got.report, answerFile: Arr.contains(got.left, `${got.session}.answer.md`) }).toEqual({
+				report: { lines: [`ow-spawn: ${why}`, "ow-spawn: errored"], exitCode: 1 },
+				answerFile,
+			});
+		}),
 );
 
 const reviewing = [...leaf, "--message", "Review it.", "--reviews", "7"];
