@@ -32,9 +32,23 @@ const flagOf = (key: string) => `--${Str.kebabCase(key)}`;
 
 const keyed = (keys: ReadonlyArray<string>) => new Map(Arr.map(keys, (key) => [flagOf(key), key] as const));
 
-const valuedFlags = keyed([...valued, "messageFile"]);
+interface FlagTable {
+	readonly valued: ReadonlyMap<string, string>;
+	readonly switches: ReadonlyMap<string, string>;
+	readonly takesWords: boolean;
+}
 
-const switchFlags = keyed(switches);
+const flagTable = ({
+	valued: valuedKeys,
+	switches: switchKeys = [],
+	takesWords = false,
+}: {
+	readonly valued: ReadonlyArray<string>;
+	readonly switches?: ReadonlyArray<string>;
+	readonly takesWords?: boolean;
+}): FlagTable => ({ valued: keyed(valuedKeys), switches: keyed(switchKeys), takesWords });
+
+const spawnFlags = flagTable({ valued: [...valued, "messageFile"], switches });
 
 export const usage =
 	'usage: hc run --bg --name <name> -- ow-spawn --role leaf|owner --model <alias> --goal "<one sentence>" (--message "<brief>" | --message-file <path>) [--cwd <dir>] [--reviews <pr number or URL>] [--allow-publish] [--instructions-file <path>] [--design yours|<sketch path>] [--state <dir>] [--group "<words>"]';
@@ -45,58 +59,68 @@ export const asksForHelp = (argv: ReadonlyArray<string>) =>
 interface Flags {
 	readonly values: Readonly<Record<string, string>>;
 	readonly switched: Readonly<Record<string, true>>;
+	readonly words: ReadonlyArray<string>;
 }
 
-const noFlags: Flags = { values: {}, switched: {} };
+const noFlags: Flags = { values: {}, switched: {}, words: [] };
 
-const flagsIn = (argv: ReadonlyArray<string>, found = noFlags): Result.Result<Flags, string> => {
+const flagsFrom = (table: FlagTable, argv: ReadonlyArray<string>, found: Flags): Result.Result<Flags, string> => {
 	const [flag, value, ...rest] = argv;
 
 	if (flag === undefined) {
 		return Result.succeed(found);
 	}
 
-	const switchKey = switchFlags.get(flag);
-	const key = switchKey ?? valuedFlags.get(flag);
+	const switchKey = table.switches.get(flag);
+	const key = switchKey ?? table.valued.get(flag);
 
 	if (key !== undefined && (key in found.values || key in found.switched)) {
 		return Result.fail(`${flag} is given twice`);
 	}
 
 	if (switchKey !== undefined) {
-		return flagsIn(Arr.drop(argv, 1), { ...found, switched: { ...found.switched, [switchKey]: true } });
+		return flagsFrom(table, Arr.drop(argv, 1), { ...found, switched: { ...found.switched, [switchKey]: true } });
 	}
 
 	if (key === undefined) {
-		return Result.fail(`${flag} is not a flag`);
+		return table.takesWords && !Str.startsWith("-")(flag)
+			? flagsFrom(table, Arr.drop(argv, 1), { ...found, words: [...found.words, flag] })
+			: Result.fail(`${flag} is not a flag`);
 	}
 
 	return value === undefined
 		? Result.fail(`${flag} needs a value`)
-		: flagsIn(rest, { ...found, values: { ...found.values, [key]: value } });
+		: flagsFrom(table, rest, { ...found, values: { ...found.values, [key]: value } });
 };
+
+const flagsIn = ({ table, argv }: { readonly table: FlagTable; readonly argv: ReadonlyArray<string> }) =>
+	flagsFrom(table, argv, noFlags);
+
+const bothBriefs = "give the brief with --message or --message-file, not both";
+
+const briefFile = Effect.fn("briefFile")(function* (cwd: string, file: string) {
+	const sources = yield* BriefSources;
+	const path = yield* Path.Path;
+
+	return yield* Effect.mapError(
+		sources.read(path.resolve(cwd, file)),
+		({ why }) => `cannot read --message-file ${file}: ${why}`,
+	);
+});
 
 const briefOf = Effect.fn("briefOf")(function* (cwd: string, values: Flags["values"]) {
 	const message = Rec.get(values, "message");
 	const file = Rec.get(values, "messageFile");
 
 	if (Option.isSome(message)) {
-		return Option.isSome(file)
-			? yield* Effect.fail("give the brief with --message or --message-file, not both")
-			: message.value;
+		return Option.isSome(file) ? yield* Effect.fail(bothBriefs) : message.value;
 	}
 
 	if (Option.isNone(file)) {
 		return yield* Effect.fail("give the brief with --message or --message-file");
 	}
 
-	const sources = yield* BriefSources;
-	const path = yield* Path.Path;
-
-	return yield* Effect.mapError(
-		sources.read(path.resolve(cwd, file.value)),
-		({ why }) => `cannot read --message-file ${file.value}: ${why}`,
-	);
+	return yield* briefFile(cwd, file.value);
 });
 
 export const callOf = Effect.fn("callOf")(function* ({
@@ -108,7 +132,7 @@ export const callOf = Effect.fn("callOf")(function* ({
 	readonly cwd: string;
 	readonly parent: Self;
 }) {
-	const { values, switched } = yield* Effect.fromResult(flagsIn(argv));
+	const { values, switched } = yield* Effect.fromResult(flagsIn({ table: spawnFlags, argv }));
 	const message = yield* briefOf(cwd, values);
 	const call = { ...Rec.remove(values, "messageFile"), ...switched, message };
 	const params = delegateParams({ table: modelTable, roles: childRoles(parent), inheritsGoal: false });
