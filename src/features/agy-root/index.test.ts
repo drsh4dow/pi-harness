@@ -147,16 +147,34 @@ const fakeAgyDied: unknown = expect.any(String);
 
 const idle = { agyCalled: false, bundled: false, models: ["default", "gemini-4-neon"] };
 
-const launched = ["plugin validate", "plugin install", "acp --agent pi-root --dangerously-skip-permissions"];
+const launched = (world: string) => [
+	"plugin validate",
+	"plugin install",
+	`acp --agent pi-root --dangerously-skip-permissions --add-dir ${world}/home/.cache/pi-agent/agy/skill-mask`,
+];
+
+const maskStub = `---
+description: Left out by the pi harness, which leaves ~/.agents/skills out of the agy root as pi does.
+disable-model-invocation: true
+---
+`;
 
 test(
-	"a Pi session on a fresh agent dir lists antigravity/gemini-4-neon, builds no hook bundle and runs no agy until a turn on an antigravity model, which installs the plugin and starts agy acp as the root of a harness session",
+	"a Pi session on a fresh agent dir lists antigravity/gemini-4-neon, builds no hook bundle and runs no agy until a turn on an antigravity model, which installs the plugin, masks the user's skills and starts agy acp as the root of a harness session",
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
+				const fs = yield* FileSystem.FileSystem;
 				const world = yield* worldWith({ name: "launched" });
 
+				yield* fs.makeDirectory(`${world}/home/.agents/skills/omarchy`, { recursive: true });
+				yield* fs.writeFileString(`${world}/home/.agents/skills/omarchy/SKILL.md`, "---\nname: omarchy\n---\n");
+
 				const got = yield* piIn(world, ["turn"]);
+
+				const masked = yield* fs.readFileString(
+					`${world}/home/.cache/pi-agent/agy/skill-mask/.agents/skills/omarchy/SKILL.md`,
+				);
 
 				expect({
 					pi: got.pi,
@@ -166,6 +184,7 @@ test(
 						Order.String,
 					),
 					path: Arr.filter(got.env, Str.startsWith(`PATH=${world}/agent/bin:${world}/fake:`)).length,
+					masked,
 				}).toEqual({
 					pi: {
 						provider: agyRootProvider,
@@ -174,9 +193,10 @@ test(
 						notices: [],
 						ownMark: "unset",
 					},
-					calls: launched,
+					calls: launched(world),
 					marked: ["PI_HARNESS_AGY=1", "PI_OWNED_WORK_ROLE=root"],
 					path: 1,
+					masked: maskStub,
 				});
 			}).pipe(Effect.provide(NodeServices.layer)),
 		),
@@ -205,7 +225,7 @@ test(
 						notices: [[refusal, "error"]],
 						ownMark: "unset",
 					},
-					calls: launched,
+					calls: launched(world),
 				});
 			}).pipe(Effect.provide(NodeServices.layer)),
 		),

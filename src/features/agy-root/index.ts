@@ -11,10 +11,12 @@ import antigravityAcp from "pi-antigravity-acp/src/index.ts";
 import {
 	agyBaseModel,
 	buildHook,
+	cacheHomeOf,
 	globalRuleTextMessage,
 	hookFiles,
 	rootSessionEnv,
 	syncPlugin,
+	syncSkillMask,
 } from "#src/client/agy/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
@@ -29,12 +31,16 @@ const rootLaunch = Effect.fn("rootLaunch")(
 		const path = yield* Path.Path;
 		const agent = path.resolve(agentDir);
 		const binDir = path.join(agent, "bin");
+		const home = env["HOME"] ?? "~";
+		const cacheHome = yield* Effect.fromOption(cacheHomeOf(env), () => "neither XDG_CACHE_HOME nor HOME is set");
 
 		yield* buildHook(hookFiles(agent));
-		yield* syncPlugin({ binDir, home: env["HOME"] ?? "~" });
+		yield* syncPlugin({ binDir, home });
+
+		const skillMask = yield* syncSkillMask({ home, cacheHome });
 
 		return {
-			args: ["acp", "--agent", "pi-root", "--dangerously-skip-permissions"],
+			args: ["acp", "--agent", "pi-root", "--dangerously-skip-permissions", "--add-dir", skillMask],
 			env: rootSessionEnv({ binDir, env }),
 		};
 	},
