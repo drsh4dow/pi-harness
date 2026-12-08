@@ -15,4 +15,5 @@ export const liveScenarios = [
 	"src/features/ow-spawn/fan-out.scenario.ts",
 	"src/features/agy-root/agy-root.scenario.ts",
 	"src/features/agy-root/agy-leaf.scenario.ts",
+	"src/features/agy-root/agy-wake.scenario.ts",
 ];
