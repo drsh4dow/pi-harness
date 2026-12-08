@@ -202,7 +202,7 @@ const allowedPackages = ["effect", "@effect/platform-node", "@effect/platform-no
 const byteCap = 271_000;
 
 test(
-	"the real agy-hook bundle links only effect, the node platform and pi-ai's utils, and stays under its byte cap",
+	"the real agy-hook bundle links only effect, the node platform and pi-ai's utils, ships its bytecode, and stays under its byte cap",
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
@@ -212,6 +212,7 @@ test(
 				const { outfile } = hookFiles(folder);
 				const { inputs } = yield* buildHook({ entry: `${root}/agent/bin/agy-hook.ts`, outfile });
 				const { size } = yield* fs.stat(outfile);
+				const bytecode = yield* fs.exists(`${outfile}.jsc`);
 				const linked = Arr.filter(inputs, Str.includes("/node_modules/"));
 				const packages = Arr.map(linked, (input) => linkedPackage.exec(input)?.groups?.["name"] ?? input);
 
@@ -223,7 +224,8 @@ test(
 							Str.includes("/node_modules/@earendil-works/pi-ai/")(input) &&
 							!Str.includes("/dist/utils/")(input),
 					),
-				}).toEqual({ unexpected: [], piAiOutsideUtils: [] });
+					bytecode,
+				}).toEqual({ unexpected: [], piAiOutsideUtils: [], bytecode: true });
 				expect(Number(size)).toBeLessThanOrEqual(byteCap);
 			}).pipe(Effect.provide(services)),
 		),

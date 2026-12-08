@@ -87,7 +87,7 @@ Terms from the owned-work feature.
 - **Staged files.** A delegate's task message and its **brief**, written beside its child session for it to read.
 - **Source stamp.** A hash of the source files that lay out a stored value, such as the owned-work ledger, so a reload can tell whether the code that wrote the value changed. An unreadable file gives a stamp no other read shares, so it never matches.
 - **Subscribed at.** The monotonic clock reading taken when the hc subscription that reported a list of terminals began. A live spawn missing from that list counts as lost only if the ledger learned of it before this reading.
-- **Hook bundle.** The agy hook built into one file, `agent/build/agy-hook.js`, that carries the **source stamp** of the files it was built from. A harness hook run whose stamp no longer matches rebuilds the bundle and answers from it, and denies the tool call when the rebuild fails.
+- **Hook bundle.** The agy hook built into one file, `agent/build/agy-hook.js`, with its bytecode beside it in `agent/build/agy-hook.js.jsc`, that carries the **source stamp** of the files it was built from. A harness hook run whose stamp no longer matches rebuilds the bundle and answers from it, and denies the tool call when the rebuild fails.
 
 ## Skill menu
 
