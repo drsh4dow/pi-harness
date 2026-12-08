@@ -252,6 +252,7 @@ test("openWorld: the agent folder links into agentDir, but auth.json, which link
 
 			expect(auth).toBe(`${tmp}/human/.pi/agent/auth.json`);
 			expect(shipped["extensions"]).toBe(`${world.agentDir}/extensions`);
+			expect(shipped["settings.json"]).toBeUndefined();
 			expect(Arr.filter(Rec.values(shipped), (target) => !Str.startsWith(`${world.agentDir}/`)(target))).toEqual([]);
 		}),
 	));
@@ -377,15 +378,22 @@ const readJson = Effect.fn("readJson")(function* (file: string) {
 test("openWorld: the setup's settings and models land in the run's agent folder", () =>
 	run(
 		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+
 			const { seen } = yield* inWorld({
 				setup: { settings: { compaction: { enabled: false } }, models: { "ultra-a": override } },
 				during: ({ layout: { agent } }) =>
-					Effect.all({ settings: readJson(`${agent}/settings.json`), models: readJson(`${agent}/models.json`) }),
+					Effect.all({
+						settings: readJson(`${agent}/settings.json`),
+						models: readJson(`${agent}/models.json`),
+						settingsLink: Effect.option(fs.readLink(`${agent}/settings.json`)),
+					}),
 			});
 
 			expect(seen).toEqual({
 				settings: { compaction: { enabled: false } },
 				models: { providers: { "ultra-a": override } },
+				settingsLink: Option.none(),
 			});
 		}),
 	));
