@@ -89,7 +89,8 @@ const started = Effect.fn("started")(function* ({ argv, env, cwd }: Request) {
 		notStarted(`terminal ${terminal} has no name: start it with ${hcRun}`),
 	);
 
-	const modelRegistry = yield* Models;
+	const { load } = yield* Models;
+	const modelRegistry = yield* Effect.mapError(load, notStarted);
 	const ctx: Caller = { cwd, model: undefined, modelRegistry, sessionManager: { getBranch: () => [] } };
 	const place = { cwd, dir: delegatesFolder(home) };
 	const asked = { ctx, table: modelTable, roles: childRoles(parent), inherited: Option.none(), place };
