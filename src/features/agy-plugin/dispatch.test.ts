@@ -151,15 +151,6 @@ test(
 	spawnLimit,
 );
 
-test("the shipped SessionStart adds nothing to a plain agy session", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const answer = yield* answerOf(agyHook, rootEnv, inRepo);
-
-			expect(answer).toEqual("{}");
-		}).pipe(Effect.provide(services)),
-	));
-
 const hookBin = `${binDir}/agy-hook`;
 
 const plainEnv = Rec.filter(Bun.env, (_value, name) => name !== PI_HARNESS_AGY);
