@@ -22,6 +22,7 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import {
+	type ControlSocketError,
 	controlSocketOf,
 	ownProcess,
 	type PiCli,
@@ -137,8 +138,17 @@ const sessionOf = (pi: SessionPi, start: Start) =>
 		const session: Session = runtimeOf(pi, start, self);
 		const tools = Tools.register(pi, session.host, self, placeOf(self, ctx, env), ctx.sessionManager);
 
+		const unbridged = ({ path, why }: ControlSocketError) =>
+			Effect.sync(() => {
+				ctx.ui.notify(`ow cannot reach this session, its control socket ${path} did not open: ${why}`, "warning");
+			});
+
 		const bridged = Self.$is("Root")(self)
-			? Bridge.opened({ host: session.host, path: socket, ctx, tools })
+			? Effect.catchTag(
+					Bridge.opened({ host: session.host, path: socket, ctx, tools }),
+					"ControlSocketError",
+					unbridged,
+				)
 			: Effect.void;
 
 		return Effect.as(bridged, session);
