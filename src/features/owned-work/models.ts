@@ -11,7 +11,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { agyModel, agyReady, globalRuleTextMessage, syncPlugin } from "#src/client/agy/index.ts";
+import { agyModel, agyReady, agyRootProvider, globalRuleTextMessage, syncPlugin } from "#src/client/agy/index.ts";
 import { accountOf, type PlanReader, roomiestAccount } from "#src/features/claude-accounts/index.ts";
 import { BadDelegate } from "./work.ts";
 
@@ -229,6 +229,12 @@ const agyPreflight = Effect.gen(function* () {
 export const modelOf = Effect.fn("modelOf")(function* (ctx: ModelCaller, table: ModelTable, name: ModelName) {
 	const resolved = yield* resolvedOf(ctx, table, name);
 	const { whyClause } = resolved;
+
+	if (resolved.model.provider === agyRootProvider) {
+		return yield* BadDelegate.make({
+			why: `model ${modelKeyOf(resolved.model)}${whyClause} runs on provider ${agyRootProvider}, which only the agy root loads, so its delegate could not start: name the alias review for a Gemini delegate, or name another model`,
+		});
+	}
 
 	if (runsOnAgy(resolved.model)) {
 		yield* Effect.mapError(agyPreflight, (why) =>
