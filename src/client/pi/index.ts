@@ -25,3 +25,5 @@ export {
 	spendSince,
 	stepsFileOf,
 } from "./sessions/index.ts";
+
+export { ControlSocketError, controlSocketOf, listen, request } from "./socket/index.ts";
