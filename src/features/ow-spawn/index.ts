@@ -8,6 +8,8 @@ import { childExtensions } from "#src/features/owned-work/index.ts";
 import { ghLayer } from "#src/features/pr/index.ts";
 import { modelsLayer } from "./models.ts";
 
+export { ow } from "./ow.ts";
+
 export { owSpawn } from "./spawn.ts";
 
 export const owSpawnLayer = Layer.mergeAll(
