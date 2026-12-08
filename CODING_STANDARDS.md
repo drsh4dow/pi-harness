@@ -14,7 +14,7 @@ One runtime, the bun process that pi and the bin commands run in, so `src/` is t
 - **Pi host.** `src/client/pi/host/` is the one place that runs an Effect.
 - **Git.** `src/client/git/` runs git with the caller's repository variables, such as `GIT_DIR`, dropped.
 - **Child process.** `src/client/child-process/` runs a command for its stdout, for the git, gh and agy clients and the agy plugin's `agy-prompt` call, or hands it the caller's terminal, for the `git` and `gh` wrappers in `agent/bin/` and the delegate that ow-spawn runs.
-- **Agy.** `src/client/agy/` holds what a harness session of the Antigravity CLI is made of: its env variables, agents and tools, launch flags, hook wire types and plugin install.
+- **Agy.** `src/client/agy/` holds what a harness session of the Antigravity CLI is made of: its env variables, agents and tools, harness settings, launch flags, hook wire types and plugin install.
 - **Primitives.** `src/primitives/` knows no feature and owns no state.
 - **Inner module.** Any folder inside a feature, a client or `devtools/<name>/` holds a concept with its own `index.ts`.
 - **Test code.** `*.test.ts`, `*.fixture.ts` and `*.scenario.ts` files sit beside their subject.
@@ -31,6 +31,7 @@ Each durable value has one writer.
 - **GitHub merges.** `src/client/github/gh/`.
 - **Verdicts, check receipts and queues, the web cache.** `src/client/github/verdicts/`, `src/client/checks/`, `src/client/web-cache/`.
 - **The installed agy plugin, `~/.gemini/config/plugins/pi-harness/`.** `src/client/agy/`, through `agy plugin install`.
+- **The harness settings in agy's settings file, `~/.gemini/antigravity-cli/settings.json`.** `src/client/agy/`. agy writes the file's other keys.
 - **Delegate staged files, the reply file, systemd units, hc terminals, the heartbeat log.** `src/client/pi/cli/`, `src/client/pi/sessions/`, `src/client/terminals/systemd/`, `src/client/terminals/hc/`, `src/client/terminals/heartbeat/`.
 - **An agy delegate's print output, `<id>.agy.json`.** The `tee` in the print run that `src/client/agy/` builds.
 - **The agy root's model list, `antigravity/catalog.json` in the user agent folder.** The `pi-antigravity-acp` package.

@@ -2,8 +2,9 @@
 
 ## Layout
 
-- **Host.** The program that loads an entrypoint: pi, or agy, the Antigravity CLI, in a harness session. An orchestrator starts a delegate with pi's `delegate` tool, or in agy with ow-spawn through hc.
-- **Harness session.** An agy session started with `PI_HARNESS_AGY=1`, as pi starts it for an **agy root** and for an **agy delegate**. Only a harness session gets the plugin's hooks and prompt, so a plain agy session runs untouched.
+- **Host.** The program that loads an entrypoint: pi, or agy, the Antigravity CLI. A command that agy runs has agy's own `ANTIGRAVITY_AGENT=1` in its environment, and a delegate's environment drops every `ANTIGRAVITY_*` variable. An orchestrator starts a delegate with pi's `delegate` tool, or in agy with ow-spawn through hc.
+- **Harness session.** An agy session on a machine where pi has written the plugin and the **harness settings** into agy's own config. Every agy session there is one, whether pi starts it for an **agy root** or an **agy delegate**, or the human types `agy` in a shell. It gets the plugin's hooks and prompt, and agy asks for no permissions. Its role comes from `PI_OWNED_WORK_ROLE`, and a session without that variable is a root.
+- **Harness settings.** The keys pi sets in agy's own settings file, `~/.gemini/antigravity-cli/settings.json`, before it starts agy. Today the one key is `"toolPermission": "always-proceed"`. pi keeps every other key in the file, and writes nothing when the keys already hold these values.
 - **Entrypoint.** The file the host loads for one extension or one command. It only wires a feature into pi or argv.
 - **Feature.** One piece of harness behavior, kept in its own folder.
 - **Client.** The one writer of a durable value, or a typed adapter to one outside system such as hc, systemd or pi's session store.
@@ -63,8 +64,8 @@ Terms from the owned-work feature.
 - **Design.** Who settled the shape of an owner's slice: a sketch made before the hand-off, which the owner builds to, or the owner itself as it builds.
 - **Leaf.** A delegate handed one bounded task, such as a search, a review, a verification lane or a scoped edit, that starts no delegates.
 - **Read-only delegate.** A delegate started without the edit and write tools. Read-only is apart from the **role**: a leaf can edit what its task scopes.
-- **Agy delegate.** A delegate whose model runs on the `agy` provider, such as the `review` alias. It runs unmodified Antigravity CLI in print mode in place of a child pi, its answer is the response of that run, and a **continuation** resumes the agy conversation of its last run.
-- **Agy root.** A root that runs on agy inside pi: the `pi-root` agent in the harness session that pi starts with `agy acp`, on the first message to a model of the `antigravity` provider or on an `/agy mode`, `/agy login`, `/agy logout` or `/agy sessions` command under any model. agy runs its own loop and tools, and pi shows its stream. It has no `delegate` tool, so it starts each delegate with **ow-spawn**.
+- **Agy delegate.** A delegate whose model runs on the `agy` provider, such as the `review` alias. It runs unmodified Antigravity CLI in print mode in place of a child pi, as the `pi-leaf` agent, or as the `pi-read-only` agent when it is a **read-only delegate** or a verifier. Its answer is the response of that run, and a **continuation** resumes the agy conversation of its last run.
+- **Agy root.** A root that runs on agy inside pi: the `pi-root` agent in the harness session that pi starts with `agy acp --agent pi-root`, on the first message to a model of the `antigravity` provider or on an `/agy mode`, `/agy login`, `/agy logout` or `/agy sessions` command under any model. agy runs its own loop and tools, and pi shows its stream. It has no `delegate` tool, so it starts each delegate with **ow-spawn**.
 - **Global rule file.** A rule file under `~/.gemini` that agy loads into every session: `AGENTS.md` or `GEMINI.md` in `~/.gemini` or `~/.gemini/config`, or a `.md` file in `~/.gemini/config/rules`. An agy root and agy delegates refuse to start while one holds text.
 - **Skill mask.** The folder `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/skill-mask` that pi passes to an **agy root** with `--add-dir`. It holds a stub `.agents/skills/<name>/SKILL.md` with `disable-model-invocation: true` for each skill in `~/.agents/skills`, so agy leaves those skills out of the root's prompt as pi does. agy reads the folder as a workspace, and a workspace skill wins over a user skill of the same name.
 - **ow-spawn.** The command an agy root runs through `hc run --bg --name <name>` to start one delegate, with flags named after the `delegate` tool's parameters. It runs the delegate in that hc terminal until the delegate exits. When the delegate answered, ow-spawn writes the **answer** file and, for `--reviews`, the **verdict**, and names both on its last line.
@@ -93,7 +94,7 @@ Terms from the owned-work feature.
 - **Staged files.** A delegate's task message and its **brief**, written beside its child session for it to read.
 - **Source stamp.** A hash of the source files that lay out a stored value, such as the owned-work ledger, so a reload can tell whether the code that wrote the value changed. An unreadable file gives a stamp no other read shares, so it never matches.
 - **Subscribed at.** The monotonic clock reading taken when the hc subscription that reported a list of terminals began. A live spawn missing from that list counts as lost only if the ledger learned of it before this reading.
-- **Hook bundle.** The agy hook built into one file, `agent/build/agy-hook.js`, with its bytecode beside it in `agent/build/agy-hook.js.jsc`, that carries the **source stamp** of the files it was built from. A harness hook run whose stamp no longer matches rebuilds the bundle and answers from it, and denies the tool call when the rebuild fails.
+- **Hook bundle.** The agy hook built into one file, `agent/build/agy-hook.js`, with its bytecode beside it in `agent/build/agy-hook.js.jsc`, that carries the **source stamp** of the files it was built from. A hook run whose stamp no longer matches rebuilds the bundle and answers from it, and denies the tool call when the rebuild fails.
 
 ## Skill menu
 
