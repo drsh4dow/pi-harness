@@ -34,15 +34,6 @@ export const sessionRole = (
 	env: Readonly<Record<string, string | undefined>>,
 ): Effect.Effect<"root" | "leaf", Schema.SchemaError> => decodeRole(env[PI_OWNED_WORK_ROLE] ?? "root");
 
-export const nativeSubagentTools = [
-	"invoke_subagent",
-	"define_subagent",
-	"manage_subagents",
-	"send_message",
-	"swarm",
-	"run_workflow",
-] as const;
-
 type Writes = "outside-workspace" | "none" | "anywhere";
 
 const deniedPaths: Readonly<Record<Writes, (workspace: string) => ReadonlyArray<string>>> = {
