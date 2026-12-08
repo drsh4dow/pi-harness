@@ -11,4 +11,5 @@ export const liveScenarios = [
 	"src/features/compaction/compaction.scenario.ts",
 	"src/features/compaction/overflow.scenario.ts",
 	"src/features/pr/merge-gate.scenario.ts",
+	"src/features/ow-spawn/fan-out.scenario.ts",
 ];
