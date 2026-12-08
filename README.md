@@ -131,7 +131,7 @@ Section 5 of the [Antigravity terms](https://antigravity.google/terms/) says Goo
 ### Pick an agy model in pi
 
 1. Open pi in a Herdr terminal, in the repo you want to work on.
-2. Type `/model` and pick `antigravity/gemini-4-neon`. Until pi first connects to `agy`, the list holds only `antigravity/default`, the model `agy` itself is set to. The first time, pick `antigravity/default`, type `/agy mode` and press Esc. `agy` then reports its models, and from then on `/model` lists `gemini-4-neon`.
+2. Type `/model` and pick `antigravity/gemini-4-neon`. Once pi first connects to `agy`, the list also holds every other model `agy` reports.
 3. Press Shift+Tab until the thinking level reads `xhigh`.
 
 To start at `xhigh` each time, add the model to `modelThinkingLevels` in your own `~/.pi/agent/settings.json`:
