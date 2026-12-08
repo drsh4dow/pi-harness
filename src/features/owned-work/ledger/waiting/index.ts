@@ -113,8 +113,8 @@ const stop = ({
 	readonly ctx: Pick<ExtensionContext, "hasPendingMessages">;
 }): Effect.Effect<void> => Effect.raceAll([Effect.sleep(after), messageQueued(ctx), aborted(signal)]);
 
-const runningNote = (running: ReadonlyArray<WorkRef>, messagePending: boolean) =>
-	messagePending
+const runningNote = (running: ReadonlyArray<WorkRef>, endTurn: boolean) =>
+	endTurn
 		? `${Arr.join(running, ", ")} still run, and each result wakes you once you end your turn.`
 		: `${Arr.join(running, ", ")} still run. Call wait again, or end your turn and each result wakes you.`;
 
@@ -148,7 +148,11 @@ const readyNote = (ready: ReadonlyArray<WorkRef>) =>
 
 const peekNotes = ({ ready, running }: Peeked, messagePending: boolean): Array<string> =>
 	Arr.isReadonlyArrayNonEmpty(ready)
-		? [readyNote(ready), ...(messagePending ? [messageNote] : [])]
+		? [
+				readyNote(ready),
+				...(Arr.isReadonlyArrayNonEmpty(running) ? [runningNote(running, true)] : []),
+				...(messagePending ? [messageNote] : []),
+			]
 		: notesOf({ results: [], running }, messagePending);
 
 const peekOut = (peeked: Peeked, messagePending: boolean) => ({

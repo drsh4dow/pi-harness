@@ -1,10 +1,5 @@
 import { type JsonValue, uuidv7 } from "@earendil-works/pi-ai";
-import {
-	defineTool,
-	type ExtensionAPI,
-	type ExtensionContext,
-	type ToolDefinition,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
@@ -205,7 +200,7 @@ const watchTool = (runtime: Runtime, place: Place) =>
 	}) satisfies ToolDefinition<typeof WatchParams, JsonValue>;
 
 const groupTool = (runtime: Runtime) =>
-	defineTool({
+	({
 		name: "group",
 		label: "group",
 		description: "Move work you hold into one group, which wakes you instead of its members.",
@@ -214,10 +209,10 @@ const groupTool = (runtime: Runtime) =>
 		outputSchema: HandleOut,
 		execute: (_id, { name, of }, signal) =>
 			runTool(runtime, signal)((ledger) => ledger.group({ name, members: refsOf(of) }), Out.handle),
-	});
+	}) satisfies ToolDefinition<typeof GroupParams, JsonValue>;
 
 const cancelTool = (runtime: Runtime) =>
-	defineTool({
+	({
 		name: "cancel",
 		label: "cancel",
 		description:
@@ -229,7 +224,16 @@ const cancelTool = (runtime: Runtime) =>
 				(ledger) => ledger.cancel(refsOf(of)),
 				(results) => ({ results: Arr.map(results, Out.result) }),
 			),
-	});
+	}) satisfies ToolDefinition<typeof RefsParams, JsonValue>;
+
+const waitingFor = (
+	{ of, timeout }: Static<typeof WaitParams>,
+	signal: AbortSignal | undefined,
+	ctx: Pick<ExtensionContext, "hasPendingMessages">,
+) => ({
+	scope: Option.map(Option.fromUndefinedOr(of), refsOf),
+	stop: Waiting.stop({ after: Duration.seconds(timeout ?? waitTimeout.default), signal, ctx }),
+});
 
 const waitTool = (runtime: Runtime) =>
 	({
@@ -240,9 +244,8 @@ const waitTool = (runtime: Runtime) =>
 		exposure: "model-only",
 		executionMode: "sequential",
 		parameters: WaitParams,
-		execute: (_id, { of, timeout }, signal, _update, ctx: Pick<ExtensionContext, "hasPendingMessages">) => {
-			const scope = Option.map(Option.fromUndefinedOr(of), refsOf);
-			const stop = Waiting.stop({ after: Duration.seconds(timeout ?? waitTimeout.default), signal, ctx });
+		execute: (_id, call, signal, _update, ctx: Pick<ExtensionContext, "hasPendingMessages">) => {
+			const { scope, stop } = waitingFor(call, signal, ctx);
 
 			const tool = Effect.flatMap(Ledger, (ledger) => ledger.wait(scope, stop)).pipe(
 				Effect.matchEffect({
@@ -262,22 +265,37 @@ const register = (
 	place: Place,
 	session: Pick<ExtensionContext["sessionManager"], "getSessionDir" | "getSessionId">,
 ) => {
-	pi.registerTool(serveTool(runtime));
-	pi.registerTool(watchTool(runtime, place));
-	pi.registerTool(groupTool(runtime));
-	pi.registerTool(cancelTool(runtime));
-	pi.registerTool(waitTool(runtime));
-
 	const roles = childRoles(self);
 
-	if (Arr.isReadonlyArrayNonEmpty(roles)) {
-		const ownSession = Self.$is("Delegate")(self)
-			? Option.some({ dir: session.getSessionDir(), id: session.getSessionId() })
-			: Option.none();
+	const ownSession = Self.$is("Delegate")(self)
+		? Option.some({ dir: session.getSessionDir(), id: session.getSessionId() })
+		: Option.none();
 
-		pi.registerTool(delegateTool(runtime, roles, place, modelTable, ownSession));
+	const tools = {
+		serve: serveTool(runtime),
+		watch: watchTool(runtime, place),
+		group: groupTool(runtime),
+		cancel: cancelTool(runtime),
+		wait: waitTool(runtime),
+		delegate: Arr.isReadonlyArrayNonEmpty(roles)
+			? Option.some(delegateTool(runtime, roles, place, modelTable, ownSession))
+			: Option.none(),
+	};
+
+	pi.registerTool(tools.serve);
+	pi.registerTool(tools.watch);
+	pi.registerTool(tools.group);
+	pi.registerTool(tools.cancel);
+	pi.registerTool(tools.wait);
+
+	for (const delegate of Option.toArray(tools.delegate)) {
+		pi.registerTool(delegate);
 	}
+
+	return tools;
 };
+
+export type Registered = ReturnType<typeof register>;
 
 export type ToolServices = Gh | BriefSources | ClaudeUsage | SourceStamp;
 
@@ -287,5 +305,6 @@ export const Tools = {
 	serve: serveTool,
 	watch: watchTool,
 	wait: waitTool,
+	waitingFor,
 	layer: Layer.mergeAll(ghLayer, briefSourcesLayer, claudeUsageFetchLayer, sourceStampLayer),
 };
