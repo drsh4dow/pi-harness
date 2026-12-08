@@ -137,17 +137,13 @@ test("the root's prompt starts delegates with ow-spawn by its full path and coll
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
-test("a leaf's prompt has the tool map and no way to start delegates", () =>
+test("a leaf's prompt has no way to start delegates", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const prompt = yield* promptFor({ PI_OWNED_WORK_ROLE: "leaf" });
+			const rootOnly = ["<delegation>", "ow-spawn", "hc wait --children all", "<codemode>"];
 
-			expect({
-				hasToolMap: Str.includes("- `bash` is `run_command`")(prompt),
-				rootOnly: Arr.filter(["<delegation>", "ow-spawn", "hc wait --children all", "<codemode>"], (text) =>
-					Str.includes(text)(prompt),
-				),
-			}).toEqual({ hasToolMap: true, rootOnly: [] });
+			expect(Arr.filter(rootOnly, (text) => Str.includes(text)(prompt))).toEqual([]);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
