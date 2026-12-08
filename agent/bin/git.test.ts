@@ -24,6 +24,9 @@ done
 exec ${realGit} "$@"
 `;
 
+const fakeMise = (which: number) =>
+	`#!/bin/sh\ncase "$1" in which) exit ${String(which)} ;; esac\nprintf SHIM; printf '[%s]' "$@"\n`;
+
 const repository = `set -e
 git init -q -b work repo
 cd repo
@@ -62,6 +65,16 @@ const worldIn = (root: string) =>
 					mode: 0o755,
 				}),
 		);
+
+		for (const [mise, which] of [
+			["mise-active", 0],
+			["mise-inactive", 1],
+		] as const) {
+			yield* fs.makeDirectory(`${root}/${mise}/shims`, { recursive: true });
+			yield* fs.writeFileString(`${root}/${mise}/mise`, fakeMise(which), { mode: 0o755 });
+			yield* fs.symlink("../mise", `${root}/${mise}/shims/git`);
+		}
+
 		const shim = yield* fs.readFileString(`${import.meta.dirname}/git`);
 
 		yield* fs.writeFileString(`${root}/other/git`, shim, { mode: 0o755 });
@@ -234,6 +247,20 @@ const rows: ReadonlyArray<Row> = [
 		path: "<root>/bin:<root>/other:<root>/real:<root>/tools",
 		args: ["-c", "core.pager=cat", "log", "--format=%s", "-1"],
 		expect: { code: 0, out: "first", firstLine: "" },
+	},
+	{
+		name: "skips mise's shim for a git with no active version",
+		on: "work",
+		path: "<root>/bin:<root>/mise-inactive/shims:<root>/real:<root>/tools",
+		args: ["-c", "core.pager=cat", "log", "--format=%s", "-1"],
+		expect: { code: 0, out: "first", firstLine: "" },
+	},
+	{
+		name: "runs mise's shim for a git with an active version",
+		on: "work",
+		path: "<root>/bin:<root>/mise-active/shims:<root>/real:<root>/tools",
+		args: ["-c", "core.pager=cat", "log", "--format=%s", "-1"],
+		expect: { code: 0, out: "SHIM[-c][core.pager=cat][log][--format=%s][-1]", firstLine: "" },
 	},
 	{
 		name: "skips a folder named git",
