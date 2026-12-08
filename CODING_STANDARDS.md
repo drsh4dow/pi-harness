@@ -33,6 +33,7 @@ Each durable value has one writer.
 - **The installed agy plugin, `~/.gemini/config/plugins/pi-harness/`.** `src/client/agy/`, through `agy plugin install`.
 - **Delegate staged files, the reply file, systemd units, hc terminals, the heartbeat log.** `src/client/pi/cli/`, `src/client/pi/sessions/`, `src/client/terminals/systemd/`, `src/client/terminals/hc/`, `src/client/terminals/heartbeat/`.
 - **Driver run folders, `system-prompts.md`.** `tools/driver/`, `tools/prompts/`.
+- **The agy hook bundle `agent/build/agy-hook.js` and the held-event store `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/<conversationId>/held/`.** `src/client/agy/`.
 
 These registries stay, since each is a selection, or a tool fails on a missing entry:
 

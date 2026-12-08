@@ -87,6 +87,7 @@ Terms from the owned-work feature.
 - **Staged files.** A delegate's task message and its **brief**, written beside its child session for it to read.
 - **Source stamp.** A hash of the source files that lay out a stored value, such as the owned-work ledger, so a reload can tell whether the code that wrote the value changed. An unreadable file gives a stamp no other read shares, so it never matches.
 - **Subscribed at.** The monotonic clock reading taken when the hc subscription that reported a list of terminals began. A live spawn missing from that list counts as lost only if the ledger learned of it before this reading.
+- **Hook bundle.** The agy hook built into one file, `agent/build/agy-hook.js`, that carries the **source stamp** of the files it was built from. A harness hook run whose stamp no longer matches rebuilds the bundle and answers from it, and denies the tool call when the rebuild fails.
 
 ## Skill menu
 
@@ -150,6 +151,7 @@ Terms from the loaded feature and herdr-app's Skills panel.
 - **Marker.** A guide and one line of its body whose presence in a session shows the guide reached it.
 - **Guide event.** A moment, such as a commit or an edit of a `.ts` file, that the guides it names are written for.
 - **Guide gate.** The harness holding back a tool call that is a guide event, once per context, while a guide its event names fits the agent's role and is not in context, whether the prompt lists the guide or hides it. Its reason names those guides and says to run the call again.
+- **Held event.** A **guide event** that the **guide gate** has held back once in an agy conversation. Each is an empty file in that conversation's cache folder, so later hook runs let the event through.
 
 ## Compaction
 
