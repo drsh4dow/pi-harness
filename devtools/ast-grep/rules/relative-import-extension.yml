@@ -1,0 +1,13 @@
+id: relative-import-extension
+language: TypeScript
+severity: error
+message: End a relative import in .ts, or .json for a JSON file, the file Bun and tsc load.
+ignores:
+   - devtools/oxlint/anti-slop/**
+   - devtools/oxlint/fixtures/**
+   - devtools/gates/fixtures/**
+rule:
+   kind: string
+   regex: '^.\.\.?/'
+   not: { regex: '\.(ts|json).$' }
+   inside: { any: [kind: import_statement, kind: export_statement] }

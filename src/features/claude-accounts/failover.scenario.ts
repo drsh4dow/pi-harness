@@ -7,7 +7,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Str from "effect/String";
 
-import { type Run, scenario, scripted, Turn } from "#tools/driver/index.ts";
+import { type Run, scenario, scripted, Turn } from "#devtools/driver/index.ts";
 
 const limitedFor = new Map([
 	["ultra-a", 3],

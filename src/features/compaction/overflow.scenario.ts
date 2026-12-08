@@ -6,8 +6,8 @@ import * as Option from "effect/Option";
 import * as Random from "effect/Random";
 import * as Str from "effect/String";
 
+import { type Run, type ScenarioFailed, scenario } from "#devtools/driver/index.ts";
 import { stateTemplate } from "#src/features/state-folder/index.ts";
-import { type Run, type ScenarioFailed, scenario } from "#tools/driver/index.ts";
 import { type Compaction, compactionsIn, keptHolds } from "./session.fixture.ts";
 import { carriedNote, narrativeCap } from "./summary.ts";
 

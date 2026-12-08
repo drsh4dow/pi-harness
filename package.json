@@ -5,26 +5,26 @@
 	"sideEffects": false,
 	"imports": {
 		"#src/*": "./src/*",
-		"#tools/*": "./tools/*"
+		"#devtools/*": "./devtools/*"
 	},
 	"scripts": {
 		"prepare": "effect-tsgo patch --oxlint --tsrs && git config core.hooksPath .githooks",
 		"fmt": "oxfmt",
 		"fmt:check": "oxfmt --check",
-		"lint": "oxlint src tools agent/extensions agent/bin",
+		"lint": "oxlint src devtools agent/extensions agent/bin",
 		"types": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/tsbuildinfo",
-		"test": "sh tools/test.sh",
-		"test:skills": "sh tools/test.sh ./agent/skills/runbook ./agent/skills/writing-good-prs ./agent/skills/dumpfile ./agent/skills/dunstify/scripts ./.pi/skills/verify-pi-harness",
-		"test:templates": "sh tools/test.sh ./agent/skills/dunstify/templates",
-		"test:affected": "bun tools/affected/index.ts",
-		"prompts": "bun tools/prompts/index.ts",
-		"cases": "bun tools/cases/index.ts",
-		"usage": "bun tools/usage/index.ts",
+		"test": "sh devtools/test.sh",
+		"test:skills": "sh devtools/test.sh ./agent/skills/runbook ./agent/skills/writing-good-prs ./agent/skills/dumpfile ./agent/skills/dunstify/scripts ./.pi/skills/verify-pi-harness",
+		"test:templates": "sh devtools/test.sh ./agent/skills/dunstify/templates",
+		"test:affected": "bun devtools/affected/index.ts",
+		"prompts": "bun devtools/prompts/index.ts",
+		"cases": "bun devtools/cases/index.ts",
+		"usage": "bun devtools/usage/index.ts",
 		"check": "bun run --parallel fmt:check lint types boundaries sg width knip test",
-		"boundaries": "depcruise src tools agent/extensions agent/bin --output-type err-long",
-		"sg": "ast-grep scan src tools agent/extensions agent/bin",
+		"boundaries": "depcruise src devtools agent/extensions agent/bin --output-type err-long",
+		"sg": "ast-grep scan src devtools agent/extensions agent/bin",
 		"knip": "knip --no-progress",
-		"width": "sh tools/width.sh size-limits.txt src tools agent/extensions agent/bin"
+		"width": "sh devtools/width.sh size-limits.txt src devtools agent/extensions agent/bin"
 	},
 	"dependencies": {
 		"@effect/platform-node": "4.1.2",
@@ -56,7 +56,7 @@
 	"checkInputs": {
 		"lint": [
 			"src",
-			"tools",
+			"devtools",
 			"agent/extensions",
 			"agent/bin",
 			"bun.lock",
@@ -67,7 +67,7 @@
 		],
 		"types": [
 			"src",
-			"tools",
+			"devtools",
 			"agent/extensions",
 			"agent/bin",
 			"bun.lock",
@@ -76,7 +76,7 @@
 		],
 		"boundaries": [
 			"src",
-			"tools",
+			"devtools",
 			"agent/extensions",
 			"agent/bin",
 			"bun.lock",
@@ -86,7 +86,7 @@
 		],
 		"sg": [
 			"src",
-			"tools",
+			"devtools",
 			"agent/extensions",
 			"agent/bin",
 			"bun.lock",
@@ -95,7 +95,7 @@
 		],
 		"width": [
 			"src",
-			"tools",
+			"devtools",
 			"agent/extensions",
 			"agent/bin",
 			"bun.lock",
@@ -104,7 +104,7 @@
 		],
 		"knip": [
 			"src",
-			"tools",
+			"devtools",
 			"agent/extensions",
 			"agent/bin",
 			"bun.lock",

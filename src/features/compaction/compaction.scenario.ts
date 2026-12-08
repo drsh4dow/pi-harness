@@ -6,9 +6,9 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { type Run, type ScenarioFailed, scenario } from "#devtools/driver/index.ts";
 import { guideFilesIn, inContext, loadGuides } from "#src/features/loaded/index.ts";
 import { stateTemplate } from "#src/features/state-folder/index.ts";
-import { type Run, type ScenarioFailed, scenario } from "#tools/driver/index.ts";
 import { denseFiller, guideLines, markerOf, plantInWorktree, restores } from "./guide.fixture.ts";
 import { type Compaction, compactionsIn, keptHolds } from "./session.fixture.ts";
 import { carriedNote, narrativeCap } from "./summary.ts";

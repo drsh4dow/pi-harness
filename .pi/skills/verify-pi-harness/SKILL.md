@@ -9,7 +9,7 @@ This repo is pi's config folder. Its users are agents, the root a human talks to
 
 Pick the path by the fact you need:
 
-- **One mechanism**, such as a guide loading on its trigger, a refusal, a wake or a compaction, gets a `*.scenario.ts` run by the driver. It checks itself and exits 0 or 1. [`tools/driver/README.md`](../../../tools/driver/README.md) is its reference.
+- **One mechanism**, such as a guide loading on its trigger, a refusal, a wake or a compaction, gets a `*.scenario.ts` run by the driver. It checks itself and exits 0 or 1. [`devtools/driver/README.md`](../../../devtools/driver/README.md) is its reference.
 - **A whole run under a prompt**, such as which delegates a root starts, whether it finishes without asking, or what it writes, gets a headless root.
 - **The text an agent gets**, with no model call, gets `bun run prompts [project-dir]`. See [`features/prompts.md`](features/prompts.md).
 

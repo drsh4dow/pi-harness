@@ -8,8 +8,8 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { type Run, type Session, scenario } from "#devtools/driver/index.ts";
 import { entryKind } from "#src/features/owned-work/index.ts";
-import { type Run, type Session, scenario } from "#tools/driver/index.ts";
 import { type VerdictRecord, verdictsFolder, verdictsOf } from "./index.ts";
 
 const repository = "drsh4dow/pi-gate-scratch";

@@ -44,6 +44,6 @@
 		"allowUnreachableCode": false,
 		"allowUnusedLabels": false
 	},
-	"include": ["src", "tools", "agent/extensions", "agent/bin"],
-	"exclude": ["tools/oxlint/anti-slop", "tools/gates/fixtures"]
+	"include": ["src", "devtools", "agent/extensions", "agent/bin"],
+	"exclude": ["devtools/oxlint/anti-slop", "devtools/gates/fixtures"]
 }
