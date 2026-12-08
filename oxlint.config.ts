@@ -34,12 +34,12 @@ export default defineConfig({
 		".pi/**",
 		".roo/**",
 		".windsurf/**",
-		"tools/oxlint/anti-slop/**",
-		"tools/gates/fixtures/**",
+		"devtools/oxlint/anti-slop/**",
+		"devtools/gates/fixtures/**",
 	],
 	jsPlugins: [
-		{ name: "anti-slop", specifier: import.meta.resolve("./tools/oxlint/anti-slop/index.ts") },
-		{ name: "anti-slop-effect", specifier: import.meta.resolve("./tools/oxlint/anti-slop/effect/index.ts") },
+		{ name: "anti-slop", specifier: import.meta.resolve("./devtools/oxlint/anti-slop/index.ts") },
+		{ name: "anti-slop-effect", specifier: import.meta.resolve("./devtools/oxlint/anti-slop/effect/index.ts") },
 	],
 	rules: {
 		// anti-slop rules @cloudflare/oxlint-config does not cover; its quality/* rules carry the other twelve
@@ -410,15 +410,15 @@ export default defineConfig({
 			},
 		},
 		{
-			// entry files own process.env and hand what a feature needs to it; tools/prompts and scenarios with the user's approval (2026-11-17)
-			files: ["agent/extensions/*/index.ts", "agent/bin/*.ts", "tools/prompts/index.ts", "**/*.scenario.ts"],
+			// entry files own process.env and hand what a feature needs to it; devtools/prompts and scenarios with the user's approval (2026-11-17)
+			files: ["agent/extensions/*/index.ts", "agent/bin/*.ts", "devtools/prompts/index.ts", "**/*.scenario.ts"],
 			rules: {
 				"node/no-process-env": "off",
 			},
 		},
 		{
-			// tools/ is outside the runtime the bans guard
-			files: ["tools/**"],
+			// devtools/ is outside the runtime the bans guard
+			files: ["devtools/**"],
 			rules: {
 				"eslint/no-restricted-imports": "off",
 				"eslint/no-restricted-properties": [
@@ -458,9 +458,9 @@ export default defineConfig({
 			// With the user's approval (2026-11-25): pi and oxlint load these files' default export, so no other export form works
 			files: [
 				"agent/extensions/*/index.ts",
-				"tools/driver/sessions/probe.ts",
-				"tools/prompts/capture.ts",
-				"tools/oxlint/fixtures/effect-pi-idioms.ts",
+				"devtools/driver/sessions/probe.ts",
+				"devtools/prompts/capture.ts",
+				"devtools/oxlint/fixtures/effect-pi-idioms.ts",
 			],
 			rules: {
 				"import/no-default-export": "off",
@@ -478,7 +478,7 @@ export default defineConfig({
 			files: [
 				"src/features/owned-work/session/tools.ts",
 				"src/features/skill-menu/index.ts",
-				"tools/oxlint/fixtures/effect-pi-idioms.ts",
+				"devtools/oxlint/fixtures/effect-pi-idioms.ts",
 			],
 			rules: {
 				"eslint/max-params": ["error", { max: 5 }],

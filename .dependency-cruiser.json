@@ -8,7 +8,7 @@
 				"path": "^agent/(extensions/[^/]+/index|bin/[^/]+)\\.ts$"
 			},
 			"to": {
-				"path": "^(src|tools|agent)/",
+				"path": "^(src|devtools|agent)/",
 				"pathNot": ["^src/(features|client)/[^/]+/index\\.ts$"]
 			}
 		},
@@ -21,7 +21,7 @@
 				"pathNot": "\\.(test|fixture|scenario)\\.ts$"
 			},
 			"to": {
-				"path": "^(src|tools|agent)/",
+				"path": "^(src|devtools|agent)/",
 				"pathNot": ["^src/features/$1/", "^src/(features|client)/[^/]+/index\\.ts$", "^src/primitives/"]
 			}
 		},
@@ -34,7 +34,7 @@
 				"pathNot": ["\\.(test|fixture|scenario)\\.ts$"]
 			},
 			"to": {
-				"path": "^(src|tools|agent)/",
+				"path": "^(src|devtools|agent)/",
 				"pathNot": ["^src/client/$1/", "^src/client/[^/]+/index\\.ts$", "^src/primitives/"]
 			}
 		},
@@ -46,24 +46,24 @@
 				"path": "^src/primitives/"
 			},
 			"to": {
-				"path": "^(src|tools|agent)/",
+				"path": "^(src|devtools|agent)/",
 				"pathNot": ["^src/primitives/"]
 			}
 		},
 		{
 			"name": "test-code-imports",
 			"severity": "error",
-			"comment": "Test code imports its own folder, index.ts files, src/primitives/ and tools/driver/index.ts.",
+			"comment": "Test code imports its own folder, index.ts files, src/primitives/ and devtools/driver/index.ts.",
 			"from": {
 				"path": "^(src/(?:features|client)/[^/]+)/.+\\.(?:test|fixture|scenario)\\.ts$"
 			},
 			"to": {
-				"path": "^(src|tools|agent)/",
+				"path": "^(src|devtools|agent)/",
 				"pathNot": [
 					"^$1/",
 					"^src/(features|client)/[^/]+/index\\.ts$",
 					"^src/primitives/",
-					"^tools/driver/index\\.ts$"
+					"^devtools/driver/index\\.ts$"
 				]
 			}
 		},
@@ -80,11 +80,11 @@
 			}
 		},
 		{
-			"name": "tools-imports",
+			"name": "devtools-imports",
 			"severity": "error",
 			"comment": "Dev tooling imports the harness only through a feature's or a client's index.ts or src/primitives/.",
 			"from": {
-				"path": "^tools/"
+				"path": "^devtools/"
 			},
 			"to": {
 				"path": "^(src|agent)/",
@@ -117,15 +117,15 @@
 			}
 		},
 		{
-			"name": "tools-edge-file",
+			"name": "devtools-edge-file",
 			"severity": "error",
 			"comment": "Import a folder from outside it only through its edge file, index.ts.",
 			"from": {
-				"path": "^(tools/)([^/]+/|)([^/]+/|)([^/]+/|)([^/]+/|)([^/]+/|)([^/]+/|)(.*/|)[^/]+$",
+				"path": "^(devtools/)([^/]+/|)([^/]+/|)([^/]+/|)([^/]+/|)([^/]+/|)([^/]+/|)(.*/|)[^/]+$",
 				"pathNot": "[\\[\\]()+*?^$|{}\\\\.][^/]*/"
 			},
 			"to": {
-				"path": "^tools/",
+				"path": "^devtools/",
 				"pathNot": ["^$1(?:$2(?:$3(?:$4(?:$5(?:$6(?:$7(?:$8|)|)|)|)|)|)|)[^/]+(?:/index\\.tsx|/index\\.ts|)$"]
 			}
 		}
@@ -140,7 +140,7 @@
 			"path": "node_modules"
 		},
 		"exclude": {
-			"path": "^tools/(oxlint/anti-slop|oxlint/fixtures|gates/fixtures)/"
+			"path": "^devtools/(oxlint/anti-slop|oxlint/fixtures|gates/fixtures)/"
 		}
 	}
 }

@@ -6,9 +6,6 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { terminalNameOf } from "#src/client/terminals/index.ts";
-import { treeReader } from "#src/features/cost/index.ts";
-import { stateTemplate } from "#src/features/state-folder/index.ts";
 import {
 	type Asked,
 	type Loaded,
@@ -18,7 +15,10 @@ import {
 	scenario,
 	scripted,
 	Turn,
-} from "#tools/driver/index.ts";
+} from "#devtools/driver/index.ts";
+import { terminalNameOf } from "#src/client/terminals/index.ts";
+import { treeReader } from "#src/features/cost/index.ts";
+import { stateTemplate } from "#src/features/state-folder/index.ts";
 import { atLevel, type ChildRole } from "./child.ts";
 import { entryKind } from "./recorded.ts";
 

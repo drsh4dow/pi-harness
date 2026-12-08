@@ -5,7 +5,7 @@ on:
       paths:
          - "agent/skills/**"
          - ".pi/skills/**"
-         - "tools/test.sh"
+         - "devtools/test.sh"
          - "package.json"
          - "bun.lock"
          - ".github/workflows/skills.yml"
@@ -14,7 +14,7 @@ on:
       paths:
          - "agent/skills/**"
          - ".pi/skills/**"
-         - "tools/test.sh"
+         - "devtools/test.sh"
          - "package.json"
          - "bun.lock"
          - ".github/workflows/skills.yml"

@@ -6,7 +6,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Run, scenario } from "#tools/driver/index.ts";
+import { type Run, scenario } from "#devtools/driver/index.ts";
 
 class Unseen extends Schema.TaggedError<Unseen, { readonly brand: unique symbol }>()("Unseen", {
 	message: Schema.String,

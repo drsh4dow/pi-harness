@@ -6,5 +6,5 @@ git checkout-index --all --prefix="$snapshot/"
 ln -s "$PWD/node_modules" "$snapshot/node_modules"
 git diff --cached --name-only --diff-filter=ACMR -z |
 	(cd "$snapshot" && xargs -0 -r node_modules/.bin/oxfmt --check --no-error-on-unmatched-pattern)
-git diff --cached --name-only --diff-filter=ACMR -z -- src tools agent/extensions agent/bin |
+git diff --cached --name-only --diff-filter=ACMR -z -- src devtools agent/extensions agent/bin |
 	(cd "$snapshot" && xargs -0 -r node_modules/.bin/oxlint --no-error-on-unmatched-pattern)

@@ -5,14 +5,14 @@
 		"agent/bin/*.ts",
 		"src/**/*.{test,scenario}.ts",
 		// pi loads these by path
-		"tools/driver/sessions/probe.ts",
-		"tools/prompts/capture.ts",
+		"devtools/driver/sessions/probe.ts",
+		"devtools/prompts/capture.ts",
 		// commands run with bun <file>
-		"tools/driver/run-all.ts",
-		"tools/**/*.{test,scenario}.ts",
+		"devtools/driver/run-all.ts",
+		"devtools/**/*.{test,scenario}.ts",
 	],
-	"project": ["src/**/*.ts", "tools/**/*.ts", "agent/extensions/**/*.ts", "agent/bin/**/*.ts"],
-	"ignore": ["tools/oxlint/anti-slop/**", "tools/oxlint/fixtures/**", "tools/gates/fixtures/**"],
+	"project": ["src/**/*.ts", "devtools/**/*.ts", "agent/extensions/**/*.ts", "agent/bin/**/*.ts"],
+	"ignore": ["devtools/oxlint/anti-slop/**", "devtools/oxlint/fixtures/**", "devtools/gates/fixtures/**"],
 	"ignoreDependencies": [
 		// the tsconfig plugin name that @effect/tsgo answers to; no package by that name exists
 		"@effect/language-service",
