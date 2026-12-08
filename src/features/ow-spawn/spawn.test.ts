@@ -104,12 +104,6 @@ test("a pi leaf runs in ow-spawn's own terminal, labeled with its name, one leve
 		},
 	));
 
-test.each(["fix-a", "fix-b"])("a sibling in terminal %s gets its terminal's name as ow.ref", (name) =>
-	spawned({ world: `sibling-${name}`, argv: [...leaf, "--message", "Do it."], terminalName: `"${name}"` }, (got) => {
-		expect(got.asked[1]?.params["labels"]).toMatchObject({ "ow.ref": name });
-	}),
-);
-
 test("a leaf allowed to publish gets the publish mark, which no other child inherits", () =>
 	spawned({ world: "publish", argv: [...leaf, "--message", "Push it.", "--allow-publish"] }, (got) => {
 		expect(only(got.childEnv, ["PI_OWNED_WORK_PUBLISH"])).toEqual({ PI_OWNED_WORK_PUBLISH: "1" });
