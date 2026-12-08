@@ -53,7 +53,13 @@ test("a pi leaf runs in ow-spawn's own terminal, labeled with its name, one leve
 				message: Arr.last(got.childArgv),
 				childCwd: got.childCwd,
 				childGroup: got.childGroup,
-				work: only(got.childEnv, ["PI_OWNED_WORK_LEVEL", "PI_OWNED_WORK_ROLE", "PI_OWNED_WORK_PUBLISH"]),
+				work: only(got.childEnv, [
+					"PI_OWNED_WORK_LEVEL",
+					"PI_OWNED_WORK_ROLE",
+					"PI_OWNED_WORK_PUBLISH",
+					"ANTIGRAVITY_AGENT",
+					"ANTIGRAVITY_CONVERSATION_ID",
+				]),
 				terminal: only(got.childEnv, terminalMarks),
 				firstOnPath: Arr.head(Str.split(got.childEnv["PATH"] ?? "", ":")),
 				stagedDuring: got.stagedDuring,
@@ -197,13 +203,7 @@ test("a review whose child errored leaves no verdict record", () =>
 
 const onAgy = ["--role", "leaf", "--model", "review", "--goal", "Cap the retries.", "--message", "Review it."];
 
-const agyMarks = [
-	"PI_HARNESS_AGY",
-	"PI_OWNED_WORK_BRIEF",
-	"PI_OWNED_WORK_ROLE",
-	"PI_OWNED_WORK_LEVEL",
-	"HC_TERMINAL_ID",
-];
+const agyMarks = ["PI_OWNED_WORK_BRIEF", "PI_OWNED_WORK_ROLE", "PI_OWNED_WORK_LEVEL", "HC_TERMINAL_ID"];
 
 const agyReview = {
 	world: "agy-review",
@@ -214,7 +214,6 @@ const agyReview = {
 test("an agy reviewer runs after agy-prompt in its env, and its printed answer becomes the verdict record", () =>
 	spawned(agyReview, (got) => {
 		const marks = {
-			PI_HARNESS_AGY: "1",
 			PI_OWNED_WORK_BRIEF: `${delegatesIn(got.world)}/${got.session}.brief.json`,
 			PI_OWNED_WORK_ROLE: "leaf",
 			PI_OWNED_WORK_LEVEL: "2",
@@ -228,6 +227,7 @@ test("an agy reviewer runs after agy-prompt in its env, and its printed answer b
 			promptSlice: got.promptEnv["PI_OWNED_WORK_SLICE"],
 			stagedDuring: got.stagedDuring,
 			program: Arr.get(programOf(got.childArgv), 4),
+			agyArgs: Arr.dropWhile(got.childArgv, (word) => word !== "agy"),
 			answerText: got.answerText,
 			records: got.records,
 		}).toEqual({
@@ -240,6 +240,15 @@ test("an agy reviewer runs after agy-prompt in its env, and its printed answer b
 			promptSlice: got.childEnv["PI_OWNED_WORK_SLICE"],
 			stagedDuring: [`${got.session}.brief.json`, `${got.session}.message`],
 			program: Option.some("bash"),
+			agyArgs: [
+				"agy",
+				"--model",
+				"gemini-4-neon-xhigh",
+				"--agent",
+				"pi-read-only",
+				"--output-format",
+				"stream-json",
+			],
 			answerText: "The retries are capped.\n\nVERDICT: PASS",
 			records: [
 				{

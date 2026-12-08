@@ -4,7 +4,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
@@ -86,7 +85,7 @@ for (const step of steps) {
 	else await Bun.write(step, "");
 }
 
-console.log(JSON.stringify({ provider: provider.id, idle, turns, notices, ownMark: process.env.PI_HARNESS_AGY ?? "unset" }));
+console.log(JSON.stringify({ provider: provider.id, idle, turns, notices, ownRole: process.env.PI_OWNED_WORK_ROLE ?? "unset" }));
 `;
 
 const builds = "console.log('{}');\n";
@@ -165,7 +164,7 @@ disable-model-invocation: true
 `;
 
 test(
-	"a Pi session on a fresh agent dir lists antigravity/gemini-4-neon, builds no hook bundle and runs no agy until a turn on an antigravity model, which installs the plugin, sets the harness keys in agy's settings, masks the user's skills and starts agy acp as the root of a harness session",
+	"a Pi session on a fresh agent dir lists antigravity/gemini-4-neon, builds no hook bundle and runs no agy until a turn on an antigravity model, which installs the plugin, sets the harness keys in agy's settings, masks the user's skills and starts agy acp as the root, with agent/bin first on PATH",
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
@@ -184,10 +183,7 @@ test(
 				expect({
 					pi: got.pi,
 					calls: got.calls,
-					marked: Arr.sort(
-						Arr.filter(got.env, (line) => /^PI_(?:HARNESS_AGY|OWNED_WORK_)/u.test(line)),
-						Order.String,
-					),
+					marked: Arr.filter(got.env, Str.startsWith("PI_OWNED_WORK_")),
 					path: Arr.filter(got.env, Str.startsWith(`PATH=${world}/agent/bin:${world}/fake:`)).length,
 					masked,
 					settings: yield* fs.readFileString(settingsIn(world)),
@@ -197,10 +193,10 @@ test(
 						idle,
 						turns: [{ error: fakeAgyDied, agyCalled: true, bundled: true }],
 						notices: [],
-						ownMark: "unset",
+						ownRole: "unset",
 					},
 					calls: launched(world),
-					marked: ["PI_HARNESS_AGY=1", "PI_OWNED_WORK_ROLE=root"],
+					marked: ["PI_OWNED_WORK_ROLE=root"],
 					path: 1,
 					masked: maskStub,
 					settings: '{\n  "toolPermission": "always-proceed"\n}\n',
@@ -230,7 +226,7 @@ test(
 							{ error: fakeAgyDied, agyCalled: true, bundled: true },
 						],
 						notices: [[refusal, "error"]],
-						ownMark: "unset",
+						ownRole: "unset",
 					},
 					calls: launched(world),
 				});
@@ -256,7 +252,7 @@ test(
 						idle,
 						turns: [{ error: refusal, agyCalled: false, bundled: true }],
 						notices: [[refusal, "error"]],
-						ownMark: "unset",
+						ownRole: "unset",
 					},
 					calls: [],
 					settings: '["always-proceed"]',
@@ -284,7 +280,7 @@ test(
 						idle,
 						turns: [{ error: refusal, agyCalled: false, bundled: false }],
 						notices: [[refusal, "error"]],
-						ownMark: "unset",
+						ownRole: "unset",
 					},
 					calls: [],
 				});
@@ -316,7 +312,7 @@ test(
 						idle,
 						turns: [{ error: refusal, agyCalled: true, bundled: true }],
 						notices: [[refusal, "error"]],
-						ownMark: "unset",
+						ownRole: "unset",
 					},
 					calls: ["plugin validate"],
 				});

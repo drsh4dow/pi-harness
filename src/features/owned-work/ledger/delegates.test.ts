@@ -300,7 +300,6 @@ const agyArgs = ({
 }) => ["--model", "gemini-4-neon-xhigh", "--agent", agent, ...resumed, "--output-format", "stream-json", "-p", message];
 
 const leafEnv = (session: string, extra: ReadonlyArray<string> = []) => [
-	"PI_HARNESS_AGY=1",
 	`PI_OWNED_WORK_BRIEF=${sessionRoot}/delegates/${session}.brief.json`,
 	"PI_OWNED_WORK_LEVEL=2",
 	...extra,

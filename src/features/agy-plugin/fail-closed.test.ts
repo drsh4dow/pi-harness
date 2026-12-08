@@ -8,18 +8,15 @@ import { recordedPayloads } from "./payloads.fixture.ts";
 
 const encode = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
-const harness = { PI_HARNESS_AGY: "1", PI_OWNED_WORK_ROLE: "root" };
-
 const broken = dispatch({
 	SessionStart: () => Effect.die("no prompt"),
 	PreToolUse: () => Effect.die("no guard"),
 	PostToolUse: () => Effect.die("no label"),
 });
 
-const answerTo = (stdin: string, env: Readonly<Record<string, string>>) =>
-	broken({ stdin, env, agentDir: "/pi/agent" });
+const answerTo = (stdin: string) => broken({ stdin, env: {}, agentDir: "/pi/agent" });
 
-test("in a harness session a handler that dies denies the tool call with its defect, and adds nothing to the other events", () =>
+test("a handler that dies denies the tool call with its defect, and adds nothing to the other events", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const answers = yield* Effect.forEach(
@@ -28,7 +25,7 @@ test("in a harness session a handler that dies denies the tool call with its def
 					recordedPayloads.PreToolUse.run_command,
 					recordedPayloads.PostToolUse.run_command,
 				],
-				(payload) => Effect.flatMap(encode(payload), (stdin) => answerTo(stdin, harness)),
+				(payload) => Effect.flatMap(encode(payload), answerTo),
 			);
 
 			expect(answers).toEqual([
@@ -39,15 +36,11 @@ test("in a harness session a handler that dies denies the tool call with its def
 		}),
 	));
 
-test("in a harness session stdin that does not decode is denied, while a plain session fails with the schema error", () =>
+test("stdin that does not decode is denied as a tool call", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const inHarness = yield* answerTo("not json", harness);
-			const plain = yield* Effect.flip(answerTo("not json", {}));
+			const answer = yield* answerTo("not json");
 
-			expect({ inHarness, plain: plain._tag }).toEqual({
-				inHarness: '{"decision":"deny","reason":"agy-hook: Expected a valid JSON string"}',
-				plain: "SchemaError",
-			});
+			expect(answer).toBe('{"decision":"deny","reason":"agy-hook: Expected a valid JSON string"}');
 		}),
 	));

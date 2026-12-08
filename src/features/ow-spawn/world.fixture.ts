@@ -260,7 +260,13 @@ export interface Run {
 
 const worldOf = (name: string) => `${scratch}/${name}`;
 
-const leaked = { PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_PUBLISH: "1" };
+const leaked = {
+	PI_OWNED_WORK_LEVEL: "3",
+	PI_OWNED_WORK_ROLE: "owner",
+	PI_OWNED_WORK_PUBLISH: "1",
+	ANTIGRAVITY_AGENT: "1",
+	ANTIGRAVITY_CONVERSATION_ID: "c1",
+};
 
 const observed = Effect.fn("observed")(function* (world: string, asked: ReadonlyArray<string>) {
 	const fs = yield* FileSystem.FileSystem;

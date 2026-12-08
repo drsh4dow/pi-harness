@@ -5,8 +5,14 @@ import type { Handlers } from "./dispatch.ts";
 
 export type SessionStartServices = Effect.Services<ReturnType<typeof stdoutOfBinary>>;
 
-export const sessionStart: Handlers<SessionStartServices>["SessionStart"] = ({ input, env }) =>
-	stdoutOfBinary({ binary: "agy-prompt", args: [], cwd: input.cwd, env, failed: (why) => why }).pipe(
+export const sessionStart: Handlers<SessionStartServices>["SessionStart"] = ({ input, env, agentDir }) =>
+	stdoutOfBinary({
+		binary: `${agentDir}/bin/agy-prompt`,
+		args: [],
+		cwd: input.cwd,
+		env,
+		failed: (why) => why,
+	}).pipe(
 		Effect.map((systemMessage) => ({ injectSteps: [{ systemMessage: { systemMessage } }] })),
 		Effect.orDie,
 	);

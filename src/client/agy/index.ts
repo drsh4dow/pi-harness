@@ -28,8 +28,6 @@ export const agyModel = `${agyBaseModel}-xhigh`;
 
 export const agyRootProvider = "antigravity";
 
-export const PI_HARNESS_AGY = "PI_HARNESS_AGY";
-
 export const PI_AGY_HOOK_REBUILT = "PI_AGY_HOOK_REBUILT";
 
 export const PI_OWNED_WORK_ROLE = "PI_OWNED_WORK_ROLE";
@@ -38,8 +36,8 @@ export const PI_OWNED_WORK_BRIEF = "PI_OWNED_WORK_BRIEF";
 
 export type Host = "pi" | "agy";
 
-export const isHarnessSession = (env: Readonly<Record<string, string | undefined>>): boolean =>
-	env[PI_HARNESS_AGY] === "1";
+export const runsUnderAgy = (env: Readonly<Record<string, string | undefined>>): boolean =>
+	env["ANTIGRAVITY_AGENT"] === "1";
 
 const decodeRole = Schema.decodeUnknownEffect(Schema.Literals(["root", "leaf"]));
 
@@ -62,7 +60,6 @@ export const rootSessionEnv = ({
 
 	return {
 		...inherited,
-		[PI_HARNESS_AGY]: "1",
 		[PI_OWNED_WORK_ROLE]: "root",
 		PATH: path === "" ? binDir : `${binDir}:${path}`,
 	};

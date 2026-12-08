@@ -10,12 +10,12 @@ import * as Str from "effect/String";
 import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import {
 	agentTools,
-	isHarnessSession,
 	PI_OWNED_WORK_BRIEF,
 	PI_OWNED_WORK_ROLE,
 	printOutputOf,
 	printRun,
 	rootSessionEnv,
+	runsUnderAgy,
 	sessionRole,
 } from "./index.ts";
 
@@ -39,11 +39,11 @@ test("the agents' tools hold run_command, none of agy's six subagent tools, and 
 });
 
 test.each([
-	{ name: "1 marks a harness session", env: { PI_HARNESS_AGY: "1" }, harness: true },
-	{ name: "no marker is a plain agy session", env: {}, harness: false },
-	{ name: "any other value is a plain agy session", env: { PI_HARNESS_AGY: "true" }, harness: false },
-])("PI_HARNESS_AGY: $name", ({ env, harness }) => {
-	expect(isHarnessSession(env)).toBe(harness);
+	{ name: "1 is agy's own mark on a process it started", env: { ANTIGRAVITY_AGENT: "1" }, underAgy: true },
+	{ name: "no mark is a process outside agy", env: {}, underAgy: false },
+	{ name: "any other value is a process outside agy", env: { ANTIGRAVITY_AGENT: "true" }, underAgy: false },
+])("ANTIGRAVITY_AGENT: $name", ({ env, underAgy }) => {
+	expect(runsUnderAgy(env)).toBe(underAgy);
 });
 
 test.each([
@@ -64,14 +64,13 @@ test.each([
 	),
 );
 
-test("a root session's env marks a root harness session, drops the caller's owned-work variables and puts the bin folder first on PATH", () => {
+test("a root session's env drops the caller's owned-work variables, sets the root role and puts the bin folder first on PATH", () => {
 	const env: Readonly<Record<string, string>> = rootSessionEnv({
 		binDir: "/pi/agent/bin",
 		env: {
 			HOME: "/home/u",
 			PATH: "/usr/bin:/bin",
 			EDITOR: undefined,
-			PI_HARNESS_AGY: "0",
 			PI_OWNED_WORK_ROLE: "leaf",
 			PI_OWNED_WORK_LEVEL: "3",
 			PI_OWNED_WORK_SLICE: "review",
@@ -82,7 +81,6 @@ test("a root session's env marks a root harness session, drops the caller's owne
 	expect(env).toEqual({
 		HOME: "/home/u",
 		PATH: "/pi/agent/bin:/usr/bin:/bin",
-		PI_HARNESS_AGY: "1",
 		PI_OWNED_WORK_ROLE: "root",
 	});
 });

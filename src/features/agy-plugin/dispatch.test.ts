@@ -3,11 +3,9 @@ import { expect, test } from "bun:test";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { PI_HARNESS_AGY } from "#src/client/agy/index.ts";
 import { stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { dispatch, type Handlers } from "./dispatch.ts";
 import { agyHook } from "./index.ts";
@@ -67,52 +65,44 @@ const recording = () => {
 };
 
 test.each([
-	{ name: "no PI_HARNESS_AGY", env: { PI_OWNED_WORK_ROLE: "root" } },
-	{ name: "PI_HARNESS_AGY other than 1", env: { PI_HARNESS_AGY: "0", PI_OWNED_WORK_ROLE: "root" } },
-])("with $name, a plain agy session's tool calls are allowed and no handler runs", ({ env }) =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const { handled, hook } = recording();
+	{ name: "that names no role", env: {}, role: "" },
+	{ name: "that names a role", env: { PI_OWNED_WORK_ROLE: "leaf" }, role: "leaf" },
+])(
+	"in an env $name, each event's handler gets its decoded input and the env, and its answer is printed",
+	({ env, role }) =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const { handled, hook } = recording();
+				const answers = yield* answersOf(hook, env);
 
-			expect({ answers: yield* answersOf(hook, env), handled }).toEqual({
-				answers: ["{}", '{"decision":"allow"}', "{}"],
-				handled: [],
-			});
-		}),
-	),
+				expect({ answers, handled }).toEqual({
+					answers: [
+						'{"injectSteps":[{"systemMessage":{"systemMessage":"You are the root."}}]}',
+						'{"decision":"deny","reason":"leaves run no tests"}',
+						"{}",
+					],
+					handled: [
+						`SessionStart in /home/u/work as ${role}`,
+						"PreToolUse run_command",
+						'PostToolUse run_command error ""',
+					],
+				});
+			}),
+		),
 );
 
-test("with PI_HARNESS_AGY=1, each event's handler gets its decoded input and the env, and its answer is printed", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const { handled, hook } = recording();
-			const answers = yield* answersOf(hook, { PI_HARNESS_AGY: "1", PI_OWNED_WORK_ROLE: "root" });
-
-			expect({ answers, handled }).toEqual({
-				answers: [
-					'{"injectSteps":[{"systemMessage":{"systemMessage":"You are the root."}}]}',
-					'{"decision":"deny","reason":"leaves run no tests"}',
-					"{}",
-				],
-				handled: [
-					"SessionStart in /home/u/work as root",
-					"PreToolUse run_command",
-					'PostToolUse run_command error ""',
-				],
-			});
-		}),
-	));
-
-const binDir = `${import.meta.dirname}/../../../agent/bin`;
-
 const repo = `${import.meta.dirname}/../../..`;
+
+const agentDir = `${repo}/agent`;
+
+const binDir = `${agentDir}/bin`;
 
 const inRepo = { ...payloads.SessionStart, cwd: repo };
 
 const rootEnv = { PATH: `${binDir}:${Bun.env["PATH"] ?? ""}`, PI_OWNED_WORK_ROLE: "root" };
 
 const agyPromptStdout = Effect.promise(() => {
-	const run = Bun.spawn(["agy-prompt"], { cwd: repo, env: rootEnv, stdout: "pipe", stderr: "inherit" });
+	const run = Bun.spawn([`${binDir}/agy-prompt`], { cwd: repo, env: rootEnv, stdout: "pipe", stderr: "inherit" });
 
 	return new Response(run.stdout).text();
 });
@@ -121,12 +111,20 @@ const services = Layer.provideMerge(stateFolderLayer, NodeServices.layer);
 
 const spawnLimit = { timeout: 60_000 };
 
+const decoys = `${Bun.env["TMPDIR"] ?? "/tmp"}/agy-hook-decoy-${String(process.pid)}`;
+
+const removeDecoys = Effect.promise(() => Bun.$`rm -rf ${decoys}`.quiet());
+
 test(
-	"the shipped SessionStart injects agy-prompt's stdout as one system message",
+	"in an env that names no role, the shipped SessionStart injects the root prompt of its own agent folder's agy-prompt, whatever agy-prompt PATH holds",
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
-				const answer = yield* answerOf(agyHook, { ...rootEnv, PI_HARNESS_AGY: "1" }, inRepo);
+				yield* Effect.promise(() => Bun.write(`${decoys}/agy-prompt`, "#!/bin/sh\necho decoy\n"));
+				yield* Effect.promise(() => Bun.$`chmod +x ${decoys}/agy-prompt`.quiet());
+
+				const bare = { PATH: `${decoys}:${Bun.env["PATH"] ?? ""}` };
+				const answer = yield* Effect.flatMap(encode(inRepo), (stdin) => agyHook({ stdin, env: bare, agentDir }));
 				const prompt = yield* agyPromptStdout;
 				const injected = yield* encode({ injectSteps: [{ systemMessage: { systemMessage: prompt } }] });
 
@@ -134,18 +132,16 @@ test(
 					answer: injected,
 					holdsTools: true,
 				});
-			}).pipe(Effect.provide(services)),
+			}).pipe(Effect.ensuring(removeDecoys), Effect.provide(services)),
 		),
 	spawnLimit,
 );
 
 const hookBin = `${binDir}/agy-hook`;
 
-const plainEnv = Rec.filter(Bun.env, (_value, name) => name !== PI_HARNESS_AGY);
-
-const hookRun = (stdin: string, env: Environment = plainEnv, cwd = process.cwd()) =>
+const hookRun = (stdin: string, env: Environment) =>
 	Effect.gen(function* () {
-		const run = Bun.spawn([hookBin], { stdin: new Blob([stdin]), env, cwd, stdout: "pipe", stderr: "pipe" });
+		const run = Bun.spawn([hookBin], { stdin: new Blob([stdin]), env, stdout: "pipe", stderr: "pipe" });
 
 		return yield* Effect.all({
 			code: Effect.promise(() => run.exited),
@@ -154,61 +150,32 @@ const hookRun = (stdin: string, env: Environment = plainEnv, cwd = process.cwd()
 		});
 	});
 
-test("agy-hook answers a plain agy session's PreToolUse on stdout with an explicit allow and exits 0", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const got = yield* Effect.flatMap(encode(payloads.PreToolUse), hookRun);
-
-			expect(got).toEqual({ code: 0, stdout: '{"decision":"allow"}\n', stderr: "" });
-		}),
-	));
-
-test(
-	"agy-hook adds nothing to a plain agy session whose workspace .env sets PI_HARNESS_AGY=1 and a role",
-	() => {
-		const workspace = `${Bun.env["TMPDIR"] ?? "/tmp"}/agy-hook-dotenv-${String(process.pid)}`;
-		const removeWorkspace = Effect.promise(() => Bun.$`rm -rf ${workspace}`.quiet());
-
-		return Effect.runPromise(
-			Effect.gen(function* () {
-				yield* Effect.promise(() => Bun.write(`${workspace}/.env`, "PI_HARNESS_AGY=1\nPI_OWNED_WORK_ROLE=root\n"));
-
-				const { code, stdout } = yield* Effect.flatMap(
-					encode({ ...payloads.SessionStart, cwd: workspace }),
-					(stdin) => hookRun(stdin, { ...plainEnv, PATH: rootEnv.PATH }, workspace),
-				);
-
-				expect({ code, stdout }).toEqual({ code: 0, stdout: "{}\n" });
-			}).pipe(Effect.ensuring(removeWorkspace)),
-		);
-	},
-	spawnLimit,
-);
+const bareEnv = { PATH: Bun.env["PATH"] ?? "" };
 
 test.each([
 	{ name: "is not JSON", stdin: "not json" },
 	{ name: "names an event the plugin does not register", stdin: '{"hookEventName":"Stop"}' },
-])("agy-hook prints nothing on stdout, says why on stderr and exits 1 when its stdin $name", ({ stdin }) =>
+])("agy-hook denies the tool call on stdout, says why on stderr and exits 0 when its stdin $name", ({ stdin }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const { code, stdout, stderr } = yield* hookRun(stdin);
+			const { code, stdout, stderr } = yield* hookRun(stdin, bareEnv);
 
-			expect({ code, stdout, said: Str.startsWith("agy-hook: ")(stderr) }).toEqual({
-				code: 1,
-				stdout: "",
-				said: true,
-			});
+			expect({
+				code,
+				denied: Str.startsWith('{"decision":"deny","reason":"agy-hook: ')(stdout),
+				said: Str.startsWith("agy-hook: ")(stderr),
+			}).toEqual({ code: 0, denied: true, said: true });
 		}),
 	),
 );
 
 test(
-	"agy-hook answers {} on stdout, says why agy-prompt failed on stderr and exits 0 for a harness SessionStart with no role",
+	"agy-hook answers {} on stdout, says why agy-prompt failed on stderr and exits 0 for a SessionStart under a role that is none of root, owner and leaf",
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
 				const { code, stdout, stderr } = yield* Effect.flatMap(encode(inRepo), (stdin) =>
-					hookRun(stdin, { PATH: rootEnv.PATH, PI_HARNESS_AGY: "1" }),
+					hookRun(stdin, { ...bareEnv, PI_OWNED_WORK_ROLE: "boss" }),
 				);
 
 				expect({ code, stdout, named: Str.includes("PI_OWNED_WORK_ROLE")(stderr) }).toEqual({
