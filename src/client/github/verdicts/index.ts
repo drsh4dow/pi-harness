@@ -50,6 +50,10 @@ export const recordVerdict = (root: string) => (record: VerdictRecord) =>
 		const folder = folderOf(root, record);
 		const json = yield* encode(record);
 
+		const file = `${folder}/${record.head}.${record.verifier.session}.json`;
+
 		yield* fs.makeDirectory(folder, { recursive: true });
-		yield* fs.writeFileString(`${folder}/${record.head}.${record.verifier.session}.json`, json);
+		yield* fs.writeFileString(file, json);
+
+		return file;
 	});

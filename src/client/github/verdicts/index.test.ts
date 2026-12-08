@@ -31,3 +31,15 @@ test("verdictsOf leaves out a file that is not a record and returns the rest by 
 			expect(records).toEqual([recordAt("a"), recordAt("b")]);
 		}).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 	));
+
+test("recordVerdict returns the file it wrote, named for the head and the verifier's session", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const root = yield* fs.makeTempDirectoryScoped();
+			const file = yield* recordVerdict(root)(recordAt("c0ffee"));
+			const records = yield* verdictsOf(root)({ repo: "o/r", number: 7 });
+
+			expect({ file, records }).toEqual({ file: `${root}/o/r/7/c0ffee.s.json`, records: [recordAt("c0ffee")] });
+		}).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+	));
