@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
+import type { Host } from "#src/client/agy/index.ts";
 import { Gh, type PrView, type StackMember, type VerdictRecord, verdictsOf } from "#src/client/github/index.ts";
 import { MergeRequest } from "./merge-request.ts";
 
@@ -32,7 +33,14 @@ const placeOf = ({ view, patchId }: Reading, verdict: VerdictRecord) => {
 	return verdict.patchId === patchId ? "the same patch" : "another patch";
 };
 
-const refusalOf = (reading: Reading): Option.Option<string> => {
+const verifierFix: Readonly<Record<Host, (url: string) => string>> = {
+	pi: (url) =>
+		`Fix: start a verifier with the delegate tool, with role "leaf" and reviews "${url}". Merge again after it passes.`,
+	agy: (url) =>
+		`Fix: start a verifier with \`ow-spawn --role leaf --model review --reviews ${url}\` through \`hc run --bg\`, and wait for it with \`hc wait --children all\`. Merge again after it passes.`,
+};
+
+const refusalOf = (host: Host, reading: Reading): Option.Option<string> => {
 	const { view, verdicts } = reading;
 
 	if (Option.contains(view.reviewDecision, "CHANGES_REQUESTED")) {
@@ -58,19 +66,22 @@ const refusalOf = (reading: Reading): Option.Option<string> => {
 				...(Arr.isReadonlyArrayNonEmpty(found)
 					? ["Verdicts found:", ...found]
 					: ["No verdict is recorded for it."]),
-				`Fix: start a verifier with the delegate tool, with role "leaf" and reviews "${view.url}". Merge again after it passes.`,
+				verifierFix[host](view.url),
 			],
 			"\n",
 		),
 	);
 };
 
-const decide = (
-	header: string,
-	readings: ReadonlyArray<Reading>,
-	headPinArgs: ReadonlyArray<string>,
-): Authorization => {
-	const refusals = Arr.getSomes(Arr.map(readings, refusalOf));
+interface Decision {
+	readonly host: Host;
+	readonly header: string;
+	readonly readings: ReadonlyArray<Reading>;
+	readonly headPinArgs: ReadonlyArray<string>;
+}
+
+const decide = ({ host, header, readings, headPinArgs }: Decision): Authorization => {
+	const refusals = Arr.getSomes(Arr.map(readings, (reading) => refusalOf(host, reading)));
 
 	return Arr.isReadonlyArrayNonEmpty(refusals)
 		? Authorization.Refuse({ why: Arr.join([header, ...refusals], "\n") })
@@ -97,7 +108,12 @@ const landedBy = (members: ReadonlyArray<StackMember>, ceiling: string) => {
 	return Arr.flatMap(landing, ({ number, state }) => (state === "open" ? [number] : []));
 };
 
-const stackMerge = (root: string, ceiling: string) =>
+interface GateInput {
+	readonly root: string;
+	readonly host: Host;
+}
+
+const stackMerge = ({ root, host }: GateInput, ceiling: string) =>
 	Effect.gen(function* () {
 		const gh = yield* Gh;
 		const members = yield* gh.stackOf(ceiling);
@@ -111,23 +127,28 @@ const stackMerge = (root: string, ceiling: string) =>
 			", ",
 		);
 
-		return decide(`merge gate: stack merge refused. It lands ${refs}.`, readings, []);
+		return decide({ host, header: `merge gate: stack merge refused. It lands ${refs}.`, readings, headPinArgs: [] });
 	});
 
-const merge = (root: string, pr: string) =>
+const merge = ({ root, host }: GateInput, pr: string) =>
 	Effect.map(readingOf(root)(pr), (reading) =>
-		decide("merge gate: merge refused.", [reading], ["--match-head-commit", reading.view.head]),
+		decide({
+			host,
+			header: "merge gate: merge refused.",
+			readings: [reading],
+			headPinArgs: ["--match-head-commit", reading.view.head],
+		}),
 	);
 
 export const gate =
-	(root: string) =>
+	(input: GateInput) =>
 	(
 		request: MergeRequest,
 	): Effect.Effect<Authorization, never, Gh | Effect.Services<ReturnType<ReturnType<typeof verdictsOf>>>> =>
 		MergeRequest.$match(request, {
 			Refuse: ({ why }) => Effect.succeed(Authorization.Refuse({ why })),
-			Merge: ({ pr }) => merge(root, pr),
-			StackMerge: ({ ceiling }) => stackMerge(root, ceiling),
+			Merge: ({ pr }) => merge(input, pr),
+			StackMerge: ({ ceiling }) => stackMerge(input, ceiling),
 		}).pipe(
 			Effect.catchTag("GhError", ({ args, why }) =>
 				Effect.succeed(

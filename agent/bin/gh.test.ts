@@ -4,6 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
@@ -247,5 +248,39 @@ test.each(gatedRows)("the gh wrapper $name", (row) =>
 		}).pipe(Effect.provide(NodeServices.layer)),
 	),
 );
+
+const fixLineOf = (env: Readonly<Record<string, string>>) =>
+	Effect.gen(function* () {
+		const root = yield* freshRoot;
+
+		yield* gatedWorld(root, false);
+
+		const run = Bun.spawn([`${root}/bin/gh`, "pr", "merge", "7", "--squash"], {
+			env: { ...env, PATH: `${root}/bin:${root}/real:${root}/tools`, HOME: `${root}/home` },
+			stderr: "pipe",
+		});
+
+		const err = yield* Effect.promise(() => new Response(run.stderr).text());
+
+		yield* Effect.promise(() => run.exited);
+
+		return Arr.last(Str.split(Str.trim(err), "\n"));
+	});
+
+test("the merge gate's fix names the delegate tool in pi, and ow-spawn and hc in an agy harness session", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fixes = yield* Effect.all({ pi: fixLineOf({}), agy: fixLineOf({ PI_HARNESS_AGY: "1" }) });
+
+			expect(fixes).toEqual({
+				pi: Option.some(
+					'Fix: start a verifier with the delegate tool, with role "leaf" and reviews "https://github.com/o/r/pull/7". Merge again after it passes.',
+				),
+				agy: Option.some(
+					"Fix: start a verifier with `ow-spawn --role leaf --model review --reviews https://github.com/o/r/pull/7` through `hc run --bg`, and wait for it with `hc wait --children all`. Merge again after it passes.",
+				),
+			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
 
 afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`.quiet())));
