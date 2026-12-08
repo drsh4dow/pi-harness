@@ -75,6 +75,8 @@ for await (const line of console) {
 		get_state: { sessionId: "s", sessionFile: "/s.jsonl" },
 		prompt: { disposition: "queued" },
 		get_last_assistant_text: { text: process.env.FAKE_NULL_TEXT === undefined ? text : null },
+		new_session: { cancelled: process.env.FAKE_CANCELS === "new_session" },
+		switch_session: { cancelled: process.env.FAKE_CANCELS === "switch_session" },
 	}[command.type];
 	const response = { type: "response", id: command.id, command: command.type, success: true, data };
 	if (command.type !== "prompt") {
@@ -201,12 +203,19 @@ test.concurrent("once the root pi exits, every call to it fails at once with its
 	withRoot({ FAKE_EXITS_ON: "prompt" }, (root, layout) =>
 		Effect.gen(function* () {
 			const failures = yield* Effect.forEach(
-				[root.prompt("hi"), root.steer("hi"), root.compact, root.exited],
+				[
+					root.prompt("hi"),
+					root.steer("hi"),
+					root.compact,
+					root.newSession,
+					root.switchSession("/s.jsonl"),
+					root.exited,
+				],
 				Effect.flip,
 			);
 
 			expect(Arr.map(failures, (failure) => failure.message)).toEqual(
-				Arr.replicate(`the root pi exited 3, see ${layout.rootStderr}`, 4),
+				Arr.replicate(`the root pi exited 3, see ${layout.rootStderr}`, 6),
 			);
 		}),
 	));
@@ -219,6 +228,8 @@ test.concurrent("pi reads each command the root sends, as root.in.jsonl logs it,
 			yield* root.prompt({ text: "hi", images: [] });
 			yield* root.steer("go");
 			yield* root.compact;
+			yield* root.newSession;
+			yield* root.switchSession("/first.jsonl");
 
 			const logged = yield* fs.readFileString(layout.rpcIn);
 
@@ -232,10 +243,25 @@ test.concurrent("pi reads each command the root sends, as root.in.jsonl logs it,
 				'{"id":"c3","type":"get_last_assistant_text"}',
 				'{"id":"c4","type":"steer","message":"go"}',
 				'{"id":"c5","type":"compact"}',
+				'{"id":"c6","type":"new_session"}',
+				'{"id":"c7","type":"switch_session","sessionPath":"/first.jsonl"}',
 				"",
 			]);
 		}),
 	));
+
+test.concurrent.each([
+	{ command: "new_session", use: (root: RootProcess) => root.newSession },
+	{ command: "switch_session", use: (root: RootProcess) => root.switchSession("/s.jsonl") },
+])("$command fails when an extension cancels the switch", ({ command, use }) =>
+	withRoot({ FAKE_CANCELS: command }, (root) =>
+		Effect.gen(function* () {
+			const failure = yield* Effect.flip(use(root));
+
+			expect(failure.message).toBe(`an extension cancelled ${command}`);
+		}),
+	),
+);
 
 test.concurrent("root.out.jsonl holds all of pi's stdout, the records the driver drops included", () =>
 	withRoot({ FAKE_TEXT: "ok" }, (root, layout) =>

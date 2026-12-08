@@ -132,6 +132,9 @@ The run's name is the file name without `.scenario.ts`.
   after the current tool calls, before its next model call. It fails when pi is idle, so send it while a prompt runs.
 - `run.root.compact` runs pi's manual compaction, as `/compact` does, and returns once pi answers. It fails when pi
   rejects it, as when there is nothing to compact.
+- `run.root.newSession` starts a fresh session, as `/new` does, and `run.root.switchSession(file)` loads a session
+  file, as `/resume` does. Each returns once pi has switched, and fails when an extension cancels the switch. The
+  run's `sessions.root` stays the first session's file, so read it before you switch to come back to it.
 - `run.root.stderr` is the root pi's stderr so far.
 - `run.waitFor(what, within, find)` reads the root's and every delegate's session whenever a file under the run's
   `sessions/` or `probe/` changes, and at least every 250 ms, until `find` returns `Option.some(value)`. It returns

@@ -23,6 +23,8 @@ export interface Root {
 	readonly prompt: (message: Message, within?: Duration.Input) => Effect.Effect<Option.Option<string>, ScenarioFailed>;
 	readonly steer: (message: Message) => Effect.Effect<void, ScenarioFailed>;
 	readonly compact: Effect.Effect<void, ScenarioFailed>;
+	readonly newSession: Effect.Effect<void, ScenarioFailed>;
+	readonly switchSession: (file: string) => Effect.Effect<void, ScenarioFailed>;
 	readonly stderr: Effect.Effect<string>;
 }
 
@@ -35,7 +37,9 @@ type Command =
 	| { readonly type: "get_state" }
 	| (({ readonly type: "prompt"; readonly streamingBehavior: "followUp" } | { readonly type: "steer" }) & Sent)
 	| { readonly type: "get_last_assistant_text" }
-	| { readonly type: "compact" };
+	| { readonly type: "compact" }
+	| { readonly type: "new_session" }
+	| { readonly type: "switch_session"; readonly sessionPath: string };
 
 const Response = Schema.Struct({
 	type: Schema.Literal("response"),
@@ -237,6 +241,13 @@ const prompted =
 			}),
 		);
 
+const Switched = Schema.Struct({ cancelled: Schema.Boolean });
+
+const switched = (wire: Wire, command: Command) =>
+	Effect.flatMap(asked(wire, command, Switched), ({ cancelled }) =>
+		cancelled ? failed(`an extension cancelled ${command.type}`) : Effect.void,
+	);
+
 const State = Schema.Struct({ sessionId: Schema.String, sessionFile: Schema.String });
 
 export const startRoot = (input: {
@@ -261,6 +272,8 @@ export const startRoot = (input: {
 			prompt: prompted(wire, input.progress),
 			steer: (message: Message) => Effect.asVoid(asked(wire, { type: "steer", ...sentOf(message) }, Schema.Unknown)),
 			compact: Effect.asVoid(asked(wire, { type: "compact" }, Schema.Unknown)),
+			newSession: switched(wire, { type: "new_session" }),
+			switchSession: (file: string) => switched(wire, { type: "switch_session", sessionPath: file }),
 			stderr: wire.stderr,
 			session: { id: state.sessionId, file: state.sessionFile },
 			exited: wire.exited,
