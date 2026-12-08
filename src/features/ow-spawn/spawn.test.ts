@@ -7,6 +7,7 @@ import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
 import type { VerdictRecord } from "#src/features/pr/index.ts";
+import { usage } from "./flags.ts";
 import {
 	answering,
 	delegatesIn,
@@ -305,6 +306,25 @@ test.each(unstarted)("ow-spawn starts nothing and exits 1 when $name", ({ why, .
 	}),
 );
 
+const helpAsked = [
+	{ name: "--help", world: "help", argv: ["--help"] },
+	{ name: "-h", world: "help-short", argv: ["-h"] },
+	{ name: "--help after other flags", world: "help-after-flags", argv: [...leaf, "--help"] },
+];
+
+test.each(helpAsked)(
+	"ow-spawn $name prints the usage, exits 0 and starts nothing, even outside an hc terminal",
+	(run) =>
+		spawned({ ...run, env: {}, models: unloadable("EACCES: permission denied") }, (got) => {
+			expect({ report: got.report, asked: got.asked, childArgv: got.childArgv, left: got.left }).toEqual({
+				report: { lines: [usage], exitCode: 0 },
+				asked: [],
+				childArgv: [],
+				left: [],
+			});
+		}),
+);
+
 const badFlag = {
 	world: "bad-flag",
 	argv: [...leaf, "--message", "Do it.", "--timeout", "60"],
@@ -313,12 +333,8 @@ const badFlag = {
 
 test("a flag ow-spawn does not take prints the usage above the reason before pi's model registry loads, and asks hc nothing", () =>
 	spawned(badFlag, (got) => {
-		const [usage = "", ...rest] = got.report.lines;
-
-		expect({ usage: Str.takeLeft(usage, 44), rest, exitCode: got.report.exitCode, asked: got.asked }).toEqual({
-			usage: "usage: hc run --bg --name <name> -- ow-spawn",
-			rest: ["ow-spawn: not started: --timeout is not a flag"],
-			exitCode: 1,
+		expect({ report: got.report, asked: got.asked }).toEqual({
+			report: { lines: [usage, "ow-spawn: not started: --timeout is not a flag"], exitCode: 1 },
 			asked: [],
 		});
 	}));

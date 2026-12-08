@@ -151,7 +151,7 @@ An agy session has no `delegate` tool. Its prompt tells it to start each helper 
 hc run --bg --name <name> -- ~/.pi/agent/bin/ow-spawn --role leaf|owner --model <alias> --goal "<one sentence>" (--message "<brief>" | --message-file <path>) [--cwd <dir>] [--reviews <pr number or URL>] [--allow-publish] [--instructions-file <path>] [--design yours|<sketch path>] [--state <dir>] [--group "<words>"]
 ```
 
-Each flag is the kebab-case name of a pi `delegate` tool parameter, with the same meaning and checks. `--model` takes an alias such as `code` for Claude or `review` for `agy` on `gemini-4-neon-high`, or a `provider/id`. Give the brief with `--message` or `--message-file`, not both. `ow-spawn` has no flag for `continues`, so it cannot rerun a finished helper agent.
+Each flag is the kebab-case name of a pi `delegate` tool parameter, with the same meaning and checks. `--model` takes an alias such as `code` for Claude or `review` for `agy` on `gemini-4-neon-high`, or a `provider/id`. Give the brief with `--message` or `--message-file`, not both. `ow-spawn --help` or `-h` prints the usage line, starts nothing and exits 0. `ow-spawn` has no flag for `continues`, so it cannot rerun a finished helper agent.
 
 The main agent then works in this order:
 
