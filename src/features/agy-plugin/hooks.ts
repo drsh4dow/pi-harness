@@ -1,4 +1,5 @@
 import * as Arr from "effect/Array";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
@@ -11,19 +12,22 @@ import {
 	PI_OWNED_WORK_BRIEF,
 	sessionRole,
 	transcriptTexts,
+	withoutLineNumbers,
 } from "#src/client/agy/index.ts";
 import { readBriefFile } from "#src/client/pi/index.ts";
+import type { StateFolder } from "#src/client/state-folder/index.ts";
 import { wrapChecks } from "#src/features/checks/index.ts";
 import { callOf, firedBy, heldBack, reasonOf } from "#src/features/guide-gate/index.ts";
-import { guideFilesIn, loadedFrom, loadGuides } from "#src/features/loaded/index.ts";
+import { contextLabelOf, guideFilesIn, loadedFrom, loadGuides, publishContext } from "#src/features/loaded/index.ts";
 import { refusal } from "#src/features/orchestrator-guard/index.ts";
 import { guidesFor } from "#src/features/prompt/index.ts";
+import { foldersIn, publishState, reportOn } from "#src/features/state-folder/index.ts";
 import type { Handlers } from "./dispatch.ts";
 import { type PiCall, piCallOf } from "./translate.ts";
 
-type HookServices = Effect.Services<ReturnType<typeof transcriptTexts>>;
+type HookServices = Effect.Services<ReturnType<typeof transcriptTexts>> | StateFolder;
 
-type ToolEvent = Parameters<Handlers<HookServices>["PreToolUse"]>[0];
+type ToolEvent = Parameters<Handlers<HookServices>["PreToolUse" | "PostToolUse"]>[0];
 
 type Env = ToolEvent["env"];
 
@@ -133,4 +137,67 @@ export const preToolUse: Handlers<HookServices>["PreToolUse"] = (event) =>
 		return yield* decided({ event, role, call: call.value });
 	}).pipe(Effect.orDie);
 
-export const postToolUse: Handlers["PostToolUse"] = () => Effect.succeed({});
+const labelled = <Failure, Services>(env: Env, write: Effect.Effect<void, Failure, Services>) =>
+	write.pipe(
+		Effect.timeout("250 millis"),
+		Effect.ignore,
+		Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord({ ...env })),
+	);
+
+const stateReport = Effect.fn("stateReport")(function* ({ event, role, call }: Moment) {
+	const home = variable(event.env, "HOME");
+
+	if (role !== "root" || (call.toolName !== "write" && call.toolName !== "edit") || Option.isNone(home)) {
+		return Option.none<string>();
+	}
+
+	const folder = Arr.head(foldersIn({ home: home.value, input: call.input.path }));
+
+	if (Option.isNone(folder)) {
+		return Option.none<string>();
+	}
+
+	yield* labelled(event.env, publishState(folder.value));
+
+	return call.input.path === `${folder.value}/STATE.md`
+		? yield* reportOn({ folder: folder.value, name: "STATE.md" })
+		: Option.none<string>();
+});
+
+const contextLabel = Effect.fn("contextLabel")(function* ({ event }: Moment, result: string) {
+	if (Option.isNone(variable(event.env, "HC_TERMINAL_ID"))) {
+		return;
+	}
+
+	const files = yield* guideFilesOf(event);
+	const index = yield* loadGuides(files);
+	const transcript = yield* transcriptTexts(event.input.transcriptPath);
+	const loaded = loadedFrom({ index, seen: [...transcript, { text: withoutLineNumbers(result), by: "agent" }] });
+
+	yield* labelled(event.env, publishContext(contextLabelOf({ index, loaded })));
+});
+
+export const postToolUse: Handlers<HookServices>["PostToolUse"] = (event) =>
+	Effect.gen(function* () {
+		if (Str.isNonEmpty(event.input.error ?? "")) {
+			return {};
+		}
+
+		const call = yield* piCallOf(event.input.toolCall);
+
+		if (Option.isNone(call)) {
+			return {};
+		}
+
+		const moment = { event, role: yield* sessionRole(event.env), call: call.value };
+		const result = event.input.result ?? "";
+
+		const [report] = yield* Effect.all([stateReport(moment), contextLabel(moment, result)], {
+			concurrency: "unbounded",
+		});
+
+		return Option.match(report, {
+			onNone: () => ({}),
+			onSome: (problems) => ({ overwriteResult: `${result}\n\n${problems}` }),
+		});
+	}).pipe(Effect.orDie);

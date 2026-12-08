@@ -11,10 +11,11 @@ import * as Str from "effect/String";
 
 import { buildHook, hookFiles } from "#src/client/agy/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
+import { stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { agyHook } from "./index.ts";
 
-const services = Layer.provideMerge(sourceStampLayer, NodeServices.layer);
+const services = Layer.provideMerge(Layer.merge(sourceStampLayer, stateFolderLayer), NodeServices.layer);
 
 const scratch = scratchFolder("agy-plugin-bundle");
 
@@ -198,7 +199,7 @@ const linkedPackage = /\/node_modules\/(?<name>(?:@[^/]+\/)?[^/]+)\//u;
 
 const allowedPackages = ["effect", "@effect/platform-node", "@effect/platform-node-shared", "@earendil-works/pi-ai"];
 
-const byteCap = 190_000;
+const byteCap = 271_000;
 
 test(
 	"the real agy-hook bundle links only effect, the node platform and pi-ai's utils, and stays under its byte cap",
@@ -256,6 +257,53 @@ test(
 				);
 
 				expect(bundled).toEqual(fromSource);
+			}).pipe(Effect.provide(services)),
+		),
+	spawnLimit,
+);
+
+const refusingHc = (socket: string) =>
+	Bun.listen({
+		unix: socket,
+		socket: {
+			data: (client) => {
+				client.write('{"error":{"message":"no such label","data":{"kind":"invalid"}}}\n');
+			},
+		},
+	});
+
+test(
+	"the real agy-hook bundle keeps stdout to its answer when a label write fails and logs",
+	() =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const fs = yield* FileSystem.FileSystem;
+				const root = yield* fs.realPath(repo);
+				const folder = yield* realFolder("stdout");
+				const { outfile } = hookFiles(`${folder}/agent`);
+				const { PostToolUse } = yield* encodedPayloads;
+				const hc = refusingHc(`${folder}/hc.sock`);
+
+				yield* buildHook({ entry: `${root}/agent/bin/agy-hook.ts`, outfile });
+
+				const { code, stdout, stderr } = yield* run(["bun", "--no-env-file", outfile], PostToolUse, {
+					...harness,
+					HOME: `${folder}/home`,
+					HC_TERMINAL_ID: "t1",
+					HC_TERMINAL_SOCKET: `${folder}/hc.sock`,
+				}).pipe(
+					Effect.ensuring(
+						Effect.sync(() => {
+							hc.stop(true);
+						}),
+					),
+				);
+
+				expect({ code, stdout, logged: Str.includes("no such label")(stderr) }).toEqual({
+					code: 0,
+					stdout: "{}\n",
+					logged: true,
+				});
 			}).pipe(Effect.provide(services)),
 		),
 	spawnLimit,
