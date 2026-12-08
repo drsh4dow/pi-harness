@@ -32,7 +32,7 @@ export {
 	stringArg,
 } from "./events.ts";
 
-export { heldBack, type Held, reasonOf } from "./gate.ts";
+export { heldBack, reasonOf } from "./gate.ts";
 
 export { listedIn } from "./listed.ts";
 
