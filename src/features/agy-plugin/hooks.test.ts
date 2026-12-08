@@ -4,20 +4,23 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import type * as Layer from "effect/Layer";
+import * as Layer from "effect/Layer";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import type { PreToolUseInput } from "#src/client/agy/index.ts";
+import type { PostToolUseInput, PreToolUseInput } from "#src/client/agy/index.ts";
+import { stateFolderLayer } from "#src/client/state-folder/index.ts";
+import { ContextLabel } from "#src/features/loaded/index.ts";
 import { publishRefusal, refusalOf } from "#src/features/orchestrator-guard/index.ts";
+import { stateTemplate } from "#src/features/state-folder/index.ts";
 import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { agyHook } from "./index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
 
 const scratch = scratchFolder("agy-plugin-hooks");
 
-const services = NodeServices.layer;
+const services = Layer.provideMerge(stateFolderLayer, NodeServices.layer);
 
 const runTest = <Value, Failure>(
 	effect: Effect.Effect<Value, Failure, Layer.Success<typeof services>>,
@@ -83,7 +86,7 @@ interface ToolCall {
 }
 
 const sessionOf = (world: World, env: Readonly<Record<string, string>>) => {
-	const answer = (payload: PreToolUseInput) =>
+	const answer = (payload: PreToolUseInput | PostToolUseInput) =>
 		Effect.flatMap(encode(payload), (stdin) =>
 			agyHook({
 				stdin,
@@ -94,6 +97,14 @@ const sessionOf = (world: World, env: Readonly<Record<string, string>>) => {
 
 	const at = { cwd: `${world.root}/work`, transcriptPath: world.transcript };
 
+	const post = (call: ToolCall, result: string): PostToolUseInput => ({
+		...recordedPayloads.PostToolUse.edit_file,
+		hookEventName: "PostToolUse",
+		...at,
+		toolCall: { id: "call_1", ...call },
+		result,
+	});
+
 	return {
 		pre: (call: ToolCall) =>
 			answer({
@@ -102,6 +113,8 @@ const sessionOf = (world: World, env: Readonly<Record<string, string>>) => {
 				hookEventName: "PreToolUse",
 				toolCall: { id: "call_1", ...call },
 			}),
+		post: (call: ToolCall, result: string) => answer(post(call, result)),
+		failed: (call: ToolCall, error: string) => answer({ ...post(call, ""), error }),
 		answer,
 	};
 };
@@ -337,5 +350,153 @@ test("every recorded PreToolUse payload gets an explicit allow or deny, for a ro
 				["allow", "deny", "deny", "allow"],
 				["allow", "allow", "allow", "allow"],
 			]);
+		}),
+	));
+
+const stateFolderOf = (world: World) => `${world.root}/home/.local/state/pi-agent/pi/work`;
+
+const withState = Effect.fn("withState")(function* (world: World, text: string) {
+	const fs = yield* FileSystem.FileSystem;
+	const folder = stateFolderOf(world);
+
+	yield* fs.makeDirectory(folder, { recursive: true });
+	yield* fs.writeFileString(`${folder}/STATE.md`, text);
+
+	return `${folder}/STATE.md`;
+});
+
+const validState = `# work\n\n${stateTemplate}`;
+
+const edited = "Made 1 replacement in STATE.md starting at line 1 (+1/-1 lines).";
+
+const posting = (world: World, env: Readonly<Record<string, string>>) =>
+	sessionOf(world, { HOME: `${world.root}/home`, ...env });
+
+const decodeOverwrite = Schema.decodeEffect(Schema.fromJsonString(Schema.Struct({ overwriteResult: Schema.String })));
+
+test("a root's edit that leaves STATE.md broken gets the problems appended to the tool result", () =>
+	runTest(
+		Effect.gen(function* () {
+			const world = yield* worldOf("post-broken");
+			const path = yield* withState(world, "# work\n");
+			const answer = yield* posting(world, root).post(editOf(path), edited);
+			const { overwriteResult } = yield* decodeOverwrite(answer);
+
+			expect(overwriteResult).toStartWith(`${edited}\n\n${path} changed on disk`);
+			expect(overwriteResult).toContain("\nline 1: ");
+		}),
+	));
+
+test("PostToolUse adds nothing for a valid STATE.md, a leaf, a failed call or a file outside the state folders", () =>
+	runTest(
+		Effect.gen(function* () {
+			const valid = yield* worldOf("post-valid");
+			const broken = yield* worldOf("post-leaf");
+			const validPath = yield* withState(valid, validState);
+			const brokenPath = yield* withState(broken, "# work\n");
+
+			const answers = yield* Effect.all({
+				valid: posting(valid, root).post(editOf(validPath), edited),
+				leaf: posting(broken, { PI_OWNED_WORK_ROLE: "leaf" }).post(editOf(brokenPath), edited),
+				failed: posting(broken, root).failed(editOf(brokenPath), "no such file"),
+				outside: posting(broken, root).post(editOf(`${broken.root}/work/STATE.md`), edited),
+			});
+
+			expect(answers).toEqual({ valid: "{}", leaf: "{}", failed: "{}", outside: "{}" });
+		}),
+	));
+
+const Labels = Schema.Record(Schema.String, Schema.String);
+
+const Request = Schema.Struct({
+	method: Schema.String,
+	params: Schema.Struct({ terminal: Schema.String, labels: Labels }),
+});
+
+const decodeRequest = Schema.decodeEffect(Schema.fromJsonString(Request));
+
+const decodeContext = Schema.decodeEffect(Schema.fromJsonString(ContextLabel));
+
+const fakeHc = (socket: string) => {
+	const lines: Array<string> = [];
+
+	const server = Bun.listen({
+		unix: socket,
+		socket: {
+			data: (client, chunk) => {
+				const text = chunk.toString();
+
+				lines.push(...Arr.filter(Str.split(text, "\n"), Str.isNonEmpty));
+				client.write('{"result":{"address":"t1"}}\n');
+			},
+		},
+	});
+
+	return {
+		lines,
+		stop: () => {
+			server.stop(true);
+		},
+	};
+};
+
+test("PostToolUse labels the terminal with the state folder written and the guides in context, the tool result included", () =>
+	runTest(
+		Effect.gen(function* () {
+			const world = yield* worldOf("post-labels");
+			const path = yield* withState(world, validState);
+			const hc = fakeHc(`${world.root}/hc.sock`);
+			const session = posting(world, { ...root, HC_TERMINAL_ID: "t1", HC_TERMINAL_SOCKET: `${world.root}/hc.sock` });
+			const read = { name: "read_file", args: { Path: `${world.agentDir}/principles/model-the-domain.md` } };
+			const guideRead = numbered(guides["principles/model-the-domain.md"]);
+
+			const answers = yield* Effect.all([session.post(editOf(path), edited), session.post(read, guideRead)]).pipe(
+				Effect.ensuring(Effect.sync(hc.stop)),
+			);
+
+			const requests = yield* Effect.forEach(hc.lines, (line) => decodeRequest(line));
+			const targets = Arr.dedupe(Arr.map(requests, ({ method, params }) => `${method} ${params.terminal}`));
+			const labelled = (key: string) => Arr.getSomes(Arr.map(requests, ({ params }) => Rec.get(params.labels, key)));
+			const contexts = yield* Effect.forEach(labelled("pi.context"), (text) => decodeContext(text));
+			const available = { skill: 2, principle: 2, playbook: 0 };
+
+			expect({ answers, targets, states: labelled("pi.state") }).toEqual({
+				answers: ["{}", "{}"],
+				targets: ["terminal.label t1"],
+				states: [stateFolderOf(world)],
+			});
+			expect(contexts).toEqual([
+				{ loaded: [], available },
+				{
+					loaded: [
+						{
+							kind: "principle",
+							name: "model-the-domain",
+							path: `${world.agentDir}/principles/model-the-domain.md`,
+							state: "full",
+							by: "agent",
+						},
+					],
+					available,
+				},
+			]);
+		}),
+	));
+
+test("PostToolUse still answers when the terminal's hc socket is not there", () =>
+	runTest(
+		Effect.gen(function* () {
+			const world = yield* worldOf("post-no-hc");
+			const path = yield* withState(world, validState);
+
+			const session = posting(world, {
+				...root,
+				HC_TERMINAL_ID: "t1",
+				HC_TERMINAL_SOCKET: `${world.root}/missing.sock`,
+			});
+
+			const answer = yield* session.post(editOf(path), edited);
+
+			expect(answer).toBe("{}");
 		}),
 	));

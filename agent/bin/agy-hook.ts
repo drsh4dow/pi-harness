@@ -4,9 +4,11 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as References from "effect/References";
 
 import { inlinedHookBuild } from "#src/client/agy/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
+import { stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { runAgyHook } from "#src/features/agy-plugin/index.ts";
 
 const program = Effect.gen(function* () {
@@ -26,5 +28,10 @@ const program = Effect.gen(function* () {
 });
 
 NodeRuntime.runMain(
-	Effect.provide(program, [Layer.provideMerge(sourceStampLayer, NodeFileSystem.layer), NodePath.layer]),
+	Effect.provide(program, [
+		Layer.provideMerge(sourceStampLayer, NodeFileSystem.layer),
+		Layer.provide(stateFolderLayer, NodeFileSystem.layer),
+		NodePath.layer,
+		Layer.succeed(References.LogToStderr, true),
+	]),
 );
