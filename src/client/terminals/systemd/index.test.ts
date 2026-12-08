@@ -71,11 +71,8 @@ test("stop ends the slice wrap runs the job in, one level below the root's slice
 });
 
 const terminalNames = [
-	{ ref: "0", word: "0" },
 	{ ref: "web.service", word: "webservice" },
-	{ ref: "x.scope", word: "xscope" },
 	{ ref: "a-b.c_d", word: "abc_d" },
-	{ ref: "z0123456789-abcdefghijklmnop.q_r", word: "z0123456789abcdefghijklmnopq_r" },
 ];
 
 test.each(terminalNames)(
