@@ -62,12 +62,11 @@ export const rootSessionEnv = ({
 	};
 };
 
-type Writes = "outside-workspace" | "none" | "anywhere";
+type Writes = "none" | "anywhere";
 
-const deniedPaths: Readonly<Record<Writes, (workspace: string) => ReadonlyArray<string>>> = {
-	"outside-workspace": (workspace) => [workspace],
-	none: () => ["*"],
-	anywhere: () => [],
+const deniedWrites: Readonly<Record<Writes, ReadonlyArray<string>>> = {
+	none: ["write_file(*)"],
+	anywhere: [],
 };
 
 const SessionSettings = Schema.Struct({
@@ -89,7 +88,7 @@ export const sessionSettings = ({
 }): SessionSettings => ({
 	enableTerminalSandbox: false,
 	trustedWorkspaces: [workspace],
-	permissions: { deny: Arr.map(deniedPaths[writes](workspace), (path) => `write_file(${path})`) },
+	permissions: { deny: deniedWrites[writes] },
 });
 
 export const launchArgs = ({
