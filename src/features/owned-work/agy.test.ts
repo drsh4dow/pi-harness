@@ -57,6 +57,8 @@ interface Named {
 
 const spelled: Named = { table, model: "agy/gemini-4-neon-high" };
 
+const review: Named = { table: modelTable, model: "review" };
+
 const googleNeon = { ...proxied, provider: "google", id: "gemini-4-neon-high" };
 
 const parentOnGoogle = { ...callerOf(() => [proxied, googleNeon]), model: googleNeon };
@@ -85,7 +87,7 @@ const linesIn = (file: string) =>
 		Effect.map(fs.readFileString(file), (text) => Arr.filter(Str.split(text, "\n"), Str.isNonEmpty)),
 	);
 
-test("a delegate on agy syncs the pi-harness plugin into the HOME its child gets, checks agy's login, and starts", () =>
+test("a review delegate under a parent on google starts on agy/gemini-4-neon-high once it syncs the pi-harness plugin into the HOME its child gets and checks agy's login", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -93,7 +95,7 @@ test("a delegate on agy syncs the pi-harness plugin into the HOME its child gets
 
 			yield* fs.makeDirectory(world, { recursive: true });
 
-			const got = yield* delegateOnAgy(agyAnswering(world, "SUCCESS"));
+			const got = yield* delegateOnAgy(agyAnswering(world, "SUCCESS"), review);
 			const calls = yield* linesIn(`${world}/calls`);
 			const files = pluginFiles({ hookCommand: `${import.meta.dirname}/../../../agent/bin/agy-hook` });
 
@@ -140,26 +142,9 @@ test.each([
 );
 
 const agyNames = [
-	{ name: "the review alias", named: { table: modelTable, model: "review" } },
+	{ name: "the review alias", named: review },
 	{ name: "a spelled agy/gemini-4-neon-high", named: spelled },
 ];
-
-test.each(agyNames)(
-	"$name starts a delegate on agy/gemini-4-neon-high, never on google, under a parent that runs on google",
-	({ named }) =>
-		Effect.runPromise(
-			Effect.gen(function* () {
-				const fs = yield* FileSystem.FileSystem;
-				const world = `${scratch}/${named.model}`;
-
-				yield* fs.makeDirectory(world, { recursive: true });
-
-				const got = yield* delegateOnAgy(agyAnswering(world, "SUCCESS"), named);
-
-				expect(got.started).toEqual(["agy/gemini-4-neon-high"]);
-			}).pipe(Effect.provide(NodeServices.layer)),
-		),
-);
 
 test.each(agyNames)("an owner on $name is refused with BadDelegate, since agy runs leaves only", ({ named }) =>
 	Effect.runPromise(
