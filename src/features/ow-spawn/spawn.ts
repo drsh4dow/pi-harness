@@ -47,7 +47,7 @@ import { Models } from "./models.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-export interface Request {
+interface Request {
 	readonly argv: ReadonlyArray<string>;
 	readonly env: Env;
 	readonly cwd: string;
@@ -55,7 +55,7 @@ export interface Request {
 	readonly pid: number;
 }
 
-export interface Report {
+interface Report {
 	readonly lines: ReadonlyArray<string>;
 	readonly exitCode: 0 | 1;
 }
