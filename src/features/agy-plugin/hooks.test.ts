@@ -90,7 +90,7 @@ const sessionOf = (world: World, env: Readonly<Record<string, string>>) => {
 		Effect.flatMap(encode(payload), (stdin) =>
 			agyHook({
 				stdin,
-				env: { PI_HARNESS_AGY: "1", HOME: "/home/u", XDG_CACHE_HOME: world.cache, ...env },
+				env: { HOME: "/home/u", XDG_CACHE_HOME: world.cache, ...env },
 				agentDir: world.agentDir,
 			}),
 		);

@@ -11,7 +11,6 @@ import {
 	hookFiles,
 	HookInput,
 	HookOutput,
-	isHarnessSession,
 	PI_AGY_HOOK_REBUILT,
 	rerunHook,
 } from "#src/client/agy/index.ts";
@@ -36,8 +35,6 @@ interface Run {
 	readonly agentDir: string;
 }
 
-const outsideHarness: HookOutput = { SessionStart: {}, PreToolUse: { decision: "allow" }, PostToolUse: {} };
-
 type Refusals = { readonly [Event in HookEvent]: (why: string) => HookOutput[Event] };
 
 const refusals: Refusals = {
@@ -57,21 +54,17 @@ const encodeOutput = <Event extends HookEvent>(event: Event) =>
 export const dispatch = <Services = never>(handlers: Handlers<Services>) => {
 	const answer = <Event extends HookEvent>(event: Event, call: Call<Event>) =>
 		Effect.flatMap(
-			isHarnessSession(call.env)
-				? Effect.catchCause(handlers[event](call), (cause) =>
-						failed(event, `the ${event} handler failed: ${String(Cause.squash(cause))}`),
-					)
-				: Effect.succeed(outsideHarness[event]),
+			Effect.catchCause(handlers[event](call), (cause) =>
+				failed(event, `the ${event} handler failed: ${String(Cause.squash(cause))}`),
+			),
 			encodeOutput(event),
 		);
 
 	return Effect.fn("agyHook")(function* ({ stdin, env, agentDir }: Run) {
 		return yield* decodeInput(stdin).pipe(
 			Effect.flatMap((input) => answer(input.hookEventName, { input, env, agentDir })),
-			Effect.catchTag("SchemaError", (error) =>
-				isHarnessSession(env)
-					? Effect.flatMap(failed("PreToolUse", error.message), encodeOutput("PreToolUse"))
-					: Effect.fail(error),
+			Effect.catchTag("SchemaError", ({ message }) =>
+				Effect.flatMap(failed("PreToolUse", message), encodeOutput("PreToolUse")),
 			),
 		);
 	});

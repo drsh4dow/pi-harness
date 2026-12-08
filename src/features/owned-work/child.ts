@@ -7,13 +7,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import {
-	lastConversation,
-	PI_HARNESS_AGY,
-	PI_OWNED_WORK_BRIEF,
-	printOutputOf,
-	printRun,
-} from "#src/client/agy/index.ts";
+import { lastConversation, PI_OWNED_WORK_BRIEF, printOutputOf, printRun } from "#src/client/agy/index.ts";
 import {
 	type ChildPi,
 	type Design,
@@ -87,7 +81,9 @@ export const atLevel = ({ level, role }: { readonly level: number; readonly role
 
 export const inheritedEnv = (env: Readonly<Record<string, string | undefined>>): Readonly<Record<string, string>> =>
 	Rec.filterMap(env, (value, key) =>
-		value === undefined || /^HC_TERMINAL_|^PI_OWNED_WORK_/u.test(key) ? Result.failVoid : Result.succeed(value),
+		value === undefined || /^HC_TERMINAL_|^PI_OWNED_WORK_|^ANTIGRAVITY_/u.test(key)
+			? Result.failVoid
+			: Result.succeed(value),
 	);
 
 export const withAgentBin = (agentDir: string) => (env: Readonly<Record<string, string | undefined>>) => {
@@ -195,7 +191,7 @@ const onAgy = Effect.fn("onAgy")(function* (cli: PiCliService, child: ChildPi, b
 
 	return {
 		argv: printRun({ model: child.model.id, agent, conversation, prompt: files.message, output }),
-		env: { [PI_HARNESS_AGY]: "1", [PI_OWNED_WORK_BRIEF]: files.brief },
+		env: { [PI_OWNED_WORK_BRIEF]: files.brief },
 	};
 });
 

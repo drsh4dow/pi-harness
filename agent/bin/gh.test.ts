@@ -289,10 +289,10 @@ const fixLineOf = (env: Readonly<Record<string, string>>) =>
 		return Arr.last(Str.split(Str.trim(err), "\n"));
 	});
 
-test("the merge gate's fix names the delegate tool in pi, and ow-spawn and hc in an agy harness session", () =>
+test("the merge gate's fix names the delegate tool in pi, and ow-spawn and hc in a process agy started", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const fixes = yield* Effect.all({ pi: fixLineOf({}), agy: fixLineOf({ PI_HARNESS_AGY: "1" }) });
+			const fixes = yield* Effect.all({ pi: fixLineOf({}), agy: fixLineOf({ ANTIGRAVITY_AGENT: "1" }) });
 
 			expect(fixes).toEqual({
 				pi: Option.some(

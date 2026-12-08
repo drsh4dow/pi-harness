@@ -26,7 +26,7 @@ const toolsFor = ({ text, role, binDir }: { readonly text: string; readonly role
 	role === "root" ? Str.replaceAll("<ow-spawn>", `${binDir}/ow-spawn`)(text) : Str.replace(delegationBlock, "")(text);
 
 const AgyEnv = Schema.Struct({
-	[PI_OWNED_WORK_ROLE]: Role,
+	[PI_OWNED_WORK_ROLE]: Schema.optional(Role),
 	[PI_OWNED_WORK_BRIEF]: Schema.optional(Schema.String),
 });
 
@@ -44,7 +44,7 @@ export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({ binDir, cwd, en
 	const vars = yield* decodeAgyEnv(env);
 	const briefFile = Option.fromUndefinedOr(vars[PI_OWNED_WORK_BRIEF]);
 	const brief = yield* Effect.transposeOption(Option.map(briefFile, readBriefFile));
-	const role = vars[PI_OWNED_WORK_ROLE];
+	const role = vars[PI_OWNED_WORK_ROLE] ?? "root";
 	const systemText = yield* agentFileText(`${agentDir}/SYSTEM.md`);
 	const toolsText = yield* agentFileText(`${import.meta.dirname}/tools.md`);
 	const shared = Str.replace(codemodeBlock, "")(systemText);

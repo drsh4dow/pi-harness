@@ -32,9 +32,7 @@ const encodedPayloads = Effect.all({
 	PostToolUse: encode(recordedPayloads.PostToolUse.run_command),
 });
 
-const harness = { PATH: Bun.env["PATH"] ?? "", PI_HARNESS_AGY: "1", PI_OWNED_WORK_ROLE: "root" };
-
-const plain = { PATH: Bun.env["PATH"] ?? "" };
+const rootEnv = { PATH: Bun.env["PATH"] ?? "", PI_OWNED_WORK_ROLE: "root" };
 
 const run = (command: ReadonlyArray<string>, stdin: string, env: Readonly<Record<string, string>>) =>
 	Effect.suspend(() => {
@@ -109,29 +107,28 @@ test(
 				yield* fs.copyFile(`${root}/agent/bin/agy-hook`, shim[0]);
 				yield* buildHook(hookFiles(`${world}/agent`));
 
-				const first = yield* run(shim, payloads.PreToolUse, harness);
+				const first = yield* run(shim, payloads.PreToolUse, rootEnv);
 
 				yield* fs.writeFileString(ruleFile, rule("rule B"));
 
 				const rebuiltAgain = yield* run(["bun", "--no-env-file", outfile], payloads.PreToolUse, {
-					...harness,
+					...rootEnv,
 					PI_AGY_HOOK_REBUILT: "1",
 				});
 
-				const stale = yield* run(shim, payloads.PreToolUse, harness);
-				const fresh = yield* run(shim, payloads.PreToolUse, harness);
+				const stale = yield* run(shim, payloads.PreToolUse, rootEnv);
+				const fresh = yield* run(shim, payloads.PreToolUse, rootEnv);
 
 				yield* fs.writeFileString(ruleFile, "export const handlers = {\n");
 
-				const broken = yield* run(shim, payloads.PreToolUse, harness);
-				const brokenPost = yield* run(shim, payloads.PostToolUse, harness);
-				const brokenPlain = yield* run(shim, payloads.PreToolUse, plain);
+				const broken = yield* run(shim, payloads.PreToolUse, rootEnv);
+				const brokenPost = yield* run(shim, payloads.PostToolUse, rootEnv);
 
 				yield* fs.writeFileString(ruleFile, rule("rule C"));
 				yield* fs.remove(outfile);
 
-				const fromSource = yield* run(shim, payloads.PreToolUse, harness);
-				const rebuilt = yield* run(shim, payloads.PreToolUse, harness);
+				const fromSource = yield* run(shim, payloads.PreToolUse, rootEnv);
+				const rebuilt = yield* run(shim, payloads.PreToolUse, rootEnv);
 				const bundled = yield* fs.exists(outfile);
 
 				const refusal = `agy-hook: ${outfile} is out of date and rebuilding it failed: ${ruleFile}:1:`;
@@ -155,11 +152,9 @@ test(
 						said: Str.startsWith(`${rebuilding}${refusal}`)(brokenPost.stderr),
 						stdout: brokenPost.stdout,
 					},
-					brokenPlain,
 				}).toEqual({
 					broken: { code: 0, said: true, denied: true },
 					brokenPost: { code: 0, said: true, stdout: "{}\n" },
-					brokenPlain: { code: 0, stdout: '{"decision":"allow"}\n', stderr: "" },
 				});
 				expect({ fromSource, rebuilt, bundled }).toEqual({
 					fromSource: { code: 0, stdout: denial("rule C"), stderr: "" },
@@ -209,7 +204,7 @@ test(
 );
 
 test(
-	"the real agy-hook bundle answers each recorded payload as agyHook does from source, in a harness session and outside one",
+	"the real agy-hook bundle answers each recorded payload as agyHook does from source",
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
@@ -222,16 +217,12 @@ test(
 
 				yield* buildHook({ entry: `${root}/agent/bin/agy-hook.ts`, outfile });
 
-				const cases = Arr.flatMap([harness, plain], (env) =>
-					Arr.map(Rec.values(payloads), (stdin) => ({ env, stdin })),
+				const bundled = yield* Effect.forEach(Rec.values(payloads), (stdin) =>
+					Effect.map(run(["bun", "--no-env-file", outfile], stdin, rootEnv), ({ stdout }) => stdout),
 				);
 
-				const bundled = yield* Effect.forEach(cases, ({ env, stdin }) =>
-					Effect.map(run(["bun", "--no-env-file", outfile], stdin, env), ({ stdout }) => stdout),
-				);
-
-				const fromSource = yield* Effect.forEach(cases, ({ env, stdin }) =>
-					Effect.map(agyHook({ stdin, env, agentDir }), (answer) => `${answer}\n`),
+				const fromSource = yield* Effect.forEach(Rec.values(payloads), (stdin) =>
+					Effect.map(agyHook({ stdin, env: rootEnv, agentDir }), (answer) => `${answer}\n`),
 				);
 
 				expect(bundled).toEqual(fromSource);
@@ -265,7 +256,7 @@ test(
 				yield* buildHook({ entry: `${root}/agent/bin/agy-hook.ts`, outfile });
 
 				const { code, stdout, stderr } = yield* run(["bun", "--no-env-file", outfile], PostToolUse, {
-					...harness,
+					...rootEnv,
 					HOME: `${folder}/home`,
 					HC_TERMINAL_ID: "t1",
 					HC_TERMINAL_SOCKET: `${folder}/hc.sock`,

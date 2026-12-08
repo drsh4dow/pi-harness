@@ -148,8 +148,20 @@ test("a leaf's prompt has no way to start delegates", () =>
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
+test("with no role in its env, the agy prompt is the root's", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const prompt = yield* promptFor({});
+
+			expect({
+				prompt,
+				asRoot: Str.includes("You are the root at the human's terminal.")(prompt),
+			}).toEqual({ prompt: yield* promptFor({ PI_OWNED_WORK_ROLE: "root" }), asRoot: true });
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
 test.each([
-	{ name: "no role", env: {}, failure: "SchemaError" },
+	{ name: "an empty role", env: { PI_OWNED_WORK_ROLE: "" }, failure: "SchemaError" },
 	{ name: "a role outside root, owner and leaf", env: { PI_OWNED_WORK_ROLE: "boss" }, failure: "SchemaError" },
 	{
 		name: "a brief file that does not exist",
