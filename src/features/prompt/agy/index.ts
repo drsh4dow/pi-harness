@@ -18,6 +18,13 @@ import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
 const skillsBlock = (layers: Layers) =>
 	Option.map(skillsSection(layers.skillsForRole), (section) => `<skills>\n${section}\n</skills>`);
 
+const codemodeBlock = /\n*<codemode>[\s\S]*?<\/codemode>/u;
+
+const delegationBlock = /\n*<delegation>[\s\S]*?<\/delegation>/u;
+
+const toolsFor = ({ text, role, binDir }: { readonly text: string; readonly role: Role; readonly binDir: string }) =>
+	role === "root" ? Str.replaceAll("<ow-spawn>", `${binDir}/ow-spawn`)(text) : Str.replace(delegationBlock, "")(text);
+
 interface AgyPromptParts {
 	readonly shared: string;
 	readonly layers: Layers;
@@ -48,13 +55,16 @@ export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({ binDir, cwd, en
 	const vars = yield* decodeAgyEnv(env);
 	const briefFile = Option.fromUndefinedOr(vars[PI_OWNED_WORK_BRIEF]);
 	const brief = yield* Effect.transposeOption(Option.map(briefFile, readBriefFile));
-	const shared = yield* agentFileText(`${agentDir}/SYSTEM.md`);
-	const tools = yield* agentFileText(`${import.meta.dirname}/tools.md`);
+	const role = vars[PI_OWNED_WORK_ROLE];
+	const systemText = yield* agentFileText(`${agentDir}/SYSTEM.md`);
+	const toolsText = yield* agentFileText(`${import.meta.dirname}/tools.md`);
+	const shared = Str.replace(codemodeBlock, "")(systemText);
+	const tools = toolsFor({ text: toolsText, role, binDir });
 	const { skills } = loadSkills({ cwd, agentDir, skillPaths: webSkillPaths, includeDefaults: true });
 
 	const { layers, problems } = yield* layersOf({
 		agentDir,
-		role: vars[PI_OWNED_WORK_ROLE],
+		role,
 		brief,
 		loaded: skills,
 	});

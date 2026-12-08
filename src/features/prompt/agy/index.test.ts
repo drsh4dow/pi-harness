@@ -18,7 +18,8 @@ const skill = (name: string, audience: string) =>
 	`---\nname: ${name}\ndescription: Use for ${name}.\n${audience}---\nBody.`;
 
 const files = {
-	"agent/SYSTEM.md": "You operate inside the harness.\n",
+	"agent/SYSTEM.md":
+		"You operate inside the harness.\n\n<codemode>\nWrap each `tools.bash` call in one codemode script.\n</codemode>\n\n<git>\nKeep history linear.\n</git>\n",
 	"agent/roles/root.md": "<role>\nYou are the root at the human's terminal.\n</role>",
 	"agent/roles/owner.md": "<role>\nYou are an owner.\n</role>",
 	"agent/roles/leaf.md": "<role>\nYou are a leaf on one bounded task.\n</role>",
@@ -103,15 +104,50 @@ test("a leaf's prompt holds its role file, its brief and its own guides, and not
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
-test("the tools block names agy's tool for each of pi's file and shell tools", () =>
+test("the tools block names agy's tool for each of pi's file, shell and web tools", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const prompt = yield* promptFor({ PI_OWNED_WORK_ROLE: "leaf" });
 
 			const mapping =
-				"- `read` is `read_file`\n- `write` is `write_file`\n- `edit` is `edit_file`\n- `bash` is `run_command`\n</tools>";
+				"- `read` is `read_file`\n- `write` is `write_file`\n- `edit` is `edit_file`\n- `bash` is `run_command`\n- `web_search` is `search_web`";
 
 			expect(missingFrom(prompt, [mapping])).toEqual([]);
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test("the root's prompt starts delegates with ow-spawn by its full path and collects them with hc, and names no pi-only tool use", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const prompt = yield* promptFor({ PI_OWNED_WORK_ROLE: "root" });
+
+			const held = [
+				`hc run --bg --name <name> -- ${agentDir}/bin/ow-spawn --role leaf`,
+				"hc wait --children all",
+				"hc read <name>",
+				"<git>\nKeep history linear.\n</git>",
+			];
+
+			expect({
+				missing: missingFrom(prompt, held),
+				piOnly: Arr.filter(["<codemode>", "tools.bash", "the `delegate` tool", "<ow-spawn>"], (text) =>
+					Str.includes(text)(prompt),
+				),
+			}).toEqual({ missing: [], piOnly: [] });
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test("a leaf's prompt has the tool map and no way to start delegates", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const prompt = yield* promptFor({ PI_OWNED_WORK_ROLE: "leaf" });
+
+			expect({
+				hasToolMap: Str.includes("- `bash` is `run_command`")(prompt),
+				rootOnly: Arr.filter(["<delegation>", "ow-spawn", "hc wait --children all", "<codemode>"], (text) =>
+					Str.includes(text)(prompt),
+				),
+			}).toEqual({ hasToolMap: true, rootOnly: [] });
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
