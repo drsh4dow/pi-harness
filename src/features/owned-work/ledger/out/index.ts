@@ -14,6 +14,7 @@ import {
 	FailReason,
 	type Handle,
 	type Identity,
+	type LiveWork,
 	Outcome,
 	type Reviewed,
 	type Settled,
@@ -167,15 +168,21 @@ const resultOut = (settled: Settled): ResultJson => {
 const nextOf = (kind: WorkKind, waker: WorkRef) =>
 	kind === "serve" ? {} : { next: `call wait, or end your turn and ${waker} wakes you` };
 
-const handleOut = ({ ref, kind, terminal, group, ready }: Handle) => ({
-	ref,
-	kind,
+const placeOut = ({ terminal, group }: Pick<Handle, "terminal" | "group">) => ({
 	...Option.match(terminal, { onNone: () => ({}), onSome: (address) => ({ terminal: address }) }),
 	...Option.match(group, { onNone: () => ({}), onSome: (holder) => ({ group: holder }) }),
+});
+
+const liveOut = ({ ref, kind, name, ...place }: LiveWork) => ({ ref, kind, name, ...placeOut(place) });
+
+const handleOut = ({ ref, kind, ready, ...place }: Handle) => ({
+	ref,
+	kind,
+	...placeOut(place),
 	...Option.match(ready, { onNone: () => ({}), onSome: (matched) => ({ ready: matched }) }),
 	...nextOf(
 		kind,
-		Option.getOrElse(group, () => ref),
+		Option.getOrElse(place.group, () => ref),
 	),
 });
 
@@ -237,6 +244,7 @@ const text = (json: JsonValue): Effect.Effect<string> => Effect.orDie(encode(jso
 
 export const Out = {
 	handle: handleOut,
+	live: liveOut,
 	command: commandOut,
 	reason: reasonOut,
 	result: resultOut,

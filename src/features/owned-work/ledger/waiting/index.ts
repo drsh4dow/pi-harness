@@ -19,6 +19,11 @@ export interface Waited {
 	readonly running: ReadonlyArray<WorkRef>;
 }
 
+export interface Peeked {
+	readonly ready: ReadonlyArray<WorkRef>;
+	readonly running: ReadonlyArray<WorkRef>;
+}
+
 const withinScope =
 	(scope: WaitScope) =>
 	(ref: WorkRef): boolean =>
@@ -41,10 +46,19 @@ const take = (state: LedgerState, scope: WaitScope): Step<Waited> => {
 	return Draft.finish(draft, { results, running: Arr.filter(waking(state), withinScope(scope)) });
 };
 
-export type Wait = (scope: WaitScope, stop: Effect.Effect<void>) => Effect.Effect<Waited, LedgerError>;
+const peek = (state: LedgerState, scope: WaitScope): Peeked => {
+	const { results, running } = take(state, scope).reply;
+
+	return { ready: Arr.map(results, ({ ref }) => ref), running };
+};
+
+export type Wait<Reply = Waited> = (scope: WaitScope, stop: Effect.Effect<void>) => Effect.Effect<Reply, LedgerError>;
 
 const waitOn =
-	(state: SubscriptionRef.SubscriptionRef<LedgerState>, takeIn: (scope: WaitScope) => Effect.Effect<Waited>): Wait =>
+	<Reply>(
+		state: SubscriptionRef.SubscriptionRef<LedgerState>,
+		replyIn: (scope: WaitScope) => Effect.Effect<Reply>,
+	): Wait<Reply> =>
 	(scope, stop) =>
 		Effect.gen(function* () {
 			const current = yield* SubscriptionRef.get(state);
@@ -62,7 +76,7 @@ const waitOn =
 
 			yield* Effect.raceFirst(ended, stop);
 
-			return yield* Effect.uninterruptible(takeIn(scope));
+			return yield* Effect.uninterruptible(replyIn(scope));
 		});
 
 const messageQueued = (ctx: Pick<ExtensionContext, "hasPendingMessages">): Effect.Effect<void> =>
@@ -129,4 +143,18 @@ const reply = (waited: Waited, messagePending: boolean) =>
 		}),
 	);
 
-export const Waiting = { take, waitOn, stop, reply };
+const readyNote = (ready: ReadonlyArray<WorkRef>) =>
+	`${Arr.join(ready, ", ")} settled, and each result reaches you once you end your turn.`;
+
+const peekNotes = ({ ready, running }: Peeked, messagePending: boolean): Array<string> =>
+	Arr.isReadonlyArrayNonEmpty(ready)
+		? [readyNote(ready), ...(messagePending ? [messageNote] : [])]
+		: notesOf({ results: [], running }, messagePending);
+
+const peekOut = (peeked: Peeked, messagePending: boolean) => ({
+	...peeked,
+	messagePending,
+	note: Arr.join(peekNotes(peeked, messagePending), " "),
+});
+
+export const Waiting = { take, peek, waitOn, stop, reply, peekOut };

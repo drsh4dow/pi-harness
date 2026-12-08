@@ -31,7 +31,7 @@ import {
 	WorkRef,
 } from "#src/features/owned-work/work.ts";
 import { Groups } from "./groups/index.ts";
-import { carried, deadlineOf, nameTaken, running } from "./lifetime/index.ts";
+import { carried, deadlineOf, live, nameTaken, running } from "./lifetime/index.ts";
 
 const initial = (role: Role, next: number, now: MonotonicNanos): LedgerState => ({
 	role,
@@ -299,6 +299,7 @@ export const Transitions = {
 	initial,
 	carried,
 	running,
+	live,
 	start,
 	spawned,
 	spawnFailed,

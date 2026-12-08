@@ -4,7 +4,15 @@ import * as Option from "effect/Option";
 
 import type { ChildSession } from "#src/features/owned-work/child.ts";
 import { Command, Draft, type LedgerState, type Woke } from "#src/features/owned-work/step.ts";
-import { type MonotonicNanos, NameTaken, StartRequest, Work, type WorkRef } from "#src/features/owned-work/work.ts";
+import {
+	type LiveWork,
+	type MonotonicNanos,
+	NameTaken,
+	StartRequest,
+	whoOf,
+	Work,
+	type WorkRef,
+} from "#src/features/owned-work/work.ts";
 
 export const deadlineOf = (work: Work): Option.Option<Duration.Duration> =>
 	Work.$is("Watch")(work) ? work.deadline : Option.none();
@@ -18,6 +26,15 @@ export const running = (state: LedgerState): ReadonlyArray<WorkRef> => refsOf(he
 
 export const waking = (state: LedgerState): ReadonlyArray<WorkRef> =>
 	refsOf(Arr.filter(held(state), (work) => !Draft.isServe(work)));
+
+export const live = (state: LedgerState): ReadonlyArray<LiveWork> =>
+	Arr.map(Arr.filter([...state.work.values()], Draft.isLive), (work) => ({
+		ref: work.ref,
+		kind: Draft.kindOf(work),
+		name: whoOf(work).name,
+		terminal: Draft.terminalOf(work),
+		group: work.heldBy,
+	}));
 
 const rearmed =
 	(now: MonotonicNanos) =>
