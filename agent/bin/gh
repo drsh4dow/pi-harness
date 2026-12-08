@@ -6,6 +6,9 @@ IFS=:
 for dir in $path; do
 	candidate=${dir:-.}/gh
 	if [ -f "$candidate" ] && [ -x "$candidate" ] && real=$(readlink -f "$candidate") && [ ! -f "${real%/*}/merge-gate.ts" ]; then
+		if [ "${real##*/}" = mise ] && ! "$real" which gh >/dev/null 2>&1; then
+			continue
+		fi
 		case "$*" in
 		*[Mm][Ee][Rr][Gg][Ee]*) exec bun "${self%/*}/merge-gate.ts" "$candidate" "$@" ;;
 		esac

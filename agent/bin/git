@@ -7,6 +7,9 @@ IFS=:
 for dir in $path; do
 	candidate=${dir:-.}/git
 	if [ -f "$candidate" ] && [ -x "$candidate" ] && real=$(readlink -f "$candidate") && [ ! -f "${real%/*}/git.ts" ]; then
+		if [ "${real##*/}" = mise ] && ! "$real" which git >/dev/null 2>&1; then
+			continue
+		fi
 		skip=
 		command=
 		for arg; do
