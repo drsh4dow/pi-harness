@@ -42,20 +42,34 @@ test("the plugin is its manifest, the three agents and the hooks, with nothing c
 	);
 });
 
+const leafTools: Arr.NonEmptyReadonlyArray<string> = [
+	"read_file",
+	"write_file",
+	"edit_file",
+	"run_command",
+	"manage_task",
+	"update_steps",
+	"search_web",
+	"schedule",
+];
+
 const readOnlyTools: Arr.NonEmptyReadonlyArray<string> = [
 	"read_file",
 	"run_command",
 	"manage_task",
 	"update_steps",
-	"ask_question",
 	"search_web",
 	"schedule",
 ];
 
 const agentRows: ReadonlyArray<{ name: string; holds: string; tools: Arr.NonEmptyReadonlyArray<string> }> = [
-	{ name: "pi-root", holds: "the shared tools", tools: agentTools },
-	{ name: "pi-leaf", holds: "the shared tools", tools: agentTools },
-	{ name: "pi-read-only", holds: "the shared tools without write_file and edit_file", tools: readOnlyTools },
+	{ name: "pi-root", holds: "the shared tools, ask_question included", tools: agentTools },
+	{ name: "pi-leaf", holds: "the shared tools without ask_question", tools: leafTools },
+	{
+		name: "pi-read-only",
+		holds: "the shared tools without ask_question, write_file and edit_file",
+		tools: readOnlyTools,
+	},
 ];
 
 test.each(agentRows)("$name is a main agent, never a subagent, with exactly $holds", ({ name, tools: listed }) => {
