@@ -114,7 +114,7 @@ export const callOf = Effect.fn("callOf")(function* ({
 	const params = delegateParams({ table: modelTable, roles: childRoles(parent), inheritsGoal: false });
 
 	if (Check(params, call)) {
-		return { ...call, message };
+		return call;
 	}
 
 	const problems = Arr.map(
