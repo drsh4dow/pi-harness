@@ -3,14 +3,14 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Latch from "effect/Latch";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type { Static, TSchema } from "typebox";
 import { Check, Errors } from "typebox/value";
 
-import { listen, type PiHost } from "#src/client/pi/index.ts";
+import { type ControlSocketError, listen, type PiHost } from "#src/client/pi/index.ts";
 import type { Caller } from "#src/features/owned-work/brief/index.ts";
 import { Ledger, Out, Waiting } from "#src/features/owned-work/ledger/index.ts";
 import { WaitParams } from "./params.ts";
@@ -139,19 +139,20 @@ interface Opening extends Bridged {
 
 const opened = ({ host, path, ...bridged }: Opening) =>
 	Effect.gen(function* () {
-		const ready = yield* Latch.make();
+		const bound = yield* Deferred.make<string, ControlSocketError>();
+		const markBound = Deferred.succeed(bound, path);
 
 		host.fork(
 			listen({ path, handle: answer(bridged) }).pipe(
-				Effect.andThen(ready.open),
+				Effect.andThen(markBound),
 				Effect.andThen(Effect.never),
 				Effect.scoped,
+				Effect.onExit((exit) => Deferred.done(bound, exit)),
 				Effect.ignore({ log: "Warn", message: `no owned-work control socket at ${path}` }),
-				Effect.ensuring(ready.open),
 			),
 		);
 
-		yield* ready.await;
+		yield* Deferred.await(bound);
 	});
 
 export const Bridge = { opened };

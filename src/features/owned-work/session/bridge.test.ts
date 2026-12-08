@@ -382,10 +382,12 @@ test("a caller that hangs up mid-wait leaves the bridge answering and the watch'
 
 const piOfTest = { registerTool: Function.constVoid, sendMessage: Function.constVoid, appendEntry: Function.constVoid };
 
-const startedIn = (dir: string) => ({
+type Notify = (message: string, type?: "info" | "warning" | "error") => void;
+
+const startedIn = (dir: string, notify: Notify = Function.constVoid) => ({
 	cwd: dir,
 	hasUI: false,
-	ui: { notify: Function.constVoid, setEditorText: Function.constVoid },
+	ui: { notify, setEditorText: Function.constVoid },
 	model: luna,
 	modelRegistry: {
 		getAll: () => [luna],
@@ -410,9 +412,9 @@ interface Life {
 	readonly end: SessionShutdownEvent["reason"];
 }
 
-const lived = (owned: Owned, dir: string, { start, end }: Life) =>
+const lived = (owned: Owned, ctx: ReturnType<typeof startedIn>, { start, end }: Life) =>
 	Effect.acquireRelease(
-		Effect.promise(() => owned.sessionStart({ type: "session_start", reason: start }, startedIn(dir))),
+		Effect.promise(() => owned.sessionStart({ type: "session_start", reason: start }, ctx)),
 		() => Effect.promise(() => owned.shutdown({ type: "session_shutdown", reason: end })),
 	);
 
@@ -442,7 +444,8 @@ test("a root's control socket answers ls with only its owner let in as soon as e
 				] as const,
 				(life) =>
 					Effect.gen(function* () {
-						const seen = yield* Effect.scoped(Effect.andThen(lived(rootWork, dir, life), answered));
+						const rootLife = lived(rootWork, startedIn(dir), life);
+						const seen = yield* Effect.scoped(Effect.andThen(rootLife, answered));
 
 						return { ...seen, left: yield* fs.exists(rootPath) };
 					}),
@@ -450,10 +453,42 @@ test("a root's control socket answers ls with only its owner let in as soon as e
 
 			const child = { PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "pi-ow-test" };
 			const owner = ownedWork([])(dir, { ...env, ...child }, delegatePath)(piOfTest);
-			const ownerLife = lived(owner, dir, { start: "startup", end: "quit" });
+			const ownerLife = lived(owner, startedIn(dir), { start: "startup", end: "quit" });
 			const ownerBound = yield* Effect.scoped(Effect.andThen(ownerLife, fs.exists(delegatePath)));
 			const bound = { work: [], mode: "140600", left: false };
 
 			expect({ lives, ownerBound }).toEqual({ lives: [bound, bound, bound], ownerBound: false });
+		}),
+	));
+
+test("a root whose control socket does not bind tells the human its path and why, and its session still starts", () =>
+	run(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const dir = yield* tempDir;
+			const open = `${dir}/open`;
+			const path = `${open}/root.sock`;
+			const notices: Array<{ readonly message: string; readonly type: string | undefined }> = [];
+
+			yield* fs.makeDirectory(open);
+			yield* fs.chmod(open, 0o755);
+
+			const rootWork = ownedWork([])(dir, { PATH: Bun.env["PATH"] ?? "/bin" }, path)(piOfTest);
+
+			const notifying: Notify = (message, type) => {
+				notices.push({ message, type });
+			};
+
+			yield* Effect.scoped(lived(rootWork, startedIn(dir, notifying), { start: "startup", end: "quit" }));
+
+			expect({ notices, bound: yield* fs.exists(path) }).toEqual({
+				notices: [
+					{
+						message: `ow cannot reach this session, its control socket ${path} did not open: other users can reach ${open}, mode 755`,
+						type: "warning",
+					},
+				],
+				bound: false,
+			});
 		}),
 	));

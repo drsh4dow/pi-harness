@@ -170,7 +170,7 @@ pi sends `agy` your messages. After a switch to an agy model mid-session, it als
 
 ### How the agy main agent starts work
 
-An agy session has none of pi's `watch`, `serve`, `delegate`, `group`, `cancel` and `wait` tools, so the main agent runs `agent/bin/ow` in their place. pi's owned work listens for it on a control socket with mode 0600 while the main session runs, at `$XDG_RUNTIME_DIR/pi-ow-<pid>.sock`, or at `/tmp/pi-ow-<uid>/pi-ow-<pid>.sock` when `XDG_RUNTIME_DIR` is unset. pi makes a missing folder with mode 0700, and refuses a folder that is a link, belongs to another user or lets other users in. Each `ow` call sends one tool call to that socket and prints the reply as JSON:
+An agy session has none of pi's `watch`, `serve`, `delegate`, `group`, `cancel` and `wait` tools, so the main agent runs `agent/bin/ow` in their place. pi's owned work listens for it on a control socket with mode 0600 while the main session runs, at `$XDG_RUNTIME_DIR/pi-ow-<pid>.sock`, or at `/tmp/pi-ow-<uid>/pi-ow-<pid>.sock` when `XDG_RUNTIME_DIR` is unset. pi makes a missing folder with mode 0700, and refuses a folder that is a link, belongs to another user or lets other users in. When the socket does not open, pi shows a warning with its path and the reason, and `ow` fails. Each `ow` call sends one tool call to that socket and prints the reply as JSON:
 
 ```text
 ow watch --name <name> [--deadline <seconds>] -- <command...>
