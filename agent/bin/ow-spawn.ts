@@ -13,20 +13,16 @@ const hangupInterrupts = Effect.sync(() => {
 	});
 });
 
-const report = Effect.suspend(() =>
-	owSpawn({
+const program = Effect.gen(function* () {
+	yield* hangupInterrupts;
+
+	const { lines, exitCode } = yield* owSpawn({
 		argv: process.argv.slice(2),
 		env: process.env,
 		cwd: process.cwd(),
 		binDir: import.meta.dirname,
 		pid: process.pid,
-	}),
-);
-
-const program = Effect.gen(function* () {
-	yield* hangupInterrupts;
-
-	const { lines, exitCode } = yield* report;
+	});
 
 	yield* Console.log(Arr.join(lines, "\n"));
 	process.exitCode = exitCode;
