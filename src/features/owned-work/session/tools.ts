@@ -114,7 +114,7 @@ const relaunched = Effect.fn("relaunched")(function* ({
 	return yield* ledger.start({ ...continuation, brief: { ...continuation.brief, model } });
 });
 
-const delegateStart = Effect.fn("delegateStart")(function* (
+export const delegateStart = Effect.fn("delegateStart")(function* (
 	parent: Parent & { readonly place: Omit<ChildSession, "id"> },
 	call: Parameters<typeof parseCall>[1],
 ) {

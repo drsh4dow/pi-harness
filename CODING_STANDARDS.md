@@ -25,7 +25,7 @@ One runtime, the bun process that pi and the bin commands run in, so `src/` is t
 Each durable value has one writer.
 
 - **pi session files.** pi, with one feature per custom entry type (state-folder, cache, usage, owned-work). Branched sessions go through `src/client/pi/sessions/`.
-- **hc terminal labels.** `src/client/terminals/hc/`, with one feature per key (`pi.context` loaded, `pi.cost` cost, `pi.state` state-folder, `ow.group` and `herdr.space` owned-work).
+- **hc terminal labels.** `src/client/terminals/hc/`, with one feature per key (`pi.context` loaded, `pi.cost` cost, `pi.state` state-folder, `ow.group` owned-work and ow-spawn, `herdr.space` owned-work).
 - **The default model in `agent/settings.json`.** pi, through `setModel`, called only from claude-accounts.
 - **git objects and fetches.** `src/client/git/`.
 - **GitHub merges.** `src/client/github/gh/`.
