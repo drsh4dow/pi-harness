@@ -12,7 +12,6 @@ import {
 	agentTools,
 	isHarnessSession,
 	launchArgs,
-	nativeSubagentTools,
 	PI_OWNED_WORK_ROLE,
 	printOutputOf,
 	printRun,
@@ -23,9 +22,15 @@ import {
 test("the agents' tools hold run_command, none of agy's six subagent tools, and one name for reading a file", () => {
 	const listed: ReadonlyArray<string> = agentTools;
 
-	expect(new Set(nativeSubagentTools)).toEqual(
-		new Set(["invoke_subagent", "define_subagent", "manage_subagents", "send_message", "swarm", "run_workflow"]),
-	);
+	const nativeSubagentTools = [
+		"invoke_subagent",
+		"define_subagent",
+		"manage_subagents",
+		"send_message",
+		"swarm",
+		"run_workflow",
+	];
+
 	expect({
 		native: Arr.intersection(listed, nativeSubagentTools),
 		runs: listed.includes("run_command"),
