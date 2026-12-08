@@ -156,6 +156,7 @@ const piIn = (world: string, steps: ReadonlyArray<string>, env: Readonly<Record<
 			pi: yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(printed),
 			calls: yield* logged("calls"),
 			env: yield* logged("env"),
+			pid: run.pid,
 		};
 	});
 
@@ -208,7 +209,7 @@ test(
 						ownRole: "unset",
 					},
 					calls: launched(world),
-					marked: ["PI_OWNED_WORK_ROLE=root", "PI_OWNED_WORK_SOCK="],
+					marked: ["PI_OWNED_WORK_ROLE=root", `PI_OWNED_WORK_SOCK=/tmp/pi-ow-${String(got.pid)}.sock`],
 					path: 1,
 					masked: maskStub,
 					settings: '{\n  "toolPermission": "always-proceed"\n}\n',
