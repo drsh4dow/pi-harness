@@ -4,6 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Regex from "effect/RegExp";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
@@ -242,7 +243,15 @@ test(
 			Effect.gen(function* () {
 				const fs = yield* FileSystem.FileSystem;
 				const world = yield* worldWith({ name: "settings-broken", settings: '["always-proceed"]' });
-				const refusal = `agy's settings file does not hold a JSON object, so pi cannot set its keys in it: fix or delete ${settingsIn(world)}`;
+
+				const file = Regex.escape(settingsIn(world));
+
+				const refusal: unknown = expect.stringMatching(
+					new RegExp(
+						`^agy's settings file does not hold a JSON object \\(.+\\), so pi cannot set its keys in it: fix or delete ${file}$`,
+						"u",
+					),
+				);
 
 				const got = yield* piIn(world, ["turn"]);
 

@@ -10,11 +10,11 @@ const harnessSettings = { toolPermission: "always-proceed" } as const satisfies 
 
 class SettingsNotObject extends Schema.TaggedError<SettingsNotObject, { readonly brand: unique symbol }>()(
 	"SettingsNotObject",
-	{ file: Schema.String },
+	{ file: Schema.String, why: Schema.String },
 ) {}
 
-export const settingsNotObjectMessage = ({ file }: SettingsNotObject) =>
-	`agy's settings file does not hold a JSON object, so pi cannot set its keys in it: fix or delete ${file}`;
+export const settingsNotObjectMessage = ({ file, why }: SettingsNotObject) =>
+	`agy's settings file does not hold a JSON object (${why}), so pi cannot set its keys in it: fix or delete ${file}`;
 
 const Settings = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json), { space: 2 });
 
@@ -31,9 +31,11 @@ export const syncSettings = Effect.fn("syncSettings")(function* (home: string) {
 		.readFileString(file)
 		.pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("{}")));
 
-	const settings = yield* Effect.mapError(decodeSettings(text), () => SettingsNotObject.make({ file }));
+	const settings = yield* Effect.mapError(decodeSettings(text), ({ message }) =>
+		SettingsNotObject.make({ file, why: message }),
+	);
 
-	if (Arr.every(Rec.toEntries(harnessSettings), ([key, value]) => settings[key] === value)) {
+	if (Rec.every(harnessSettings, (value, key) => settings[key] === value)) {
 		return;
 	}
 
@@ -43,6 +45,8 @@ export const syncSettings = Effect.fn("syncSettings")(function* (home: string) {
 	const temporary = `${file}.${String(nonce)}.tmp`;
 
 	yield* fs.makeDirectory(folder, { recursive: true });
-	yield* fs.writeFileString(temporary, `${json}\n`, { mode: 0o600 });
-	yield* fs.rename(temporary, file);
+	yield* fs.writeFileString(temporary, `${json}\n`, { mode: 0o600 }).pipe(
+		Effect.andThen(fs.rename(temporary, file)),
+		Effect.onError(() => Effect.ignore(fs.remove(temporary))),
+	);
 });

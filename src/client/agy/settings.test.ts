@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Arr from "effect/Array";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -10,6 +12,8 @@ import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { syncSettings } from "./settings.ts";
 
 const scratch = scratchFolder("agy-settings");
+
+const past = DateTime.toDate(DateTime.makeUnsafe("2025-01-01T00:00:00Z"));
 
 const fileIn = (home: string) => `${home}/.gemini/antigravity-cli/settings.json`;
 
@@ -96,9 +100,11 @@ test.each([
 ])("a sync over $name writes nothing: the same bytes, inode and mtime", ({ home: name, settings, syncs = 0 }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
 			const home = yield* homeWith(name, settings);
 
 			yield* Effect.replicateEffect(syncSettings(home), syncs);
+			yield* fs.utimes(fileIn(home), past, past);
 
 			const before = yield* writtenIn(home);
 
@@ -117,23 +123,47 @@ test.each([
 	{ name: "null", home: "null", text: "null" },
 	{ name: "not JSON", home: "broken", text: '{"toolPermission": ' },
 	{ name: "empty", home: "empty", text: "" },
-])("a sync over a settings file that is $name fails with its path and leaves it as it was", ({ home: name, text }) =>
+])(
+	"a sync over a settings file that is $name fails with its path and a reason, and leaves it as it was",
+	({ home: name, text }) =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const fs = yield* FileSystem.FileSystem;
+				const home = yield* homeWith(name, Option.some(text));
+
+				yield* fs.utimes(fileIn(home), past, past);
+
+				const before = yield* writtenIn(home);
+
+				const refused = yield* syncSettings(home).pipe(
+					Effect.as("synced"),
+					Effect.catchTag("SettingsNotObject", ({ file, why }) =>
+						Effect.succeed({ file, explained: Str.isNonEmpty(why) }),
+					),
+				);
+
+				const after = yield* writtenIn(home);
+
+				expect({ refused, after }).toEqual({ refused: { file: fileIn(home), explained: true }, after: before });
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
+);
+
+const whyIn = (name: string, text: string) =>
+	homeWith(name, Option.some(text)).pipe(
+		Effect.flatMap(syncSettings),
+		Effect.as("synced"),
+		Effect.catchTag("SettingsNotObject", ({ why }) => Effect.succeed(why)),
+	);
+
+test("the reason a sync refuses tells broken JSON apart from JSON that is not an object", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const home = yield* homeWith(name, Option.some(text));
-			const before = yield* writtenIn(home);
+			const reasons = yield* Effect.all([whyIn("why-array", "[]"), whyIn("why-broken", "{")]);
 
-			const refused = yield* syncSettings(home).pipe(
-				Effect.as("synced"),
-				Effect.catchTag("SettingsNotObject", ({ file }) => Effect.succeed(`not an object: ${file}`)),
-			);
-
-			const after = yield* writtenIn(home);
-
-			expect({ refused, after }).toEqual({ refused: `not an object: ${fileIn(home)}`, after: before });
+			expect(Arr.dedupe(reasons)).toEqual(reasons);
 		}).pipe(Effect.provide(NodeServices.layer)),
-	),
-);
+	));
 
 test("eight syncs racing into one HOME all succeed and leave one settings file with the harness keys", () =>
 	Effect.runPromise(
