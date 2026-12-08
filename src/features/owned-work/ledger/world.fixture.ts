@@ -117,7 +117,12 @@ export const writeAnswer =
 	(lastStopReason: StopReason) =>
 	(texts: ReadonlyArray<string>) =>
 	(session: ChildSession): void => {
-		const manager = SessionManager.create(session.cwd, session.dir, { id: session.id });
+		const existing = SessionManager.findById(session.cwd, session.id, session.dir);
+
+		const manager =
+			existing === undefined
+				? SessionManager.create(session.cwd, session.dir, { id: session.id })
+				: SessionManager.open(existing, session.dir);
 
 		manager.appendMessage({ role: "user", content: "Review it.", timestamp: 0 });
 
