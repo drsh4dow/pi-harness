@@ -11,7 +11,7 @@ export { cacheHomeOf, claimHeld, type Conversation, heldEvents } from "./held.ts
 
 export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "./hook.ts";
 
-export { agentTools, type AgyError, agyReady, pluginFiles, syncPlugin } from "./plugin.ts";
+export { agentTools, type AgyError, agyReady, globalRuleTextMessage, pluginFiles, syncPlugin } from "./plugin.ts";
 
 export { transcriptTexts, withoutLineNumbers } from "./transcript.ts";
 

@@ -103,7 +103,7 @@ case "$1 $2" in
 esac
 `;
 
-const worldWith = (name: string, validate: string) =>
+const worldWith = (name: string, validate: string, globalRule = "") =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const world = yield* fs.realPath(scratch).pipe(Effect.map((real) => `${real}/${name}`));
@@ -113,7 +113,7 @@ const worldWith = (name: string, validate: string) =>
 		);
 		yield* fs.writeFileString(`${world}/bin/agy`, fakeAgy(validate), { mode: 0o755 });
 		yield* fs.symlink(`${binDir}/pi-agy`, `${world}/link/pi-agy`);
-		yield* fs.writeFileString(`${world}/home/.gemini/config/AGENTS.md`, Str.repeat(24_001)("a"));
+		yield* fs.writeFileString(`${world}/home/.gemini/config/AGENTS.md`, globalRule);
 		yield* fs.writeFileString(`${world}/.env`, "FROM_WORKSPACE_DOTENV=1\n");
 
 		return world;
@@ -146,10 +146,7 @@ const piAgyIn = (world: string, args: ReadonlyArray<string>) =>
 const logged = (world: string, file: string) =>
 	Effect.flatMap(FileSystem.FileSystem, (fs) => Effect.map(fs.readFileString(`${world}/log/${file}`), linesOf));
 
-const warning = (world: string) =>
-	`pi-agy: ${world}/home/.gemini/config/AGENTS.md is 24001 bytes; agy truncates rule files past 24000 bytes`;
-
-test("pi-agy validates and installs the generated plugin, warns of an oversized rule file, then runs agy as the root, without the workspace's .env, and exits with its code", () =>
+test("pi-agy validates and installs the generated plugin under an empty global rule file, then runs agy as the root, without the workspace's .env, and exits with its code", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -166,7 +163,7 @@ test("pi-agy validates and installs the generated plugin, warns of an oversized 
 				Effect.map(fs.readFileString(`${world}/log/staged/${path}`), (content) => ({ path, content })),
 			);
 
-			expect(got).toEqual({ code: 7, stderr: [warning(world)] });
+			expect(got).toEqual({ code: 7, stderr: [] });
 			expect({
 				calls: yield* logged(world, "calls"),
 				strict,
@@ -236,6 +233,24 @@ test("pi-agy shows what agy's validation rejected, installs nothing, starts no s
 					"Error: validation failed: 1 error, 0 warnings",
 				],
 				calls: ["plugin validate"],
+			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test("pi-agy under a global rule file that holds text names it with its bytes, never runs agy, and exits 1", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const world = yield* worldWith("rule-text", ":", "Always answer in French.\n");
+
+			const got = yield* piAgyIn(world, ["-p", "say hi"]);
+
+			expect({ ...got, agyRan: yield* fs.exists(`${world}/log/calls`) }).toEqual({
+				code: 1,
+				stderr: [
+					`pi-agy: agy loads global rule files into every session: delete or empty ${world}/home/.gemini/config/AGENTS.md (25 bytes)`,
+				],
+				agyRan: false,
 			});
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));

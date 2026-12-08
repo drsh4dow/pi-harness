@@ -65,6 +65,7 @@ Terms from the owned-work feature.
 - **Read-only delegate.** A delegate started without the edit and write tools. Read-only is apart from the **role**: a leaf can edit what its task scopes.
 - **Agy delegate.** A delegate whose model runs on the `agy` provider, such as the `review` alias. It runs unmodified Antigravity CLI in print mode in place of a child pi, its answer is the response of that run, and a **continuation** resumes the agy conversation of its last run.
 - **Agy root.** A root that runs on agy: the `pi-root` agent in the harness session that `agent/bin/pi-agy` starts. It has no `delegate` tool, so it starts each delegate with **ow-spawn**.
+- **Global rule file.** A rule file under `~/.gemini` that agy loads into every session: `AGENTS.md` or `GEMINI.md` in `~/.gemini` or `~/.gemini/config`, or a `.md` file in `~/.gemini/config/rules`. `pi-agy` and agy delegates refuse to start while one holds text.
 - **ow-spawn.** The command an agy root runs through `hc run --bg --name <name>` to start one delegate, with flags named after the `delegate` tool's parameters. It runs the delegate in that hc terminal until the delegate exits. When the delegate answered, ow-spawn writes the **answer** file and, for `--reviews`, the **verdict**, and names both on its last line.
 - **Level.** How deep an agent sits: the root is level 1, its delegates level 2, and an owner's leaves level 3.
 - **Serve.** A long-running command, such as a dev server, whose end never wakes anyone.

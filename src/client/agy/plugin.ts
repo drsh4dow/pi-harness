@@ -1,8 +1,8 @@
 import * as Arr from "effect/Array";
-import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Order from "effect/Order";
 import * as Path from "effect/Path";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as Rec from "effect/Record";
@@ -66,32 +66,56 @@ const stagePlugin = Effect.fn("stagePlugin")(function* (files: ReadonlyArray<Plu
 	return dir;
 });
 
-const ruleFileByteLimit = 24_000;
+class GlobalRuleText extends Schema.TaggedError<GlobalRuleText, { readonly brand: unique symbol }>()("GlobalRuleText", {
+	files: Schema.Array(Schema.Struct({ path: Schema.String, bytes: Schema.Int })),
+}) {}
 
-const globalRuleFiles = [
+export const globalRuleTextMessage = ({ files }: GlobalRuleText) => {
+	const named = Arr.map(files, ({ path, bytes }) => `${path} (${String(bytes)} bytes)`);
+
+	return `agy loads global rule files into every session: delete or empty ${Arr.join(named, ", ")}`;
+};
+
+const fixedRuleFiles = [
 	".gemini/AGENTS.md",
 	".gemini/GEMINI.md",
 	".gemini/config/AGENTS.md",
 	".gemini/config/GEMINI.md",
 ];
 
-export const ruleFileWarnings = Effect.fn("ruleFileWarnings")(function* (home: string) {
+const globalRuleFiles = Effect.fn("globalRuleFiles")(function* (home: string) {
+	const fs = yield* FileSystem.FileSystem;
+	const rulesDir = `${home}/.gemini/config/rules`;
+
+	const rules = yield* fs
+		.readDirectory(rulesDir)
+		.pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed([])));
+
+	const ruleNames = Arr.sort(Arr.filter(rules, Str.endsWith(".md")), Order.String);
+
+	return [
+		...Arr.map(fixedRuleFiles, (file) => `${home}/${file}`),
+		...Arr.map(ruleNames, (rule) => `${rulesDir}/${rule}`),
+	];
+});
+
+const ruleText = Effect.fn("ruleText")(function* (path: string) {
 	const fs = yield* FileSystem.FileSystem;
 
-	const sized = yield* Effect.forEach(globalRuleFiles, (file) => {
-		const path = `${home}/${file}`;
+	const content = yield* fs
+		.readFile(path)
+		.pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(new Uint8Array())));
 
-		return Effect.option(Effect.map(fs.stat(path), ({ size }) => ({ path, bytes: Number(size) })));
-	});
+	const holdsText = Str.isNonEmpty(Str.trim(new TextDecoder().decode(content)));
 
-	const oversized = Arr.filter(Arr.getSomes(sized), ({ bytes }) => bytes > ruleFileByteLimit);
-
-	return Arr.map(
-		oversized,
-		({ path, bytes }) =>
-			`pi-agy: ${path} is ${String(bytes)} bytes; agy truncates rule files past ${String(ruleFileByteLimit)} bytes`,
-	);
+	return holdsText ? Option.some({ path, bytes: content.byteLength }) : Option.none();
 });
+
+const refuseGlobalRuleText = (home: string) =>
+	Effect.flatMap(globalRuleFiles(home), (paths) => Effect.forEach(paths, ruleText)).pipe(
+		Effect.map(Arr.getSomes),
+		Effect.filterOrFail(Arr.isReadonlyArrayEmpty, (files) => GlobalRuleText.make({ files })),
+	);
 
 export type AgentName = "pi-root" | "pi-leaf";
 
@@ -198,13 +222,11 @@ export const syncPlugin = Effect.fn("syncPlugin")(function* ({
 	readonly binDir: string;
 	readonly home: string;
 }) {
+	yield* refuseGlobalRuleText(home);
+
 	const files = pluginFiles({ hookCommand: `${binDir}/agy-hook` });
 
 	if (!(yield* isInstalled({ home, files }))) {
 		yield* install({ home, files });
 	}
-
-	const warnings = yield* ruleFileWarnings(home);
-
-	yield* Effect.forEach(warnings, (warning) => Console.error(warning));
 });

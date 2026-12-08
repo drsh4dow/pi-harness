@@ -120,7 +120,9 @@ For a small change, just say it: "rename `fetchUser` to `loadUser`".
 2. Run `agy` and choose **Google OAuth** to sign in through your browser. Once you are signed in, `agy usage --json` prints `"status":"SUCCESS"`.
 3. Turn off training on your data, as the next section shows.
 
-You don't install the harness plugin yourself. On each launch, `pi-agy` builds the hook bundle `agent/build/agy-hook.js` and writes the `pi-harness` plugin to a temp folder. The plugin holds `plugin.json`, `hooks.json`, and the `pi-root` and `pi-leaf` agents. `pi-agy` then runs `agy plugin validate <dir> --strict` and `agy plugin install <dir>`, which copies the plugin to `~/.gemini/config/plugins/pi-harness/`. The hooks point at `agent/bin/agy-hook` in this checkout. `pi-agy` also warns when a global rule file, such as `~/.gemini/GEMINI.md`, is over 24,000 bytes, because `agy` cuts rule files at that size. pi's `delegate` tool and `ow-spawn` validate and install the plugin the same way before each agy helper agent.
+You don't install the harness plugin yourself. On each launch, `pi-agy` builds the hook bundle `agent/build/agy-hook.js` and writes the `pi-harness` plugin to a temp folder. The plugin holds `plugin.json`, `hooks.json`, and the `pi-root` and `pi-leaf` agents. `pi-agy` then runs `agy plugin validate <dir> --strict` and `agy plugin install <dir>`, which copies the plugin to `~/.gemini/config/plugins/pi-harness/`. The hooks point at `agent/bin/agy-hook` in this checkout. pi's `delegate` tool and `ow-spawn` validate and install the plugin the same way before each agy helper agent.
+
+`agy` loads its global rule files into every session, on top of the harness prompt. So `pi-agy` and pi's agy helper agents refuse to start while any of these files holds text, and name each such file with its size in bytes: `~/.gemini/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.gemini/config/AGENTS.md`, `~/.gemini/config/GEMINI.md`, and each `~/.gemini/config/rules/*.md`. A missing file, an empty or whitespace-only file, or a link to `/dev/null` passes.
 
 ### Turn off training on your data
 

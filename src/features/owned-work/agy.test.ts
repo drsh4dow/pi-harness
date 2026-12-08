@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -140,6 +141,31 @@ test.each([
 		}).pipe(Effect.provide(NodeServices.layer)),
 	),
 );
+
+test("a review delegate under a HOME whose global rule file holds text is refused with BadDelegate naming the file and its bytes, before the plugin installs", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const world = `${scratch}/rule-text`;
+			const home = `${world}/user`;
+
+			yield* fs.makeDirectory(`${home}/.gemini/config`, { recursive: true });
+			yield* fs.writeFileString(`${home}/.gemini/config/AGENTS.md`, "Always answer in French.\n");
+
+			const config = ConfigProvider.layer(ConfigProvider.fromUnknown({ HOME: home }));
+			const got = yield* delegateOnAgy(Layer.merge(agyAnswering(world, "SUCCESS"), config), review);
+
+			expect({ ...got, calls: yield* linesIn(`${world}/calls`) }).toEqual({
+				isError: true,
+				details: {
+					error: "BadDelegate",
+					message: `model agy/gemini-4-neon-xhigh, which the alias review names, runs on agy, which could not start its delegate: agy loads global rule files into every session: delete or empty ${home}/.gemini/config/AGENTS.md (25 bytes), or name another model`,
+				},
+				started: [],
+				calls: ["usage --json"],
+			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
 
 const agyNames = [
 	{ name: "the review alias", named: review },
