@@ -8,7 +8,7 @@ import * as Str from "effect/String";
 import { git } from "#src/client/git/index.ts";
 import { publishAllowed, publishRefusal } from "#src/features/publish-gate/index.ts";
 import { destinationOf, invocationOf, type PushPlan, pushPlanOf } from "./plan.ts";
-import { type Repository, refusalOf } from "./verdict.ts";
+import { pushesToLocalPath, type Repository, refusalOf } from "./verdict.ts";
 
 type GitServices = Effect.Services<ReturnType<typeof git>>;
 
@@ -70,11 +70,13 @@ const refusalIn = ({ argv, env, depth, mayPublish }: Call): Effect.Effect<Option
 				return Option.none();
 			}
 
-			if (!mayPublish) {
+			const repository = yield* repositoryOf(plan.value, ask);
+
+			if (!mayPublish && !pushesToLocalPath(repository)) {
 				return Option.some(publishRefusal);
 			}
 
-			return refusalOf({ plan: plan.value, repository: yield* repositoryOf(plan.value, ask) });
+			return refusalOf({ plan: plan.value, repository });
 		}
 
 		const alias = depth > 0 ? yield* ask(["config", "--get", `alias.${command.value}`]) : Option.none();
