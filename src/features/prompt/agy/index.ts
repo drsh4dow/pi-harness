@@ -25,8 +25,6 @@ const delegationBlock = /\n*<delegation>[\s\S]*?<\/delegation>/u;
 const toolsFor = ({ text, role, binDir }: { readonly text: string; readonly role: Role; readonly binDir: string }) =>
 	role === "root" ? Str.replaceAll("<ow-spawn>", `${binDir}/ow-spawn`)(text) : Str.replace(delegationBlock, "")(text);
 
-type Env = Readonly<Record<string, string | undefined>>;
-
 const AgyEnv = Schema.Struct({
 	[PI_OWNED_WORK_ROLE]: Role,
 	[PI_OWNED_WORK_BRIEF]: Schema.optional(Schema.String),
@@ -37,7 +35,7 @@ const decodeAgyEnv = Schema.decodeUnknownEffect(AgyEnv);
 interface AgySession {
 	readonly binDir: string;
 	readonly cwd: string;
-	readonly env: Env;
+	readonly env: Readonly<Record<string, string | undefined>>;
 }
 
 export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({ binDir, cwd, env }: AgySession) {
