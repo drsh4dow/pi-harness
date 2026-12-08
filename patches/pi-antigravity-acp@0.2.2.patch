@@ -12,7 +12,7 @@ index 9f76d7f595a79aea8dee716ff12f1c0063f8e033..8d2e432c8812d0198e13cd28ae20a9f9
  
  const REGISTRY_ID = "antigravity-acp";
 diff --git a/src/antigravity.ts b/src/antigravity.ts
-index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..c13b164a8fd9ab61dd571d4d17f49c1604a7adee 100644
+index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..df7869fd888f2f2cadddc9ca7fb73213ab16df7d 100644
 --- a/src/antigravity.ts
 +++ b/src/antigravity.ts
 @@ -1,8 +1,8 @@
@@ -26,16 +26,17 @@ index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..c13b164a8fd9ab61dd571d4d17f49c16
  import { Conversation, parseAnchor } from "./conversation.ts";
  import { answerElicitation } from "./elicit.ts";
  import { readFlags } from "./flags.ts";
-@@ -45,6 +45,8 @@ function sameLines(a: readonly string[] | undefined, b: readonly string[] | unde
+@@ -45,6 +45,9 @@ function sameLines(a: readonly string[] | undefined, b: readonly string[] | unde
  export class Antigravity {
  	#pi: Host;
  	#catalogFile: string;
 +	#hook: LaunchHook;
 +	#planning: ReturnType<LaunchHook> | undefined;
++	#shutDown = false;
  	#catalog: Catalog;
  	#savedCatalog: string;
  	#published = "";
-@@ -76,10 +78,16 @@ export class Antigravity {
+@@ -76,10 +79,16 @@ export class Antigravity {
  		},
  	});
  
@@ -54,7 +55,15 @@ index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..c13b164a8fd9ab61dd571d4d17f49c16
  		this.#savedCatalog = JSON.stringify(this.#catalog);
  	}
  
-@@ -333,11 +341,22 @@ export class Antigravity {
+@@ -154,6 +163,7 @@ export class Antigravity {
+ 	}
+ 
+ 	shutdown() {
++		this.#shutDown = true;
+ 		this.#forget();
+ 	}
+ 
+@@ -333,11 +343,24 @@ export class Antigravity {
  		return undefined;
  	}
  
@@ -75,6 +84,8 @@ index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..c13b164a8fd9ab61dd571d4d17f49c16
 +				this.#planning = undefined;
 +			});
 +		const planned = await this.#wait(this.#planning, signal);
++		// Pi drops an extension instance after session_shutdown, so a hook run that outlives it starts no agy.
++		if (this.#shutDown) throw new AcpError("Antigravity connection closed.");
 +		if (this.#connection.kind !== "idle") return this.connected(signal);
 +		const started = launch(planned, cwd, planned.env);
  		const deadline = signal ? undefined : new AbortController();
