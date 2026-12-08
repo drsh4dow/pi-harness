@@ -289,10 +289,14 @@ const fixLineOf = (env: Readonly<Record<string, string>>) =>
 		return Arr.last(Str.split(Str.trim(err), "\n"));
 	});
 
-test("the merge gate's fix names the delegate tool in pi, and ow-spawn and hc in a process agy started", () =>
+test("the merge gate's fix names the delegate tool in pi, ow-spawn and hc in agy, and ow delegate in agy inside pi", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const fixes = yield* Effect.all({ pi: fixLineOf({}), agy: fixLineOf({ ANTIGRAVITY_AGENT: "1" }) });
+			const fixes = yield* Effect.all({
+				pi: fixLineOf({}),
+				agy: fixLineOf({ ANTIGRAVITY_AGENT: "1" }),
+				agyInPi: fixLineOf({ ANTIGRAVITY_AGENT: "1", PI_OWNED_WORK_SOCK: "/run/user/1000/pi-ow-42.sock" }),
+			});
 
 			expect(fixes).toEqual({
 				pi: Option.some(
@@ -300,6 +304,9 @@ test("the merge gate's fix names the delegate tool in pi, and ow-spawn and hc in
 				),
 				agy: Option.some(
 					"Fix: start a verifier with `ow-spawn --role leaf --model review --reviews https://github.com/o/r/pull/7` through `hc run --bg`, and wait for it with `hc wait --children all`. Merge again after it passes.",
+				),
+				agyInPi: Option.some(
+					"Fix: start a verifier with `ow delegate --role leaf --model review --reviews https://github.com/o/r/pull/7`, and end your turn until pi wakes you with its result. Merge again after it passes.",
 				),
 			});
 		}).pipe(Effect.provide(NodeServices.layer)),

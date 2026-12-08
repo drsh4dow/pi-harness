@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { runsUnderAgy } from "#src/client/agy/index.ts";
+import { hostOf } from "#src/client/agy/index.ts";
 import { passthrough } from "#src/client/child-process/index.ts";
 import { Authorization, gate, ghLayer, mergeRequestOf, publishesPr, verdictsFolder } from "#src/features/pr/index.ts";
 import { publishAllowed, publishRefusal } from "#src/features/publish-gate/index.ts";
@@ -25,8 +25,7 @@ const refuse = (why: string) => Effect.andThen(Console.error(why), exitWith(1));
 const gated = (request: Parameters<ReturnType<typeof gate>>[0]) =>
 	Effect.gen(function* () {
 		const home = yield* Config.String("HOME");
-		const host = runsUnderAgy(process.env) ? "agy" : "pi";
-		const authorization = yield* gate({ root: verdictsFolder(home), host })(request);
+		const authorization = yield* gate({ root: verdictsFolder(home), host: hostOf(process.env) })(request);
 
 		yield* Authorization.$match(authorization, {
 			Allow: ({ headPinArgs }) => runReal([...args, ...headPinArgs]),

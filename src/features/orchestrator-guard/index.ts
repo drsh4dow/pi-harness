@@ -92,6 +92,8 @@ const isOwnState = Effect.fn("isOwnState")(function* ({
 const handOver: Readonly<Record<Host, string>> = {
 	pi: "Hand it over with the `delegate` tool, role leaf, in a brief that names the file and the change, then judge its result.",
 	agy: 'Hand it over to a leaf: write a brief that names the file and the change, start ow-spawn with `--role leaf` through `hc run --bg`, wait with `hc wait --children all`, read its result with `hc read <name> | grep "^ow-spawn:"`, then judge it.',
+	"agy-in-pi":
+		"Hand it over to a leaf: write a brief that names the file and the change, start it with `ow delegate --role leaf`, end your turn, then judge its result when pi wakes you with it.",
 };
 
 export const refusalOf = ({ tool, path, host }: Edit & { readonly host: Host }) =>

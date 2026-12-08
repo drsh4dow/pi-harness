@@ -42,11 +42,16 @@ export const PI_OWNED_WORK_AGY_AGENT = "PI_OWNED_WORK_AGY_AGENT";
 
 export const PI_OWNED_WORK_AGY_LOG = "PI_OWNED_WORK_AGY_LOG";
 
-export type Host = "pi" | "agy";
+export const PI_OWNED_WORK_SOCK = "PI_OWNED_WORK_SOCK";
+
+export type Host = "pi" | "agy" | "agy-in-pi";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-export const runsUnderAgy = (env: Env): boolean => env["ANTIGRAVITY_AGENT"] === "1";
+export const agyHostOf = (env: Env): Exclude<Host, "pi"> =>
+	Str.isNonEmpty(env[PI_OWNED_WORK_SOCK] ?? "") ? "agy-in-pi" : "agy";
+
+export const hostOf = (env: Env): Host => (env["ANTIGRAVITY_AGENT"] === "1" ? agyHostOf(env) : "pi");
 
 const decodeRole = Schema.decodeUnknownEffect(Schema.Literals(["root", "leaf"]));
 
@@ -90,14 +95,15 @@ const pathWith = (binDir: string, env: Env) => {
 	return path === "" ? binDir : `${binDir}:${path}`;
 };
 
-const rootSessionEnv = (binDir: string, env: Env) => ({
+const rootSessionEnv = (binDir: string, env: Env, socket: string) => ({
 	...keptOf(env, Str.startsWith("PI_OWNED_WORK_")),
 	[PI_OWNED_WORK_ROLE]: "root",
+	[PI_OWNED_WORK_SOCK]: socket,
 	PATH: pathWith(binDir, env),
 });
 
 const leafSessionEnv = (binDir: string, env: Env) => ({
-	...keptOf(env, (key) => key === "PI_OWNED_WORK_SOCK" || Str.startsWith("ANTIGRAVITY_")(key)),
+	...keptOf(env, (key) => key === PI_OWNED_WORK_SOCK || Str.startsWith("ANTIGRAVITY_")(key)),
 	PATH: pathWith(binDir, env),
 });
 
@@ -106,14 +112,19 @@ export const acpLaunch = ({
 	skillMask,
 	binDir,
 	env,
+	socket,
 }: {
 	readonly session: HarnessSession;
 	readonly skillMask: string;
 	readonly binDir: string;
 	readonly env: Env;
+	readonly socket: string;
 }): { readonly args: Array<string>; readonly env: Readonly<Record<string, string>> } =>
 	HarnessSession.match(session, {
-		Root: () => ({ args: ["acp", "--agent", "pi-root", "--add-dir", skillMask], env: rootSessionEnv(binDir, env) }),
+		Root: () => ({
+			args: ["acp", "--agent", "pi-root", "--add-dir", skillMask],
+			env: rootSessionEnv(binDir, env, socket),
+		}),
 		Leaf: ({ agent, logFile }) => ({
 			args: ["acp", "--agent", agent, "--add-dir", skillMask, "--log-file", logFile],
 			env: leafSessionEnv(binDir, env),
