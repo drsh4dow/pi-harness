@@ -1,6 +1,4 @@
-type Env = Readonly<Record<string, string | undefined>>;
-
-export const publishAllowed = (env: Env) =>
+export const publishAllowed = (env: Readonly<Record<string, string | undefined>>) =>
 	env["PI_OWNED_WORK_ROLE"] !== "leaf" || env["PI_OWNED_WORK_PUBLISH"] === "1";
 
 export const publishRefusal =
