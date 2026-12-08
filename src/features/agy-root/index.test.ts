@@ -93,27 +93,32 @@ const builds = "console.log('{}');\n";
 
 const linesOf = (text: string) => Arr.filter(Str.split(text, "\n"), Str.isNonEmpty);
 
+const settingsIn = (world: string) => `${world}/home/.gemini/antigravity-cli/settings.json`;
+
 const worldWith = ({
 	name,
 	entry = builds,
 	rule = "",
+	settings = "{}",
 	validate = ":",
 }: {
 	readonly name: string;
 	readonly entry?: string;
 	readonly rule?: string;
+	readonly settings?: string;
 	readonly validate?: string;
 }) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const world = `${yield* fs.realPath(scratch)}/${name}`;
 
-		yield* Effect.forEach(["agent/bin", "fake", "home/.gemini/config"], (folder) =>
+		yield* Effect.forEach(["agent/bin", "fake", "home/.gemini/config", "home/.gemini/antigravity-cli"], (folder) =>
 			fs.makeDirectory(`${world}/${folder}`, { recursive: true }),
 		);
 		yield* fs.writeFileString(hookFiles(`${world}/agent`).entry, entry);
 		yield* fs.writeFileString(`${world}/fake/agy`, fakeAgy(validate), { mode: 0o755 });
 		yield* fs.writeFileString(`${world}/home/.gemini/config/AGENTS.md`, rule);
+		yield* fs.writeFileString(settingsIn(world), settings);
 
 		return world;
 	});
@@ -160,7 +165,7 @@ disable-model-invocation: true
 `;
 
 test(
-	"a Pi session on a fresh agent dir lists antigravity/gemini-4-neon, builds no hook bundle and runs no agy until a turn on an antigravity model, which installs the plugin, masks the user's skills and starts agy acp as the root of a harness session",
+	"a Pi session on a fresh agent dir lists antigravity/gemini-4-neon, builds no hook bundle and runs no agy until a turn on an antigravity model, which installs the plugin, sets the harness keys in agy's settings, masks the user's skills and starts agy acp as the root of a harness session",
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
@@ -185,6 +190,7 @@ test(
 					),
 					path: Arr.filter(got.env, Str.startsWith(`PATH=${world}/agent/bin:${world}/fake:`)).length,
 					masked,
+					settings: yield* fs.readFileString(settingsIn(world)),
 				}).toEqual({
 					pi: {
 						provider: agyRootProvider,
@@ -197,6 +203,7 @@ test(
 					marked: ["PI_HARNESS_AGY=1", "PI_OWNED_WORK_ROLE=root"],
 					path: 1,
 					masked: maskStub,
+					settings: '{\n  "toolPermission": "always-proceed"\n}\n',
 				});
 			}).pipe(Effect.provide(NodeServices.layer)),
 		),
@@ -226,6 +233,33 @@ test(
 						ownMark: "unset",
 					},
 					calls: launched(world),
+				});
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
+	{ timeout: 60_000 },
+);
+
+test(
+	"under a settings file that holds no JSON object a turn is refused with a notice that names the file, and runs no agy",
+	() =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const fs = yield* FileSystem.FileSystem;
+				const world = yield* worldWith({ name: "settings-broken", settings: '["always-proceed"]' });
+				const refusal = `agy's settings file does not hold a JSON object, so pi cannot set its keys in it: fix or delete ${settingsIn(world)}`;
+
+				const got = yield* piIn(world, ["turn"]);
+
+				expect({ pi: got.pi, calls: got.calls, settings: yield* fs.readFileString(settingsIn(world)) }).toEqual({
+					pi: {
+						provider: agyRootProvider,
+						idle,
+						turns: [{ error: refusal, agyCalled: false, bundled: true }],
+						notices: [[refusal, "error"]],
+						ownMark: "unset",
+					},
+					calls: [],
+					settings: '["always-proceed"]',
 				});
 			}).pipe(Effect.provide(NodeServices.layer)),
 		),

@@ -15,6 +15,7 @@ import {
 	globalRuleTextMessage,
 	hookFiles,
 	rootSessionEnv,
+	settingsNotObjectMessage,
 	syncPlugin,
 	syncSkillMask,
 } from "#src/client/agy/index.ts";
@@ -47,6 +48,7 @@ const rootLaunch = Effect.fn("rootLaunch")(
 	Effect.catchTags({
 		AgyError: ({ args, why }) => Effect.fail(`${Arr.join(args, " ")} failed\n${why}`),
 		GlobalRuleText: Function.flow(globalRuleTextMessage, Effect.fail),
+		SettingsNotObject: Function.flow(settingsNotObjectMessage, Effect.fail),
 		HookBundleError: ({ bundle, why }) => Effect.fail(`building ${bundle} failed\n${why}`),
 		PlatformError: ({ message }) => Effect.fail(message),
 	}),

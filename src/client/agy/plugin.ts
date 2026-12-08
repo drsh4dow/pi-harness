@@ -11,6 +11,7 @@ import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
 import { stdoutOf } from "#src/client/child-process/index.ts";
+import { syncSettings } from "./settings.ts";
 
 export class AgyError extends Schema.TaggedError<AgyError, { readonly brand: unique symbol }>()("AgyError", {
 	args: Schema.Array(Schema.String),
@@ -238,6 +239,7 @@ export const syncPlugin = Effect.fn("syncPlugin")(function* ({
 	readonly home: string;
 }) {
 	yield* refuseGlobalRuleText(home);
+	yield* syncSettings(home);
 
 	const files = pluginFiles({ hookCommand: `${binDir}/agy-hook` });
 
