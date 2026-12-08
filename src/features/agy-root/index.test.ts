@@ -16,6 +16,7 @@ import {
 	PI_OWNED_WORK_AGY_LOG,
 	PI_OWNED_WORK_BRIEF,
 } from "#src/client/agy/index.ts";
+import { ownProcess } from "#src/client/pi/index.ts";
 import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 
 const scratch = scratchFolder("agy-root");
@@ -212,7 +213,10 @@ test(
 						ownRole: "unset",
 					},
 					calls: launched(world),
-					marked: ["PI_OWNED_WORK_ROLE=root", `PI_OWNED_WORK_SOCK=/tmp/pi-ow-${String(got.pid)}.sock`],
+					marked: [
+						"PI_OWNED_WORK_ROLE=root",
+						`PI_OWNED_WORK_SOCK=/tmp/pi-ow-${String(ownProcess().uid)}/pi-ow-${String(got.pid)}.sock`,
+					],
 					path: 1,
 					masked: maskStub,
 					settings: '{\n  "toolPermission": "always-proceed"\n}\n',

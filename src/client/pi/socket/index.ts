@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Function from "effect/Function";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Socket from "effect/socket/Socket";
 import * as Stream from "effect/Stream";
@@ -17,13 +18,21 @@ export class ControlSocketError extends Schema.TaggedError<ControlSocketError, {
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-export const controlSocketOf: {
-	(pid: number): (env: Env) => string;
-	(env: Env, pid: number): string;
-} = Function.dual(2, (env: Env, pid: number): string => {
-	const dir = Option.filter(Option.fromUndefinedOr(env["XDG_RUNTIME_DIR"]), Str.isNonEmpty);
+interface Owner {
+	readonly pid: number;
+	readonly uid: number;
+}
 
-	return `${Option.getOrElse(dir, () => "/tmp")}/pi-ow-${String(pid)}.sock`;
+export const ownProcess = (): Owner => ({ pid: process.pid, uid: process.getuid?.() ?? -1 });
+
+export const controlSocketOf: {
+	(owner: Owner): (env: Env) => string;
+	(env: Env, owner: Owner): string;
+} = Function.dual(2, (env: Env, { pid, uid }: Owner): string => {
+	const runtime = Option.filter(Option.fromUndefinedOr(env["XDG_RUNTIME_DIR"]), Str.isNonEmpty);
+	const dir = Option.getOrElse(runtime, () => `/tmp/pi-ow-${String(uid)}`);
+
+	return `${dir}/pi-ow-${String(pid)}.sock`;
 });
 
 type Pull = Effect.Effect<ReadonlyArray<string>, Socket.SocketError>;
@@ -50,9 +59,36 @@ const answer =
 			yield* write(`${reply}\n`);
 		}).pipe(Effect.scoped, Effect.ignore);
 
+const ownerOnlyRefusal = (dir: string, { type, uid, mode }: FileSystem.File.Info): Option.Option<string> => {
+	if (type !== "Directory") {
+		return Option.some(`${dir} is a ${type}, not a folder`);
+	}
+
+	if (!Option.contains(uid, ownProcess().uid)) {
+		return Option.some(`${dir} belongs to another user`);
+	}
+
+	if (mode % 0o100 !== 0) {
+		return Option.some(`other users can reach ${dir}, mode ${(mode % 0o1000).toString(8)}`);
+	}
+
+	return Option.none();
+};
+
 export const listen = <Services>({ path, handle }: { readonly path: string; readonly handle: Handle<Services> }) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
+		const dir = (yield* Path.Path).dirname(path);
+
+		yield* fs.makeDirectory(dir, { recursive: true, mode: 0o700 });
+
+		const folder = yield* fs.lstat(dir);
+
+		yield* Option.match(ownerOnlyRefusal(dir, folder), {
+			onNone: () => Effect.void,
+			onSome: (why) => Effect.fail(ControlSocketError.make({ path, why })),
+		});
+
 		const unlink = fs.remove(path, { force: true });
 
 		yield* Effect.acquireRelease(unlink, () => Effect.ignore(unlink));
@@ -61,7 +97,12 @@ export const listen = <Services>({ path, handle }: { readonly path: string; read
 
 		yield* fs.chmod(path, 0o600);
 		yield* Effect.forkScoped(server.run(answer(handle)));
-	}).pipe(Effect.mapError((cause) => ControlSocketError.make({ path, why: cause.message })));
+	}).pipe(
+		Effect.catchTags({
+			PlatformError: ({ message }) => Effect.fail(ControlSocketError.make({ path, why: message })),
+			SocketServerError: ({ message }) => Effect.fail(ControlSocketError.make({ path, why: message })),
+		}),
+	);
 
 const exchange = ({ path, line }: { readonly path: string; readonly line: string }) =>
 	Effect.map(NodeSocket.makeNet({ path }), (conn) =>
