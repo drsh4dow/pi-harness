@@ -13,7 +13,6 @@ import {
 	PI_OWNED_WORK_BRIEF,
 	printOutputOf,
 	printRun,
-	sessionSettings,
 } from "#src/client/agy/index.ts";
 import {
 	type ChildPi,
@@ -192,16 +191,10 @@ const onAgy = Effect.fn("onAgy")(function* (cli: PiCliService, child: ChildPi, b
 	const output = printOutputOf(child.session);
 	const conversation = yield* lastConversation(output);
 	const files = yield* cli.stage(child);
-	const writes = brief.readOnly || brief.review !== undefined ? "none" : "anywhere";
+	const agent = brief.readOnly || brief.review !== undefined ? "pi-read-only" : "pi-leaf";
 
 	return {
-		argv: printRun({
-			model: child.model.id,
-			settings: sessionSettings({ workspace: child.session.cwd, writes }),
-			conversation,
-			prompt: files.message,
-			output,
-		}),
+		argv: printRun({ model: child.model.id, agent, conversation, prompt: files.message, output }),
 		env: { [PI_HARNESS_AGY]: "1", [PI_OWNED_WORK_BRIEF]: files.brief },
 	};
 });

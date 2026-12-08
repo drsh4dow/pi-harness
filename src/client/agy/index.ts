@@ -68,52 +68,6 @@ export const rootSessionEnv = ({
 	};
 };
 
-type Writes = "none" | "anywhere";
-
-const deniedWrites: Readonly<Record<Writes, ReadonlyArray<string>>> = {
-	none: ["write_file(*)"],
-	anywhere: [],
-};
-
-const SessionSettings = Schema.Struct({
-	enableTerminalSandbox: Schema.Literal(false),
-	trustedWorkspaces: Schema.Array(Schema.String),
-	permissions: Schema.Struct({ deny: Schema.Array(Schema.String) }),
-});
-
-type SessionSettings = typeof SessionSettings.Type;
-
-const settingsJson = Schema.encodeOption(Schema.fromJsonString(SessionSettings));
-
-export const sessionSettings = ({
-	workspace,
-	writes,
-}: {
-	readonly workspace: string;
-	readonly writes: Writes;
-}): SessionSettings => ({
-	enableTerminalSandbox: false,
-	trustedWorkspaces: [workspace],
-	permissions: { deny: deniedWrites[writes] },
-});
-
-export const launchArgs = ({
-	agent,
-	settings,
-	args,
-}: {
-	readonly agent: AgentName;
-	readonly settings: SessionSettings;
-	readonly args: ReadonlyArray<string>;
-}): ReadonlyArray<string> => [
-	"--agent",
-	agent,
-	"--dangerously-skip-permissions",
-	"--settings",
-	Option.getOrThrow(settingsJson(settings)),
-	...args,
-];
-
 export { lastConversation, printOutputOf, printReplyOf } from "./stream.ts";
 
 const printScript = `out=$1 prompt=$2
@@ -123,32 +77,31 @@ message=$(cat -- "$prompt") || exit
 
 export const printRun = ({
 	model,
-	settings,
+	agent,
 	conversation,
 	prompt,
 	output,
 }: {
 	readonly model: string;
-	readonly settings: SessionSettings;
+	readonly agent: AgentName;
 	readonly conversation: Option.Option<string>;
 	readonly prompt: string;
 	readonly output: string;
-}): ReadonlyArray<string> => {
-	const resumed = Arr.flatMap(Option.toArray(conversation), (id) => ["--conversation", id]);
-	const args = [...resumed, "--output-format", "stream-json"];
-
-	return [
-		"bash",
-		"-o",
-		"pipefail",
-		"-c",
-		printScript,
-		"agy-print",
-		output,
-		prompt,
-		"agy",
-		"--model",
-		model,
-		...launchArgs({ agent: "pi-leaf", settings, args }),
-	];
-};
+}): ReadonlyArray<string> => [
+	"bash",
+	"-o",
+	"pipefail",
+	"-c",
+	printScript,
+	"agy-print",
+	output,
+	prompt,
+	"agy",
+	"--model",
+	model,
+	"--agent",
+	agent,
+	...Arr.flatMap(Option.toArray(conversation), (id) => ["--conversation", id]),
+	"--output-format",
+	"stream-json",
+];

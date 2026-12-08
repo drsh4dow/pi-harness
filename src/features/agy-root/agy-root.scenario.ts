@@ -232,7 +232,7 @@ const nothingPiAuthored = Effect.fn("nothingPiAuthored")(function* (run: Run) {
 const launchedOnce = Effect.fn("launchedOnce")(function* (run: Run) {
 	const fs = yield* FileSystem.FileSystem;
 	const spawns = yield* spawnsOf(run);
-	const acp = Arr.filter(spawns, Str.includes("acp --agent pi-root --dangerously-skip-permissions"));
+	const acp = Arr.filter(spawns, Str.includes("acp --agent pi-root --add-dir "));
 	const built = yield* bundlesBuiltSincePiStarted(run);
 	const installed = yield* fs.exists(pluginDirOf(run));
 
