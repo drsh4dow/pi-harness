@@ -2,7 +2,6 @@ import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import type * as PlatformError from "effect/PlatformError";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -189,16 +188,13 @@ interface ChildRun {
 	readonly env: Readonly<Record<string, string>>;
 }
 
-const onPi = (cli: PiCliService, child: ChildPi): Effect.Effect<ChildRun, PlatformError.PlatformError> =>
-	Effect.map(cli.launch(child), (argv) => ({ argv, env: {} }));
-
 const onAgy = Effect.fn("onAgy")(function* (cli: PiCliService, child: ChildPi, brief: Brief) {
 	const output = printOutputOf(child.session);
 	const conversation = yield* lastConversation(output);
 	const files = yield* cli.stage(child);
 	const writes = brief.readOnly || brief.review !== undefined ? "none" : "anywhere";
 
-	const run: ChildRun = {
+	return {
 		argv: printRun({
 			model: child.model.id,
 			settings: sessionSettings({ workspace: child.session.cwd, writes }),
@@ -208,15 +204,16 @@ const onAgy = Effect.fn("onAgy")(function* (cli: PiCliService, child: ChildPi, b
 		}),
 		env: { [PI_HARNESS_AGY]: "1", [PI_OWNED_WORK_BRIEF]: files.brief },
 	};
-
-	return run;
 });
 
 export const launch = (cli: PiCliService) => (request: LaunchRequest) => {
 	const { brief, childSession } = request;
 	const { oomScoreAdj, env } = atLevel({ level: request.level, role: brief.role });
 	const child: ChildPi = { ...brief, session: childSession, brief: stagedOf(brief, childSession) };
-	const run = runsOnAgy(brief.model) ? onAgy(cli, child, brief) : onPi(cli, child);
+
+	const run = runsOnAgy(brief.model)
+		? onAgy(cli, child, brief)
+		: Effect.map(cli.launch(child), (argv): ChildRun => ({ argv, env: {} }));
 
 	return Effect.map(run, ({ argv, env: runEnv }): Pick<RunSpec, "name" | "argv" | "env"> => ({
 		name: terminalNameOf(brief.name),
