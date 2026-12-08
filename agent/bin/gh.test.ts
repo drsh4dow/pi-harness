@@ -20,6 +20,9 @@ const systemPath = Arr.join(
 
 const realGit = Bun.which("git", { PATH: systemPath }) ?? "/usr/bin/git";
 
+const fakeMise = (which: number) =>
+	`#!/bin/sh\ncase "$1" in which) exit ${String(which)} ;; esac\nprintf SHIM; printf '[%s]' "$@"\n`;
+
 const worldIn = (root: string) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
@@ -33,6 +36,15 @@ const worldIn = (root: string) =>
 			yield* fs.writeFileString(`${root}/${where}/gh`, `#!/bin/sh\nprintf ${name}; printf '[%s]' "$@"\n`, {
 				mode: 0o755,
 			});
+		}
+
+		for (const [mise, which] of [
+			["mise-active", 0],
+			["mise-inactive", 1],
+		] as const) {
+			yield* fs.makeDirectory(`${root}/${mise}/shims`, { recursive: true });
+			yield* fs.writeFileString(`${root}/${mise}/mise`, fakeMise(which), { mode: 0o755 });
+			yield* fs.symlink("../mise", `${root}/${mise}/shims/gh`);
 		}
 
 		yield* fs.makeDirectory(`${root}/directory/gh`, { recursive: true });
@@ -81,6 +93,16 @@ const rows = [
 		name: "skips another harness checkout's gh on PATH",
 		path: "<root>/other:<root>/real",
 		expect: { code: 0, out: "REAL[a][b c][owner:branch][]" },
+	},
+	{
+		name: "skips mise's shim for a gh with no active version",
+		path: "<root>/mise-inactive/shims:<root>/real",
+		expect: { code: 0, out: "REAL[a][b c][owner:branch][]" },
+	},
+	{
+		name: "runs mise's shim for a gh with an active version",
+		path: "<root>/mise-active/shims:<root>/real",
+		expect: { code: 0, out: "SHIM[a][b c][owner:branch][]" },
 	},
 	{
 		name: "skips a folder named gh",
