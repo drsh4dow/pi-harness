@@ -38,7 +38,7 @@ interface FlagTable {
 	readonly takesWords: boolean;
 }
 
-const flagTable = ({
+export const flagTable = ({
 	valued: valuedKeys,
 	switches: switchKeys = [],
 	takesWords = false,
@@ -49,6 +49,8 @@ const flagTable = ({
 }): FlagTable => ({ valued: keyed(valuedKeys), switches: keyed(switchKeys), takesWords });
 
 const spawnFlags = flagTable({ valued: [...valued, "messageFile"], switches });
+
+export const delegateFlags = flagTable({ valued: [...valued, "messageFile", "name", "continues"], switches });
 
 export const usage =
 	'usage: hc run --bg --name <name> -- ow-spawn --role leaf|owner --model <alias> --goal "<one sentence>" (--message "<brief>" | --message-file <path>) [--cwd <dir>] [--reviews <pr number or URL>] [--allow-publish] [--instructions-file <path>] [--design yours|<sketch path>] [--state <dir>] [--group "<words>"]';
@@ -93,12 +95,12 @@ const flagsFrom = (table: FlagTable, argv: ReadonlyArray<string>, found: Flags):
 		: flagsFrom(table, rest, { ...found, values: { ...found.values, [key]: value } });
 };
 
-const flagsIn = ({ table, argv }: { readonly table: FlagTable; readonly argv: ReadonlyArray<string> }) =>
+export const flagsIn = ({ table, argv }: { readonly table: FlagTable; readonly argv: ReadonlyArray<string> }) =>
 	flagsFrom(table, argv, noFlags);
 
-const bothBriefs = "give the brief with --message or --message-file, not both";
+export const bothBriefs = "give the brief with --message or --message-file, not both";
 
-const briefFile = Effect.fn("briefFile")(function* (cwd: string, file: string) {
+export const briefFile = Effect.fn("briefFile")(function* (cwd: string, file: string) {
 	const sources = yield* BriefSources;
 	const path = yield* Path.Path;
 
