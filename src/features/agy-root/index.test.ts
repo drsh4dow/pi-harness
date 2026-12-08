@@ -76,7 +76,7 @@ const turn = async () => {
 agyRoot({ agentDir: world + "/agent/bin/..", env: process.env })(pi);
 await handlers.get("session_start")({}, ctx);
 
-const idle = await made();
+const idle = { ...(await made()), models: provider.getModels().map(({ id }) => id) };
 const turns = [];
 
 await handlers.get("agent_start")({}, ctx);
@@ -145,10 +145,12 @@ const piIn = (world: string, steps: ReadonlyArray<string>) =>
 
 const fakeAgyDied: unknown = expect.any(String);
 
+const idle = { agyCalled: false, bundled: false, models: ["default", "gemini-4-neon"] };
+
 const launched = ["plugin validate", "plugin install", "acp --agent pi-root --dangerously-skip-permissions"];
 
 test(
-	"a Pi session builds no hook bundle and runs no agy until a turn on an antigravity model, which installs the plugin and starts agy acp as the root of a harness session",
+	"a Pi session on a fresh agent dir lists antigravity/gemini-4-neon, builds no hook bundle and runs no agy until a turn on an antigravity model, which installs the plugin and starts agy acp as the root of a harness session",
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
@@ -167,7 +169,7 @@ test(
 				}).toEqual({
 					pi: {
 						provider: agyRootProvider,
-						idle: { agyCalled: false, bundled: false },
+						idle,
 						turns: [{ error: fakeAgyDied, agyCalled: true, bundled: true }],
 						notices: [],
 						ownMark: "unset",
@@ -195,7 +197,7 @@ test(
 				expect({ pi: got.pi, calls: got.calls }).toEqual({
 					pi: {
 						provider: agyRootProvider,
-						idle: { agyCalled: false, bundled: false },
+						idle,
 						turns: [
 							{ error: refusal, agyCalled: false, bundled: true },
 							{ error: fakeAgyDied, agyCalled: true, bundled: true },
@@ -225,7 +227,7 @@ test(
 				expect({ pi: got.pi, calls: got.calls }).toEqual({
 					pi: {
 						provider: agyRootProvider,
-						idle: { agyCalled: false, bundled: false },
+						idle,
 						turns: [{ error: refusal, agyCalled: false, bundled: false }],
 						notices: [[refusal, "error"]],
 						ownMark: "unset",
@@ -257,7 +259,7 @@ test(
 				expect({ pi: got.pi, calls: got.calls }).toEqual({
 					pi: {
 						provider: agyRootProvider,
-						idle: { agyCalled: false, bundled: false },
+						idle,
 						turns: [{ error: refusal, agyCalled: true, bundled: true }],
 						notices: [[refusal, "error"]],
 						ownMark: "unset",

@@ -12,7 +12,7 @@ index 9f76d7f595a79aea8dee716ff12f1c0063f8e033..8d2e432c8812d0198e13cd28ae20a9f9
  
  const REGISTRY_ID = "antigravity-acp";
 diff --git a/src/antigravity.ts b/src/antigravity.ts
-index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..d2fef7ed56b5541d425cc210cda67cfbfcca803b 100644
+index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..c13b164a8fd9ab61dd571d4d17f49c1604a7adee 100644
 --- a/src/antigravity.ts
 +++ b/src/antigravity.ts
 @@ -1,8 +1,8 @@
@@ -35,18 +35,26 @@ index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..d2fef7ed56b5541d425cc210cda67cfb
  	#catalog: Catalog;
  	#savedCatalog: string;
  	#published = "";
-@@ -76,8 +78,9 @@ export class Antigravity {
+@@ -76,10 +78,16 @@ export class Antigravity {
  		},
  	});
  
 -	constructor(pi: Host, catalogFile: string) {
-+	constructor(pi: Host, catalogFile: string, hook: LaunchHook = async (agent) => ({ ...agent, env: process.env })) {
++	constructor(
++		pi: Host,
++		catalogFile: string,
++		hook: LaunchHook = async (agent) => ({ ...agent, env: process.env }),
++		seed?: Catalog,
++	) {
  		this.#pi = pi;
 +		this.#hook = hook;
  		this.#catalogFile = catalogFile;
- 		this.#catalog = readCatalog(catalogFile);
+-		this.#catalog = readCatalog(catalogFile);
++		this.#catalog = readCatalog(catalogFile, seed);
  		this.#savedCatalog = JSON.stringify(this.#catalog);
-@@ -333,11 +336,22 @@ export class Antigravity {
+ 	}
+ 
+@@ -333,11 +341,22 @@ export class Antigravity {
  		return undefined;
  	}
  
@@ -72,6 +80,26 @@ index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..d2fef7ed56b5541d425cc210cda67cfb
  		const deadline = signal ? undefined : new AbortController();
  		const timer = deadline
  			? setTimeout(() => deadline.abort(new Error("Antigravity startup timed out.")), STARTUP_TIMEOUT_MS)
+diff --git a/src/catalog.ts b/src/catalog.ts
+index 2417afe2969054fa49de4b0ebc739ffa119c42f5..48722d52efbb570491f22879419c44c80c91cfa7 100644
+--- a/src/catalog.ts
++++ b/src/catalog.ts
+@@ -126,12 +126,12 @@ const catalogSchema = z.object({
+ 	contextWindow: z.number().positive().catch(DEFAULT_CONTEXT_WINDOW),
+ });
+ 
+-export function readCatalog(file: string): Catalog {
++export function readCatalog(file: string, fallback = emptyCatalog): Catalog {
+ 	try {
+ 		const saved = catalogSchema.safeParse(JSON.parse(readFileSync(file, "utf8")));
+-		return saved.success ? saved.data : emptyCatalog;
++		return saved.success ? saved.data : fallback;
+ 	} catch {
+-		return emptyCatalog;
++		return fallback;
+ 	}
+ }
+ 
 diff --git a/src/client.ts b/src/client.ts
 index 9e6d877b946c277db9522d889f8d2ded31fd3e2f..372944afbb55209ec4324f073b903db6a7f63b33 100644
 --- a/src/client.ts
@@ -151,26 +179,28 @@ index 9e6d877b946c277db9522d889f8d2ded31fd3e2f..372944afbb55209ec4324f073b903db6
  				plan: {},
  			},
 diff --git a/src/index.ts b/src/index.ts
-index b3b75a600297a6b9917fae5a54f1d9ea32e121b1..c424129bd4b7177d5b72b4aea20417035ce5593c 100644
+index b3b75a600297a6b9917fae5a54f1d9ea32e121b1..f2f498e5baac9923457b58e3115fb20b578d778a 100644
 --- a/src/index.ts
 +++ b/src/index.ts
-@@ -4,6 +4,7 @@ import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent"
+@@ -4,7 +4,9 @@ import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent"
  import { Text } from "@earendil-works/pi-tui";
  import { Type } from "typebox";
  
 +import type { LaunchHook } from "./agent.ts";
  import { Antigravity, selected } from "./antigravity.ts";
++import type { Catalog } from "./catalog.ts";
  import { registerAgyCommand } from "./command.ts";
  import { registerFlags } from "./flags.ts";
-@@ -60,9 +61,9 @@ function registerEvents(pi: ExtensionAPI, link: Antigravity) {
+ import { callLine, resultLines } from "./render.ts";
+@@ -60,9 +62,9 @@ function registerEvents(pi: ExtensionAPI, link: Antigravity) {
   * Makes Pi an ACP client of the Antigravity agent: the agent's models appear in Pi's model picker,
   * and the agent, not Pi, runs the tools and keeps the conversation.
   */
 -export default function antigravityAcp(pi: ExtensionAPI) {
-+export default function antigravityAcp(pi: ExtensionAPI, hook?: LaunchHook) {
++export default function antigravityAcp(pi: ExtensionAPI, hook?: LaunchHook, seed?: Catalog) {
  	registerFlags(pi);
 -	const link = new Antigravity(pi, join(getAgentDir(), "antigravity", "catalog.json"));
-+	const link = new Antigravity(pi, join(getAgentDir(), "antigravity", "catalog.json"), hook);
++	const link = new Antigravity(pi, join(getAgentDir(), "antigravity", "catalog.json"), hook, seed);
  	link.publish();
  	registerMirrorTool(pi, link);
  	registerEvents(pi, link);

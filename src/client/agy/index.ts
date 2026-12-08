@@ -18,7 +18,9 @@ export { agentTools, type AgyError, agyReady, globalRuleTextMessage, pluginFiles
 
 export { transcriptTexts, withoutLineNumbers } from "./transcript.ts";
 
-export const agyModel = "gemini-4-neon-xhigh";
+export const agyBaseModel = "gemini-4-neon";
+
+export const agyModel = `${agyBaseModel}-xhigh`;
 
 export const agyRootProvider = "antigravity";
 
