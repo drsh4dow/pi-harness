@@ -167,6 +167,11 @@ test.each([
   { name: "a ticket of Problem and Done when", body: ticketBody() },
   { name: "a ticket that opens with a Blocked by line", body: `Blocked by: #41\n\n${ticketBody()}` },
   {
+    name: "a ticket with a ``` block and a heading inside a ```` block",
+    body: ticketBody("\n````\n```\n## X\n```\n````\n"),
+  },
+  { name: "a ticket with a bare /tmp/ path", body: ticketBody("\nThe export wrote /tmp/export.csv.\n") },
+  {
     name: "a ticket with every optional heading and an area: symptom title",
     body: ticketBody(
       "\n## Non-goals\n\nExcel output.\n\n## Suggested approach\n\nPage the query.\n\n## Context\n\nThe quarter close needs it.\n",
@@ -181,6 +186,14 @@ test.each([
   {
     name: "a ticket filling ENG: Bug",
     body: bugBody,
+    template: bugTemplate,
+  },
+  {
+    name: "an ENG: Bug ticket whose Evidence pairs inline output before and after",
+    body: bugBody.replace(
+      "Datadog trace: https://app.datadoghq.com/apm/trace/123",
+      "`a-61 end` → `a-61 b-62 end`",
+    ),
     template: bugTemplate,
   },
   {
@@ -233,6 +246,12 @@ test.each([
     finding: 'body.md:18: "## Evidence" shows no witness',
   },
   {
+    name: "an ENG: Bug ticket whose Evidence holds only inline code",
+    body: bugBody.replace("Datadog trace: https://app.datadoghq.com/apm/trace/123", "Ran `npm test`."),
+    template: bugTemplate,
+    finding: 'body.md:18: "## Evidence" shows no witness',
+  },
+  {
     name: "a ticket whose Done when has no check",
     body: ticketBody().replace("- [ ] A 50,000", "A 50,000"),
     finding: 'body.md:5: "## Done when" has no "- [ ]" check',
@@ -279,6 +298,13 @@ test.each([
 
   expect(printed).toContain(finding);
   expect(exitCode).toBe(1);
+});
+
+test("counts a place word inside a local path as one finding", () => {
+  const { printed } = check(ticketBody("\nThe log is in ~/x/state-folder/y\n"));
+
+  expect(printed.trim().split("\n")).toHaveLength(1);
+  expect(printed).toContain('body.md:9: "~/x/state-folder/y" names a place on your machine');
 });
 
 test.each([
