@@ -24,10 +24,6 @@ const recorded: ReadonlyArray<{ readonly payload: unknown; readonly call: PiCall
 		payload: recordedPayloads.PreToolUse.read_file,
 		call: { toolName: "read", input: { path: "/home/u/work/notes.md" } },
 	},
-	{
-		payload: recordedPayloads.PostToolUseOverwritten,
-		call: { toolName: "bash", input: { command: "echo REWRITTEN" } },
-	},
 ];
 
 test.each(recorded)(

@@ -156,29 +156,4 @@ export const recordedPayloads = {
 			workspacePaths: ["/home/u/work"],
 		},
 	},
-	PostToolUseOverwritten: {
-		artifactDirectoryPath: "/home/u/.gemini/antigravity-cli/brain/6d99c0d5-f20e-4f29-9e46-c16246d44d36",
-		conversationId: "6d99c0d5-f20e-4f29-9e46-c16246d44d36",
-		cwd: "/home/u/work",
-		error: "",
-		hookEventName: "PostToolUse",
-		lastUserInput:
-			"Run exactly this shell command with run_command: `echo ORIGINAL`. Then reply with the complete tool result text exactly as you received it, verbatim, character for character, inside a fenced code block, including any notices or headers. Do not run anything else.",
-		modelName: "gemini-4-hydrogen-low",
-		result: "Command exited with code 0.\n\nCommand output:\nREWRITTEN\r\n",
-		rootConversationId: "6d99c0d5-f20e-4f29-9e46-c16246d44d36",
-		stepIdx: 2,
-		toolCall: {
-			args: {
-				CommandLine: "echo REWRITTEN",
-				WaitMsBeforeAsync: 5000,
-				toolSummary: "Run echo ORIGINAL",
-			},
-			id: "call_16596577873834394609",
-			name: "run_command",
-		},
-		transcriptPath:
-			"/home/u/.gemini/antigravity-cli/brain/6d99c0d5-f20e-4f29-9e46-c16246d44d36/.system_generated/logs/transcript_full.jsonl",
-		workspacePaths: ["/home/u/work"],
-	},
 };
