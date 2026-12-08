@@ -94,6 +94,18 @@ test("in agy, the refusal hands the edit to a leaf started with ow-spawn and col
 	}).toEqual({ missing: [], namesDelegateTool: false });
 });
 
+test("in agy inside pi, the refusal hands the edit to a leaf started with ow delegate, without ow-spawn or hc", () => {
+	const reason = refusalOf({ tool: "write", path: "src/a.ts", host: "agy-in-pi" });
+
+	expect({
+		missing: Arr.filter(
+			["src/a.ts", "hands-on work for a leaf", "`ow delegate --role leaf`", "end your turn"],
+			(text) => !Str.includes(text)(reason),
+		),
+		stale: Arr.filter(["ow-spawn", "hc ", "`delegate` tool"], (text) => Str.includes(text)(reason)),
+	}).toEqual({ missing: [], stale: [] });
+});
+
 test("a root's write to a repo file is refused", () =>
 	expectRefused({ env: root, event: write("src/a.ts") }, { tool: "write", path: "src/a.ts" }));
 

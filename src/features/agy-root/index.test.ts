@@ -208,7 +208,7 @@ test(
 						ownRole: "unset",
 					},
 					calls: launched(world),
-					marked: ["PI_OWNED_WORK_ROLE=root"],
+					marked: ["PI_OWNED_WORK_ROLE=root", "PI_OWNED_WORK_SOCK="],
 					path: 1,
 					masked: maskStub,
 					settings: '{\n  "toolPermission": "always-proceed"\n}\n',

@@ -11,11 +11,12 @@ import {
 	agyLogOf,
 	HarnessSession,
 	harnessSessionOf,
+	hostOf,
 	PI_OWNED_WORK_AGY_AGENT,
 	PI_OWNED_WORK_AGY_LOG,
 	PI_OWNED_WORK_BRIEF,
 	PI_OWNED_WORK_ROLE,
-	runsUnderAgy,
+	PI_OWNED_WORK_SOCK,
 	sessionRole,
 } from "./index.ts";
 
@@ -39,12 +40,25 @@ test("the agents' tools hold run_command, none of agy's six subagent tools, no s
 	}).toEqual({ native: [], runs: true, schedules: false, readers: ["read_file"] });
 });
 
+const socket = "/run/user/1000/pi-ow-42.sock";
+
 test.each([
-	{ name: "1 is agy's own mark on a process it started", env: { ANTIGRAVITY_AGENT: "1" }, underAgy: true },
-	{ name: "no mark is a process outside agy", env: {}, underAgy: false },
-	{ name: "any other value is a process outside agy", env: { ANTIGRAVITY_AGENT: "true" }, underAgy: false },
-])("ANTIGRAVITY_AGENT: $name", ({ env, underAgy }) => {
-	expect(runsUnderAgy(env)).toBe(underAgy);
+	{ name: "agy's mark alone is agy outside pi", env: { ANTIGRAVITY_AGENT: "1" }, host: "agy" },
+	{
+		name: "agy's mark with pi's control socket is agy inside pi",
+		env: { ANTIGRAVITY_AGENT: "1", [PI_OWNED_WORK_SOCK]: socket },
+		host: "agy-in-pi",
+	},
+	{
+		name: "agy's mark with an empty control socket is agy outside pi",
+		env: { ANTIGRAVITY_AGENT: "1", [PI_OWNED_WORK_SOCK]: "" },
+		host: "agy",
+	},
+	{ name: "no mark is pi", env: {}, host: "pi" },
+	{ name: "a control socket without agy's mark is pi", env: { [PI_OWNED_WORK_SOCK]: socket }, host: "pi" },
+	{ name: "any other mark is pi", env: { ANTIGRAVITY_AGENT: "true", [PI_OWNED_WORK_SOCK]: socket }, host: "pi" },
+])("host: $name", ({ env, host }) => {
+	expect(hostOf(env)).toBe(host);
 });
 
 test.each([
@@ -118,7 +132,7 @@ const rootEnv = {
 	HC_TERMINAL_ID: "t5",
 	ANTIGRAVITY_AGENT: "1",
 	ANTIGRAVITY_CONVERSATION_ID: "c1",
-	PI_OWNED_WORK_SOCK: "/run/owned-work.sock",
+	[PI_OWNED_WORK_SOCK]: "/tmp/pi-ow-7.sock",
 };
 
 const leafEnv = {
@@ -130,9 +144,9 @@ const leafEnv = {
 };
 
 const launchOf = (session: HarnessSession, env: Readonly<Record<string, string | undefined>>) =>
-	acpLaunch({ session, skillMask: "/cache/skill-mask", binDir: "/pi/agent/bin", env });
+	acpLaunch({ session, skillMask: "/cache/skill-mask", binDir: "/pi/agent/bin", env, socket });
 
-test("a root starts agy acp as pi-root with the skill mask, drops the caller's owned-work variables, sets the root role and puts the bin folder first on PATH", () => {
+test("a root starts agy acp as pi-root with the skill mask, drops the caller's owned-work variables, sets the root role and control socket, and puts the bin folder first on PATH", () => {
 	expect(launchOf(HarnessSession.cases.Root.make({}), rootEnv)).toEqual({
 		args: ["acp", "--agent", "pi-root", "--add-dir", "/cache/skill-mask"],
 		env: {
@@ -142,6 +156,7 @@ test("a root starts agy acp as pi-root with the skill mask, drops the caller's o
 			ANTIGRAVITY_AGENT: "1",
 			ANTIGRAVITY_CONVERSATION_ID: "c1",
 			PI_OWNED_WORK_ROLE: "root",
+			PI_OWNED_WORK_SOCK: socket,
 		},
 	});
 });
@@ -154,10 +169,7 @@ test.each(["pi-leaf", "pi-read-only"] as const)(
 		expect({
 			args,
 			kept: [env[PI_OWNED_WORK_ROLE], env[PI_OWNED_WORK_BRIEF], env["HC_TERMINAL_ID"]],
-			dropped: Arr.filter(
-				Rec.keys(env),
-				(key) => key === "PI_OWNED_WORK_SOCK" || Str.startsWith("ANTIGRAVITY_")(key),
-			),
+			dropped: Arr.filter(Rec.keys(env), (key) => key === PI_OWNED_WORK_SOCK || Str.startsWith("ANTIGRAVITY_")(key)),
 			path: env["PATH"],
 		}).toEqual({
 			args: ["acp", "--agent", agent, "--add-dir", "/cache/skill-mask", "--log-file", "/state/delegates/d1.agy.log"],

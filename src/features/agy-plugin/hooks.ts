@@ -5,6 +5,7 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import {
+	agyHostOf,
 	cacheHomeOf,
 	claimHeld,
 	heldEvents,
@@ -62,7 +63,7 @@ const briefOf = (env: Env) => Effect.flatMap(Effect.fromOption(variable(env, PI_
 const guarded = ({ event: { input, env }, role, call }: Moment) =>
 	refusal({
 		session: {
-			host: "agy",
+			host: agyHostOf(env),
 			role,
 			cwd: input.cwd,
 			home: variable(env, "HOME"),

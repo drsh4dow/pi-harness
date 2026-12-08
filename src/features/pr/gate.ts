@@ -38,6 +38,8 @@ const verifierFix: Readonly<Record<Host, (url: string) => string>> = {
 		`Fix: start a verifier with the delegate tool, with role "leaf" and reviews "${url}". Merge again after it passes.`,
 	agy: (url) =>
 		`Fix: start a verifier with \`ow-spawn --role leaf --model review --reviews ${url}\` through \`hc run --bg\`, and wait for it with \`hc wait --children all\`. Merge again after it passes.`,
+	"agy-in-pi": (url) =>
+		`Fix: start a verifier with \`ow delegate --role leaf --model review --reviews ${url}\`, and end your turn until pi wakes you with its result. Merge again after it passes.`,
 };
 
 const refusalOf = (host: Host, reading: Reading): Option.Option<string> => {

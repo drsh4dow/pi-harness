@@ -163,6 +163,20 @@ test("a root write or edit outside its state, its session folder and /tmp is den
 		}),
 	));
 
+test("inside pi, a root write outside its state is denied with the guard's reason for agy inside pi", () =>
+	runTest(
+		Effect.gen(function* () {
+			const world = yield* worldOf("root-in-pi");
+			const session = sessionOf(world, { ...root, PI_OWNED_WORK_SOCK: `${world.root}/pi-ow.sock` });
+			const path = "/home/u/work/new.txt";
+
+			const answer = yield* session.pre(writeOf(path));
+			const expected = yield* denial(refusalOf({ tool: "write", path, host: "agy-in-pi" }));
+
+			expect(answer).toEqual(expected);
+		}),
+	));
+
 test("a root write or edit in its state folders, /tmp and the agy artifact folder is allowed", () =>
 	runTest(
 		Effect.gen(function* () {
