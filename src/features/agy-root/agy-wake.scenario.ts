@@ -7,9 +7,9 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Run, scenario } from "#devtools/driver/index.ts";
+import { type Run, type ScenarioFailed, scenario } from "#devtools/driver/index.ts";
 import { entryKind } from "#src/features/owned-work/index.ts";
-import { framesIn, installShim, linesOf, rpcOutOf } from "./frames.fixture.ts";
+import { framesIn, installShim, linesOf, rpcOutOf, spawnsOf } from "./frames.fixture.ts";
 
 const lowOnlyCatalog = {
 	models: [{ id: "gemini-4-neon", name: "Gemini 4 Neon", efforts: ["low"] }],
@@ -244,6 +244,13 @@ const startServe = (out: string) =>
 		"Then reply with only the word SERVING_F. Do not wait, check on it, cancel it, or call any other tool.",
 	]);
 
+const listAfterSwitch = (out: string, tag: string) =>
+	steps([
+		"This is a scripted test of ow. Make exactly one run_command call, once, with this command line:",
+		`printenv PI_OWNED_WORK_SOCK > ${out}/sock-${tag}.txt; ow ls > ${out}/ls-${tag}.json 2> ${out}/ls-${tag}.err; echo $? > ${out}/ls-${tag}.code`,
+		"Then reply with only the word LISTED_G. Call no other tool.",
+	]);
+
 const jsonOf = Schema.encodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 const show = (value: Schema.Json) => Option.getOrElse(jsonOf(value), () => "unprintable");
@@ -458,6 +465,103 @@ const shutdownCleans = Effect.fn("shutdownCleans")(function* (run: Run, out: str
 	yield* run.check(!after.alive, `fact f: the serve's process ${during.pid} is gone`);
 });
 
+const liveAcpShims = Effect.fn("liveAcpShims")(function* (run: Run) {
+	const spawns = yield* spawnsOf(run);
+	const acp = Arr.filter(spawns, Str.includes(" acp "));
+	const pids = Arr.map(acp, (line) => Str.split(line, " ")[0] ?? "");
+
+	return yield* Effect.filter(pids, (pid) => alive(run, pid));
+});
+
+const countOf = (lines: ReadonlyArray<string>, method: string) =>
+	Arr.filter(lines, (line) => Option.exists(decodeFrame(line), (frame) => frame.method === method)).length;
+
+const sessionFrames = (run: Run) =>
+	Effect.map(framesIn(run, "out"), (lines) => ({
+		new: countOf(lines, "session/new"),
+		load: countOf(lines, "session/load"),
+	}));
+
+const listening = (run: Run, socket: string) =>
+	Effect.map(
+		sh(run, `ss -xlH | grep -qF '${socket} ' && echo listening || echo absent`),
+		(state) => state === "listening",
+	);
+
+const promptedIn = (entries: ReadonlyArray<SessionEntry>, marker: string) =>
+	Arr.some(entries, (entry) => Option.exists(jsonOf(entry), Str.includes(marker)));
+
+interface Switch {
+	readonly tag: "new" | "resume";
+	readonly switched: Effect.Effect<void, ScenarioFailed>;
+	readonly landsInFirst: boolean;
+}
+
+const listedAfter = Effect.fn("listedAfter")(function* (
+	run: Run,
+	{ out, socket }: { readonly out: string; readonly socket: string },
+	{ tag, switched, landsInFirst }: Switch,
+) {
+	const shimsBefore = yield* liveAcpShims(run);
+	const framesBefore = yield* sessionFrames(run);
+
+	yield* switched.pipe(
+		Effect.timeoutOrElse({
+			duration: "60 seconds",
+			orElse: () => run.check(false, `/${tag}: pi switched session within 60 s`),
+		}),
+	);
+
+	const listeningAfterSwitch = yield* listening(run, socket);
+
+	yield* run.root.prompt(listAfterSwitch(out, tag), "5 minutes");
+
+	const seen = yield* readTrimmed(`${out}/sock-${tag}.txt`);
+	const code = yield* readTrimmed(`${out}/ls-${tag}.code`);
+	const stderr = yield* readTrimmed(`${out}/ls-${tag}.err`);
+	const listed = yield* readJson(Listed, `${out}/ls-${tag}.json`);
+	const shimsAfter = yield* liveAcpShims(run);
+	const framesAfter = yield* sessionFrames(run);
+
+	const first = yield* run.waitFor(`the first session after /${tag}`, "10 seconds", ({ root }) =>
+		Option.some({ file: root.file, holds: promptedIn(root.entries, `ls-${tag}.json`) }),
+	);
+
+	const agy = {
+		liveAcpShimsBefore: shimsBefore,
+		liveAcpShimsAfter: shimsAfter,
+		sessionNewFrames: framesAfter.new - framesBefore.new,
+		sessionLoadFrames: framesAfter.load - framesBefore.load,
+	};
+
+	yield* run.say({ [tag]: { seen, code, stderr, listed, listeningAfterSwitch, agy, first } });
+	yield* run.check(
+		first.holds === landsInFirst,
+		`/${tag}: the ow ls prompt landed in the first session ${first.file} only if the switch went back to it (it landed there: ${String(first.holds)})`,
+	);
+	yield* run.check(
+		listeningAfterSwitch,
+		`/${tag}: pi listened on ${socket} right after the switch, before the prompt`,
+	);
+	yield* run.check(seen === socket, `/${tag}: agy's PI_OWNED_WORK_SOCK is still ${socket} (it read ${seen})`);
+	yield* run.check(
+		code === "0" && listed.work.length === 0,
+		`/${tag}: ow ls exited 0 with no live work (exit ${code}, stderr ${stderr}, reply ${show(listed)})`,
+	);
+});
+
+const sessionSwitches = Effect.fn("sessionSwitches")(function* (run: Run, out: string) {
+	const socket = yield* readTrimmed(`${out}/sock.txt`);
+	const firstFile = yield* run.waitFor("the root's session file", "10 seconds", ({ root }) => Option.some(root.file));
+
+	yield* listedAfter(run, { out, socket }, { tag: "new", switched: run.root.newSession, landsInFirst: false });
+	yield* listedAfter(
+		run,
+		{ out, socket },
+		{ tag: "resume", switched: run.root.switchSession(firstFile), landsInFirst: true },
+	);
+});
+
 scenario({
 	env: process.env,
 	model: "antigravity/gemini-4-neon",
@@ -476,5 +580,6 @@ scenario({
 			yield* delegated(run, out);
 			yield* run.say({ sessionCancelFrames: yield* cancelFrames(run) });
 			yield* shutdownCleans(run, out);
+			yield* sessionSwitches(run, out);
 		}),
 });
