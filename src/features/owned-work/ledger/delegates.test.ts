@@ -302,7 +302,7 @@ const agyArgs = ({
 	message: string;
 }) => [
 	"--model",
-	"gemini-4-neon-high",
+	"gemini-4-neon-xhigh",
 	"--agent",
 	"pi-leaf",
 	"--dangerously-skip-permissions",
@@ -363,7 +363,7 @@ const agyRows: ReadonlyArray<Row> = [
 						head: "h9",
 						patchId: "p",
 						result: "pass",
-						verifier: { name: "verifier", session: sessionIdOf("t1"), model: "agy/gemini-4-neon-high" },
+						verifier: { name: "verifier", session: sessionIdOf("t1"), model: "agy/gemini-4-neon-xhigh" },
 						answer: `${sessionRoot}/delegates/${sessionIdOf("t1")}.answer.md`,
 					},
 				],

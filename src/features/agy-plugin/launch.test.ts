@@ -59,6 +59,22 @@ test("the launch plan marks a root harness session, puts the bin folder first on
 	});
 });
 
+test.each([
+	{ given: "no --model", args: ["-p", "ship it"], passed: ["--model", "gemini-4-neon-xhigh", "-p", "ship it"] },
+	{
+		given: "--model=gemini-4-neon-high",
+		args: ["--model=gemini-4-neon-high", "-p", "ship it"],
+		passed: ["--model=gemini-4-neon-high", "-p", "ship it"],
+	},
+])(
+	"the launch plan given $given passes one model, the caller's or gemini-4-neon-xhigh, ahead of -p",
+	({ args, passed }) => {
+		const plan = launchPlan({ binDir: "/pi/agent/bin", cwd: "/work/repo", env: {}, args });
+
+		expect(Arr.drop(plan.args, 5)).toEqual([...passed]);
+	},
+);
+
 test("with no PATH to inherit, the launch plan's PATH is the bin folder alone", () => {
 	const { env } = launchPlan({ binDir: "/pi/agent/bin", cwd: "/work/repo", env: {}, args: [] });
 
@@ -184,6 +200,21 @@ test("pi-agy validates and installs the generated plugin, warns of an oversized 
 				path: Arr.filter(env, Str.startsWith(`PATH=${bin}:${world}/bin:`)).length,
 				fromDotenv: Arr.filter(env, Str.startsWith("FROM_WORKSPACE_DOTENV=")),
 			}).toEqual({ marked: ["PI_HARNESS_AGY=1", "PI_OWNED_WORK_ROLE=root"], path: 1, fromDotenv: [] });
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test("pi-agy given no --model runs agy on gemini-4-neon-xhigh, ahead of -p", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const world = yield* worldWith("defaulted", ":");
+
+			const got = yield* piAgyIn(world, ["-p", "say hi"]);
+			const args = yield* logged(world, "args");
+
+			expect({ code: got.code, passed: Arr.drop(args, 5) }).toEqual({
+				code: 7,
+				passed: ["--model", "gemini-4-neon-xhigh", "-p", "say hi"],
+			});
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 

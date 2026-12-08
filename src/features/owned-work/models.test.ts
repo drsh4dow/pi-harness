@@ -118,3 +118,7 @@ test("a delegate placed on a provider whose id another registry provider repeats
 test("the table gives the alias mechanical the thinking level medium", () => {
 	expect(aliasThinking(modelTable, modelNameOf("mechanical"))).toEqual(Option.some("medium"));
 });
+
+test("the table gives the alias review the thinking level xhigh", () => {
+	expect(aliasThinking(modelTable, modelNameOf("review"))).toEqual(Option.some("xhigh"));
+});

@@ -63,7 +63,7 @@ const briefOf = (world: World, act: Data.TaggedEnum.Value<Act, "Start">) => {
 	const fixed = {
 		name,
 		role: "leaf",
-		model: act.onAgy === true ? { provider: "agy", id: "gemini-4-neon-high" } : { provider: "a", id: "b" },
+		model: act.onAgy === true ? { provider: "agy", id: "gemini-4-neon-xhigh" } : { provider: "a", id: "b" },
 		goal: "Cap the retries.",
 		readOnly: act.readOnly === true,
 	} as const;

@@ -8,6 +8,7 @@ import * as Str from "effect/String";
 
 import {
 	type AgyError,
+	agyModel,
 	buildHook,
 	hookFiles,
 	launchArgs,
@@ -38,12 +39,13 @@ export const launchPlan = ({ binDir, cwd, env, args }: Launch): LaunchPlan => {
 	);
 
 	const path = env["PATH"] ?? "";
+	const namesModel = Arr.some(args, (arg) => arg === "--model" || Str.startsWith("--model=")(arg));
 
 	return {
 		args: launchArgs({
 			agent: "pi-root",
 			settings: sessionSettings({ workspace: cwd, writes: "outside-workspace" }),
-			args,
+			args: namesModel ? args : ["--model", agyModel, ...args],
 		}),
 		env: {
 			...inherited,
