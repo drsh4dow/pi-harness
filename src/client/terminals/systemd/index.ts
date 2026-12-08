@@ -38,7 +38,7 @@ const notLoaded = 5;
 
 const stopGrace = "5s";
 
-const unitOf = (slice: string, ref: string) => `${slice}-${Str.replaceAll("-", "")(ref)}`;
+const unitOf = (slice: string, ref: string) => `${slice}-${Str.replaceAll(/[-.]/gu, "")(ref)}`;
 
 const finished = (handle: ChildProcessSpawner.ChildProcessHandle) =>
 	Effect.all(

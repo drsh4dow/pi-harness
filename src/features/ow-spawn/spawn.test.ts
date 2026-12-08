@@ -31,7 +31,7 @@ const programOf = (childArgv: ReadonlyArray<string>) => Arr.dropWhile(childArgv,
 
 const terminalMarks = ["HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "HC_SESSION", "HOME", "PI_PROGRAM_STATUS"];
 
-test("a pi leaf runs in ow-spawn's own terminal, one level below a root, in a slice tied to ow-spawn's pid, and pi's reader keeps its answer", () =>
+test("a pi leaf runs in ow-spawn's own terminal, labeled with its name, one level below a root, in a slice tied to ow-spawn's pid, and pi's reader keeps its answer", () =>
 	spawned(
 		{
 			world: "leaf",
@@ -40,7 +40,7 @@ test("a pi leaf runs in ow-spawn's own terminal, one level below a root, in a sl
 		},
 		(got) => {
 			const unit = got.childEnv["PI_OWNED_WORK_SLICE"] ?? "";
-			const slice = Str.replace(/-delegate1$/u, "")(unit);
+			const slice = Str.replace(/-verify7$/u, "")(unit);
 			const agentKey = Str.takeRight(slice, 8);
 
 			expect({
@@ -73,7 +73,7 @@ test("a pi leaf runs in ow-spawn's own terminal, one level below a root, in a sl
 								"ow.group": "retry cap",
 								"ow.group.name": "retry cap",
 								"ow.agent": agentKey,
-								"ow.ref": "delegate-1",
+								"ow.ref": "verify-7",
 							},
 						},
 					},
@@ -99,9 +99,15 @@ test("a pi leaf runs in ow-spawn's own terminal, one level below a root, in a sl
 				watched: [`--unit=${slice}`],
 				stopped: ["--user", "stop", "--no-block", `${slice}.service`],
 			});
-			expect(unit).toMatch(/^pi-ow-.+-delegate1$/u);
+			expect(unit).toMatch(/^pi-ow-.+-verify7$/u);
 		},
 	));
+
+test.each(["fix-a", "fix-b"])("a sibling in terminal %s gets its terminal's name as ow.ref", (name) =>
+	spawned({ world: `sibling-${name}`, argv: [...leaf, "--message", "Do it."], terminalName: `"${name}"` }, (got) => {
+		expect(got.asked[1]?.params["labels"]).toMatchObject({ "ow.ref": name });
+	}),
+);
 
 test("a leaf allowed to publish gets the publish mark, which no other child inherits", () =>
 	spawned({ world: "publish", argv: [...leaf, "--message", "Push it.", "--allow-publish"] }, (got) => {
