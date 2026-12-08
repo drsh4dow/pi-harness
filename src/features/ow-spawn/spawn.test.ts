@@ -15,6 +15,7 @@ import {
 	type Run,
 	servicesOf,
 	spawnedIn,
+	unloadable,
 	verdictsIn,
 } from "./world.fixture.ts";
 
@@ -260,6 +261,13 @@ const unstarted = [
 		argv: ["--role", "leaf", "--model", "openai/gpt-0", "--goal", "Cap the retries.", "--message", "Do it."],
 		why: "model openai/gpt-0 is not in the model registry",
 	},
+	{
+		name: "pi's model registry does not load",
+		world: "no-registry",
+		argv: [...leaf, "--message", "Do it."],
+		models: unloadable("EACCES: permission denied"),
+		why: "pi's model registry did not load: Error: EACCES: permission denied",
+	},
 ];
 
 test.each(unstarted)("ow-spawn starts nothing and exits 1 when $name", ({ why, ...run }) =>
@@ -273,9 +281,13 @@ test.each(unstarted)("ow-spawn starts nothing and exits 1 when $name", ({ why, .
 	}),
 );
 
-const badFlag = { world: "bad-flag", argv: [...leaf, "--message", "Do it.", "--timeout", "60"] };
+const badFlag = {
+	world: "bad-flag",
+	argv: [...leaf, "--message", "Do it.", "--timeout", "60"],
+	models: unloadable("EACCES: permission denied"),
+};
 
-test("a flag ow-spawn does not take prints the usage above the reason, and asks hc nothing", () =>
+test("a flag ow-spawn does not take prints the usage above the reason before pi's model registry loads, and asks hc nothing", () =>
 	spawned(badFlag, (got) => {
 		const [usage = "", ...rest] = got.report.lines;
 

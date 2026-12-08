@@ -22,7 +22,7 @@ import { ClaudeUsage, ClaudeUsageError } from "#src/client/providers/index.ts";
 import { recordVerdict, type VerdictRecord, verdictsOf } from "#src/features/pr/index.ts";
 import { assistantReply } from "#src/primitives/assistant-reply.fixture.ts";
 import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
-import { Models } from "./models.ts";
+import { Models, registryOf } from "./models.ts";
 import { owSpawn } from "./spawn.ts";
 
 const scratch = scratchFolder("ow-spawn");
@@ -30,10 +30,15 @@ const scratch = scratchFolder("ow-spawn");
 const luna = getBuiltinModel("openai", "gpt-6-luna");
 
 const models = Layer.succeed(Models, {
-	getAll: () => [luna],
-	getApiKeyForProvider: (provider) => Promise.resolve(`key of ${provider}`),
-	hasConfiguredAuth: () => true,
+	load: Effect.succeed({
+		getAll: () => [luna],
+		getApiKeyForProvider: (provider: string) => Promise.resolve(`key of ${provider}`),
+		hasConfiguredAuth: () => true,
+	}),
 });
+
+export const unloadable = (why: string) =>
+	Layer.succeed(Models, { load: registryOf(() => Promise.reject(new Error(why))) });
 
 export const pinned = { repo: "o/r", number: 7, head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", patchId: "6499691" };
 
@@ -248,6 +253,7 @@ export interface Run {
 	readonly prompt?: string;
 	readonly env?: Readonly<Record<string, string>>;
 	readonly earlier?: ReadonlyArray<VerdictRecord>;
+	readonly models?: Layer.Layer<Models>;
 }
 
 const worldOf = (name: string) => `${scratch}/${name}`;
@@ -316,7 +322,7 @@ export const servicesOf = (run: Run) => {
 	const child = { world: worldOf(run.world), childExit: run.childExit ?? 0, last: run.last ?? answering("done") };
 
 	const services = Layer.mergeAll(
-		models,
+		run.models ?? models,
 		gh,
 		noMeters,
 		piSessionsLayer,
