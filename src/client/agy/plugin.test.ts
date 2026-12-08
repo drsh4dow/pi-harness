@@ -9,9 +9,8 @@ import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { agentTools } from "#src/client/agy/index.ts";
 import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
-import { pluginFiles, ruleFileWarnings } from "./plugin.ts";
+import { agentTools, pluginFiles, ruleFileWarnings } from "./plugin.ts";
 
 const hookCommand = "/pi/agent/bin/agy-hook";
 

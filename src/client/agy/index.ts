@@ -1,6 +1,9 @@
+import * as Arr from "effect/Array";
 import type * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+
+import type { AgentName } from "./plugin.ts";
 
 export { buildHook, type HookBuild, hookDrifted, hookFiles, inlinedHookBuild, rerunHook } from "./bundle.ts";
 
@@ -9,12 +12,17 @@ export { cacheHomeOf, claimHeld, type Conversation, heldEvents } from "./held.ts
 export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput, type SessionStartInput } from "./hook.ts";
 
 export {
+	type AgentName,
+	agentTools,
 	type AgyError,
+	agyReady,
 	installPlugin,
 	oversizedRuleFiles,
 	type PluginFile,
+	pluginFiles,
 	ruleFileByteLimit,
 	stagePlugin,
+	syncPlugin,
 } from "./plugin.ts";
 
 export { transcriptTexts, withoutLineNumbers } from "./transcript.ts";
@@ -36,20 +44,6 @@ export const sessionRole = (
 	env: Readonly<Record<string, string | undefined>>,
 ): Effect.Effect<"root" | "leaf", Schema.SchemaError> => decodeRole(env[PI_OWNED_WORK_ROLE] ?? "root");
 
-export type AgentName = "pi-root" | "pi-leaf";
-
-export const agentTools = [
-	"read_file",
-	"write_file",
-	"edit_file",
-	"run_command",
-	"manage_task",
-	"update_steps",
-	"ask_question",
-	"search_web",
-	"schedule",
-] as const;
-
 export const nativeSubagentTools = [
 	"invoke_subagent",
 	"define_subagent",
@@ -59,11 +53,12 @@ export const nativeSubagentTools = [
 	"run_workflow",
 ] as const;
 
-type Writes = "outside-workspace" | "none";
+type Writes = "outside-workspace" | "none" | "anywhere";
 
-const deniedPaths: Readonly<Record<Writes, (workspace: string) => string>> = {
-	"outside-workspace": (workspace) => workspace,
-	none: () => "*",
+const deniedPaths: Readonly<Record<Writes, (workspace: string) => ReadonlyArray<string>>> = {
+	"outside-workspace": (workspace) => [workspace],
+	none: () => ["*"],
+	anywhere: () => [],
 };
 
 const SessionSettings = Schema.Struct({
@@ -85,7 +80,7 @@ export const sessionSettings = ({
 }): SessionSettings => ({
 	enableTerminalSandbox: false,
 	trustedWorkspaces: [workspace],
-	permissions: { deny: [`write_file(${deniedPaths[writes](workspace)})`] },
+	permissions: { deny: Arr.map(deniedPaths[writes](workspace), (path) => `write_file(${path})`) },
 });
 
 export const launchArgs = ({
@@ -104,3 +99,42 @@ export const launchArgs = ({
 	Option.getOrThrow(settingsJson(settings)),
 	...args,
 ];
+
+export { lastConversation, printOutputOf, printReplyOf } from "./stream.ts";
+
+const printScript = `out=$1 prompt=$2
+shift 2
+message=$(cat -- "$prompt") || exit
+"$@" -p "$message" | tee -- "$out"`;
+
+export const printRun = ({
+	model,
+	settings,
+	conversation,
+	prompt,
+	output,
+}: {
+	readonly model: string;
+	readonly settings: SessionSettings;
+	readonly conversation: Option.Option<string>;
+	readonly prompt: string;
+	readonly output: string;
+}): ReadonlyArray<string> => {
+	const resumed = Arr.flatMap(Option.toArray(conversation), (id) => ["--conversation", id]);
+	const args = [...resumed, "--output-format", "stream-json"];
+
+	return [
+		"bash",
+		"-o",
+		"pipefail",
+		"-c",
+		printScript,
+		"agy-print",
+		output,
+		prompt,
+		"agy",
+		"--model",
+		model,
+		...launchArgs({ agent: "pi-leaf", settings, args }),
+	];
+};

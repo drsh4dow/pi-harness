@@ -159,7 +159,13 @@ const unread = Effect.fail(ClaudeUsageError.make({ message: "this test reads no 
 
 const noMeters = Layer.mock(ClaudeUsage)({ plan: () => unread, probe: () => unread });
 
-const services = Layer.mergeAll(Layer.provideMerge(briefSourcesLayer, NodeServices.layer), ledger, home, gh, noMeters);
+export const services = Layer.mergeAll(
+	Layer.provideMerge(briefSourcesLayer, NodeServices.layer),
+	ledger,
+	home,
+	gh,
+	noMeters,
+);
 
 export const runtime = ManagedRuntime.make(services);
 

@@ -14,7 +14,8 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { PiCli, PiSessions } from "#src/client/pi/index.ts";
 import { Hc, type HcError, type RunSpec, Slices, terminalNameOf } from "#src/client/terminals/index.ts";
-import { atLevel, launch, levels, type Self } from "#src/features/owned-work/child.ts";
+import { atLevel, type Brief, type ChildSession, launch, levels, type Self } from "#src/features/owned-work/child.ts";
+import { runsOnAgy } from "#src/features/owned-work/models.ts";
 import { Command, Draft, type LedgerState, type Step, type Verdict } from "#src/features/owned-work/step.ts";
 import {
 	type ContinueRequest,
@@ -45,7 +46,7 @@ export type StartError = SpawnError | NameTaken;
 
 export type LedgerFailure = LedgerError | StartError | NotContinuable;
 
-type VerdictServices = Effect.Services<ReturnType<ReturnType<typeof recordVerdict>>>;
+type DiskServices = Effect.Services<ReturnType<ReturnType<typeof recordVerdict>>>;
 
 export class Host extends Context.Service<
 	Host,
@@ -86,7 +87,7 @@ interface Kit {
 	readonly slices: (typeof Slices)["Service"];
 	readonly sessions: (typeof PiSessions)["Service"];
 	readonly cli: (typeof PiCli)["Service"];
-	readonly verdictServices: Context.Context<VerdictServices>;
+	readonly disk: Context.Context<DiskServices>;
 	readonly state: SubscriptionRef.SubscriptionRef<LedgerState>;
 	readonly lock: Semaphore.Semaphore;
 	readonly fibers: FiberSet.FiberSet;
@@ -111,14 +112,18 @@ export const commandSpec =
 		env: { ...options.passEnv, ...commandChild.env },
 	});
 
-const specOf = ({ options, cli }: Kit, ref: WorkRef, request: TimedRequest): Effect.Effect<RunSpec, SpawnError> => {
+const specOf = (
+	{ options, cli, disk }: Kit,
+	ref: WorkRef,
+	request: TimedRequest,
+): Effect.Effect<RunSpec, SpawnError> => {
 	const labels = { [workLabel.kind]: Draft.kindOf(request) };
 
 	return Match.valueTags(request, {
 		Delegate: ({ brief, childSession }) =>
-			Effect.map(
-				launch(cli)({ brief, level: options.self.level + 1, childSession, passEnv: options.passEnv }),
-				(spawn) => ({ ref, cwd: childSession.cwd, labels, ...spawn }),
+			launch(cli)({ brief, level: options.self.level + 1, childSession, passEnv: options.passEnv }).pipe(
+				Effect.map((spawn) => ({ ref, cwd: childSession.cwd, labels, ...spawn })),
+				Effect.provideContext(disk),
 			),
 		Serve: (serve) => Effect.succeed({ ...commandSpec(options)(ref, serve), labels }),
 		Watch: (watch) => Effect.succeed({ ...commandSpec(options)(ref, watch), labels }),
@@ -127,9 +132,12 @@ const specOf = ({ options, cli }: Kit, ref: WorkRef, request: TimedRequest): Eff
 
 const recordOf = (kit: Kit, record: VerdictRecord) =>
 	recordVerdict(verdictsFolder(kit.options.passEnv["HOME"] ?? ""))(record).pipe(
-		Effect.provideContext(kit.verdictServices),
+		Effect.provideContext(kit.disk),
 		Effect.catchCause((cause) => Effect.logWarning(`no verdict record at ${record.head}`, cause)),
 	);
+
+const readReply = ({ sessions }: Kit, session: ChildSession, model: Brief["model"]) =>
+	runsOnAgy(model) ? Effect.asSome(sessions.readAgyAnswer(session)) : sessions.readAnswer(session);
 
 const apply = <Reply>(kit: Kit, transition: (current: LedgerState) => Step<Reply>): Effect.Effect<Reply> =>
 	attempt(kit, (current) => Result.succeed(transition(current)));
@@ -141,8 +149,8 @@ const run = (kit: Kit, command: Command): Effect.Effect<unknown> =>
 		ShowInGroup: ({ terminal, group, name }) =>
 			kit.hc.label(terminal, { [workLabel.group]: group, [workLabel.groupName]: name }),
 		StopSlice: ({ ref }) => kit.slices.stop(ref),
-		ReadAnswer: ({ ref, session, end }) =>
-			Effect.flatMap(kit.sessions.readAnswer(session), (answer) =>
+		ReadAnswer: ({ ref, session, model, end }) =>
+			Effect.flatMap(readReply(kit, session, model), (answer) =>
 				apply(kit, (current) => Transitions.answered(current, { ref, end, reply: answer })),
 			),
 		ReadTail: ({ watch, terminal, end }) =>
@@ -244,7 +252,7 @@ const follow = (kit: Kit): Effect.Effect<void> =>
 
 export const ledgerLayer = (
 	options: LedgerOptions,
-): Layer.Layer<Ledger, never, Hc | Host | Slices | PiSessions | PiCli | VerdictServices> =>
+): Layer.Layer<Ledger, never, Hc | Host | Slices | PiSessions | PiCli | DiskServices> =>
 	Layer.effect(
 		Ledger,
 		Effect.gen(function* () {
@@ -257,7 +265,7 @@ export const ledgerLayer = (
 				slices: yield* Slices,
 				sessions: yield* PiSessions,
 				cli: yield* PiCli,
-				verdictServices: yield* Effect.context<VerdictServices>(),
+				disk: yield* Effect.context<DiskServices>(),
 				state: yield* SubscriptionRef.make(
 					Option.getOrElse(options.handover, () => Transitions.initial(options.self.role, options.firstRef, now)),
 				),

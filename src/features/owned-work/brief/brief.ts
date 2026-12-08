@@ -15,9 +15,11 @@ import {
 	type ModelCaller,
 	modelChoices,
 	modelDescription,
+	modelKeyOf,
 	modelNameOf,
 	modelOf,
 	type ModelTable,
+	runsOnAgy,
 } from "#src/features/owned-work/models.ts";
 import { reviewsParam } from "#src/features/owned-work/review/index.ts";
 import { BadDelegate } from "#src/features/owned-work/work.ts";
@@ -311,6 +313,13 @@ export const parseCall = Effect.fn("parseCall")(function* (
 	);
 
 	const model = yield* modelOf(ctx, table, wanted);
+
+	if (role === "owner" && runsOnAgy(model)) {
+		return yield* BadDelegate.make({
+			why: `model ${modelKeyOf(model)} runs on agy, which runs leaves only: name role \`leaf\` or another model`,
+		});
+	}
+
 	const work = yield* workOf(parent, call, cwd);
 
 	const roleFields = yield* roleFieldsFor({

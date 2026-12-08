@@ -32,6 +32,7 @@ Each durable value has one writer.
 - **Verdicts, check receipts and queues, the web cache.** `src/client/github/verdicts/`, `src/client/checks/`, `src/client/web-cache/`.
 - **The installed agy plugin, `~/.gemini/config/plugins/pi-harness/`.** `src/client/agy/`, through `agy plugin install`.
 - **Delegate staged files, the reply file, systemd units, hc terminals, the heartbeat log.** `src/client/pi/cli/`, `src/client/pi/sessions/`, `src/client/terminals/systemd/`, `src/client/terminals/hc/`, `src/client/terminals/heartbeat/`.
+- **An agy delegate's print output, `<id>.agy.json`.** The `tee` in the print run that `src/client/agy/` builds.
 - **Driver run folders, `system-prompts.md`.** `tools/driver/`, `tools/prompts/`.
 - **The agy hook bundle `agent/build/agy-hook.js` with its bytecode `agy-hook.js.jsc`, and the held-event store `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/<conversationId>/held/`.** `src/client/agy/`.
 

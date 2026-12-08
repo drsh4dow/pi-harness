@@ -3,6 +3,8 @@ import { afterAll, expect, test } from "bun:test";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 
 import { Design, PiCli } from "#src/client/pi/index.ts";
 import type { RunSpec } from "#src/client/terminals/index.ts";
@@ -10,9 +12,11 @@ import { type ChildRole, inheritedEnv, launch } from "#src/features/owned-work/c
 import { StartRequest, WorkRef } from "#src/features/owned-work/work.ts";
 import { Act, type Row, runRow } from "./ledger.fixture.ts";
 import { commandSpec } from "./ledger.ts";
-import { exit, killed, node, sessionRoot } from "./world.fixture.ts";
+import { agentBin, exit, killed, node, sessionRoot } from "./world.fixture.ts";
 
-const { Hook, Start, Answer, Cancel, TurnEnds, Wakes, Leftovers } = Act;
+const { Hook, Start, Answer, Cancel, TurnEnds, Wakes, Leftovers, End, Delivered } = Act;
+
+const { AgyRuns, AgyCalled, AnswerFiles, VerdictRecords } = Act;
 
 const runs = Hook({ event: "run starts" });
 
@@ -154,15 +158,16 @@ interface Launched {
 	readonly level: number;
 	readonly thinking: Option.Option<string>;
 	readonly readOnly: boolean;
+	readonly allowPublish?: true;
 }
 
-const delegateLaunch = ({ role, level, thinking, readOnly }: Launched) =>
+const delegateLaunch = ({ role, level, thinking, readOnly, allowPublish }: Launched) =>
 	Effect.flatMap(PiCli, (pi) =>
 		launch(pi)({
 			brief:
 				role === "owner"
 					? { ...brief, role, thinking, readOnly, ownerRules: Option.none(), design: Design.cases.Yours.make({}) }
-					: { ...brief, role, thinking, readOnly },
+					: { ...brief, role, thinking, readOnly, allowPublish: allowPublish === true },
 			level,
 			childSession: { id: "launched", cwd: sessionRoot, dir: `${sessionRoot}/delegates` },
 			passEnv: parentEnv,
@@ -220,6 +225,18 @@ const launchRows = [
 		},
 	},
 	{
+		name: "a leaf whose brief allows publishing starts with PI_OWNED_WORK_PUBLISH set, for the git and gh shims on its PATH",
+		spec: delegateLaunch({ role: "leaf", level: 2, thinking: Option.none(), readOnly: false, allowPublish: true }),
+		expect: {
+			name: "review-the-retry-cap-again",
+			argv: ["choom", "-n", "333", "--"],
+			tools: ["+codemode"],
+			excluded: [],
+			thinking: [],
+			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_PUBLISH: "1" },
+		},
+	},
+	{
 		name: "an owner at the last level starts at OOM score adjustment 667, and with no thinking level passes none",
 		spec: delegateLaunch({ role: "owner", level: 3, thinking: Option.none(), readOnly: false }),
 		expect: {
@@ -252,6 +269,247 @@ test.each(launchRows)("$name", (row) =>
 		}).pipe(Effect.provide(node)),
 	),
 );
+
+const captured = (name: "ok" | "cont") =>
+	Effect.promise(() => Bun.file(`${import.meta.dirname}/../../../client/agy/fixtures/${name}.jsonl`).text());
+
+const conversation = "a8303fdc-556a-490f-8865-6f46887f0896";
+
+const linesOf = (stream: string) => Str.split(Str.trim(stream), "\n");
+
+const okEndingIn = (result: string) =>
+	Effect.map(captured("ok"), (stream) => Arr.join([...Arr.take(linesOf(stream), 2), result], "\n"));
+
+const jsonString = Schema.encodeOption(Schema.fromJsonString(Schema.String));
+
+const answered = (response: string) =>
+	okEndingIn(
+		`{"event":"result","result":{"conversation_id":"${conversation}","status":"SUCCESS","response":${Option.getOrElse(jsonString(response), () => "")}}}`,
+	);
+
+const settings = (deny: string) =>
+	`{"enableTerminalSandbox":false,"trustedWorkspaces":["${sessionRoot}"],"permissions":{"deny":[${deny}]}}`;
+
+const agyArgs = ({
+	deny,
+	resumed = [],
+	message,
+}: {
+	deny: string;
+	resumed?: ReadonlyArray<string>;
+	message: string;
+}) => [
+	"--model",
+	"gemini-4-neon-high",
+	"--agent",
+	"pi-leaf",
+	"--dangerously-skip-permissions",
+	"--settings",
+	settings(deny),
+	...resumed,
+	"--output-format",
+	"stream-json",
+	"-p",
+	message,
+];
+
+const leafEnv = (session: string, extra: ReadonlyArray<string> = []) => [
+	"PI_HARNESS_AGY=1",
+	`PI_OWNED_WORK_BRIEF=${sessionRoot}/delegates/${session}.brief.json`,
+	"PI_OWNED_WORK_LEVEL=2",
+	...extra,
+	"PI_OWNED_WORK_ROLE=leaf",
+	`PATH_FIRST=${agentBin}`,
+];
+
+const leafBrief = (extra = "") =>
+	`{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[],"instructions":"Review."${extra}}`;
+
+const verdict = "The retry cap holds.\n\nVERDICT: PASS";
+
+const agyRows: ReadonlyArray<Row> = [
+	{
+		name: "a reviews leaf on agy runs agy -p as a pi-leaf denied every write, in its choom prefix and slice, with its staged brief, and its VERDICT line records a verdict",
+		role: "root",
+		acts: [
+			runs,
+			Start({
+				kind: "delegate",
+				name: "verifier",
+				onAgy: true,
+				verifies: { review: { repo: "o/r", number: 9, head: "h9", patchId: "p" } },
+			}),
+			Act.Slices({ expect: ["delegate-1"] }),
+			AgyRuns({ terminal: "t1", stdout: answered(verdict), code: 0 }),
+			AgyCalled({
+				terminal: "t1",
+				expect: (sessionIdOf) => ({
+					prefix: ["choom", "-n", "333", "--"],
+					args: agyArgs({ deny: '"write_file(*)"', message: "Review it." }),
+					env: leafEnv(sessionIdOf("t1")),
+					brief: leafBrief(',"review":{"pr":"o/r#9","head":"h9"}'),
+				}),
+			}),
+			TurnEnds({ expect: `continue: delegate-1 done: ${verdict}` }),
+			AnswerFiles({ expect: [verdict] }),
+			VerdictRecords({
+				pr: 9,
+				expect: (sessionIdOf) => [
+					{
+						repo: "o/r",
+						number: 9,
+						head: "h9",
+						patchId: "p",
+						result: "pass",
+						verifier: { name: "verifier", session: sessionIdOf("t1"), model: "agy/gemini-4-neon-high" },
+						answer: `${sessionRoot}/delegates/${sessionIdOf("t1")}.answer.md`,
+					},
+				],
+			}),
+			Leftovers({ expect: ["t1.agy.json", "t1.answer.md"] }),
+		],
+	},
+	{
+		name: "a read-only leaf on agy is denied every write, and a leaf allowed to publish is denied none and gets PI_OWNED_WORK_PUBLISH",
+		role: "root",
+		acts: [
+			runs,
+			Start({ kind: "delegate", onAgy: true, readOnly: true }),
+			Start({ kind: "delegate", onAgy: true, allowPublish: true }),
+			AgyRuns({ terminal: "t1", stdout: answered("read"), code: 0 }),
+			AgyRuns({ terminal: "t2", stdout: answered("pushed"), code: 0 }),
+			AgyCalled({
+				terminal: "t1",
+				expect: (sessionIdOf) => ({
+					prefix: ["choom", "-n", "333", "--"],
+					args: agyArgs({ deny: '"write_file(*)"', message: "Review it." }),
+					env: leafEnv(sessionIdOf("t1")),
+					brief: leafBrief(),
+				}),
+			}),
+			AgyCalled({
+				terminal: "t2",
+				expect: (sessionIdOf) => ({
+					prefix: ["choom", "-n", "333", "--"],
+					args: agyArgs({ deny: "", message: "Review it." }),
+					env: leafEnv(sessionIdOf("t2"), ["PI_OWNED_WORK_PUBLISH=1"]),
+					brief: leafBrief(',"allowPublish":true'),
+				}),
+			}),
+			TurnEnds({ expect: "continue: delegate-1 done: read; delegate-2 done: pushed" }),
+		],
+	},
+	{
+		name: "an agy run that fails settles failed with agy's reason, even when agy exits 0",
+		role: "root",
+		acts: [
+			runs,
+			Start({ kind: "delegate", onAgy: true }),
+			Start({ kind: "delegate", onAgy: true }),
+			Start({ kind: "delegate", onAgy: true }),
+			Start({ kind: "delegate", onAgy: true }),
+			AgyRuns({
+				terminal: "t1",
+				stdout: okEndingIn(
+					`{"event":"result","result":{"conversation_id":"${conversation}","status":"SUCCESS","response":"","denied_actions":[{"action":"command","display_name":"Bash"}]}}`,
+				),
+				code: 0,
+			}),
+			AgyRuns({ terminal: "t2", stdout: answered(" \n"), code: 0 }),
+			AgyRuns({
+				terminal: "t3",
+				stdout: Effect.succeed(
+					'{"event":"result","result":{"conversation_id":"","status":"ERROR","response":"","error":"invalid model selection"}}',
+				),
+				code: 0,
+			}),
+			AgyRuns({
+				terminal: "t4",
+				stdout: Effect.map(captured("ok"), (stream) => Arr.join(Arr.dropRight(linesOf(stream), 1), "\n")),
+				code: 0,
+			}),
+			TurnEnds({
+				expect: Arr.join(
+					[
+						"continue: delegate-1 failed: errored: agy denied Bash",
+						"delegate-2 failed: errored: agy ended with an empty response",
+						"delegate-3 failed: errored: agy ended with status ERROR: invalid model selection",
+						"delegate-4 failed: errored: agy ended with no result event",
+					],
+					"; ",
+				),
+			}),
+		],
+	},
+	{
+		name: "an agy delegate that ended before agy wrote its output settles failed, naming the file it could not read",
+		role: "root",
+		acts: [
+			runs,
+			Start({ kind: "delegate", name: "scout", onAgy: true }),
+			End({ terminal: "t1", end: exit(0) }),
+			Act.Drive({
+				run: (world, perform) => {
+					const output = `${sessionRoot}/delegates/${world.sessions.get("t1")?.id ?? ""}.agy.json`;
+
+					return perform(
+						TurnEnds({
+							expect: `continue: delegate-1 failed: errored: cannot read agy's output ${output}: NotFound`,
+						}),
+					);
+				},
+			}),
+		],
+	},
+	{
+		name: "a continued agy delegate resumes the conversation its last run's init event named, under the same child session",
+		role: "root",
+		acts: [
+			runs,
+			Start({ kind: "delegate", name: "scout", onAgy: true }),
+			AgyRuns({ terminal: "t1", stdout: captured("ok"), code: 0 }),
+			TurnEnds({ expect: "continue: delegate-1 done: ok\n" }),
+			Start({ kind: "delegate", continues: "delegate-1", message: "Also check the docs." }),
+			AgyRuns({ terminal: "t2", stdout: captured("cont"), code: 0 }),
+			AgyCalled({
+				terminal: "t1",
+				expect: (sessionIdOf) => ({
+					prefix: ["choom", "-n", "333", "--"],
+					args: agyArgs({ deny: "", message: "Review it." }),
+					env: leafEnv(sessionIdOf("t1")),
+					brief: leafBrief(),
+				}),
+			}),
+			AgyCalled({
+				terminal: "t2",
+				expect: (sessionIdOf) => ({
+					prefix: ["choom", "-n", "333", "--"],
+					args: agyArgs({ deny: "", resumed: ["--conversation", conversation], message: "Also check the docs." }),
+					env: leafEnv(sessionIdOf("t1")),
+					brief: leafBrief(),
+				}),
+			}),
+			TurnEnds({ expect: "continue: delegate-2 done: ok\n" }),
+			Delivered({
+				expect: (sessionIdOf) =>
+					Arr.map(["delegate-1", "delegate-2"], (ref) => ({
+						ref,
+						kind: "delegate",
+						name: "scout",
+						session: sessionIdOf("t1"),
+						outcome: {
+							status: "done",
+							text: "ok\n",
+							cut: false,
+							answer: `${sessionRoot}/delegates/${sessionIdOf("t1")}.answer.md`,
+						},
+					})),
+			}),
+		],
+	},
+];
+
+test.each(agyRows)("$name", (row) => Effect.runPromise(runRow(row)));
 
 const cleanup = Effect.promise(() => Bun.$`rm -rf ${sessionRoot}`.quiet());
 

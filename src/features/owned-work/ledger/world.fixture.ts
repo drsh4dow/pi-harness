@@ -18,7 +18,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Str from "effect/String";
 
 import { PiCli, piCliLayer, piSessionsLayer } from "#src/client/pi/index.ts";
-import { type Hc, type HcNotice, type Slices, TerminalEnd } from "#src/client/terminals/index.ts";
+import { type Hc, type HcNotice, type RunSpec, type Slices, TerminalEnd } from "#src/client/terminals/index.ts";
 import { type ChildSession, type Role, Self } from "#src/features/owned-work/child.ts";
 import type { LedgerState, Verdict } from "#src/features/owned-work/step.ts";
 import { type FailReason, Outcome, type Settled, WorkEntry } from "#src/features/owned-work/work.ts";
@@ -41,6 +41,7 @@ export interface World extends Pacing {
 	readonly waits: Array<{ readonly reply: Fiber.Fiber<string>; readonly stop: Latch.Latch }>;
 	readonly scope: Scope.Closeable;
 	readonly sessions: Map<string, ChildSession>;
+	readonly specs: Map<string, RunSpec>;
 	readonly delivered: Array<Settled>;
 	readonly owed: Array<string>;
 	readonly groups: Map<string, ReadonlyArray<string>>;
@@ -60,6 +61,8 @@ export interface World extends Pacing {
 }
 
 export const sessionRoot = `${Bun.env["TMPDIR"] ?? "/tmp"}/owned-work-test-${String(process.pid)}`;
+
+export const agentBin = `${sessionRoot}/agent/bin`;
 
 const exited = (code: Option.Option<number>, signal: Option.Option<number>) => TerminalEnd.Exited({ code, signal });
 
@@ -168,6 +171,7 @@ const blankWorld = (
 	pending: [],
 	waits: [],
 	sessions: new Map(),
+	specs: new Map(),
 	delivered: [],
 	owed: [],
 	groups: new Map(),
@@ -215,7 +219,8 @@ const loadOf =
 		Effect.gen(function* () {
 			const own = yield* Scope.fork(scope);
 			const clients = Layer.mergeAll(piSessionsLayer, piCliLayer(["/entrypoint.ts"]));
-			const ledger = ledgerLayer({ self, cwd: sessionRoot, passEnv: { HOME: sessionRoot }, firstRef: 1, handover });
+			const passEnv = { HOME: sessionRoot, PATH: `${agentBin}:${Bun.env["PATH"] ?? ""}` };
+			const ledger = ledgerLayer({ self, cwd: sessionRoot, passEnv, firstRef: 1, handover });
 			const layer = Layer.provide(Layer.provideMerge(ledger, clients), Layer.succeedContext(kept));
 			const context = yield* Layer.buildWithScope(layer, own);
 

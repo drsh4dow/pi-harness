@@ -9,10 +9,9 @@ import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { PI_OWNED_WORK_BRIEF } from "#src/client/agy/index.ts";
+import { PI_OWNED_WORK_BRIEF, pluginFiles } from "#src/client/agy/index.ts";
 import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { launchPlan } from "./launch.ts";
-import { pluginFiles } from "./plugin.ts";
 
 const settings = (workspace: string) => ({
 	enableTerminalSandbox: false,

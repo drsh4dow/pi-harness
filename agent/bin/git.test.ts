@@ -6,6 +6,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Str from "effect/String";
 
+import { publishRefusal } from "#src/features/publish-gate/index.ts";
+
 const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/git-wrapper-test-${String(process.pid)}`;
 
 const systemPath = Arr.join(
@@ -72,6 +74,7 @@ interface Row {
 	readonly args: ReadonlyArray<string>;
 	readonly cwd?: string;
 	readonly path?: string;
+	readonly env?: Readonly<Record<string, string>>;
 	readonly expect: { readonly code: number; readonly out: string; readonly firstLine: string };
 }
 
@@ -86,7 +89,12 @@ const gitRun = (row: Row) =>
 
 		const run = Bun.spawn([`${root}/bin/git`, ...row.args], {
 			cwd: `${root}/${row.cwd ?? "repo"}`,
-			env: { PATH: Str.replaceAll("<root>", root)(path), HOME: `${root}/home`, GIT_CONFIG_NOSYSTEM: "1" },
+			env: {
+				...row.env,
+				PATH: Str.replaceAll("<root>", root)(path),
+				HOME: `${root}/home`,
+				GIT_CONFIG_NOSYSTEM: "1",
+			},
 			stderr: "pipe",
 			timeout: 3000,
 		});
@@ -103,7 +111,47 @@ const gitRun = (row: Row) =>
 
 const refusedMain = { code: 1, out: "", firstLine: "push guard: refused a push to main, a shared branch." };
 
+const leaf = { PI_OWNED_WORK_ROLE: "leaf" };
+
+const refusedLeaf = { code: 1, out: "", firstLine: publishRefusal };
+
 const rows: ReadonlyArray<Row> = [
+	{
+		name: "refuses a push of a work branch to a leaf whose brief does not allow publishing",
+		on: "work",
+		env: leaf,
+		args: ["push", "-u", "origin", "work"],
+		expect: refusedLeaf,
+	},
+	{
+		name: "refuses a leaf's push through -C and an alias",
+		on: "work",
+		cwd: ".",
+		env: leaf,
+		args: ["-C", "repo", "-c", "alias.up=push", "up", "scratch", "work"],
+		expect: refusedLeaf,
+	},
+	{
+		name: "hands a push to the real git for a leaf whose brief allows publishing",
+		on: "work",
+		env: { ...leaf, PI_OWNED_WORK_PUBLISH: "1" },
+		args: ["push", "-u", "origin", "work"],
+		expect: { code: 0, out: "REAL[push][-u][origin][work]", firstLine: "" },
+	},
+	{
+		name: "hands an owner's push to the real git",
+		on: "work",
+		env: { PI_OWNED_WORK_ROLE: "owner" },
+		args: ["push", "-u", "origin", "work"],
+		expect: { code: 0, out: "REAL[push][-u][origin][work]", firstLine: "" },
+	},
+	{
+		name: "lets a leaf whose brief does not allow publishing commit",
+		on: "work",
+		env: leaf,
+		args: ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "second"],
+		expect: { code: 0, out: "", firstLine: "" },
+	},
 	{
 		name: "refuses HEAD:main to a remote on another host",
 		on: "work",

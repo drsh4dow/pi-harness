@@ -62,6 +62,7 @@ Terms from the owned-work feature.
 - **Design.** Who settled the shape of an owner's slice: a sketch made before the hand-off, which the owner builds to, or the owner itself as it builds.
 - **Leaf.** A delegate handed one bounded task, such as a search, a review, a verification lane or a scoped edit, that starts no delegates.
 - **Read-only delegate.** A delegate started without the edit and write tools. Read-only is apart from the **role**: a leaf can edit what its task scopes.
+- **Agy delegate.** A delegate whose model runs on the `agy` provider, such as the `review` alias. It runs unmodified Antigravity CLI in print mode in place of a child pi, its answer is the response of that run, and a **continuation** resumes the agy conversation of its last run.
 - **Level.** How deep an agent sits: the root is level 1, its delegates level 2, and an owner's leaves level 3.
 - **Serve.** A long-running command, such as a dev server, whose end never wakes anyone.
 - **Watch.** A command whose exit wakes the agent with its exit code and last lines.

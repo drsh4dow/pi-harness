@@ -17,7 +17,7 @@ export {
 
 export { Authorization, gate } from "./gate.ts";
 
-export { mergeRequestOf } from "./merge-request.ts";
+export { mergeRequestOf, publishesPr } from "./merge-request.ts";
 
 export { pin, type ReviewTarget } from "./verdict.ts";
 

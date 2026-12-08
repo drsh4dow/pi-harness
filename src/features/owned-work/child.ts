@@ -2,11 +2,20 @@ import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import type * as PlatformError from "effect/PlatformError";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import {
+	lastConversation,
+	PI_HARNESS_AGY,
+	PI_OWNED_WORK_BRIEF,
+	printOutputOf,
+	printRun,
+	sessionSettings,
+} from "#src/client/agy/index.ts";
 import {
 	type ChildPi,
 	type Design,
@@ -17,6 +26,7 @@ import {
 } from "#src/client/pi/index.ts";
 import { type RunSpec, terminalNameOf } from "#src/client/terminals/index.ts";
 import type { ReviewTarget } from "#src/features/pr/index.ts";
+import { runsOnAgy } from "./models.ts";
 
 export const levels = 3;
 
@@ -169,19 +179,47 @@ export interface LaunchRequest {
 	readonly passEnv: Readonly<Record<string, string>>;
 }
 
-export const launch = (cli: (typeof PiCli)["Service"]) => (request: LaunchRequest) => {
-	const { oomScoreAdj, env } = atLevel({ level: request.level, role: request.brief.role });
+const publishEnv = (brief: Brief) => (brief.allowPublish === true ? { PI_OWNED_WORK_PUBLISH: "1" } : {});
 
-	return Effect.map(
-		cli.launch({
-			...request.brief,
-			session: request.childSession,
-			brief: stagedOf(request.brief, request.childSession),
+type PiCliService = (typeof PiCli)["Service"];
+
+interface ChildRun {
+	readonly argv: ReadonlyArray<string>;
+	readonly env: Readonly<Record<string, string>>;
+}
+
+const onPi = (cli: PiCliService, child: ChildPi): Effect.Effect<ChildRun, PlatformError.PlatformError> =>
+	Effect.map(cli.launch(child), (argv) => ({ argv, env: {} }));
+
+const onAgy = Effect.fn("onAgy")(function* (cli: PiCliService, child: ChildPi, brief: Brief) {
+	const output = printOutputOf(child.session);
+	const conversation = yield* lastConversation(output);
+	const files = yield* cli.stage(child);
+	const writes = brief.readOnly || brief.review !== undefined ? "none" : "anywhere";
+
+	const run: ChildRun = {
+		argv: printRun({
+			model: child.model.id,
+			settings: sessionSettings({ workspace: child.session.cwd, writes }),
+			conversation,
+			prompt: files.message,
+			output,
 		}),
-		(argv): Pick<RunSpec, "name" | "argv" | "env"> => ({
-			name: terminalNameOf(request.brief.name),
-			argv: ["choom", "-n", oomScoreAdj, "--", ...argv],
-			env: { ...request.passEnv, ...env },
-		}),
-	);
+		env: { [PI_HARNESS_AGY]: "1", [PI_OWNED_WORK_BRIEF]: files.brief },
+	};
+
+	return run;
+});
+
+export const launch = (cli: PiCliService) => (request: LaunchRequest) => {
+	const { brief, childSession } = request;
+	const { oomScoreAdj, env } = atLevel({ level: request.level, role: brief.role });
+	const child: ChildPi = { ...brief, session: childSession, brief: stagedOf(brief, childSession) };
+	const run = runsOnAgy(brief.model) ? onAgy(cli, child, brief) : onPi(cli, child);
+
+	return Effect.map(run, ({ argv, env: runEnv }): Pick<RunSpec, "name" | "argv" | "env"> => ({
+		name: terminalNameOf(brief.name),
+		argv: ["choom", "-n", oomScoreAdj, "--", ...argv],
+		env: { ...request.passEnv, ...env, ...publishEnv(brief), ...runEnv },
+	}));
 };

@@ -1,8 +1,11 @@
 import * as Arr from "effect/Array";
+import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as ChildProcess from "effect/process/ChildProcess";
+import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
@@ -19,6 +22,24 @@ const agy = (args: ReadonlyArray<string>) =>
 		command: ChildProcess.make("agy", args, { stdin: Stream.empty }),
 		failed: (why, stdout) => AgyError.make({ args: ["agy", ...args], why: Str.trim(`${stdout}\n${why}`) }),
 	});
+
+const UsageStatus = Schema.Struct({ status: Schema.String, error: Schema.optionalKey(Schema.String) });
+
+const usageStatusOf = Schema.decodeEffect(Schema.fromJsonString(UsageStatus));
+
+const usageArgs = ["usage", "--json"];
+
+export const agyReady = Effect.flatMap(agy(usageArgs), (stdout) =>
+	usageStatusOf(stdout).pipe(
+		Effect.mapError(() => AgyError.make({ args: ["agy", ...usageArgs], why: `unreadable answer: ${stdout}` })),
+		Effect.filterOrFail(
+			({ status }) => status === "SUCCESS",
+			({ status, error }) =>
+				AgyError.make({ args: ["agy", ...usageArgs], why: `status ${status}: ${error ?? "no error given"}` }),
+		),
+		Effect.asVoid,
+	),
+);
 
 export const installPlugin = (dir: string) =>
 	Effect.asVoid(Effect.andThen(agy(["plugin", "validate", dir, "--strict"]), agy(["plugin", "install", dir])));
@@ -64,4 +85,94 @@ export const oversizedRuleFiles = Effect.fn("oversizedRuleFiles")(function* (hom
 	});
 
 	return Arr.filter(Arr.getSomes(sized), ({ bytes }) => bytes > ruleFileByteLimit);
+});
+
+export type AgentName = "pi-root" | "pi-leaf";
+
+export const agentTools = [
+	"read_file",
+	"write_file",
+	"edit_file",
+	"run_command",
+	"manage_task",
+	"update_steps",
+	"ask_question",
+	"search_web",
+	"schedule",
+] as const;
+
+const descriptions: Readonly<Record<AgentName, string>> = {
+	"pi-root": "The pi harness root agent, which plans the work and hands bounded tasks to pi workers.",
+	"pi-leaf": "The pi harness leaf agent, which carries out one bounded task.",
+};
+
+const tools = Arr.join(
+	Arr.map(agentTools, (tool) => `  - ${tool}`),
+	"\n",
+);
+
+const agentFile = (name: string, description: string): PluginFile => ({
+	path: `agents/${name}.md`,
+	content: `---
+name: ${name}
+description: ${description}
+mainAgent: true
+subagent: false
+tools:
+${tools}
+---
+
+The pi harness injects this agent's instructions when the session starts.
+`,
+});
+
+const encodeJson = Schema.encodeOption(Schema.fromJsonString(Schema.Json));
+
+const json = (value: Schema.Json) => `${Option.getOrThrow(encodeJson(value))}\n`;
+
+export const pluginFiles = ({ hookCommand }: { readonly hookCommand: string }): ReadonlyArray<PluginFile> => {
+	const hook = { type: "command", command: hookCommand };
+	const onEveryTool = [{ matcher: "*", hooks: [hook] }];
+
+	return [
+		{
+			path: "plugin.json",
+			content: json({
+				name: "pi-harness",
+				displayName: "pi harness",
+				version: "0.1.0",
+				description: "Runs agy as a pi harness session: the pi-root and pi-leaf agents and their hooks.",
+			}),
+		},
+		...Arr.map(Rec.toEntries(descriptions), ([name, description]) => agentFile(name, description)),
+		{
+			path: "hooks.json",
+			content: json({ "pi-harness": { SessionStart: [hook], PreToolUse: onEveryTool, PostToolUse: onEveryTool } }),
+		},
+	];
+};
+
+export const ruleFileWarnings = (home: string) =>
+	Effect.map(
+		oversizedRuleFiles(home),
+		Arr.map(
+			({ path, bytes }) =>
+				`pi-agy: ${path} is ${String(bytes)} bytes; agy truncates rule files past ${String(ruleFileByteLimit)} bytes`,
+		),
+	);
+
+export const syncPlugin = Effect.fn("syncPlugin")(function* ({
+	binDir,
+	home,
+}: {
+	readonly binDir: string;
+	readonly home: string;
+}) {
+	const files = pluginFiles({ hookCommand: `${binDir}/agy-hook` });
+
+	yield* Effect.scoped(Effect.flatMap(stagePlugin(files), installPlugin));
+
+	const warnings = yield* ruleFileWarnings(home);
+
+	yield* Effect.forEach(warnings, (warning) => Console.error(warning));
 });
