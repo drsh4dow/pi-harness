@@ -246,6 +246,8 @@ test("an agy reviewer runs after agy-prompt in its env, and its printed answer b
 				"gemini-4-neon-xhigh",
 				"--agent",
 				"pi-read-only",
+				"--add-dir",
+				`${got.world}/home/.cache/pi-agent/agy/skill-mask`,
 				"--output-format",
 				"stream-json",
 			],

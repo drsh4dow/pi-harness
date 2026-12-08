@@ -3,6 +3,7 @@ import { afterAll, expect, test } from "bun:test";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
@@ -297,7 +298,59 @@ const agyArgs = ({
 	agent: "pi-leaf" | "pi-read-only";
 	resumed?: ReadonlyArray<string>;
 	message: string;
-}) => ["--model", "gemini-4-neon-xhigh", "--agent", agent, ...resumed, "--output-format", "stream-json", "-p", message];
+}) => [
+	"--model",
+	"gemini-4-neon-xhigh",
+	"--agent",
+	agent,
+	"--add-dir",
+	skillMask,
+	...resumed,
+	"--output-format",
+	"stream-json",
+	"-p",
+	message,
+];
+
+const userSkills = ["tdd", "unslop"];
+
+const withUserSkills = Act.Drive({
+	run: (world) =>
+		Effect.orDie(
+			Effect.forEach(
+				userSkills,
+				(name) =>
+					Effect.andThen(
+						world.fs.makeDirectory(`${sessionRoot}/.agents/skills/${name}`, { recursive: true }),
+						world.fs.writeFileString(
+							`${sessionRoot}/.agents/skills/${name}/SKILL.md`,
+							`---\nname: ${name}\n---\n`,
+						),
+					),
+				{ discard: true },
+			),
+		),
+});
+
+const maskHoldsDisabledStubs = Act.Drive({
+	run: (world) =>
+		Effect.orDie(
+			Effect.gen(function* () {
+				const masked = `${skillMask}/.agents/skills`;
+				const entries = yield* world.fs.readDirectory(masked);
+				const names = Arr.sort(entries, Order.String);
+
+				const stubs = yield* Effect.forEach(names, (name) =>
+					Effect.map(world.fs.readFileString(`${masked}/${name}/SKILL.md`), (stub) => ({
+						name,
+						disabled: Str.includes("\ndisable-model-invocation: true\n")(stub),
+					})),
+				);
+
+				expect(stubs).toEqual(Arr.map(userSkills, (name) => ({ name, disabled: true })));
+			}),
+		),
+});
 
 const leafEnv = (session: string, extra: ReadonlyArray<string> = []) => [
 	`PI_OWNED_WORK_BRIEF=${sessionRoot}/delegates/${session}.brief.json`,
@@ -310,11 +363,34 @@ const leafEnv = (session: string, extra: ReadonlyArray<string> = []) => [
 const leafBrief = (extra = "") =>
 	`{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[],"instructions":"Review."${extra}}`;
 
+const skillMask = `${sessionRoot}/.cache/pi-agent/agy/skill-mask`;
+
 const verdict = "The retry cap holds.\n\nVERDICT: PASS";
 
 const agyRows: ReadonlyArray<Row> = [
 	{
-		name: "a reviews leaf on agy runs agy -p as the pi-read-only agent with no other launch flag, in its choom prefix and slice, with its staged brief, and its VERDICT line records a verdict",
+		name: "an agy delegate runs agy with the skill mask added, which holds a disabled stub for each skill in the ~/.agents/skills of the HOME agy runs under",
+		role: "root",
+		acts: [
+			withUserSkills,
+			runs,
+			Start({ kind: "delegate", onAgy: true }),
+			AgyRuns({ terminal: "t1", stdout: answered("ok"), code: 0 }),
+			AgyCalled({
+				terminal: "t1",
+				expect: (sessionIdOf) => ({
+					prefix: ["choom", "-n", "333", "--"],
+					args: agyArgs({ agent: "pi-leaf", message: "Review it." }),
+					env: leafEnv(sessionIdOf("t1")),
+					brief: leafBrief(),
+				}),
+			}),
+			maskHoldsDisabledStubs,
+			TurnEnds({ expect: "continue: delegate-1 done: ok" }),
+		],
+	},
+	{
+		name: "a reviews leaf on agy runs agy -p as the pi-read-only agent with the skill mask as its one other launch flag, in its choom prefix and slice, with its staged brief, and its VERDICT line records a verdict",
 		role: "root",
 		acts: [
 			runs,

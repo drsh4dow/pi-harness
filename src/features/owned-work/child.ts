@@ -2,12 +2,20 @@ import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as PlatformError from "effect/PlatformError";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { lastConversation, PI_OWNED_WORK_BRIEF, printOutputOf, printRun } from "#src/client/agy/index.ts";
+import {
+	cacheHomeOf,
+	lastConversation,
+	PI_OWNED_WORK_BRIEF,
+	printOutputOf,
+	printRun,
+	syncSkillMask,
+} from "#src/client/agy/index.ts";
 import {
 	type ChildPi,
 	type Design,
@@ -183,14 +191,24 @@ interface ChildRun {
 	readonly env: Readonly<Record<string, string>>;
 }
 
-const onAgy = Effect.fn("onAgy")(function* (cli: PiCliService, child: ChildPi, brief: Brief) {
+const onAgy = Effect.fn("onAgy")(function* (cli: PiCliService, child: ChildPi, { brief, passEnv }: LaunchRequest) {
 	const output = printOutputOf(child.session);
 	const conversation = yield* lastConversation(output);
-	const files = yield* cli.stage(child);
 	const agent = brief.readOnly || brief.review !== undefined ? "pi-read-only" : "pi-leaf";
 
+	const cacheHome = yield* Effect.fromOption(cacheHomeOf(passEnv), () =>
+		PlatformError.badArgument({
+			module: "agy",
+			method: "syncSkillMask",
+			description: "neither XDG_CACHE_HOME nor HOME is set",
+		}),
+	);
+
+	const skillMask = yield* syncSkillMask({ home: passEnv["HOME"] ?? "~", cacheHome });
+	const files = yield* cli.stage(child);
+
 	return {
-		argv: printRun({ model: child.model.id, agent, conversation, prompt: files.message, output }),
+		argv: printRun({ model: child.model.id, agent, skillMask, conversation, prompt: files.message, output }),
 		env: { [PI_OWNED_WORK_BRIEF]: files.brief },
 	};
 });
@@ -201,7 +219,7 @@ export const launch = (cli: PiCliService) => (request: LaunchRequest) => {
 	const child: ChildPi = { ...brief, session: childSession, brief: stagedOf(brief, childSession) };
 
 	const run = runsOnAgy(brief.model)
-		? onAgy(cli, child, brief)
+		? onAgy(cli, child, request)
 		: Effect.map(cli.launch(child), (argv): ChildRun => ({ argv, env: {} }));
 
 	return Effect.map(run, ({ argv, env: runEnv }): Pick<RunSpec, "name" | "argv" | "env"> => ({

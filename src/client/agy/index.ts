@@ -75,12 +75,14 @@ message=$(cat -- "$prompt") || exit
 export const printRun = ({
 	model,
 	agent,
+	skillMask,
 	conversation,
 	prompt,
 	output,
 }: {
 	readonly model: string;
 	readonly agent: AgentName;
+	readonly skillMask: string;
 	readonly conversation: Option.Option<string>;
 	readonly prompt: string;
 	readonly output: string;
@@ -98,6 +100,8 @@ export const printRun = ({
 	model,
 	"--agent",
 	agent,
+	"--add-dir",
+	skillMask,
 	...Arr.flatMap(Option.toArray(conversation), (id) => ["--conversation", id]),
 	"--output-format",
 	"stream-json",
