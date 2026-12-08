@@ -22,6 +22,7 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import {
+	controlSocketOf,
 	type PiCli,
 	piCliLayer,
 	type PiHost,
@@ -45,6 +46,7 @@ import { Ledger, ledgerLayer } from "#src/features/owned-work/ledger/index.ts";
 import { firstRefAfter } from "#src/features/owned-work/recorded.ts";
 import type { Settled } from "#src/features/owned-work/work.ts";
 import { publishAllowed } from "#src/features/publish-gate/index.ts";
+import { Bridge, type BridgeContext } from "./bridge.ts";
 import { forkInTab, restoreDraft } from "./fork.ts";
 import * as Handover from "./handover.ts";
 import { hostLayer, messageOf, type Relay } from "./host.ts";
@@ -69,7 +71,18 @@ interface Parts {
 	readonly slices: ReturnType<typeof slicesLayer>;
 }
 
-const servicesOf = (pi: ExtensionAPI, parts: Pick<Start, "childExtensions"> & Parts) => {
+type SessionPi = Pick<ExtensionAPI, "registerTool" | "sendMessage" | "appendEntry">;
+
+type StartContext = BridgeContext &
+	Pick<ExtensionContext, "hasUI"> & {
+		readonly ui: Pick<ExtensionContext["ui"], "notify" | "setEditorText">;
+		readonly sessionManager: Pick<
+			ExtensionContext["sessionManager"],
+			"getEntries" | "getSessionDir" | "getSessionId" | "getBranch"
+		>;
+	};
+
+const servicesOf = (pi: SessionPi, parts: Pick<Start, "childExtensions"> & Parts) => {
 	const cli = piCliLayer(parts.childExtensions);
 	const hc = hcLayer({ agentKey: parts.agentKey, parent: parts.parent });
 	const host = hostLayer({ pi, relay: parts.relay });
@@ -78,7 +91,7 @@ const servicesOf = (pi: ExtensionAPI, parts: Pick<Start, "childExtensions"> & Pa
 	return Layer.provideMerge(own, Layer.provideMerge(Tools.layer, NodeServices.layer));
 };
 
-const runtimeOf = (pi: ExtensionAPI, { ctx, env, childExtensions, inheritance, stamp, sliceOf }: Start, self: Self) => {
+const runtimeOf = (pi: SessionPi, { ctx, env, childExtensions, inheritance, stamp, sliceOf }: Start, self: Self) => {
 	const { agentKey } = inheritance;
 	const parent = Option.map(Option.fromUndefinedOr(env["HC_TERMINAL_ID"]), TerminalAddress);
 	const relay: Relay = { waiter: Option.none() };
@@ -100,7 +113,7 @@ const runtimeOf = (pi: ExtensionAPI, { ctx, env, childExtensions, inheritance, s
 export const delegatesDirOf = ({ sessionDir, tmpDir }: { readonly sessionDir: string; readonly tmpDir: string }) =>
 	sessionDir === "" ? `${tmpDir}/pi-delegates-${uuidv7()}` : `${sessionDir}/delegates`;
 
-const placeOf = (self: Self, ctx: ExtensionContext, env: Env) => {
+const placeOf = (self: Self, ctx: StartContext, env: Env) => {
 	const sessionDir = ctx.sessionManager.getSessionDir();
 	const tmpDir = Option.getOrElse(Option.filter(Option.fromUndefinedOr(env["TMPDIR"]), Str.isNonEmpty), () => "/tmp");
 
@@ -108,22 +121,26 @@ const placeOf = (self: Self, ctx: ExtensionContext, env: Env) => {
 };
 
 interface Start {
-	readonly ctx: ExtensionContext;
+	readonly ctx: StartContext;
 	readonly env: Env;
 	readonly childExtensions: ReadonlyArray<string>;
 	readonly inheritance: Handover.Inheritance;
 	readonly stamp: number;
 	readonly sliceOf: (agentKey: string) => string;
+	readonly socket: string;
 }
 
-const sessionOf = (pi: ExtensionAPI, start: Start) =>
-	Effect.map(selfFromEnv(start.env), (self): Session => {
-		const { ctx, env } = start;
-		const session = runtimeOf(pi, start, self);
+const sessionOf = (pi: SessionPi, start: Start) =>
+	Effect.flatMap(selfFromEnv(start.env), (self) => {
+		const { ctx, env, socket } = start;
+		const session: Session = runtimeOf(pi, start, self);
+		const tools = Tools.register(pi, session.host, self, placeOf(self, ctx, env), ctx.sessionManager);
 
-		Tools.register(pi, session.host, self, placeOf(self, ctx, env), ctx.sessionManager);
+		const bridged = Self.$is("Root")(self)
+			? Bridge.opened({ host: session.host, path: socket, ctx, tools })
+			: Effect.void;
 
-		return session;
+		return Effect.as(bridged, session);
 	});
 
 export const exitsWhenPromptResolves = (mode: ExtensionContext["mode"]): boolean => mode === "print" || mode === "json";
@@ -200,21 +217,22 @@ export interface Current {
 }
 
 interface Load {
-	readonly pi: ExtensionAPI;
+	readonly pi: SessionPi;
 	readonly env: Env;
 	readonly childExtensions: ReadonlyArray<string>;
 	readonly current: Current;
+	readonly socket: string;
 }
 
 const begin =
-	({ pi, env, childExtensions, current }: Load) =>
-	(event: SessionStartEvent, ctx: ExtensionContext) =>
+	({ pi, env, childExtensions, current, socket }: Load) =>
+	(event: SessionStartEvent, ctx: StartContext) =>
 		Effect.gen(function* () {
 			const stamp = yield* Handover.ledgerStamp;
 			const sliceOf = yield* Handover.rootSlices;
 			const lineage = { stamp, agentKey: Handover.newAgentKey() };
 			const inheritance = Handover.inheritanceOf(lineage)(event.reason, Handover.take());
-			const session = yield* sessionOf(pi, { ctx, env, childExtensions, inheritance, stamp, sliceOf });
+			const session = yield* sessionOf(pi, { ctx, env, childExtensions, inheritance, stamp, sliceOf, socket });
 
 			current.session = Option.some(session);
 			restoreDraft({ event, ctx, env });
@@ -237,11 +255,13 @@ export const end = (current: Current) => (event: SessionShutdownEvent) => {
 };
 
 export const ownedWork =
-	(childExtensions: ReadonlyArray<string>) => (agentDir: string, processEnv: Env) => (pi: ExtensionAPI) => {
+	(childExtensions: ReadonlyArray<string>) =>
+	(agentDir: string, processEnv: Env, socket = controlSocketOf(processEnv, process.pid)) =>
+	(pi: SessionPi) => {
 		const env = withAgentBin(agentDir)(processEnv);
 		const host = piHost(Layer.provideMerge(sourceStampLayer, NodeServices.layer));
 		const current: Current = { session: Option.none() };
-		const load: Load = { pi, env, childExtensions, current };
+		const load: Load = { pi, env, childExtensions, current, socket };
 
 		const withLedger = <Reply>(
 			handle: (
@@ -258,7 +278,7 @@ export const ownedWork =
 			});
 
 		return {
-			sessionStart: (event: SessionStartEvent, ctx: ExtensionContext): Promise<void> =>
+			sessionStart: (event: SessionStartEvent, ctx: StartContext): Promise<void> =>
 				host.run(begin(load)(event, ctx)),
 			input: ({ text }: InputEvent, ctx: ExtensionContext) => {
 				const session = { dir: ctx.sessionManager.getSessionDir(), id: ctx.sessionManager.getSessionId() };
