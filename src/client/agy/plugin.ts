@@ -247,7 +247,8 @@ export const syncPlugin = Effect.fn("syncPlugin")(function* ({
 	yield* refuseGlobalRuleText(home);
 	yield* refuseSettingsNotObject(home);
 
-	const files = pluginFiles({ hookCommand: `${binDir}/agy-hook` });
+	const path = yield* Path.Path;
+	const files = pluginFiles({ hookCommand: path.join(path.resolve(binDir), "agy-hook") });
 
 	if (!(yield* isInstalled({ home, files }))) {
 		yield* install({ home, files });

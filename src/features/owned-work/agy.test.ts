@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Regex from "effect/RegExp";
@@ -100,7 +101,8 @@ test("a review delegate under a parent on google starts on antigravity/gemini-4-
 
 			const got = yield* delegateOnAgy(agyAnswering(world, "SUCCESS"), review);
 			const calls = yield* linesIn(`${world}/calls`);
-			const files = pluginFiles({ hookCommand: `${import.meta.dirname}/../../../agent/bin/agy-hook` });
+			const paths = yield* Path.Path;
+			const files = pluginFiles({ hookCommand: paths.resolve(import.meta.dirname, "../../../agent/bin/agy-hook") });
 
 			const staged = yield* Effect.forEach(files, ({ path }) =>
 				Effect.map(fs.readFileString(`${world}/staged/${path}`), (content) => ({ path, content })),
