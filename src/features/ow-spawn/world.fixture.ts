@@ -255,6 +255,7 @@ export interface Run {
 	readonly earlier?: ReadonlyArray<VerdictRecord>;
 	readonly models?: Layer.Layer<Models>;
 	readonly verdictsUnwritable?: boolean;
+	readonly globalRule?: string;
 }
 
 const worldOf = (name: string) => `${scratch}/${name}`;
@@ -296,6 +297,7 @@ export const spawnedIn = Effect.fn("spawnedIn")(function* ({
 	env = { HC_TERMINAL_ID: "t5" },
 	earlier = [],
 	verdictsUnwritable = false,
+	globalRule,
 }: Run) {
 	const fs = yield* FileSystem.FileSystem;
 	const world = worldOf(name);
@@ -305,6 +307,11 @@ export const spawnedIn = Effect.fn("spawnedIn")(function* ({
 	yield* fs.writeFileString(`${world}/bin/agy-prompt`, `#!/bin/sh\nenv > ${world}/prompt.env\n${prompt}\n`);
 	yield* fs.chmod(`${world}/bin/agy-prompt`, 0o755);
 	yield* Effect.forEach(earlier, recordVerdict(verdictsIn(world)));
+
+	if (globalRule !== undefined) {
+		yield* fs.makeDirectory(`${world}/home/.gemini/config`, { recursive: true });
+		yield* fs.writeFileString(`${world}/home/.gemini/config/AGENTS.md`, globalRule);
+	}
 
 	if (verdictsUnwritable) {
 		yield* fs.makeDirectory(`${world}/home/.local/state/pi-agent`, { recursive: true });

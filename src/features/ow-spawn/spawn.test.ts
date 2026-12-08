@@ -268,6 +268,21 @@ test.each(brokenPrompts)("an agy leaf is not started when agy-prompt $name", ({ 
 	}),
 );
 
+test("an agy leaf is not started while a global rule file holds text, and ow-spawn names the file and its bytes", () =>
+	spawned({ world: "agy-rule-text", argv: onAgy, globalRule: "Always answer in French.\n" }, (got) => {
+		const rule = `${got.world}/home/.gemini/config/AGENTS.md (25 bytes)`;
+
+		expect({ report: got.report, childArgv: got.childArgv }).toEqual({
+			report: {
+				lines: [
+					`ow-spawn: not started: model agy/gemini-4-neon-xhigh, which the alias review names, runs on agy, which could not start its delegate: agy loads global rule files into every session: delete or empty ${rule}, or name another model`,
+				],
+				exitCode: 1,
+			},
+			childArgv: [],
+		});
+	}));
+
 const hcRun = "`hc run --bg --name <name> --`";
 
 const unstarted = [

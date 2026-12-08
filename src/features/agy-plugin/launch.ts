@@ -10,6 +10,7 @@ import {
 	type AgyError,
 	agyModel,
 	buildHook,
+	globalRuleTextMessage,
 	hookFiles,
 	launchArgs,
 	PI_HARNESS_AGY,
@@ -68,6 +69,10 @@ export const piAgy = ({ home, ...launch }: Launch & { readonly home: string }) =
 	return Effect.flatMap(Path.Path, (path) => buildHook(hookFiles(path.dirname(launch.binDir)))).pipe(
 		Effect.andThen(syncPlugin({ binDir: launch.binDir, home })),
 		Effect.andThen(agy),
-		Effect.catchTags({ AgyError: notLaunched, HookBundleError: unbuilt }),
+		Effect.catchTags({
+			AgyError: notLaunched,
+			GlobalRuleText: (error) => Effect.as(Console.error(`pi-agy: ${globalRuleTextMessage(error)}`), 1),
+			HookBundleError: unbuilt,
+		}),
 	);
 };

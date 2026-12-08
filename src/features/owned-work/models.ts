@@ -11,7 +11,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { agyModel, agyReady, syncPlugin } from "#src/client/agy/index.ts";
+import { agyModel, agyReady, globalRuleTextMessage, syncPlugin } from "#src/client/agy/index.ts";
 import { accountOf, type PlanReader, roomiestAccount } from "#src/features/claude-accounts/index.ts";
 import { BadDelegate } from "./work.ts";
 
@@ -211,6 +211,8 @@ const placementOf = Effect.fn("placementOf")(function* (ctx: ModelCaller, { spel
 
 const agentBin = `${import.meta.dirname}/../../../agent/bin`;
 
+const unready = "install agy and log in, or name another model";
+
 const agyPreflight = Effect.gen(function* () {
 	const home = yield* Effect.orElseSucceed(Config.String("HOME"), () => "~");
 
@@ -218,8 +220,9 @@ const agyPreflight = Effect.gen(function* () {
 	yield* syncPlugin({ binDir: agentBin, home });
 }).pipe(
 	Effect.catchTags({
-		AgyError: ({ args, why }) => Effect.fail(`${Arr.join(args, " ")} failed: ${why}`),
-		PlatformError: ({ message }) => Effect.fail(message),
+		AgyError: ({ args, why }) => Effect.fail(`${Arr.join(args, " ")} failed: ${why}: ${unready}`),
+		GlobalRuleText: (error) => Effect.fail(`${globalRuleTextMessage(error)}, or name another model`),
+		PlatformError: ({ message }) => Effect.fail(`${message}: ${unready}`),
 	}),
 );
 
@@ -230,7 +233,7 @@ export const modelOf = Effect.fn("modelOf")(function* (ctx: ModelCaller, table: 
 	if (runsOnAgy(resolved.model)) {
 		yield* Effect.mapError(agyPreflight, (why) =>
 			BadDelegate.make({
-				why: `model ${modelKeyOf(resolved.model)}${whyClause} runs on agy, which could not start its delegate: ${why}: install agy and log in, or name another model`,
+				why: `model ${modelKeyOf(resolved.model)}${whyClause} runs on agy, which could not start its delegate: ${why}`,
 			}),
 		);
 
