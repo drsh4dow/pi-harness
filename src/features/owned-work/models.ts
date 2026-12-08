@@ -12,7 +12,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import {
-	agyModel,
+	agyBaseModel,
 	agyReady,
 	agyRootProvider,
 	buildHook,
@@ -41,7 +41,7 @@ export const splitAtFirstSlash = (key: ModelKey): RegistryEntry => {
 
 const isModelKey = (name: string): name is ModelKey => Str.includes("/")(name);
 
-export const runsOnAgy = ({ provider }: Pick<RegistryEntry, "provider">): boolean => provider === "agy";
+export const runsOnAgy = ({ provider }: Pick<RegistryEntry, "provider">): boolean => provider === agyRootProvider;
 
 export type ModelName = Data.TaggedEnum<{
 	Alias: { readonly alias: string };
@@ -87,8 +87,8 @@ export const aliases = {
 		use: "low-effort mechanical work only: mechanical edits, file and chat sweeps such as recall, scouting, and classifiers",
 	},
 	review: {
-		provider: "agy",
-		id: agyModel,
+		provider: agyRootProvider,
+		id: agyBaseModel,
 		thinking: "xhigh",
 		use: "a panel seat, and independent code review, security audit, or second opinion on Anthropic-authored work",
 	},
@@ -243,12 +243,6 @@ const agyPreflight = Effect.gen(function* () {
 export const modelOf = Effect.fn("modelOf")(function* (ctx: ModelCaller, table: ModelTable, name: ModelName) {
 	const resolved = yield* resolvedOf(ctx, table, name);
 	const { whyClause } = resolved;
-
-	if (resolved.model.provider === agyRootProvider) {
-		return yield* BadDelegate.make({
-			why: `model ${modelKeyOf(resolved.model)}${whyClause} runs on provider ${agyRootProvider}, which only the agy root loads, so its delegate could not start: name the alias review for a Gemini delegate, or name another model`,
-		});
-	}
 
 	if (runsOnAgy(resolved.model)) {
 		yield* Effect.mapError(agyPreflight, (why) =>

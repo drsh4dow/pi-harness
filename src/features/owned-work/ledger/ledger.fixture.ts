@@ -10,10 +10,12 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Queue from "effect/Queue";
+import * as Rec from "effect/Record";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Str from "effect/String";
 
+import { agyBaseModel, agyRootProvider } from "#src/client/agy/index.ts";
 import { HcNotice, TerminalAddress, type TerminalEnd } from "#src/client/terminals/index.ts";
 import { Verdict } from "#src/features/owned-work/step.ts";
 import {
@@ -25,15 +27,13 @@ import {
 	StartRequest,
 	WorkRef,
 } from "#src/features/owned-work/work.ts";
-import { type Act, type AgyCall, recordsAre, type Row } from "./act.fixture.ts";
+import { type Act, type AgyLaunch, recordsAre, type Row } from "./act.fixture.ts";
 import type { LedgerFailure } from "./ledger.ts";
 import { Out } from "./out/index.ts";
 import { printed } from "./outside.fixture.ts";
 import { drained, settling } from "./settle.fixture.ts";
 import {
-	agentBin,
 	deliveredRefs,
-	exit,
 	leftovers,
 	sessionRoot,
 	showAll,
@@ -63,7 +63,7 @@ const briefOf = (world: World, act: Data.TaggedEnum.Value<Act, "Start">) => {
 	const fixed = {
 		name,
 		role: "leaf",
-		model: act.onAgy === true ? { provider: "agy", id: "gemini-4-neon-xhigh" } : { provider: "a", id: "b" },
+		model: act.onAntigravity === true ? { provider: agyRootProvider, id: agyBaseModel } : { provider: "a", id: "b" },
 		goal: "Cap the retries.",
 		readOnly: act.readOnly === true,
 	} as const;
@@ -197,49 +197,19 @@ const answer = (world: World, { terminal, text, closing, stopReason, end }: Data
 		ended(world, terminal, end),
 	);
 
-const fakeAgy = `#!/bin/sh
-printf '%s\\0' "$@" > "$AGY_CALL.args"
-{ env | grep '^PI_' | sort; echo "PATH_FIRST=\${PATH%%:*}"; } > "$AGY_CALL.env"
-cat "$PI_OWNED_WORK_BRIEF" > "$AGY_CALL.brief"
-printf '%s' "$AGY_STDOUT"
-exit "$AGY_EXIT"
-`;
-
-const agyCallOf = (terminal: string) => `${sessionRoot}/agy-calls/${terminal}`;
-
-const agyRuns = (world: World, { terminal, stdout, code }: Data.TaggedEnum.Value<Act, "AgyRuns">) =>
+const agyLaunched = (world: World, terminal: string) =>
 	Effect.gen(function* () {
-		const spec = yield* Effect.fromNullishOr(world.specs.get(terminal));
-		const text = yield* stdout;
+		const { argv, env } = yield* Effect.fromNullishOr(world.specs.get(terminal));
 
-		yield* world.fs.makeDirectory(`${sessionRoot}/agy-calls`, { recursive: true });
-		yield* world.fs.makeDirectory(agentBin, { recursive: true });
-		yield* world.fs.writeFileString(`${agentBin}/agy`, fakeAgy, { mode: 0o755 });
-
-		const env = { ...spec.env, AGY_CALL: agyCallOf(terminal), AGY_STDOUT: text, AGY_EXIT: String(code) };
-		const run = Bun.spawn([...spec.argv], { cwd: spec.cwd, env, stdout: "ignore", stderr: "ignore" });
-		const exited = yield* Effect.promise(() => run.exited);
-
-		yield* ended(world, terminal, exit(exited));
-	}).pipe(Effect.orDie);
-
-const linesOf = (text: string) => Arr.filter(Str.split(text, "\n"), Str.isNonEmpty);
-
-const agyCalled = (world: World, terminal: string) =>
-	Effect.gen(function* () {
-		const read = (suffix: string) => world.fs.readFileString(`${agyCallOf(terminal)}.${suffix}`);
-		const spec = yield* Effect.fromNullishOr(world.specs.get(terminal));
-		const args = yield* read("args");
-		const env = yield* read("env");
-
-		const call: AgyCall = {
-			prefix: Arr.take(spec.argv, 4),
-			args: Arr.dropRight(Str.split(args, "\0"), 1),
-			env: linesOf(env),
-			brief: yield* read("brief"),
+		const launched: AgyLaunch = {
+			pi: Arr.take(
+				Arr.dropWhile(argv, (word) => word !== "pi"),
+				5,
+			),
+			env: Rec.filter(env, (_value, key) => Str.startsWith("PI_OWNED_WORK_")(key)),
 		};
 
-		return call;
+		return launched;
 	}).pipe(Effect.orDie);
 
 const group = (world: World, act: Data.TaggedEnum.Value<Act, "Group">) => {
@@ -322,9 +292,8 @@ const perform = (world: World, act: Act): Effect.Effect<void> =>
 		Resync: ({ askedMsAgo }) => resync(world, askedMsAgo),
 		Answer: (answering) => answer(world, answering),
 		End: ({ terminal, end }) => ended(world, terminal, end),
-		AgyRuns: (running) => agyRuns(world, running),
-		AgyCalled: ({ terminal, expect: expected }) =>
-			Effect.flatMap(agyCalled(world, terminal), (got) => checked(() => got, expected(sessionOf(world)))),
+		AgyLaunched: ({ terminal, expect: expected }) =>
+			Effect.flatMap(agyLaunched(world, terminal), (got) => checked(() => got, expected(sessionOf(world)))),
 		Group: (grouping) => group(world, grouping),
 		Cancel: (cancelling) => cancel(world, cancelling),
 		Running: ({ expect: expected }) => Effect.flatMap(world.ledger.running, (got) => checked(() => got, expected)),

@@ -118,7 +118,11 @@ const refuseGlobalRuleText = (home: string) =>
 		Effect.filterOrFail(Arr.isReadonlyArrayEmpty, (files) => GlobalRuleText.make({ files })),
 	);
 
-export type AgentName = "pi-root" | "pi-leaf" | "pi-read-only";
+export const LeafAgent = Schema.Literals(["pi-leaf", "pi-read-only"]);
+
+export type LeafAgent = typeof LeafAgent.Type;
+
+type AgentName = "pi-root" | LeafAgent;
 
 export const agentTools = [
 	"read_file",

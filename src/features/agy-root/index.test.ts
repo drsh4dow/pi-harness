@@ -8,7 +8,13 @@ import * as Regex from "effect/RegExp";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { agyRootProvider, hookFiles } from "#src/client/agy/index.ts";
+import {
+	agyRootProvider,
+	hookFiles,
+	PI_OWNED_WORK_AGY_AGENT,
+	PI_OWNED_WORK_AGY_LOG,
+	PI_OWNED_WORK_BRIEF,
+} from "#src/client/agy/index.ts";
 import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 
 const scratch = scratchFolder("agy-root");
@@ -123,13 +129,18 @@ const worldWith = ({
 		return world;
 	});
 
-const piIn = (world: string, steps: ReadonlyArray<string>) =>
+const piIn = (world: string, steps: ReadonlyArray<string>, env: Readonly<Record<string, string>> = {}) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 
 		const run = Bun.spawn(["bun", "--no-env-file", "-e", piScript, world, ...steps], {
 			cwd: repoRoot,
-			env: { PATH: `${world}/fake:${Bun.env["PATH"] ?? ""}`, HOME: `${world}/home`, PI_OWNED_WORK_LEVEL: "3" },
+			env: {
+				PATH: `${world}/fake:${Bun.env["PATH"] ?? ""}`,
+				HOME: `${world}/home`,
+				PI_OWNED_WORK_LEVEL: "3",
+				...env,
+			},
 			stdout: "pipe",
 		});
 
@@ -324,6 +335,90 @@ test(
 						ownRole: "unset",
 					},
 					calls: ["plugin validate"],
+				});
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
+	{ timeout: 60_000 },
+);
+
+const leafEnv = (world: string, agent: string) => ({
+	HC_TERMINAL_ID: "t5",
+	ANTIGRAVITY_AGENT: "1",
+	PI_OWNED_WORK_SOCK: `${world}/owned-work.sock`,
+	PI_OWNED_WORK_ROLE: "leaf",
+	[PI_OWNED_WORK_BRIEF]: `${world}/d1.brief.json`,
+	[PI_OWNED_WORK_AGY_AGENT]: agent,
+	[PI_OWNED_WORK_AGY_LOG]: `${world}/d1.agy.log`,
+});
+
+const watched = [
+	"HC_TERMINAL_ID=",
+	"PI_OWNED_WORK_ROLE=",
+	`${PI_OWNED_WORK_BRIEF}=`,
+	"PI_OWNED_WORK_SOCK=",
+	"ANTIGRAVITY_",
+];
+
+test(
+	"a Pi session of a read-only leaf starts agy acp as pi-read-only with the skill mask and its log file, under its own role, brief and terminal, without agy's own variables or the owned-work socket",
+	() =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const world = yield* worldWith({ name: "leaf" });
+				const got = yield* piIn(world, ["turn"], leafEnv(world, "pi-read-only"));
+				const kept = Arr.filter(got.env, (line) => Arr.some(watched, (prefix) => Str.startsWith(prefix)(line)));
+
+				expect({
+					pi: got.pi,
+					calls: got.calls,
+					kept: Arr.sort(kept, Str.Order),
+					path: Arr.filter(got.env, Str.startsWith(`PATH=${world}/agent/bin:${world}/fake:`)).length,
+				}).toEqual({
+					pi: {
+						provider: agyRootProvider,
+						idle,
+						turns: [{ error: fakeAgyDied, agyCalled: true, bundled: true }],
+						notices: [],
+						ownRole: "leaf",
+					},
+					calls: [
+						"plugin validate",
+						"plugin install",
+						`acp --agent pi-read-only --add-dir ${world}/home/.cache/pi-agent/agy/skill-mask --log-file ${world}/d1.agy.log`,
+					],
+					kept: ["HC_TERMINAL_ID=t5", `${PI_OWNED_WORK_BRIEF}=${world}/d1.brief.json`, "PI_OWNED_WORK_ROLE=leaf"],
+					path: 1,
+				});
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
+	{ timeout: 60_000 },
+);
+
+test(
+	"a Pi session of a leaf whose agy agent is not a leaf agent refuses the turn with a notice naming the variable, before it builds, installs or starts anything",
+	() =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const world = yield* worldWith({ name: "leaf-as-root" });
+
+				const refusal: unknown = expect.stringMatching(
+					new RegExp(
+						`^pi cannot tell which agy session to start from its env: [^]*${PI_OWNED_WORK_AGY_AGENT}`,
+						"u",
+					),
+				);
+
+				const got = yield* piIn(world, ["turn"], leafEnv(world, "pi-root"));
+
+				expect({ pi: got.pi, calls: got.calls }).toEqual({
+					pi: {
+						provider: agyRootProvider,
+						idle,
+						turns: [{ error: refusal, agyCalled: false, bundled: false }],
+						notices: [[refusal, "error"]],
+						ownRole: "leaf",
+					},
+					calls: [],
 				});
 			}).pipe(Effect.provide(NodeServices.layer)),
 		),

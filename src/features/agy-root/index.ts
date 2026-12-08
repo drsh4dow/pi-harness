@@ -9,12 +9,13 @@ import { type Catalog, emptyCatalog } from "pi-antigravity-acp/src/catalog.ts";
 import antigravityAcp from "pi-antigravity-acp/src/index.ts";
 
 import {
+	acpLaunch,
 	agyBaseModel,
 	buildHook,
 	cacheHomeOf,
 	globalRuleTextMessage,
+	harnessSessionOf,
 	hookFiles,
-	rootSessionEnv,
 	settingsNotObjectMessage,
 	syncPlugin,
 	syncSkillMask,
@@ -22,13 +23,14 @@ import {
 import { piHost } from "#src/client/pi/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 
-interface Root {
+interface Launcher {
 	readonly agentDir: string;
 	readonly env: Readonly<Record<string, string | undefined>>;
 }
 
-const rootLaunch = Effect.fn("rootLaunch")(
-	function* ({ agentDir, env }: Root) {
+const sessionLaunch = Effect.fn("sessionLaunch")(
+	function* ({ agentDir, env }: Launcher) {
+		const session = yield* harnessSessionOf(env);
 		const path = yield* Path.Path;
 		const agent = path.resolve(agentDir);
 		const binDir = path.join(agent, "bin");
@@ -40,9 +42,10 @@ const rootLaunch = Effect.fn("rootLaunch")(
 
 		const skillMask = yield* syncSkillMask({ home, cacheHome });
 
-		return { args: ["acp", "--agent", "pi-root", "--add-dir", skillMask], env: rootSessionEnv({ binDir, env }) };
+		return acpLaunch({ session, skillMask, binDir, env });
 	},
 	Effect.catchTags({
+		SchemaError: ({ message }) => Effect.fail(`pi cannot tell which agy session to start from its env: ${message}`),
 		AgyError: ({ args, why }) => Effect.fail(`${Arr.join(args, " ")} failed\n${why}`),
 		GlobalRuleText: Function.flow(globalRuleTextMessage, Effect.fail),
 		SettingsNotObject: Function.flow(settingsNotObjectMessage, Effect.fail),
@@ -56,12 +59,12 @@ const firstCatalog: Catalog = {
 	models: [{ id: agyBaseModel, name: "Gemini 4 Neon", efforts: ["low", "medium", "high", "xhigh"] }],
 };
 
-export const agyRoot = (root: Root) => (pi: ExtensionAPI) => {
+export const agyRoot = (launcher: Launcher) => (pi: ExtensionAPI) => {
 	const host = piHost(Layer.provideMerge(sourceStampLayer, NodeServices.layer));
 
 	antigravityAcp(
 		pi,
-		({ command }) => host.run(Effect.map(rootLaunch(root), (launch) => ({ command, ...launch }))),
+		({ command }) => host.run(Effect.map(sessionLaunch(launcher), (launch) => ({ command, ...launch }))),
 		firstCatalog,
 	);
 };

@@ -2,19 +2,17 @@ import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as PlatformError from "effect/PlatformError";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import {
-	cacheHomeOf,
-	lastConversation,
+	agyLogOf,
+	type LeafAgent,
+	PI_OWNED_WORK_AGY_AGENT,
+	PI_OWNED_WORK_AGY_LOG,
 	PI_OWNED_WORK_BRIEF,
-	printOutputOf,
-	printRun,
-	syncSkillMask,
 } from "#src/client/agy/index.ts";
 import {
 	type ChildPi,
@@ -117,6 +115,7 @@ export const childExtensions: ReadonlyArray<string> = [
 	`${extensionsFolder}/loaded/index.ts`,
 	`${extensionsFolder}/guide-gate/index.ts`,
 	`${extensionsFolder}/orchestrator-guard/index.ts`,
+	`${extensionsFolder}/agy-root/index.ts`,
 ];
 
 interface BriefCommon extends Omit<ChildPi, "session" | "brief"> {
@@ -186,50 +185,34 @@ export const publishEnv = (allowPublish: boolean) => (allowPublish ? { PI_OWNED_
 
 type PiCliService = (typeof PiCli)["Service"];
 
-interface ChildRun {
-	readonly argv: ReadonlyArray<string>;
-	readonly env: Readonly<Record<string, string>>;
-}
+const agyEnv = (cli: PiCliService, child: ChildPi, brief: Brief) =>
+	Effect.map(cli.stage(child), (files) => {
+		const agent: LeafAgent = brief.readOnly || brief.review !== undefined ? "pi-read-only" : "pi-leaf";
 
-const onAgy = Effect.fn("onAgy")(function* (cli: PiCliService, child: ChildPi, { brief, passEnv }: LaunchRequest) {
-	const output = printOutputOf(child.session);
-	const conversation = yield* lastConversation(output);
-	const agent = brief.readOnly || brief.review !== undefined ? "pi-read-only" : "pi-leaf";
-
-	const cacheHome = yield* Effect.fromOption(cacheHomeOf(passEnv), () =>
-		PlatformError.badArgument({
-			module: "agy",
-			method: "syncSkillMask",
-			description: "neither XDG_CACHE_HOME nor HOME is set",
-		}),
-	);
-
-	const skillMask = yield* syncSkillMask({ home: passEnv["HOME"] ?? "~", cacheHome });
-	const files = yield* cli.stage(child);
-
-	return {
-		argv: printRun({ model: child.model.id, agent, skillMask, conversation, prompt: files.message, output }),
-		env: { [PI_OWNED_WORK_BRIEF]: files.brief },
-	};
-});
+		return {
+			[PI_OWNED_WORK_BRIEF]: files.brief,
+			[PI_OWNED_WORK_AGY_AGENT]: agent,
+			[PI_OWNED_WORK_AGY_LOG]: agyLogOf(child.session),
+		};
+	});
 
 export const launch = (cli: PiCliService) => (request: LaunchRequest) => {
 	const { brief, childSession } = request;
 	const { oomScoreAdj, env } = atLevel({ level: request.level, role: brief.role });
 	const child: ChildPi = { ...brief, session: childSession, brief: stagedOf(brief, childSession) };
+	const agyVariables = runsOnAgy(brief.model) ? agyEnv(cli, child, brief) : Effect.succeed({});
 
-	const run = runsOnAgy(brief.model)
-		? onAgy(cli, child, request)
-		: Effect.map(cli.launch(child), (argv): ChildRun => ({ argv, env: {} }));
-
-	return Effect.map(run, ({ argv, env: runEnv }): Pick<RunSpec, "name" | "argv" | "env"> => ({
-		name: terminalNameOf(brief.name),
-		argv: ["choom", "-n", oomScoreAdj, "--", ...argv],
-		env: { ...request.passEnv, ...env, ...publishEnv(brief.allowPublish === true), ...runEnv },
-	}));
+	return Effect.map(
+		Effect.all([cli.launch(child), agyVariables]),
+		([argv, agy]): Pick<RunSpec, "name" | "argv" | "env"> => ({
+			name: terminalNameOf(brief.name),
+			argv: ["choom", "-n", oomScoreAdj, "--", ...argv],
+			env: { ...request.passEnv, ...env, ...publishEnv(brief.allowPublish === true), ...agy },
+		}),
+	);
 };
 
 export const readReply =
 	(sessions: (typeof PiSessions)["Service"]) =>
-	({ session, model }: { readonly session: ChildSession; readonly model: Brief["model"] }) =>
-		runsOnAgy(model) ? Effect.asSome(sessions.readAgyAnswer(session)) : sessions.readAnswer(session);
+	({ session }: { readonly session: ChildSession; readonly model: Brief["model"] }) =>
+		sessions.readAnswer(session);

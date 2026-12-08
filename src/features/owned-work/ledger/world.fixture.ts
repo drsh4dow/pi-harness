@@ -62,7 +62,7 @@ export interface World extends Pacing {
 
 export const sessionRoot = `${Bun.env["TMPDIR"] ?? "/tmp"}/owned-work-test-${String(process.pid)}`;
 
-export const agentBin = `${sessionRoot}/agent/bin`;
+const agentBin = `${sessionRoot}/agent/bin`;
 
 const exited = (code: Option.Option<number>, signal: Option.Option<number>) => TerminalEnd.Exited({ code, signal });
 

@@ -203,7 +203,14 @@ test("a review whose child errored leaves no verdict record", () =>
 
 const onAgy = ["--role", "leaf", "--model", "review", "--goal", "Cap the retries.", "--message", "Review it."];
 
-const agyMarks = ["PI_OWNED_WORK_BRIEF", "PI_OWNED_WORK_ROLE", "PI_OWNED_WORK_LEVEL", "HC_TERMINAL_ID"];
+const agyMarks = [
+	"PI_OWNED_WORK_BRIEF",
+	"PI_OWNED_WORK_AGY_AGENT",
+	"PI_OWNED_WORK_AGY_LOG",
+	"PI_OWNED_WORK_ROLE",
+	"PI_OWNED_WORK_LEVEL",
+	"HC_TERMINAL_ID",
+];
 
 const agyReview = {
 	world: "agy-review",
@@ -211,10 +218,12 @@ const agyReview = {
 	last: answering("The retries are capped.\n\nVERDICT: PASS"),
 };
 
-test("an agy reviewer runs after agy-prompt in its env, and its printed answer becomes the verdict record", () =>
+test("an agy reviewer runs as a child pi on antigravity after agy-prompt in its env, and its answer becomes the verdict record", () =>
 	spawned(agyReview, (got) => {
 		const marks = {
 			PI_OWNED_WORK_BRIEF: `${delegatesIn(got.world)}/${got.session}.brief.json`,
+			PI_OWNED_WORK_AGY_AGENT: "pi-read-only",
+			PI_OWNED_WORK_AGY_LOG: `${delegatesIn(got.world)}/${got.session}.agy.log`,
 			PI_OWNED_WORK_ROLE: "leaf",
 			PI_OWNED_WORK_LEVEL: "2",
 			HC_TERMINAL_ID: "t5",
@@ -227,7 +236,10 @@ test("an agy reviewer runs after agy-prompt in its env, and its printed answer b
 			promptSlice: got.promptEnv["PI_OWNED_WORK_SLICE"],
 			stagedDuring: got.stagedDuring,
 			program: Arr.get(programOf(got.childArgv), 4),
-			agyArgs: Arr.dropWhile(got.childArgv, (word) => word !== "agy"),
+			model: Arr.take(
+				Arr.dropWhile(got.childArgv, (word) => word !== "--provider"),
+				4,
+			),
 			answerText: got.answerText,
 			records: got.records,
 		}).toEqual({
@@ -239,24 +251,14 @@ test("an agy reviewer runs after agy-prompt in its env, and its printed answer b
 			prompt: marks,
 			promptSlice: got.childEnv["PI_OWNED_WORK_SLICE"],
 			stagedDuring: [`${got.session}.brief.json`, `${got.session}.message`],
-			program: Option.some("bash"),
-			agyArgs: [
-				"agy",
-				"--model",
-				"gemini-4-neon-xhigh",
-				"--agent",
-				"pi-read-only",
-				"--add-dir",
-				`${got.world}/home/.cache/pi-agent/agy/skill-mask`,
-				"--output-format",
-				"stream-json",
-			],
+			program: Option.some("pi"),
+			model: ["--provider", "antigravity", "--model", "antigravity/gemini-4-neon"],
 			answerText: "The retries are capped.\n\nVERDICT: PASS",
 			records: [
 				{
 					...pinned,
 					result: "pass",
-					verifier: { name: "verify-7", session: got.session, model: "agy/gemini-4-neon-xhigh" },
+					verifier: { name: "verify-7", session: got.session, model: "antigravity/gemini-4-neon" },
 					answer: got.answer,
 				},
 			],
@@ -286,7 +288,7 @@ test("an agy leaf is not started while a global rule file holds text, and ow-spa
 		expect({ report: got.report, childArgv: got.childArgv }).toEqual({
 			report: {
 				lines: [
-					`ow-spawn: not started: model agy/gemini-4-neon-xhigh, which the alias review names, runs on agy, which could not start its delegate: agy loads global rule files into every session: delete or empty ${rule}, or name another model`,
+					`ow-spawn: not started: model antigravity/gemini-4-neon, which the alias review names, runs on agy, which could not start its delegate: agy loads global rule files into every session: delete or empty ${rule}, or name another model`,
 				],
 				exitCode: 1,
 			},

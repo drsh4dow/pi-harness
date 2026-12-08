@@ -23,7 +23,7 @@ export type Act = Data.TaggedEnum<{
 		readonly handle?: Readonly<Record<string, string | boolean>>;
 		readonly verifies?: { readonly review: ReviewTarget };
 		readonly allowPublish?: true;
-		readonly onAgy?: true;
+		readonly onAntigravity?: true;
 		readonly readOnly?: true;
 	};
 	Launched: {
@@ -40,10 +40,9 @@ export type Act = Data.TaggedEnum<{
 		readonly end: TerminalEnd;
 	};
 	End: { readonly terminal: string; readonly end: TerminalEnd };
-	AgyRuns: { readonly terminal: string; readonly stdout: Effect.Effect<string>; readonly code: number };
-	AgyCalled: {
+	AgyLaunched: {
 		readonly terminal: string;
-		readonly expect: (sessionIdOf: (terminal: string) => string) => AgyCall;
+		readonly expect: (sessionIdOf: (terminal: string) => string) => AgyLaunch;
 	};
 	Group: { readonly refs: ReadonlyArray<string>; readonly expect: string };
 	Cancel: { readonly refs: ReadonlyArray<string>; readonly expect: string };
@@ -68,11 +67,9 @@ export type Act = Data.TaggedEnum<{
 	Drive: { readonly run: (world: World, perform: (act: Act) => Effect.Effect<void>) => Effect.Effect<void> };
 }>;
 
-export interface AgyCall {
-	readonly prefix: ReadonlyArray<string>;
-	readonly args: ReadonlyArray<string>;
-	readonly env: ReadonlyArray<string>;
-	readonly brief: string;
+export interface AgyLaunch {
+	readonly pi: ReadonlyArray<string>;
+	readonly env: Readonly<Record<string, string>>;
 }
 
 export { recordsAre } from "./verdict.fixture.ts";
