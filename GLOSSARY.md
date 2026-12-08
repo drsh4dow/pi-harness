@@ -3,6 +3,7 @@
 ## Layout
 
 - **Host.** The program that loads an entrypoint: pi, or agy, the Antigravity CLI, in a harness session. An orchestrator starts a delegate with pi's `delegate` tool, or in agy with ow-spawn through hc.
+- **Harness session.** An agy session started with `PI_HARNESS_AGY=1`, as `agent/bin/pi-agy` and agy delegates start it. Only a harness session gets the plugin's hooks and prompt, so a plain agy session runs untouched.
 - **Entrypoint.** The file the host loads for one extension or one command. It only wires a feature into pi or argv.
 - **Feature.** One piece of harness behavior, kept in its own folder.
 - **Client.** The one writer of a durable value, or a typed adapter to one outside system such as hc, systemd or pi's session store.
@@ -63,6 +64,8 @@ Terms from the owned-work feature.
 - **Leaf.** A delegate handed one bounded task, such as a search, a review, a verification lane or a scoped edit, that starts no delegates.
 - **Read-only delegate.** A delegate started without the edit and write tools. Read-only is apart from the **role**: a leaf can edit what its task scopes.
 - **Agy delegate.** A delegate whose model runs on the `agy` provider, such as the `review` alias. It runs unmodified Antigravity CLI in print mode in place of a child pi, its answer is the response of that run, and a **continuation** resumes the agy conversation of its last run.
+- **Agy root.** A root that runs on agy: the `pi-root` agent in the harness session that `agent/bin/pi-agy` starts. It has no `delegate` tool, so it starts each delegate with **ow-spawn**.
+- **ow-spawn.** The command an agy root runs through `hc run --bg --name <name>` to start one delegate, with flags named after the `delegate` tool's parameters. It runs the delegate in that hc terminal until the delegate exits, then writes the **answer** file and, for `--reviews`, the **verdict**, and names both on its last line.
 - **Level.** How deep an agent sits: the root is level 1, its delegates level 2, and an owner's leaves level 3.
 - **Serve.** A long-running command, such as a dev server, whose end never wakes anyone.
 - **Watch.** A command whose exit wakes the agent with its exit code and last lines.
