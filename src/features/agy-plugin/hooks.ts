@@ -62,6 +62,7 @@ const briefOf = (env: Env) => Effect.flatMap(Effect.fromOption(variable(env, PI_
 const guarded = ({ event: { input, env }, role, call }: Moment) =>
 	refusal({
 		session: {
+			host: "agy",
 			role,
 			cwd: input.cwd,
 			home: variable(env, "HOME"),

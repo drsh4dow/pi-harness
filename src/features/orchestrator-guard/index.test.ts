@@ -6,6 +6,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Str from "effect/String";
 
 import { PiCli, piCliLayer, type StagedBrief } from "#src/client/pi/index.ts";
 import { orchestratorGuard, publishRefusal, refusal, refusalOf, type Session } from "./index.ts";
@@ -49,7 +50,7 @@ const guarded = ({ env, event, session = sessionDir, id = "self" }: Call) =>
 const expectRefused = (call: Call, refused: { readonly tool: "edit" | "write"; readonly path: string }) =>
 	Effect.runPromise(
 		Effect.map(guarded(call), (result) => {
-			expect(result).toEqual({ block: true, reason: refusalOf(refused) });
+			expect(result).toEqual({ block: true, reason: refusalOf({ ...refused, host: "pi" }) });
 		}),
 	);
 
@@ -69,12 +70,22 @@ const expectThrough = (calls: ReadonlyArray<Call>) =>
 		),
 	);
 
-test("the refusal says the edit is hands-on work for a leaf and names the delegate tool", () => {
-	const reason = refusalOf({ tool: "write", path: "src/a.ts" });
+test("in pi, the refusal says the edit is hands-on work for a leaf and hands it to the delegate tool", () => {
+	expect(refusalOf({ tool: "write", path: "src/a.ts", host: "pi" })).toBe(
+		"The harness refused this write of src/a.ts. A root or an owner edits only its own state: ~/.local/state/pi-agent/, its session folder and /tmp. Any other edit is hands-on work for a leaf. Hand it over with the `delegate` tool, role leaf, in a brief that names the file and the change, then judge its result.",
+	);
+});
 
-	expect(reason).toContain("src/a.ts");
-	expect(reason).toContain("hands-on work for a leaf");
-	expect(reason).toContain("`delegate` tool");
+test("in agy, the refusal hands the edit to a leaf started with ow-spawn and collected with hc", () => {
+	const reason = refusalOf({ tool: "write", path: "src/a.ts", host: "agy" });
+
+	expect({
+		missing: Arr.filter(
+			["src/a.ts", "hands-on work for a leaf", "ow-spawn with `--role leaf`", "hc wait --children all", "hc read"],
+			(text) => !Str.includes(text)(reason),
+		),
+		namesDelegateTool: Str.includes("`delegate` tool")(reason),
+	}).toEqual({ missing: [], namesDelegateTool: false });
 });
 
 test("a root's write to a repo file is refused", () =>
@@ -276,6 +287,7 @@ const artifacts = "/home/u/.gemini/antigravity-cli/brain/c1";
 type OutsidePi = Session<string>;
 
 const outsidePi: OutsidePi = {
+	host: "agy",
 	role: "root",
 	cwd: "/home/u/repo",
 	home: Option.some(home),
@@ -310,9 +322,9 @@ test("outside pi, a root may write its state, /tmp and the session folder it is 
 				undefined,
 				undefined,
 				undefined,
-				refusalOf({ tool: "write", path: "src/a.ts" }),
-				refusalOf({ tool: "write", path: `${artifacts}/plan.md` }),
-				refusalOf({ tool: "write", path: "/tmp/x" }),
+				refusalOf({ tool: "write", path: "src/a.ts", host: "agy" }),
+				refusalOf({ tool: "write", path: `${artifacts}/plan.md`, host: "agy" }),
+				refusalOf({ tool: "write", path: "/tmp/x", host: "agy" }),
 			]);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));

@@ -2,7 +2,7 @@
 
 ## Layout
 
-- **Host.** The program that loads an entrypoint: pi.
+- **Host.** The program that loads an entrypoint: pi, or agy, the Antigravity CLI, in a harness session. An orchestrator starts a delegate with pi's `delegate` tool, or in agy with ow-spawn through hc.
 - **Entrypoint.** The file the host loads for one extension or one command. It only wires a feature into pi or argv.
 - **Feature.** One piece of harness behavior, kept in its own folder.
 - **Client.** The one writer of a durable value, or a typed adapter to one outside system such as hc, systemd or pi's session store.
