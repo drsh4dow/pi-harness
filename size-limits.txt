@@ -1,2 +1,2 @@
-agent/bin 24
+agent/bin 22
 src/features 22

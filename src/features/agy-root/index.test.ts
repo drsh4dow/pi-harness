@@ -15,10 +15,14 @@ const scratch = scratchFolder("agy-root");
 
 const repoRoot = `${import.meta.dirname}/../../..`;
 
-const fakeAgy = `#!/bin/sh
+const fakeAgy = (validate: string) => `#!/bin/sh
 world=\${0%/*}/..
-case "$1" in
-plugin) printf '%s\\n' "$1 $2" >> "$world/calls" ;;
+case "$1 $2" in
+"plugin validate")
+	printf '%s\\n' "$1 $2" >> "$world/calls"
+	${validate}
+	;;
+"plugin install") printf '%s\\n' "$1 $2" >> "$world/calls" ;;
 *)
 	printf '%s\\n' "$*" >> "$world/calls"
 	env > "$world/env"
@@ -85,9 +89,21 @@ for (const step of steps) {
 console.log(JSON.stringify({ provider: provider.id, idle, turns, notices, ownMark: process.env.PI_HARNESS_AGY ?? "unset" }));
 `;
 
+const builds = "console.log('{}');\n";
+
 const linesOf = (text: string) => Arr.filter(Str.split(text, "\n"), Str.isNonEmpty);
 
-const worldWith = ({ name, entry, rule }: { readonly name: string; readonly entry: string; readonly rule: string }) =>
+const worldWith = ({
+	name,
+	entry = builds,
+	rule = "",
+	validate = ":",
+}: {
+	readonly name: string;
+	readonly entry?: string;
+	readonly rule?: string;
+	readonly validate?: string;
+}) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const world = `${yield* fs.realPath(scratch)}/${name}`;
@@ -96,7 +112,7 @@ const worldWith = ({ name, entry, rule }: { readonly name: string; readonly entr
 			fs.makeDirectory(`${world}/${folder}`, { recursive: true }),
 		);
 		yield* fs.writeFileString(hookFiles(`${world}/agent`).entry, entry);
-		yield* fs.writeFileString(`${world}/fake/agy`, fakeAgy, { mode: 0o755 });
+		yield* fs.writeFileString(`${world}/fake/agy`, fakeAgy(validate), { mode: 0o755 });
 		yield* fs.writeFileString(`${world}/home/.gemini/config/AGENTS.md`, rule);
 
 		return world;
@@ -127,8 +143,6 @@ const piIn = (world: string, steps: ReadonlyArray<string>) =>
 		};
 	});
 
-const builds = "console.log('{}');\n";
-
 const fakeAgyDied: unknown = expect.any(String);
 
 const launched = ["plugin validate", "plugin install", "acp --agent pi-root --dangerously-skip-permissions"];
@@ -138,7 +152,7 @@ test(
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
-				const world = yield* worldWith({ name: "launched", entry: builds, rule: "" });
+				const world = yield* worldWith({ name: "launched" });
 
 				const got = yield* piIn(world, ["turn"]);
 
@@ -172,7 +186,7 @@ test(
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
-				const world = yield* worldWith({ name: "rule-text", entry: builds, rule: "Always answer in French.\n" });
+				const world = yield* worldWith({ name: "rule-text", rule: "Always answer in French.\n" });
 				const ruleFile = `${world}/home/.gemini/config/AGENTS.md`;
 				const refusal = `agy loads global rule files into every session: delete or empty ${ruleFile} (25 bytes)`;
 
@@ -201,7 +215,7 @@ test(
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
-				const world = yield* worldWith({ name: "unbuilt", entry: "export const broken = ;\n", rule: "" });
+				const world = yield* worldWith({ name: "unbuilt", entry: "export const broken = ;\n" });
 				const { entry, outfile } = hookFiles(`${world}/agent`);
 
 				const refusal: unknown = expect.stringContaining(`building ${outfile} failed\n${entry}:1:`);
@@ -217,6 +231,38 @@ test(
 						ownMark: "unset",
 					},
 					calls: [],
+				});
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
+	{ timeout: 60_000 },
+);
+
+const rejecting = `echo "  ✗ agents/pi-root.md: the frontmatter has no description"
+	echo "Error: validation failed: 1 error, 0 warnings" >&2
+	exit 1`;
+
+test(
+	"a plugin that agy's validation rejects refuses the turn with what agy said, installs nothing and starts no agy acp",
+	() =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const world = yield* worldWith({ name: "rejected", validate: rejecting });
+
+				const refusal: unknown = expect.stringMatching(
+					/^agy plugin validate \S+ --strict failed\n✗ agents\/pi-root\.md: the frontmatter has no description\n\nError: validation failed: 1 error, 0 warnings$/u,
+				);
+
+				const got = yield* piIn(world, ["turn"]);
+
+				expect({ pi: got.pi, calls: got.calls }).toEqual({
+					pi: {
+						provider: agyRootProvider,
+						idle: { agyCalled: false, bundled: false },
+						turns: [{ error: refusal, agyCalled: true, bundled: true }],
+						notices: [[refusal, "error"]],
+						ownMark: "unset",
+					},
+					calls: ["plugin validate"],
 				});
 			}).pipe(Effect.provide(NodeServices.layer)),
 		),
