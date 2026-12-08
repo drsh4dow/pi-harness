@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 
-import { initTheme } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -26,22 +25,99 @@ const edit: ToolDetails = {
 	output: "",
 };
 
-test("an edit row counts the lines agy added and removed, and shows each of them once expanded", () => {
-	initTheme("dark");
+const keys = { keyText: (action: string) => (action === "app.tools.expand" ? "ctrl+o" : action) };
 
-	const collapsed = resultLines(edit, { expanded: false, isPartial: false }, unpainted);
-	const expanded = resultLines(edit, { expanded: true, isPartial: false }, unpainted);
+const collapsedView = { expanded: false, isPartial: false };
 
+const expandedView = { expanded: true, isPartial: false };
+
+test("an edit row of up to 8 lines shows its header and each numbered diff line, collapsed or expanded", () => {
 	const unchanged = resultLines(
 		{ ...edit, diffs: [{ path: "same.md", oldText: "alpha\n", newText: "alpha\n" }] },
-		{ expanded: true, isPartial: false },
+		collapsedView,
 		unpainted,
+		keys,
 	);
 
-	expect({ collapsed, expanded: Arr.map(expanded, Bun.stripANSI), unchanged }).toEqual({
-		collapsed: ["notes.md +2 -1"],
+	expect({
+		collapsed: resultLines(edit, collapsedView, unpainted, keys),
+		expanded: resultLines(edit, expandedView, unpainted, keys),
+		unchanged,
+	}).toEqual({
+		collapsed: ["notes.md +2 -1", " 1 alpha", "-2 beta", "+2 BETA", " 3 gamma", "+4 delta"],
 		expanded: ["notes.md +2 -1", " 1 alpha", "-2 beta", "+2 BETA", " 3 gamma", "+4 delta"],
 		unchanged: ["same.md +0 -0"],
+	});
+});
+
+test("an edit row paints its diff with the theme Pi hands the renderer", () => {
+	const tagged = { fg: (color: string, text: string) => `<${color}>${text}`, bold: (text: string) => text };
+
+	expect(resultLines(edit, expandedView, tagged, keys)).toEqual([
+		"<muted>notes.md <toolDiffAdded>+2 <toolDiffRemoved>-1",
+		"<toolDiffContext> 1 alpha",
+		"<toolDiffRemoved>-2 beta",
+		"<toolDiffAdded>+2 BETA",
+		"<toolDiffContext> 3 gamma",
+		"<toolDiffAdded>+4 delta",
+	]);
+});
+
+test("a collapsed multi-hunk edit row shows its first 8 lines and how many more ctrl+o expands", () => {
+	const before = Arr.join(
+		Arr.makeBy(20, (index) => `line ${index + 1}\n`),
+		"",
+	);
+
+	const after = Function.pipe(before, Str.replace("line 2\n", "LINE 2\n"), Str.replace("line 19\n", "LINE 19\n"));
+	const hunks: ToolDetails = { ...edit, diffs: [{ path: "long.md", oldText: before, newText: after }] };
+
+	expect({
+		collapsed: resultLines(hunks, collapsedView, unpainted, keys),
+		expanded: resultLines(hunks, expandedView, unpainted, keys),
+	}).toEqual({
+		collapsed: [
+			"long.md +2 -2",
+			"  1 line 1",
+			"- 2 line 2",
+			"+ 2 LINE 2",
+			"  3 line 3",
+			"  4 line 4",
+			"  5 line 5",
+			"  6 line 6",
+			"… (8 more lines, ctrl+o to expand)",
+		],
+		expanded: [
+			"long.md +2 -2",
+			"  1 line 1",
+			"- 2 line 2",
+			"+ 2 LINE 2",
+			"  3 line 3",
+			"  4 line 4",
+			"  5 line 5",
+			"  6 line 6",
+			"    ...",
+			" 15 line 15",
+			" 16 line 16",
+			" 17 line 17",
+			" 18 line 18",
+			"-19 line 19",
+			"+19 LINE 19",
+			" 20 line 20",
+		],
+	});
+});
+
+test("a collapsed shell row shows its last 8 output lines, and any other row its first 8", () => {
+	const lines = Arr.makeBy(12, (index) => `line ${index + 1}`);
+	const output: ToolDetails = { ...edit, diffs: [], output: Arr.join(lines, "\n") };
+
+	expect({
+		execute: resultLines({ ...output, kind: "execute" }, collapsedView, unpainted, keys),
+		read: resultLines({ ...output, kind: "read" }, collapsedView, unpainted, keys),
+	}).toEqual({
+		execute: ["… (4 earlier lines, ctrl+o to expand)", ...Arr.drop(lines, 4)],
+		read: [...Arr.take(lines, 8), "… (4 more lines, ctrl+o to expand)"],
 	});
 });
 
