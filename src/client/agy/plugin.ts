@@ -158,6 +158,39 @@ export const pluginFiles = ({ hookCommand }: { readonly hookCommand: string }): 
 	];
 };
 
+const installedPlugin = Effect.fn("installedPlugin")(function* (home: string) {
+	const fs = yield* FileSystem.FileSystem;
+	const dir = `${home}/.gemini/config/plugins/pi-harness`;
+	const entries = yield* fs.readDirectory(dir, { recursive: true });
+
+	const paths = yield* Effect.filter(entries, (path) =>
+		Effect.map(fs.stat(`${dir}/${path}`), ({ type }) => type === "File"),
+	);
+
+	return yield* Effect.forEach(paths, (path) =>
+		Effect.map(fs.readFileString(`${dir}/${path}`), (content): PluginFile => ({ path, content })),
+	);
+});
+
+const isInstalled = ({ home, files }: { readonly home: string; readonly files: ReadonlyArray<PluginFile> }) =>
+	installedPlugin(home).pipe(
+		Effect.map(
+			(installed) =>
+				installed.length === files.length &&
+				Arr.every(files, (file) =>
+					Arr.some(installed, ({ path, content }) => path === file.path && content === file.content),
+				),
+		),
+		Effect.orElseSucceed(() => false),
+	);
+
+const install = ({ home, files }: { readonly home: string; readonly files: ReadonlyArray<PluginFile> }) =>
+	Effect.scoped(Effect.flatMap(stagePlugin(files), installPlugin)).pipe(
+		Effect.catchTag("AgyError", (error) =>
+			Effect.flatMap(isInstalled({ home, files }), (installed) => (installed ? Effect.void : Effect.fail(error))),
+		),
+	);
+
 export const syncPlugin = Effect.fn("syncPlugin")(function* ({
 	binDir,
 	home,
@@ -167,7 +200,9 @@ export const syncPlugin = Effect.fn("syncPlugin")(function* ({
 }) {
 	const files = pluginFiles({ hookCommand: `${binDir}/agy-hook` });
 
-	yield* Effect.scoped(Effect.flatMap(stagePlugin(files), installPlugin));
+	if (!(yield* isInstalled({ home, files }))) {
+		yield* install({ home, files });
+	}
 
 	const warnings = yield* ruleFileWarnings(home);
 
