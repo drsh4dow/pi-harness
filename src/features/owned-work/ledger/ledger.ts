@@ -14,8 +14,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { PiCli, PiSessions } from "#src/client/pi/index.ts";
 import { Hc, type HcError, type RunSpec, Slices, terminalNameOf } from "#src/client/terminals/index.ts";
-import { atLevel, type Brief, type ChildSession, launch, levels, type Self } from "#src/features/owned-work/child.ts";
-import { runsOnAgy } from "#src/features/owned-work/models.ts";
+import { atLevel, launch, levels, readReply, type Self } from "#src/features/owned-work/child.ts";
 import { Command, Draft, type LedgerState, type Step, type Verdict } from "#src/features/owned-work/step.ts";
 import {
 	type ContinueRequest,
@@ -136,9 +135,6 @@ const recordOf = (kit: Kit, record: VerdictRecord) =>
 		Effect.catchCause((cause) => Effect.logWarning(`no verdict record at ${record.head}`, cause)),
 	);
 
-const readReply = ({ sessions }: Kit, session: ChildSession, model: Brief["model"]) =>
-	runsOnAgy(model) ? Effect.asSome(sessions.readAgyAnswer(session)) : sessions.readAnswer(session);
-
 const apply = <Reply>(kit: Kit, transition: (current: LedgerState) => Step<Reply>): Effect.Effect<Reply> =>
 	attempt(kit, (current) => Result.succeed(transition(current)));
 
@@ -150,7 +146,7 @@ const run = (kit: Kit, command: Command): Effect.Effect<unknown> =>
 			kit.hc.label(terminal, { [workLabel.group]: group, [workLabel.groupName]: name }),
 		StopSlice: ({ ref }) => kit.slices.stop(ref),
 		ReadAnswer: ({ ref, session, model, end }) =>
-			Effect.flatMap(readReply(kit, session, model), (answer) =>
+			Effect.flatMap(readReply(kit.sessions)({ session, model }), (answer) =>
 				apply(kit, (current) => Transitions.answered(current, { ref, end, reply: answer })),
 			),
 		ReadTail: ({ watch, terminal, end }) =>

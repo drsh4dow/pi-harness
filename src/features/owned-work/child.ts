@@ -20,6 +20,7 @@ import {
 	type ChildPi,
 	type Design,
 	type PiCli,
+	type PiSessions,
 	type SessionAddress,
 	type StagedBrief,
 	stepsFileOf,
@@ -223,3 +224,8 @@ export const launch = (cli: PiCliService) => (request: LaunchRequest) => {
 		env: { ...request.passEnv, ...env, ...publishEnv(brief), ...runEnv },
 	}));
 };
+
+export const readReply =
+	(sessions: (typeof PiSessions)["Service"]) =>
+	({ session, model }: { readonly session: ChildSession; readonly model: Brief["model"] }) =>
+		runsOnAgy(model) ? Effect.asSome(sessions.readAgyAnswer(session)) : sessions.readAnswer(session);
