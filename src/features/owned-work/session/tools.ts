@@ -17,6 +17,7 @@ import { type BriefSources, briefSourcesLayer } from "#src/client/brief-sources/
 import { type Gh, ghLayer } from "#src/client/github/index.ts";
 import { makeSessionFolder, type PiHost, readStagedBrief, type SessionAddress } from "#src/client/pi/index.ts";
 import { type ClaudeUsage, claudeUsageFetchLayer } from "#src/client/providers/index.ts";
+import { type SourceStamp, sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import {
 	type Caller,
 	type DelegateParams,
@@ -275,7 +276,7 @@ const register = (
 	}
 };
 
-export type ToolServices = Gh | BriefSources | ClaudeUsage;
+export type ToolServices = Gh | BriefSources | ClaudeUsage | SourceStamp;
 
 export const Tools = {
 	register,
@@ -283,5 +284,5 @@ export const Tools = {
 	serve: serveTool,
 	watch: watchTool,
 	wait: waitTool,
-	layer: Layer.mergeAll(ghLayer, briefSourcesLayer, claudeUsageFetchLayer),
+	layer: Layer.mergeAll(ghLayer, briefSourcesLayer, claudeUsageFetchLayer, sourceStampLayer),
 };

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -12,7 +13,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Regex from "effect/RegExp";
 import * as Str from "effect/String";
 
-import { pluginFiles } from "#src/client/agy/index.ts";
+import { hookFiles, pluginFiles } from "#src/client/agy/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
 import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { callerOf, goal, proxied, services, started, table } from "./brief.fixture.ts";
@@ -120,6 +121,30 @@ test("a review delegate under a parent on google starts on agy/gemini-4-neon-xhi
 				staged: [...files],
 				home: Bun.env["HOME"] ?? "",
 			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test("a review delegate on agy builds this agent folder's agy-hook.js bundle before it starts, so its hook runs the current sources", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const world = `${scratch}/bundled`;
+			const { outfile } = hookFiles(`${import.meta.dirname}/../../../agent`);
+
+			yield* fs.makeDirectory(world, { recursive: true });
+
+			const before = yield* Clock.currentTimeMillis;
+			const got = yield* delegateOnAgy(agyAnswering(world, "SUCCESS"), review);
+
+			const built = yield* Effect.map(
+				Effect.option(fs.stat(outfile)),
+				Option.flatMap(({ mtime }) => mtime),
+			);
+
+			expect({
+				started: got.started,
+				builtDuringStart: Option.exists(built, (mtime) => mtime.getTime() >= before),
+			}).toEqual({ started: ["agy/gemini-4-neon-xhigh"], builtDuringStart: true });
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 

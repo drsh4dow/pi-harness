@@ -9,6 +9,7 @@ import * as Option from "effect/Option";
 
 import { piHost } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
+import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import { aliasThinking, modelKeyOf, modelNameOf, modelOf, modelTable } from "./models.ts";
 import { BadDelegate } from "./work.ts";
 
@@ -23,7 +24,7 @@ const meters = Layer.mock(ClaudeUsage)({
 	probe: () => Effect.succeed(weekly(10)),
 });
 
-const host = piHost(Layer.merge(meters, NodeServices.layer));
+const host = piHost(Layer.merge(meters, Layer.provideMerge(sourceStampLayer, NodeServices.layer)));
 
 const registered = [
 	onAccount("ultra-a"),

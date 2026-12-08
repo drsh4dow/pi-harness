@@ -19,6 +19,7 @@ import { passthrough } from "#src/client/child-process/index.ts";
 import { Gh, GhError } from "#src/client/github/index.ts";
 import { piCliLayer, piSessionsLayer } from "#src/client/pi/index.ts";
 import { ClaudeUsage, ClaudeUsageError } from "#src/client/providers/index.ts";
+import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import { recordVerdict, type VerdictRecord, verdictsOf } from "#src/features/pr/index.ts";
 import { assistantReply } from "#src/primitives/assistant-reply.fixture.ts";
 import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
@@ -349,6 +350,7 @@ export const servicesOf = (run: Run) => {
 		piSessionsLayer,
 		piCliLayer(["/extensions/owned-work/index.ts"]),
 		briefSourcesLayer,
+		sourceStampLayer,
 		system(child),
 	);
 
