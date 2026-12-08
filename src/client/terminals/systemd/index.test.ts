@@ -70,6 +70,34 @@ test("stop ends the slice wrap runs the job in, one level below the root's slice
 	);
 });
 
+const terminalNames = [
+	{ ref: "0", word: "0" },
+	{ ref: "web.service", word: "webservice" },
+	{ ref: "x.scope", word: "xscope" },
+	{ ref: "a-b.c_d", word: "abc_d" },
+	{ ref: "z0123456789-abcdefghijklmnop.q_r", word: "z0123456789abcdefghijklmnopq_r" },
+];
+
+test.each(terminalNames)(
+	"a job named by the terminal name $ref runs in a scope one level below the root's slice",
+	({ ref, word }) => {
+		const { layer } = rootOnFakeSystemd({ watcherRunning: false });
+		const unit = `${slice}-${word}`;
+
+		return Effect.runPromise(
+			Effect.gen(function* () {
+				const slices = yield* Slices;
+				const { argv } = slices.wrap({ ...job, ref });
+
+				expect(Arr.filter(argv, (flag) => /^--(?:slice|unit)=/u.test(flag))).toEqual([
+					`--slice=${unit}.slice`,
+					`--unit=${unit}`,
+				]);
+			}).pipe(Effect.provide(layer)),
+		);
+	},
+);
+
 test("a stopped job gets the 5 s that pi.exec waits between SIGTERM and SIGKILL", () => {
 	const { layer } = rootOnFakeSystemd({ watcherRunning: false });
 

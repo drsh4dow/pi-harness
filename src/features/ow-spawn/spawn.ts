@@ -69,8 +69,6 @@ const notStarted = (why: string) => NotStarted.make({ why, usage: false });
 
 const parent = Self.Root({ role: "root", level: 1 });
 
-const ref = "delegate-1";
-
 const delegatesFolder = (home: string) => `${home}/.local/state/pi-agent/delegates`;
 
 const hcRun = "`hc run --bg --name <name> --`";
@@ -96,7 +94,7 @@ const started = Effect.fn("started")(function* ({ argv, env, cwd }: Request) {
 	const asked = { ctx, table: modelTable, roles: childRoles(parent), inherited: Option.none(), place };
 	const start = yield* Effect.mapError(delegateStart(asked, { ...flags, name }), ({ why }) => notStarted(why));
 
-	return { terminal, home, start };
+	return { terminal, name, home, start };
 });
 
 type Started = Effect.Success<ReturnType<typeof started>>;
@@ -117,7 +115,7 @@ const promptReady = (binDir: string, { cwd, env }: RunSpec) =>
 		Effect.mapError((why) => notStarted(`agy-prompt gave the agy child no prompt: ${why}`)),
 	);
 
-const launched = Effect.fn("launched")(function* ({ env, binDir, pid }: Request, { terminal, start }: Started) {
+const launched = Effect.fn("launched")(function* ({ env, binDir, pid }: Request, { terminal, name, start }: Started) {
 	const cli = yield* PiCli;
 	const path = yield* Path.Path;
 	const { brief, childSession, group } = start;
@@ -141,8 +139,8 @@ const launched = Effect.fn("launched")(function* ({ env, binDir, pid }: Request,
 		onSome: (words) => ({ [workLabel.group]: words, [workLabel.groupName]: words }),
 	});
 
-	const labels = { [workLabel.kind]: "delegate", ...shownIn, ...workLabels({ agentKey, ref }) };
-	const spec = slices.wrap({ ref, cwd: childSession.cwd, labels, ...child });
+	const labels = { [workLabel.kind]: "delegate", ...shownIn, ...workLabels({ agentKey, ref: name }) };
+	const spec = slices.wrap({ ref: name, cwd: childSession.cwd, labels, ...child });
 
 	yield* labelTerminal({ terminal, labels });
 
