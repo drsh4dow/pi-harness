@@ -12,7 +12,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { passthrough, stdoutOfBinary } from "#src/client/child-process/index.ts";
-import { answerFileOf, PiCli, PiSessions } from "#src/client/pi/index.ts";
+import { PiCli, PiSessions } from "#src/client/pi/index.ts";
 import {
 	labelTerminal,
 	type RunSpec,
@@ -163,15 +163,15 @@ const errored = (why: string): Report => ({
 	exitCode: 1,
 });
 
-const reportOf = (verdicts: string, answer: string, outcome: DelegateOutcome) =>
+const reportOf = (verdicts: string, outcome: DelegateOutcome) =>
 	Match.valueTags(outcome, {
 		Failed: ({ reason }) => {
 			const { reason: kind, detail } = Out.reason(reason);
 
 			return Effect.succeed(errored(`${kind}: ${detail}`));
 		},
-		Done: ({ verdict }) => {
-			const answered = `ow-spawn: answered answer=${answer}`;
+		Done: ({ answer, verdict }) => {
+			const answered = `ow-spawn: answered answer=${answer.file}`;
 
 			return Option.match(verdict, {
 				onNone: () => Effect.succeed<Report>({ lines: [answered], exitCode: 0 }),
@@ -204,7 +204,7 @@ const settled = Effect.fn("settled")(function* ({ home, start: { brief, childSes
 	const priorFails = yield* failedReviews(verdicts, brief.review);
 	const outcome = outcomeOf({ brief, childSession, end, reply, priorFails });
 
-	return yield* reportOf(verdicts, answerFileOf(childSession), outcome);
+	return yield* reportOf(verdicts, outcome);
 });
 
 const held = Effect.fn("held")(function* (request: Request) {
