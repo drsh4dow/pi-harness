@@ -1,14 +1,10 @@
 #!/usr/bin/env node
-// Print each problem in a ticket body, one per line, as <body-file>:<line>: <problem>.
-// Exit: 0 clean, 1 problems, 64 bad argument or unreadable file.
-
-// Without import statements the file runs as CommonJS or as an ES module, so a
-// copy of the skill under any package.json runs without a warning.
 const { readFileSync } = process.getBuiltinModule("node:fs");
 const { homedir } = process.getBuiltinModule("node:os");
 
-// "+++" opens a Linear collapsible block.
-type Marker = "##" | "+++" | "#";
+type LinearCollapsible = "+++";
+
+type Marker = "##" | LinearCollapsible | "#";
 
 type SectionRule = { heading: string; marker: Marker; required: boolean };
 
@@ -182,9 +178,6 @@ function sectionNamed(body: Body, names: readonly string[]) {
   return body.sections.find((section) => names.includes(headingKey(section)));
 }
 
-// Marks each line that opens, sits inside, or closes a fenced block. A fence closes only on
-// the same character repeated at least as often, so a pasted body that holds ``` blocks
-// inside a ```` block stays one block.
 function fenced(lines: readonly Line[]): boolean[] {
   let open: string | undefined;
 
@@ -221,7 +214,6 @@ function contentFindings(body: Body): Finding[] {
   for (const line of body.preamble) {
     const text = line.text.trim();
 
-    // The tracker records put a "Blocked by:" line first where the tracker has no native edge.
     if (text !== "" && !text.startsWith("<!--") && !/^Blocked by:/.test(text)) {
       findings.push({
         where: line.number,
@@ -245,9 +237,6 @@ function contentFindings(body: Body): Finding[] {
   }
 
   const proof = sectionNamed(body, ["## evidence", "## verification"]);
-  // A witness is something the reviewer sees: pasted output, a table, media, or a link.
-  // Inline code alone names a command without showing what it printed, unless it pairs the
-  // output before and after, as in `a-61 end` → `a-61 b-62 end`.
   const witness = /https?:\/\/|!\[|<img|<video|<details|^\s*(```|~~~)|^\s*\||`[^`]+`\s*→\s*`[^`]+`/;
 
   if (proof !== undefined && !proof.lines.some((line) => witness.test(line.text))) {
@@ -272,13 +261,9 @@ function contentFindings(body: Body): Finding[] {
   return findings;
 }
 
-// Places on the author's machine, which no reviewer can open. Pasted CI logs hold /home/runner/
-// and bare /tmp/ paths, so neither is here.
 const localPaths = [`${homedir()}/`, "~/", ".local/state/", ".worktrees/", "pi-delegates-"];
 const localPlace = /\b(state[ -]folder|scratchpad|on the author's machine)\b/gi;
 
-// Code blocks count too, since a pasted log can carry a local path. A place word inside a
-// local path is part of that one hit.
 function localPathFindings(body: Body): Finding[] {
   return body.lines.flatMap((line) => {
     const words = line.text.split(/[\s`"()<>[\]]+/);
