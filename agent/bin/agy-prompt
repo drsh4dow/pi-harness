@@ -1,3 +1,2 @@
 #!/bin/sh
-# bun must not load the workspace's .env files over the session's PI_OWNED_WORK_ variables.
 exec bun --no-env-file "$(dirname "$(readlink -f "$0")")/agy-prompt.ts" "$@"

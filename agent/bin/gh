@@ -1,6 +1,4 @@
 #!/bin/sh
-# It looks gh up as the shell does (no globbing, an empty entry is the current folder, only regular files), minus every harness gh, whose real folder holds merge-gate.ts.
-# For a leaf whose brief does not allow publishing, merge-gate.ts also gets gh pr create, and refuses it.
 self=$(readlink -f "$0")
 path="$PATH:"
 set -f

@@ -7,6 +7,7 @@ import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
 import type { VerdictRecord } from "#src/features/pr/index.ts";
+import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { usage } from "./flags.ts";
 import {
 	answering,
@@ -309,6 +310,32 @@ test.each(unstarted)("ow-spawn starts nothing and exits 1 when $name", ({ why, .
 		});
 	}),
 );
+
+const dotenvWorkspace = scratchFolder("ow-spawn-dotenv");
+
+test("ow-spawn reads no workspace .env, so a HC_TERMINAL_ID set only there leaves it unstarted", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			yield* Effect.promise(() => Bun.write(`${dotenvWorkspace}/.env`, "HC_TERMINAL_ID=t5\n"));
+
+			const run = Bun.spawn([`${import.meta.dirname}/../../../agent/bin/ow-spawn`, ...leaf, "--message", "Do it."], {
+				cwd: dotenvWorkspace,
+				env: { PATH: Bun.env["PATH"] ?? "", HOME: `${dotenvWorkspace}/home`, XDG_RUNTIME_DIR: dotenvWorkspace },
+				stdout: "pipe",
+				stderr: "ignore",
+			});
+
+			const got = yield* Effect.all({
+				code: Effect.promise(() => run.exited),
+				stdout: Effect.promise(() => new Response(run.stdout).text()),
+			});
+
+			expect(got).toEqual({
+				code: 1,
+				stdout: `ow-spawn: not started: HC_TERMINAL_ID is unset: start ow-spawn in a terminal of its own, with ${hcRun}\n`,
+			});
+		}),
+	));
 
 const helpAsked = [
 	{ name: "--help", world: "help", argv: ["--help"] },
