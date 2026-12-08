@@ -203,6 +203,13 @@ const socketPath = Effect.map(Effect.orDie(socketConfig), ({ socket, runtimeDir,
 	Option.getOrElse(socket, () => `${runtimeDir}/herdr-core/${session}.sock`),
 );
 
+const Named = Schema.Struct({ name: Schema.OptionFromNullOr(Schema.String) });
+
+export const terminalName = (terminal: TerminalAddress): Effect.Effect<Option.Option<string>, HcError> =>
+	Effect.flatMap(socketPath, (socket) =>
+		Effect.map(Effect.retry(call(socket)("terminal.get", { terminal }, Named), safely), ({ name }) => name),
+	);
+
 export const labelTerminal = ({
 	terminal,
 	labels,

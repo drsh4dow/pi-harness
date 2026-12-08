@@ -18,7 +18,7 @@ import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
 import { eventually } from "#src/primitives/eventually.ts";
-import { Hc, HcNotice, hcLayer, type RunSpec, TerminalAddress, terminalNameOf } from "./index.ts";
+import { Hc, HcNotice, hcLayer, type RunSpec, TerminalAddress, terminalName, terminalNameOf } from "./index.ts";
 
 const hcAccepts = (name: string) => /^[a-z0-9][a-z0-9_.-]{0,31}$/u.test(name) && !/^t\d[0-9a-z]*$/u.test(name);
 
@@ -320,6 +320,26 @@ test("killing a terminal that is already gone succeeds without a warning", () =>
 		}),
 	);
 });
+
+test.each([
+	{ held: '"review-auth"', name: Option.some("review-auth") },
+	{ held: "null", name: Option.none() },
+])("terminalName asks hc for the terminal and gives the name $held as it holds it", ({ held, name }) =>
+	Effect.gen(function* () {
+		const fs = yield* FileSystem.FileSystem;
+		const path = `${yield* fs.makeTempDirectoryScoped()}/hc.sock`;
+		const fake = yield* fakeHc(path, { "terminal.get": [`{"result":{"address":"t4","name":${held}}}`] });
+		const config = ConfigProvider.fromUnknown({ HC_TERMINAL_SOCKET: path });
+
+		const got = yield* Effect.provideService(
+			terminalName(TerminalAddress("t4")),
+			ConfigProvider.ConfigProvider,
+			config,
+		);
+
+		expect({ got, asked: yield* sent(fake, "terminal.get") }).toEqual({ got: name, asked: [{ terminal: "t4" }] });
+	}).pipe(Effect.scoped, Effect.provide(NodeServices.layer), Effect.runPromise),
+);
 
 test("hc starts with none of HC_TERMINAL_SOCKET, XDG_RUNTIME_DIR and HC_SESSION set", () => {
 	const unset = ConfigProvider.layer(ConfigProvider.fromUnknown({}));
