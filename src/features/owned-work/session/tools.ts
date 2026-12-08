@@ -115,14 +115,16 @@ const relaunched = Effect.fn("relaunched")(function* ({
 	return yield* ledger.start({ ...continuation, brief: { ...continuation.brief, model } });
 });
 
+type Place = Pick<ChildSession, "dir">;
+
 export const delegateStart = Effect.fn("delegateStart")(function* (
-	parent: Parent & { readonly place: Omit<ChildSession, "id"> },
+	parent: Parent & { readonly place: Place },
 	call: Parameters<typeof parseCall>[1],
 ) {
-	const { place } = parent;
+	const { ctx, place } = parent;
 	const { brief, cwd } = yield* parseCall(parent, call);
 	const reviewed = yield* withReview(call.reviews)(brief);
-	const childSession = { ...place, cwd: Option.getOrElse(cwd, () => place.cwd), id: uuidv7() };
+	const childSession = { ...place, cwd: Option.getOrElse(cwd, () => ctx.cwd), id: uuidv7() };
 
 	return StartRequest.Delegate({ brief: reviewed, childSession, group: Option.fromUndefinedOr(call.group) });
 });
@@ -130,7 +132,7 @@ export const delegateStart = Effect.fn("delegateStart")(function* (
 const delegateTool = (
 	runtime: Runtime,
 	roles: ReadonlyArray<ChildRole>,
-	place: Omit<ChildSession, "id">,
+	place: Place,
 	table: ModelTable,
 	ownSession: Option.Option<OwnSession>,
 ) => {
@@ -175,14 +177,14 @@ const serveTool = (runtime: Runtime) =>
 		promptGuidelines,
 		parameters: ServeParams,
 		outputSchema: HandleOut,
-		execute: (_id, { name, command, ready }, signal) =>
+		execute: (_id, { name, command, ready }, signal, _update, { cwd }: Pick<Caller, "cwd">) =>
 			runTool(runtime, signal)(
-				(ledger) => ledger.start(StartRequest.Serve({ name, command, ready: Option.fromUndefinedOr(ready) })),
+				(ledger) => ledger.start(StartRequest.Serve({ name, command, cwd, ready: Option.fromUndefinedOr(ready) })),
 				(handle) => Out.command({ handle, redirect: stdoutRedirectOf(command) }),
 			),
 	}) satisfies ToolDefinition<typeof ServeParams, JsonValue>;
 
-const watchTool = (runtime: Runtime, place: Omit<ChildSession, "id">) =>
+const watchTool = (runtime: Runtime, place: Place) =>
 	({
 		name: "watch",
 		label: "watch",
@@ -190,9 +192,10 @@ const watchTool = (runtime: Runtime, place: Omit<ChildSession, "id">) =>
 			"Start a command that wakes you once it exits, with its exit code, last lines, and log path. Copy the log after the wake when you need it as evidence. Its pane is the human's live view of the command.",
 		parameters: WatchParams,
 		outputSchema: HandleOut,
-		execute: (_id, { name, command, deadline }, signal) => {
+		execute: (_id, { name, command, deadline }, signal, _update, { cwd }: Pick<Caller, "cwd">) => {
 			const after = Option.map(Option.fromUndefinedOr(deadline), Duration.seconds);
-			const request = StartRequest.Watch({ name, command, deadline: after, log: `${place.dir}/${uuidv7()}.log` });
+			const log = `${place.dir}/${uuidv7()}.log`;
+			const request = StartRequest.Watch({ name, command, cwd, deadline: after, log });
 
 			return runTool(runtime, signal)(
 				(ledger) => Effect.andThen(makeSessionFolder(place.dir), ledger.start(request)),
@@ -256,7 +259,7 @@ const register = (
 	pi: Pick<ExtensionAPI, "registerTool">,
 	runtime: Runtime,
 	self: Self,
-	place: Omit<ChildSession, "id">,
+	place: Place,
 	session: Pick<ExtensionContext["sessionManager"], "getSessionDir" | "getSessionId">,
 ) => {
 	pi.registerTool(serveTool(runtime));

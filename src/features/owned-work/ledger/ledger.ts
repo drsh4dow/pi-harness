@@ -73,7 +73,6 @@ export class Ledger extends Context.Service<
 
 export interface LedgerOptions {
 	readonly self: Self;
-	readonly cwd: string;
 	readonly passEnv: Readonly<Record<string, string>>;
 	readonly allowPublish: boolean;
 	readonly firstRef: number;
@@ -103,12 +102,12 @@ export const workLabel = {
 } as const;
 
 export const commandSpec =
-	(options: Pick<LedgerOptions, "cwd" | "passEnv" | "allowPublish">) =>
+	(options: Pick<LedgerOptions, "passEnv" | "allowPublish">) =>
 	(ref: WorkRef, request: CommandRequest): Omit<RunSpec, "labels"> => ({
 		ref,
 		name: terminalNameOf(request.name),
-		argv: ["choom", "-n", commandChild.oomScoreAdj, "--", "sh", ...framedArgv({ ref, cwd: options.cwd, request })],
-		cwd: options.cwd,
+		argv: ["choom", "-n", commandChild.oomScoreAdj, "--", "sh", ...framedArgv({ ref, request })],
+		cwd: request.cwd,
 		env: { ...options.passEnv, ...commandChild.env, ...publishEnv(options.allowPublish) },
 	});
 
@@ -151,7 +150,7 @@ const run = (kit: Kit, command: Command): Effect.Effect<unknown> =>
 				apply(kit, (current) => Transitions.answered(current, { ref, end, reply: answer })),
 			),
 		ReadTail: ({ watch, terminal, end }) =>
-			watchTail({ hc: kit.hc, terminal, end, frame: { ref: watch.ref, cwd: kit.options.cwd, shown: watch } }).pipe(
+			watchTail({ hc: kit.hc, terminal, end, frame: { ref: watch.ref, shown: watch } }).pipe(
 				Effect.orElseSucceed(() => ""),
 				Effect.flatMap((tail) =>
 					apply(kit, (current) => Transitions.watchEnded(current, { ref: watch.ref, end, tail })),
@@ -200,7 +199,7 @@ const awaitReady = (kit: Kit, handle: Handle, request: TimedRequest): Effect.Eff
 		return Effect.succeed(handle);
 	}
 
-	const frame = { ref: handle.ref, cwd: kit.options.cwd, shown: request };
+	const frame = { ref: handle.ref, shown: request };
 
 	return Option.match(Option.all({ text: request.ready, terminal: handle.terminal }), {
 		onNone: () => Effect.succeed(handle),

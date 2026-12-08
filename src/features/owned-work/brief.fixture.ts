@@ -173,7 +173,7 @@ export const runtime = ManagedRuntime.make(services);
 export const host = piHost(services);
 
 const delegateStarting = (roles: ReadonlyArray<ChildRole>) =>
-	Tools.delegate(host, roles, { cwd: "/", dir: "/d" }, table, Option.none());
+	Tools.delegate(host, roles, { dir: "/d" }, table, Option.none());
 
 export const delegate = delegateStarting(["owner", "leaf"]);
 
@@ -215,7 +215,7 @@ const plainStart: Shown = {
 	readOnly: false,
 	instructions: undefined,
 	design: undefined,
-	cwd: "/",
+	cwd: `${fixtures}/work`,
 };
 
 export const handed = (start: Partial<Shown> = {}) => ({

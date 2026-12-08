@@ -30,7 +30,7 @@ const designRows: ReadonlyArray<BriefRow> = [
 		name: "an owner handed a sketch that holds its synthesis decision builds to it, resolved against the caller's folder",
 		call: { name: "m", message: "m", role: "owner", model: "quick", design: "sketch.md" },
 		caller: { cwd: folder },
-		expect: handed({ role: "owner", design: Design.cases.Sketch.make({ path: `${folder}/sketch.md` }) }),
+		expect: handed({ role: "owner", cwd: folder, design: Design.cases.Sketch.make({ path: `${folder}/sketch.md` }) }),
 	},
 	{
 		name: "a design sketch that does not exist is a tool error",

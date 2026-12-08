@@ -37,7 +37,6 @@ test("a ledger's first work takes the first ref it is given, so refs go on past 
 
 			const ledger = ledgerLayer({
 				self,
-				cwd: "/",
 				passEnv: {},
 				allowPublish: true,
 				firstRef: 8,
@@ -45,7 +44,7 @@ test("a ledger's first work takes the first ref it is given, so refs go on past 
 			});
 
 			const context = yield* Layer.build(Layer.provide(ledger, outside));
-			const serve = StartRequest.Serve({ name: "dev server", command: "true", ready: Option.none() });
+			const serve = StartRequest.Serve({ name: "dev server", command: "true", cwd: "/", ready: Option.none() });
 			const handle = yield* Context.get(context, Ledger).start(serve);
 
 			expect(handle.ref).toBe(WorkRef("serve-8"));

@@ -93,10 +93,21 @@ const requestOf = (world: World, act: Data.TaggedEnum.Value<Act, "Start">): Star
 	return Match.value(act.kind).pipe(
 		Match.when("delegate", () => StartRequest.Delegate({ brief: briefOf(world, act), childSession, group })),
 		Match.when("serve", () =>
-			StartRequest.Serve({ name: act.name ?? "dev server", command: "serve", ready: Option.some(printed) }),
+			StartRequest.Serve({
+				name: act.name ?? "dev server",
+				command: "serve",
+				cwd: sessionRoot,
+				ready: Option.some(printed),
+			}),
 		),
 		Match.when("watch", () =>
-			StartRequest.Watch({ name: act.name ?? "unit tests", command: "watch", deadline, log: "watch.log" }),
+			StartRequest.Watch({
+				name: act.name ?? "unit tests",
+				command: "watch",
+				cwd: sessionRoot,
+				deadline,
+				log: "watch.log",
+			}),
 		),
 		Match.exhaustive,
 	);

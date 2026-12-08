@@ -90,7 +90,7 @@ const started = Effect.fn("started")(function* ({ argv, env, cwd }: Request) {
 	const { load } = yield* Models;
 	const modelRegistry = yield* Effect.mapError(load, notStarted);
 	const ctx: Caller = { cwd, model: undefined, modelRegistry, sessionManager: { getBranch: () => [] } };
-	const place = { cwd, dir: delegatesFolder(home) };
+	const place = { dir: delegatesFolder(home) };
 	const asked = { ctx, table: modelTable, roles: childRoles(parent), inherited: Option.none(), place };
 	const start = yield* Effect.mapError(delegateStart(asked, { ...flags, name }), ({ why }) => notStarted(why));
 

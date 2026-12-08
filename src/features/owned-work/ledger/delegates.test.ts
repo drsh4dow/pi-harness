@@ -193,7 +193,7 @@ const plumbing = ({ name, argv, env }: Pick<RunSpec, "name" | "argv" | "env">) =
 };
 
 const piServe = {
-	...StartRequest.Serve({ name: "say hi", command: "pi --print hi", ready: Option.none() }),
+	...StartRequest.Serve({ name: "say hi", command: "pi --print hi", cwd: "/", ready: Option.none() }),
 	startTime: "10:00:00",
 };
 
@@ -248,9 +248,7 @@ const launchRows = [
 	},
 	{
 		name: "a serve or watch runs as a leaf at the last level, so a pi it starts has no delegate tool, and is named by its name",
-		spec: Effect.succeed(
-			commandSpec({ cwd: "/", passEnv: parentEnv, allowPublish: true })(WorkRef("serve-1"), piServe),
-		),
+		spec: Effect.succeed(commandSpec({ passEnv: parentEnv, allowPublish: true })(WorkRef("serve-1"), piServe)),
 		expect: {
 			name: "say-hi",
 			argv: ["choom", "-n", "667", "--"],

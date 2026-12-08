@@ -76,7 +76,7 @@ const delegateOnAgy = (
 ) =>
 	Effect.gen(function* () {
 		const host = piHost(Layer.merge(services, agy));
-		const tool = Tools.delegate(host, ["owner", "leaf"], { cwd: "/", dir: "/d" }, named.table, Option.none());
+		const tool = Tools.delegate(host, ["owner", "leaf"], { dir: "/d" }, named.table, Option.none());
 		const call = { goal, name: "verifier", message: "Review it.", ...as, model: named.model };
 
 		const { isError, details } = yield* Effect.promise(() =>

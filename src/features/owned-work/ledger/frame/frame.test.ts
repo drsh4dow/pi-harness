@@ -22,7 +22,7 @@ const passEnv = { PATH: Bun.env["PATH"] ?? "/bin" };
 const startTime = "10:00:00";
 
 const serve = (command: string) => ({
-	...StartRequest.Serve({ name: "dev server", command, ready: Option.none() }),
+	...StartRequest.Serve({ name: "dev server", command, cwd: "/", ready: Option.none() }),
 	startTime,
 });
 
@@ -30,6 +30,7 @@ const watch = (command: string, name = "unit tests") => ({
 	...StartRequest.Watch({
 		name,
 		command,
+		cwd: "/",
 		deadline: Option.none(),
 		log: `${sessionRoot}/${String(Bun.hash(`${name}${command}`))}.log`,
 	}),
@@ -46,7 +47,7 @@ const spawned = (argv: ReadonlyArray<string>, env: Record<string, string>) =>
 	);
 
 const started = (spawnAs: ReadonlyArray<string>, ref: string, request: CommandRequest) => {
-	const { argv, env } = commandSpec({ cwd: "/", passEnv, allowPublish: true })(WorkRef(ref), request);
+	const { argv, env } = commandSpec({ passEnv, allowPublish: true })(WorkRef(ref), request);
 
 	return spawned([...spawnAs, ...argv], env);
 };
@@ -71,7 +72,7 @@ const ran = (ref: string, request: CommandRequest) =>
 const exited = (code: number) => TerminalEnd.Exited({ code: Option.some(code), signal: Option.none() });
 
 const outputOf = (ref: string, request: CommandRequest, code: number) => (screen: string) =>
-	watchOutputOf({ frame: { ref: WorkRef(ref), cwd: "/", shown: request }, end: exited(code), screen });
+	watchOutputOf({ frame: { ref: WorkRef(ref), shown: request }, end: exited(code), screen });
 
 test("a watch's pane shows its command, name and ref above the output and how it ended below, and its log and tail hold the output alone", () =>
 	Effect.runPromise(
@@ -250,9 +251,9 @@ const outside = Layer.mergeAll(
 
 const readyAfter = (command: string, ready: string, name = "dev server") =>
 	Effect.gen(function* () {
-		const request = StartRequest.Serve({ name, command, ready: Option.some(ready) });
+		const request = StartRequest.Serve({ name, command, cwd: "/", ready: Option.some(ready) });
 		const self = Self.Root({ role: "root", level: 1 });
-		const ledger = ledgerLayer({ self, cwd: "/", passEnv, allowPublish: true, firstRef: 1, handover: Option.none() });
+		const ledger = ledgerLayer({ self, passEnv, allowPublish: true, firstRef: 1, handover: Option.none() });
 		const layer = Layer.provide(ledger, Layer.merge(hcRunning(), outside));
 		const context = yield* Layer.build(layer);
 		const handle = yield* Context.get(context, Ledger).start(request);
