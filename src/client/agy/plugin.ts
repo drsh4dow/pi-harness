@@ -137,6 +137,8 @@ interface Agent {
 	readonly tools: ReadonlyArray<(typeof agentTools)[number]>;
 }
 
+const leafTools = Arr.filter(agentTools, (tool) => tool !== "ask_question");
+
 const agents: Readonly<Record<AgentName, Agent>> = {
 	"pi-root": {
 		description: "The pi harness root agent, which plans the work and hands bounded tasks to pi workers.",
@@ -144,12 +146,12 @@ const agents: Readonly<Record<AgentName, Agent>> = {
 	},
 	"pi-leaf": {
 		description: "The pi harness leaf agent, which carries out one bounded task.",
-		tools: agentTools,
+		tools: leafTools,
 	},
 	"pi-read-only": {
 		description:
 			"The pi harness read-only leaf agent, which carries out one bounded task without the write and edit tools.",
-		tools: Arr.filter(agentTools, (tool) => tool !== "write_file" && tool !== "edit_file"),
+		tools: Arr.filter(leafTools, (tool) => tool !== "write_file" && tool !== "edit_file"),
 	},
 };
 
