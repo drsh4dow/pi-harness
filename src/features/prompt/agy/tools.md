@@ -13,6 +13,8 @@ This session has no `codemode`, `delegate`, `wait`, `group`, `cancel`, `watch` o
 - For `serve`, run `hc run --bg --name <name> -- <command>`. It keeps running, `hc read <name> --lines 20` shows its output, and `hc kill <name>` stops it.
 - For `watch` on a command, run `hc run --bg --name <name> -- <command>`, then `hc wait <name>`.
 - For `cancel`, run `hc kill <name>`.
+
+Give anything the human must read or review inline in your reply, or as a file in your state folder, `~/.local/state/pi-agent/<project>/<work>/`, rather than as an agy artifact in your brain folder.
 </tools>
 
 <delegation>
