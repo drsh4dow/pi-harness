@@ -34,6 +34,9 @@ const isLocal = (url: string) => {
 	});
 };
 
+export const pushesToLocalPath = ({ urls }: Repository) =>
+	Arr.isReadonlyArrayNonEmpty(urls) && Arr.every(urls, isLocal);
+
 const escaped = Str.replaceAll(/[.+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
 const globMatches = (glob: string) => {
@@ -98,7 +101,7 @@ export const refusalOf = ({
 	readonly plan: PushPlan;
 	readonly repository: Repository;
 }): Option.Option<string> => {
-	if (Arr.isReadonlyArrayNonEmpty(repository.urls) && Arr.every(repository.urls, isLocal)) {
+	if (pushesToLocalPath(repository)) {
 		return Option.none();
 	}
 

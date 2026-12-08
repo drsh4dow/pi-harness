@@ -128,8 +128,16 @@ const rows: ReadonlyArray<Row> = [
 		on: "work",
 		cwd: ".",
 		env: leaf,
-		args: ["-C", "repo", "-c", "alias.up=push", "up", "scratch", "work"],
+		args: ["-C", "repo", "-c", "alias.up=push", "up", "origin", "work"],
 		expect: refusedLeaf,
+	},
+	{
+		name: "lands a push of a work branch to a local path remote for a leaf whose brief does not allow publishing",
+		on: "work",
+		path: `<root>/bin:<root>/tools:<root>/bun:${Str.replace(/\/[^/]*$/u, "")(realGit)}`,
+		env: leaf,
+		args: ["push", "scratch", "work"],
+		expect: { code: 0, out: "", firstLine: "To ../remote.git" },
 	},
 	{
 		name: "hands a push to the real git for a leaf whose brief allows publishing",
