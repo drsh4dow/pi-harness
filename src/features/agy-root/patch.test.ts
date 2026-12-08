@@ -175,10 +175,12 @@ import { AcpError } from "pi-antigravity-acp/src/client.ts";
 
 const notices = [];
 let runs = 0;
+let release;
 
 const hook = async ({ command }) => {
 	runs += 1;
 	if (runs === 1) throw new Error("empty the rule file, then retry");
+	if (runs === 3) await new Promise((resolve) => (release = resolve));
 	return { command, args: ["acp", "--from-hook"], env: { ...process.env, FROM_HOOK: "1" } };
 };
 
@@ -196,10 +198,15 @@ const refused = await attempt();
 const spawnedOnRefusal = await Bun.file(process.cwd() + "/calls").exists();
 
 await Promise.all([attempt(), attempt()]);
-console.log(JSON.stringify({ refused, notices, spawnedOnRefusal, runs }));
+
+const pending = attempt();
+link.shutdown();
+release();
+const afterShutdown = await pending;
+console.log(JSON.stringify({ refused, notices, spawnedOnRefusal, runs, afterShutdown }));
 `;
 
-test("a launch hook that rejects is a notice and an AcpError with its message and spawns no agy, and the next attempts share one new hook run and one agy on its args and env", () =>
+test("a launch hook that rejects is a notice and an AcpError with its message and spawns no agy, and the next attempts share one new hook run and one agy on its args and env, and a hook run that ends after shutdown starts no agy", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -226,7 +233,8 @@ test("a launch hook that rejects is a notice and an AcpError with its message an
 					refused: { acpError: true, message: "empty the rule file, then retry" },
 					notices: [["empty the rule file, then retry", "error"]],
 					spawnedOnRefusal: false,
-					runs: 2,
+					runs: 3,
+					afterShutdown: { acpError: true, message: "Antigravity connection closed." },
 				},
 				calls: ["acp --from-hook FROM_HOOK=1"],
 			});
