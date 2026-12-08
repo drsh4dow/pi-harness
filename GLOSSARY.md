@@ -11,7 +11,7 @@
 - **Pi host.** The one place that runs an Effect for a pi callback.
 - **Primitive.** A building block that knows no feature and owns no state.
 - **Harness entry.** An `agent/` entry this checkout ships into an agent folder, which git tracks.
-- **User agent folder.** The user's own pi agent folder, which holds what the harness does not ship: credentials, settings and sessions.
+- **User agent folder.** The user's own pi agent folder, which holds what the harness does not ship: credentials, models and sessions.
 
 ## Prompt
 

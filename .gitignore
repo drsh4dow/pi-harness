@@ -13,6 +13,7 @@
 !/agent/SYSTEM.md
 !/agent/APPEND_SYSTEM.md
 !/agent/keybindings.json
+!/agent/settings.json
 
 .worktrees
 node_modules/
