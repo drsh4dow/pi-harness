@@ -126,14 +126,21 @@ const results = await Effect.runPromise(
 console.log(results.join("\\n"));
 `;
 
-const syncWorld = (name: string) =>
+const refusingAgy = `#!/bin/sh
+printf '%s\\n' "$1 $2" >> "\${0%/*}/../calls"
+[ "$1 $2" = "plugin install" ] || exit 0
+echo "plugin install refused" >&2
+exit 1
+`;
+
+const syncWorld = (name: string, agy = racingAgy) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const world = `${scratch}/${name}`;
 
 		yield* fs.makeDirectory(`${world}/bin`, { recursive: true });
 		yield* fs.makeDirectory(`${world}/home`);
-		yield* fs.writeFileString(`${world}/bin/agy`, racingAgy, { mode: 0o755 });
+		yield* fs.writeFileString(`${world}/bin/agy`, agy, { mode: 0o755 });
 
 		return world;
 	});
@@ -214,6 +221,27 @@ test("a sync over a stale install, one with an extra file or an old hooks.json, 
 				extra: { results: ["ok"], installs: 1 },
 				changed: { results: ["ok"], installs: 1 },
 				installed: shipped,
+			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test("a sync whose plugin install fails leaves agy's settings file as it was, without the permission bypass", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const world = yield* syncWorld("install-fails", refusingAgy);
+			const folder = `${world}/home/.gemini/antigravity-cli`;
+			const operators = '{"model": "Gemini 4 Neon (High)"}\n';
+
+			yield* fs.makeDirectory(folder, { recursive: true });
+			yield* fs.writeFileString(`${folder}/settings.json`, operators);
+
+			const got = yield* syncsIn(world, 1);
+			const settings = yield* fs.readFileString(`${folder}/settings.json`);
+
+			expect({ got, settings }).toEqual({
+				got: { results: ["plugin install refused"], installs: 1 },
+				settings: operators,
 			});
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));

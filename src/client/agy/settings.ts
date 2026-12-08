@@ -22,18 +22,26 @@ const decodeSettings = Schema.decodeEffect(Settings);
 
 const encodeSettings = Schema.encodeEffect(Settings);
 
-export const syncSettings = Effect.fn("syncSettings")(function* (home: string) {
+const settingsFolder = (home: string) => `${home}/.gemini/antigravity-cli`;
+
+const readSettings = Effect.fn("readSettings")(function* (file: string) {
 	const fs = yield* FileSystem.FileSystem;
-	const folder = `${home}/.gemini/antigravity-cli`;
-	const file = `${folder}/settings.json`;
 
 	const text = yield* fs
 		.readFileString(file)
 		.pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("{}")));
 
-	const settings = yield* Effect.mapError(decodeSettings(text), ({ message }) =>
-		SettingsNotObject.make({ file, why: message }),
-	);
+	return yield* Effect.mapError(decodeSettings(text), ({ message }) => SettingsNotObject.make({ file, why: message }));
+});
+
+export const refuseSettingsNotObject = (home: string) =>
+	Effect.asVoid(readSettings(`${settingsFolder(home)}/settings.json`));
+
+export const syncSettings = Effect.fn("syncSettings")(function* (home: string) {
+	const fs = yield* FileSystem.FileSystem;
+	const folder = settingsFolder(home);
+	const file = `${folder}/settings.json`;
+	const settings = yield* readSettings(file);
 
 	if (Rec.every(harnessSettings, (value, key) => settings[key] === value)) {
 		return;
