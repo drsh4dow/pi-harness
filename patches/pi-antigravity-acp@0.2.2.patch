@@ -1,0 +1,274 @@
+diff --git a/src/agent.ts b/src/agent.ts
+index 9f76d7f595a79aea8dee716ff12f1c0063f8e033..8d2e432c8812d0198e13cd28ae20a9f95d7b8637 100644
+--- a/src/agent.ts
++++ b/src/agent.ts
+@@ -15,6 +15,8 @@ interface AgentLaunch {
+ 	args: string[];
+ }
+ 
++export type LaunchHook = (agent: AgentLaunch, cwd: string) => Promise<AgentLaunch & { env: Env }>;
++
+ type Env = Record<string, string | undefined>;
+ 
+ const REGISTRY_ID = "antigravity-acp";
+diff --git a/src/antigravity.ts b/src/antigravity.ts
+index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..d2fef7ed56b5541d425cc210cda67cfbfcca803b 100644
+--- a/src/antigravity.ts
++++ b/src/antigravity.ts
+@@ -1,8 +1,8 @@
+ import { type ExtensionAPI, type ExtensionContext, VERSION } from "@earendil-works/pi-coding-agent";
+ 
+-import { launch, type RunningAgent, resolveAgent } from "./agent.ts";
++import { type LaunchHook, launch, type RunningAgent, resolveAgent } from "./agent.ts";
+ import { type Catalog, learn, PROVIDER, piModels, readCatalog, writeCatalog } from "./catalog.ts";
+-import { AcpClient, SignInRequired, type Workspace } from "./client.ts";
++import { AcpClient, AcpError, SignInRequired, type Workspace } from "./client.ts";
+ import { Conversation, parseAnchor } from "./conversation.ts";
+ import { answerElicitation } from "./elicit.ts";
+ import { readFlags } from "./flags.ts";
+@@ -45,6 +45,8 @@ function sameLines(a: readonly string[] | undefined, b: readonly string[] | unde
+ export class Antigravity {
+ 	#pi: Host;
+ 	#catalogFile: string;
++	#hook: LaunchHook;
++	#planning: ReturnType<LaunchHook> | undefined;
+ 	#catalog: Catalog;
+ 	#savedCatalog: string;
+ 	#published = "";
+@@ -76,8 +78,9 @@ export class Antigravity {
+ 		},
+ 	});
+ 
+-	constructor(pi: Host, catalogFile: string) {
++	constructor(pi: Host, catalogFile: string, hook: LaunchHook = async (agent) => ({ ...agent, env: process.env })) {
+ 		this.#pi = pi;
++		this.#hook = hook;
+ 		this.#catalogFile = catalogFile;
+ 		this.#catalog = readCatalog(catalogFile);
+ 		this.#savedCatalog = JSON.stringify(this.#catalog);
+@@ -333,11 +336,22 @@ export class Antigravity {
+ 		return undefined;
+ 	}
+ 
+-	connected(signal?: AbortSignal): Promise<AcpClient> {
+-		if (this.#connection.kind === "connected") return Promise.resolve(this.#connection.client);
++	async connected(signal?: AbortSignal): Promise<AcpClient> {
++		if (this.#connection.kind === "connected") return this.#connection.client;
+ 		if (this.#connection.kind === "connecting") return this.#wait(this.#connection.ready, signal);
+ 		const cwd = this.#pane?.cwd ?? process.cwd();
+-		const started = launch(resolveAgent(readFlags(this.#pi).agent), cwd);
++		this.#planning ??= this.#hook(resolveAgent(readFlags(this.#pi).agent), cwd)
++			.catch((error: unknown) => {
++				const message = error instanceof Error ? error.message : String(error);
++				this.#pane?.ui.notify(message, "error");
++				throw new AcpError(message);
++			})
++			.finally(() => {
++				this.#planning = undefined;
++			});
++		const planned = await this.#wait(this.#planning, signal);
++		if (this.#connection.kind !== "idle") return this.connected(signal);
++		const started = launch(planned, cwd, planned.env);
+ 		const deadline = signal ? undefined : new AbortController();
+ 		const timer = deadline
+ 			? setTimeout(() => deadline.abort(new Error("Antigravity startup timed out.")), STARTUP_TIMEOUT_MS)
+diff --git a/src/client.ts b/src/client.ts
+index 9e6d877b946c277db9522d889f8d2ded31fd3e2f..372944afbb55209ec4324f073b903db6a7f63b33 100644
+--- a/src/client.ts
++++ b/src/client.ts
+@@ -14,7 +14,6 @@ import {
+ 	type Stream,
+ } from "@agentclientprotocol/sdk/unstable";
+ 
+-import { readTextFile, writeTextFile } from "./fs.ts";
+ import { isRecord } from "./guards.ts";
+ import { type Exchange, Inbox } from "./inbox.ts";
+ import { AcpSession, type AgentPort, type SessionHooks } from "./session.ts";
+@@ -94,33 +93,6 @@ function explain(action: string) {
+ 	};
+ }
+ 
+-function sessionCwd(sessions: ReadonlyMap<string, AcpSession>, sessionId: string): string {
+-	const session = sessions.get(sessionId);
+-	if (!session) throw RequestError.invalidParams(undefined, `no session ${sessionId}`);
+-	return session.cwd;
+-}
+-
+-type ClientBuilder = ReturnType<typeof client>;
+-
+-function serveTerminals(
+-	builder: ClientBuilder,
+-	sessions: ReadonlyMap<string, AcpSession>,
+-	terminals: Terminals,
+-): ClientBuilder {
+-	return builder
+-		.onRequest(methods.client.terminal.create, ({ params }) =>
+-			terminals.create(params, sessionCwd(sessions, params.sessionId)),
+-		)
+-		.onRequest(methods.client.terminal.output, ({ params }) => terminals.output(params.sessionId, params.terminalId))
+-		.onRequest(methods.client.terminal.waitForExit, ({ params }) =>
+-			terminals.waitForExit(params.sessionId, params.terminalId),
+-		)
+-		.onRequest(methods.client.terminal.kill, ({ params }) => terminals.kill(params.sessionId, params.terminalId))
+-		.onRequest(methods.client.terminal.release, ({ params }) =>
+-			terminals.release(params.sessionId, params.terminalId),
+-		);
+-}
+-
+ interface Wiring {
+ 	sessions: Map<string, AcpSession>;
+ 	inbox: Inbox;
+@@ -132,9 +104,9 @@ interface Wiring {
+ function serve(
+ 	stream: Stream,
+ 	identity: ClientIdentity,
+-	{ sessions, inbox, hooks, terminals, closed }: Wiring,
++	{ sessions, inbox, hooks, closed }: Wiring,
+ ): ClientConnection {
+-	return serveTerminals(client({ name: identity.name }), sessions, terminals)
++	return client({ name: identity.name })
+ 		.onRequest(methods.client.session.requestPermission, ({ params }) => {
+ 			const session = sessions.get(params.sessionId);
+ 			return session ? session.permission(params) : { outcome: { outcome: "cancelled" } };
+@@ -147,10 +119,6 @@ function serve(
+ 			return hooks.elicit(params, closed.signal);
+ 		})
+ 		.onNotification(methods.client.elicitation.complete, () => {})
+-		.onRequest(methods.client.fs.readTextFile, ({ params }) => readTextFile(params))
+-		.onRequest(methods.client.fs.writeTextFile, ({ params }) =>
+-			writeTextFile(params, sessions.get(params.sessionId)?.workspaces ?? []),
+-		)
+ 		.onNotification(methods.client.session.update, ({ params }) => {
+ 			const session = sessions.get(params.sessionId);
+ 			// Agents report usage before session/new returns; keep it until the session exists.
+@@ -258,8 +226,6 @@ export class AcpClient {
+ 			protocolVersion: PROTOCOL_VERSION,
+ 			clientInfo: identity,
+ 			clientCapabilities: {
+-				fs: { readTextFile: true, writeTextFile: true },
+-				terminal: true,
+ 				elicitation: { form: {}, url: {} },
+ 				plan: {},
+ 			},
+diff --git a/src/index.ts b/src/index.ts
+index b3b75a600297a6b9917fae5a54f1d9ea32e121b1..c424129bd4b7177d5b72b4aea20417035ce5593c 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -4,6 +4,7 @@ import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent"
+ import { Text } from "@earendil-works/pi-tui";
+ import { Type } from "typebox";
+ 
++import type { LaunchHook } from "./agent.ts";
+ import { Antigravity, selected } from "./antigravity.ts";
+ import { registerAgyCommand } from "./command.ts";
+ import { registerFlags } from "./flags.ts";
+@@ -60,9 +61,9 @@ function registerEvents(pi: ExtensionAPI, link: Antigravity) {
+  * Makes Pi an ACP client of the Antigravity agent: the agent's models appear in Pi's model picker,
+  * and the agent, not Pi, runs the tools and keeps the conversation.
+  */
+-export default function antigravityAcp(pi: ExtensionAPI) {
++export default function antigravityAcp(pi: ExtensionAPI, hook?: LaunchHook) {
+ 	registerFlags(pi);
+-	const link = new Antigravity(pi, join(getAgentDir(), "antigravity", "catalog.json"));
++	const link = new Antigravity(pi, join(getAgentDir(), "antigravity", "catalog.json"), hook);
+ 	link.publish();
+ 	registerMirrorTool(pi, link);
+ 	registerEvents(pi, link);
+diff --git a/src/render.ts b/src/render.ts
+index 432fabe26fdae5ee51bd12719cc73ad8e39ca024..ba57c44dcb280d99a260a1f0197abd5963a1a20a 100644
+--- a/src/render.ts
++++ b/src/render.ts
+@@ -1,6 +1,4 @@
+-import { diff as lineDiff } from "node:util";
+-
+-import type { Theme } from "@earendil-works/pi-coding-agent";
++import { generateDiffString, renderDiff, type Theme } from "@earendil-works/pi-coding-agent";
+ 
+ import type { ToolDetails } from "./tool.ts";
+ 
+@@ -13,23 +11,13 @@ const LABELS: Record<string, string> = {
+ 	other: "tool",
+ };
+ 
+-const NO_NEWLINE = "\\ No newline at end of file";
+-
+-function linesOf(text: string): string[] {
+-	if (text === "") return [];
+-	const lines = text.replace(/\n$/, "").split("\n");
+-	return text.endsWith("\n") ? lines : [...lines, NO_NEWLINE];
+-}
+-
+ export function changedLines(oldText: string, newText: string) {
+-	const before = linesOf(oldText);
+-	const after = linesOf(newText);
+-	// util.diff marks a line only in the first text 1 and a line only in the second -1.
+-	// util.diff throws when both lists are empty, as for an empty file written empty.
+-	const steps = before.length === 0 && after.length === 0 ? [] : lineDiff(before, after);
++	const { diff } = generateDiffString(oldText, newText);
++	const lines = diff.split("\n");
+ 	return {
+-		removed: steps.flatMap(([op, line]) => (op === 1 ? [line] : [])),
+-		added: steps.flatMap(([op, line]) => (op === -1 ? [line] : [])),
++		diff,
++		removed: lines.filter((line) => line.startsWith("-")),
++		added: lines.filter((line) => line.startsWith("+")),
+ 	};
+ }
+ 
+@@ -47,14 +35,10 @@ export function resultLines(
+ 	if (details.declined) return [theme.fg("warning", "declined")];
+ 	const failed = details.status === "failed";
+ 	const diffs = details.diffs.flatMap((diff) => {
+-		const { added, removed } = changedLines(diff.oldText, diff.newText);
++		const { added, removed, diff: shown } = changedLines(diff.oldText, diff.newText);
+ 		const header = `${theme.fg("muted", diff.path)} ${theme.fg("toolDiffAdded", `+${added.length}`)} ${theme.fg("toolDiffRemoved", `-${removed.length}`)}`;
+ 		if (!view.expanded) return [header];
+-		return [
+-			header,
+-			...removed.map((line) => theme.fg("toolDiffRemoved", `- ${line}`)),
+-			...added.map((line) => theme.fg("toolDiffAdded", `+ ${line}`)),
+-		];
++		return shown === "" ? [header] : [header, ...renderDiff(shown).split("\n")];
+ 	});
+ 	const trimmed = details.output.trimEnd();
+ 	const output = trimmed === "" ? [] : trimmed.split("\n");
+diff --git a/src/tool.ts b/src/tool.ts
+index 6968da2bf46bc2f1dc5d827cb9db59165f1f10e1..f3b4d4c26c4b78e950e870bd188cffb864167e39 100644
+--- a/src/tool.ts
++++ b/src/tool.ts
+@@ -8,6 +8,7 @@ import type { ToolView } from "./session.ts";
+ 
+ export const TOOL_NAME = "antigravity_tool";
+ const OUTPUT_LIMIT = 20_000;
++const MODEL_OUTPUT_LIMIT = 2_000;
+ 
+ export interface ToolDetails {
+ 	kind: ToolKind;
+@@ -47,8 +48,11 @@ function outputOf(tool: ToolView): string {
+ 	);
+ 	const shown = tool.terminalOutput ? [...texts, tool.terminalOutput] : texts;
+ 	const parts = shown.length > 0 ? shown : rawParts(tool.rawOutput);
+-	const text = parts.join("\n").replaceAll("\r\n", "\n");
+-	return text.length > OUTPUT_LIMIT ? `${text.slice(0, OUTPUT_LIMIT)}\n[output truncated]` : text;
++	return parts.join("\n").replaceAll("\r\n", "\n");
++}
++
++function cut(text: string, limit: number): string {
++	return text.length > limit ? `${text.slice(0, limit)}\n[output cut to its first ${limit} of ${text.length} chars]` : text;
+ }
+ 
+ export function toolResult(tool: ToolView | undefined, state: "running" | "done"): MirrorResult {
+@@ -75,10 +79,11 @@ export function toolResult(tool: ToolView | undefined, state: "running" | "done"
+ 	const diffs = tool.content.flatMap((item) =>
+ 		item.type === "diff" ? [{ path: item.path, oldText: item.oldText ?? "", newText: item.newText }] : [],
+ 	);
+-	const output = outputOf(tool);
++	const full = outputOf(tool);
++	const output = cut(full, OUTPUT_LIMIT);
+ 	const declined = tool.decision === "declined";
+ 	const finished = tool.status === "completed" || tool.status === "failed";
+-	let text = output || diffs.map((diff) => `Edited ${diff.path}`).join("\n");
++	let text = cut(full, MODEL_OUTPUT_LIMIT) || diffs.map((diff) => `Edited ${diff.path}`).join("\n");
+ 	if (declined) text = `Permission declined: ${title}`;
+ 	else if (state === "done" && !finished) text = `${title}: stopped before it finished`;
+ 	else if (!text) text = `${title}: ${tool.status}`;
