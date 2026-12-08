@@ -123,7 +123,11 @@ const worktree = Str.replace(/\/devtools\/driver\/world$/u, "")(import.meta.dirn
 const linkAgent = Effect.fn("linkAgent")(function* (layout: Layout, humanAgent: string) {
 	const fs = yield* FileSystem.FileSystem;
 	const gitignore = yield* fs.readFileString(`${worktree}/.gitignore`);
-	const shipped = yield* Effect.filter(harnessEntries(gitignore), (entry) => fs.exists(`${worktree}/agent/${entry}`));
+
+	const shipped = yield* Effect.filter(
+		Arr.filter(harnessEntries(gitignore), (entry) => entry !== "settings.json"),
+		(entry) => fs.exists(`${worktree}/agent/${entry}`),
+	);
 
 	yield* Effect.forEach(shipped, (entry) => fs.symlink(`${worktree}/agent/${entry}`, `${layout.agent}/${entry}`));
 	yield* fs.symlink(`${humanAgent}/auth.json`, `${layout.agent}/auth.json`);
