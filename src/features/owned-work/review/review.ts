@@ -15,6 +15,7 @@ import { Draft, type LedgerState } from "#src/features/owned-work/step.ts";
 import {
 	type Answer,
 	BadDelegate,
+	type DelegateOutcome,
 	FailReason,
 	Outcome,
 	type Reviewed,
@@ -112,7 +113,7 @@ const reviewedOf = (
 		return { record: { ...target, result, verifier, answer: file }, escalation: escalationOf(fails, target) };
 	});
 
-export const outcomeOf = (ended: Ended): Outcome => {
+export const outcomeOf = (ended: Ended): DelegateOutcome => {
 	const { end, reply } = ended;
 
 	return Option.match(reply, {
