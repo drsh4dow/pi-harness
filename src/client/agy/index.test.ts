@@ -12,9 +12,11 @@ import {
 	agentTools,
 	isHarnessSession,
 	launchArgs,
+	PI_OWNED_WORK_BRIEF,
 	PI_OWNED_WORK_ROLE,
 	printOutputOf,
 	printRun,
+	rootSessionEnv,
 	sessionRole,
 	sessionSettings,
 } from "./index.ts";
@@ -63,6 +65,33 @@ test.each([
 		}),
 	),
 );
+
+test("a root session's env marks a root harness session, drops the caller's owned-work variables and puts the bin folder first on PATH", () => {
+	const env: Readonly<Record<string, string>> = rootSessionEnv({
+		binDir: "/pi/agent/bin",
+		env: {
+			HOME: "/home/u",
+			PATH: "/usr/bin:/bin",
+			EDITOR: undefined,
+			PI_HARNESS_AGY: "0",
+			PI_OWNED_WORK_ROLE: "leaf",
+			PI_OWNED_WORK_LEVEL: "3",
+			PI_OWNED_WORK_SLICE: "review",
+			[PI_OWNED_WORK_BRIEF]: "/state/briefs/review.json",
+		},
+	});
+
+	expect(env).toEqual({
+		HOME: "/home/u",
+		PATH: "/pi/agent/bin:/usr/bin:/bin",
+		PI_HARNESS_AGY: "1",
+		PI_OWNED_WORK_ROLE: "root",
+	});
+});
+
+test("with no PATH to inherit, a root session's PATH is the bin folder alone", () => {
+	expect(rootSessionEnv({ binDir: "/pi/agent/bin", env: {} }).PATH).toBe("/pi/agent/bin");
+});
 
 test.each([
 	{
