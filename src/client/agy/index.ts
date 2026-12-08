@@ -35,6 +35,8 @@ export const PI_OWNED_WORK_ROLE = "PI_OWNED_WORK_ROLE";
 
 export const PI_OWNED_WORK_BRIEF = "PI_OWNED_WORK_BRIEF";
 
+export type Host = "pi" | "agy";
+
 export const isHarnessSession = (env: Readonly<Record<string, string | undefined>>): boolean =>
 	env[PI_HARNESS_AGY] === "1";
 

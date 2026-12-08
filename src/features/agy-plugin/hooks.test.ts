@@ -153,7 +153,10 @@ test("a root write or edit outside its state, its session folder and /tmp is den
 			);
 
 			const expected = yield* Effect.forEach(outside, (path) =>
-				Effect.all([denial(refusalOf({ tool: "write", path })), denial(refusalOf({ tool: "edit", path }))]),
+				Effect.all([
+					denial(refusalOf({ tool: "write", path, host: "agy" })),
+					denial(refusalOf({ tool: "edit", path, host: "agy" })),
+				]),
 			);
 
 			expect(answers).toEqual(expected);
