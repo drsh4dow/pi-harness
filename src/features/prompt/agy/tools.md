@@ -23,7 +23,7 @@ In place of `delegate`, `wait` and `group`, start each delegate with ow-spawn in
 4. Read each result with `hc read <name> | grep "^ow-spawn:"`. The delegate's own output fills the rest of its terminal, so this prints only ow-spawn's lines. The last of them is one of these:
    - `ow-spawn: not started: <why>`. The delegate never ran and has no answer file.
    - `ow-spawn: answered answer=<file>`.
-   - `ow-spawn: errored answer=<file>`, with the reason on the line above.
+   - `ow-spawn: errored`, with the reason on the line above. The delegate gave no answer, so this line names no answer file.
 
 A `--reviews` run adds ` verdict=<pass|pass+notes|fail|incomplete> <file>` to the `answered` line, the verdict the merge gate reads, or ` verdict=unrecorded` with the reason on the line above. From the second failed review of a PR on, the line above the last line names the next step. Exit code 0 means the delegate answered and, on a `--reviews` run, its verdict is recorded. Every other run exits 1.
 </delegation>
