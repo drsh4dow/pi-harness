@@ -11,7 +11,14 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { agyModel, agyReady, agyRootProvider, globalRuleTextMessage, syncPlugin } from "#src/client/agy/index.ts";
+import {
+	agyModel,
+	agyReady,
+	agyRootProvider,
+	globalRuleTextMessage,
+	settingsNotObjectMessage,
+	syncPlugin,
+} from "#src/client/agy/index.ts";
 import { accountOf, type PlanReader, roomiestAccount } from "#src/features/claude-accounts/index.ts";
 import { BadDelegate } from "./work.ts";
 
@@ -222,6 +229,7 @@ const agyPreflight = Effect.gen(function* () {
 	Effect.catchTags({
 		AgyError: ({ args, why }) => Effect.fail(`${Arr.join(args, " ")} failed: ${why}: ${unready}`),
 		GlobalRuleText: (error) => Effect.fail(`${globalRuleTextMessage(error)}, or name another model`),
+		SettingsNotObject: (error) => Effect.fail(`${settingsNotObjectMessage(error)}, or name another model`),
 		PlatformError: ({ message }) => Effect.fail(`${message}: ${unready}`),
 	}),
 );

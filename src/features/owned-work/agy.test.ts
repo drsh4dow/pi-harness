@@ -167,6 +167,32 @@ test("a review delegate under a HOME whose global rule file holds text is refuse
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
+test("a review delegate under a HOME whose agy settings file holds no JSON object is refused with BadDelegate naming the file, before the plugin installs", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const world = `${scratch}/settings-broken`;
+			const home = `${world}/user`;
+			const settings = `${home}/.gemini/antigravity-cli/settings.json`;
+
+			yield* fs.makeDirectory(`${home}/.gemini/antigravity-cli`, { recursive: true });
+			yield* fs.writeFileString(settings, "[]");
+
+			const config = ConfigProvider.layer(ConfigProvider.fromUnknown({ HOME: home }));
+			const got = yield* delegateOnAgy(Layer.merge(agyAnswering(world, "SUCCESS"), config), review);
+
+			expect({ ...got, calls: yield* linesIn(`${world}/calls`) }).toEqual({
+				isError: true,
+				details: {
+					error: "BadDelegate",
+					message: `model agy/gemini-4-neon-xhigh, which the alias review names, runs on agy, which could not start its delegate: agy's settings file does not hold a JSON object, so pi cannot set its keys in it: fix or delete ${settings}, or name another model`,
+				},
+				started: [],
+				calls: ["usage --json"],
+			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
 const agyNames = [
 	{ name: "the review alias", named: review },
 	{ name: "a spelled agy/gemini-4-neon-xhigh", named: spelled },

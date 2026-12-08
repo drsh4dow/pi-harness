@@ -16,6 +16,8 @@ export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } fr
 
 export { agentTools, type AgyError, agyReady, globalRuleTextMessage, pluginFiles, syncPlugin } from "./plugin.ts";
 
+export { settingsNotObjectMessage } from "./settings.ts";
+
 export { syncSkillMask } from "./skill-mask.ts";
 
 export { transcriptTexts, withoutLineNumbers } from "./transcript.ts";

@@ -111,13 +111,14 @@ esac
 const syncScript = (count: number) => `
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
-import { globalRuleTextMessage, syncPlugin } from "#src/client/agy/index.ts";
+import { globalRuleTextMessage, settingsNotObjectMessage, syncPlugin } from "#src/client/agy/index.ts";
 
 const sync = syncPlugin({ binDir: "/pi/agent/bin", home: Bun.env.HOME ?? "" }).pipe(
 	Effect.as("ok"),
 	Effect.catchTags({
 		AgyError: ({ why }) => Effect.succeed(why),
 		GlobalRuleText: (error) => Effect.succeed(globalRuleTextMessage(error)),
+		SettingsNotObject: (error) => Effect.succeed(settingsNotObjectMessage(error)),
 	}),
 );
 const results = await Effect.runPromise(
@@ -288,5 +289,52 @@ test("a sync under global rule files that are empty, blank, missing, linked to /
 			const got = yield* syncsIn(world, 1);
 
 			expect(got).toEqual({ results: ["ok"], installs: 1 });
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+const settingsIn = (world: string) => `${world}/home/.gemini/antigravity-cli/settings.json`;
+
+test("a sync sets the harness keys in agy's settings file, and a later sync leaves the file as it is", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const world = yield* syncWorld("settings");
+
+			const first = yield* syncsIn(world, 1);
+			const written = yield* fs.readFileString(settingsIn(world));
+			const { ino, mtime } = yield* fs.stat(settingsIn(world));
+			const later = yield* syncsIn(world, 1);
+			const after = yield* fs.stat(settingsIn(world));
+
+			expect({ first, written, later, ino: after.ino, mtime: after.mtime }).toEqual({
+				first: { results: ["ok"], installs: 1 },
+				written: '{\n  "toolPermission": "always-proceed"\n}\n',
+				later: { results: ["ok"], installs: 0 },
+				ino,
+				mtime,
+			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test("a sync under a settings file that holds no JSON object names the file, leaves it as it was and installs nothing", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const world = yield* syncWorld("settings-broken");
+
+			yield* fs.makeDirectory(`${world}/home/.gemini/antigravity-cli`, { recursive: true });
+			yield* fs.writeFileString(settingsIn(world), "[]\n");
+
+			const got = yield* syncsIn(world, 1);
+
+			expect({ got, left: yield* fs.readFileString(settingsIn(world)) }).toEqual({
+				got: {
+					results: [
+						`agy's settings file does not hold a JSON object, so pi cannot set its keys in it: fix or delete ${settingsIn(world)}`,
+					],
+					installs: 0,
+				},
+				left: "[]\n",
+			});
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
