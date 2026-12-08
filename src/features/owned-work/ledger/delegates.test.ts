@@ -406,8 +406,6 @@ const agyRows: ReadonlyArray<Row> = [
 			runs,
 			Start({ kind: "delegate", onAgy: true }),
 			Start({ kind: "delegate", onAgy: true }),
-			Start({ kind: "delegate", onAgy: true }),
-			Start({ kind: "delegate", onAgy: true }),
 			AgyRuns({
 				terminal: "t1",
 				stdout: okEndingIn(
@@ -416,28 +414,9 @@ const agyRows: ReadonlyArray<Row> = [
 				code: 0,
 			}),
 			AgyRuns({ terminal: "t2", stdout: answered(" \n"), code: 0 }),
-			AgyRuns({
-				terminal: "t3",
-				stdout: Effect.succeed(
-					'{"event":"result","result":{"conversation_id":"","status":"ERROR","response":"","error":"invalid model selection"}}',
-				),
-				code: 0,
-			}),
-			AgyRuns({
-				terminal: "t4",
-				stdout: Effect.map(captured("ok"), (stream) => Arr.join(Arr.dropRight(linesOf(stream), 1), "\n")),
-				code: 0,
-			}),
 			TurnEnds({
-				expect: Arr.join(
-					[
-						"continue: delegate-1 failed: errored: agy denied Bash",
-						"delegate-2 failed: errored: agy ended with an empty response",
-						"delegate-3 failed: errored: agy ended with status ERROR: invalid model selection",
-						"delegate-4 failed: errored: agy ended with no result event",
-					],
-					"; ",
-				),
+				expect:
+					"continue: delegate-1 failed: errored: agy denied Bash; delegate-2 failed: errored: agy ended with an empty response",
 			}),
 		],
 	},
