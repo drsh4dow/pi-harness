@@ -20,6 +20,8 @@ export { transcriptTexts, withoutLineNumbers } from "./transcript.ts";
 
 export const agyModel = "gemini-4-neon-xhigh";
 
+export const agyRootProvider = "antigravity";
+
 export const PI_HARNESS_AGY = "PI_HARNESS_AGY";
 
 export const PI_AGY_HOOK_REBUILT = "PI_AGY_HOOK_REBUILT";
