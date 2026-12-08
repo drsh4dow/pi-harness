@@ -2,15 +2,13 @@ import { expect, test } from "bun:test";
 
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 
-import { HookInput } from "#src/client/agy/index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
 import { type PiCall, piCallOf } from "./translate.ts";
 
-const decodeInput = Schema.decodeUnknownEffect(HookInput);
+type Payload = (typeof recordedPayloads.PreToolUse)[keyof typeof recordedPayloads.PreToolUse];
 
-const recorded: ReadonlyArray<{ readonly payload: unknown; readonly call: PiCall }> = [
+const recorded: ReadonlyArray<{ readonly payload: Payload; readonly call: PiCall }> = [
 	{
 		payload: recordedPayloads.PreToolUse.write_file,
 		call: { toolName: "write", input: { path: "/home/u/work/new.txt", content: "one two three" } },
@@ -31,8 +29,7 @@ test.each(recorded)(
 	({ payload, call }) =>
 		Effect.runPromise(
 			Effect.gen(function* () {
-				const input = yield* decodeInput(payload);
-				const translated = input.hookEventName === "SessionStart" ? Option.none() : yield* piCallOf(input.toolCall);
+				const translated = yield* piCallOf(payload.toolCall);
 
 				expect(translated).toEqual(Option.some(call));
 			}),
