@@ -30,6 +30,6 @@ Give anything the human must read or review inline in your reply, or as a file i
 `ow delegate` takes each `delegate` parameter a guide names as the flag of the same name in kebab case: `--name`, `--role`, `--model`, `--cwd`, `--goal`, `--message`, `--reviews`, `--allow-publish`, `--instructions-file`, `--design`, `--state`, `--group` and `--continues`. So `instructionsFile: <path>` is `--instructions-file <path>`, and `allowPublish: true` is `--allow-publish`. Write a long brief to a file under `/tmp` and pass it with `--message-file` in place of `--message`:
 
 1. Write the brief to `/tmp/<name>.md`.
-2. Start the delegate with `ow delegate --name <name> --role leaf --model <alias> --goal "<one sentence>" --message-file /tmp/<name>.md`. Start independent delegates one after another, and give the delegates of one piece of work the same `--group "<words>"`.
+2. Start the delegate with `ow delegate --name "<name>" --role leaf --model <alias> --goal "<one sentence>" --message-file "/tmp/<name>.md"`. Start independent delegates one after another, and give the delegates of one piece of work the same `--group "<words>"`.
 3. End your turn. pi wakes you with each answer, and with the verdict of a `--reviews` run.
 </delegation>

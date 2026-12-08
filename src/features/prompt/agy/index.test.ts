@@ -146,7 +146,7 @@ test("inside pi, the root's prompt starts work with ow and ends its turn, and na
 
 			const held = [
 				"ow watch --name <name>",
-				"ow delegate --name <name> --role leaf",
+				'ow delegate --name "<name>" --role leaf',
 				"end your turn",
 				"</delegation>\n\n<rules>",
 			];
