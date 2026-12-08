@@ -1,8 +1,10 @@
-import { afterAll, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 
 import { Act, type Row, runRow } from "#src/features/owned-work/ledger/ledger.fixture.ts";
+import { Out } from "#src/features/owned-work/ledger/out/index.ts";
 import { exit, sessionRoot } from "#src/features/owned-work/ledger/world.fixture.ts";
 
 const { Hook, Start, Answer, End, Group, Cancel, Running, TurnEnds, Wakes, Killed, Leftovers, Pause } = Act;
@@ -19,7 +21,33 @@ const delegate = Start({ kind: "delegate" });
 
 const freezes = Act.Drive({ run: (world) => Effect.asVoid(world.ledger.freeze) });
 
+const liveIs = (expected: ReadonlyArray<object>) =>
+	Act.Drive({
+		run: (world) =>
+			Effect.map(world.ledger.live, (live) => {
+				expect<ReadonlyArray<object>>(Arr.map(live, Out.live)).toEqual(expected);
+			}),
+	});
+
 const rows: ReadonlyArray<Row> = [
+	{
+		name: "the live work is every piece still running, with its name, its terminal and the group that holds it, and no work that settled",
+		role: "root",
+		acts: [
+			runs,
+			watch,
+			Start({ kind: "serve" }),
+			Start({ kind: "delegate", group: "review" }),
+			End({ terminal: "t1", end: exit(0) }),
+			liveIs([
+				{ ref: "serve-2", kind: "serve", name: "dev server", terminal: "t2" },
+				{ ref: "delegate-3", kind: "delegate", name: "Review 1", terminal: "t3", group: "group-4" },
+				{ ref: "group-4", kind: "group", name: "review" },
+			]),
+			Answer({ terminal: "t3", text: "a", end: exit(0) }),
+			TurnEnds({ expect: "continue: watch-1 fired 0 (log watch.log): tail; group-4 [delegate-3 done: a]" }),
+		],
+	},
 	{
 		name: "what a session switch would stop is the live work the agent holds, a group standing for its members, and all but its serves will wake it",
 		role: "root",

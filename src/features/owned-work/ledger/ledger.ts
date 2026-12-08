@@ -22,6 +22,7 @@ import {
 	type GroupRequest,
 	type Handle,
 	type LedgerError,
+	type LiveWork,
 	MonotonicNanos,
 	type NameTaken,
 	type NotContinuable,
@@ -37,7 +38,7 @@ import { continuationOf } from "./continuation/index.ts";
 import { type CommandRequest, framedArgv, serveReady, startTimeNow, watchTail } from "./frame/index.ts";
 import { liveDelegates } from "./lifetime/index.ts";
 import { Transitions } from "./transitions.ts";
-import { type Wait, Waiting } from "./waiting/index.ts";
+import { type Peeked, type Wait, Waiting } from "./waiting/index.ts";
 
 type SpawnError = HcError | PlatformError.PlatformError;
 
@@ -65,8 +66,10 @@ export class Ledger extends Context.Service<
 		readonly runStarted: Effect.Effect<void>;
 		readonly turnEnded: Effect.Effect<Verdict>;
 		readonly wait: Wait;
+		readonly peek: Wait<Peeked>;
 		readonly wentIdle: Effect.Effect<void>;
 		readonly running: Effect.Effect<ReadonlyArray<WorkRef>>;
+		readonly live: Effect.Effect<ReadonlyArray<LiveWork>>;
 		readonly freeze: Effect.Effect<LedgerState>;
 	}
 >()("pi-harness/features/owned-work/ledger/ledger") {}
@@ -286,8 +289,12 @@ export const ledgerLayer = (
 				runStarted: Effect.asVoid(apply(kit, Transitions.runStarted)),
 				turnEnded: apply(kit, Transitions.turnEnded),
 				wait: Waiting.waitOn(kit.state, (scope) => apply(kit, (current) => Waiting.take(current, scope))),
+				peek: Waiting.waitOn(kit.state, (scope) =>
+					Effect.map(SubscriptionRef.get(kit.state), (current) => Waiting.peek(current, scope)),
+				),
 				wentIdle: Effect.asVoid(apply(kit, Transitions.wentIdle)),
 				running: Effect.map(SubscriptionRef.get(kit.state), Transitions.running),
+				live: Effect.map(SubscriptionRef.get(kit.state), Transitions.live),
 				freeze: Effect.andThen(Semaphore.take(kit.lock, 1), SubscriptionRef.get(kit.state)),
 			};
 		}),

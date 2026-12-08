@@ -195,6 +195,8 @@ export interface Handle {
 	readonly ready: Option.Option<boolean>;
 }
 
+export type LiveWork = Pick<Handle, "ref" | "kind" | "terminal" | "group"> & { readonly name: string };
+
 export type WorkEntry = Data.TaggedEnum<{
 	DelegateStarted: {
 		readonly handle: WorkRef;

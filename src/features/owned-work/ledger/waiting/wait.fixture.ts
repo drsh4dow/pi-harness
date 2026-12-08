@@ -7,31 +7,48 @@ import * as Latch from "effect/Latch";
 import * as Option from "effect/Option";
 
 import { Act } from "#src/features/owned-work/ledger/act.fixture.ts";
+import type { LedgerFailure } from "#src/features/owned-work/ledger/ledger.ts";
 import { Out } from "#src/features/owned-work/ledger/out/index.ts";
 import { showAll, type World } from "#src/features/owned-work/ledger/world.fixture.ts";
 import { WorkRef } from "#src/features/owned-work/work.ts";
-import type { Waited } from "./index.ts";
+import type { Peeked, Waited } from "./index.ts";
 
 const noneIfEmpty = (shown: string) => (shown === "" ? "none" : shown);
 
 const showWaited = ({ results, running }: Waited): string =>
 	`${noneIfEmpty(showAll(results))} | running ${noneIfEmpty(Arr.join(running, ", "))}`;
 
-export const waitStarts = (refs?: ReadonlyArray<string>) =>
-	Act.Drive({
-		run: (world) =>
-			Effect.gen(function* () {
-				const stop = yield* Latch.make();
-				const scope = Option.map(Option.fromUndefinedOr(refs), Arr.map(WorkRef));
+const showPeeked = ({ ready, running }: Peeked): string =>
+	`ready ${noneIfEmpty(Arr.join(ready, ", "))} | running ${noneIfEmpty(Arr.join(running, ", "))}`;
 
-				const reply = world.ledger.wait(scope, stop.await).pipe(
-					Effect.tap(({ results }) => Effect.sync(() => world.delivered.push(...results))),
-					Effect.match({ onFailure: (error) => Out.error(error).message, onSuccess: showWaited }),
-				);
+type Scope = Option.Option<ReadonlyArray<WorkRef>>;
 
-				world.waits.push({ reply: yield* Effect.forkIn(reply, world.scope), stop });
-			}),
-	});
+const starts =
+	(replyOf: (world: World, scope: Scope, stop: Effect.Effect<void>) => Effect.Effect<string, LedgerFailure>) =>
+	(refs?: ReadonlyArray<string>) =>
+		Act.Drive({
+			run: (world) =>
+				Effect.gen(function* () {
+					const stop = yield* Latch.make();
+					const scope = Option.map(Option.fromUndefinedOr(refs), Arr.map(WorkRef));
+
+					const reply = Effect.match(replyOf(world, scope, stop.await), {
+						onFailure: (error) => Out.error(error).message,
+						onSuccess: (shown) => shown,
+					});
+
+					world.waits.push({ reply: yield* Effect.forkIn(reply, world.scope), stop });
+				}),
+		});
+
+export const waitStarts = starts((world, scope, stop) =>
+	world.ledger.wait(scope, stop).pipe(
+		Effect.tap(({ results }) => Effect.sync(() => world.delivered.push(...results))),
+		Effect.map(showWaited),
+	),
+);
+
+export const peekStarts = starts((world, scope, stop) => Effect.map(world.ledger.peek(scope, stop), showPeeked));
 
 const firstWait = (world: World) => Effect.orDie(Effect.fromNullishOr(world.waits[0]));
 

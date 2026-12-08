@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -8,9 +9,9 @@ import { exit, sessionRoot } from "#src/features/owned-work/ledger/world.fixture
 import { messageOf } from "#src/features/owned-work/session/index.ts";
 import { Outcome, WorkRef } from "#src/features/owned-work/work.ts";
 import { Waiting } from "./index.ts";
-import { together, waitEnds, waitReturns, waitStarts, waitStops, waitsBlocking } from "./wait.fixture.ts";
+import { peekStarts, together, waitEnds, waitReturns, waitStarts, waitStops, waitsBlocking } from "./wait.fixture.ts";
 
-const { Hook, Start, Answer, End, TurnEnds } = Act;
+const { Hook, Start, Answer, End, TurnEnds, Wakes } = Act;
 
 const runs = Hook({ event: "run starts" });
 
@@ -118,9 +119,87 @@ const rows: ReadonlyArray<Row> = [
 			Hook({ event: "goes idle" }),
 		],
 	},
+	{
+		name: "a peek blocks until a job it is for settles and names it, every peek after it names it again, and the turn's end still delivers its result",
+		role: "owner",
+		acts: [
+			runs,
+			Start({ kind: "watch" }),
+			Start({ kind: "watch", name: "lint" }),
+			peekStarts(["watch-2"]),
+			End({ terminal: "t1", end: exit(0) }),
+			waitsBlocking(1),
+			End({ terminal: "t2", end: exit(0) }),
+			waitReturns("ready watch-1, watch-2 | running none"),
+			peekStarts(),
+			waitReturns("ready watch-1, watch-2 | running none"),
+			TurnEnds({ expect: `continue: ${fired("watch-1")}; ${fired("watch-2")}` }),
+		],
+	},
+	{
+		name: "a job that settles under a peek whose agent went idle still wakes the agent, and the peek then finds nothing left",
+		role: "root",
+		acts: [
+			runs,
+			Start({ kind: "watch" }),
+			peekStarts(),
+			Hook({ event: "goes idle" }),
+			End({ terminal: "t1", end: exit(0) }),
+			waitReturns("ready none | running none"),
+			Wakes({ expect: [fired("watch-1")] }),
+		],
+	},
+	{
+		name: "a stopped peek names the jobs still running, and a peek for a job the agent does not hold is refused",
+		role: "owner",
+		acts: [
+			runs,
+			Start({ kind: "watch" }),
+			peekStarts(),
+			waitStops,
+			waitReturns("ready none | running watch-1"),
+			peekStarts(["watch-9"]),
+			waitReturns("no work is called watch-9"),
+			End({ terminal: "t1", end: exit(0) }),
+			TurnEnds({ expect: `continue: ${fired("watch-1")}` }),
+		],
+	},
 ];
 
 test.each(rows)("$name", (row) => Effect.runPromise(runRow(row)));
+
+const queued = "A message from the human is queued. If it does not follow this reply, end your turn to receive it.";
+
+test.each([
+	{
+		name: "that found a result tells the agent to end its turn for it",
+		peeked: { ready: ["watch-1"], running: ["watch-2"] },
+		messagePending: false,
+		note: "watch-1 settled, and each result reaches you once you end your turn.",
+	},
+	{
+		name: "that stopped early names the jobs still running",
+		peeked: { ready: [], running: ["watch-2"] },
+		messagePending: false,
+		note: "watch-2 still run. Call wait again, or end your turn and each result wakes you.",
+	},
+	{
+		name: "that a queued message stopped says so",
+		peeked: { ready: [], running: ["watch-2"] },
+		messagePending: true,
+		note: `watch-2 still run, and each result wakes you once you end your turn. ${queued}`,
+	},
+	{
+		name: "with nothing to wait for says so",
+		peeked: { ready: [], running: [] },
+		messagePending: false,
+		note: "No result waits, and nothing you waited for runs.",
+	},
+])("a peek $name", ({ peeked, messagePending, note }) => {
+	const refs = { ready: Arr.map(peeked.ready, WorkRef), running: Arr.map(peeked.running, WorkRef) };
+
+	expect<object>(Waiting.peekOut(refs, messagePending)).toEqual({ ...peeked, messagePending, note });
+});
 
 test("each result in a wait's reply reads exactly as its wake does", () =>
 	Effect.runPromise(
