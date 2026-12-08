@@ -8,6 +8,7 @@ export {
 	type RunSpec,
 	TerminalAddress,
 	TerminalEnd,
+	terminalName,
 	terminalNameOf,
 	type TerminalSnapshot,
 } from "./hc/index.ts";
