@@ -64,6 +64,23 @@ test("a build stamps the sources it bundled, inlines its record, and drifts once
 		}).pipe(Effect.provide(services)),
 	));
 
+test("eight builds racing to one bundle, three rounds over, all succeed and leave only the bundle and its bytecode", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const folder = yield* folderFor("racing");
+			const files = { entry: `${folder}/entry.ts`, outfile: `${folder}/build/hook.js` };
+			const racing = Effect.replicateEffect(buildHook(files), 8, { concurrency: "unbounded", discard: true });
+
+			yield* fs.writeFileString(files.entry, 'console.log("hook");\n');
+			yield* Effect.replicateEffect(racing, 3, { discard: true });
+
+			const left = yield* fs.readDirectory(`${folder}/build`);
+
+			expect(Arr.sort(left, Order.String)).toEqual(["hook.js", "hook.js.jsc"]);
+		}).pipe(Effect.provide(services)),
+	));
+
 test("a source that does not parse fails the build with the bundler's file, line and message, and writes no bundle", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
