@@ -4,23 +4,9 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { dispatch } from "./dispatch.ts";
-
-const session = {
-	conversationId: "7d1f6c1e-0b1f-4f0a-9a43-2f3c5a1d9e10",
-	cwd: "/home/u/repo",
-	transcriptPath: "/home/u/.gemini/antigravity-cli/brain/7d1f6c1e/.system_generated/logs/transcript_full.jsonl",
-	workspacePaths: ["/home/u/repo"],
-};
-
-const toolCall = { id: "toolu_01", name: "run_command", args: { CommandLine: "bun test" } };
+import { recordedPayloads } from "./payloads.fixture.ts";
 
 const encode = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
-
-const payloads = {
-	SessionStart: { ...session, hookEventName: "SessionStart" },
-	PreToolUse: { ...session, hookEventName: "PreToolUse", toolCall },
-	PostToolUse: { ...session, hookEventName: "PostToolUse", toolCall, error: "" },
-};
 
 const harness = { PI_HARNESS_AGY: "1", PI_OWNED_WORK_ROLE: "root" };
 
@@ -37,7 +23,11 @@ test("in a harness session a handler that dies denies the tool call with its def
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const answers = yield* Effect.forEach(
-				[payloads.SessionStart, payloads.PreToolUse, payloads.PostToolUse],
+				[
+					recordedPayloads.SessionStart,
+					recordedPayloads.PreToolUse.run_command,
+					recordedPayloads.PostToolUse.run_command,
+				],
 				(payload) => Effect.flatMap(encode(payload), (stdin) => answerTo(stdin, harness)),
 			);
 
