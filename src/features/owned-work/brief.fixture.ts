@@ -16,6 +16,7 @@ import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { Gh, GhError } from "#src/client/github/index.ts";
 import { type Design, piHost } from "#src/client/pi/index.ts";
 import { ClaudeUsage, ClaudeUsageError } from "#src/client/providers/index.ts";
+import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import type { DelegateParams } from "./brief/index.ts";
 import type { Brief, ChildRole } from "./child.ts";
 import { continueMessage, Ledger } from "./ledger/index.ts";
@@ -160,7 +161,7 @@ const unread = Effect.fail(ClaudeUsageError.make({ message: "this test reads no 
 const noMeters = Layer.mock(ClaudeUsage)({ plan: () => unread, probe: () => unread });
 
 export const services = Layer.mergeAll(
-	Layer.provideMerge(briefSourcesLayer, NodeServices.layer),
+	Layer.provideMerge(Layer.merge(briefSourcesLayer, sourceStampLayer), NodeServices.layer),
 	ledger,
 	home,
 	gh,

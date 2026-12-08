@@ -15,6 +15,7 @@ import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { Gh } from "#src/client/github/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
+import { SourceStamp } from "#src/client/source-stamp/index.ts";
 import { type ChildRole, Self } from "#src/features/owned-work/child.ts";
 import { Ledger } from "#src/features/owned-work/ledger/index.ts";
 import { modelTable } from "#src/features/owned-work/models.ts";
@@ -27,6 +28,7 @@ const runtime = piHost(
 		Layer.mock(Ledger)({}),
 		Layer.mock(Gh)({}),
 		Layer.mock(ClaudeUsage)({}),
+		Layer.mock(SourceStamp)({}),
 	),
 );
 
@@ -212,6 +214,7 @@ const commandRuntime = piHost(
 		}),
 		Layer.mock(Gh)({}),
 		Layer.mock(ClaudeUsage)({}),
+		Layer.mock(SourceStamp)({}),
 	),
 );
 

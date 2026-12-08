@@ -12,6 +12,7 @@ import * as Option from "effect/Option";
 
 import { PiCli, piCliLayer, type StagedBrief } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
+import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import { modelNameOf, modelOf, modelTable } from "./models.ts";
 
 const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
@@ -34,7 +35,7 @@ const registry = [
 
 const staging = `${Bun.env["TMPDIR"] ?? "/tmp"}/child-provider-test-${String(process.pid)}`;
 
-const cli = Layer.provideMerge(piCliLayer(["/entrypoint.ts"]), NodeServices.layer);
+const cli = Layer.provideMerge(Layer.merge(piCliLayer(["/entrypoint.ts"]), sourceStampLayer), NodeServices.layer);
 
 const runtime = ManagedRuntime.make(Layer.merge(cli, Layer.mock(ClaudeUsage)({})));
 

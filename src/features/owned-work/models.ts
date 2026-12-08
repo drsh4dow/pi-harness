@@ -15,7 +15,9 @@ import {
 	agyModel,
 	agyReady,
 	agyRootProvider,
+	buildHook,
 	globalRuleTextMessage,
+	hookFiles,
 	settingsNotObjectMessage,
 	syncPlugin,
 } from "#src/client/agy/index.ts";
@@ -216,7 +218,9 @@ const placementOf = Effect.fn("placementOf")(function* (ctx: ModelCaller, { spel
 	return { provider: roomiest.id, id: model.id };
 });
 
-const agentBin = `${import.meta.dirname}/../../../agent/bin`;
+const agentDir = `${import.meta.dirname}/../../../agent`;
+
+const agentBin = `${agentDir}/bin`;
 
 const unready = "install agy and log in, or name another model";
 
@@ -224,12 +228,14 @@ const agyPreflight = Effect.gen(function* () {
 	const home = yield* Effect.orElseSucceed(Config.String("HOME"), () => "~");
 
 	yield* agyReady;
+	yield* buildHook(hookFiles(agentDir));
 	yield* syncPlugin({ binDir: agentBin, home });
 }).pipe(
 	Effect.catchTags({
 		AgyError: ({ args, why }) => Effect.fail(`${Arr.join(args, " ")} failed: ${why}: ${unready}`),
 		GlobalRuleText: (error) => Effect.fail(`${globalRuleTextMessage(error)}, or name another model`),
 		SettingsNotObject: (error) => Effect.fail(`${settingsNotObjectMessage(error)}, or name another model`),
+		HookBundleError: ({ bundle, why }) => Effect.fail(`building ${bundle} failed: ${why}, or name another model`),
 		PlatformError: ({ message }) => Effect.fail(`${message}: ${unready}`),
 	}),
 );
