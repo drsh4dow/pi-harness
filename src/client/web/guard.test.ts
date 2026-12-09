@@ -8,7 +8,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
 import { Exa, exaLayerWith } from "./exa/index.ts";
-import { fetched, guardedHttp, isPublicAddress, lookupWith, problemOf, type Resolve, transportWith } from "./guard.ts";
+import { type Resolve, fetched, guardedHttp, isPublicAddress, lookupWith, problemOf, transportWith } from "./guard.ts";
 
 const urlRows = [
 	{ url: "https://bun.sh/docs", problem: "-" },

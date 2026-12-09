@@ -32,6 +32,7 @@ const step = `bun ${self}`;
 const budgetPath = "budget.txt";
 const limitsPath = "size-limits.txt";
 const manifestPath = "package.json";
+const knipPath = "knip.jsonc";
 const finishDeletes = [budgetPath, suppressionsPath, knownPath, "pins", "devtools/gates/budget"];
 
 const recordHint = `Counts fell below the baseline. Run ${step} record and commit what it writes.`;
@@ -253,6 +254,15 @@ const suppressionsLeft = Effect.map(suppressions, (counted) => {
 	return total === 0 ? [] : [`${suppressionsPath} still holds ${String(total)} suppressions.`];
 });
 
+const budgetIgnore =
+	/^\s*(?:"(?:@ast-grep\/cli|dependency-cruiser)",?|\/\/ devtools\/gates\/budget\/index\.ts runs them .*)$/u;
+
+const withoutBudgetIgnores = (content: string) =>
+	Arr.join(
+		Arr.filter(Str.split(content, "\n"), (line) => !budgetIgnore.test(line)),
+		"\n",
+	);
+
 const unwrapped = (command: string) => {
 	const argv = wordsOf(command);
 
@@ -289,6 +299,13 @@ const finish = Effect.gen(function* () {
 
 	yield* write({ path: manifestPath, content: `${json}\n` });
 	yield* ranUpTo(0)(["oxfmt", manifestPath]);
+
+	const knip = yield* textOf(knipPath);
+
+	if (Option.isSome(knip)) {
+		yield* write({ path: knipPath, content: withoutBudgetIgnores(knip.value) });
+	}
+
 	yield* Effect.forEach(finishDeletes, (path) => fs.remove(path, { recursive: true, force: true }), {
 		discard: true,
 	});

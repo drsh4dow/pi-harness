@@ -2,6 +2,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Order from "effect/Order";
+import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
@@ -51,9 +52,14 @@ export const recordVerdict = (root: string) => (record: VerdictRecord) =>
 		const json = yield* encode(record);
 
 		const file = `${folder}/${record.head}.${record.verifier.session}.json`;
+		const nonce = yield* Random.nextInt;
+		const temporary = `${file}.${String(nonce)}.tmp`;
 
 		yield* fs.makeDirectory(folder, { recursive: true });
-		yield* fs.writeFileString(file, json);
+		yield* fs.writeFileString(temporary, json).pipe(
+			Effect.andThen(fs.rename(temporary, file)),
+			Effect.onError(() => Effect.ignore(fs.remove(temporary))),
+		);
 
 		return file;
 	});

@@ -7,7 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { transcriptTexts, withoutLineNumbers } from "./index.ts";
 import { recordedTranscriptRows } from "./transcript.fixture.ts";
 

@@ -10,7 +10,7 @@ import * as Result from "effect/Result";
 import * as TestClock from "effect/testing/TestClock";
 
 import { Gh, GhError, type PrView } from "#src/client/github/index.ts";
-import { changes, pin, prWait } from "./index.ts";
+import { changes, prWait } from "./index.ts";
 
 const open: PrView = {
 	repo: "o/r",
@@ -177,21 +177,6 @@ test.each(loopRows)("prWait $name", (row) => {
 		const got = yield* waited(row.prs);
 
 		expect(got).toEqual(row.expect);
-	});
-
-	return Effect.runPromise(Effect.provide(check, layer));
-});
-
-test("a pin whose head moves while it reads the diff refuses, naming both heads", () => {
-	const moved = { ...open, head: "4b7d113bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" };
-	const layer = scripted({ "1": [Effect.succeed(open), Effect.succeed(moved)] });
-
-	const check = Effect.gen(function* () {
-		const { why } = yield* Effect.flip(pin("1"));
-
-		expect(why).toBe(
-			`its head moved from ${open.head} to ${moved.head} while it was pinned, so start the verifier again`,
-		);
 	});
 
 	return Effect.runPromise(Effect.provide(check, layer));

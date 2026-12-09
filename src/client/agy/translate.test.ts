@@ -3,36 +3,40 @@ import { expect, test } from "bun:test";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { recordedPayloads } from "./payloads.fixture.ts";
+import type { PreToolUseInput } from "./hook.ts";
 import { type PiCall, piCallOf } from "./translate.ts";
 
-type Payload = (typeof recordedPayloads.PreToolUse)[keyof typeof recordedPayloads.PreToolUse];
-
-const recorded: ReadonlyArray<{ readonly payload: Payload; readonly call: PiCall }> = [
+const recorded: ReadonlyArray<{ readonly toolCall: PreToolUseInput["toolCall"]; readonly call: PiCall }> = [
 	{
-		payload: recordedPayloads.PreToolUse.write_file,
+		toolCall: {
+			args: { Content: "one two three", Overwrite: true, Path: "/home/u/work/new.txt" },
+			id: "call_11637902118949562670",
+			name: "write_file",
+		},
 		call: { toolName: "write", input: { path: "/home/u/work/new.txt", content: "one two three" } },
 	},
 	{
-		payload: recordedPayloads.PreToolUse.edit_file,
+		toolCall: {
+			args: { Path: "/home/u/work/new.txt", Replacement: "TWO", Target: "two" },
+			id: "call_9199361002730182149",
+			name: "edit_file",
+		},
 		call: { toolName: "edit", input: { path: "/home/u/work/new.txt", edits: [{ oldText: "two", newText: "TWO" }] } },
 	},
 	{
-		payload: recordedPayloads.PreToolUse.read_file,
+		toolCall: { args: { Path: "/home/u/work/notes.md" }, id: "call_10750277213336443359", name: "read_file" },
 		call: { toolName: "read", input: { path: "/home/u/work/notes.md" } },
 	},
 ];
 
-test.each(recorded)(
-	"a recorded agy $payload.toolCall.name call becomes pi's $call.toolName call",
-	({ payload, call }) =>
-		Effect.runPromise(
-			Effect.gen(function* () {
-				const translated = yield* piCallOf(payload.toolCall);
+test.each(recorded)("a recorded agy $toolCall.name call becomes pi's $call.toolName call", ({ toolCall, call }) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const translated = yield* piCallOf(toolCall);
 
-				expect(translated).toEqual(Option.some(call));
-			}),
-		),
+			expect(translated).toEqual(Option.some(call));
+		}),
+	),
 );
 
 test("a tool no pi policy knows translates to nothing", () =>

@@ -18,6 +18,7 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { Gh } from "#src/client/github/index.ts";
 import { piCliLayer, piHost, piSessionsLayer, request } from "#src/client/pi/index.ts";
@@ -28,7 +29,6 @@ import { Self } from "#src/features/owned-work/child.ts";
 import { Host, Ledger, ledgerLayer } from "#src/features/owned-work/ledger/index.ts";
 import type { Settled } from "#src/features/owned-work/work.ts";
 import { eventually } from "#src/primitives/eventually.ts";
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { Bridge } from "./bridge.ts";
 import { ownedWork } from "./session.ts";
 import { Tools } from "./tools.ts";

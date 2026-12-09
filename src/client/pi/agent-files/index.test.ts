@@ -4,7 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { agentFileText, markdownIn, skillFilesIn } from "./index.ts";
 
 const scratch = scratchFolder("pi-agent-files");

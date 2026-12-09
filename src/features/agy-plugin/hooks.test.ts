@@ -9,12 +9,12 @@ import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { fakeHc, scratchFolder } from "#devtools/testing/index.ts";
 import type { PostToolUseInput, PreToolUseInput } from "#src/client/agy/index.ts";
 import { stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { ContextLabel } from "#src/features/loaded/index.ts";
 import { publishRefusal, refusalOf } from "#src/features/orchestrator-guard/index.ts";
 import { stateTemplate } from "#src/features/state-folder/index.ts";
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { agyHook } from "./index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
 
@@ -434,44 +434,19 @@ const decodeRequest = Schema.decodeEffect(Schema.fromJsonString(Request));
 
 const decodeContext = Schema.decodeEffect(Schema.fromJsonString(ContextLabel));
 
-const fakeHc = (socket: string) => {
-	const lines: Array<string> = [];
-
-	const server = Bun.listen({
-		unix: socket,
-		socket: {
-			data: (client, chunk) => {
-				const text = chunk.toString();
-
-				lines.push(...Arr.filter(Str.split(text, "\n"), Str.isNonEmpty));
-				client.write('{"result":{"address":"t1"}}\n');
-			},
-		},
-	});
-
-	return {
-		lines,
-		stop: () => {
-			server.stop(true);
-		},
-	};
-};
-
 test("PostToolUse labels the terminal with the state folder written and the guides in context, the tool result included", () =>
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("post-labels");
 			const path = yield* withState(world, validState);
-			const hc = fakeHc(`${world.root}/hc.sock`);
+			const lines = yield* fakeHc({ socket: `${world.root}/hc.sock`, reply: '{"result":{"address":"t1"}}' });
 			const session = posting(world, { ...root, HC_TERMINAL_ID: "t1", HC_TERMINAL_SOCKET: `${world.root}/hc.sock` });
 			const read = { name: "read_file", args: { Path: `${world.agentDir}/principles/model-the-domain.md` } };
 			const guideRead = numbered(guides["principles/model-the-domain.md"]);
 
-			const answers = yield* Effect.all([session.post(editOf(path), edited), session.post(read, guideRead)]).pipe(
-				Effect.ensuring(Effect.sync(hc.stop)),
-			);
+			const answers = yield* Effect.all([session.post(editOf(path), edited), session.post(read, guideRead)]);
 
-			const requests = yield* Effect.forEach(hc.lines, (line) => decodeRequest(line));
+			const requests = yield* Effect.forEach(lines, (line) => decodeRequest(line));
 			const targets = Arr.dedupe(Arr.map(requests, ({ method, params }) => `${method} ${params.terminal}`));
 			const labelled = (key: string) => Arr.getSomes(Arr.map(requests, ({ params }) => Rec.get(params.labels, key)));
 			const contexts = yield* Effect.forEach(labelled("pi.context"), (text) => decodeContext(text));
@@ -497,7 +472,7 @@ test("PostToolUse labels the terminal with the state folder written and the guid
 					available,
 				},
 			]);
-		}),
+		}).pipe(Effect.scoped),
 	));
 
 test("PostToolUse still answers when the terminal's hc socket is not there", () =>

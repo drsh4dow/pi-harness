@@ -1,4 +1,3 @@
-import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
@@ -11,6 +10,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { git } from "#src/client/git/index.ts";
+import { sessionsFolder } from "#src/client/pi/index.ts";
 import { type GuideFile, guideFilesIn, readGuides } from "#src/features/loaded/index.ts";
 import { libraryOf } from "./guides.ts";
 import { reportOf } from "./report.ts";
@@ -56,7 +56,7 @@ const windowOf = Effect.fn("windowOf")(function* (argv: ReadonlyArray<string>) {
 	return {
 		since: since === undefined ? (yield* Clock.currentTimeMillis) - week : yield* instantOf("--since", since),
 		until: until === undefined ? Number.POSITIVE_INFINITY : yield* instantOf("--until", until),
-		sessions: flags.get("--sessions") ?? `${getAgentDir()}/sessions`,
+		sessions: flags.get("--sessions") ?? sessionsFolder(),
 	} satisfies Window;
 });
 

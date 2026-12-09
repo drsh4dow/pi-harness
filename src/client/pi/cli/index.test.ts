@@ -12,7 +12,7 @@ import * as Scope from "effect/Scope";
 import * as Str from "effect/String";
 
 import type { SessionAddress } from "#src/client/pi/sessions/index.ts";
-import { Design, PiCli, piCliLayer, readStagedBrief, type StagedBrief, unwrapMessage } from "./index.ts";
+import { Design, PiCli, type StagedBrief, piCliLayer, readStagedBrief, unwrapMessage } from "./index.ts";
 
 const cli = Layer.provideMerge(piCliLayer(["/entrypoint.ts"]), NodeServices.layer);
 

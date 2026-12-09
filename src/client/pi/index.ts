@@ -1,7 +1,17 @@
-export { agentFileText, type MarkdownFile, markdownIn, skillFilesIn } from "./agent-files/index.ts";
+export {
+	agentDir,
+	agentFileText,
+	compactionEnabled,
+	loadSkills,
+	type MarkdownFile,
+	markdownIn,
+	openModelRegistry,
+	skillFilesIn,
+} from "./agent-files/index.ts";
 
 export {
 	type ChildPi,
+	delegatesFolder,
 	Design,
 	makeSessionFolder,
 	PiCli,
@@ -21,6 +31,7 @@ export {
 	piSessionsLayer,
 	type SessionAddress,
 	sessionFileById,
+	sessionsFolder,
 	type SessionUnwritable,
 	spendSince,
 	stepsFileOf,

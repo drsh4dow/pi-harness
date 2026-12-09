@@ -1,4 +1,5 @@
 export {
+	authToken,
 	Gh,
 	GhError,
 	ghLayer,
@@ -10,3 +11,5 @@ export {
 } from "./gh/index.ts";
 
 export { recordVerdict, VerdictRecord, VerdictResult, verdictsFolder, verdictsOf } from "./verdicts/index.ts";
+
+export { pin, type ReviewTarget } from "./pin.ts";

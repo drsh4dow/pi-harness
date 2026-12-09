@@ -8,13 +8,18 @@ import * as Str from "effect/String";
 import { direct } from "./direct.ts";
 import { Exa } from "./exa/index.ts";
 import { github } from "./github.ts";
-import { botCheck, type PublicUrl } from "./guard.ts";
-import { type Found, type Page, WebError } from "./page.ts";
+import { type PublicUrl, botCheck } from "./guard.ts";
+import { type Found, WebError } from "./page.ts";
 import { docsify, exaContents, hackerNews, npm, reddit } from "./sites.ts";
 
 const sources = [github, npm, hackerNews, reddit, docsify, direct, exaContents] as const;
 
-export type Via = (typeof sources)[number]["via"];
+type Via = (typeof sources)[number]["via"];
+
+export interface Page extends Found {
+	readonly url: PublicUrl;
+	readonly via: Via;
+}
 
 type Verdict = "good" | "thin" | "bot-check";
 

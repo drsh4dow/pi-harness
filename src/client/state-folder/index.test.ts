@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { StateFolder, stateFolderLayer } from "./index.ts";
 
 const stateFolders = Layer.provideMerge(stateFolderLayer, NodeServices.layer);

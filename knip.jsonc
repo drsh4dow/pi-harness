@@ -5,6 +5,9 @@
 		"agent/bin/*.ts!",
 		"!agent/bin/*.test.ts!",
 		"agent/bin/*.test.ts",
+		"agent/bin/cmd/*.ts!",
+		"!agent/bin/cmd/*.test.ts!",
+		"agent/bin/cmd/*.test.ts",
 		"src/**/*.{test,scenario}.ts",
 		// pi loads these by path
 		"devtools/driver/sessions/probe.ts",

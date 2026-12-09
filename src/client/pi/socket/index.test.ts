@@ -9,7 +9,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Latch from "effect/Latch";
 import type * as Scope from "effect/Scope";
 
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { ControlSocketError, controlSocketOf, listen, ownProcess, reachable, request } from "./index.ts";
 
 const scratch = scratchFolder("pi-control-socket");

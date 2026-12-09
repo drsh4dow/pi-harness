@@ -36,12 +36,14 @@ const writeStub = Effect.fn("writeStub")(function* (folder: string) {
 		return;
 	}
 
-	const salt = yield* Random.nextInt;
-	const aside = `${file}.${String(salt)}.tmp`;
+	const nonce = yield* Random.nextInt;
+	const temporary = `${file}.${String(nonce)}.tmp`;
 
 	yield* fs.makeDirectory(folder, { recursive: true });
-	yield* fs.writeFileString(aside, maskStub);
-	yield* fs.rename(aside, file);
+	yield* fs.writeFileString(temporary, maskStub).pipe(
+		Effect.andThen(fs.rename(temporary, file)),
+		Effect.onError(() => Effect.ignore(fs.remove(temporary))),
+	);
 });
 
 export const syncSkillMask = Effect.fn("syncSkillMask")(function* ({

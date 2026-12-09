@@ -81,7 +81,8 @@ const bans: ReadonlyArray<Ban> = [
 		id: "server",
 		owner: "devtools/driver/scripted/**",
 		holds: ["runtime code", "devtools code"],
-		message: "Serve a fake provider with scripted from #devtools/driver/index.ts instead of Bun.serve.",
+		message:
+			"In devtools, serve a fake provider with scripted from #devtools/driver/index.ts; in runtime code, put server code in a src/client/ folder instead of Bun.serve.",
 		imports: [["bun", ["serve"]]],
 		properties: [["Bun", "serve"]],
 	},
@@ -94,7 +95,7 @@ const bans: ReadonlyArray<Ban> = [
 	},
 	{
 		id: "env",
-		owner: "{agent/extensions/*/index.ts,agent/bin/*.ts}",
+		owner: "{agent/extensions/*/index.ts,agent/bin/*.ts,agent/bin/cmd/*.ts}",
 		holds: runtimeCode,
 		message: "Read the environment in the entry file and pass it in, or read one variable with Effect's Config.",
 		imports: [

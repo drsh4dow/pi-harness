@@ -1,12 +1,12 @@
 import { afterAll, expect, test } from "bun:test";
 
-import { loadSkills } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Str from "effect/String";
 
+import { loadSkills } from "#src/client/pi/index.ts";
 import type { Role } from "#src/features/owned-work/index.ts";
 import { skillsFor } from "./skills.ts";
 

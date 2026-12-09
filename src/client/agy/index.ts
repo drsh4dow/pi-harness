@@ -7,13 +7,15 @@ import * as Str from "effect/String";
 
 import { LeafAgent } from "./plugin.ts";
 
+export { agyBaseModel, registerAcp } from "./acp.ts";
+
 export { buildHook, type HookBuild, hookDrifted, hookFiles, inlinedHookBuild, rerunHook } from "./bundle.ts";
 
 export { cacheHomeOf, claimHeld, type Conversation, heldEvents } from "./held.ts";
 
 export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "./hook.ts";
 
-export { agyReady, globalRuleTextMessage, LeafAgent, pluginFiles, syncPlugin } from "./plugin.ts";
+export { agyReady, agyUsageJson, globalRuleTextMessage, LeafAgent, pluginFiles, syncPlugin } from "./plugin.ts";
 
 export { settingsNotObjectMessage } from "./settings.ts";
 
@@ -21,7 +23,7 @@ export { syncSkillMask } from "./skill-mask.ts";
 
 export { transcriptTexts, withoutLineNumbers } from "./transcript.ts";
 
-export const agyBaseModel = "gemini-4-neon";
+export { type PiCall, piCallOf } from "./translate.ts";
 
 export const agyRootProvider = "antigravity";
 

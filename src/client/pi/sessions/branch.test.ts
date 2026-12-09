@@ -7,8 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { assistantReply } from "#src/primitives/assistant-reply.fixture.ts";
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
+import { assistantReply, scratchFolder } from "#devtools/testing/index.ts";
 import { PiSessions, piSessionsLayer } from "./index.ts";
 
 const piSessions = Layer.provide(piSessionsLayer, NodeServices.layer);

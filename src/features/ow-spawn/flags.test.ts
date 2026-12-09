@@ -6,9 +6,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Result from "effect/Result";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { Self } from "#src/features/owned-work/index.ts";
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { callOf } from "./flags.ts";
 
 const scratch = scratchFolder("ow-spawn-flags");

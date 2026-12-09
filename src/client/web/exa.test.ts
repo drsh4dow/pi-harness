@@ -8,7 +8,7 @@ import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
 
 import { exaContents } from "./sites.ts";
-import { inTurn, plain, prose, type Reply } from "./transport.fixture.ts";
+import { type Reply, inTurn, plain, prose } from "./transport.fixture.ts";
 import { type ReadRow, readOutcome, readRow, webFor } from "./web.fixture.ts";
 
 const broken = () => new Response("", { status: 500 });

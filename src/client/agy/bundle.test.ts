@@ -7,8 +7,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Order from "effect/Order";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { buildHook, hookDrifted } from "./index.ts";
 
 const services = Layer.provideMerge(sourceStampLayer, NodeServices.layer);

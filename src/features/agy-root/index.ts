@@ -6,18 +6,16 @@ import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import { type Catalog, emptyCatalog } from "pi-antigravity-acp/src/catalog.ts";
-import antigravityAcp from "pi-antigravity-acp/src/index.ts";
 
 import {
 	acpLaunch,
-	agyBaseModel,
 	buildHook,
 	cacheHomeOf,
 	globalRuleTextMessage,
 	HarnessSession,
 	harnessSessionOf,
 	hookFiles,
+	registerAcp,
 	settingsNotObjectMessage,
 	syncPlugin,
 	syncSkillMask,
@@ -65,17 +63,11 @@ const sessionLaunch = Effect.fn("sessionLaunch")(
 	}),
 );
 
-const firstCatalog: Catalog = {
-	...emptyCatalog,
-	models: [{ id: agyBaseModel, name: "Gemini 4 Neon", efforts: ["low", "medium", "high", "xhigh"] }],
-};
-
 export const agyRoot = (launcher: Launcher) => (pi: ExtensionAPI) => {
 	const host = piHost(Layer.provideMerge(sourceStampLayer, NodeServices.layer));
 
-	antigravityAcp(
+	registerAcp({
 		pi,
-		({ command }) => host.run(Effect.map(sessionLaunch(launcher), (launch) => ({ command, ...launch }))),
-		firstCatalog,
-	);
+		hook: ({ command }) => host.run(Effect.map(sessionLaunch(launcher), (launch) => ({ command, ...launch }))),
+	});
 };

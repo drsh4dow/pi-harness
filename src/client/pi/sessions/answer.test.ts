@@ -3,13 +3,14 @@ import { expect, test } from "bun:test";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Str from "effect/String";
 
-import { assistantReply } from "#src/primitives/assistant-reply.fixture.ts";
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
+import { assistantReply, scratchFolder } from "#devtools/testing/index.ts";
 import { ChildReply, PiSessions, piSessionsLayer } from "./index.ts";
 
 const piSessions = Layer.provideMerge(piSessionsLayer, NodeServices.layer);
@@ -51,6 +52,26 @@ test("an answer is the child's last non-empty text, written whole beside its ses
 				reply: Option.some(ChildReply.Answered({ text: "It is in the parser.", file })),
 				written: "It is in the parser.",
 			});
+		}).pipe(Effect.provide(piSessions)),
+	));
+
+test("an answer file is readable by its owner alone, and writing it leaves no partial file in the session folder", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const session = sessionOf([{ text: "It is in the parser.", stopReason: "stop" }]);
+			const file = `${scratch}/${session.id}.answer.md`;
+
+			yield* Effect.flatMap(PiSessions, (sessions) => sessions.readAnswer(session));
+
+			const { mode } = yield* fs.stat(file);
+			const names = yield* fs.readDirectory(scratch);
+
+			expect({
+				written: yield* fs.readFileString(file),
+				permissions: Str.takeRight(3)(mode.toString(8)),
+				leftovers: Arr.filter(names, Str.endsWith(".tmp")),
+			}).toEqual({ written: "It is in the parser.", permissions: "600", leftovers: [] });
 		}).pipe(Effect.provide(piSessions)),
 	));
 

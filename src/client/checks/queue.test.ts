@@ -8,7 +8,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Latch from "effect/Latch";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { holdPlace } from "./queue.ts";
 
 const folder = scratchFolder("queue-client-test");

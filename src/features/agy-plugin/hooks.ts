@@ -11,6 +11,8 @@ import {
 	heldEvents,
 	type HookOutput,
 	PI_OWNED_WORK_BRIEF,
+	type PiCall,
+	piCallOf,
 	sessionRole,
 	transcriptTexts,
 	withoutLineNumbers,
@@ -24,7 +26,6 @@ import { refusal } from "#src/features/orchestrator-guard/index.ts";
 import { guidesFor } from "#src/features/prompt/index.ts";
 import { foldersIn, publishState, reportOn } from "#src/features/state-folder/index.ts";
 import type { Handlers } from "./dispatch.ts";
-import { type PiCall, piCallOf } from "./translate.ts";
 
 export type HookServices = Effect.Services<ReturnType<typeof transcriptTexts>> | StateFolder;
 

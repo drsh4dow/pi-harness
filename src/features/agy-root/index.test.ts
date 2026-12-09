@@ -9,6 +9,7 @@ import * as Regex from "effect/RegExp";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import {
 	agyRootProvider,
 	hookFiles,
@@ -17,7 +18,6 @@ import {
 	PI_OWNED_WORK_BRIEF,
 } from "#src/client/agy/index.ts";
 import { ownProcess } from "#src/client/pi/index.ts";
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 
 const scratch = scratchFolder("agy-root");
 

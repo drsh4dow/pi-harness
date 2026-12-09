@@ -14,9 +14,9 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Regex from "effect/RegExp";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { hookFiles, pluginFiles } from "#src/client/agy/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { callerOf, goal, proxied, services, started, table } from "./brief.fixture.ts";
 import { modelKeyOf, type ModelTable, modelTable } from "./models.ts";
 import { Tools } from "./session/index.ts";

@@ -63,7 +63,15 @@ const ownerOnly = { folder: 0o700, file: 0o600 };
 
 const saveWith = (fs: FileSystem.FileSystem, root: string) => {
 	const writeAtomic = (path: string, bytes: Uint8Array) =>
-		fs.writeFile(`${path}.tmp`, bytes, { mode: ownerOnly.file }).pipe(Effect.andThen(fs.rename(`${path}.tmp`, path)));
+		Effect.gen(function* () {
+			const nonce = yield* Random.nextInt;
+			const temporary = `${path}.${String(nonce)}.tmp`;
+
+			yield* fs.writeFile(temporary, bytes, { mode: ownerOnly.file }).pipe(
+				Effect.andThen(fs.rename(temporary, path)),
+				Effect.onError(() => Effect.ignore(fs.remove(temporary))),
+			);
+		});
 
 	return (page: Page) =>
 		Effect.gen(function* () {

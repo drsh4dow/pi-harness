@@ -12,7 +12,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { type Hits, Limit, type SearchRequest, Web } from "./index.ts";
 import { inTurn } from "./transport.fixture.ts";
-import { checkRow, type Row, webFor } from "./web.fixture.ts";
+import { type Row, checkRow, webFor } from "./web.fixture.ts";
 
 const hitsView = ({ provider, costUsd, hits }: Hits) =>
 	Arr.join(

@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { Type } from "typebox";
 
-import type { Gh } from "#src/client/github/index.ts";
+import { type Gh, type ReviewTarget, VerdictResult, pin } from "#src/client/github/index.ts";
 import type { ChildReply } from "#src/client/pi/index.ts";
 import type { TerminalEnd } from "#src/client/terminals/index.ts";
 import type { Brief, ChildSession } from "#src/features/owned-work/child.ts";
@@ -21,7 +21,6 @@ import {
 	type Reviewed,
 	type Work,
 } from "#src/features/owned-work/work.ts";
-import { pin, type ReviewTarget, VerdictResult } from "#src/features/pr/index.ts";
 import { answerOf } from "./answer.ts";
 
 export const reviewsParam = Type.String({

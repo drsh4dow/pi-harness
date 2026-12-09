@@ -80,22 +80,32 @@ const zoneCases = Arr.flatMap(bans, (ban) =>
 
 const owned = Arr.filter(bans, (ban) => ban.owner !== undefined);
 
-const ownerCases = Arr.map(owned, (ban) => {
+const alternativesOf = (glob: string): ReadonlyArray<string> => {
+	const list = /\{(?<list>[^}]*)\}/u.exec(glob)?.groups?.["list"];
+
+	return list === undefined
+		? [glob]
+		: Arr.map(Str.split(list, ","), (alternative) => Str.replace(`{${list}}`, alternative)(glob));
+};
+
+const ownerCases = Arr.flatMap(owned, (ban) => {
 	const owner = ban.owner ?? "";
 
-	return {
+	const text = Arr.join(
+		Arr.map(
+			Arr.filter(owned, (sibling) => sibling.owner === owner),
+			textOf,
+		),
+		"",
+	);
+
+	return Arr.map(alternativesOf(owner), (alternative) => ({
 		count: 0,
 		finding: ban.message,
-		name: `${owner} may use what the ${ban.id} ban names`,
-		path: sampleOf(owner),
-		text: Arr.join(
-			Arr.map(
-				Arr.filter(owned, (sibling) => sibling.owner === owner),
-				textOf,
-			),
-			"",
-		),
-	};
+		name: `${alternative} may use what the ${ban.id} ban names`,
+		path: sampleOf(alternative),
+		text,
+	}));
 });
 
 const stillBanned = (path: string, id: string): Case => ({
@@ -156,13 +166,21 @@ const envCases: ReadonlyArray<Case> = [
 			path: `src/features/gate-fixture/${rule}-other-fields.ts`,
 			text: otherFields,
 		},
-		...Arr.map([`agent/bin/${rule}.ts`, pathIn["runtime tests"](rule), pathIn["devtools code"](rule)], (path) => ({
-			count: 0,
-			finding: rule,
-			name: `${rule} passes ${path}`,
-			path,
-			text: blocks([...envReads, ...chainReads]),
-		})),
+		...Arr.map(
+			[
+				`agent/bin/${rule}.ts`,
+				`agent/bin/cmd/${rule}.ts`,
+				pathIn["runtime tests"](rule),
+				pathIn["devtools code"](rule),
+			],
+			(path) => ({
+				count: 0,
+				finding: rule,
+				name: `${rule} passes ${path}`,
+				path,
+				text: blocks([...envReads, ...chainReads]),
+			}),
+		),
 	]),
 ];
 
@@ -175,13 +193,13 @@ const cases: ReadonlyArray<Case> = [
 	stillBanned("src/client/web/runners.ts", "runners"),
 	stillBanned("src/client/agy/pi.ts", "pi"),
 	stillBanned("agent/bin/store.ts", "store"),
-	{
+	...Arr.map(["agent/extensions/entry/index.ts", "agent/bin/entry.ts", "agent/bin/cmd/entry.ts"], (path) => ({
 		count: 0,
 		finding: "node(no-process-env)",
-		name: "an entry file may read process.env",
-		path: "agent/extensions/entry/index.ts",
+		name: `the entry file ${path} may read process.env`,
+		path,
 		text: "export const home = process.env;\n",
-	},
+	})),
 	{
 		count: 1,
 		finding: banOf("sleep").message,

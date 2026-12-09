@@ -197,3 +197,5 @@ export const unwrapMessage =
 			? Option.some(Str.slice(opening.length, -closing.length)(input))
 			: Option.none();
 	};
+
+export const delegatesFolder = (home: string) => `${home}/.local/state/pi-agent/delegates`;

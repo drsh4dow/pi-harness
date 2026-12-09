@@ -10,7 +10,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
-import { backAt, ClaudeUsage, claudeUsageLayer } from "./index.ts";
+import { ClaudeUsage, backAt, claudeUsageLayer } from "./index.ts";
 
 interface Sent {
 	readonly url: string;

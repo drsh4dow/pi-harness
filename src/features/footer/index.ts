@@ -1,13 +1,11 @@
 import type { Api, Model, Usage } from "@earendil-works/pi-ai";
-import {
-	type ContextUsage,
-	type ExtensionAPI,
-	type ExtensionContext,
-	getAgentDir,
-	type ReadonlyFooterDataProvider,
-	type SessionEntry,
-	SettingsManager,
-	type Theme,
+import type {
+	ContextUsage,
+	ExtensionAPI,
+	ExtensionContext,
+	ReadonlyFooterDataProvider,
+	SessionEntry,
+	Theme,
 } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import * as Arr from "effect/Array";
@@ -20,7 +18,7 @@ import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Str from "effect/String";
 
-import { piHost } from "#src/client/pi/index.ts";
+import { compactionEnabled, piHost } from "#src/client/pi/index.ts";
 import { formatDuration, messageSpan } from "./duration.ts";
 
 export interface FooterContext {
@@ -257,7 +255,7 @@ export const footer = (pi: Pick<ExtensionAPI, "on" | "getThinkingLevel">) => {
 
 				const home = yield* Effect.option(Config.String("HOME"));
 				const settings = { projectTrusted: ctx.isProjectTrusted() };
-				const autoCompact = () => SettingsManager.create(ctx.cwd, getAgentDir(), settings).getCompactionEnabled();
+				const autoCompact = () => compactionEnabled({ cwd: ctx.cwd, settings });
 
 				ctx.ui.setFooter((tui, theme, data) => ({
 					render: footerView({ ctx, data, theme, home, thinkingLevel: () => pi.getThinkingLevel(), autoCompact }),

@@ -11,9 +11,9 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { listen } from "#src/client/pi/index.ts";
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { Asked, askedOf, ow, owUsage } from "./ow.ts";
 
 const scratch = scratchFolder("ow-cli");

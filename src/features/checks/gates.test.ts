@@ -8,7 +8,7 @@ import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { checkInputsOf } from "./gates.ts";
 
 const scratch = scratchFolder("check-gates-test");

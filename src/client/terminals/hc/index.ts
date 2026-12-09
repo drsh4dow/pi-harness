@@ -15,8 +15,8 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
-import { nameAt, type TerminalName } from "./name.ts";
-import { call, closed, Failure, HcError, lines, retrying, rpcError, safely, transient } from "./rpc.ts";
+import { type TerminalName, nameAt } from "./name.ts";
+import { Failure, HcError, call, closed, lines, retrying, rpcError, safely, transient } from "./rpc.ts";
 
 export type TerminalAddress = string & Brand.Brand<"TerminalAddress">;
 

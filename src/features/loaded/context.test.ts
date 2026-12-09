@@ -5,7 +5,7 @@ import * as Arr from "effect/Array";
 import * as Function from "effect/Function";
 import * as Str from "effect/String";
 
-import { assistantReply } from "#src/primitives/assistant-reply.fixture.ts";
+import { assistantReply } from "#devtools/testing/index.ts";
 import { guidesOf, indexOf, inContext, loadedFrom, type Seen } from "./context.ts";
 
 const body = (name: string) =>

@@ -33,7 +33,7 @@ const ledgerTypeFiles = [
 	"../../../client/pi/sessions/index.ts",
 	"../../../client/terminals/hc/index.ts",
 	"../../../client/github/verdicts/index.ts",
-	"../../pr/verdict.ts",
+	"../../../client/github/pin.ts",
 ];
 
 export const ledgerStamp = Effect.flatMap(SourceStamp, (stamp) =>

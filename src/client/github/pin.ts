@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 
-import { Gh, GhError, type VerdictRecord } from "#src/client/github/index.ts";
+import { Gh, GhError } from "./gh/index.ts";
+import type { VerdictRecord } from "./verdicts/index.ts";
 
 export type ReviewTarget = Pick<VerdictRecord, "repo" | "number" | "head" | "patchId">;
 

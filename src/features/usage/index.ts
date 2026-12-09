@@ -1,4 +1,4 @@
-import { type ExtensionAPI, type ExtensionCommandContext, getAgentDir } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
@@ -10,7 +10,7 @@ import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
-import { piHost, spendSince } from "#src/client/pi/index.ts";
+import { piHost, sessionsFolder, spendSince } from "#src/client/pi/index.ts";
 import {
 	antigravityUsage,
 	type ClaudeUsage,
@@ -83,7 +83,7 @@ const estimated = ["google", "openai"] as const;
 const estimatedSpends = Effect.gen(function* () {
 	const now = yield* DateTime.now;
 	const since = DateTime.subtract(now, { days: estimateDays });
-	const request = { root: `${getAgentDir()}/sessions`, providers: estimated, since };
+	const request = { root: sessionsFolder(), providers: estimated, since };
 
 	return yield* Effect.mapError(spendSince(request), ({ path, why }) => `${path}: ${why}`);
 });

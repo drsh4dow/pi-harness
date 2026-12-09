@@ -3,7 +3,7 @@ import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 
-import type { PreToolUseInput } from "#src/client/agy/index.ts";
+import type { PreToolUseInput } from "./hook.ts";
 
 export type PiCall =
 	| { readonly toolName: "write"; readonly input: { readonly path: string; readonly content: string } }

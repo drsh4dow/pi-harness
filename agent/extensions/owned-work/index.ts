@@ -1,9 +1,10 @@
-import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
+import { agentDir } from "#src/client/pi/index.ts";
 import { childExtensions, ownedWork } from "#src/features/owned-work/index.ts";
 
 export default function ownedWorkExtension(pi: ExtensionAPI) {
-	const work = ownedWork(childExtensions)(getAgentDir(), process.env)(pi);
+	const work = ownedWork(childExtensions)(agentDir(), process.env)(pi);
 
 	pi.on("session_start", work.sessionStart);
 	pi.on("input", work.input);
