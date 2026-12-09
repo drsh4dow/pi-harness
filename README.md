@@ -219,4 +219,4 @@ pi-harness took over the pi-setup repo with a new history. pi-setup's last commi
 - `agent/SYSTEM.md` and `agent/roles/` make up the system prompt.
 - `agent/extensions/`, `agent/bin/` and `src/` hold the TypeScript extensions and commands.
 - `herdr/mods/` holds the Herdr panels, and `herdr/layouts/` the layout that places them.
-- `GLOSSARY.md` defines the terms, and `AGENTS.md` holds the rules for working on this repo.
+- `GLOSSARY.md` defines the terms, and `CODING_STANDARDS.md` holds the rules for working on this repo.
