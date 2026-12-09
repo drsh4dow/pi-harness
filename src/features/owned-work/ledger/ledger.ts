@@ -6,15 +6,15 @@ import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import type * as PlatformError from "effect/PlatformError";
 import * as Result from "effect/Result";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
+import { type VerdictRecord, recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
 import { PiCli, PiSessions } from "#src/client/pi/index.ts";
-import { Hc, type HcError, type RunSpec, Slices, terminalNameOf } from "#src/client/terminals/index.ts";
-import { atLevel, launch, levels, publishEnv, readReply, type Self } from "#src/features/owned-work/child.ts";
+import { Hc, type RunSpec, Slices, terminalNameOf } from "#src/client/terminals/index.ts";
+import { type Self, atLevel, launch, levels, publishEnv, readReply } from "#src/features/owned-work/child.ts";
 import { Command, Draft, type LedgerState, type Step, type Verdict } from "#src/features/owned-work/step.ts";
 import {
 	type ContinueRequest,
@@ -24,27 +24,21 @@ import {
 	type LedgerError,
 	type LiveWork,
 	MonotonicNanos,
-	type NameTaken,
 	type NotContinuable,
-	monotonicNow,
 	type Settled,
+	type SpawnError,
+	type StartError,
 	StartRequest,
 	type TimedRequest,
 	type WorkEntry,
 	type WorkRef,
+	monotonicNow,
 } from "#src/features/owned-work/work.ts";
-import { recordVerdict, type VerdictRecord, verdictsFolder } from "#src/features/pr/index.ts";
 import { continuationOf } from "./continuation/index.ts";
 import { type CommandRequest, framedArgv, serveReady, startTimeNow, watchTail } from "./frame/index.ts";
 import { liveDelegates } from "./lifetime/index.ts";
 import { Transitions } from "./transitions.ts";
 import { type Peeked, type Wait, Waiting } from "./waiting/index.ts";
-
-type SpawnError = HcError | PlatformError.PlatformError;
-
-export type StartError = SpawnError | NameTaken;
-
-export type LedgerFailure = LedgerError | StartError | NotContinuable;
 
 type DiskServices = Effect.Services<ReturnType<ReturnType<typeof recordVerdict>>>;
 

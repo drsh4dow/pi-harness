@@ -7,14 +7,14 @@ import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import type { VerdictRecord } from "#src/features/pr/index.ts";
+import type { VerdictRecord } from "#src/client/github/index.ts";
 import { usage } from "./flags.ts";
 import {
+	type Run,
 	answering,
 	delegatesIn,
 	pinned,
 	providerError,
-	type Run,
 	servicesOf,
 	spawnedIn,
 	unloadable,

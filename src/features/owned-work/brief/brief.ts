@@ -9,20 +9,20 @@ import { type Static, Type } from "typebox";
 
 import { BriefSources } from "#src/client/brief-sources/index.ts";
 import { Design, type StagedBrief } from "#src/client/pi/index.ts";
-import type { Brief, ChildRole } from "#src/features/owned-work/child.ts";
+import type { ChildRole } from "#src/features/owned-work/child.ts";
 import {
-	aliasThinking,
 	type ModelCaller,
+	type ModelTable,
+	aliasThinking,
 	modelChoices,
 	modelDescription,
 	modelKeyOf,
 	modelNameOf,
 	modelOf,
-	type ModelTable,
 	runsOnAgy,
 } from "#src/features/owned-work/models.ts";
 import { reviewsParam } from "#src/features/owned-work/review/index.ts";
-import { BadDelegate } from "#src/features/owned-work/work.ts";
+import { BadDelegate, type Brief } from "#src/features/owned-work/work.ts";
 import { lastFolder } from "#src/features/state-folder/index.ts";
 import { parseProfile } from "./profile.ts";
 

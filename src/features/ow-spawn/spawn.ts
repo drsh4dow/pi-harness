@@ -12,33 +12,33 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { passthrough, stdoutOfBinary } from "#src/client/child-process/index.ts";
-import { recordVerdict, type ReviewTarget, verdictsFolder, verdictsOf } from "#src/client/github/index.ts";
+import { type ReviewTarget, recordVerdict, verdictsFolder, verdictsOf } from "#src/client/github/index.ts";
 import { PiCli, PiSessions, delegatesFolder } from "#src/client/pi/index.ts";
 import {
-	labelTerminal,
 	type RunSpec,
 	Slices,
-	slicesLayer,
 	TerminalAddress,
 	TerminalEnd,
+	labelTerminal,
+	slicesLayer,
 	terminalName,
 	workLabels,
 } from "#src/client/terminals/index.ts";
 import {
 	type Caller,
-	childRoles,
 	type DelegateOutcome,
+	Out,
+	Self,
+	childRoles,
 	delegateStart,
 	inheritedEnv,
 	launch,
 	modelTable,
 	newAgentKey,
-	Out,
 	outcomeOf,
 	readReply,
 	rootSlices,
 	runsOnAgy,
-	Self,
 	withAgentBin,
 	workLabel,
 } from "#src/features/owned-work/index.ts";

@@ -9,7 +9,7 @@ import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Str from "effect/String";
 
-import { layoutOf, type World } from "#devtools/driver/world/index.ts";
+import { type World, layoutOf } from "#devtools/driver/world/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 import { spawnIn } from "./spawn.ts";
 

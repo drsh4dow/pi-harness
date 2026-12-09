@@ -9,7 +9,7 @@ import type { Static } from "typebox";
 import { Check, Errors } from "typebox/value";
 
 import { BriefSources } from "#src/client/brief-sources/index.ts";
-import { childRoles, delegateParams, modelTable, type Self } from "#src/features/owned-work/index.ts";
+import { type Self, childRoles, delegateParams, modelTable } from "#src/features/owned-work/index.ts";
 
 type Params = Static<ReturnType<typeof delegateParams>>;
 

@@ -13,7 +13,7 @@ const srcRows = `src/ holds features/, client/ and primitives/. Place this folde
 const srcRootFiles = `Directly in src/ sit only tests, since entry files live in agent/. Place this file in a feature, a client or primitives/ ${placement}`;
 
 const entryFiles =
-	"agent/extensions/ holds only <name>/index.ts, and agent/bin/ only <name>.ts, agent/bin/cmd/<name>.ts and their tests. Put the logic in src/features/<name>/.";
+	"agent/extensions/ holds only <name>/index.ts, and agent/bin/ only shims and agent/bin/cmd/<name>.ts with their tests. Put the logic in src/features/<name>/.";
 
 const devtoolsRootFiles =
 	"devtools/ holds only devtools/<name>/ folders and tests. Move this file into the devtools/<name>/ folder of its concept, behind its index.ts.";
@@ -137,12 +137,13 @@ test.concurrent("a command entry at agent/bin/cmd/x.ts that imports a feature's 
 		}),
 	));
 
-test.concurrent("the boundary gate rejects a stray file under agent/bin/cmd/ and a command entry past an edge file", () =>
+test.concurrent("the boundary gate rejects a .ts file directly in agent/bin/, a stray file under agent/bin/cmd/ and a command entry past an edge file", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const { code, output } = yield* cruiseCopy({ fixture: "agent-bin-cmd/rejected", roots: ["agent/bin", "src"] });
 
 			expect(code).not.toBe(0);
+			expect(output).toContain(`error entry-files-orphan: agent/bin/tool.ts ${entryFiles}`);
 			expect(output).toContain(`error entry-files-orphan: agent/bin/cmd/sub/tool.ts ${entryFiles}`);
 			expect(output).toContain("error entry-imports: agent/bin/cmd/x.ts → src/features/sample/inner.ts");
 		}),

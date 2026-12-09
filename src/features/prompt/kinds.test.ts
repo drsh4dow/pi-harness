@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
@@ -7,10 +7,11 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import type { Role } from "#src/features/owned-work/index.ts";
-import { type Entry, entryIndex, type Kind, loadEntries } from "./kinds.ts";
+import { type Entry, type Kind, entryIndex, loadEntries } from "./kinds.ts";
 
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/kinds-test-${String(process.pid)}`;
+const scratch = scratchFolder("kinds-test");
 
 const agentDir = `${import.meta.dirname}/../../../agent`;
 
@@ -222,5 +223,3 @@ test("a principle stands alone: none names a principle as principle-<name> or pr
 			expect(Arr.filter(named, ({ names }) => Arr.isReadonlyArrayNonEmpty(names))).toEqual([]);
 		}),
 	));
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`.quiet())));

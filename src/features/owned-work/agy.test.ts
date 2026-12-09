@@ -18,7 +18,7 @@ import { scratchFolder } from "#devtools/testing/index.ts";
 import { hookFiles, pluginFiles } from "#src/client/agy/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
 import { callerOf, goal, proxied, services, started, table } from "./brief.fixture.ts";
-import { modelKeyOf, type ModelTable, modelTable } from "./models.ts";
+import { type ModelTable, modelKeyOf, modelTable } from "./models.ts";
 import { Tools } from "./session/index.ts";
 
 const scratch = scratchFolder("owned-work-agy-preflight");

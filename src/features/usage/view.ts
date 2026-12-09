@@ -1,9 +1,9 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
-import { Box, type Component, Text, type TUI } from "@earendil-works/pi-tui";
+import { Box, type Component, type TUI, Text } from "@earendil-works/pi-tui";
 import * as Arr from "effect/Array";
 import * as Function from "effect/Function";
 
-import { type Block, blockLines, type Card } from "./card.ts";
+import { type Block, type Card, blockLines } from "./card.ts";
 
 type Paint = Pick<Theme, "fg" | "bold" | "bg">;
 
@@ -30,7 +30,7 @@ export const cardComponent = ({ card, theme }: { readonly card: Card; readonly t
 	return framed(theme, titled(theme, title, card.blocks)).box;
 };
 
-export interface LiveCard {
+interface LiveCard {
 	readonly update: (index: number, block: Block) => void;
 	readonly tick: () => void;
 	readonly component: (tui: Pick<TUI, "requestRender">, theme: Paint) => Component;

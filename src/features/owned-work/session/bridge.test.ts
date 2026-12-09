@@ -30,7 +30,7 @@ import { Host, Ledger, ledgerLayer } from "#src/features/owned-work/ledger/index
 import type { Settled } from "#src/features/owned-work/work.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 import { Bridge } from "./bridge.ts";
-import { ownedWork } from "./session.ts";
+import { ownedWorkWith } from "./session.ts";
 import { Tools } from "./tools.ts";
 
 const scratch = scratchFolder("owned-work-bridge");
@@ -420,7 +420,36 @@ const startedIn = (dir: string, notify: Notify = Function.constVoid) => ({
 
 const tempDir = Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectoryScoped());
 
-type Owned = ReturnType<ReturnType<ReturnType<typeof ownedWork>>>;
+type Unused = (event: never, ctx: never) => void;
+
+interface Hooks {
+	session_start: (event: SessionStartEvent, ctx: ReturnType<typeof startedIn>) => Promise<void>;
+	input: Unused;
+	agent_start: Unused;
+	agent_before_settle: Unused;
+	agent_settled: Unused;
+	session_before_switch: Unused;
+	session_before_fork: Unused;
+	session_shutdown: (event: SessionShutdownEvent) => Promise<void>;
+}
+
+type Owned = Pick<Hooks, "session_start" | "session_shutdown">;
+
+const ownedWorkIn = (dir: string, env: Readonly<Record<string, string>>, socket: string): Owned => {
+	const hooks: Partial<Hooks> = {};
+
+	ownedWorkWith([])(dir, env, socket)({
+		...piOfTest,
+		on: <Name extends keyof Hooks>(event: Name, hook: Hooks[Name]) => {
+			hooks[event] = hook;
+		},
+	});
+
+	return {
+		session_start: Option.getOrThrow(Option.fromUndefinedOr(hooks.session_start)),
+		session_shutdown: Option.getOrThrow(Option.fromUndefinedOr(hooks.session_shutdown)),
+	};
+};
 
 interface Life {
 	readonly start: SessionStartEvent["reason"];
@@ -429,8 +458,8 @@ interface Life {
 
 const lived = (owned: Owned, ctx: ReturnType<typeof startedIn>, { start, end }: Life) =>
 	Effect.acquireRelease(
-		Effect.promise(() => owned.sessionStart({ type: "session_start", reason: start }, ctx)),
-		() => Effect.promise(() => owned.shutdown({ type: "session_shutdown", reason: end })),
+		Effect.promise(() => owned.session_start({ type: "session_start", reason: start }, ctx)),
+		() => Effect.promise(() => owned.session_shutdown({ type: "session_shutdown", reason: end })),
 	);
 
 test("a root's control socket answers ls with only its owner let in as soon as each session start resolves, is gone after each shutdown, and a delegate's session binds none", () =>
@@ -441,7 +470,7 @@ test("a root's control socket answers ls with only its owner let in as soon as e
 			const rootPath = `${dir}/root.sock`;
 			const delegatePath = `${dir}/delegate.sock`;
 			const env = { PATH: Bun.env["PATH"] ?? "/bin" };
-			const rootWork = ownedWork([])(dir, env, rootPath)(piOfTest);
+			const rootWork = ownedWorkIn(dir, env, rootPath);
 			const ls = yield* encodeAsking({ tool: "ls", params: {} });
 
 			const answered = Effect.gen(function* () {
@@ -467,7 +496,7 @@ test("a root's control socket answers ls with only its owner let in as soon as e
 			);
 
 			const child = { PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "pi-ow-test" };
-			const owner = ownedWork([])(dir, { ...env, ...child }, delegatePath)(piOfTest);
+			const owner = ownedWorkIn(dir, { ...env, ...child }, delegatePath);
 			const ownerLife = lived(owner, startedIn(dir), { start: "startup", end: "quit" });
 			const ownerBound = yield* Effect.scoped(Effect.andThen(ownerLife, fs.exists(delegatePath)));
 			const bound = { work: [], mode: "140600", left: false };
@@ -488,7 +517,7 @@ test("a root whose control socket does not bind tells the human its path and why
 			yield* fs.makeDirectory(open);
 			yield* fs.chmod(open, 0o755);
 
-			const rootWork = ownedWork([])(dir, { PATH: Bun.env["PATH"] ?? "/bin" }, path)(piOfTest);
+			const rootWork = ownedWorkIn(dir, { PATH: Bun.env["PATH"] ?? "/bin" }, path);
 
 			const notifying: Notify = (message, type) => {
 				notices.push({ message, type });

@@ -10,41 +10,46 @@ import type { Static } from "typebox";
 
 import { type BriefSources, briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { type Gh, ghLayer } from "#src/client/github/index.ts";
-import { makeSessionFolder, type PiHost, readStagedBrief, type SessionAddress } from "#src/client/pi/index.ts";
+import { type PiHost, type SessionAddress, makeSessionFolder, readStagedBrief } from "#src/client/pi/index.ts";
 import { type ClaudeUsage, claudeUsageFetchLayer } from "#src/client/providers/index.ts";
 import { type SourceStamp, sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import {
 	type Caller,
 	type DelegateParams,
-	delegateParams,
 	type Parent,
+	delegateParams,
 	parseCall,
 } from "#src/features/owned-work/brief/index.ts";
-import { type ChildRole, type ChildSession, childRoles, Self } from "#src/features/owned-work/child.ts";
+import { type ChildRole, Self, childRoles } from "#src/features/owned-work/child.ts";
 import {
-	freshCall,
-	parseContinuation,
-	Ledger,
-	type LedgerFailure,
 	HandleOut,
+	Ledger,
 	Out,
 	ResultsOut,
 	Waiting,
+	freshCall,
+	parseContinuation,
 } from "#src/features/owned-work/ledger/index.ts";
-import { modelKeyOf, modelNameOf, modelOf, type ModelTable, modelTable } from "#src/features/owned-work/models.ts";
+import { type ModelTable, modelKeyOf, modelNameOf, modelOf, modelTable } from "#src/features/owned-work/models.ts";
 import { withReview } from "#src/features/owned-work/review/index.ts";
-import { BadDelegate, StartRequest, WorkRef } from "#src/features/owned-work/work.ts";
 import {
-	delegateGuidelines,
+	BadDelegate,
+	type ChildSession,
+	type LedgerFailure,
+	StartRequest,
+	WorkRef,
+} from "#src/features/owned-work/work.ts";
+import {
 	GroupParams,
 	type HandleRef,
-	lastLevelGuideline,
-	ownerGuidelines,
-	promptGuidelines,
 	RefsParams,
 	ServeParams,
 	WaitParams,
 	WatchParams,
+	delegateGuidelines,
+	lastLevelGuideline,
+	ownerGuidelines,
+	promptGuidelines,
 	waitTimeout,
 } from "./params.ts";
 import { stdoutRedirectOf } from "./redirect.ts";

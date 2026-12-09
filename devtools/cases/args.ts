@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Selection, type Side, standard, strict, type TrialPolicy, workingTree } from "./run.ts";
+import { type Selection, type Side, type TrialPolicy, standard, strict, workingTree } from "./run.ts";
 
 const usage = "usage: bun run cases [--strict] [--fresh] [--base <git-ref>] [--all | <prompt-file>...]";
 

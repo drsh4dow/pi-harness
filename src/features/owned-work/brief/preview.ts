@@ -9,8 +9,9 @@ import * as Str from "effect/String";
 
 import { BriefSources, briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { PiCli, piCliLayer } from "#src/client/pi/index.ts";
-import { type Brief, childExtensions, type ChildRole, inheritedEnv, launch } from "#src/features/owned-work/child.ts";
-import { aliases, ModelName, modelTable, runsOnAgy, splitAtFirstSlash } from "#src/features/owned-work/models.ts";
+import { type ChildRole, childExtensions, inheritedEnv, launch } from "#src/features/owned-work/child.ts";
+import { ModelName, aliases, modelTable, runsOnAgy, splitAtFirstSlash } from "#src/features/owned-work/models.ts";
+import type { Brief } from "#src/features/owned-work/work.ts";
 import { roleFieldsFor, workFilesOf } from "./brief.ts";
 import { parseProfile } from "./profile.ts";
 

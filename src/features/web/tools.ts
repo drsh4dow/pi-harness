@@ -25,7 +25,7 @@ const FetchParams = Type.Object({ url: Type.String({ minLength: 1, description: 
 
 const annotations = { readOnlyHint: true, openWorldHint: true };
 
-export interface Reply {
+interface Reply {
 	readonly text: string;
 	readonly json: JsonValue;
 }

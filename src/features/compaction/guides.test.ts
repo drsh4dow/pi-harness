@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
@@ -6,7 +6,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Str from "effect/String";
 
-import { guidesOf, indexOf, inContext } from "#src/features/loaded/index.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
+import { guidesOf, inContext, indexOf } from "#src/features/loaded/index.ts";
 import {
 	answering,
 	compact,
@@ -21,7 +22,7 @@ import {
 } from "./session.fixture.ts";
 import { rereadNote } from "./summary.ts";
 
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/compaction-guides-test-${String(process.pid)}`;
+const scratch = scratchFolder("compaction-guides-test");
 
 interface Skill {
 	readonly path: string;
@@ -215,7 +216,3 @@ test("a guide read whole whose kept messages hold only part of it is restored", 
 			expect(loadedPaths([skill], session)).toEqual([{ path: skill.path, state: "full" }]);
 		}),
 	));
-
-afterAll(() =>
-	run(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(scratch, { recursive: true, force: true }))),
-);

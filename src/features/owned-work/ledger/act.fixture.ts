@@ -5,7 +5,8 @@ import type * as Effect from "effect/Effect";
 import type { ReviewTarget } from "#src/client/github/index.ts";
 import type { TerminalEnd } from "#src/client/terminals/index.ts";
 import type { Role } from "#src/features/owned-work/child.ts";
-import type { HeldSpawn, World } from "./world.fixture.ts";
+import type { HeldSpawn } from "./outside.fixture.ts";
+import type { World } from "./world.fixture.ts";
 
 export type Act = Data.TaggedEnum<{
 	Hook: { readonly event: "run starts" | "goes idle" | "parent dies" | "pi reloads" };

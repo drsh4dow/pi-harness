@@ -16,8 +16,8 @@ import {
 	type Job,
 	type LedgerState,
 	type Step,
-	type Woke,
 	Verdict,
+	type Woke,
 } from "#src/features/owned-work/step.ts";
 import {
 	FailReason,

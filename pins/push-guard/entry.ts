@@ -2,7 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { pushRefusal } from "#src/features/push-guard/index.ts";
+import { pushRefusal } from "#src/features/publish/index.ts";
 
 const tmp = process.env["TMPDIR"] ?? "";
 const repo = `${tmp}/repo`;

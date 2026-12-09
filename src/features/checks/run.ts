@@ -9,14 +9,16 @@ import type * as PlatformError from "effect/PlatformError";
 import * as Str from "effect/String";
 
 import {
+	type Holder,
+	type Ran,
+	type Receipt,
+	type Wait,
+	type Worktree,
 	entriesAt,
 	fileAt,
 	holdPlace,
-	type Holder,
 	keptBytes,
 	queuesFolder,
-	type Ran,
-	type Receipt,
 	receiptOf,
 	receiptsFolder,
 	recordReceipt,
@@ -24,8 +26,6 @@ import {
 	runShown,
 	said,
 	shownWhenDone,
-	type Wait,
-	type Worktree,
 	worktreeAt,
 } from "#src/client/checks/index.ts";
 import { type CheckInputs, checkGatesOf, checkInputsOf } from "./gates.ts";
@@ -107,7 +107,7 @@ const queued = ({
 		}
 	});
 
-export interface CheckRun {
+interface CheckRun {
 	readonly command: Arr.NonEmptyReadonlyArray<string>;
 	readonly cwd: string;
 	readonly home: string;
@@ -262,7 +262,7 @@ export const runCheck = (run: CheckRun) =>
 		}),
 	);
 
-export interface QueueRun {
+interface QueueRun {
 	readonly name: string;
 	readonly places: number;
 	readonly poll: Duration.Duration;

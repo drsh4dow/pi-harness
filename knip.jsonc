@@ -2,9 +2,6 @@
 	"$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
 	"entry": [
 		"agent/extensions/*/index.ts!",
-		"agent/bin/*.ts!",
-		"!agent/bin/*.test.ts!",
-		"agent/bin/*.test.ts",
 		"agent/bin/cmd/*.ts!",
 		"!agent/bin/cmd/*.test.ts!",
 		"agent/bin/cmd/*.test.ts",

@@ -5,23 +5,25 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
+import type { VerdictRecord } from "#src/client/github/index.ts";
 import { type TerminalAddress, TerminalEnd } from "#src/client/terminals/index.ts";
-import type { VerdictRecord } from "#src/features/pr/index.ts";
-import type { Brief, ChildSession, Role } from "./child.ts";
+import type { Role } from "./child.ts";
 import {
+	type Brief,
+	type ChildSession,
 	FailReason,
-	logOf,
-	type MonotonicNanos,
 	type Handle,
+	type MonotonicNanos,
 	Outcome,
 	type Settled,
 	type Spawn,
 	type StartRequest,
+	type WatchWork,
 	Work,
 	WorkEntry,
 	type WorkKind,
 	type WorkRef,
-	type WatchWork,
+	logOf,
 	whoOf,
 } from "./work.ts";
 

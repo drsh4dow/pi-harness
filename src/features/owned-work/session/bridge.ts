@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema";
 import type { Static, TSchema } from "typebox";
 import { Check, Errors } from "typebox/value";
 
-import { ControlSocketError, listen, type PiHost } from "#src/client/pi/index.ts";
+import { ControlSocketError, type PiHost, listen } from "#src/client/pi/index.ts";
 import type { Caller } from "#src/features/owned-work/brief/index.ts";
 import { Ledger, Out, Waiting } from "#src/features/owned-work/ledger/index.ts";
 import { WaitParams } from "./params.ts";

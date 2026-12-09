@@ -8,9 +8,9 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import type { Host } from "#src/client/agy/index.ts";
-import { piHost, readStagedBrief, type StagedBrief } from "#src/client/pi/index.ts";
+import { type StagedBrief, piHost, readStagedBrief } from "#src/client/pi/index.ts";
 import { type Role, selfFromEnv } from "#src/features/owned-work/index.ts";
-import { publishes, type ToolUse } from "./publish.ts";
+import { type ToolUse, publishes } from "./publish.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -167,19 +167,27 @@ const decide = Effect.fn("decide")(function* ({
 	return Option.map(reason, (why): ToolCallEventResult => ({ block: true, reason: why }));
 });
 
-export const orchestratorGuard = (env: Env) => {
-	const host = piHost(NodeServices.layer);
+export const orchestratorGuard =
+	(env: Env) =>
+	(pi: {
+		readonly on: (
+			event: "tool_call",
+			handler: (event: ToolCallEvent, ctx: Caller) => Promise<ToolCallEventResult | undefined>,
+		) => void;
+	}) => {
+		const host = piHost(NodeServices.layer);
 
-	return (event: ToolCallEvent, ctx: Caller): Promise<ToolCallEventResult | undefined> =>
-		host.run(
-			decide({ env, event, ctx }).pipe(
-				Effect.catchCause((cause) =>
-					Effect.as(
-						Effect.logWarning("the orchestrator guard failed and let the call through", cause),
-						Option.none<ToolCallEventResult>(),
+		pi.on("tool_call", (event, ctx) =>
+			host.run(
+				decide({ env, event, ctx }).pipe(
+					Effect.catchCause((cause) =>
+						Effect.as(
+							Effect.logWarning("the orchestrator guard failed and let the call through", cause),
+							Option.none<ToolCallEventResult>(),
+						),
 					),
+					Effect.map(Option.getOrUndefined),
 				),
-				Effect.map(Option.getOrUndefined),
 			),
 		);
-};
+	};

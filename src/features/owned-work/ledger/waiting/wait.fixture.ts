@@ -7,10 +7,9 @@ import * as Latch from "effect/Latch";
 import * as Option from "effect/Option";
 
 import { Act } from "#src/features/owned-work/ledger/act.fixture.ts";
-import type { LedgerFailure } from "#src/features/owned-work/ledger/ledger.ts";
 import { Out } from "#src/features/owned-work/ledger/out/index.ts";
-import { showAll, type World } from "#src/features/owned-work/ledger/world.fixture.ts";
-import { WorkRef } from "#src/features/owned-work/work.ts";
+import { type World, showAll } from "#src/features/owned-work/ledger/world.fixture.ts";
+import { type LedgerFailure, WorkRef } from "#src/features/owned-work/work.ts";
 import type { Peeked, Waited } from "./index.ts";
 
 const noneIfEmpty = (shown: string) => (shown === "" ? "none" : shown);

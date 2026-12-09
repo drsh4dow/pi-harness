@@ -1,8 +1,8 @@
-import { buildSessionProjection, type SessionEntry } from "@earendil-works/pi-coding-agent";
+import { type SessionEntry, buildSessionProjection } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 
-import { type GuideFile, guidesOf, indexOf, inContext } from "#src/features/loaded/index.ts";
+import { type GuideFile, guidesOf, inContext, indexOf } from "#src/features/loaded/index.ts";
 
 const guideBudget = 120_000;
 

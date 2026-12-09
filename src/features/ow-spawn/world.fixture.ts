@@ -17,11 +17,10 @@ import * as Str from "effect/String";
 import { assistantReply, fakeHc, scratchFolder } from "#devtools/testing/index.ts";
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { passthrough } from "#src/client/child-process/index.ts";
-import { Gh, GhError } from "#src/client/github/index.ts";
+import { Gh, GhError, type VerdictRecord, recordVerdict, verdictsOf } from "#src/client/github/index.ts";
 import { openModelRegistry, piCliLayer, piSessionsLayer } from "#src/client/pi/index.ts";
 import { ClaudeUsage, ClaudeUsageError } from "#src/client/providers/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
-import { recordVerdict, type VerdictRecord, verdictsOf } from "#src/features/pr/index.ts";
 import { Models } from "./models.ts";
 import { owSpawn } from "./spawn.ts";
 
@@ -71,7 +70,7 @@ const unread = Effect.fail(ClaudeUsageError.make({ message: "this test reads no 
 
 const noMeters = Layer.mock(ClaudeUsage)({ plan: () => unread, probe: () => unread });
 
-export type Last = Option.Option<AssistantMessage>;
+type Last = Option.Option<AssistantMessage>;
 
 export const answering = (text: string): Last => Option.some(assistantReply({ text }));
 

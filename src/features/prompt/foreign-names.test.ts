@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
@@ -6,6 +6,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Order from "effect/Order";
 import * as Str from "effect/String";
+
+import { scratchFolder } from "#devtools/testing/index.ts";
 
 const harness = Bun.fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -61,18 +63,18 @@ const hitsUnder = Effect.fn("hitsUnder")(function* (root: string) {
 	return Arr.flatten(hits);
 });
 
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/foreign-names-test-${String(process.pid)}/`;
+const scratch = scratchFolder("foreign-names-test");
 
 test("a playbook and a reference file in its subfolder are scanned", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 
-			yield* fs.makeDirectory(`${scratch}agent/playbooks/bug-fix`, { recursive: true });
-			yield* fs.writeFileString(`${scratch}agent/playbooks/bug-fix.md`, "Spawn a `Task` per angle.");
-			yield* fs.writeFileString(`${scratch}agent/playbooks/bug-fix/notes.md`, "Ask with AskQuestion.");
+			yield* fs.makeDirectory(`${scratch}/agent/playbooks/bug-fix`, { recursive: true });
+			yield* fs.writeFileString(`${scratch}/agent/playbooks/bug-fix.md`, "Spawn a `Task` per angle.");
+			yield* fs.writeFileString(`${scratch}/agent/playbooks/bug-fix/notes.md`, "Ask with AskQuestion.");
 
-			const hits = yield* hitsUnder(scratch);
+			const hits = yield* hitsUnder(`${scratch}/`);
 
 			expect(Arr.map(hits, Str.replace(/: .*$/u, ""))).toEqual([
 				"agent/playbooks/bug-fix.md:1",
@@ -89,5 +91,3 @@ test("no skill, instructions file, role file, reference or playbook names a tool
 			expect(hits).toEqual([]);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`.quiet())));

@@ -7,7 +7,7 @@ import * as Str from "effect/String";
 
 import { inheritedEnv } from "#src/features/owned-work/child.ts";
 import { StartRequest, WorkRef } from "#src/features/owned-work/work.ts";
-import { publishAllowed, publishRefusal } from "#src/features/publish-gate/index.ts";
+import { publishAllowed, publishRefusal } from "#src/features/publish/index.ts";
 import { Act, type Row, runRow } from "./ledger.fixture.ts";
 import { commandSpec } from "./ledger.ts";
 

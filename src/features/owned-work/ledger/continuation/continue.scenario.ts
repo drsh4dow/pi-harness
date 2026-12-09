@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Run, scenario, scripted, Turn } from "#devtools/driver/index.ts";
+import { type Run, Turn, scenario, scripted } from "#devtools/driver/index.ts";
 import { entryKind } from "#src/features/owned-work/recorded.ts";
 
 const leafName = "flaky leaf";

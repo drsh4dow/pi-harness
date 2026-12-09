@@ -13,7 +13,7 @@ import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
 import { harnessEntries, withoutPackageBins } from "#devtools/harness/index.ts";
-import { aliases, inheritedEnv, type StagedLaunch, stagedLaunches } from "#src/features/owned-work/index.ts";
+import { type StagedLaunch, aliases, inheritedEnv, stagedLaunches } from "#src/features/owned-work/index.ts";
 import { type Capture, SystemPromptPayload, render } from "./render.ts";
 
 const captureExtension = `${import.meta.dirname}/capture.ts`;

@@ -9,12 +9,13 @@ import { Type } from "typebox";
 import { type Gh, type ReviewTarget, VerdictResult, pin } from "#src/client/github/index.ts";
 import type { ChildReply } from "#src/client/pi/index.ts";
 import type { TerminalEnd } from "#src/client/terminals/index.ts";
-import type { Brief, ChildSession } from "#src/features/owned-work/child.ts";
 import { modelKeyOf } from "#src/features/owned-work/models.ts";
 import { Draft, type LedgerState } from "#src/features/owned-work/step.ts";
 import {
 	type Answer,
 	BadDelegate,
+	type Brief,
+	type ChildSession,
 	type DelegateOutcome,
 	FailReason,
 	Outcome,

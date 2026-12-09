@@ -22,8 +22,8 @@ import { ScenarioFailed, SetupFailed } from "./failed.ts";
 import { type Reporter, reporter } from "./report.ts";
 import { type Root, type RootProcess, type SpawnRequest, type Spawned, spawnIn, startRoot } from "./run/index.ts";
 import { inService, leftAlone, mountedReadOnly, runAsService, stdinEnded } from "./service/index.ts";
-import { readSessions, type Sessions, tookSetup } from "./sessions/index.ts";
-import { type Exited, type Layout, layoutOf, openWorld, type Setup, setupOf } from "./world/index.ts";
+import { type Sessions, readSessions, tookSetup } from "./sessions/index.ts";
+import { type Exited, type Layout, type Setup, layoutOf, openWorld, setupOf } from "./world/index.ts";
 
 export type { ScenarioFailed } from "./failed.ts";
 
@@ -61,7 +61,8 @@ type Allowed = FileSystem.FileSystem | Path.Path;
 const check = (condition: boolean, claim: string): Effect.Effect<void, ScenarioFailed> =>
 	condition ? Effect.void : Effect.fail(ScenarioFailed.make({ message: claim }));
 
-const nameOf = (entry: string) => Str.replace(/^(?:.*\/)?(?<name>[^/]+?)(?:\.scenario)?\.ts$/u, "$<name>")(entry);
+const nameOf = (entry: string) =>
+	Str.replace(/^(?:.*\/)?(?<name>[^/]+?)(?:(?:\.live)?\.scenario)?\.ts$/u, "$<name>")(entry);
 
 const stampOf = Str.replace(
 	/^(?<year>\d{4})-(?<month>\d\d)-(?<day>\d\d)T(?<hour>\d\d):(?<minute>\d\d):(?<second>\d\d).*$/u,
@@ -244,7 +245,7 @@ export const scenario = <Failure>(spec: Scenario<Failure>): void => {
 	const program = Effect.raceFirst(played({ name, spec, readOnly: mountedReadOnly(spec.env) }), stdinEnded);
 
 	if (inService(spec.env)) {
-		NodeRuntime.runMain(Effect.provide(program, NodeServices.layer), {
+		NodeRuntime.runMain(program.pipe(Effect.provide(NodeServices.layer)), {
 			disableErrorReporting: true,
 			teardown: (exit, onExit) => {
 				onExit(codeOf(exit));

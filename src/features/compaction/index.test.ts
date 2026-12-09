@@ -6,6 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { entryKind } from "#src/features/state-folder/index.ts";
 import {
 	answering,
@@ -27,7 +28,7 @@ import {
 } from "./session.fixture.ts";
 import { stepsCap } from "./summary.ts";
 
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/compaction-test-${String(process.pid)}`;
+const scratch = scratchFolder("compaction-test");
 
 const anchorRows = [
 	{
@@ -209,9 +210,5 @@ test("three compactions keep the union of their file lists and feed each narrati
 	));
 
 afterAll(() =>
-	run(
-		Effect.flatMap(FileSystem.FileSystem, (fs) =>
-			Effect.forEach([scratch, sessionDir], (folder) => fs.remove(folder, { recursive: true, force: true })),
-		),
-	),
+	run(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(sessionDir, { recursive: true, force: true }))),
 );

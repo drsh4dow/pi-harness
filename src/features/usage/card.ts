@@ -45,7 +45,7 @@ const Block = Schema.Struct({ account: Schema.String, via: Schema.String, body: 
 
 export const Card = Schema.Struct({ readAt: Schema.String, blocks: Schema.Array(Block) });
 
-export type Row = typeof Row.Type;
+type Row = typeof Row.Type;
 
 export type Block = typeof Block.Type;
 

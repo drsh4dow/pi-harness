@@ -1,6 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { relative } from "node:path";
 
+import type { SessionShutdownEvent, SessionStartEvent } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
@@ -73,22 +74,36 @@ const call = async (tool: Tool | undefined, params: object) => {
 	return `${shown(text)}\n${shown(JSON.stringify(result.structuredContent))}\nisError ${String(result.isError)}`;
 };
 
+interface Handlers {
+	session_start: (event: SessionStartEvent) => Promise<void>;
+	resources_discover: () => { readonly skillPaths: ReadonlyArray<string> };
+	session_shutdown: (event: SessionShutdownEvent) => Promise<void>;
+}
+
 const registered: Array<Tool> = [];
-const feature = web(process.env)({
+const handlers: Partial<Handlers> = {};
+
+web(process.env)({
 	registerTool: (tool) => {
 		registered.push(tool as unknown as Tool);
 	},
+	on: <Name extends keyof Handlers>(event: Name, handler: Handlers[Name]) => {
+		handlers[event] = handler;
+	},
 });
+
+const handlerOf = <Name extends keyof Handlers>(event: Name) =>
+	Option.getOrThrow(Option.fromUndefinedOr(handlers[event]));
 
 for (const { execute: _execute, ...definition } of registered) {
 	console.log(JSON.stringify(definition));
 }
-console.log(JSON.stringify(Arr.map(feature.resourcesDiscover().skillPaths, (path) => relative(repo, path))));
+console.log(JSON.stringify(Arr.map(handlerOf("resources_discover")().skillPaths, (path) => relative(repo, path))));
 
 for (const name of [old, today, "keep-me"]) {
 	mkdirSync(`${cacheRoot}/${name}`, { recursive: true });
 }
-await feature.sessionStart();
+await handlerOf("session_start")({ type: "session_start", reason: "startup" });
 
 const label = (name: string) => (name === today ? "today" : name === old ? "old" : name);
 
@@ -98,7 +113,7 @@ console.log(
 		url: "http://169.254.169.254/latest/meta-data",
 	}),
 );
-await feature.shutdown();
+await handlerOf("session_shutdown")({ type: "session_shutdown", reason: "quit" });
 
 interface Answer {
 	readonly body: Body;

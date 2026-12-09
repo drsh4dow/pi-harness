@@ -11,7 +11,7 @@ export interface Moment {
 	readonly blocked: ReadonlySet<string>;
 }
 
-export interface Held {
+interface Held {
 	readonly events: ReadonlyArray<GuideEvent>;
 	readonly guides: ReadonlyArray<GuideFile>;
 }

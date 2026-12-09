@@ -40,7 +40,7 @@ export interface Capture {
 	readonly payload: SystemPromptPayload;
 }
 
-export interface Report {
+interface Report {
 	readonly piVersion: string;
 	readonly project: string;
 	readonly captures: ReadonlyArray<Capture>;

@@ -4,7 +4,7 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 import { type Asked, askedOf } from "./asked.ts";
-import { responseOf, type Turn, type Usage } from "./turn.ts";
+import { type Turn, type Usage, responseOf } from "./turn.ts";
 
 export type { Asked } from "./asked.ts";
 

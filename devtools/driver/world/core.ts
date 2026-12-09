@@ -8,7 +8,6 @@ import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 
 import { ScenarioFailed, SetupFailed } from "#devtools/driver/failed.ts";
-import type { Layout } from "./world.ts";
 
 export type Argv = readonly [string, ...Array<string>];
 
@@ -61,7 +60,13 @@ export const execIn = Effect.fn("execIn")(function* (place: { readonly env: Env;
 });
 
 export const startCore = Effect.fn("startCore")(
-	function* ({ layout, env }: { readonly layout: Layout; readonly env: Env }) {
+	function* ({
+		layout,
+		env,
+	}: {
+		readonly layout: { readonly folder: string; readonly coreLog: string; readonly socket: string };
+		readonly env: Env;
+	}) {
 		const fs = yield* FileSystem.FileSystem;
 		const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 		const place = { env, cwd: layout.folder };

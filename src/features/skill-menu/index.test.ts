@@ -1,16 +1,17 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import {
 	type AutocompleteProviderFactory,
+	type SlashCommandInfo,
 	formatSkillsForPrompt,
 	loadSkillsFromDir,
-	type SlashCommandInfo,
 } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
 import { hidesFromMenu, withoutHiddenSkills } from "./index.ts";
 
@@ -18,7 +19,7 @@ const host = piHost(NodeServices.layer);
 
 type AutocompleteProvider = Parameters<AutocompleteProviderFactory>[0];
 
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/skill-menu-test-${String(process.pid)}`;
+const scratch = scratchFolder("skill-menu-test");
 
 const skillFile = (frontmatter: string) => `---\nname: x\ndescription: Does x.\n${frontmatter}---\n\nBody.\n`;
 
@@ -71,7 +72,6 @@ test("the menu leaves out hidden skills and keeps every other command", () =>
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 
-			yield* fs.makeDirectory(scratch, { recursive: true });
 			yield* fs.writeFileString(`${scratch}/hidden.md`, skillFile("user-invocable: false\n"));
 			yield* fs.writeFileString(`${scratch}/shown.md`, skillFile(""));
 
@@ -97,7 +97,6 @@ test("the menu shows a hidden skill again once its file drops the key", () =>
 			const fs = yield* FileSystem.FileSystem;
 			const path = `${scratch}/edited.md`;
 
-			yield* fs.makeDirectory(scratch, { recursive: true });
 			yield* fs.writeFileString(path, skillFile("user-invocable: false\n"));
 
 			const provider = withoutHiddenSkills({ host, commands: () => [command("edited", path)] })(
@@ -116,11 +115,3 @@ test("the menu shows a hidden skill again once its file drops the key", () =>
 			});
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
-
-afterAll(() =>
-	Effect.runPromise(
-		Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(scratch, { recursive: true, force: true })).pipe(
-			Effect.provide(NodeServices.layer),
-		),
-	),
-);

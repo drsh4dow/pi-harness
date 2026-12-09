@@ -1,9 +1,3 @@
-agent/bin 24 baseline
-src/features 22 baseline
-src/features/agy-root/agy-wake.scenario.ts 5938 baseline
-src/features/pr/merge-gate.scenario.ts 5393 baseline
-src/features/agy-root/agy-leaf.scenario.ts 5149 baseline
-devtools/driver/README.md 5078 baseline
 README.md 6217 baseline
 GLOSSARY.md 8000 the single-context domain glossary AGENTS.md names, design.md Item 6, until 2027-03-08
 docs/upstream/pstack-differences.md 7500 the upstream pstack sync ledger, design.md Item 6, until 2027-03-08

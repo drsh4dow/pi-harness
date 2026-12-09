@@ -1,2 +1,2 @@
 #!/bin/sh
-exec bun --no-env-file "$(dirname "$(readlink -f "$0")")/ow.ts" "$@"
+exec bun --no-env-file "$(dirname "$(readlink -f "$0")")/cmd/ow.ts" "$@"

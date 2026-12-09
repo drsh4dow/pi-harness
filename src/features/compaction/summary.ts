@@ -20,7 +20,7 @@ export type Details = typeof Details.Type;
 
 type Files = Omit<Details, "narrative">;
 
-export interface StepsFile {
+interface StepsFile {
 	readonly path: string;
 	readonly text: string;
 }

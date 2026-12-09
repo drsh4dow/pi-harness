@@ -9,7 +9,7 @@ import * as Option from "effect/Option";
 import { piHost } from "#src/client/pi/index.ts";
 import { Host } from "#src/features/owned-work/ledger/index.ts";
 import { Outcome, type Settled, WorkRef } from "#src/features/owned-work/work.ts";
-import { hostLayer, messageOf, type Relay } from "./host.ts";
+import { type Relay, hostLayer, messageOf } from "./host.ts";
 
 const settled: Settled = {
 	ref: WorkRef("watch-1"),

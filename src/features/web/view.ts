@@ -7,7 +7,7 @@ import * as Str from "effect/String";
 import type { Saved, SavedFile } from "#src/client/web-cache/index.ts";
 import type { Hits, Page } from "#src/client/web/index.ts";
 
-export interface SavedPage {
+interface SavedPage {
 	readonly page: Page;
 	readonly saved: Saved;
 }

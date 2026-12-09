@@ -16,7 +16,7 @@ import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import { Slices } from "#src/client/terminals/index.ts";
 import { Ledger, Transitions } from "#src/features/owned-work/ledger/index.ts";
 import { MonotonicNanos } from "#src/features/owned-work/work.ts";
-import { Inheritance, inheritanceOf, ledgerStamp, leave, rootSliceOf, stopStale, take } from "./handover.ts";
+import { Inheritance, inheritanceOf, leave, ledgerStamp, rootSliceOf, stopStale, take } from "./handover.ts";
 
 const state = Transitions.initial("root", 4, MonotonicNanos(0n));
 

@@ -13,8 +13,8 @@ import type * as Scope from "effect/Scope";
 import * as Str from "effect/String";
 
 import { startRoot } from "#devtools/driver/run/index.ts";
-import { modelsOf, type RunSetup, settingsOf, setupOf } from "./setup.ts";
-import { layoutOf, openWorld, runEnv, type World } from "./world.ts";
+import { type RunSetup, modelsOf, settingsOf, setupOf } from "./setup.ts";
+import { type World, layoutOf, openWorld, runEnv } from "./world.ts";
 
 const layout = layoutOf({ tmp: "/t", name: "smoke", stamp: "20260514-101010", pid: 42, tag: "0abc12" });
 

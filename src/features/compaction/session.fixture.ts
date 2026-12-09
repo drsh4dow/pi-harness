@@ -6,8 +6,8 @@ import {
 	type SessionBeforeCompactEvent,
 	type SessionEntry,
 	SessionManager,
-	serializeConversation,
 	type SlashCommandInfo,
+	serializeConversation,
 } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";

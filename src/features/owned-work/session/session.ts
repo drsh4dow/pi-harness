@@ -23,36 +23,36 @@ import * as Str from "effect/String";
 
 import {
 	type ControlSocketError,
+	type PiCli,
+	type PiHost,
+	type PiSessions,
 	controlSocketOf,
 	ownProcess,
-	type PiCli,
 	piCliLayer,
-	type PiHost,
 	piHost,
-	type PiSessions,
 	piSessionsLayer,
 	unwrapMessage,
 } from "#src/client/pi/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import {
 	type Hc,
-	hcLayer,
 	type HerdrApp,
-	herdrAppLayer,
 	type Slices,
-	slicesLayer,
 	TerminalAddress,
+	hcLayer,
+	herdrAppLayer,
+	slicesLayer,
 } from "#src/client/terminals/index.ts";
-import { inheritedEnv, Self, selfFromEnv, withAgentBin } from "#src/features/owned-work/child.ts";
+import { Self, inheritedEnv, selfFromEnv, withAgentBin } from "#src/features/owned-work/child.ts";
 import { Ledger, ledgerLayer } from "#src/features/owned-work/ledger/index.ts";
 import { firstRefAfter } from "#src/features/owned-work/recorded.ts";
 import type { Settled } from "#src/features/owned-work/work.ts";
-import { publishAllowed } from "#src/features/publish-gate/index.ts";
+import { publishAllowed } from "#src/features/publish/index.ts";
 import { Bridge, type BridgeContext } from "./bridge.ts";
 import { forkInTab, restoreDraft } from "./fork.ts";
 import * as Handover from "./handover.ts";
-import { hostLayer, messageOf, type Relay } from "./host.ts";
-import { Tools, type ToolServices } from "./tools.ts";
+import { type Relay, hostLayer, messageOf } from "./host.ts";
+import { type ToolServices, Tools } from "./tools.ts";
 
 type RuntimeServices = Ledger | ToolServices | Hc | Slices | PiCli | PiSessions | HerdrApp | NodeServices.NodeServices;
 
@@ -265,9 +265,9 @@ export const end = (current: Current) => (event: SessionShutdownEvent) => {
 	});
 };
 
-export const ownedWork =
+const hooksOf =
 	(childExtensions: ReadonlyArray<string>) =>
-	(agentDir: string, processEnv: Env, socket = controlSocketOf(processEnv, ownProcess())) =>
+	(agentDir: string, processEnv: Env, socket: string) =>
 	(pi: SessionPi) => {
 		const env = withAgentBin(agentDir)(processEnv);
 		const host = piHost(Layer.provideMerge(sourceStampLayer, NodeServices.layer));
@@ -308,4 +308,35 @@ export const ownedWork =
 				withLedger((session) => forkOrAsk(session, event, ctx)),
 			shutdown: (event: SessionShutdownEvent): Promise<void> => host.run(end(current)(event)),
 		};
+	};
+
+type Hooks = ReturnType<ReturnType<ReturnType<typeof hooksOf>>>;
+
+interface OwnedWorkPi extends SessionPi {
+	readonly on: {
+		(event: "session_start", handler: Hooks["sessionStart"]): void;
+		(event: "input", handler: Hooks["input"]): void;
+		(event: "agent_start", handler: Hooks["agentStart"]): void;
+		(event: "agent_before_settle", handler: Hooks["beforeSettle"]): void;
+		(event: "agent_settled", handler: Hooks["settled"]): void;
+		(event: "session_before_switch", handler: Hooks["beforeSwitch"]): void;
+		(event: "session_before_fork", handler: Hooks["beforeFork"]): void;
+		(event: "session_shutdown", handler: Hooks["shutdown"]): void;
+	};
+}
+
+export const ownedWorkWith =
+	(childExtensions: ReadonlyArray<string>) =>
+	(agentDir: string, processEnv: Env, socket = controlSocketOf(processEnv, ownProcess())) =>
+	(pi: OwnedWorkPi) => {
+		const work = hooksOf(childExtensions)(agentDir, processEnv, socket)(pi);
+
+		pi.on("session_start", work.sessionStart);
+		pi.on("input", work.input);
+		pi.on("agent_start", work.agentStart);
+		pi.on("agent_before_settle", work.beforeSettle);
+		pi.on("agent_settled", work.settled);
+		pi.on("session_before_switch", work.beforeSwitch);
+		pi.on("session_before_fork", work.beforeFork);
+		pi.on("session_shutdown", work.shutdown);
 	};

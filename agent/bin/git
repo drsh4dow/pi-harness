@@ -1,37 +1,26 @@
 #!/bin/sh
 self=$(readlink -f "$0")
-path="$PATH:"
-set -f
-IFS=:
-for dir in $path; do
-	candidate=${dir:-.}/git
-	if [ -f "$candidate" ] && [ -x "$candidate" ] && real=$(readlink -f "$candidate") && [ ! -f "${real%/*}/git.ts" ]; then
-		if [ "${real##*/}" = mise ] && ! "$real" which git >/dev/null 2>&1; then
-			continue
-		fi
+marker=git.ts
+. "${self%/*}/cmd/find-real.sh"
+skip=
+command=
+for arg; do
+	if [ -n "$skip" ]; then
 		skip=
-		command=
-		for arg; do
-			if [ -n "$skip" ]; then
-				skip=
-				continue
-			fi
-			case $arg in
-			-C | -c | --git-dir | --work-tree | --namespace | --config-env | --super-prefix | --attr-source) skip=1 ;;
-			-*) ;;
-			*)
-				command=$arg
-				break
-				;;
-			esac
-		done
-		case $command in
-		'' | add | am | apply | bisect | blame | branch | cat-file | checkout | cherry-pick | clean | clone | commit | config | describe | diff | diff-tree | fetch | for-each-ref | format-patch | grep | init | log | ls-files | ls-remote | ls-tree | merge | merge-base | mv | notes | patch-id | pull | rebase | reflog | remote | reset | restore | rev-list | rev-parse | revert | rm | show | show-ref | stash | status | switch | symbolic-ref | tag | update-ref | worktree)
-			exec "$candidate" "$@"
-			;;
-		esac
-		exec bun "${self%/*}/git.ts" "$candidate" "$@"
+		continue
 	fi
+	case $arg in
+	-C | -c | --git-dir | --work-tree | --namespace | --config-env | --super-prefix | --attr-source) skip=1 ;;
+	-*) ;;
+	*)
+		command=$arg
+		break
+		;;
+	esac
 done
-echo "git: no git on PATH but $self" >&2
-exit 127
+case $command in
+'' | add | am | apply | bisect | blame | branch | cat-file | checkout | cherry-pick | clean | clone | commit | config | describe | diff | diff-tree | fetch | for-each-ref | format-patch | grep | init | log | ls-files | ls-remote | ls-tree | merge | merge-base | mv | notes | patch-id | pull | rebase | reflog | remote | reset | restore | rev-list | rev-parse | revert | rm | show | show-ref | stash | status | switch | symbolic-ref | tag | update-ref | worktree)
+	exec "$candidate" "$@"
+	;;
+esac
+exec bun "${self%/*}/cmd/git.ts" "$candidate" "$@"

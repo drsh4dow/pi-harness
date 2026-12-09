@@ -9,9 +9,7 @@ import * as Str from "effect/String";
 import { type AccountId, accountOf, accountProviders, accounts, accountsHost } from "./accounts.ts";
 import { endedOnRateLimit, failOver } from "./failover.ts";
 
-export { type Account, type AccountId, accountOf, accounts, type Login } from "./accounts.ts";
-
-export { accountProviders } from "./accounts.ts";
+export { type Account, type AccountId, accountOf, accountProviders, accounts, type Login } from "./accounts.ts";
 
 export { isRateLimited } from "./failover.ts";
 
@@ -19,7 +17,7 @@ export { keyOf, type PlanReader, planOf, roomiestAccount } from "./quota.ts";
 
 const accountIds = Arr.map(accounts, ({ id }) => id);
 
-export type Target =
+type Target =
 	| { readonly kind: "switch"; readonly model: Model<Api> }
 	| { readonly kind: "refuse"; readonly why: string };
 

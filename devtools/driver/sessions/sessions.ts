@@ -1,4 +1,4 @@
-import { parseSessionEntries, type SessionEntry } from "@earendil-works/pi-coding-agent";
+import { type SessionEntry, parseSessionEntries } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

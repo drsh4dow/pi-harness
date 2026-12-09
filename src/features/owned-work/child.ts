@@ -8,24 +8,16 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import {
-	agyLogOf,
 	type LeafAgent,
 	PI_OWNED_WORK_AGY_AGENT,
 	PI_OWNED_WORK_AGY_LOG,
 	PI_OWNED_WORK_BRIEF,
+	agyLogOf,
 } from "#src/client/agy/index.ts";
-import type { ReviewTarget } from "#src/client/github/index.ts";
-import {
-	type ChildPi,
-	type Design,
-	type PiCli,
-	type PiSessions,
-	type SessionAddress,
-	type StagedBrief,
-	stepsFileOf,
-} from "#src/client/pi/index.ts";
+import { type ChildPi, type PiCli, type PiSessions, type StagedBrief, stepsFileOf } from "#src/client/pi/index.ts";
 import { type RunSpec, terminalNameOf } from "#src/client/terminals/index.ts";
 import { runsOnAgy } from "./models.ts";
+import type { Brief, ChildSession } from "./work.ts";
 
 export const levels = 3;
 
@@ -100,8 +92,6 @@ export const withAgentBin = (agentDir: string) => (env: Readonly<Record<string, 
 	return { ...env, PATH: Arr.join([bin, ...rest], ":") };
 };
 
-export type ChildSession = SessionAddress;
-
 const extensionsFolder = `${import.meta.dirname}/../../../agent/extensions`;
 
 export const childExtensions: ReadonlyArray<string> = [
@@ -117,30 +107,6 @@ export const childExtensions: ReadonlyArray<string> = [
 	`${extensionsFolder}/orchestrator-guard/index.ts`,
 	`${extensionsFolder}/agy-root/index.ts`,
 ];
-
-interface BriefCommon extends Omit<ChildPi, "session" | "brief"> {
-	readonly goal: string;
-	readonly state: Option.Option<string>;
-	readonly facts: Option.Option<string>;
-	readonly destinationFile: Option.Option<string>;
-	readonly sharedDocuments: ReadonlyArray<string>;
-	readonly instructions: Option.Option<{ readonly file: string; readonly text: string }>;
-}
-
-export type Brief =
-	| (BriefCommon & {
-			readonly role: "owner";
-			readonly ownerRules: Option.Option<string>;
-			readonly design: Design;
-			readonly review?: never;
-			readonly allowPublish?: never;
-	  })
-	| (BriefCommon & {
-			readonly role: "leaf";
-			readonly ownerRules?: never;
-			readonly review?: ReviewTarget;
-			readonly allowPublish?: boolean;
-	  });
 
 const stagedOf = (brief: Brief, session: ChildSession): StagedBrief => {
 	const common = {

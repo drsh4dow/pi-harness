@@ -7,13 +7,14 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Type } from "typebox";
 
+import { VerdictResult } from "#src/client/github/index.ts";
 import type { TerminalEnd } from "#src/client/terminals/index.ts";
-import type { LedgerFailure } from "#src/features/owned-work/ledger/ledger.ts";
 import {
 	type BadDelegate,
 	FailReason,
 	type Handle,
 	type Identity,
+	type LedgerFailure,
 	type LiveWork,
 	Outcome,
 	type Reviewed,
@@ -22,7 +23,6 @@ import {
 	type WorkKind,
 	type WorkRef,
 } from "#src/features/owned-work/work.ts";
-import { VerdictResult } from "#src/features/pr/index.ts";
 
 export const HandleOut = Type.Object({
 	ref: Type.String(),

@@ -10,7 +10,7 @@ import * as Str from "effect/String";
 
 import { type ScenarioFailed, SetupFailed } from "#devtools/driver/failed.ts";
 import type { Setup } from "#devtools/driver/world/index.ts";
-import { isJsonArray, type Loaded } from "./probe.ts";
+import { type Loaded, isJsonArray } from "./probe.ts";
 import type { Sessions } from "./sessions.ts";
 
 export interface AskedOfRoot {

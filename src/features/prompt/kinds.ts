@@ -5,7 +5,7 @@ import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { agentFileText, type MarkdownFile, markdownIn } from "#src/client/pi/index.ts";
+import { type MarkdownFile, agentFileText, markdownIn } from "#src/client/pi/index.ts";
 import { Role, Roles } from "#src/features/owned-work/index.ts";
 import { parseFrontmatter } from "#src/primitives/frontmatter.ts";
 

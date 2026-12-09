@@ -1,0 +1,23 @@
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Arr from "effect/Array";
+import * as Console from "effect/Console";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+
+import { exitWith } from "#src/client/child-process/index.ts";
+import { ghLayer } from "#src/client/github/index.ts";
+import { prWait } from "#src/features/publish/index.ts";
+
+const reportFailure = (message: string) => Effect.andThen(Console.error(message), exitWith(2));
+
+const prs = process.argv.slice(2);
+
+const program = Arr.isReadonlyArrayNonEmpty(prs)
+	? prWait(prs).pipe(
+			Effect.flatMap((lines) => Console.log(Arr.join(lines, "\n"))),
+			Effect.catchTag("GhError", ({ args, why }) => reportFailure(`pr-wait: ${Arr.join(args, " ")} failed: ${why}`)),
+		)
+	: reportFailure("usage: pr-wait <pull request>...");
+
+NodeRuntime.runMain(Effect.provide(program, Layer.provide(ghLayer, NodeServices.layer)));

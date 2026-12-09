@@ -1,2 +1,2 @@
 #!/bin/sh
-exec bun "$(dirname "$(readlink -f "$0")")/queue.ts" -- "$@"
+exec bun "$(dirname "$(readlink -f "$0")")/cmd/queue.ts" -- "$@"

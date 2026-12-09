@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 
 import type { GuideFile } from "#src/features/loaded/index.ts";
 import type { Role } from "#src/features/owned-work/index.ts";
-import { entryAt, type Kind } from "./kinds.ts";
+import { type Kind, entryAt } from "./kinds.ts";
 import { rolesOf } from "./skills.ts";
 
 const kindOf: Record<Exclude<GuideFile["kind"], "skill">, Kind> = { principle: "principles", playbook: "playbooks" };

@@ -12,7 +12,7 @@ import {
 } from "#src/client/pi/index.ts";
 import { type Role, Self, selfFromEnv } from "#src/features/owned-work/index.ts";
 import { compose } from "./compose.ts";
-import { entryIndex, type Kind, loadEntries } from "./kinds.ts";
+import { type Kind, entryIndex, loadEntries } from "./kinds.ts";
 import { skillsFor } from "./skills.ts";
 
 const indexOf = Effect.fn("indexOf")(function* (kind: Kind, agentDir: string, role: Role) {
