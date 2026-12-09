@@ -1,2 +1,23 @@
-agent/bin 24
-src/features 22
+agent/bin 24 baseline
+src/features 22 baseline
+src/features/agy-root/agy-wake.scenario.ts 5938 baseline
+src/features/pr/merge-gate.scenario.ts 5393 baseline
+src/features/agy-root/agy-leaf.scenario.ts 5149 baseline
+devtools/driver/README.md 5078 baseline
+README.md 6217 baseline
+GLOSSARY.md 8000 the single-context domain glossary AGENTS.md names, design.md Item 6, until 2027-03-08
+docs/upstream/pstack-differences.md 7500 the upstream pstack sync ledger, design.md Item 6, until 2027-03-08
+devtools/oxlint/anti-slop/vendor/eslint-stylistic/padding-line-between-statements.ts 6647 vendored anti-slop copy that changes only through its upstream install script, until 2027-03-08
+agent/skills/dunstify/templates/typescript/tools/oxlint/anti-slop/vendor/eslint-stylistic/padding-line-between-statements.ts 6647 vendored anti-slop copy the dunstify kit ships, until 2027-03-08
+agent/skills/statechart/scripts/lean/Extract.lean 14598 shipped skill script outside the code map, until 2027-03-08
+agent/skills/making-videos/scripts/cut.py 8685 shipped skill script outside the code map, until 2027-03-08
+agent/skills/making-videos/scripts/drive.py 6234 shipped skill script outside the code map, until 2027-03-08
+agent/skills/making-videos/scripts/sync.py 5748 shipped skill script outside the code map, until 2027-03-08
+agent/skills/making-videos/scripts/window.py 5444 shipped skill script outside the code map, until 2027-03-08
+agent/skills/making-videos/scripts/narrate.py 5358 shipped skill script outside the code map, until 2027-03-08
+agent/skills/making-videos/scripts/tts.py 5237 shipped skill script outside the code map, until 2027-03-08
+agent/skills/making-videos/scripts/check.sh 6494 shipped skill script outside the code map, until 2027-03-08
+agent/skills/runbook/scripts/runbook-check 8004 shipped skill script outside the code map, until 2027-03-08
+agent/skills/runbook/scripts/runbook-check.test.ts 6922 shipped skill test outside the code map, until 2027-03-08
+agent/skills/dunstify/scripts/measure.ts 6084 shipped skill script outside the code map, until 2027-03-08
+agent/skills/dunstify/migrate.md 5325 shipped skill reference outside the code map, until 2027-03-08

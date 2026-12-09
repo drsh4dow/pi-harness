@@ -1,0 +1,33 @@
+id: no-globalthis-chain
+language: TypeScript
+severity: error
+message: Read the environment in the entry file and pass it in, or read one variable with Effect's Config.
+ignores:
+   - agent/extensions/*/index.ts
+   - agent/bin/*.ts
+   - devtools/**
+   - "**/*.test.ts"
+   - "**/*.fixture.ts"
+   - "**/*.scenario.ts"
+utils:
+   env-binding:
+      kind: object_pattern
+      has:
+         any:
+            - { kind: shorthand_property_identifier_pattern, regex: ^env$ }
+            - kind: object_assignment_pattern
+              has: { field: left, regex: ^env$ }
+            - kind: pair_pattern
+              has: { field: key, regex: ^\W?env\W?$ }
+rule:
+   any:
+      - pattern: globalThis.process.env
+      - pattern: globalThis.Bun.env
+      - kind: variable_declarator
+        all:
+           - has: { field: value, any: [pattern: globalThis.process, pattern: globalThis.Bun] }
+           - has: { field: name, matches: env-binding }
+      - kind: assignment_expression
+        all:
+           - has: { field: right, any: [pattern: globalThis.process, pattern: globalThis.Bun] }
+           - has: { field: left, matches: env-binding }

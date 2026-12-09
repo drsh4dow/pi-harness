@@ -9,12 +9,12 @@ import { models } from "./models.ts";
 import { roles } from "./roles.ts";
 
 export const cases: ReadonlyArray<PromptCase> = [
-	...checks,
-	...findings,
+	...agy,
 	...cadence,
+	...checks,
 	...dispute,
 	...feature,
+	...findings,
 	...models,
 	...roles,
-	...agy,
 ];

@@ -1,8 +1,10 @@
 {
-	"$schema": "https://unpkg.com/knip@6/schema.json",
+	"$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
 	"entry": [
-		"agent/extensions/*/index.ts",
-		"agent/bin/*.ts",
+		"agent/extensions/*/index.ts!",
+		"agent/bin/*.ts!",
+		"!agent/bin/*.test.ts!",
+		"agent/bin/*.test.ts",
 		"src/**/*.{test,scenario}.ts",
 		// pi loads these by path
 		"devtools/driver/sessions/probe.ts",
@@ -11,12 +13,29 @@
 		"devtools/driver/run-all.ts",
 		"devtools/**/*.{test,scenario}.ts",
 	],
-	"project": ["src/**/*.ts", "devtools/**/*.ts", "agent/extensions/**/*.ts", "agent/bin/**/*.ts"],
+	"project": [
+		"src/**/*.ts!",
+		"agent/extensions/**/*.ts!",
+		"agent/bin/**/*.ts!",
+		"!**/*.{test,scenario,fixture}.ts!",
+		"devtools/**/*.ts",
+	],
 	"ignore": ["devtools/oxlint/anti-slop/**", "devtools/oxlint/fixtures/**", "devtools/gates/fixtures/**"],
 	"ignoreDependencies": [
 		// the tsconfig plugin name that @effect/tsgo answers to; no package by that name exists
 		"@effect/language-service",
 		// dependency-cruiser loads it for "parser": "swc" in .dependency-cruiser.json
 		"@swc/core",
+		// devtools/gates/budget/index.ts runs them until bun devtools/gates/budget/index.ts finish puts their raw calls back in package.json
+		"@ast-grep/cli",
+		"dependency-cruiser",
 	],
+	"includeEntryExports": true,
+	"includeSubpathExports": true,
+	"ignoreIssues": {
+		// pi loads the default export of these files by path
+		"agent/extensions/*/index.ts": ["exports"],
+		"devtools/driver/sessions/probe.ts": ["exports"],
+		"devtools/prompts/capture.ts": ["exports"],
+	},
 }
