@@ -6,6 +6,8 @@ import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Str from "effect/String";
 
+import { linesOf } from "#src/primitives/text.ts";
+
 const repo = `${import.meta.dirname}/../..`;
 const exempt = new Set(["agent/skills/unslop/SKILL.md"]);
 
@@ -64,7 +66,7 @@ const violationsIn = (file: string, text: string): ReadonlyArray<string> =>
 
 const ignoredPaths = Effect.promise(() =>
 	Bun.$`git -C ${repo} ls-files --others --ignored --exclude-standard --directory agent`.text(),
-).pipe(Effect.map((out) => Arr.filter(Str.split(out, "\n"), Str.isNonEmpty)));
+).pipe(Effect.map(linesOf));
 
 const linted = Effect.gen(function* () {
 	const ignored = yield* ignoredPaths;

@@ -5,7 +5,7 @@ import * as Arr from "effect/Array";
 import * as Function from "effect/Function";
 import * as Str from "effect/String";
 
-import { assistantReply } from "#devtools/testing/index.ts";
+import { assistantReply, readResult } from "#devtools/testing/index.ts";
 import { type Seen, guidesOf, inContext, indexOf, loadedFrom } from "./context.ts";
 
 const body = (name: string) =>
@@ -28,15 +28,7 @@ const index = () => indexOf(guidesOf([tdd, lever]));
 const ask = (session: SessionManager, text: string) =>
 	session.appendMessage({ role: "user", content: text, timestamp: 0 });
 
-const toolResult = (session: SessionManager, text: string) =>
-	session.appendMessage({
-		role: "toolResult",
-		toolCallId: "call",
-		toolName: "read",
-		content: [{ type: "text", text }],
-		isError: false,
-		timestamp: 0,
-	});
+const toolResult = (session: SessionManager, text: string) => session.appendMessage(readResult(text));
 
 const loaded = (session: SessionManager) =>
 	Arr.map(inContext({ index: index(), entries: session.buildSessionProjection().entries }), ({ name, state, by }) => ({

@@ -14,12 +14,14 @@ const readers = { USER_INPUT: "person", GENERIC: "agent" } satisfies Readonly<Re
 
 const Row = Schema.Struct({ type: Schema.String, content: Schema.String });
 
-const decodeRow = Schema.decodeUnknownOption(Schema.fromJsonString(Row));
+export const decodeTranscriptRow: (line: string) => Option.Option<typeof Row.Type> = Schema.decodeUnknownOption(
+	Schema.fromJsonString(Row),
+);
 
 export const withoutLineNumbers: (text: string) => string = Str.replaceAll(/^\d+: /gmu, "");
 
 const seenIn = (line: string) =>
-	Option.flatMap(decodeRow(line), ({ type, content }) =>
+	Option.flatMap(decodeTranscriptRow(line), ({ type, content }) =>
 		Option.map(Rec.get<string, Reader>(readers, type), (by) => ({ text: withoutLineNumbers(content), by })),
 	);
 

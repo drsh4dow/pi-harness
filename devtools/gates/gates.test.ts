@@ -5,9 +5,10 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { bin, copyOf, rejects, repo, run, scratchFor } from "./scratch.fixture.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
+import { bin, copyOf, rejects, repo, run } from "./scratch.fixture.ts";
 
-const scratch = scratchFor("gates-test");
+const scratch = scratchFolder("gates-test");
 
 interface BunUse {
 	readonly ban: string;

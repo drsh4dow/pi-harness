@@ -1,11 +1,13 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { beforeAll, expect, test } from "bun:test";
 
-import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/diff-size-test-${String(process.pid)}`;
+import { scratchFolder, spawned } from "#devtools/testing/index.ts";
+import { linesOf } from "#src/primitives/text.ts";
+
+const scratch = scratchFolder("diff-size-test");
 
 const repo = `${scratch}/repo`;
 
@@ -63,26 +65,15 @@ beforeAll(() =>
 	),
 );
 
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`.quiet())));
-
 const diffSize = (cwd: string, args: ReadonlyArray<string>) =>
-	Effect.gen(function* () {
-		const run = Bun.spawn([`${import.meta.dirname}/../diff-size`, ...args], {
+	Effect.map(
+		spawned({
+			command: [`${import.meta.dirname}/../diff-size`, ...args],
 			cwd,
 			env: { ...Bun.env, GIT_CEILING_DIRECTORIES: scratch },
-			stderr: "pipe",
-		});
-
-		const { code, stdout, stderr } = yield* Effect.all({
-			code: Effect.promise(() => run.exited),
-			stdout: Effect.promise(() => new Response(run.stdout).text()),
-			stderr: Effect.promise(() => new Response(run.stderr).text()),
-		});
-
-		const lines = Arr.filter(Str.split(`${stdout}${stderr}`, "\n"), Str.isNonEmpty);
-
-		return { code, lines };
-	});
+		}),
+		({ code, stdout, stderr }) => ({ code, lines: linesOf(`${stdout}${stderr}`) }),
+	);
 
 test.each([
 	{ name: "sizes the branch against the base it names", args: ["main"] },

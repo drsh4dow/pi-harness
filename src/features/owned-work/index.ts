@@ -23,7 +23,14 @@ export { entryKind } from "./recorded.ts";
 
 export { outcomeOf } from "./review/index.ts";
 
-export { delegateGuidelines, delegateStart, newAgentKey, ownerGuidelines, rootSlices } from "./session/index.ts";
+export {
+	ControlTool,
+	delegateGuidelines,
+	delegateStart,
+	newAgentKey,
+	ownerGuidelines,
+	rootSlices,
+} from "./session/index.ts";
 
 export { aliases, modelTable, runsOnAgy } from "./models.ts";
 

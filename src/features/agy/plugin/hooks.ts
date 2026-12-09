@@ -25,6 +25,7 @@ import { contextLabelOf, guideFilesIn, loadGuides, loadedFrom, publishContext } 
 import { refusal } from "#src/features/orchestrator-guard/index.ts";
 import { guidesFor } from "#src/features/prompt/index.ts";
 import { foldersIn, publishState, reportOn } from "#src/features/state-folder/index.ts";
+import { variable } from "#src/primitives/env.ts";
 import type { Handlers } from "./dispatch.ts";
 
 export type HookServices = Effect.Services<ReturnType<typeof transcriptTexts>> | StateFolder;
@@ -43,8 +44,6 @@ interface Moment {
 
 const allow: HookOutput["PreToolUse"] = { decision: "allow" };
 
-const variable = (env: Env, name: string) => Option.liftPredicate(env[name] ?? "", Str.isNonEmpty);
-
 const guideFilesOf = ({ agentDir, input }: ToolEvent) =>
 	Effect.map(
 		Effect.all(
@@ -59,7 +58,7 @@ const guideFilesOf = ({ agentDir, input }: ToolEvent) =>
 		Arr.flatten,
 	);
 
-const briefOf = (env: Env) => Effect.flatMap(Effect.fromOption(variable(env, PI_OWNED_WORK_BRIEF)), readBriefFile);
+const briefOf = (env: Env) => Effect.flatMap(Effect.fromOption(variable(env)(PI_OWNED_WORK_BRIEF)), readBriefFile);
 
 const guarded = ({ event: { input, env }, role, call }: Moment) =>
 	refusal({
@@ -67,7 +66,7 @@ const guarded = ({ event: { input, env }, role, call }: Moment) =>
 			host: agyHostOf(env),
 			role,
 			cwd: input.cwd,
-			home: variable(env, "HOME"),
+			home: variable(env)("HOME"),
 			sessionFolder: Option.fromUndefinedOr(input.artifactDirectoryPath),
 			brief: briefOf(env),
 		},
@@ -148,7 +147,7 @@ const labelled = <Failure, Services>(env: Env, write: Effect.Effect<void, Failur
 	);
 
 const stateReport = Effect.fn("stateReport")(function* ({ event, role, call }: Moment) {
-	const home = variable(event.env, "HOME");
+	const home = variable(event.env)("HOME");
 
 	if (role !== "root" || (call.toolName !== "write" && call.toolName !== "edit") || Option.isNone(home)) {
 		return Option.none<string>();
@@ -168,7 +167,7 @@ const stateReport = Effect.fn("stateReport")(function* ({ event, role, call }: M
 });
 
 const contextLabel = Effect.fn("contextLabel")(function* ({ event }: Moment, result: string) {
-	if (Option.isNone(variable(event.env, "HC_TERMINAL_ID"))) {
+	if (Option.isNone(variable(event.env)("HC_TERMINAL_ID"))) {
 		return;
 	}
 

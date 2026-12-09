@@ -1,19 +1,16 @@
-import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
-import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import type * as Runtime from "effect/Runtime";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
+
+import { runMain } from "#devtools/harness/index.ts";
 
 const repo = Str.replace(/\/devtools\/driver$/u, "")(import.meta.dirname);
 
@@ -102,14 +99,6 @@ const program = Effect.gen(function* () {
 	return Arr.every(passed, Predicate.isTruthy) ? 0 : 1;
 });
 
-const exitCode: Runtime.Teardown = (exit, onExit) => {
-	if (Exit.isSuccess(exit)) {
-		onExit(Predicate.isNumber(exit.value) ? exit.value : 1);
-	} else {
-		onExit(Cause.hasInterruptsOnly(exit.cause) ? 130 : 1);
-	}
-};
-
 if (import.meta.main) {
-	NodeRuntime.runMain(program.pipe(Effect.provide(NodeServices.layer)), { teardown: exitCode });
+	runMain({ program, failure: 1 });
 }

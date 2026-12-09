@@ -4,6 +4,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 
+import { spawned } from "#devtools/testing/index.ts";
 import { scenarios } from "./run-all.ts";
 
 const fastOne = "src/features/owned-work/levels.scenario.ts";
@@ -33,14 +34,9 @@ test("a scenario named *.live.scenario.ts is live and any other *.scenario.ts is
 test("a name no fast scenario has exits 1 and says on stderr that --live adds the live ones", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const cli = Bun.spawn([process.execPath, `${import.meta.dirname}/run-all.ts`, "no-such-scenario"], {
-				stdout: "pipe",
-				stderr: "pipe",
+			const { code, stdout, stderr } = yield* spawned({
+				command: [process.execPath, `${import.meta.dirname}/run-all.ts`, "no-such-scenario"],
 			});
-
-			const [code, stdout, stderr] = yield* Effect.promise(() =>
-				Promise.all([cli.exited, new Response(cli.stdout).text(), new Response(cli.stderr).text()]),
-			);
 
 			expect({ code, stdout, stderr }).toEqual({
 				code: 1,

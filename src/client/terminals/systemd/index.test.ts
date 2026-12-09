@@ -1,14 +1,13 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import { spawnerAs } from "#devtools/testing/index.ts";
 import { type RunSpec, terminalNameOf } from "#src/client/terminals/hc/index.ts";
 import { Slices, ownCgroup, slicesLayer, stopRoot } from "./index.ts";
 
@@ -30,23 +29,15 @@ const inactive = 3;
 const rootOnFakeSystemd = ({ watcherRunning }: { readonly watcherRunning: boolean }) => {
 	const commands: Array<Argv> = [];
 
-	const spawner = Layer.effect(
-		ChildProcessSpawner.ChildProcessSpawner,
-		Effect.map(ChildProcessSpawner.ChildProcessSpawner, (real) =>
-			ChildProcessSpawner.make((command) =>
-				Effect.suspend(() => {
-					const argv = ChildProcess.isStandardCommand(command) ? [command.command, ...command.args] : [];
-					const code = argv.includes("is-active") && !watcherRunning ? inactive : 0;
+	const systemd = spawnerAs((command) => {
+		const argv = [command.command, ...command.args];
+		const code = argv.includes("is-active") && !watcherRunning ? inactive : 0;
 
-					commands.push(argv);
+		commands.push(argv);
 
-					return real.spawn(ChildProcess.make("sh", ["-c", `exit ${String(code)}`]));
-				}),
-			),
-		),
-	);
+		return ChildProcess.make("sh", ["-c", `exit ${String(code)}`]);
+	});
 
-	const systemd = Layer.provideMerge(spawner, NodeServices.layer);
 	const slices = slicesLayer({ slice, rootPid: Option.some(4242) });
 
 	return { commands, layer: Layer.provideMerge(slices, systemd) };

@@ -28,6 +28,8 @@ import {
 	shownWhenDone,
 	worktreeAt,
 } from "#src/client/checks/index.ts";
+import { sha256Hex } from "#src/primitives/hash.ts";
+import { shellWord } from "#src/primitives/text.ts";
 import { type CheckInputs, checkGatesOf, checkInputsOf } from "./gates.ts";
 
 export const checkSlotsFor = (cores: number) => Math.max(2, Math.floor(cores / 4));
@@ -60,14 +62,8 @@ const coveredOf = (worktree: Worktree, command: ReadonlyArray<string>) =>
 
 const inputsText = Arr.join(", ");
 
-const receiptKey = ({ repo, prefix }: Worktree, { ids }: Covered, command: ReadonlyArray<string>) => {
-	const bytes = new TextEncoder().encode(Arr.join([ids, repo, prefix, ...command], "\0"));
-
-	return Effect.map(
-		Effect.promise(() => crypto.subtle.digest("SHA-256", bytes)),
-		(digest) => Buffer.from(digest).toString("hex"),
-	);
-};
+const receiptKey = ({ repo, prefix }: Worktree, { ids }: Covered, command: ReadonlyArray<string>) =>
+	sha256Hex(Arr.join([ids, repo, prefix, ...command], "\0"));
 
 const holdersText = (holders: ReadonlyArray<Holder>) =>
 	Arr.join(
@@ -118,9 +114,6 @@ interface CheckRun {
 }
 
 const idOf = Str.slice(0, 12);
-
-const shellWord = (word: string) =>
-	/^[\w@%+=:,./-]+$/u.test(word) ? word : `'${Str.replaceAll("'", String.raw`'\''`)(word)}'`;
 
 const shownOf = (command: ReadonlyArray<string>) => Arr.join(Arr.map(command, shellWord), " ");
 

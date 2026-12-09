@@ -7,8 +7,16 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Call, type Run, Turn, scenario, scripted } from "#devtools/driver/index.ts";
-import { entryKind } from "#src/features/owned-work/recorded.ts";
+import {
+	type Call,
+	type Run,
+	TextPart,
+	Turn,
+	jobsSettled,
+	scenario,
+	scripted,
+	wakesWith,
+} from "#devtools/driver/index.ts";
 
 const nap = "Watch a nap and wait for it in the same response.";
 
@@ -56,13 +64,6 @@ const model = scripted({
 		),
 });
 
-const Settled = Schema.Struct({
-	type: Schema.Literal("custom"),
-	customType: Schema.Literal(entryKind),
-	timestamp: Schema.String,
-	data: Schema.Struct({ type: Schema.Literal("job-settled"), handle: Schema.String }),
-});
-
 const Call = Schema.Struct({
 	type: Schema.String,
 	name: Schema.optionalKey(Schema.String),
@@ -74,30 +75,22 @@ const WaitCall = Schema.Struct({
 	message: Schema.Struct({ role: Schema.Literal("assistant"), timestamp: Schema.Finite, content: Schema.Array(Call) }),
 });
 
-const Text = Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) });
-
 const ReplyMessage = Schema.Struct({
 	role: Schema.Literal("toolResult"),
 	toolName: Schema.Literal("wait"),
 	toolCallId: Schema.String,
 	timestamp: Schema.Finite,
-	content: Schema.Array(Text),
+	content: Schema.Array(TextPart),
 });
 
 const WaitReply = Schema.Struct({ type: Schema.Literal("message"), message: ReplyMessage });
 
-const Wake = Schema.Struct({
-	type: Schema.Literal("custom_message"),
-	customType: Schema.Literal(entryKind),
-	details: Schema.Struct({ ref: Schema.String }),
-});
+const wakesIn = wakesWith(Schema.Struct({ ref: Schema.String }));
 
 const decodeReply = Schema.decodeUnknownOption(WaitReply);
 
 const settledOf = (entries: ReadonlyArray<SessionEntry>, ref: string) =>
-	Arr.findFirst(entries, (entry) =>
-		Option.filter(Schema.decodeUnknownOption(Settled)(entry), ({ data }) => data.handle === ref),
-	);
+	Arr.findFirst(jobsSettled(entries), ({ data }) => data.handle === ref);
 
 const callOf = ({ message }: typeof WaitCall.Type, tool: string) =>
 	Arr.findFirst(message.content, ({ type, name }) => type === "toolCall" && name === tool);
@@ -111,9 +104,7 @@ const waitReplies = (entries: ReadonlyArray<SessionEntry>) =>
 	Arr.getSomes(Arr.map(entries, (entry) => decodeReply(entry)));
 
 const wakesFor = (entries: ReadonlyArray<SessionEntry>, ref: string) =>
-	Arr.filter(entries, (entry) =>
-		Option.exists(Schema.decodeUnknownOption(Wake)(entry), ({ details }) => details.ref === ref),
-	);
+	Arr.filter(wakesIn(entries), ({ details }) => details.ref === ref);
 
 const textOf = ({ message }: typeof WaitReply.Type) =>
 	Arr.join(Arr.getSomes(Arr.map(message.content, ({ text }) => Option.fromUndefinedOr(text))), "\n");

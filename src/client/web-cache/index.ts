@@ -9,7 +9,9 @@ import * as Option from "effect/Option";
 import * as Random from "effect/Random";
 import * as Str from "effect/String";
 
+import { writeAtomic } from "#src/client/files/index.ts";
 import { type Page, WebError } from "#src/client/web/index.ts";
+import { variable } from "#src/primitives/env.ts";
 
 export interface SavedFile {
 	readonly path: string;
@@ -61,58 +63,46 @@ const datedFolder = /^\d{4}-\d{2}-\d{2}$/u;
 
 const ownerOnly = { folder: 0o700, file: 0o600 };
 
-const saveWith = (fs: FileSystem.FileSystem, root: string) => {
-	const writeAtomic = (path: string, bytes: Uint8Array) =>
-		Effect.gen(function* () {
-			const nonce = yield* Random.nextInt;
-			const temporary = `${path}.${String(nonce)}.tmp`;
+const saveWith = (fs: FileSystem.FileSystem, root: string) => (page: Page) =>
+	Effect.gen(function* () {
+		const now = yield* DateTime.now;
+		const folder = `${root}/${DateTime.formatIsoDateUtc(now)}`;
+		const tag = yield* Random.nextIntBetween(0, 36 ** 8);
+		const base = `${folder}/${slugOf(page.finalUrl)}-${Str.padStart(8, "0")(tag.toString(36))}`;
 
-			yield* fs.writeFile(temporary, bytes, { mode: ownerOnly.file }).pipe(
-				Effect.andThen(fs.rename(temporary, path)),
-				Effect.onError(() => Effect.ignore(fs.remove(temporary))),
-			);
+		const markdownFile = (path: string) => (text: string) => {
+			const saved = `${untrustedHeader(page, DateTime.formatIso(now))}\n${text}`;
+
+			return Effect.as(writeAtomic({ path, text: saved, mode: ownerOnly.file }), { path, text: saved });
+		};
+
+		yield* fs.makeDirectory(folder, { recursive: true, mode: ownerOnly.folder });
+		yield* Effect.forEach([root, folder], (made) => fs.chmod(made, ownerOnly.folder));
+
+		return yield* Match.valueTags(page.body, {
+			Markdown: ({ text }) =>
+				Effect.map(markdownFile(`${base}.md`)(text), (markdown): Saved => ({
+					markdown: Option.some(markdown),
+					file: Option.none(),
+				})),
+			File: ({ bytes, mime, markdown }) => {
+				const file = { path: `${base}.${extensionOf(page.finalUrl, mime)}`, mime, bytes: bytes.length };
+
+				return Effect.gen(function* () {
+					yield* writeAtomic({ path: file.path, bytes, mode: ownerOnly.file });
+
+					const text = yield* Effect.transposeOption(Option.map(markdown, markdownFile(`${file.path}.md`)));
+
+					return { markdown: text, file: Option.some(file) };
+				});
+			},
 		});
-
-	return (page: Page) =>
-		Effect.gen(function* () {
-			const now = yield* DateTime.now;
-			const folder = `${root}/${DateTime.formatIsoDateUtc(now)}`;
-			const tag = yield* Random.nextIntBetween(0, 36 ** 8);
-			const base = `${folder}/${slugOf(page.finalUrl)}-${Str.padStart(8, "0")(tag.toString(36))}`;
-
-			const markdownFile = (path: string) => (text: string) => {
-				const saved = `${untrustedHeader(page, DateTime.formatIso(now))}\n${text}`;
-
-				return Effect.as(writeAtomic(path, new TextEncoder().encode(saved)), { path, text: saved });
-			};
-
-			yield* fs.makeDirectory(folder, { recursive: true, mode: ownerOnly.folder });
-			yield* Effect.forEach([root, folder], (made) => fs.chmod(made, ownerOnly.folder));
-
-			return yield* Match.valueTags(page.body, {
-				Markdown: ({ text }) =>
-					Effect.map(markdownFile(`${base}.md`)(text), (markdown): Saved => ({
-						markdown: Option.some(markdown),
-						file: Option.none(),
-					})),
-				File: ({ bytes, mime, markdown }) => {
-					const file = { path: `${base}.${extensionOf(page.finalUrl, mime)}`, mime, bytes: bytes.length };
-
-					return Effect.gen(function* () {
-						yield* writeAtomic(file.path, bytes);
-
-						const text = yield* Effect.transposeOption(Option.map(markdown, markdownFile(`${file.path}.md`)));
-
-						return { markdown: text, file: Option.some(file) };
-					});
-				},
-			});
-		}).pipe(
-			Effect.mapError(({ message }) =>
-				WebError.make({ kind: "not-saved", message: `could not save ${page.finalUrl}: ${message}` }),
-			),
-		);
-};
+	}).pipe(
+		Effect.mapError(({ message }) =>
+			WebError.make({ kind: "not-saved", message: `could not save ${page.finalUrl}: ${message}` }),
+		),
+		Effect.provideService(FileSystem.FileSystem, fs),
+	);
 
 const pruneWith = (fs: FileSystem.FileSystem, root: string) =>
 	Effect.gen(function* () {
@@ -126,12 +116,10 @@ const pruneWith = (fs: FileSystem.FileSystem, root: string) =>
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-const variable = (env: Env, name: string) => Option.liftPredicate(env[name] ?? "", Str.isNonEmpty);
-
 export const cacheRootOf = (env: Env): Option.Option<string> =>
 	Option.map(
-		Option.orElse(variable(env, "XDG_CACHE_HOME"), () =>
-			Option.map(variable(env, "HOME"), (home) => `${home}/.cache`),
+		Option.orElse(variable(env)("XDG_CACHE_HOME"), () =>
+			Option.map(variable(env)("HOME"), (home) => `${home}/.cache`),
 		),
 		(cache) => `${cache}/pi-web`,
 	);

@@ -5,16 +5,15 @@ import * as Option from "effect/Option";
 import type * as PlatformError from "effect/PlatformError";
 import * as Str from "effect/String";
 
+import { variable } from "#src/primitives/env.ts";
+
 export interface Conversation {
 	readonly cacheHome: string;
 	readonly conversationId: string;
 }
 
-const variable = (env: Readonly<Record<string, string | undefined>>, name: string) =>
-	Option.liftPredicate(env[name] ?? "", Str.isNonEmpty);
-
 export const cacheHomeOf = (env: Readonly<Record<string, string | undefined>>): Option.Option<string> =>
-	Option.orElse(variable(env, "XDG_CACHE_HOME"), () => Option.map(variable(env, "HOME"), (home) => `${home}/.cache`));
+	Option.orElse(variable(env)("XDG_CACHE_HOME"), () => Option.map(variable(env)("HOME"), (home) => `${home}/.cache`));
 
 const markerName = (event: string) => Str.replaceAll(".", "%2E")(encodeURIComponent(event));
 

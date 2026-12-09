@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
@@ -6,9 +6,10 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { publishRefusal } from "#src/features/publish/index.ts";
 
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/git-wrapper-test-${String(process.pid)}`;
+const scratch = scratchFolder("git-wrapper-test");
 
 const bin = Str.replace(/\/cmd$/u, "")(import.meta.dirname);
 
@@ -41,13 +42,7 @@ git config branch.main.remote origin
 git config branch.main.merge refs/heads/main
 `;
 
-const freshRoot = Effect.gen(function* () {
-	const fs = yield* FileSystem.FileSystem;
-
-	yield* fs.makeDirectory(scratch, { recursive: true });
-
-	return yield* fs.makeTempDirectory({ directory: scratch });
-});
+const freshRoot = Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectory({ directory: scratch }));
 
 const worldIn = (root: string) =>
 	Effect.gen(function* () {
@@ -314,5 +309,3 @@ test.each(rows)("the git wrapper $name", (row) =>
 		}).pipe(Effect.provide(NodeServices.layer)),
 	),
 );
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`.quiet())));

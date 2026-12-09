@@ -9,6 +9,7 @@ import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
+import { valueAfter } from "#devtools/testing/index.ts";
 import { selfFromEnv } from "#src/features/owned-work/child.ts";
 import { aliases, runsOnAgy } from "#src/features/owned-work/models.ts";
 import { type StagedLaunch, stagedLaunches } from "./preview.ts";
@@ -93,12 +94,6 @@ test("each staged launch's environment starts a child that knows its role and le
 			expect(selves).toEqual(Arr.map(launches, ({ role, level }) => Option.some({ role, level })));
 		}),
 	));
-
-const valueAfter = (argv: ReadonlyArray<string>, flag: string) =>
-	Option.flatMap(
-		Arr.findFirstIndex(argv, (word) => word === flag),
-		(at) => Arr.get(argv, at + 1),
-	);
 
 test("every staged delegate runs a model the table gives, on that model's own provider", () =>
 	Effect.runPromise(

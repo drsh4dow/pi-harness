@@ -6,35 +6,23 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Str from "effect/String";
 
+import { fakeServer } from "#devtools/driver/index.ts";
+
 const pi = `${import.meta.dirname}/../../node_modules/.bin/pi`;
 
 const prompt = "capture-probe";
 
-const providerRequests = Effect.acquireRelease(
-	Effect.sync(() => {
-		const received: Array<string> = [];
+const providerRequests = Effect.suspend(() => {
+	const received: Array<string> = [];
 
-		const refuse = (body: string) => {
-			received.push(body);
+	const refuse = (body: string) => {
+		received.push(body);
 
-			return new Response("refused", { status: 400 });
-		};
+		return new Response("refused", { status: 400 });
+	};
 
-		const server = Bun.serve({
-			port: 0,
-			fetch: (request) =>
-				Effect.runPromise(
-					Effect.map(
-						Effect.promise(() => request.text()),
-						refuse,
-					),
-				),
-		});
-
-		return { received, server };
-	}),
-	({ server }) => Effect.promise(() => server.stop(true)),
-);
+	return Effect.map(fakeServer(refuse), (server) => ({ received, server }));
+});
 
 const piRun = (capture: "set" | "unset") =>
 	Effect.gen(function* () {

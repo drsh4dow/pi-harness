@@ -8,9 +8,9 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { type Routes, fakeTransport } from "#devtools/testing/index.ts";
 import { exaLayerWith } from "./exa/index.ts";
 import { type Page, PublicUrl, Web, webLayerWith } from "./index.ts";
-import { type Routes, fakeTransport } from "./transport.fixture.ts";
 
 export interface Row {
 	readonly name: string;

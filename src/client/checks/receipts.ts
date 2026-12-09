@@ -3,8 +3,9 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
+
+import { writeAtomic } from "#src/client/files/index.ts";
 
 export const Receipt = Schema.Struct({
 	command: Schema.Array(Schema.String),
@@ -58,14 +59,9 @@ export const recordReceipt = (folder: string) => (key: string, receipt: Receipt)
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const json = yield* Schema.encodeEffect(receiptJson)(receipt);
-		const nonce = yield* Random.nextInt;
 		const target = `${folder}/${key}.json`;
-		const temporary = `${folder}/${key}.${String(nonce)}.tmp`;
 
 		yield* fs.makeDirectory(folder, { recursive: true });
-		yield* fs.writeFileString(temporary, json).pipe(
-			Effect.andThen(fs.rename(temporary, target)),
-			Effect.onError(() => Effect.ignore(fs.remove(temporary))),
-		);
+		yield* writeAtomic({ path: target, text: json });
 		yield* Effect.ignoreCause(pruned(folder));
 	});

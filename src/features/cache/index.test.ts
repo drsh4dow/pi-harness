@@ -7,6 +7,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Type } from "typebox";
 
+import { assistantReply } from "#devtools/testing/index.ts";
 import { Cause, Miss, entryKind, recordMisses } from "./index.ts";
 
 const minute = 60_000;
@@ -39,16 +40,14 @@ const usageOf = ({ input, cacheRead, cacheWrite = 0 }: Call) => ({
 	cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 });
 
-const replyOf = (call: Call): AssistantMessage => ({
-	role: "assistant",
-	content: [{ type: "text", text: "Done." }],
-	api: "anthropic-messages",
-	provider: "ultra-a",
-	model: call.model ?? "claude-opus-5-5",
-	usage: usageOf(call),
-	stopReason: "stop",
-	timestamp: call.at,
-});
+const replyOf = (call: Call): AssistantMessage =>
+	assistantReply({
+		text: "Done.",
+		provider: "ultra-a",
+		model: call.model ?? "claude-opus-5-5",
+		usage: usageOf(call),
+		timestamp: call.at,
+	});
 
 const decodeMiss = Schema.decodeUnknownOption(Miss);
 

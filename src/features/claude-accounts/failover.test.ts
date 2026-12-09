@@ -9,6 +9,7 @@ import * as Function from "effect/Function";
 import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
 
+import { assistantReply } from "#devtools/testing/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
 import { accounts } from "./accounts.ts";
 import { type Limits, endedOnRateLimit, failOver, failoverOf } from "./failover.ts";
@@ -110,18 +111,7 @@ test.each(failovers)("a rate limit fails over to an open account or waits: $name
 	expect(goesOf({ ...request, now })).toBe(goes);
 });
 
-const zero = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-
-const answered = {
-	role: "assistant" as const,
-	content: [],
-	api: "anthropic-messages" as const,
-	provider: "ultra-a",
-	model: "claude-opus-5-5",
-	usage: { ...zero, totalTokens: 0, cost: { ...zero, total: 0 } },
-	stopReason: "stop" as const,
-	timestamp: 0,
-};
+const answered = assistantReply({ text: "", content: [], provider: "ultra-a" });
 
 const failed = (errorMessage: string) => ({ ...answered, stopReason: "error" as const, errorMessage });
 

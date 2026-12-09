@@ -14,11 +14,10 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
-import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
+import { run, scratchFolder } from "#devtools/testing/index.ts";
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { Gh } from "#src/client/github/index.ts";
 import { piCliLayer, piHost, piSessionsLayer, request } from "#src/client/pi/index.ts";
@@ -157,9 +156,6 @@ const bridged = (path: string, servicesFor = servicesOf) =>
 				Effect.promise(() => host.run(Effect.flatMap(Ledger, use))),
 		};
 	});
-
-const run = <Value, Failure>(body: Effect.Effect<Value, Failure, NodeServices.NodeServices | Scope.Scope>) =>
-	Effect.runPromise(body.pipe(Effect.scoped, Effect.provide(NodeServices.layer)));
 
 const watch = { name: "unit tests", command: "bun test" };
 

@@ -1,19 +1,15 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
+import { run, scratchFolder } from "#devtools/testing/index.ts";
 import { type Receipt, receiptOf, recordReceipt } from "./receipts.ts";
 
 const scratch = scratchFolder("receipts-client-test");
-
-const run = <Value, Failure>(body: Effect.Effect<Value, Failure, FileSystem.FileSystem>) =>
-	Effect.runPromise(Effect.provide(body, NodeServices.layer));
 
 const receipt: Receipt = {
 	command: ["true"],

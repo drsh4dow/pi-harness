@@ -82,7 +82,7 @@ const bans: ReadonlyArray<Ban> = [
 		owner: "devtools/driver/scripted/**",
 		holds: ["runtime code", "devtools code"],
 		message:
-			"In devtools, serve a fake provider with scripted from #devtools/driver/index.ts; in runtime code, put server code in a src/client/ folder instead of Bun.serve.",
+			"In devtools, serve a fake provider with scripted, or answer each request body with fakeServer, from #devtools/driver/index.ts; in runtime code, put server code in a src/client/ folder instead of Bun.serve.",
 		imports: [["bun", ["serve"]]],
 		properties: [["Bun", "serve"]],
 	},

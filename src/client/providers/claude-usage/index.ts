@@ -161,7 +161,7 @@ const resetOf429 = (headers: Headers, status: string) => {
 	return Option.flatMap(seconds, (at) => DateTime.make(at * 1000));
 };
 
-const unnamedResetWait = { minutes: 1 };
+export const unnamedResetWait = { minutes: 1 };
 
 export const backAt = ({ headers, now }: { readonly headers: Headers; readonly now: DateTime.Utc }): DateTime.Utc => {
 	const rejected = Arr.filter([...headers], ([name, value]) => rejectedStatus.test(name) && value === "rejected");

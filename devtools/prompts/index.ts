@@ -7,12 +7,11 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as ChildProcess from "effect/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
 import { harnessEntries, withoutPackageBins } from "#devtools/harness/index.ts";
+import { exitAndOutputOf } from "#src/client/child-process/index.ts";
 import { type StagedLaunch, aliases, inheritedEnv, stagedLaunches } from "#src/features/owned-work/index.ts";
 import { type Capture, SystemPromptPayload, render } from "./render.ts";
 
@@ -43,15 +42,10 @@ class CaptureFailed extends Schema.TaggedError<CaptureFailed, { readonly brand: 
 const decodePayload = Schema.decodeEffect(Schema.fromJsonString(SystemPromptPayload));
 
 const spawn = Effect.fn("spawn")(function* (argv: ReadonlyArray<string>, cwd: string, env: Env) {
-	const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 	const [program = "", ...args] = argv;
-	const handle = yield* spawner.spawn(ChildProcess.make(program, args, { cwd, env, stdin: "ignore" }));
 
-	return yield* Effect.all(
-		{ code: handle.exitCode, output: handle.all.pipe(Stream.decodeText, Stream.mkString) },
-		{ concurrency: 2 },
-	);
-}, Effect.scoped);
+	return yield* exitAndOutputOf(ChildProcess.make(program, args, { cwd, env, stdin: "ignore" }));
+});
 
 const withCapture = (argv: ReadonlyArray<string>) => {
 	const optionsEnd = Option.getOrElse(

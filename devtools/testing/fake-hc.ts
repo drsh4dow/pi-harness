@@ -1,6 +1,7 @@
-import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Str from "effect/String";
+import * as Schema from "effect/Schema";
+
+import { linesOf } from "#src/primitives/text.ts";
 
 export const fakeHc = ({ socket, reply }: { readonly socket: string; readonly reply: string }) =>
 	Effect.acquireRelease(
@@ -13,7 +14,7 @@ export const fakeHc = ({ socket, reply }: { readonly socket: string; readonly re
 					data: (client, chunk) => {
 						const text = chunk.toString();
 
-						lines.push(...Arr.filter(Str.split(text, "\n"), Str.isNonEmpty));
+						lines.push(...linesOf(text));
 						client.write(`${reply}\n`);
 					},
 				},
@@ -26,3 +27,12 @@ export const fakeHc = ({ socket, reply }: { readonly socket: string; readonly re
 				server.stop(true);
 			}),
 	).pipe(Effect.map(({ lines }): ReadonlyArray<string> => lines));
+
+const Labels = Schema.Record(Schema.String, Schema.String);
+
+const LabelRequest = Schema.fromJsonString(
+	Schema.Struct({ method: Schema.String, params: Schema.Struct({ terminal: Schema.String, labels: Labels }) }),
+);
+
+export const labelRequests = (lines: ReadonlyArray<string>) =>
+	Effect.forEach(lines, (line) => Schema.decodeEffect(LabelRequest)(line));

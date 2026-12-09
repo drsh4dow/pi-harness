@@ -7,8 +7,9 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Run, type ScenarioFailed, scenario } from "#devtools/driver/index.ts";
+import { type Run, type ScenarioFailed, jobsSettled, scenario, sh, units, wakesWith } from "#devtools/driver/index.ts";
 import { entryKind } from "#src/features/owned-work/index.ts";
+import { linesOf } from "#src/primitives/text.ts";
 import { framesIn, installShim, lowOnlyCatalogFile, spawnsOf } from "./agy.fixture.ts";
 import { deliveryOf, rpcRecords, settledAfter, settledSoFar } from "./delivery.fixture.ts";
 import {
@@ -32,12 +33,6 @@ const Started = Schema.Struct({
 	}),
 });
 
-const JobSettled = Schema.Struct({
-	type: Schema.Literal("custom"),
-	customType: Schema.Literal(entryKind),
-	data: Schema.Struct({ type: Schema.Literal("job-settled"), handle: Schema.String }),
-});
-
 const Outcome = Schema.Struct({
 	status: Schema.String,
 	exit_code: Schema.optionalKey(Schema.Finite),
@@ -46,12 +41,7 @@ const Outcome = Schema.Struct({
 	text: Schema.optionalKey(Schema.String),
 });
 
-const Wake = Schema.Struct({
-	type: Schema.Literal("custom_message"),
-	customType: Schema.Literal(entryKind),
-	timestamp: Schema.String,
-	details: Schema.Struct({ ref: Schema.String, kind: Schema.String, name: Schema.String, outcome: Outcome }),
-});
+const Details = Schema.Struct({ ref: Schema.String, kind: Schema.String, name: Schema.String, outcome: Outcome });
 
 const Handle = Schema.Struct({ ref: Schema.String, kind: Schema.String });
 
@@ -76,8 +66,7 @@ const PromptFrame = Schema.Struct({
 });
 
 const decodeStarted = Schema.decodeUnknownOption(Started);
-const decodeSettled = Schema.decodeUnknownOption(JobSettled);
-const decodeWake = Schema.decodeUnknownOption(Wake);
+const wakesIn = wakesWith(Details);
 const decodeFrame = Schema.decodeUnknownOption(Schema.fromJsonString(Frame));
 const decodePrompt = Schema.decodeUnknownOption(Schema.fromJsonString(PromptFrame));
 
@@ -90,10 +79,10 @@ const startedNamed = (entries: ReadonlyArray<SessionEntry>, name: string) =>
 	);
 
 const settledIn = (entries: ReadonlyArray<SessionEntry>, handle: string) =>
-	Arr.some(entries, (entry) => Option.exists(decodeSettled(entry), ({ data }) => data.handle === handle));
+	Arr.some(jobsSettled(entries), ({ data }) => data.handle === handle);
 
 const wakesNamed = (entries: ReadonlyArray<SessionEntry>, name: string) =>
-	Arr.filter(Arr.getSomes(Arr.map(entries, (entry) => decodeWake(entry))), ({ details }) => details.name === name);
+	Arr.filter(wakesIn(entries), ({ details }) => details.name === name);
 
 const wakeNamed = (entries: ReadonlyArray<SessionEntry>, name: string) => Arr.head(wakesNamed(entries, name));
 
@@ -128,17 +117,7 @@ const settledAfterWake = (run: Run, name: string) =>
 const readTrimmed = (file: string) =>
 	Effect.flatMap(FileSystem.FileSystem, (fs) => Effect.map(fs.readFileString(file), Str.trim));
 
-const sh = (run: Run, script: string) =>
-	Effect.flatMap(run.exec(["sh", "-c", script]), ({ code, output }) =>
-		Effect.as(run.check(code === 0, `${script} exits 0 (it exited ${String(code)}: ${output})`), Str.trim(output)),
-	);
-
-const listOf = (output: string) => Arr.filter(Str.split(output, "\n"), Str.isNonEmpty);
-
-const units = (run: Run) =>
-	Effect.map(sh(run, "systemctl --user list-units --plain --no-legend 'pi-ow-*' | cut -d ' ' -f 1"), listOf);
-
-const sockets = (run: Run) => Effect.map(sh(run, 'ls "$XDG_RUNTIME_DIR"/pi-ow-*.sock 2>/dev/null || true'), listOf);
+const sockets = (run: Run) => Effect.map(sh(run, 'ls "$XDG_RUNTIME_DIR"/pi-ow-*.sock 2>/dev/null || true'), linesOf);
 
 const alive = (run: Run, pid: string) =>
 	Effect.map(sh(run, `kill -0 ${pid} 2>/dev/null && echo alive || echo gone`), (state) => state === "alive");

@@ -11,7 +11,7 @@ One runtime, the bun process that pi and the bin commands run in, so `src/` is t
 - **Entry file, extension.** `agent/extensions/<name>/index.ts` wires one feature into pi, which discovers the folder, with one call such as `feature(pi)` or `feature(process.env)(pi)`. Imports `#src/features/<name>/index.ts`.
 - **Entry file, command.** The shim `agent/bin/<name>` and its entry `agent/bin/cmd/<name>.ts` wire one feature into argv. Imports feature and client edge files.
 - **Feature.** `src/features/<name>/`, 19 folders with the groups `src/features/agy/` and `src/features/publish/`, holds one piece of harness behavior behind `index.ts`. Imports its own files, edge files of features, `src/client/` and `src/primitives/`.
-- **Client.** `src/client/<name>/`, 13 folders, is the adapter to one outside system and the one writer of a durable value. Imports its own files, edge files of other clients and `src/primitives/`.
+- **Client.** `src/client/<name>/`, 14 folders, is the adapter to one outside system and the one writer of a durable value. Imports its own files, edge files of other clients and `src/primitives/`.
 - **Primitives.** `src/primitives/`, `eventually.ts` and `frontmatter.ts`, knows no feature and owns no state. Imports its own files.
 - **Inner module.** Any folder inside a feature, a client or `devtools/<name>/` holds a concept with its own `index.ts`. Imports its own files and what its parent may import.
 - **Dev tools.** `devtools/<name>/` holds the scenario driver, the gates and reports, with the harness helpers in `devtools/harness/` and the shared test fixtures `scratchFolder`, `assistantReply` and `fakeHc` in `devtools/testing/`. The five shell scripts that `package.json` runs, such as `devtools/test.sh`, sit directly in `devtools/`. Imports `#devtools/<other>/index.ts` and the edge files of `src/`.
@@ -57,6 +57,8 @@ These clients hold one outside system each:
 - **Pi host.** `src/client/pi/host/` is the one place that runs an Effect.
 - **Git.** `src/client/git/` runs git with the caller's repository variables, such as `GIT_DIR`, dropped.
 - **Child process.** `src/client/child-process/` runs a command for its stdout, for the git, gh and agy clients and the agy plugin's `agy-prompt` call, or hands it the caller's terminal, for the `git` and `gh` wrappers in `agent/bin/` and the delegate that ow-spawn runs.
+- **Files.** `src/client/files/` writes a file whole through a temp file and a rename, for every client that stores files.
+- **Line socket.** `src/client/line-socket/` sends one line to a Unix socket and streams back the lines of its reply, for the pi control socket and hc.
 - **Agy.** `src/client/agy/` holds what a harness session of the Antigravity CLI is made of: its env variables, agents and tools, harness settings, launch flags, hook wire types and plugin install.
 
 ## Durable values

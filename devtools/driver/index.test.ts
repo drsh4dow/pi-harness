@@ -10,7 +10,9 @@ import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Str from "effect/String";
 
+import { isAlive } from "#devtools/testing/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
+import { linesOf } from "#src/primitives/text.ts";
 
 const repo = Str.replace(/\/devtools\/driver$/u, "")(import.meta.dirname);
 
@@ -77,16 +79,6 @@ const fake = "${fake}";
 scenario({ env: process.env, model: "fake/model", ${written.keys ?? ""} play: (run) => ${written.play} });
 `;
 
-const isAlive = (pid: number) => {
-	try {
-		process.kill(pid, 0);
-
-		return true;
-	} catch {
-		return false;
-	}
-};
-
 type Prepare = (fake: string) => Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem>;
 
 const started = (written: Written, prepare: Prepare = () => Effect.void) =>
@@ -125,8 +117,6 @@ const started = (written: Written, prepare: Prepare = () => Effect.void) =>
 	});
 
 type Started = Effect.Success<ReturnType<typeof started>>;
-
-const linesOf = (text: string) => Arr.filter(Str.split(text, "\n"), Str.isNonEmpty);
 
 const finished = ({ fake, driver }: Started) =>
 	Effect.gen(function* () {

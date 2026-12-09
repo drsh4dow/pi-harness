@@ -13,6 +13,7 @@ import type { ToolView } from "pi-antigravity-acp/src/session.ts";
 import { type ToolDetails, toolResult } from "pi-antigravity-acp/src/tool.ts";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
+import { linesOf } from "#src/primitives/text.ts";
 
 const unpainted = { fg: (_color: string, text: string) => text, bold: (text: string) => text };
 
@@ -303,7 +304,7 @@ test("a launch hook that rejects is a notice and an AcpError with its message an
 
 			expect({
 				printed: yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(printed),
-				calls: Arr.filter(Str.split(calls, "\n"), Str.isNonEmpty),
+				calls: linesOf(calls),
 			}).toEqual({
 				printed: {
 					refused: { acpError: true, message: "empty the rule file, then retry" },

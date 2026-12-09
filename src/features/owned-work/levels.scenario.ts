@@ -1,4 +1,3 @@
-import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -13,14 +12,15 @@ import {
 	type Session,
 	type Sessions,
 	Turn,
+	delegatesStarted,
 	scenario,
 	scripted,
+	wakesWith,
 } from "#devtools/driver/index.ts";
 import { terminalNameOf } from "#src/client/terminals/index.ts";
 import { treeReader } from "#src/features/cost/index.ts";
 import { stateTemplate } from "#src/features/state-folder/index.ts";
 import { type ChildRole, atLevel } from "./child.ts";
-import { entryKind } from "./recorded.ts";
 
 const model = "ultra-a/claude-fable-5-2";
 
@@ -37,36 +37,20 @@ const lastLevelLine = "cannot start delegates of their own";
 const ownDesignLine =
 	"Your design is yours to settle as you build. Run the `architect` skill first for a one-way-door shape (a schema, a wire format, or an interface another slice builds on) or when your task asks for it.";
 
-const Started = Schema.Struct({
-	type: Schema.Literal("custom"),
-	customType: Schema.Literal(entryKind),
-	data: Schema.Struct({
-		type: Schema.Literal("delegate-started"),
-		name: Schema.String,
-		child_session_id: Schema.String,
-	}),
-});
-
 const Outcome = Schema.Struct({ status: Schema.String, text: Schema.optionalKey(Schema.String) });
 
-const Wake = Schema.Struct({
-	type: Schema.Literal("custom_message"),
-	customType: Schema.Literal(entryKind),
-	details: Schema.Struct({
-		kind: Schema.Literal("delegate"),
-		name: Schema.String,
-		session: Schema.String,
-		outcome: Outcome,
-	}),
+const Details = Schema.Struct({
+	kind: Schema.Literal("delegate"),
+	name: Schema.String,
+	session: Schema.String,
+	outcome: Outcome,
 });
 
 const Usage = Schema.Struct({ cost: Schema.Struct({ total: Schema.Finite }) });
 
 const Priced = Schema.Struct({ type: Schema.Literal("message"), message: Schema.Struct({ usage: Usage }) });
 
-const decodeStarted = Schema.decodeUnknownOption(Started);
-
-const decodeWake = Schema.decodeUnknownOption(Wake);
+const wakesIn = wakesWith(Details);
 
 const decodePriced = Schema.decodeUnknownOption(Priced);
 
@@ -77,19 +61,17 @@ interface Child {
 
 const childNamed = ({ root, delegates }: Sessions, name: string): Option.Option<Child> =>
 	Arr.findFirst(
-		Arr.flatMap([root, ...delegates], ({ entries }) => entries),
-		(entry: SessionEntry) => Option.filter(decodeStarted(entry), ({ data }) => data.name === name),
+		delegatesStarted(Arr.flatMap([root, ...delegates], ({ entries }) => entries)),
+		({ data }) => data.name === name,
 	).pipe(
 		Option.flatMap(({ data }) => Arr.findFirst(delegates, ({ id }) => id === data.child_session_id)),
 		Option.flatMap((session) => Option.map(session.loaded, (loaded) => ({ session, loaded }))),
 	);
 
 const wakeNamed = (parent: Session, name: string) =>
-	Arr.findFirst(parent.entries, (entry) =>
-		Option.map(
-			Option.filter(decodeWake(entry), ({ details }) => details.name === name),
-			({ details }) => details,
-		),
+	Option.map(
+		Arr.findFirst(wakesIn(parent.entries), ({ details }) => details.name === name),
+		({ details }) => details,
 	);
 
 const sentAll = (requests: ReadonlyArray<string>, text: string) =>

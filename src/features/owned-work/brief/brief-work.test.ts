@@ -13,6 +13,7 @@ import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
 import type { Static } from "typebox";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { Design, PiCli, type StagedBrief, piCliLayer, readStagedBrief } from "#src/client/pi/index.ts";
 import { callerOf, delegate, host, runtime, started, table } from "#src/features/owned-work/brief.fixture.ts";
 import { launch } from "#src/features/owned-work/child.ts";
@@ -21,7 +22,7 @@ import type { Brief } from "#src/features/owned-work/work.ts";
 import { entryKind } from "#src/features/state-folder/index.ts";
 import type { DelegateParams } from "./brief.ts";
 
-const root = `${Bun.env["TMPDIR"] ?? "/tmp"}/owned-work-brief-work-test-${String(process.pid)}`;
+const root = scratchFolder("owned-work-brief-work-test");
 
 const staging = ManagedRuntime.make(Layer.provideMerge(piCliLayer([]), NodeServices.layer));
 
@@ -44,14 +45,7 @@ beforeAll(() =>
 	]),
 );
 
-afterAll(() =>
-	Effect.runPromise(
-		Effect.andThen(
-			Effect.promise(() => staging.dispose()),
-			Effect.promise(() => Bun.$`rm -rf ${root}`.quiet()),
-		),
-	),
-);
+afterAll(() => staging.dispose());
 
 const Refusal = Schema.Struct({ message: Schema.String });
 

@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -8,26 +7,20 @@ import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
+import { run, scratchFolder, spawned } from "#devtools/testing/index.ts";
 import { checkInputsOf } from "./gates.ts";
 
 const scratch = scratchFolder("check-gates-test");
-
-const run = <Value, Failure>(body: Effect.Effect<Value, Failure, FileSystem.FileSystem>) =>
-	Effect.runPromise(Effect.provide(body, NodeServices.layer));
 
 const spawnLimit = { timeout: 60_000 };
 
 const checkBin = `${import.meta.dirname}/../../../agent/bin/check`;
 
-const spawned = (argv: ReadonlyArray<string>, { cwd, home }: { readonly cwd: string; readonly home: string }) =>
-	Effect.gen(function* () {
-		const env = { PATH: Bun.env["PATH"] ?? "", HOME: home, RUNS: `${home}/runs`, PI_CHECK_POLL_MS: "20" };
-		const child = Bun.spawn([...argv], { cwd, env, stderr: "pipe" });
-		const read = Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-		const [out, err, code] = yield* Effect.promise(() => read);
-
-		return { code, out, err };
+const spawnedIn = (argv: ReadonlyArray<string>, { cwd, home }: { readonly cwd: string; readonly home: string }) =>
+	spawned({
+		command: argv,
+		cwd,
+		env: { PATH: Bun.env["PATH"] ?? "", HOME: home, RUNS: `${home}/runs`, PI_CHECK_POLL_MS: "20" },
 	});
 
 const lintJson = '{"scripts":{"lint":"echo lint >> $RUNS"},"checkInputs":{"lint":["src/lib","lint.json"]}}';
@@ -46,7 +39,7 @@ const world = (name: string, packageJson = lintJson) =>
 		const repo = `${home}/repo`;
 
 		const git = (...args: ReadonlyArray<string>) =>
-			spawned(["git", "-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo, home });
+			spawnedIn(["git", "-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo, home });
 
 		yield* fs.makeDirectory(`${repo}/src/lib`, { recursive: true });
 		yield* Effect.forEach(Rec.toEntries(files), ([path, text]) => fs.writeFileString(`${repo}/${path}`, text));
@@ -55,7 +48,7 @@ const world = (name: string, packageJson = lintJson) =>
 		yield* git("add", ".");
 		yield* git("commit", "-qm", "a");
 
-		const check = (command: ReadonlyArray<string>) => spawned([checkBin, "--", ...command], { cwd: repo, home });
+		const check = (command: ReadonlyArray<string>) => spawnedIn([checkBin, "--", ...command], { cwd: repo, home });
 		const edit = (path: string) => fs.writeFileString(`${repo}/${path}`, "\n", { flag: "a" });
 
 		const lines = Effect.orElseSucceed(fs.readFileString(`${home}/runs`), () => "");
@@ -83,7 +76,7 @@ test.concurrent(
 				const runs = yield* runsOf("lint");
 
 				expect({ runs, code: second.code }).toEqual({ runs: 1, code: 0 });
-				expect(second.err).toContain("with the same package.json, src/lib, lint.json as this tree");
+				expect(second.stderr).toContain("with the same package.json, src/lib, lint.json as this tree");
 			}),
 		),
 	spawnLimit,
@@ -173,10 +166,10 @@ test.concurrent(
 				const runs = yield* Effect.forEach(["lint", "types", "test"], runsOf);
 
 				expect({ failed: failed.code, fixed: fixed.code, runs }).toEqual({ failed: 1, fixed: 0, runs: [1, 1, 2] });
-				expect(gateShown(failed.err, "test")).not.toContain("check: receipt");
-				expect(gateShown(failed.err, "lint")).toContain("check: receipt");
-				expect(gateShown(fixed.err, "lint")).toContain("so it did not run again");
-				expect(gateShown(fixed.err, "test")).not.toContain("so it did not run again");
+				expect(gateShown(failed.stderr, "test")).not.toContain("check: receipt");
+				expect(gateShown(failed.stderr, "lint")).toContain("check: receipt");
+				expect(gateShown(fixed.stderr, "lint")).toContain("so it did not run again");
+				expect(gateShown(fixed.stderr, "test")).not.toContain("so it did not run again");
 			}),
 		),
 	spawnLimit,
@@ -197,8 +190,8 @@ test.concurrent(
 				const runs = yield* Effect.forEach(["lint", "types"], runsOf);
 
 				expect({ code: second.code, runs }).toEqual({ code: 0, runs: [1, 1] });
-				expect(first.err).not.toContain("==>");
-				expect(second.err).toContain("`bun run check` passed on this tree");
+				expect(first.stderr).not.toContain("==>");
+				expect(second.stderr).toContain("`bun run check` passed on this tree");
 			}),
 		),
 	spawnLimit,

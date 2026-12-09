@@ -10,7 +10,13 @@ import type { Static } from "typebox";
 
 import { type BriefSources, briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { type Gh, ghLayer } from "#src/client/github/index.ts";
-import { type PiHost, type SessionAddress, makeSessionFolder, readStagedBrief } from "#src/client/pi/index.ts";
+import {
+	type PiHost,
+	type SessionAddress,
+	makeSessionFolder,
+	readStagedBrief,
+	toolResult,
+} from "#src/client/pi/index.ts";
 import { type ClaudeUsage, claudeUsageFetchLayer } from "#src/client/providers/index.ts";
 import { type SourceStamp, sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import {
@@ -55,12 +61,7 @@ import {
 import { stdoutRedirectOf } from "./redirect.ts";
 
 const resultOf = (json: JsonValue, isError: boolean) =>
-	Effect.map(Out.text(json), (text) => ({
-		content: [{ type: "text" as const, text }],
-		details: json,
-		structuredContent: json,
-		isError,
-	}));
+	Effect.map(Out.text(json), (text) => toolResult({ text, json, isError }));
 
 type CallServices = ToolServices | NodeServices.NodeServices;
 

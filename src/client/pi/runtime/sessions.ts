@@ -7,10 +7,10 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { writeAtomic } from "#src/client/files/index.ts";
 import {
 	type BranchRequest,
 	ChildReply,
@@ -78,12 +78,8 @@ export const piSessionsLayer = Layer.effect(
 				return;
 			}
 
-			const nonce = yield* Random.nextInt;
-			const temporary = `${reply.file}.${String(nonce)}.tmp`;
-
-			yield* fs.writeFileString(temporary, reply.text, { mode: 0o600 }).pipe(
-				Effect.andThen(fs.rename(temporary, reply.file)),
-				Effect.onError(() => Effect.ignore(fs.remove(temporary))),
+			yield* writeAtomic({ path: reply.file, text: reply.text, mode: 0o600 }).pipe(
+				Effect.provideService(FileSystem.FileSystem, fs),
 				Effect.ignore({ log: "Warn" }),
 			);
 		});

@@ -5,9 +5,10 @@ import * as Effect from "effect/Effect";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 
-import { repo, run, scratchFor } from "#devtools/gates/scratch.fixture.ts";
+import { repo, run } from "#devtools/gates/scratch.fixture.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
 
-const scratch = scratchFor("budget-test");
+const scratch = scratchFolder("budget-test");
 const budget = ["bun", "devtools/gates/budget/index.ts"];
 const markdownGate = [...budget, "sh", "devtools/markdown.sh", "markdown-paths.txt"];
 const lintGate = [...budget, "oxlint", "src"];

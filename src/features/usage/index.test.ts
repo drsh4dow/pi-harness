@@ -5,6 +5,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 
+import { spawned } from "#devtools/testing/index.ts";
+
 const fakePi = `
 import { usage } from "${import.meta.dirname}/index.ts";
 
@@ -50,15 +52,10 @@ const runUsage = Effect.gen(function* () {
 
 	yield* fs.makeDirectory(`${agentDir}/sessions`);
 
-	const pi = Bun.spawn([process.execPath, "-e", fakePi], {
+	const { stdout, stderr, code } = yield* spawned({
+		command: [process.execPath, "-e", fakePi],
 		env: { HOME: Bun.env["HOME"] ?? "", PI_CODING_AGENT_DIR: agentDir, PATH: emptyPath },
-		stdout: "pipe",
-		stderr: "pipe",
 	});
-
-	const [stdout, stderr, code] = yield* Effect.promise(() =>
-		Promise.all([new Response(pi.stdout).text(), new Response(pi.stderr).text(), pi.exited]),
-	);
 
 	return code === 0 ? yield* decodeSeen(stdout) : yield* Effect.die(stderr);
 });

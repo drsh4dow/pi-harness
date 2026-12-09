@@ -1,14 +1,12 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import { spawnerAs } from "#devtools/testing/index.ts";
 import { AntigravityError, antigravityUsage } from "./index.ts";
 
 const gemini = `{"name":"Gemini Models","buckets":[
@@ -22,25 +20,12 @@ const thirdParty = `{"name":"Claude and GPT models","buckets":[
 const payload = (status: string) =>
 	`{"conversation_id":"","status":"${status}","response":"...","command":{"name":"usage","data":{"groups":[${gemini},${thirdParty}]}}}`;
 
-const agyAs = (rewrite: (command: ChildProcess.StandardCommand) => ChildProcess.Command) =>
-	Layer.provide(
-		Layer.effect(
-			ChildProcessSpawner.ChildProcessSpawner,
-			Effect.map(ChildProcessSpawner.ChildProcessSpawner, (real) =>
-				ChildProcessSpawner.make((command) =>
-					real.spawn(ChildProcess.isStandardCommand(command) ? rewrite(command) : command),
-				),
-			),
-		),
-		NodeServices.layer,
-	);
-
 const onlyUsageJson = `[ "$0 $*" = "agy usage --json" ] || { echo "unexpected $0 $*" >&2; exit 9; }`;
 
 const agyRunning = (body: string) =>
-	agyAs(({ command, args }) => ChildProcess.make("sh", ["-c", `${onlyUsageJson}\n${body}`, command, ...args]));
+	spawnerAs(({ command, args }) => ChildProcess.make("sh", ["-c", `${onlyUsageJson}\n${body}`, command, ...args]));
 
-const agyMissing = agyAs(({ command, args, options }) =>
+const agyMissing = spawnerAs(({ command, args, options }) =>
 	ChildProcess.make(command, args, {
 		...options,
 		env: { PATH: `/nonexistent-antigravity-test-${String(process.pid)}` },

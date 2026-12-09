@@ -17,10 +17,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as PlatformError from "effect/PlatformError";
-import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { fakeHc, scratchFolder } from "#devtools/testing/index.ts";
+import { fakeHc, fakePiEvents, labelRequests, scratchFolder } from "#devtools/testing/index.ts";
 import { type StateFolder, stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { type Watched, entryKind, finishCall, lastFolder, stateFolder, watchCall } from "./index.ts";
 
@@ -251,15 +250,10 @@ test("a bash heredoc that grows STATE.md past the cap comes back as an error nam
 		}),
 	));
 
-const LabelParams = Schema.Struct({ terminal: Schema.String, labels: Schema.Record(Schema.String, Schema.String) });
-
-const LabelRequest = Schema.fromJsonString(
-	Schema.Struct({ method: Schema.Literal("terminal.label"), params: LabelParams }),
-);
-
 const labelsSent = (requests: ReadonlyArray<string>) =>
-	Effect.forEach(requests, (line) =>
-		Effect.map(Schema.decodeEffect(LabelRequest)(line), ({ params }) => [params.terminal, params.labels["pi.state"]]),
+	Effect.map(
+		labelRequests(requests),
+		Arr.map(({ params }) => [params.terminal, params.labels["pi.state"]]),
 	);
 
 interface Session {
@@ -291,18 +285,14 @@ const withExtension = <Value, Failure, Needs>(
 			const requests = yield* fakeHc({ socket, reply: '{"result":{"address":"t1"}}' });
 			const terminal = inHerdr ? { HC_TERMINAL_ID: "t1" } : {};
 			const recorded: Array<unknown> = [];
-			const handlers: Partial<Handlers> = {};
+			const { on, handlerOf } = fakePiEvents<Handlers>();
 
 			stateFolder({ HOME: home, HC_TERMINAL_SOCKET: socket, ...terminal })({
 				appendEntry: (customType, data) => {
 					recorded.push({ customType, data });
 				},
-				on: <Name extends keyof Handlers>(event: Name, handler: Handlers[Name]) => {
-					handlers[event] = handler;
-				},
+				on,
 			});
-
-			const handlerOf: HandlerOf = (event) => Option.getOrThrow(Option.fromUndefinedOr(handlers[event]));
 
 			return yield* use(handlerOf, { requests, recorded });
 		}),

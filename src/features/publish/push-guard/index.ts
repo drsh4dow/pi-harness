@@ -7,14 +7,13 @@ import * as Str from "effect/String";
 
 import { git } from "#src/client/git/index.ts";
 import { publishAllowed, publishRefusal } from "#src/features/publish/gate/index.ts";
+import { linesOf } from "#src/primitives/text.ts";
 import { type PushPlan, destinationOf, invocationOf, pushPlanOf } from "./plan.ts";
 import { type Repository, pushesToLocalPath, refusalOf } from "./verdict.ts";
 
 type GitServices = Effect.Services<ReturnType<typeof git>>;
 
 type Ask = (args: ReadonlyArray<string>) => Effect.Effect<Option.Option<string>, never, GitServices>;
-
-const linesOf = (text: string) => Arr.filter(Str.split(text, "\n"), Str.isNonEmpty);
 
 const settingsOf = (listed: string) =>
 	Arr.map(Arr.filter(Str.split(listed, "\0"), Str.isNonEmpty), (entry): readonly [string, string] => {

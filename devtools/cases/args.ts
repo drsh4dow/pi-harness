@@ -1,16 +1,12 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { UsageError } from "#devtools/harness/index.ts";
 import { type Selection, type Side, type TrialPolicy, standard, strict, workingTree } from "./run.ts";
 
 const usage = "usage: bun run cases [--strict] [--fresh] [--base <git-ref>] [--all | <prompt-file>...]";
-
-class UsageError extends Schema.TaggedError<UsageError, { readonly brand: unique symbol }>()("UsageError", {
-	message: Schema.String,
-}) {}
 
 interface Request {
 	readonly policy: TrialPolicy;

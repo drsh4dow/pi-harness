@@ -1,12 +1,11 @@
 import * as Arr from "effect/Array";
-import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Run, scenario } from "#devtools/driver/index.ts";
+import { type Run, scenario, withScratchRepo } from "#devtools/driver/index.ts";
 import {
 	bundlesBuiltSincePiStarted,
 	framesIn,
@@ -245,22 +244,16 @@ scenario({
 	settings: { compaction: { enabled: true, reserveTokens: 16_384, keepRecentTokens: 100 } },
 	files: () => ({ ...markerInAppendSystemPrompt(), ...lowOnlyCatalogFile() }),
 	play: (run) =>
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const outsideTmp = `${yield* Config.String("HOME")}/.cache/pi-driver-agy-root`;
-
-			yield* fs.makeDirectory(outsideTmp, { recursive: true });
-
-			const repo = yield* fs.makeTempDirectory({ directory: outsideTmp, prefix: "repo-" });
-			const readme = `${repo}/README.md`;
-
-			yield* fs.writeFileString(readme, "# scratch\n");
-			yield* installShim(run);
-			yield* run.exec(["git", "init", "-q"]);
-			yield* run.exec(["git", "config", "user.email", "scenario@example.invalid"]);
-			yield* run.exec(["git", "config", "user.name", "Scenario"]);
-			yield* Effect.ensuring(
+		withScratchRepo({
+			run,
+			folder: "pi-driver-agy-root",
+			within: (repo) =>
 				Effect.gen(function* () {
+					const fs = yield* FileSystem.FileSystem;
+					const readme = `${repo}/README.md`;
+
+					yield* fs.writeFileString(readme, "# scratch\n");
+					yield* installShim(run);
 					yield* ruleFileRefused(run);
 					yield* hooksDeny(run, readme);
 					yield* compactionSilent(run);
@@ -268,7 +261,5 @@ scenario({
 					yield* launchedOnce(run);
 					yield* noDialogs(run);
 				}),
-				Effect.ignore(fs.remove(repo, { recursive: true })),
-			);
 		}),
 });

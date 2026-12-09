@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { parseFrontmatter } from "#src/primitives/frontmatter.ts";
+import { unescaped } from "#src/primitives/text.ts";
 
 const Kind = Schema.Literals(["skill", "principle", "playbook"]);
 
@@ -69,12 +70,6 @@ export const guidesOf = (
 		lines: Arr.filter(bodies[index] ?? [], (line) => owners.get(line) === 1),
 	}));
 };
-
-const unescaped = (text: string) =>
-	Str.replaceAll(
-		String.raw`\"`,
-		'"',
-	)(Str.replaceAll(String.raw`\t`, "\t")(Str.replaceAll(String.raw`\n`, "\n")(text)));
 
 const visibleText = (message: AgentMessage) => {
 	if (message.role === "assistant" || message.role === "system") {

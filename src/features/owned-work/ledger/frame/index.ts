@@ -10,6 +10,7 @@ import * as Str from "effect/String";
 
 import { type Hc, type HcError, type TerminalAddress, TerminalEnd, isHeartbeat } from "#src/client/terminals/index.ts";
 import type { TimedRequest, WatchWork, WorkRef } from "#src/features/owned-work/work.ts";
+import { twoDigits } from "#src/primitives/text.ts";
 
 export type CommandRequest = Data.TaggedEnum.Value<TimedRequest, "Serve" | "Watch">;
 
@@ -25,8 +26,6 @@ interface Reading {
 	readonly terminal: TerminalAddress;
 	readonly frame: Frame;
 }
-
-const twoDigits = (value: number) => Str.padStart(2, "0")(String(value));
 
 export const startTimeNow: Effect.Effect<string> = Effect.map(DateTime.now, (now) => {
 	const { hour, minute, second } = DateTime.toParts(DateTime.setZone(now, DateTime.zoneMakeLocal()));

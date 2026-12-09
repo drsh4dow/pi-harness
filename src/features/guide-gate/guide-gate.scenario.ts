@@ -1,13 +1,21 @@
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
-import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Asked, type Call, type Run, type Session, Turn, scenario, scripted } from "#devtools/driver/index.ts";
+import {
+	type Asked,
+	type Call,
+	type Run,
+	type Session,
+	Turn,
+	scenario,
+	scripted,
+	withScratchRepo,
+} from "#devtools/driver/index.ts";
 import { stateTemplate } from "#src/features/state-folder/index.ts";
 
 const held = "held this call back once";
@@ -391,20 +399,12 @@ scenario({
 	model: "ultra-a/claude-fable-5-2",
 	models: { "ultra-a": model.provider("ultra-a"), "ultra-b": model.provider("ultra-b") },
 	play: (run) =>
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const outsideTmp = `${yield* Config.String("HOME")}/.cache/pi-driver-guard`;
-
-			yield* fs.makeDirectory(outsideTmp, { recursive: true });
-
-			const repo = yield* fs.makeTempDirectory({ directory: outsideTmp, prefix: "repo-" });
-
-			yield* run.exec(["git", "init", "-q", repo]);
-			yield* run.exec(["git", "init", "-q"]);
-			yield* run.exec(["git", "config", "user.email", "scenario@example.invalid"]);
-			yield* run.exec(["git", "config", "user.name", "Scenario"]);
-			yield* Effect.ensuring(
+		withScratchRepo({
+			run,
+			folder: "pi-driver-guard",
+			within: (repo) =>
 				Effect.gen(function* () {
+					yield* run.exec(["git", "init", "-q", repo]);
 					yield* blockedThenRerun(run);
 					yield* rootWrites(run, repo);
 					yield* oversizedState(run);
@@ -414,7 +414,5 @@ scenario({
 
 					yield* run.say(`every one of the ${String(sent)} payloads the run built reached the scripted model`);
 				}),
-				Effect.ignore(fs.remove(repo, { recursive: true })),
-			);
 		}),
 });

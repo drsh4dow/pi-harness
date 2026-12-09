@@ -1,13 +1,14 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
-import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { inheritedEnv } from "#src/features/owned-work/child.ts";
 import { StartRequest, WorkRef } from "#src/features/owned-work/work.ts";
 import { publishAllowed, publishRefusal } from "#src/features/publish/index.ts";
+import { linesOf } from "#src/primitives/text.ts";
 import { Act, type Row, runRow } from "./ledger.fixture.ts";
 import { commandSpec } from "./ledger.ts";
 
@@ -24,7 +25,7 @@ const spawnFails: Row = {
 
 test(spawnFails.name, () => Effect.runPromise(runRow(spawnFails)));
 
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/watch-publish-test-${String(process.pid)}`;
+const scratch = scratchFolder("watch-publish-test");
 
 const agentBin = `${import.meta.dirname}/../../../../agent/bin`;
 
@@ -64,8 +65,6 @@ const pushRows: ReadonlyArray<PushRow> = [
 
 const watchPush = (row: PushRow) =>
 	Effect.gen(function* () {
-		yield* Effect.promise(() => Bun.$`mkdir -p ${scratch}`.quiet());
-
 		const made = yield* Effect.promise(() => Bun.$`mktemp -d -p ${scratch}`.text());
 		const root = Str.trim(made);
 		const home = { HOME: root, GIT_CONFIG_NOSYSTEM: "1", PATH: `${agentBin}:${Bun.env["PATH"] ?? ""}` };
@@ -99,7 +98,7 @@ const watchPush = (row: PushRow) =>
 		return {
 			code,
 			refused: Str.includes(publishRefusal)(log),
-			pushed: Arr.filter(Str.split(Str.trim(heads), "\n"), Str.isNonEmpty),
+			pushed: linesOf(Str.trim(heads)),
 		};
 	});
 
@@ -110,5 +109,3 @@ test.each(pushRows)("a watch that $parent starts runs git push with its parent's
 		}),
 	),
 );
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`.quiet())));

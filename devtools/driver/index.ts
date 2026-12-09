@@ -14,22 +14,29 @@ import type * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
 import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
-import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
 import { ScenarioFailed, SetupFailed } from "./failed.ts";
 import { type Reporter, reporter } from "./report.ts";
-import { type Root, type RootProcess, type SpawnRequest, type Spawned, spawnIn, startRoot } from "./run/index.ts";
+import { type RootProcess, type Run, spawnIn, startRoot } from "./run/index.ts";
 import { inService, leftAlone, mountedReadOnly, runAsService, stdinEnded } from "./service/index.ts";
 import { type Sessions, readSessions, tookSetup } from "./sessions/index.ts";
-import { type Exited, type Layout, type Setup, layoutOf, openWorld, setupOf } from "./world/index.ts";
+import { type Layout, type Setup, layoutOf, openWorld, setupOf } from "./world/index.ts";
 
 export type { ScenarioFailed } from "./failed.ts";
 
-export type { Loaded, Session, Sessions } from "./sessions/index.ts";
+export type { Run } from "./run/index.ts";
 
-export { scripted, Turn } from "./scripted/index.ts";
+export { withScratchRepo } from "./scratch-repo.ts";
+
+export { sh, units } from "./shell.ts";
+
+export { delegatesStarted, jobsSettled, TextPart, wakesWith } from "./sessions/index.ts";
+
+export type { JobSettled, Loaded, Session, Sessions } from "./sessions/index.ts";
+
+export { fakeServer, scripted, Turn } from "./scripted/index.ts";
 
 export type { Asked, Call } from "./scripted/index.ts";
 
@@ -38,22 +45,6 @@ export interface Scenario<Failure> extends Setup {
 	readonly model: `${string}/${string}`;
 	readonly contextWindow?: number;
 	readonly play: (run: Run) => Effect.Effect<void, Failure, Allowed>;
-}
-
-export interface Run {
-	readonly pi: { readonly version: string; readonly path: string };
-	readonly agentDir: string;
-	readonly home: string;
-	readonly root: Root;
-	readonly waitFor: <Found>(
-		what: string,
-		within: Duration.Input,
-		find: (sessions: Sessions) => Option.Option<Found>,
-	) => Effect.Effect<Found, ScenarioFailed>;
-	readonly exec: (argv: readonly [string, ...Array<string>]) => Effect.Effect<Exited, ScenarioFailed>;
-	readonly say: (value: Schema.Json) => Effect.Effect<void>;
-	readonly check: (condition: boolean, claim: string) => Effect.Effect<void, ScenarioFailed>;
-	readonly spawn: (request: SpawnRequest) => Effect.Effect<Spawned, ScenarioFailed, Scope.Scope>;
 }
 
 type Allowed = FileSystem.FileSystem | Path.Path;

@@ -1,13 +1,12 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
-import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Str from "effect/String";
 
+import { run } from "#devtools/testing/index.ts";
 import type { GuideFile } from "#src/features/loaded/index.ts";
 import type { Role } from "#src/features/owned-work/index.ts";
 import { guidesFor } from "#src/features/prompt/index.ts";
@@ -103,9 +102,6 @@ const heldFor = ({
 	Effect.map(guidesFor({ role, guides: shipped }), (fitting) =>
 		namesHeld({ fired, fitting, inContext: new Set(read), blocked: new Set() }),
 	);
-
-const run = <Success, Failure>(effect: Effect.Effect<Success, Failure, FileSystem.FileSystem>) =>
-	Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));
 
 test("an owner's commit is held for the hidden skill and the playbook", () =>
 	run(

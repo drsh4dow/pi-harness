@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
@@ -11,12 +11,13 @@ import * as Option from "effect/Option";
 import * as Scope from "effect/Scope";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import type { SessionAddress } from "#src/client/pi/sessions/index.ts";
 import { Design, PiCli, type StagedBrief, piCliLayer, readStagedBrief, unwrapMessage } from "./index.ts";
 
 const cli = Layer.provideMerge(piCliLayer(["/entrypoint.ts"]), NodeServices.layer);
 
-const staging = `${Bun.env["TMPDIR"] ?? "/tmp"}/pi-cli-test-${String(process.pid)}`;
+const staging = scratchFolder("pi-cli-test");
 
 const ownerBrief: StagedBrief = {
 	role: "owner",
@@ -230,5 +231,3 @@ test("unwrapMessage takes the message back out of the text pi builds for its @fi
 		typed: unwrap("Find the bug."),
 	}).toEqual({ message: Option.some("Find the bug."), other: Option.none(), typed: Option.none() });
 });
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${staging}`.quiet())));

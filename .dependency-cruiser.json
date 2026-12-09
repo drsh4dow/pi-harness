@@ -119,7 +119,8 @@
 			"severity": "error",
 			"comment": "An entry file imports only a feature's or a client's index.ts. Put the logic in src/features/<name>/.",
 			"from": {
-				"path": "^agent/(extensions/[^/]+/index|bin/cmd/[^/]+)\\.ts$"
+				"path": "^agent/(extensions/[^/]+/index|bin/cmd/[^/]+)\\.ts$",
+				"pathNot": "\\.(test|fixture|scenario)\\.ts$"
 			},
 			"to": {
 				"path": "^(src|devtools|agent)/",
@@ -169,7 +170,7 @@
 			"severity": "error",
 			"comment": "Test code imports its own folder, index.ts files, src/primitives/, devtools/driver/index.ts and devtools/testing/index.ts.",
 			"from": {
-				"path": "^(src/(?:features|client)/[^/]+)/.+\\.(?:test|fixture|scenario)\\.ts$"
+				"path": "^(src/(?:features|client)/[^/]+|agent/bin/cmd)/.+\\.(?:test|fixture|scenario)\\.ts$"
 			},
 			"to": {
 				"path": "^(src|devtools|agent)/",

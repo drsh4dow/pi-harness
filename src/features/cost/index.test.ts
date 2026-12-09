@@ -1,17 +1,15 @@
 import { expect, test } from "bun:test";
 
 import { SessionManager } from "@earendil-works/pi-coding-agent";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
-import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { fakeHc, scratchFolder } from "#devtools/testing/index.ts";
+import { assistantReply, fakeHc, labelRequests, run, scratchFolder } from "#devtools/testing/index.ts";
 import { childExtensions } from "#src/features/owned-work/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 import { labelSpend, treeReader } from "./index.ts";
@@ -35,16 +33,7 @@ const usageOf = (usd: number) => ({
 const open = (dir: string) => SessionManager.create("/work", dir);
 
 const reply = (session: SessionManager, usd: number) =>
-	session.appendMessage({
-		role: "assistant",
-		content: [{ type: "text", text: "Done." }],
-		api: "anthropic-messages",
-		provider: "ultra-a",
-		model: "claude-opus-5-5",
-		usage: usageOf(usd),
-		stopReason: "stop",
-		timestamp: 0,
-	});
+	session.appendMessage(assistantReply({ text: "Done.", provider: "ultra-a", usage: usageOf(usd) }));
 
 const startDelegate = (parent: SessionManager, child: SessionManager, name: string) =>
 	parent.appendCustomEntry("owned-work", {
@@ -57,9 +46,6 @@ const startDelegate = (parent: SessionManager, child: SessionManager, name: stri
 const fileOf = (session: SessionManager): string => session.getSessionFile() ?? "";
 
 const readerOf = (root: SessionManager, delegates: string) => treeReader({ root: fileOf(root), delegates });
-
-const run = <Value, Failure>(effect: Effect.Effect<Value, Failure, FileSystem.FileSystem>) =>
-	Effect.runPromise(Effect.provide(effect, NodeServices.layer));
 
 test("the label holds the session's own spend and each delegate's, at every level", () =>
 	run(
@@ -293,18 +279,12 @@ test("lines before a session header count nothing", () =>
 		}),
 	));
 
-const Labels = Schema.Record(Schema.String, Schema.String);
-
-const LabelRequest = Schema.fromJsonString(
-	Schema.Struct({ method: Schema.String, params: Schema.Struct({ terminal: Schema.String, labels: Labels }) }),
-);
-
 const hcInTemp = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
 	const socket = `${yield* fs.makeTempDirectoryScoped()}/hc.sock`;
 	const lines = yield* fakeHc({ socket, reply: '{"result":{"address":"t7"}}' });
 
-	return { socket, lines, requests: Effect.forEach(lines, (line) => Schema.decodeEffect(LabelRequest)(line)) };
+	return { socket, lines, requests: labelRequests(lines) };
 });
 
 const inHerdr = (env: Readonly<Record<string, string>>) =>

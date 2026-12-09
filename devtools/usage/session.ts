@@ -16,6 +16,7 @@ import {
 	firedByDelegates,
 	stringArg,
 } from "#src/features/guide-gate/index.ts";
+import { unescaped } from "#src/primitives/text.ts";
 import type { GuideOnDisk, Library } from "./guides.ts";
 import { type Offer, type Role, noOffer, offerOf } from "./offer.ts";
 
@@ -110,12 +111,6 @@ const shownBy = (entry: FileEntry) => {
 
 	return entry.type === "message" ? shownByMessage(entry.message) : "";
 };
-
-const unescaped = (text: string) =>
-	Str.replaceAll(
-		String.raw`\"`,
-		'"',
-	)(Str.replaceAll(String.raw`\t`, "\t")(Str.replaceAll(String.raw`\n`, "\n")(text)));
 
 const linesOf = (shown: string) => {
 	const lines = Str.split(shown, "\n");

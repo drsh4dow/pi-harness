@@ -6,8 +6,16 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Asked, type Call, type Run, Turn, scenario, scripted } from "#devtools/driver/index.ts";
-import { entryKind } from "#src/features/owned-work/index.ts";
+import {
+	type Asked,
+	type Call,
+	type Run,
+	TextPart,
+	Turn,
+	scenario,
+	scripted,
+	wakesWith,
+} from "#devtools/driver/index.ts";
 
 const model = "ultra-a/claude-fable-5-2";
 
@@ -63,27 +71,21 @@ const played = (calls: ReadonlyArray<Call>, { turn, last }: Asked) =>
 
 const script = scripted({ reply: (asked) => played(asked.agent === "leaf" ? leafCalls : rootCalls, asked) });
 
-const Text = Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) });
-
 const ToolMessage = Schema.Struct({
 	role: Schema.Literal("toolResult"),
 	toolName: Schema.String,
-	content: Schema.Array(Text),
+	content: Schema.Array(TextPart),
 });
 
 const ToolResult = Schema.Struct({ type: Schema.Literal("message"), message: ToolMessage });
 
 const Outcome = Schema.Struct({ status: Schema.String, tail: Schema.optionalKey(Schema.String) });
 
-const Wake = Schema.Struct({
-	type: Schema.Literal("custom_message"),
-	customType: Schema.Literal(entryKind),
-	details: Schema.Struct({ kind: Schema.String, name: Schema.String, outcome: Outcome }),
-});
+const Details = Schema.Struct({ kind: Schema.String, name: Schema.String, outcome: Outcome });
 
 const decodeToolResult = Schema.decodeUnknownOption(ToolResult);
 
-const decodeWake = Schema.decodeUnknownOption(Wake);
+const wakesIn = wakesWith(Details);
 
 const textOf = ({ content }: typeof ToolMessage.Type) =>
 	Arr.join(
@@ -104,14 +106,12 @@ const probesOf = (entries: ReadonlyArray<SessionEntry>, tool: string) =>
 	Arr.filter(outputsOf(entries, tool), Str.includes("pr-wait"));
 
 const wakeOf = (entries: ReadonlyArray<SessionEntry>, kind: string) =>
-	Arr.findFirst(entries, (entry) => Option.filter(decodeWake(entry), ({ details }) => details.kind === kind));
+	Arr.findFirst(wakesIn(entries), ({ details }) => details.kind === kind);
 
 const watchNamed = (entries: ReadonlyArray<SessionEntry>, name: string) =>
-	Arr.findFirst(entries, (entry) =>
-		Option.filter(decodeWake(entry), ({ details }) => details.kind === "watch" && details.name === name),
-	);
+	Arr.findFirst(wakesIn(entries), ({ details }) => details.kind === "watch" && details.name === name);
 
-const tailOf = (wake: typeof Wake.Type) => wake.details.outcome.tail ?? "";
+const tailOf = (details: typeof Details.Type) => details.outcome.tail ?? "";
 
 interface Printed {
 	readonly output: string;
@@ -215,13 +215,13 @@ scenario({
 				first,
 				second,
 				together,
-				watched: tailOf(receipt),
+				watched: tailOf(receipt.details),
 				leafRun: Arr.join(outputsOf(leaf.entries, "bash"), "\n"),
 				runs: Str.split(Str.trim(runs), "\n").length,
 			});
 			yield* resolvesToBin(run, "the root's bash", probesOf(root.entries, "bash"));
 			yield* resolvesToBin(run, "the root's codemode bash", probesOf(root.entries, "codemode"));
-			yield* resolvesToBin(run, "the root's watch", [tailOf(path)]);
+			yield* resolvesToBin(run, "the root's watch", [tailOf(path.details)]);
 			yield* resolvesToBin(run, "the leaf's bash", probesOf(leaf.entries, "bash"));
 			yield* resolvesToBin(run, "the leaf's codemode bash", probesOf(leaf.entries, "codemode"));
 		}),

@@ -10,13 +10,14 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as ChildProcess from "effect/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Regex from "effect/RegExp";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
+import { scratchFolder, spawnerAs } from "#devtools/testing/index.ts";
 import { hookFiles, pluginFiles } from "#src/client/agy/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
+import { linesOf } from "#src/primitives/text.ts";
 import { callerOf, goal, proxied, services, started, table } from "./brief.fixture.ts";
 import { type ModelTable, modelKeyOf, modelTable } from "./models.ts";
 import { Tools } from "./session/index.ts";
@@ -33,19 +34,7 @@ case "$1 $2" in
 esac`;
 
 const agyAs = (rewrite: (command: ChildProcess.StandardCommand) => ChildProcess.Command) =>
-	Layer.provide(
-		Layer.effect(
-			ChildProcessSpawner.ChildProcessSpawner,
-			Effect.map(ChildProcessSpawner.ChildProcessSpawner, (real) =>
-				ChildProcessSpawner.make((command) =>
-					real.spawn(
-						ChildProcess.isStandardCommand(command) && command.command === "agy" ? rewrite(command) : command,
-					),
-				),
-			),
-		),
-		NodeServices.layer,
-	);
+	spawnerAs((command) => (command.command === "agy" ? rewrite(command) : command));
 
 const agyAnswering = (world: string, status: string) =>
 	agyAs(({ args }) => ChildProcess.make("sh", ["-c", fakeAgy(world, usagePayload(status)), "agy", ...args]));
@@ -87,9 +76,7 @@ const delegateOnAgy = (
 	});
 
 const linesIn = (file: string) =>
-	Effect.flatMap(FileSystem.FileSystem, (fs) =>
-		Effect.map(fs.readFileString(file), (text) => Arr.filter(Str.split(text, "\n"), Str.isNonEmpty)),
-	);
+	Effect.flatMap(FileSystem.FileSystem, (fs) => Effect.map(fs.readFileString(file), linesOf));
 
 test("a review delegate under a parent on google starts on antigravity/gemini-4-neon once it syncs the pi-harness plugin into the HOME its child gets and checks agy's login", () =>
 	Effect.runPromise(

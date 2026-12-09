@@ -1,4 +1,3 @@
-import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -6,8 +5,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Run, Turn, scenario, scripted } from "#devtools/driver/index.ts";
-import { entryKind } from "#src/features/owned-work/recorded.ts";
+import { type Run, Turn, scenario, scripted, wakesWith } from "#devtools/driver/index.ts";
 
 const leafName = "flaky leaf";
 
@@ -19,21 +17,15 @@ const resumed = "The provider works again.";
 
 const Outcome = Schema.Struct({ status: Schema.String, reason: Schema.optionalKey(Schema.String) });
 
-const Wake = Schema.Struct({
-	type: Schema.Literal("custom_message"),
-	customType: Schema.Literal(entryKind),
-	details: Schema.Struct({
-		ref: Schema.String,
-		name: Schema.Literal(leafName),
-		session: Schema.String,
-		outcome: Outcome,
-		next: Schema.optionalKey(Schema.String),
-	}),
+const Details = Schema.Struct({
+	ref: Schema.String,
+	name: Schema.Literal(leafName),
+	session: Schema.String,
+	outcome: Outcome,
+	next: Schema.optionalKey(Schema.String),
 });
 
-const decodeWake = Schema.decodeUnknownOption(Wake);
-
-const wakes = (entries: ReadonlyArray<SessionEntry>) => Arr.getSomes(Arr.map(entries, (entry) => decodeWake(entry)));
+const wakesIn = wakesWith(Details);
 
 const providerDown = Turn.Failure({
 	status: 401,
@@ -77,7 +69,7 @@ const model = scripted({
 
 const nthWake = (run: Run, nth: number) =>
 	run.waitFor(`wake ${String(nth)} of "${leafName}"`, "30 seconds", ({ root }) =>
-		Option.map(Arr.get(wakes(root.entries), nth - 1), ({ details }) => details),
+		Option.map(Arr.get(wakesIn(root.entries), nth - 1), ({ details }) => details),
 	);
 
 const failedWake = (run: Run) =>
@@ -94,7 +86,7 @@ const failedWake = (run: Run) =>
 		return { ...failed, next };
 	});
 
-const continuedWake = (run: Run, failed: typeof Wake.Type.details) =>
+const continuedWake = (run: Run, failed: typeof Details.Type) =>
 	Effect.gen(function* () {
 		const done = yield* nthWake(run, 2);
 

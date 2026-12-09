@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import type { Run } from "#devtools/driver/index.ts";
+import { linesOf } from "#src/primitives/text.ts";
 
 export const systemMarker = "PI-SYSTEM-PROMPT-MARKER-Q7ZK4";
 
@@ -52,8 +53,6 @@ export const installShim = Effect.fn("installShim")(function* (run: Run) {
 
 	yield* fs.writeFileString(`${runFolderOf(run)}/bin/agy`, loggingAgyShim(framesOf(run), agy), { mode: 0o755 });
 });
-
-export const linesOf = (text: string) => Arr.filter(Str.split(text, "\n"), Str.isNonEmpty);
 
 export const rpcOut = Effect.fn("rpcOut")(function* (run: Run) {
 	const fs = yield* FileSystem.FileSystem;

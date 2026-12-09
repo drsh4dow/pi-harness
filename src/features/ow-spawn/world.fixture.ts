@@ -14,13 +14,21 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { assistantReply, fakeHc, scratchFolder } from "#devtools/testing/index.ts";
+import {
+	assistantReply,
+	fakeGh,
+	fakeHc,
+	noMeters,
+	pinned,
+	scratchFolder,
+	valueAfter,
+} from "#devtools/testing/index.ts";
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { passthrough } from "#src/client/child-process/index.ts";
-import { Gh, GhError, type VerdictRecord, recordVerdict, verdictsOf } from "#src/client/github/index.ts";
+import { type VerdictRecord, recordVerdict, verdictsOf } from "#src/client/github/index.ts";
 import { openModelRegistry, piCliLayer, piSessionsLayer } from "#src/client/pi/index.ts";
-import { ClaudeUsage, ClaudeUsageError } from "#src/client/providers/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
+import { linesOf } from "#src/primitives/text.ts";
 import { Models } from "./models.ts";
 import { owSpawn } from "./spawn.ts";
 
@@ -41,35 +49,6 @@ export const unloadable = (why: string) =>
 		load: openModelRegistry({ create: () => Promise.reject(new Error(why)), providers: Arr.empty }),
 	});
 
-export const pinned = { repo: "o/r", number: 7, head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", patchId: "6499691" };
-
-const noPullRequest = (pr: string) =>
-	Effect.fail(GhError.make({ args: ["gh", "pr", "view", pr], why: "no pull requests found" }));
-
-const gh = Layer.succeed(
-	Gh,
-	Gh.of({
-		view: (pr) =>
-			pr === "7"
-				? Effect.succeed({
-						...pinned,
-						ref: "o/r#7",
-						url: "https://github.com/o/r/pull/7",
-						reviewDecision: Option.none(),
-						reviews: [],
-						checks: "none",
-						state: "OPEN",
-					})
-				: noPullRequest(pr),
-		patchId: (pr) => (pr === "7" ? Effect.succeed(pinned.patchId) : noPullRequest(pr)),
-		stackOf: noPullRequest,
-	}),
-);
-
-const unread = Effect.fail(ClaudeUsageError.make({ message: "this test reads no meters" }));
-
-const noMeters = Layer.mock(ClaudeUsage)({ plan: () => unread, probe: () => unread });
-
 type Last = Option.Option<AssistantMessage>;
 
 export const answering = (text: string): Last => Option.some(assistantReply({ text }));
@@ -79,12 +58,6 @@ export const providerError = (why: string): Last =>
 
 const wordOf = (word: ChildProcess.StandardCommand["args"][number]) =>
 	Redacted.isRedacted(word) ? Redacted.value(word) : word;
-
-const valueAfter = (argv: ReadonlyArray<string>, flag: string) =>
-	Option.flatMap(
-		Arr.findFirstIndex(argv, (word) => word === flag),
-		(at) => Arr.get(argv, at + 1),
-	);
 
 const textOf = ({ content }: AssistantMessage) =>
 	Arr.join(
@@ -206,10 +179,10 @@ const Asked = Schema.fromJsonString(
 	Schema.Struct({ method: Schema.String, params: Schema.Record(Schema.String, Schema.Json) }),
 );
 
-const linesOf = (file: string) =>
+const linesIn = (file: string) =>
 	Effect.flatMap(FileSystem.FileSystem, (fs) =>
 		fs.readFileString(file).pipe(
-			Effect.map((text) => Arr.filter(Str.split(text, "\n"), Str.isNonEmpty)),
+			Effect.map(linesOf),
 			Effect.orElseSucceed((): Array<string> => []),
 		),
 	);
@@ -220,7 +193,7 @@ const variable = (line: string) => {
 	return [name, Arr.join(value, "=")] as const;
 };
 
-const variablesOf = (file: string) => Effect.map(linesOf(file), (lines) => Rec.fromEntries(Arr.map(lines, variable)));
+const variablesOf = (file: string) => Effect.map(linesIn(file), (lines) => Rec.fromEntries(Arr.map(lines, variable)));
 
 export interface Run {
 	readonly world: string;
@@ -248,7 +221,7 @@ const leaked = {
 
 const observed = Effect.fn("observed")(function* (world: string, asked: ReadonlyArray<string>) {
 	const fs = yield* FileSystem.FileSystem;
-	const stagedDuring = yield* linesOf(`${world}/child.staged`);
+	const stagedDuring = yield* linesIn(`${world}/child.staged`);
 	const session = Str.replace(/\..*$/u, "")(stagedDuring[0] ?? "");
 	const answer = `${delegatesIn(world)}/${session}.answer.md`;
 	const left = yield* Effect.orElseSucceed(fs.readDirectory(delegatesIn(world)), (): Array<string> => []);
@@ -259,15 +232,15 @@ const observed = Effect.fn("observed")(function* (world: string, asked: Readonly
 		answer,
 		answerText: yield* Effect.orElseSucceed(fs.readFileString(answer), () => ""),
 		asked: yield* Effect.forEach(asked, (line) => Schema.decodeEffect(Asked)(line)),
-		childArgv: yield* linesOf(`${world}/child.argv`),
+		childArgv: yield* linesIn(`${world}/child.argv`),
 		childEnv: yield* variablesOf(`${world}/child.env`),
-		childCwd: yield* linesOf(`${world}/child.cwd`),
-		childGroup: yield* linesOf(`${world}/child.group`),
-		ownGroup: yield* linesOf(`${world}/own.group`),
+		childCwd: yield* linesIn(`${world}/child.cwd`),
+		childGroup: yield* linesIn(`${world}/child.group`),
+		ownGroup: yield* linesIn(`${world}/own.group`),
 		stagedDuring,
 		promptEnv: yield* variablesOf(`${world}/prompt.env`),
-		watcher: yield* linesOf(`${world}/watcher.argv`),
-		stopped: yield* linesOf(`${world}/systemctl.stop`),
+		watcher: yield* linesIn(`${world}/watcher.argv`),
+		stopped: yield* linesIn(`${world}/systemctl.stop`),
 		left: Arr.sort(left, Str.Order),
 		records: yield* verdictsOf(verdictsIn(world))(pinned),
 	};
@@ -325,7 +298,7 @@ export const servicesOf = (run: Run) => {
 
 	const services = Layer.mergeAll(
 		run.models ?? models,
-		gh,
+		fakeGh,
 		noMeters,
 		piSessionsLayer,
 		piCliLayer(["/extensions/owned-work/index.ts"]),

@@ -1,15 +1,14 @@
 import { expect, test } from "bun:test";
 
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Rec from "effect/Record";
-import type * as Scope from "effect/Scope";
 
+import { run } from "#devtools/testing/index.ts";
 import { readSessions } from "./sessions.ts";
 
 const headerOf = (id: string) =>
@@ -52,9 +51,6 @@ const read = (files: Readonly<Record<string, string>>) =>
 
 		return { tmp, sessions };
 	});
-
-const run = <Failure>(effect: Effect.Effect<void, Failure, FileSystem.FileSystem | Path.Path | Scope.Scope>) =>
-	Effect.runPromise(effect.pipe(Effect.scoped, Effect.provide(NodeServices.layer)));
 
 test("a root with no file yet has its id, its file and no entries", () =>
 	run(

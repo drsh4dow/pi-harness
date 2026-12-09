@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
@@ -10,6 +10,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { Gh, ghLayer, patchIdOf } from "./index.ts";
 
 const diff = (hunk: string, lines: string) =>
@@ -28,7 +29,7 @@ const diffs = [
 	diff("@@ -1,3 +1,3 @@", changedContext),
 ];
 
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/gh-client-test-${String(process.pid)}`;
+const scratch = scratchFolder("gh-client-test");
 
 const origin = `${scratch}/origin`;
 
@@ -56,10 +57,6 @@ const fakeGhWithLocalOrigin = Layer.effect(
 
 const runtime = ManagedRuntime.make(
 	Layer.provideMerge(ghLayer, Layer.provideMerge(fakeGhWithLocalOrigin, NodeServices.layer)),
-);
-
-afterAll(() =>
-	runtime.runPromise(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(scratch, { recursive: true }))),
 );
 
 test("the patch identity holds across moved lines, and changes with whitespace or a changed line of context", () =>

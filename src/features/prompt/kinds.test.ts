@@ -1,13 +1,12 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
+import { run, scratchFolder } from "#devtools/testing/index.ts";
 import type { Role } from "#src/features/owned-work/index.ts";
 import { type Entry, type Kind, entryIndex, loadEntries } from "./kinds.ts";
 
@@ -46,9 +45,6 @@ const write = Effect.fn("write")(function* (dir: string, file: string, text: str
 	yield* fs.makeDirectory(Str.replace(/\/[^/]*$/u, "")(`${dir}/${file}`), { recursive: true });
 	yield* fs.writeFileString(`${dir}/${file}`, text);
 });
-
-const run = <Success, Failure>(effect: Effect.Effect<Success, Failure, FileSystem.FileSystem>) =>
-	Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));
 
 interface Outcome {
 	readonly loaded: Array<Pick<Entry, "name" | "roles">>;

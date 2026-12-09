@@ -12,10 +12,9 @@ import * as Option from "effect/Option";
 import * as Struct from "effect/Struct";
 import type { Static } from "typebox";
 
+import { fakeGh, noMeters } from "#devtools/testing/index.ts";
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
-import { Gh, GhError } from "#src/client/github/index.ts";
 import { type Design, piHost } from "#src/client/pi/index.ts";
-import { ClaudeUsage, ClaudeUsageError } from "#src/client/providers/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import type { DelegateParams } from "./brief/index.ts";
 import type { ChildRole } from "./child.ts";
@@ -130,40 +129,11 @@ const ledger = Layer.mock(Ledger)({
 
 const home = ConfigProvider.layer(ConfigProvider.fromUnknown({ HOME: fixtures }));
 
-const pinned = { repo: "o/r", number: 7, head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", patchId: "6499691" };
-
-const noPullRequest = (pr: string) =>
-	Effect.fail(GhError.make({ args: ["gh", "pr", "view", pr], why: "no pull requests found" }));
-
-const gh = Layer.succeed(
-	Gh,
-	Gh.of({
-		view: (pr) =>
-			pr === "7"
-				? Effect.succeed({
-						...pinned,
-						ref: "o/r#7",
-						url: "https://github.com/o/r/pull/7",
-						reviewDecision: Option.none(),
-						reviews: [],
-						checks: "none",
-						state: "OPEN",
-					})
-				: noPullRequest(pr),
-		patchId: (pr) => (pr === "7" ? Effect.succeed(pinned.patchId) : noPullRequest(pr)),
-		stackOf: noPullRequest,
-	}),
-);
-
-const unread = Effect.fail(ClaudeUsageError.make({ message: "this test reads no meters" }));
-
-const noMeters = Layer.mock(ClaudeUsage)({ plan: () => unread, probe: () => unread });
-
 export const services = Layer.mergeAll(
 	Layer.provideMerge(Layer.merge(briefSourcesLayer, sourceStampLayer), NodeServices.layer),
 	ledger,
 	home,
-	gh,
+	fakeGh,
 	noMeters,
 );
 

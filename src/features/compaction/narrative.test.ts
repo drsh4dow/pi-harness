@@ -4,6 +4,7 @@ import type { SessionBeforeCompactEvent } from "@earendil-works/pi-coding-agent"
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 
+import { run } from "#devtools/testing/index.ts";
 import {
 	type Ctx,
 	answering,
@@ -14,7 +15,6 @@ import {
 	ops,
 	readA,
 	reply,
-	run,
 	sessionWithPrior,
 	sessionWithTask,
 	task,

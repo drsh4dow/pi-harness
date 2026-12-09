@@ -6,6 +6,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { spawned } from "#devtools/testing/index.ts";
 import { stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { agyHook } from "./index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
@@ -62,16 +63,7 @@ test(
 
 const hookBin = `${binDir}/agy-hook`;
 
-const hookRun = (stdin: string, env: Environment) =>
-	Effect.gen(function* () {
-		const run = Bun.spawn([hookBin], { stdin: new Blob([stdin]), env, stdout: "pipe", stderr: "pipe" });
-
-		return yield* Effect.all({
-			code: Effect.promise(() => run.exited),
-			stdout: Effect.promise(() => new Response(run.stdout).text()),
-			stderr: Effect.promise(() => new Response(run.stderr).text()),
-		});
-	});
+const hookRun = (stdin: string, env: Environment) => spawned({ command: [hookBin], stdin, env });
 
 const bareEnv = { PATH: Bun.env["PATH"] ?? "" };
 

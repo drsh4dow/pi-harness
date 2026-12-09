@@ -9,17 +9,15 @@ import * as Str from "effect/String";
 
 import { PI_OWNED_WORK_SOCK } from "#src/client/agy/index.ts";
 import { request } from "#src/client/pi/index.ts";
+import { ControlTool } from "#src/features/owned-work/index.ts";
+import { shellWord } from "#src/primitives/text.ts";
 import { asksForHelp, bothBriefs, briefFile, delegateFlags, flagTable, flagsIn } from "./flags.ts";
-
-const Tool = Schema.Literals(["watch", "serve", "delegate", "group", "cancel", "wait", "ls"]);
-
-type Tool = typeof Tool.Type;
 
 type Params = Readonly<Record<string, Schema.Json>>;
 
 type Asked = Data.TaggedEnum<{
 	Help: { readonly usage: string };
-	Call: { readonly tool: Tool; readonly params: Params; readonly messageFile: Option.Option<string> };
+	Call: { readonly tool: ControlTool; readonly params: Params; readonly messageFile: Option.Option<string> };
 }>;
 
 export const Asked = Data.taggedEnum<Asked>();
@@ -36,12 +34,8 @@ export const owUsage = `usage: ow <command> [flags]
 Each command asks pi's owned-work ledger over the socket in PI_OWNED_WORK_SOCK and prints the reply's details as JSON.
 Exit 1 when pi answers with an error or cannot be reached, 2 on a usage error.`;
 
-const call = (tool: Tool, params: Params, messageFile = Option.none<string>()) =>
+const call = (tool: ControlTool, params: Params, messageFile = Option.none<string>()) =>
 	Asked.Call({ tool, params, messageFile });
-
-const plainWord = /^[\w@%+=:,./-]+$/u;
-
-const shellWord = (word: string) => (plainWord.test(word) ? word : `'${Str.replaceAll("'", String.raw`'\''`)(word)}'`);
 
 const commandIn = (argv: ReadonlyArray<string>) =>
 	Result.gen(function* () {
@@ -89,7 +83,7 @@ const refsOnly = flagTable({ valued: [], takesWords: true });
 
 const none = flagTable({ valued: [] });
 
-const parsers: Record<Tool, (argv: ReadonlyArray<string>) => Result.Result<Asked, string>> = {
+const parsers: Record<ControlTool, (argv: ReadonlyArray<string>) => Result.Result<Asked, string>> = {
 	watch: (argv) =>
 		Result.gen(function* () {
 			const { flags, command } = yield* commandIn(argv);
@@ -142,7 +136,7 @@ const parsers: Record<Tool, (argv: ReadonlyArray<string>) => Result.Result<Asked
 	ls: (argv) => Result.map(flagsIn({ table: none, argv }), () => call("ls", {})),
 };
 
-const isTool = Schema.is(Tool);
+const isTool = Schema.is(ControlTool);
 
 export const askedOf = (argv: ReadonlyArray<string>): Result.Result<Asked, string> => {
 	const [command, ...rest] = argv;
@@ -173,7 +167,7 @@ interface Report {
 }
 
 const Sent = Schema.fromJsonString(
-	Schema.Struct({ tool: Tool, params: Schema.Record(Schema.String, Schema.Json), cwd: Schema.String }),
+	Schema.Struct({ tool: ControlTool, params: Schema.Record(Schema.String, Schema.Json), cwd: Schema.String }),
 );
 
 const Reply = Schema.fromJsonString(Schema.Struct({ isError: Schema.Boolean, details: Schema.Json }));

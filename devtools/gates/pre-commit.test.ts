@@ -1,9 +1,11 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import * as Effect from "effect/Effect";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
+
 const repo = `${import.meta.dirname}/../..`;
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/pre-commit-test-${process.pid}`;
+const scratch = scratchFolder("pre-commit-test");
 const formatted = "export const a = 1;\n";
 const misformatted = "export const a   =  1\n";
 
@@ -23,8 +25,6 @@ const hookExitWith = (name: string, file: { readonly staged: string; readonly wo
 			Effect.map(({ exitCode }) => exitCode),
 		);
 	});
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`)));
 
 test("the pre-commit hook rejects a misformatted staged file whose working copy is formatted", () =>
 	Effect.runPromise(

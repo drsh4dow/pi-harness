@@ -24,6 +24,7 @@ import * as Str from "effect/String";
 import { piHost } from "#src/client/pi/index.ts";
 import { type Fingerprint, StateFolder, stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { labelTerminal, ownTerminal } from "#src/client/terminals/index.ts";
+import { escaped } from "#src/primitives/text.ts";
 import { type FormatProblem, stateCheck } from "./state-file/index.ts";
 
 export { stateTemplate } from "./state-file/index.ts";
@@ -45,7 +46,6 @@ const encodeInput = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
 const statePath = "/.local/state/pi-agent/";
 const segment = "[^/\\s\"'`$\\\\;|&<>()*?{}]+";
-const escaped = Str.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
 export const foldersIn = ({
 	home,

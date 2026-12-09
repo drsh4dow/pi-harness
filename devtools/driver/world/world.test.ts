@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
@@ -13,6 +12,7 @@ import type * as Scope from "effect/Scope";
 import * as Str from "effect/String";
 
 import { startRoot } from "#devtools/driver/run/index.ts";
+import { isAlive, run } from "#devtools/testing/index.ts";
 import { type RunSetup, modelsOf, settingsOf, setupOf } from "./setup.ts";
 import { type World, layoutOf, openWorld, runEnv } from "./world.ts";
 
@@ -219,19 +219,6 @@ const inWorld = <Value, Failure>(input: {
 
 		return { ...(yield* Effect.scoped(opened)), tmp };
 	});
-
-const run = <Value, Failure>(effect: Effect.Effect<Value, Failure, Needs>) =>
-	Effect.runPromise(effect.pipe(Effect.scoped, Effect.provide(NodeServices.layer)));
-
-const isAlive = (pid: number) => {
-	try {
-		process.kill(pid, 0);
-
-		return true;
-	} catch {
-		return false;
-	}
-};
 
 test("openWorld: the agent folder links into agentDir, but auth.json, which links to the human's", () =>
 	run(

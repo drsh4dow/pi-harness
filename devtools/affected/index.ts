@@ -1,28 +1,18 @@
-import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
-import * as Cause from "effect/Cause";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
-import * as Predicate from "effect/Predicate";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import type * as Runtime from "effect/Runtime";
-import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { UsageError, runMain, stopped } from "#devtools/harness/index.ts";
 import { git } from "#src/client/git/index.ts";
 import { coreFolders, graphOf, isCore } from "./graph.ts";
 import { selectionOf } from "./selection.ts";
 
 const root = Str.replace(/\/devtools\/affected$/u, "")(import.meta.dirname);
 const usage = "usage: bun run test:affected [--base <git-ref>]";
-
-class UsageError extends Schema.TaggedError<UsageError, { readonly brand: unique symbol }>()("UsageError", {
-	message: Schema.String,
-}) {}
 
 const baseOf = (argv: ReadonlyArray<string>) => {
 	if (Arr.isReadonlyArrayEmpty(argv)) {
@@ -105,24 +95,13 @@ const program = Effect.gen(function* () {
 	return yield* testsRun(Arr.map(selection.tests, (test) => `./${test}`));
 });
 
-const stopped = (error: { readonly message: string }) => Effect.as(Console.error(error.message), 2);
-
-const exitCode: Runtime.Teardown = (exit, onExit) => {
-	if (Exit.isSuccess(exit)) {
-		onExit(Predicate.isNumber(exit.value) ? exit.value : 2);
-	} else {
-		onExit(Cause.hasInterruptsOnly(exit.cause) ? 130 : 2);
-	}
-};
-
-NodeRuntime.runMain(
-	program.pipe(
+runMain({
+	program: program.pipe(
 		Effect.catchTags({
 			UsageError: stopped,
 			GitError: ({ args, why }) => stopped({ message: `${Arr.join(args, " ")}: ${why}` }),
 			PlatformError: stopped,
 		}),
-		Effect.provide(NodeServices.layer),
 	),
-	{ teardown: exitCode },
-);
+	failure: 2,
+});

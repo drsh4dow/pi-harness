@@ -1,15 +1,13 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
-import type * as Scope from "effect/Scope";
 import * as Str from "effect/String";
 
 import { type World, layoutOf } from "#devtools/driver/world/index.ts";
+import { run } from "#devtools/testing/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 import { spawnIn } from "./spawn.ts";
 
@@ -44,10 +42,6 @@ const fakeRun = (agentFiles: Readonly<Record<string, string>>) =>
 			exec: () => Effect.die("unused"),
 		} satisfies World;
 	});
-
-const run = <Value, Failure>(
-	effect: Effect.Effect<Value, Failure, Scope.Scope | FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner>,
-) => Effect.runPromise(effect.pipe(Effect.scoped, Effect.provide(NodeServices.layer)));
 
 const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 

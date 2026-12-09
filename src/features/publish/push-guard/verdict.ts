@@ -2,6 +2,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
+import { escaped } from "#src/primitives/text.ts";
 import { Destination, type PushPlan } from "./plan.ts";
 
 export interface Repository {
@@ -36,8 +37,6 @@ const isLocal = (url: string) => {
 
 export const pushesToLocalPath = ({ urls }: Repository) =>
 	Arr.isReadonlyArrayNonEmpty(urls) && Arr.every(urls, isLocal);
-
-const escaped = Str.replaceAll(/[.+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
 const globMatches = (glob: string) => {
 	const parts = Arr.map(Str.split(glob, "*"), escaped);

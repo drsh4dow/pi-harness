@@ -1,4 +1,3 @@
-import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -7,10 +6,20 @@ import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Run, type Sessions, Turn, scenario, scripted } from "#devtools/driver/index.ts";
-import { entryKind } from "#src/features/owned-work/index.ts";
+import {
+	type JobSettled,
+	type Run,
+	type Sessions,
+	Turn,
+	delegatesStarted,
+	jobsSettled,
+	scenario,
+	scripted,
+} from "#devtools/driver/index.ts";
+import { decodeTranscriptRow } from "#src/client/agy/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
-import { installShim, linesOf, readLines, requestsIn, spawnFramesIn, spawnsOf } from "./agy.fixture.ts";
+import { linesOf } from "#src/primitives/text.ts";
+import { installShim, readLines, requestsIn, spawnFramesIn, spawnsOf } from "./agy.fixture.ts";
 import { contextLabels, followEvents } from "./hc-events.fixture.ts";
 
 const token = "TOKEN-ZQ7V4K";
@@ -86,51 +95,18 @@ const model = scripted({
 	reply: ({ agent, last }) => (agent === "root" ? rootTurn(last) : Turn.Text({ text: controlAnswer })),
 });
 
-const Started = Schema.Struct({
-	type: Schema.Literal("custom"),
-	customType: Schema.Literal(entryKind),
-	data: Schema.Struct({
-		type: Schema.Literal("delegate-started"),
-		handle: Schema.String,
-		name: Schema.String,
-		child_session_id: Schema.String,
-	}),
-});
-
-const Outcome = Schema.Struct({
-	status: Schema.String,
-	text: Schema.optionalKey(Schema.String),
-	answer: Schema.optionalKey(Schema.String),
-});
-
-const Settled = Schema.Struct({
-	type: Schema.Literal("custom"),
-	customType: Schema.Literal(entryKind),
-	data: Schema.Struct({
-		type: Schema.Literal("job-settled"),
-		handle: Schema.String,
-		outcome: Outcome,
-		exit_code: Schema.NullOr(Schema.Finite).pipe(Schema.optionalKey),
-	}),
-});
-
-const decodeStarted = Schema.decodeUnknownOption(Started);
-
-const decodeSettled = Schema.decodeUnknownOption(Settled);
-
 interface Launch {
 	readonly name: string;
 	readonly session: string;
 	readonly dir: string;
-	readonly settled: (typeof Settled.Type)["data"];
+	readonly settled: JobSettled["data"];
 }
 
 const parentOf = Str.replace(/\/[^/]*$/u, "");
 
 const launchesOf = ({ root, delegates }: Sessions): ReadonlyArray<Launch> => {
-	const entries: ReadonlyArray<SessionEntry> = root.entries;
-	const settled = Arr.getSomes(Arr.map(entries, (entry) => decodeSettled(entry)));
-	const started = Arr.getSomes(Arr.map(entries, (entry) => decodeStarted(entry)));
+	const settled = jobsSettled(root.entries);
+	const started = delegatesStarted(root.entries);
 
 	return Arr.getSomes(
 		Arr.map(started, ({ data }) =>
@@ -280,14 +256,10 @@ const spawnsOfLeaves = Effect.fn("spawnsOfLeaves")(function* (run: Run, launches
 	return { claims, writerFrames, readerFrames };
 });
 
-const Row = Schema.Struct({ type: Schema.String, content: Schema.String });
-
-const decodeRow = Schema.decodeUnknownOption(Schema.fromJsonString(Row));
-
 const sessionStartOf = Effect.fn("sessionStartOf")(function* (run: Run, conversation: string) {
 	const file = `${run.home}/.gemini/antigravity-cli/brain/${conversation}/.system_generated/logs/transcript_full.jsonl`;
 	const lines = yield* readLines(file);
-	const rows = Arr.getSomes(Arr.map(lines, (line) => decodeRow(line)));
+	const rows = Arr.getSomes(Arr.map(lines, (line) => decodeTranscriptRow(line)));
 
 	return { file, first: Arr.findFirst(rows, ({ type }) => type === "SYSTEM_MESSAGE") };
 });
