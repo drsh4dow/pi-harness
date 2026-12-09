@@ -1,0 +1,27 @@
+env HOME={dir}/home
+env XDG_CACHE_HOME={dir}/cache
+env XDG_STATE_HOME={dir}/state
+env XDG_CONFIG_HOME={dir}/config
+env XDG_RUNTIME_DIR={dir}/run
+env PI_CODING_AGENT_DIR={dir}/agent
+env TMPDIR={dir}/tmp
+env GIT_CONFIG_NOSYSTEM=1
+env BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+env LC_ALL=C
+env AGY_CALLS={dir}/agy-calls
+mask pi-agy-plugin-[A-Za-z0-9]+
+run mkdir -p {dir}/tmp {dir}/bin && cp pins/src-client/fake-agy.sh {dir}/bin/agy
+run PATH={dir}/bin:$PATH bun pins/src-client/sync-plugin.ts {dir}/agent/bin
+read {dir}/agy-calls
+run cd {dir}/home/.gemini/config/plugins/pi-harness && find . -type f | sort
+read {dir}/home/.gemini/config/plugins/pi-harness/plugin.json
+read {dir}/home/.gemini/config/plugins/pi-harness/hooks.json
+read {dir}/home/.gemini/config/plugins/pi-harness/agents/pi-root.md
+read {dir}/home/.gemini/config/plugins/pi-harness/agents/pi-leaf.md
+read {dir}/home/.gemini/config/plugins/pi-harness/agents/pi-read-only.md
+run rm {dir}/agy-calls && PATH={dir}/bin:$PATH bun pins/src-client/sync-plugin.ts {dir}/agent/bin
+read {dir}/agy-calls
+run printf 'edited\n' > {dir}/home/.gemini/config/plugins/pi-harness/agents/pi-leaf.md && PATH={dir}/bin:$PATH AGY_REFUSE=1 bun pins/src-client/sync-plugin.ts {dir}/agent/bin
+read {dir}/agy-calls
+run PATH={dir}/bin:$PATH bun pins/src-client/sync-plugin.ts {dir}/other/bin && grep -h command {dir}/home/.gemini/config/plugins/pi-harness/hooks.json
+run mkdir -p {dir}/home/.gemini/config/rules && printf 'rule\n' > {dir}/home/.gemini/config/rules/b.md && printf ' \n' > {dir}/home/.gemini/config/rules/a.md && printf 'x' > {dir}/home/.gemini/GEMINI.md && PATH={dir}/bin:$PATH bun pins/src-client/sync-plugin.ts {dir}/agent/bin

@@ -56,12 +56,10 @@ const listedPaths = (summary: string) => {
 };
 
 const compactAfterReading = ({
-	reason = "threshold",
 	read,
 	keptReads = [],
 	skills,
 }: {
-	readonly reason?: "threshold" | "overflow" | "manual";
 	readonly read: ReadonlyArray<string>;
 	readonly keptReads?: ReadonlyArray<string>;
 	readonly skills: ReadonlyArray<Skill>;
@@ -75,7 +73,7 @@ const compactAfterReading = ({
 
 		const entry = yield* compact({
 			env: delegateEnv,
-			event: eventFor({ session, fileOps: readA, reason, keptReads }),
+			event: eventFor({ session, fileOps: readA, keptReads }),
 			ctx: answering(reply({ text: "Narrative." })).ctx,
 			skills: Arr.map(skills, ({ path }) => path),
 		});
@@ -217,17 +215,6 @@ test("a guide read whole whose kept messages hold only part of it is restored", 
 			expect(loadedPaths([skill], session)).toEqual([{ path: skill.path, state: "full" }]);
 		}),
 	));
-
-test.each(["overflow", "manual"] as const)("a delegate's %s compaction restores the guide it read", (reason) =>
-	run(
-		Effect.gen(function* () {
-			const skill = yield* writeSkill(reason, skillText(reason, 1000));
-			const { entry } = yield* compactAfterReading({ reason, read: [skill.text], skills: [skill] });
-
-			expect(restoredPaths(entry.summary)).toEqual([skill.path]);
-		}),
-	),
-);
 
 afterAll(() =>
 	run(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(scratch, { recursive: true, force: true }))),

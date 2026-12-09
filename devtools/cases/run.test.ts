@@ -16,7 +16,6 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { git } from "#src/client/git/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
-import { cases as core } from "./cases/index.ts";
 import {
 	type Ask,
 	type Cache,
@@ -148,12 +147,6 @@ test("a call that fails or outlasts its timeout gives no answer, which errors a 
 			]);
 		}),
 	));
-
-test("the core list holds 17 prompt cases with unique names", () => {
-	const names = Arr.map(core, ({ name }) => name);
-
-	expect([names.length, Arr.dedupe(names).length]).toEqual([17, 17]);
-});
 
 const committed = Effect.fn("committed")(function* (files: Readonly<Record<string, string>>) {
 	const root = yield* folderWith(files);

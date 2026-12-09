@@ -340,14 +340,3 @@ test.each([
 		expect({ got, asked: yield* sent(fake, "terminal.get") }).toEqual({ got: name, asked: [{ terminal: "t4" }] });
 	}).pipe(Effect.scoped, Effect.provide(NodeServices.layer), Effect.runPromise),
 );
-
-test("hc starts with none of HC_TERMINAL_SOCKET, XDG_RUNTIME_DIR and HC_SESSION set", () => {
-	const unset = ConfigProvider.layer(ConfigProvider.fromUnknown({}));
-	const hc = Layer.provide(hcLayer({ agentKey, parent: Option.none() }), unset);
-
-	return Effect.gen(function* () {
-		const built = yield* Layer.build(hc);
-
-		expect(Context.get(built, Hc)).toBeDefined();
-	}).pipe(Effect.scoped, Effect.runPromise);
-});

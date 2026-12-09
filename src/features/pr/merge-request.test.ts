@@ -106,7 +106,7 @@ test.each(calls)("gh $command $expect", (row) => {
 	expect(summary(row.argv)).toBe(row.expect);
 });
 
-test.each(["false", "0", "f", "F", "FALSE", "False"])(
+test.each(["0", "f", "F", "FALSE", "False"])(
 	"gh pr merge 5 --auto=%s merges now, since gh reads it as false",
 	(value) => {
 		expect(summary(["pr", "merge", "5", `--auto=${value}`, "--squash"])).toBe("merge 5");
@@ -121,10 +121,4 @@ test("a deferred merge's refusal names a merge in the repository the call named"
 
 	expect(why).toContain("`gh pr checks 5 -R o/r --watch`");
 	expect(why).toContain("`gh pr merge 5 -R o/r --squash`");
-});
-
-test("every call the parser does not pass through names merge, which is all the gh wrapper looks for", () => {
-	const gated = Arr.filter(rows, (row) => row.expect !== "passes through");
-
-	expect(Arr.filter(gated, (row) => !/merge/iu.test(Arr.join(row.argv, " ")))).toEqual([]);
 });

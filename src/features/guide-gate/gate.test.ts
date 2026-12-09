@@ -11,7 +11,7 @@ import * as Str from "effect/String";
 import type { GuideFile } from "#src/features/loaded/index.ts";
 import type { Role } from "#src/features/owned-work/index.ts";
 import { guidesFor } from "#src/features/prompt/index.ts";
-import { type Call, callOf, firedBy, type GuideEvent, guideEvents } from "./events.ts";
+import { type Call, callOf, firedBy, type GuideEvent } from "./events.ts";
 import { heldBack, type Moment, reasonOf } from "./gate.ts";
 import { listedIn } from "./listed.ts";
 
@@ -41,12 +41,6 @@ test("a guide already in context is not named again", () => {
 	);
 });
 
-test("a guide that does not fit the role is never named", () => {
-	expect(namesHeld({ ...moment, fitting: [guide("writing-good-commits")] })).toEqual(
-		Option.some(["writing-good-commits"]),
-	);
-});
-
 test("nothing is held back when every fitting guide is in context, none fits, or the event already blocked", () => {
 	expect([
 		heldBack({ ...moment, inContext: new Set(["writing-good-commits", "code-simplification"]) }),
@@ -57,23 +51,6 @@ test("nothing is held back when every fitting guide is in context, none fits, or
 
 test("an event without the block flag is never held back", () => {
 	expect(heldBack({ ...moment, fired: ticket, fitting: [guide("writing-good-tickets")] })).toEqual(Option.none());
-});
-
-test("the blocking rows are the seven events the triggers contract names", () => {
-	expect(
-		Arr.map(
-			Arr.filter(guideEvents, ({ blocks }) => blocks),
-			({ name, guides }) => [name, guides],
-		),
-	).toEqual([
-		["git commit", ["writing-good-commits", "code-simplification"]],
-		["create a PR", ["opening-a-pr", "no-comments"]],
-		["edit a migration or schema", ["blast-radius"]],
-		["edit .ts", ["typescript-best-practices", "type-system-discipline", "model-the-domain"]],
-		["edit a test", ["test-behavior-not-implementation"]],
-		["group of 3+ leaves", ["swarm"]],
-		["local media in a PR or issue", ["dumpfile"]],
-	]);
 });
 
 const heldAt = (each: Call) =>

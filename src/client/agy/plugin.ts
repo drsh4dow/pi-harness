@@ -13,7 +13,7 @@ import * as Str from "effect/String";
 import { stdoutOf } from "#src/client/child-process/index.ts";
 import { refuseSettingsNotObject, syncSettings } from "./settings.ts";
 
-export class AgyError extends Schema.TaggedError<AgyError, { readonly brand: unique symbol }>()("AgyError", {
+class AgyError extends Schema.TaggedError<AgyError, { readonly brand: unique symbol }>()("AgyError", {
 	args: Schema.Array(Schema.String),
 	why: Schema.String,
 }) {}

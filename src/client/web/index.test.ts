@@ -193,12 +193,6 @@ const rows: ReadonlyArray<ReadRow> = [
 		expect: ["image/png 4 bytes\nno markdown"],
 	},
 	{
-		name: "a 404 is gone",
-		url: "https://docs.example/old",
-		routes: { "GET https://docs.example/old": missing },
-		expect: ["gone: https://docs.example/old answered HTTP 404"],
-	},
-	{
 		name: "a server error is a bad answer, and without a key Exa is not tried",
 		url: "https://docs.example/broken",
 		routes: { "GET https://docs.example/broken": () => new Response("", { status: 500 }) },

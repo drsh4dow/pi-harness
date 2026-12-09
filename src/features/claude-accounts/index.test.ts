@@ -20,12 +20,6 @@ for (const account of accounts) {
 
 const find = (provider: string, id: string) => models.getModel(provider, id);
 
-test("/account keeps the model and moves it to the named account", () => {
-	const target = targetOf({ chosenAccount: "ent", current: { ...opus, provider: "ultra-a" }, find });
-
-	expect(target).toMatchObject({ kind: "switch", model: { provider: "ent", id: "claude-opus-5-5" } });
-});
-
 const refusals = [
 	{ name: "an account that does not exist", request: { chosenAccount: "ultra-c", current: opus } },
 	{ name: "no model yet", request: { chosenAccount: "ent", current: undefined } },

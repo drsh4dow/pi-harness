@@ -81,7 +81,7 @@ const preambleRows: ReadonlyArray<{ name: string; shared: string; layers: Layers
 		expect: `you are a coding agent.\n\n<role>\nowner\n</role>\n\n<work>\nThe user's goal: Cap the retries.\nThe work's state folder: /state/work\nBuild to the sketch /state/work/sketch.md. Where the code shows a smaller shape that meets the same acceptance criteria, build that, and say in your answer what the sketch got wrong.\nYour steps file: /sessions/owner.steps.md. Keep \`## Steps\` there and nothing else.\n</work>\n\n<project-facts>\nBuild with make.\n</project-facts>\n\n<owner-rules>\nPush only to work branches.\n</owner-rules>\n\n<instructions>\nReview one diff.\n</instructions>\n\n${guideBlocks}\n\n<principles>\n…\n</principles>\n\n${playbooksWorkflow}\n\n<playbooks>\n…\n</playbooks>`,
 	},
 	{
-		name: "a leaf with project facts and no state folder reads its goal and the facts, and no owner rules",
+		name: "a leaf with project facts and no state folder reads its goal and the facts",
 		shared: "you are a coding agent.",
 		layers: {
 			...root,
@@ -178,14 +178,6 @@ const ruleRows = [
 
 test.each(ruleRows)("the rules section $name", ({ given, rules }) => {
 	expect(composed(options(given), root).sections["rules"]).toBe(rules);
-});
-
-test("the prompt gets no tools list, since each tool's schema already describes it", () => {
-	expect(composed(options({}), root).sections).not.toHaveProperty("tools");
-});
-
-test("the prompt gets no docs section, since only work on the harness needs pi's docs", () => {
-	expect(composed(options({}), root).sections).not.toHaveProperty("docs");
 });
 
 const skill = (

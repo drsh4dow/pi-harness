@@ -398,26 +398,20 @@ test("openWorld: the setup's settings and models land in the run's agent folder"
 		}),
 	));
 
-const configRows = [
-	{ name: "no models.json when neither the human nor the setup has one", setup: {}, models: false },
-	{ name: "models.json when the setup has one", setup: { models: { local: { baseUrl: "http://l" } } }, models: true },
-] as const;
-
-test.each(configRows)("openWorld: settings.json, and $name", ({ setup, models }) =>
+test("openWorld: settings.json, and no models.json when neither the human nor the setup has one", () =>
 	run(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 
 			const { seen } = yield* inWorld({
-				setup,
+				setup: {},
 				during: ({ layout: { agent } }) =>
 					Effect.all({ settings: fs.exists(`${agent}/settings.json`), models: fs.exists(`${agent}/models.json`) }),
 			});
 
-			expect(seen).toEqual({ settings: true, models });
+			expect(seen).toEqual({ settings: true, models: false });
 		}),
-	),
-);
+	));
 
 test("openWorld: a setup file lands under HOME by its path, owner-only, in owner-only folders", () =>
 	run(

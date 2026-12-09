@@ -16,9 +16,7 @@ export { PublicUrl } from "./guard.ts";
 
 export { Body, WebError, type Page } from "./page.ts";
 
-export type { Via } from "./sources.ts";
-
-export { type Hit, Limit, type SearchRequest } from "./exa/index.ts";
+export { Limit, type SearchRequest } from "./exa/index.ts";
 
 export interface Hits {
 	readonly provider: "exa" | "parallel";

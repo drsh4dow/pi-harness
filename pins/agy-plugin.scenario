@@ -1,0 +1,29 @@
+env HOME={dir}/home
+env XDG_CACHE_HOME={dir}/cache
+env XDG_STATE_HOME={dir}/state
+env XDG_CONFIG_HOME={dir}/config
+env XDG_RUNTIME_DIR={dir}/run
+env PI_CODING_AGENT_DIR={dir}/agent
+env TMPDIR={dir}/tmp
+env GIT_CONFIG_NOSYSTEM=1
+env BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+env LC_ALL=C
+run mkdir -p {dir}/home {dir}/cache {dir}/state {dir}/config {dir}/run {dir}/agent {dir}/tmp {dir}/work
+run bun pins/agy-plugin/hook.ts {dir} not-json.txt
+run bun pins/agy-plugin/hook.ts {dir} stop.json
+run bun pins/agy-plugin/hook.ts {dir} session-start.json PI_OWNED_WORK_ROLE=boss
+run bun pins/agy-plugin/session-start.ts {dir} PI_OWNED_WORK_ROLE=root
+run bun pins/agy-plugin/hook.ts {dir} pre-write-outside.json PI_OWNED_WORK_ROLE=root
+run bun pins/agy-plugin/hook.ts {dir} pre-write-state.json PI_OWNED_WORK_ROLE=root
+run bun pins/agy-plugin/hook.ts {dir} pre-bun-test.json PI_OWNED_WORK_ROLE=leaf
+run bun pins/agy-plugin/hook.ts {dir} pre-echo.json PI_OWNED_WORK_ROLE=root
+run bun pins/agy-plugin/hook.ts {dir} pre-search-web.json PI_OWNED_WORK_ROLE=root
+run bun pins/agy-plugin/hook.ts {dir} pre-ts-edit.json PI_OWNED_WORK_ROLE=root
+run cd {dir}/cache && find . | sort
+read {dir}/cache/pi-agent/agy/007dbb64-8e84-4f3b-810a-25bf47f12b17/held/edit%20%2Ets
+run bun pins/agy-plugin/hook.ts {dir} pre-ts-edit.json PI_OWNED_WORK_ROLE=root
+run mkdir -p {dir}/home/.local/state/pi-agent/pi/work && printf '# work\n' > {dir}/home/.local/state/pi-agent/pi/work/STATE.md
+run bun pins/agy-plugin/hook.ts {dir} post-edit-state.json PI_OWNED_WORK_ROLE=leaf
+run bun pins/agy-plugin/hook.ts {dir} post-edit-state.json PI_OWNED_WORK_ROLE=root
+run bun pins/agy-plugin/hc.ts {dir} post-edit-notes.json PI_OWNED_WORK_ROLE=root
+read {dir}/hc-requests

@@ -27,7 +27,7 @@ export const hidesFromMenu = (skillFile: string) =>
 		Option.exists((fields) => fields["user-invocable"] === false),
 	);
 
-export const hiddenCommands = Effect.fn("hiddenCommands")(function* (commands: ReadonlyArray<SlashCommandInfo>) {
+const hiddenCommands = Effect.fn("hiddenCommands")(function* (commands: ReadonlyArray<SlashCommandInfo>) {
 	const skills = Arr.filter(commands, (command) => command.source === "skill");
 
 	const hidden = yield* Effect.forEach(

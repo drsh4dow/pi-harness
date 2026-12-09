@@ -228,7 +228,7 @@ const rows: ReadonlyArray<Row> = [
 		expect: { code: 0, out: "REAL[push][-u][origin][work]", firstLine: "" },
 	},
 	{
-		name: "runs a command that is not a push in the real git without bun",
+		name: "runs a builtin other than push in the real git without bun, since git never lets an alias stand for a builtin",
 		on: "work",
 		path: "<root>/bin:<root>/real:<root>/tools",
 		args: ["-c", "core.pager=cat", "log", "--format=%s", "-1"],

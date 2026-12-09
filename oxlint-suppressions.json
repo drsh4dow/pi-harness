@@ -174,11 +174,6 @@
 			"count": 1
 		}
 	},
-	"src/features/agy-plugin/dispatch.test.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
 	"src/features/agy-plugin/dispatch.ts": {
 		"sort-imports": {
 			"count": 1

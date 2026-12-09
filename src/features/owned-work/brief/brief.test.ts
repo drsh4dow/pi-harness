@@ -296,11 +296,4 @@ type Assignable<From, To> = [From] extends [To] ? true : false;
 
 type LeafBrief = Extract<Brief, { readonly role: "leaf" }>;
 
-const leafWithOwnerRules: Assignable<
-	Omit<LeafBrief, "ownerRules"> & { readonly ownerRules: Option.Option<string> },
-	Brief
-> = false;
-
-test("a leaf's brief has no room for owner rules", () => {
-	expect(leafWithOwnerRules).toBe(false);
-});
+false satisfies Assignable<Omit<LeafBrief, "ownerRules"> & { readonly ownerRules: Option.Option<string> }, Brief>;

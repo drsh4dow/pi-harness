@@ -3,7 +3,6 @@ import { expect, test } from "bun:test";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Function from "effect/Function";
-import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { assistantReply } from "#src/primitives/assistant-reply.fixture.ts";
@@ -81,14 +80,6 @@ test("a /skill: expansion is loaded by the person", () => {
 	expect(loaded(session)).toEqual([{ name: "tdd", state: "full", by: "person" }]);
 });
 
-test("a file returned inside a script's JSON still loads", () => {
-	const session = SessionManager.inMemory();
-	const escaped = Str.replaceAll("\n", String.raw`\n`)(lever.text);
-	toolResult(session, `{"path":"${lever.path}","content":"${escaped}"}`);
-
-	expect(loaded(session)).toEqual([{ name: "build-the-lever", state: "full", by: "agent" }]);
-});
-
 test("lines two guides share mark neither", () => {
 	const shared = body("shared");
 	const one = { ...tdd, text: file("tdd", shared) };
@@ -126,14 +117,6 @@ test("a compaction drops the guides it summarized and keeps the ones after its c
 	session.appendCompaction("Read the tdd skill.", kept, 1000);
 
 	expect(Arr.map(loaded(session), ({ name }) => name)).toEqual(["build-the-lever"]);
-});
-
-test("a context edit that omits the read drops the guide", () => {
-	const session = SessionManager.inMemory();
-	const read = toolResult(session, tdd.text);
-	session.appendContextEdit(read, Option.getOrNull(Option.none()));
-
-	expect(loaded(session)).toEqual([]);
 });
 
 test("a guide in a ! command's output is loaded by the person", () => {

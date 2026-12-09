@@ -1,0 +1,20 @@
+step 1: run mkdir -p {dir}/tmp {dir}/bin && cp pins/src-client/fake-systemd.sh {dir}/bin/systemctl && cp pins/src-client/fake-systemd.sh {dir}/bin/systemd-run
+exit 0
+stdout ""
+step 2: run PATH={dir}/bin:$PATH bun pins/src-client/systemd.ts root
+exit 0
+stdout "{\"ref\":\"delegate-3.x\",\"name\":\"review\",\"labels\":{},\"argv\":[\"systemd-run\",\"--user\",\"--scope\",\"--quiet\",\"--collect\",\"--expand-environment=no\",\"--property=TimeoutStopSec=5s\",\"--slice=pi-ow-0a1b2c3d-delegate3x.slice\",\"--unit=pi-ow-0a1b2c3d-delegate3x\",\"--\",\"pi\",\"--name\",\"review\"],\"cwd\":\"/\",\"env\":{\"A\":\"1\",\"PI_OWNED_WORK_SLICE\":\"pi-ow-0a1b2c3d-delegate3x\"}}\n"
+step 3: read {dir}/calls
+bytes "systemctl --user is-active --quiet pi-ow-0a1b2c3d.service\nsystemd-run --user --quiet --collect --unit=pi-ow-0a1b2c3d --property=ExecStopPost=systemctl --user stop --no-block pi-ow-0a1b2c3d.slice -- tail --pid=4242 -f /dev/null\nsystemctl --user stop --no-block pi-ow-0a1b2c3d-delegate3x.slice\nsystemctl --user stop --no-block pi-ow-0a1b2c3d.service\n"
+step 4: run rm {dir}/calls && PATH={dir}/bin:$PATH IS_ACTIVE=0 STOP_CODE=5 bun pins/src-client/systemd.ts root >/dev/null && cat {dir}/calls
+exit 0
+stdout "systemctl --user is-active --quiet pi-ow-0a1b2c3d.service\nsystemctl --user stop --no-block pi-ow-0a1b2c3d-delegate3x.slice\nsystemctl --user stop --no-block pi-ow-0a1b2c3d.service\n"
+step 5: run rm {dir}/calls && PATH={dir}/bin:$PATH bun pins/src-client/systemd.ts leaf >/dev/null && cat {dir}/calls
+exit 0
+stdout "systemctl --user stop --no-block pi-ow-0a1b2c3d-delegate3x.slice\n"
+step 6: run rm {dir}/calls && PATH={dir}/bin:$PATH RUN_FAILS=1 bun pins/src-client/systemd.ts root && cat {dir}/calls
+exit 0
+stdout "\"Cause([Die(NoUserManager: owned-work runs each delegate in a systemd user scope, and systemd-run --user failed: Failed to connect to bus: No medium found)])\"\nsystemctl --user is-active --quiet pi-ow-0a1b2c3d.service\nsystemd-run --user --quiet --collect --unit=pi-ow-0a1b2c3d --property=ExecStopPost=systemctl --user stop --no-block pi-ow-0a1b2c3d.slice -- tail --pid=4242 -f /dev/null\n"
+step 7: run rm {dir}/calls && PATH={dir}/bin:$PATH STOP_CODE=1 bun pins/src-client/systemd.ts stopRoot 2>/dev/null && cat {dir}/calls
+exit 0
+stdout "{masked} WARN (#1): Error: Unknown error: \n\"stopped\"\nsystemctl --user stop --no-block pi-ow-0a1b2c3d.service\n"

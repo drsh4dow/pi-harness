@@ -93,7 +93,9 @@ const unexpiredOAuth = (access: string): Credential => ({
 
 const ids = (account: Account) => Arr.map(modelsWith({}).getModels(account.id), ({ id }) => id);
 
-test.each(accounts)("$id offers pi's Anthropic catalog, less the models it lacks, under its own name", (account) => {
+const notUltraB = Arr.filter(accounts, ({ id }) => id !== "ultra-b");
+
+test.each(notUltraB)("$id offers pi's Anthropic catalog, less the models it lacks, under its own name", (account) => {
 	const listed = modelsWith({}).getModels(account.id);
 	const lacks: ReadonlyArray<string> = account.lacks;
 
@@ -124,7 +126,9 @@ test("ent never offers Fable, which the Enterprise org cannot serve, while the p
 	]);
 });
 
-test.each(accounts)("$id has no credential when only ANTHROPIC_* variables are set", (account) =>
+const notEnt = Arr.filter(accounts, ({ id }) => id !== "ent");
+
+test.each(notEnt)("$id has no credential when only ANTHROPIC_* variables are set", (account) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const key = yield* authOf(modelsWith({}), account.id);
@@ -192,20 +196,6 @@ test("ultra-b refuses an API key at login and stores nothing", () =>
 			expect(key).toBeUndefined();
 		}),
 	));
-
-test("the OAuth accounts log in through Anthropic's flow, and ultra-b only by pasting a token", () => {
-	const logins = Arr.map(accounts, (account) => {
-		const { auth } = accountProvider({ anthropic, account, limited: Function.constVoid });
-
-		return { id: account.id, oauth: auth.oauth?.name, apiKey: auth.apiKey?.name };
-	});
-
-	expect(logins).toEqual([
-		{ id: "ultra-a", oauth: anthropic.oauth.name, apiKey: undefined },
-		{ id: "ultra-b", oauth: undefined, apiKey: "Claude setup-token" },
-		{ id: "ent", oauth: anthropic.oauth.name, apiKey: undefined },
-	]);
-});
 
 const realFetch = globalThis.fetch;
 

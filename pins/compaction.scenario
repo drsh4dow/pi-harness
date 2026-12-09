@@ -1,0 +1,13 @@
+env HOME={dir}/home
+env XDG_CONFIG_HOME={dir}/config
+env XDG_STATE_HOME={dir}/state
+env XDG_CACHE_HOME={dir}/cache
+env TMPDIR={dir}/tmp
+env PI_CODING_AGENT_DIR={dir}/agent
+env BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+env LC_ALL=C
+mask (?<=\[)\d{2}:\d{2}:\d{2}\.\d{3}(?=\] [A-Z]+ \(#)
+mask (?<="firstKeptEntryId": ")[0-9a-f]{8}(?=")
+run mkdir -p {dir}/home {dir}/config {dir}/state {dir}/cache {dir}/tmp {dir}/agent
+run bun pins/compaction/entry.ts
+read {dir}/tmp/sessions/pin-session.steps.md

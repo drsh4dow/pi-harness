@@ -55,7 +55,7 @@ interface SessionStats {
 
 const minPadding = 2;
 
-export const formatTokens = (count: number) => {
+const formatTokens = (count: number) => {
 	if (count < 1000) {
 		return count.toString();
 	}
@@ -100,7 +100,7 @@ const hitRate = (usage: Usage): Option.Option<number> => {
 	return promptTokens > 0 ? Option.some((usage.cacheRead / promptTokens) * 100) : Option.none();
 };
 
-export const sessionUsage = (entries: ReadonlyArray<SessionEntry>) => {
+const sessionUsage = (entries: ReadonlyArray<SessionEntry>) => {
 	const usages = Arr.getSomes(Arr.map(entries, usageOf));
 	const usedCache = Arr.some(usages, (usage) => usage.cacheRead > 0 || usage.cacheWrite > 0);
 

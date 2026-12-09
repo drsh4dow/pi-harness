@@ -14,7 +14,7 @@ import * as Struct from "effect/Struct";
 import type { Static } from "typebox";
 
 import { Design, PiCli, piCliLayer, readStagedBrief, type StagedBrief } from "#src/client/pi/index.ts";
-import { callerOf, delegate, host, pinned, runtime, started, table } from "#src/features/owned-work/brief.fixture.ts";
+import { callerOf, delegate, host, runtime, started, table } from "#src/features/owned-work/brief.fixture.ts";
 import { type Brief, launch } from "#src/features/owned-work/child.ts";
 import { Tools } from "#src/features/owned-work/session/index.ts";
 import { entryKind } from "#src/features/state-folder/index.ts";
@@ -215,7 +215,10 @@ test("a verifier's staged brief names the pull request and the head its parent p
 				Effect.flatMap(readStagedBrief),
 			);
 
-			expect(staged).toMatchObject({ role: "leaf", review: { pr: "o/r#7", head: pinned.head } });
+			expect(staged).toMatchObject({
+				role: "leaf",
+				review: { pr: "o/r#7", head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+			});
 		}),
 	));
 

@@ -1,0 +1,12 @@
+step 1: run mkdir -p {dir}/tmp {dir}/run {dir}/home
+exit 0
+stdout ""
+step 2: run { bun pins/prompt/extension.ts root {dir} 2>&1; echo "exit $?"; } | sed "s|$PWD|<repo>|g; s|{dir}|<dir>|g" | sha256sum
+exit 0
+stdout "0d61c69ba2ce5e7095996558160cd8f7ad03f969e8d3ca7c5822a43944f22cd7  -\n"
+step 3: run { bun pins/prompt/extension.ts owner {dir} 2>&1; echo "exit $?"; } | sed "s|$PWD|<repo>|g; s|{dir}|<dir>|g" | sha256sum
+exit 0
+stdout "22cbfb7a9b796fb9f48f28551efb0e914bfde3197aa58f208acc7c089c56b6c0  -\n"
+step 4: run { bun pins/prompt/extension.ts leaf {dir} 2>&1; echo "exit $?"; } | sed "s|$PWD|<repo>|g; s|{dir}|<dir>|g" | sha256sum
+exit 0
+stdout "d0afeac1dfe24f195bccda69efd7599532a8a129272e1792b92ce902e7aab2dd  -\n"

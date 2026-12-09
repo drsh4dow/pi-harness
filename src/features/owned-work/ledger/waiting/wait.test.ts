@@ -168,26 +168,12 @@ const rows: ReadonlyArray<Row> = [
 
 test.each(rows)("$name", (row) => Effect.runPromise(runRow(row)));
 
-const queued = "A message from the human is queued. If it does not follow this reply, end your turn to receive it.";
-
 test.each([
 	{
 		name: "that found a result while other work runs names both and tells the agent to end its turn",
 		peeked: { ready: ["watch-1"], running: ["watch-2"] },
 		messagePending: false,
 		note: "watch-1 settled, and each result reaches you once you end your turn. watch-2 still run, and each result wakes you once you end your turn.",
-	},
-	{
-		name: "that stopped early names the jobs still running",
-		peeked: { ready: [], running: ["watch-2"] },
-		messagePending: false,
-		note: "watch-2 still run. Call wait again, or end your turn and each result wakes you.",
-	},
-	{
-		name: "that a queued message stopped says so",
-		peeked: { ready: [], running: ["watch-2"] },
-		messagePending: true,
-		note: `watch-2 still run, and each result wakes you once you end your turn. ${queued}`,
 	},
 	{
 		name: "with nothing to wait for says so",

@@ -27,19 +27,11 @@ import { type Exited, type Layout, layoutOf, openWorld, type Setup, setupOf } fr
 
 export type { ScenarioFailed } from "./failed.ts";
 
-export type { Image, Message } from "./run/index.ts";
-
-export type { Root } from "./run/index.ts";
-
-export type { SpawnRequest, Spawned } from "./run/index.ts";
-
 export type { Loaded, Session, Sessions } from "./sessions/index.ts";
-
-export type { Exited } from "./world/index.ts";
 
 export { scripted, Turn } from "./scripted/index.ts";
 
-export type { Agent, Asked, Call, Script, Scripted, ScriptedProvider, Usage } from "./scripted/index.ts";
+export type { Asked, Call } from "./scripted/index.ts";
 
 export interface Scenario<Failure> extends Setup {
 	readonly env: Readonly<Record<string, string | undefined>>;

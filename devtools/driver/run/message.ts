@@ -2,7 +2,7 @@ import type { ImageContent } from "@earendil-works/pi-ai";
 import * as Arr from "effect/Array";
 import * as Predicate from "effect/Predicate";
 
-export type Image = ImageContent;
+type Image = ImageContent;
 
 export type Message = string | { readonly text: string; readonly images: ReadonlyArray<Image> };
 

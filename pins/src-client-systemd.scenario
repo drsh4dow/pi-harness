@@ -1,0 +1,19 @@
+env HOME={dir}/home
+env XDG_CACHE_HOME={dir}/cache
+env XDG_STATE_HOME={dir}/state
+env XDG_CONFIG_HOME={dir}/config
+env XDG_RUNTIME_DIR={dir}/run
+env PI_CODING_AGENT_DIR={dir}/agent
+env TMPDIR={dir}/tmp
+env GIT_CONFIG_NOSYSTEM=1
+env BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+env LC_ALL=C
+env SYSTEMD_CALLS={dir}/calls
+mask \[[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}\]
+run mkdir -p {dir}/tmp {dir}/bin && cp pins/src-client/fake-systemd.sh {dir}/bin/systemctl && cp pins/src-client/fake-systemd.sh {dir}/bin/systemd-run
+run PATH={dir}/bin:$PATH bun pins/src-client/systemd.ts root
+read {dir}/calls
+run rm {dir}/calls && PATH={dir}/bin:$PATH IS_ACTIVE=0 STOP_CODE=5 bun pins/src-client/systemd.ts root >/dev/null && cat {dir}/calls
+run rm {dir}/calls && PATH={dir}/bin:$PATH bun pins/src-client/systemd.ts leaf >/dev/null && cat {dir}/calls
+run rm {dir}/calls && PATH={dir}/bin:$PATH RUN_FAILS=1 bun pins/src-client/systemd.ts root && cat {dir}/calls
+run rm {dir}/calls && PATH={dir}/bin:$PATH STOP_CODE=1 bun pins/src-client/systemd.ts stopRoot 2>/dev/null && cat {dir}/calls

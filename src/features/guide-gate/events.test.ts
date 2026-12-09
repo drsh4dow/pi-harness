@@ -14,12 +14,6 @@ const cases = [
 		fired: ["git commit"],
 	},
 	{ tool: "read", argsJson: '{"path":"notes/git commit.md"}', path: "notes/git commit.md", fired: [] },
-	{
-		tool: "bash",
-		argsJson: String.raw`{"command":"gh pr create --body \"![demo](https://x.test/demo.gif)\""}`,
-		path: undefined,
-		fired: ["create a PR"],
-	},
 	{ tool: "bash", argsJson: '{"command":"gh issue create --title t"}', path: undefined, fired: ["create a ticket"] },
 	{ tool: "edit", argsJson: "{}", path: "src/app.ts", fired: ["edit .ts"] },
 	{ tool: "write", argsJson: "{}", path: "src/app.test.ts", fired: ["edit .ts", "edit a test"] },

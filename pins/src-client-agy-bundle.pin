@@ -1,0 +1,26 @@
+step 1: run mkdir -p {dir}/tmp {dir}/hook && printf 'import { word } from "./word.ts";\n\nconsole.log(word, globalThis.PI_AGY_HOOK_BUILD.stamp);\n' > {dir}/hook/entry.ts && printf 'export const word = "one";\n' > {dir}/hook/word.ts
+exit 0
+stdout ""
+step 2: run bun pins/src-client/bundle.ts build {dir}/hook
+exit 0
+stdout "{\"entry\":\"{dir}/hook/entry.ts\",\"outfile\":\"{dir}/hook/build/hook.js\",\"files\":[\"{dir}/hook/entry.ts\",\"{dir}/hook/word.ts\"],\"stamp\":-1055724733}\n"
+step 3: run ls -A {dir}/hook/build
+exit 0
+stdout "hook.js\nhook.js.jsc\n"
+step 4: read {dir}/hook/build/hook.js
+bytes "// @bun @bytecode @bun-cjs\n(function(exports, require, module, __filename, __dirname) {var o=\"one\";console.log(o,{entry:\"{dir}/hook/entry.ts\",outfile:\"{dir}/hook/build/hook.js\",files:[\"{dir}/hook/entry.ts\",\"{dir}/hook/word.ts\"],stamp:-1055724733}.stamp);})\n"
+step 5: run bun --no-env-file {dir}/hook/build/hook.js
+exit 0
+stdout "one -1055724733\n"
+step 6: run bun pins/src-client/bundle.ts drifted {dir}/hook
+exit 0
+stdout "drifted false\n"
+step 7: run printf 'export const word = "two";\n' > {dir}/hook/word.ts && bun pins/src-client/bundle.ts drifted {dir}/hook
+exit 0
+stdout "drifted true\n"
+step 8: run printf 'export const word = ;\n' > {dir}/hook/word.ts && rm -r {dir}/hook/build && bun pins/src-client/bundle.ts build {dir}/hook
+exit 0
+stdout "HookBundleError {\"bundle\":\"{dir}/hook/build/hook.js\",\"why\":\"{dir}/hook/word.ts:1:21: Unexpected ;\"}\n"
+step 9: run ls -A {dir}/hook
+exit 0
+stdout "entry.ts\nrecord.json\nword.ts\n"

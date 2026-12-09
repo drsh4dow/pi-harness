@@ -1,0 +1,18 @@
+env HOME={dir}/home
+env XDG_CACHE_HOME={dir}/cache
+env XDG_STATE_HOME={dir}/state
+env XDG_CONFIG_HOME={dir}/config
+env XDG_RUNTIME_DIR={dir}/run
+env PI_CODING_AGENT_DIR={dir}/agent
+env TMPDIR={dir}/tmp
+env GIT_CONFIG_NOSYSTEM=1
+env BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+env LC_ALL=C
+run mkdir -p {dir}/tmp && bun pins/src-client/staged.ts release {dir}/delegates
+run cd {dir}/delegates && stat -c '%a %n' . * | sort -k2
+read {dir}/delegates/owner-1.message
+read {dir}/delegates/owner-1.brief.json
+read {dir}/delegates/leaf-2.message
+read {dir}/delegates/leaf-2.brief.json
+run bun pins/src-client/staged.ts read {dir}/delegates
+run bun pins/src-client/staged.ts keep {dir}/scoped && ls -A {dir}/scoped && stat -c '%a' {dir}/scoped

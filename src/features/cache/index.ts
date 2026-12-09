@@ -15,7 +15,7 @@ import * as Schema from "effect/Schema";
 
 export const entryKind = "pi.cache-miss";
 
-export const cacheTtlMs = 5 * 60 * 1000;
+const cacheTtlMs = 5 * 60 * 1000;
 
 const minMissedTokens = 50_000;
 

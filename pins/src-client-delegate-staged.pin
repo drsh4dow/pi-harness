@@ -1,0 +1,20 @@
+step 1: run mkdir -p {dir}/tmp && bun pins/src-client/staged.ts release {dir}/delegates
+exit 0
+stdout "[\"pi\",\"--provider\",\"ent\",\"--model\",\"ent/claude-opus-5-5\",\"--thinking\",\"high\",\"--session-id\",\"owner-1\",\"--session-dir\",\"{dir}/delegates\",\"--name\",\"owner one\",\"--no-extensions\",\"-e\",\"/agent/extensions/owned-work/index.ts\",\"-e\",\"builtin:codemode\",\"-e\",\"builtin:mcp\",\"--no-context-files\",\"--tools\",\"+codemode\",\"--\",\"@{dir}/delegates/owner-1.message\"]\n[\"pi\",\"--provider\",\"openai\",\"--model\",\"openai/gpt-6\",\"--session-id\",\"leaf-2\",\"--session-dir\",\"{dir}/delegates\",\"--name\",\"leaf\",\"--no-extensions\",\"-e\",\"/agent/extensions/owned-work/index.ts\",\"-e\",\"builtin:codemode\",\"-e\",\"builtin:mcp\",\"--no-context-files\",\"--tools\",\"+codemode\",\"--exclude-tools\",\"edit,write\",\"--\",\"@{dir}/delegates/leaf-2.message\"]\n"
+step 2: run cd {dir}/delegates && stat -c '%a %n' . * | sort -k2
+exit 0
+stdout "700 .\n600 leaf-2.brief.json\n600 leaf-2.message\n600 owner-1.brief.json\n600 owner-1.message\n"
+step 3: read {dir}/delegates/owner-1.message
+bytes "Own the retry cap.\n"
+step 4: read {dir}/delegates/owner-1.brief.json
+bytes "{\"role\":\"owner\",\"goal\":\"Cap the retries.\",\"state\":\"/state/work\",\"facts\":\"Build with make.\",\"sharedDocuments\":[\"/repo/GLOSSARY.md\"],\"instructions\":\"Review.\",\"ownerRules\":\"Push only to work branches.\",\"design\":{\"_tag\":\"Sketch\",\"path\":\"/state/work/sketch.md\"},\"stepsFile\":\"/sessions/owner.steps.md\"}"
+step 5: read {dir}/delegates/leaf-2.message
+bytes "Find the bug."
+step 6: read {dir}/delegates/leaf-2.brief.json
+bytes "{\"role\":\"leaf\",\"goal\":\"Find the bug.\",\"destinationFile\":\"/state/answer.md\",\"sharedDocuments\":[],\"review\":{\"pr\":\"acme/widgets#42\",\"head\":\"abc123\"},\"allowPublish\":false}"
+step 7: run bun pins/src-client/staged.ts read {dir}/delegates
+exit 0
+stdout "{\"role\":\"owner\",\"goal\":\"Cap the retries.\",\"state\":{\"_id\":\"Option\",\"_tag\":\"Some\",\"value\":\"/state/work\"},\"facts\":{\"_id\":\"Option\",\"_tag\":\"Some\",\"value\":\"Build with make.\"},\"destinationFile\":{\"_id\":\"Option\",\"_tag\":\"None\"},\"sharedDocuments\":[\"/repo/GLOSSARY.md\"],\"instructions\":{\"_id\":\"Option\",\"_tag\":\"Some\",\"value\":\"Review.\"},\"ownerRules\":{\"_id\":\"Option\",\"_tag\":\"Some\",\"value\":\"Push only to work branches.\"},\"design\":{\"_tag\":\"Sketch\",\"path\":\"/state/work/sketch.md\"},\"stepsFile\":\"/sessions/owner.steps.md\"}\n{\"_id\":\"Option\",\"_tag\":\"Some\",\"value\":\"Own it.\"}\n{\"_id\":\"Option\",\"_tag\":\"None\"}\n"
+step 8: run bun pins/src-client/staged.ts keep {dir}/scoped && ls -A {dir}/scoped && stat -c '%a' {dir}/scoped
+exit 0
+stdout "[\"pi\",\"--provider\",\"ent\",\"--model\",\"ent/claude-opus-5-5\",\"--thinking\",\"high\",\"--session-id\",\"owner-1\",\"--session-dir\",\"{dir}/scoped\",\"--name\",\"owner one\",\"--no-extensions\",\"-e\",\"/agent/extensions/owned-work/index.ts\",\"-e\",\"builtin:codemode\",\"-e\",\"builtin:mcp\",\"--no-context-files\",\"--tools\",\"+codemode\",\"--\",\"@{dir}/scoped/owner-1.message\"]\n[\"pi\",\"--provider\",\"openai\",\"--model\",\"openai/gpt-6\",\"--session-id\",\"leaf-2\",\"--session-dir\",\"{dir}/scoped\",\"--name\",\"leaf\",\"--no-extensions\",\"-e\",\"/agent/extensions/owned-work/index.ts\",\"-e\",\"builtin:codemode\",\"-e\",\"builtin:mcp\",\"--no-context-files\",\"--tools\",\"+codemode\",\"--exclude-tools\",\"edit,write\",\"--\",\"@{dir}/scoped/leaf-2.message\"]\n700\n"

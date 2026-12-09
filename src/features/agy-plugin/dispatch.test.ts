@@ -7,89 +7,12 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { stateFolderLayer } from "#src/client/state-folder/index.ts";
-import { dispatch, type Handlers } from "./dispatch.ts";
 import { agyHook } from "./index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
 
 const encode = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
-const payloads = {
-	SessionStart: recordedPayloads.SessionStart,
-	PreToolUse: recordedPayloads.PreToolUse.run_command,
-	PostToolUse: recordedPayloads.PostToolUse.run_command,
-};
-
-const events = ["SessionStart", "PreToolUse", "PostToolUse"] as const;
-
 type Environment = Readonly<Record<string, string | undefined>>;
-
-type Hook<Services> = (run: {
-	readonly stdin: string;
-	readonly env: Environment;
-	readonly agentDir: string;
-}) => Effect.Effect<string, Schema.SchemaError, Services>;
-
-type Payload = (typeof payloads)[(typeof events)[number]];
-
-const answerOf = <Services>(hook: Hook<Services>, env: Environment, payload: Payload) =>
-	Effect.flatMap(encode(payload), (stdin) => hook({ stdin, env, agentDir: "/pi/agent" }));
-
-const answersOf = <Services>(hook: Hook<Services>, env: Environment) =>
-	Effect.forEach(events, (event) => answerOf(hook, env, payloads[event]));
-
-const recording = () => {
-	const handled: Array<string> = [];
-
-	const handlers: Handlers = {
-		SessionStart: ({ input, env }) =>
-			Effect.sync(() => {
-				handled.push(`SessionStart in ${input.cwd} as ${env["PI_OWNED_WORK_ROLE"] ?? ""}`);
-
-				return { injectSteps: [{ systemMessage: { systemMessage: "You are the root." } }] };
-			}),
-		PreToolUse: ({ input }) =>
-			Effect.sync(() => {
-				handled.push(`PreToolUse ${input.toolCall.name}`);
-
-				return { decision: "deny", reason: "leaves run no tests" };
-			}),
-		PostToolUse: ({ input }) =>
-			Effect.sync(() => {
-				handled.push(`PostToolUse ${input.toolCall.name} error "${input.error ?? "absent"}"`);
-
-				return {};
-			}),
-	};
-
-	return { handled, hook: dispatch(handlers) };
-};
-
-test.each([
-	{ name: "that names no role", env: {}, role: "" },
-	{ name: "that names a role", env: { PI_OWNED_WORK_ROLE: "leaf" }, role: "leaf" },
-])(
-	"in an env $name, each event's handler gets its decoded input and the env, and its answer is printed",
-	({ env, role }) =>
-		Effect.runPromise(
-			Effect.gen(function* () {
-				const { handled, hook } = recording();
-				const answers = yield* answersOf(hook, env);
-
-				expect({ answers, handled }).toEqual({
-					answers: [
-						'{"injectSteps":[{"systemMessage":{"systemMessage":"You are the root."}}]}',
-						'{"decision":"deny","reason":"leaves run no tests"}',
-						"{}",
-					],
-					handled: [
-						`SessionStart in /home/u/work as ${role}`,
-						"PreToolUse run_command",
-						'PostToolUse run_command error ""',
-					],
-				});
-			}),
-		),
-);
 
 const repo = `${import.meta.dirname}/../../..`;
 
@@ -97,7 +20,7 @@ const agentDir = `${repo}/agent`;
 
 const binDir = `${agentDir}/bin`;
 
-const inRepo = { ...payloads.SessionStart, cwd: repo };
+const inRepo = { ...recordedPayloads.SessionStart, cwd: repo };
 
 const rootEnv = { PATH: `${binDir}:${Bun.env["PATH"] ?? ""}`, PI_OWNED_WORK_ROLE: "root" };
 

@@ -1,4 +1,4 @@
-export { agyPrompt, agyPromptOf } from "./agy/index.ts";
+export { agyPrompt } from "./agy/index.ts";
 
 export { briefBlocks } from "./compose.ts";
 

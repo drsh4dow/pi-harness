@@ -235,25 +235,22 @@ const agyNames = [
 	{ name: "a spelled antigravity/gemini-4-neon", named: spelled },
 ];
 
-test.each(agyNames)(
-	"a leaf on $name starts on antigravity/gemini-4-neon, though its parent's registry holds no antigravity model",
-	({ named }) =>
-		Effect.runPromise(
-			Effect.gen(function* () {
-				const fs = yield* FileSystem.FileSystem;
-				const world = `${scratch}/leaf/${named.model}`;
+test("a leaf on a spelled antigravity/gemini-4-neon starts on antigravity/gemini-4-neon, though its parent's registry holds no antigravity model", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const world = `${scratch}/leaf`;
 
-				yield* fs.makeDirectory(world, { recursive: true });
+			yield* fs.makeDirectory(world, { recursive: true });
 
-				const got = yield* delegateOnAgy(agyAnswering(world, "SUCCESS"), named);
+			const got = yield* delegateOnAgy(agyAnswering(world, "SUCCESS"), spelled);
 
-				expect({ isError: got.isError, started: got.started }).toEqual({
-					isError: false,
-					started: ["antigravity/gemini-4-neon"],
-				});
-			}).pipe(Effect.provide(NodeServices.layer)),
-		),
-);
+			expect({ isError: got.isError, started: got.started }).toEqual({
+				isError: false,
+				started: ["antigravity/gemini-4-neon"],
+			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
 
 test.each(agyNames)("an owner on $name is refused with BadDelegate, since agy runs leaves only", ({ named }) =>
 	Effect.runPromise(

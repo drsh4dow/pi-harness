@@ -12,7 +12,7 @@ import { appendedLines, piHost, sessionFileById } from "#src/client/pi/index.ts"
 import { labelTerminal, ownTerminal, type TerminalAddress } from "#src/client/terminals/index.ts";
 import { emptyTally, type StartedDelegate, type Tally, tallyLines } from "./tally.ts";
 
-export const labelKey = "pi.cost";
+const labelKey = "pi.cost";
 
 const Usd = Schema.Finite;
 

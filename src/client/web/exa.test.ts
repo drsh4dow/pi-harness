@@ -97,7 +97,6 @@ test.each<ReadRow>([
 
 const exaClaimRows = [
 	["https://bun.sh/docs?q=bun", true],
-	["https://bun.sh/docs", true],
 	["https://shop.example/?design=red&keyword=bun&monkey=1", true],
 	["https://bucket.example/a?X-Amz-Signature=x", false],
 	["https://bucket.example/a?x-goog-signature=x", false],

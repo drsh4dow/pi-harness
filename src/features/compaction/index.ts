@@ -40,8 +40,6 @@ import {
 	totalUsage,
 } from "./summary.ts";
 
-export { narrativeCap } from "./summary.ts";
-
 type Env = Readonly<Record<string, string | undefined>>;
 
 type StreamSimple = ExtensionContext["modelRegistry"]["streamSimple"];

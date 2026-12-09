@@ -13,15 +13,7 @@ export { cacheHomeOf, claimHeld, type Conversation, heldEvents } from "./held.ts
 
 export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "./hook.ts";
 
-export {
-	agentTools,
-	type AgyError,
-	agyReady,
-	globalRuleTextMessage,
-	LeafAgent,
-	pluginFiles,
-	syncPlugin,
-} from "./plugin.ts";
+export { agyReady, globalRuleTextMessage, LeafAgent, pluginFiles, syncPlugin } from "./plugin.ts";
 
 export { settingsNotObjectMessage } from "./settings.ts";
 

@@ -1,0 +1,37 @@
+step 1: run mkdir -p {dir}/tmp {dir}/bin && cp pins/src-client/fake-agy.sh {dir}/bin/agy
+exit 0
+stdout ""
+step 2: run PATH={dir}/bin:$PATH bun pins/src-client/sync-plugin.ts {dir}/agent/bin
+exit 0
+stdout "synced\n"
+step 3: read {dir}/agy-calls
+bytes "plugin validate {dir}/tmp/{masked} --strict\nplugin install {dir}/tmp/{masked}\n"
+step 4: run cd {dir}/home/.gemini/config/plugins/pi-harness && find . -type f | sort
+exit 0
+stdout "./agents/pi-leaf.md\n./agents/pi-read-only.md\n./agents/pi-root.md\n./hooks.json\n./plugin.json\n"
+step 5: read {dir}/home/.gemini/config/plugins/pi-harness/plugin.json
+bytes "{\"name\":\"pi-harness\",\"displayName\":\"pi harness\",\"version\":\"0.1.0\",\"description\":\"Runs agy as a pi harness session: the pi-root, pi-leaf and pi-read-only agents and their hooks.\"}\n"
+step 6: read {dir}/home/.gemini/config/plugins/pi-harness/hooks.json
+bytes "{\"pi-harness\":{\"SessionStart\":[{\"type\":\"command\",\"command\":\"{dir}/agent/bin/agy-hook\"}],\"PreToolUse\":[{\"matcher\":\"*\",\"hooks\":[{\"type\":\"command\",\"command\":\"{dir}/agent/bin/agy-hook\"}]}],\"PostToolUse\":[{\"matcher\":\"*\",\"hooks\":[{\"type\":\"command\",\"command\":\"{dir}/agent/bin/agy-hook\"}]}]}}\n"
+step 7: read {dir}/home/.gemini/config/plugins/pi-harness/agents/pi-root.md
+bytes "---\nname: pi-root\ndescription: The pi harness root agent, which plans the work and hands bounded tasks to pi workers.\nmainAgent: true\nsubagent: false\ntools:\n  - read_file\n  - write_file\n  - edit_file\n  - run_command\n  - manage_task\n  - update_steps\n  - ask_question\n  - search_web\n---\n\nThe pi harness injects this agent's instructions when the session starts.\n"
+step 8: read {dir}/home/.gemini/config/plugins/pi-harness/agents/pi-leaf.md
+bytes "---\nname: pi-leaf\ndescription: The pi harness leaf agent, which carries out one bounded task.\nmainAgent: true\nsubagent: false\ntools:\n  - read_file\n  - write_file\n  - edit_file\n  - run_command\n  - manage_task\n  - update_steps\n  - search_web\n---\n\nThe pi harness injects this agent's instructions when the session starts.\n"
+step 9: read {dir}/home/.gemini/config/plugins/pi-harness/agents/pi-read-only.md
+bytes "---\nname: pi-read-only\ndescription: The pi harness read-only leaf agent, which carries out one bounded task without the write and edit tools.\nmainAgent: true\nsubagent: false\ntools:\n  - read_file\n  - run_command\n  - manage_task\n  - update_steps\n  - search_web\n---\n\nThe pi harness injects this agent's instructions when the session starts.\n"
+step 10: run rm {dir}/agy-calls && PATH={dir}/bin:$PATH bun pins/src-client/sync-plugin.ts {dir}/agent/bin
+exit 0
+stdout "synced\n"
+step 11: read {dir}/agy-calls
+missing
+step 12: run printf 'edited\n' > {dir}/home/.gemini/config/plugins/pi-harness/agents/pi-leaf.md && PATH={dir}/bin:$PATH AGY_REFUSE=1 bun pins/src-client/sync-plugin.ts {dir}/agent/bin
+exit 0
+stdout "AgyError {\"args\":[\"agy\",\"plugin\",\"validate\",\"{dir}/tmp/{masked}\",\"--strict\"],\"why\":\"plugin.json: refused\"}\n"
+step 13: read {dir}/agy-calls
+bytes "plugin validate {dir}/tmp/{masked} --strict\n"
+step 14: run PATH={dir}/bin:$PATH bun pins/src-client/sync-plugin.ts {dir}/other/bin && grep -h command {dir}/home/.gemini/config/plugins/pi-harness/hooks.json
+exit 0
+stdout "synced\n{\"pi-harness\":{\"SessionStart\":[{\"type\":\"command\",\"command\":\"{dir}/other/bin/agy-hook\"}],\"PreToolUse\":[{\"matcher\":\"*\",\"hooks\":[{\"type\":\"command\",\"command\":\"{dir}/other/bin/agy-hook\"}]}],\"PostToolUse\":[{\"matcher\":\"*\",\"hooks\":[{\"type\":\"command\",\"command\":\"{dir}/other/bin/agy-hook\"}]}]}}\n"
+step 15: run mkdir -p {dir}/home/.gemini/config/rules && printf 'rule\n' > {dir}/home/.gemini/config/rules/b.md && printf ' \n' > {dir}/home/.gemini/config/rules/a.md && printf 'x' > {dir}/home/.gemini/GEMINI.md && PATH={dir}/bin:$PATH bun pins/src-client/sync-plugin.ts {dir}/agent/bin
+exit 0
+stdout "agy loads global rule files into every session: delete or empty {dir}/home/.gemini/GEMINI.md (1 bytes), {dir}/home/.gemini/config/rules/b.md (5 bytes)\n"

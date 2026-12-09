@@ -1,0 +1,15 @@
+step 1: run mkdir -p {dir}/tmp && bun pins/src-client/socket.ts serve
+exit 0
+stdout "\"{dir}/run/pi-ow-4242.sock\"\n\"600\"\ntrue\n\"answered \\\"{\\\\\\\"ask\\\\\\\":\\\\\\\"status\\\\\\\"}\\\"\"\n\"answered \\\"second line\\\"\"\n"
+step 2: run ls -A {dir}/run && stat -c '%a' {dir}/run
+exit 0
+stdout "700\n"
+step 3: run bun pins/src-client/socket.ts after
+exit 0
+stdout "\"{dir}/run/pi-ow-4242.sock\"\nfalse\n"
+step 4: run chmod 755 {dir}/run && bun pins/src-client/socket.ts refused
+exit 0
+stdout "\"ControlSocketError\"\n\"{dir}/run/pi-ow-4242.sock\"\n\"other users can reach {dir}/run, mode 755\"\n"
+step 5: run XDG_RUNTIME_DIR= bun -e 'import { controlSocketOf } from "#src/client/pi/index.ts"; console.log(controlSocketOf({ pid: 7, uid: 1000 })({}))'
+exit 0
+stdout "/tmp/pi-ow-1000/pi-ow-7.sock\n"

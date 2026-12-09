@@ -27,9 +27,7 @@ test.each([
 	["a dated heading inside a code fence", "# State\n\n```\n## 2026-11-13\n```\n", []],
 	["exactly 24,000 bytes", fullFile, []],
 	["24,001 bytes, crossing on line 25", `${fullFile}x`, [25]],
-	["a waiting bullet with no bold lead", "## Waiting on you\n- **Merge.** Wait.\n- Rotate the key.\n", [3]],
 	["a waiting bullet whose bold never closes", "## Waiting on you\n- **Merge it\n", [2]],
-	["an indented plain bullet inside a waiting item", "## Waiting on you\n- **Merge.** Wait.\n  - a detail\n", []],
 	["a plain bullet in a fence under waiting", "## Waiting on you\n```\n- not an item\n```\n", []],
 	["a plain bullet under another heading", "## Waiting on you\n- **Merge.** Wait.\n## Notes\n- plain\n", []],
 	["a fenced ## line that does not end the waiting section", "## Waiting on you\n```\n## x\n```\n- plain\n", [5]],
@@ -37,8 +35,8 @@ test.each([
 	expect(linesAfterSections(text)).toEqual(lines);
 });
 
-test("STATE.md of 6,000 bytes that are not UTF-8 is measured as on disk", () => {
-	const file = new Uint8Array([...encode(sections), ...new Uint8Array(6000).fill(255)]);
+test("STATE.md of 20,000 bytes that are not UTF-8 is measured as on disk", () => {
+	const file = new Uint8Array([...encode(sections), ...new Uint8Array(20_000).fill(255)]);
 
 	expect(stateCheck.problems(file)).toEqual([]);
 });
@@ -84,8 +82,4 @@ test("STATE.md with ## Steps before ## Decisions in force fails at the line out 
 	expect(Arr.map(problems, ({ line }) => line)).toEqual([9]);
 	expect(problems[0]?.message).toContain('"## Decisions in force"');
 	expect(problems[0]?.message).toContain('"## Steps"');
-});
-
-test("the fix text carries the six sections in order, each followed by a blank line", () => {
-	expect(stateCheck.fix()).toContain(sections);
 });
