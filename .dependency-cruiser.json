@@ -75,21 +75,21 @@
 		{
 			"name": "entry-files",
 			"severity": "error",
-			"comment": "agent/extensions/ holds only <name>/index.ts, and agent/bin/ only <name>.ts and its tests. Put the logic in src/features/<name>/.",
+			"comment": "agent/extensions/ holds only <name>/index.ts, and agent/bin/ only <name>.ts, agent/bin/cmd/<name>.ts and their tests. Put the logic in src/features/<name>/.",
 			"from": {
 				"path": "^agent/(extensions|bin)/",
-				"pathNot": ["^agent/extensions/[^/]+/index\\.ts$", "^agent/bin/[^/]+\\.ts$"]
+				"pathNot": ["^agent/extensions/[^/]+/index\\.ts$", "^agent/bin/[^/]+\\.ts$", "^agent/bin/cmd/[^/]+\\.ts$"]
 			},
 			"to": {}
 		},
 		{
 			"name": "entry-files-orphan",
 			"severity": "error",
-			"comment": "agent/extensions/ holds only <name>/index.ts, and agent/bin/ only <name>.ts and its tests. Put the logic in src/features/<name>/.",
+			"comment": "agent/extensions/ holds only <name>/index.ts, and agent/bin/ only <name>.ts, agent/bin/cmd/<name>.ts and their tests. Put the logic in src/features/<name>/.",
 			"from": {
 				"orphan": true,
 				"path": "^agent/(extensions|bin)/",
-				"pathNot": ["^agent/extensions/[^/]+/index\\.ts$", "^agent/bin/[^/]+\\.ts$"]
+				"pathNot": ["^agent/extensions/[^/]+/index\\.ts$", "^agent/bin/[^/]+\\.ts$", "^agent/bin/cmd/[^/]+\\.ts$"]
 			},
 			"to": {}
 		},
@@ -119,7 +119,7 @@
 			"severity": "error",
 			"comment": "An entry file imports only a feature's or a client's index.ts. Put the logic in src/features/<name>/.",
 			"from": {
-				"path": "^agent/(extensions/[^/]+/index|bin/[^/]+)\\.ts$"
+				"path": "^agent/(extensions/[^/]+/index|bin/(?:cmd/)?[^/]+)\\.ts$"
 			},
 			"to": {
 				"path": "^(src|devtools|agent)/",
@@ -167,7 +167,7 @@
 		{
 			"name": "test-code-imports",
 			"severity": "error",
-			"comment": "Test code imports its own folder, index.ts files, src/primitives/ and devtools/driver/index.ts.",
+			"comment": "Test code imports its own folder, index.ts files, src/primitives/, devtools/driver/index.ts and devtools/testing/index.ts.",
 			"from": {
 				"path": "^(src/(?:features|client)/[^/]+)/.+\\.(?:test|fixture|scenario)\\.ts$"
 			},
@@ -177,7 +177,8 @@
 					"^$1/",
 					"^src/(features|client)/[^/]+/index\\.ts$",
 					"^src/primitives/",
-					"^devtools/driver/index\\.ts$"
+					"^devtools/driver/index\\.ts$",
+					"^devtools/testing/index\\.ts$"
 				]
 			}
 		},

@@ -7,7 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Order from "effect/Order";
 import * as Path from "effect/Path";
 
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { syncSkillMask } from "./index.ts";
 
 const scratch = scratchFolder("agy-skill-mask");

@@ -6,7 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { BriefSources, briefSourcesLayer } from "./index.ts";
 
 const briefSources = Layer.provideMerge(briefSourcesLayer, NodeServices.layer);

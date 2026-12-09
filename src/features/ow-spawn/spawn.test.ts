@@ -6,8 +6,8 @@ import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import type { VerdictRecord } from "#src/features/pr/index.ts";
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { usage } from "./flags.ts";
 import {
 	answering,

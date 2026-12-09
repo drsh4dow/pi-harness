@@ -1,5 +1,5 @@
 import { type LookupAddress, type LookupOptions, lookup } from "node:dns";
-import { BlockList, isIP, type LookupFunction } from "node:net";
+import { BlockList, type LookupFunction, isIP } from "node:net";
 
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import * as Arr from "effect/Array";

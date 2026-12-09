@@ -14,16 +14,15 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { assistantReply, fakeHc, scratchFolder } from "#devtools/testing/index.ts";
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { passthrough } from "#src/client/child-process/index.ts";
 import { Gh, GhError } from "#src/client/github/index.ts";
-import { piCliLayer, piSessionsLayer } from "#src/client/pi/index.ts";
+import { openModelRegistry, piCliLayer, piSessionsLayer } from "#src/client/pi/index.ts";
 import { ClaudeUsage, ClaudeUsageError } from "#src/client/providers/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import { recordVerdict, type VerdictRecord, verdictsOf } from "#src/features/pr/index.ts";
-import { assistantReply } from "#src/primitives/assistant-reply.fixture.ts";
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
-import { Models, registryOf } from "./models.ts";
+import { Models } from "./models.ts";
 import { owSpawn } from "./spawn.ts";
 
 const scratch = scratchFolder("ow-spawn");
@@ -39,7 +38,9 @@ const models = Layer.succeed(Models, {
 });
 
 export const unloadable = (why: string) =>
-	Layer.succeed(Models, { load: registryOf(() => Promise.reject(new Error(why))) });
+	Layer.succeed(Models, {
+		load: openModelRegistry({ create: () => Promise.reject(new Error(why)), providers: Arr.empty }),
+	});
 
 export const pinned = { repo: "o/r", number: 7, head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", patchId: "6499691" };
 
@@ -206,29 +207,6 @@ const Asked = Schema.fromJsonString(
 	Schema.Struct({ method: Schema.String, params: Schema.Record(Schema.String, Schema.Json) }),
 );
 
-const fakeHc = (path: string, name: string) =>
-	Effect.acquireRelease(
-		Effect.sync(() => {
-			const lines: Array<string> = [];
-
-			const server = Bun.listen({
-				unix: path,
-				socket: {
-					data: (socket, chunk) => {
-						lines.push(Str.trimEnd(chunk.toString()));
-						socket.write(`{"result":{"address":"t5","name":${name}}}\n`);
-					},
-				},
-			});
-
-			return { server, lines };
-		}),
-		({ server }) =>
-			Effect.sync(() => {
-				server.stop(true);
-			}),
-	);
-
 const linesOf = (file: string) =>
 	Effect.flatMap(FileSystem.FileSystem, (fs) =>
 		fs.readFileString(file).pipe(
@@ -327,7 +305,10 @@ export const spawnedIn = Effect.fn("spawnedIn")(function* ({
 
 	yield* passthrough({ binary: "sh", args: ["-c", `ps -o pgid= -p ${String(process.pid)} > ${world}/own.group`] });
 
-	const hc = yield* fakeHc(`${world}/hc.sock`, terminalName);
+	const asked = yield* fakeHc({
+		socket: `${world}/hc.sock`,
+		reply: `{"result":{"address":"t5","name":${terminalName}}}`,
+	});
 
 	const report = yield* owSpawn({
 		argv,
@@ -337,7 +318,7 @@ export const spawnedIn = Effect.fn("spawnedIn")(function* ({
 		pid: 4242,
 	});
 
-	return { report, ...(yield* observed(world, hc.lines)) };
+	return { report, ...(yield* observed(world, asked)) };
 });
 
 export const servicesOf = (run: Run) => {

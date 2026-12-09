@@ -1,6 +1,6 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { type AssistantMessage, contentText } from "@earendil-works/pi-ai";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
+import { SessionManager, getAgentDir } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";
@@ -9,6 +9,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
+import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
@@ -108,10 +109,20 @@ export const piSessionsLayer = Layer.effect(
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 
-		const keep = (reply: ChildReply) =>
-			ChildReply.$is("Answered")(reply)
-				? fs.writeFileString(reply.file, reply.text, { mode: 0o600 }).pipe(Effect.ignore({ log: "Warn" }))
-				: Effect.void;
+		const keep = Effect.fnUntraced(function* (reply: ChildReply) {
+			if (!ChildReply.$is("Answered")(reply)) {
+				return;
+			}
+
+			const nonce = yield* Random.nextInt;
+			const temporary = `${reply.file}.${String(nonce)}.tmp`;
+
+			yield* fs.writeFileString(temporary, reply.text, { mode: 0o600 }).pipe(
+				Effect.andThen(fs.rename(temporary, reply.file)),
+				Effect.onError(() => Effect.ignore(fs.remove(temporary))),
+				Effect.ignore({ log: "Warn" }),
+			);
+		});
 
 		return PiSessions.of({
 			branch: (request) =>
@@ -131,3 +142,5 @@ export const piSessionsLayer = Layer.effect(
 		});
 	}),
 );
+
+export const sessionsFolder = () => `${getAgentDir()}/sessions`;

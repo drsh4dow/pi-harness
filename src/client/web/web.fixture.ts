@@ -10,7 +10,7 @@ import * as Str from "effect/String";
 
 import { exaLayerWith } from "./exa/index.ts";
 import { type Page, PublicUrl, Web, webLayerWith } from "./index.ts";
-import { fakeTransport, type Routes } from "./transport.fixture.ts";
+import { type Routes, fakeTransport } from "./transport.fixture.ts";
 
 export interface Row {
 	readonly name: string;

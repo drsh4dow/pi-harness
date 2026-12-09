@@ -12,7 +12,8 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { passthrough, stdoutOfBinary } from "#src/client/child-process/index.ts";
-import { PiCli, PiSessions } from "#src/client/pi/index.ts";
+import { recordVerdict, type ReviewTarget, verdictsFolder, verdictsOf } from "#src/client/github/index.ts";
+import { PiCli, PiSessions, delegatesFolder } from "#src/client/pi/index.ts";
 import {
 	labelTerminal,
 	type RunSpec,
@@ -41,7 +42,6 @@ import {
 	withAgentBin,
 	workLabel,
 } from "#src/features/owned-work/index.ts";
-import { recordVerdict, type ReviewTarget, verdictsFolder, verdictsOf } from "#src/features/pr/index.ts";
 import { asksForHelp, callOf, usage } from "./flags.ts";
 import { Models } from "./models.ts";
 
@@ -68,8 +68,6 @@ class NotStarted extends Schema.TaggedError<NotStarted, { readonly brand: unique
 const notStarted = (why: string) => NotStarted.make({ why, usage: false });
 
 const parent = Self.Root({ role: "root", level: 1 });
-
-const delegatesFolder = (home: string) => `${home}/.local/state/pi-agent/delegates`;
 
 const hcRun = "`hc run --bg --name <name> --`";
 

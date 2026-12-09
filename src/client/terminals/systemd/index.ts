@@ -6,9 +6,9 @@ import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
+import { combinedOutputOf } from "#src/client/child-process/index.ts";
 import type { RunSpec } from "#src/client/terminals/hc/index.ts";
 
 export class Slices extends Context.Service<
@@ -40,12 +40,6 @@ const stopGrace = "5s";
 
 const unitOf = (slice: string, ref: string) => `${slice}-${Str.replaceAll(/[-.]/gu, "")(ref)}`;
 
-const finished = (handle: ChildProcessSpawner.ChildProcessHandle) =>
-	Effect.all(
-		{ code: handle.exitCode, output: handle.all.pipe(Stream.decodeText, Stream.mkString) },
-		{ concurrency: 2 },
-	);
-
 interface UserCommand {
 	readonly program: "systemctl" | "systemd-run";
 	readonly args: ReadonlyArray<string>;
@@ -56,14 +50,10 @@ const systemd = (
 	spawner: ChildProcessSpawner.ChildProcessSpawner["Service"],
 	{ program, args, succeedsOn }: UserCommand,
 ) =>
-	spawner.spawn(ChildProcess.make(program, ["--user", ...args])).pipe(
-		Effect.flatMap(finished),
-		Effect.scoped,
-		Effect.mapError((error) => error.message),
-		Effect.filterOrFail(
-			({ code }) => succeedsOn.includes(code),
-			({ output }) => Str.trim(output),
-		),
+	Effect.provideService(
+		combinedOutputOf({ command: ChildProcess.make(program, ["--user", ...args]), succeedsOn }),
+		ChildProcessSpawner.ChildProcessSpawner,
+		spawner,
 	);
 
 const stopUnit = (spawner: ChildProcessSpawner.ChildProcessSpawner["Service"], unit: string) =>

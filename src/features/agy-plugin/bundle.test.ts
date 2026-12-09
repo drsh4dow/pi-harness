@@ -8,10 +8,10 @@ import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { fakeHc, scratchFolder } from "#devtools/testing/index.ts";
 import { buildHook, hookFiles } from "#src/client/agy/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import { stateFolderLayer } from "#src/client/state-folder/index.ts";
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { agyHook } from "./index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
 
@@ -212,16 +212,6 @@ test.concurrent(
 	spawnLimit,
 );
 
-const refusingHc = (socket: string) =>
-	Bun.listen({
-		unix: socket,
-		socket: {
-			data: (client) => {
-				client.write('{"error":{"message":"no such label","data":{"kind":"invalid"}}}\n');
-			},
-		},
-	});
-
 test.concurrent(
 	"the real agy-hook bundle keeps stdout to its answer when a label write fails and logs",
 	() =>
@@ -232,8 +222,11 @@ test.concurrent(
 				const folder = yield* realFolder("stdout");
 				const { outfile } = hookFiles(`${folder}/agent`);
 				const { PostToolUse } = yield* encodedPayloads;
-				const hc = refusingHc(`${folder}/hc.sock`);
 
+				yield* fakeHc({
+					socket: `${folder}/hc.sock`,
+					reply: '{"error":{"message":"no such label","data":{"kind":"invalid"}}}',
+				});
 				yield* buildHook({ entry: `${root}/agent/bin/agy-hook.ts`, outfile });
 
 				const { code, stdout, stderr } = yield* run(["bun", "--no-env-file", outfile], PostToolUse, {
@@ -241,20 +234,14 @@ test.concurrent(
 					HOME: `${folder}/home`,
 					HC_TERMINAL_ID: "t1",
 					HC_TERMINAL_SOCKET: `${folder}/hc.sock`,
-				}).pipe(
-					Effect.ensuring(
-						Effect.sync(() => {
-							hc.stop(true);
-						}),
-					),
-				);
+				});
 
 				expect({ code, stdout, logged: Str.includes("no such label")(stderr) }).toEqual({
 					code: 0,
 					stdout: "{}\n",
 					logged: true,
 				});
-			}).pipe(Effect.provide(services)),
+			}).pipe(Effect.scoped, Effect.provide(services)),
 		),
 	spawnLimit,
 );

@@ -5,6 +5,7 @@ message: Read the environment in the entry file and pass it in, or read one vari
 ignores:
    - agent/extensions/*/index.ts
    - agent/bin/*.ts
+   - agent/bin/cmd/*.ts
    - devtools/**
    - "**/*.test.ts"
    - "**/*.fixture.ts"

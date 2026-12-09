@@ -14,6 +14,7 @@ import {
 	PI_OWNED_WORK_AGY_LOG,
 	PI_OWNED_WORK_BRIEF,
 } from "#src/client/agy/index.ts";
+import type { ReviewTarget } from "#src/client/github/index.ts";
 import {
 	type ChildPi,
 	type Design,
@@ -24,7 +25,6 @@ import {
 	stepsFileOf,
 } from "#src/client/pi/index.ts";
 import { type RunSpec, terminalNameOf } from "#src/client/terminals/index.ts";
-import type { ReviewTarget } from "#src/features/pr/index.ts";
 import { runsOnAgy } from "./models.ts";
 
 export const levels = 3;

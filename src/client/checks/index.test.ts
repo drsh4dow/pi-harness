@@ -7,9 +7,9 @@ import * as Option from "effect/Option";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { git } from "#src/client/git/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { type Receipt, receiptOf, recordReceipt, worktreeAt } from "./index.ts";
 
 const scratch = scratchFolder("checks-client-test");

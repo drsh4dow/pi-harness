@@ -11,9 +11,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { fakeHc, scratchFolder } from "#devtools/testing/index.ts";
 import { childExtensions } from "#src/features/owned-work/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 import { labelSpend, treeReader } from "./index.ts";
 
 const scratch = scratchFolder("cost");
@@ -299,30 +299,10 @@ const LabelRequest = Schema.fromJsonString(
 	Schema.Struct({ method: Schema.String, params: Schema.Struct({ terminal: Schema.String, labels: Labels }) }),
 );
 
-const fakeHc = Effect.gen(function* () {
+const hcInTemp = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
 	const socket = `${yield* fs.makeTempDirectoryScoped()}/hc.sock`;
-	const lines: Array<string> = [];
-
-	yield* Effect.acquireRelease(
-		Effect.sync(() =>
-			Bun.listen({
-				unix: socket,
-				socket: {
-					data: (client, chunk) => {
-						const received = Str.trimEnd(chunk.toString());
-
-						lines.push(...Str.split(received, "\n"));
-						client.write('{"result":{"address":"t7"}}\n');
-					},
-				},
-			}),
-		),
-		(server) =>
-			Effect.sync(() => {
-				server.stop(true);
-			}),
-	);
+	const lines = yield* fakeHc({ socket, reply: '{"result":{"address":"t7"}}' });
 
 	return { socket, lines, requests: Effect.forEach(lines, (line) => Schema.decodeEffect(LabelRequest)(line)) };
 });
@@ -340,7 +320,7 @@ test("a root's terminal holds its session tree's spend under pi.cost until the s
 			startDelegate(root, child, "review auth");
 			reply(child, 0.5);
 
-			const hc = yield* fakeHc;
+			const hc = yield* hcInTemp;
 			const env = { HC_TERMINAL_ID: "t7", HC_TERMINAL_SOCKET: hc.socket };
 			const labelling = yield* Effect.forkScoped(labelSpend(root).pipe(inHerdr(env)));
 
@@ -368,7 +348,7 @@ test("a session without a file, or a pi outside herdr-core, labels no terminal",
 
 			reply(saved, 1);
 
-			const hc = yield* fakeHc;
+			const hc = yield* hcInTemp;
 
 			yield* labelSpend(SessionManager.inMemory("/work")).pipe(
 				inHerdr({ HC_TERMINAL_ID: "t7", HC_TERMINAL_SOCKET: hc.socket }),

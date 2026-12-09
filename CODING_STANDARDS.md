@@ -12,9 +12,9 @@ One runtime, the bun process that pi and the bin commands run in, so `src/` is t
 - **Entry file, command.** `agent/bin/<name>.ts` and its shim `agent/bin/<name>` wire one feature into argv. Target: the shims in `agent/bin/` and each entry in `agent/bin/cmd/<name>.ts`. Imports feature and client edge files.
 - **Feature.** `src/features/<name>/`, 22 folders, holds one piece of harness behavior behind `index.ts`. Target: 19 folders, with the groups `src/features/agy/` and `src/features/publish/`. Imports its own files, edge files of features, `src/client/` and `src/primitives/`.
 - **Client.** `src/client/<name>/`, 13 folders, is the adapter to one outside system and the one writer of a durable value. Target: the same, plus each outside-system adapter a feature holds today. Imports its own files, edge files of other clients and `src/primitives/`.
-- **Primitives.** `src/primitives/` knows no feature and owns no state. Target: pure only, with its fixtures in `devtools/testing/`. Imports its own files.
+- **Primitives.** `src/primitives/` knows no feature and owns no state. Its test fixtures live in `devtools/testing/`. Imports its own files.
 - **Inner module.** Any folder inside a feature, a client or `devtools/<name>/` holds a concept with its own `index.ts`. Imports its own files and what its parent may import.
-- **Dev tools.** `devtools/<name>/` holds the scenario driver, the gates and reports, with `devtools/harness.ts` at the root. Target: folders only, with `devtools/harness/` and `devtools/testing/`. Imports `#devtools/<other>/index.ts` and the edge files of `src/`.
+- **Dev tools.** `devtools/<name>/` holds the scenario driver, the gates and reports, with the harness helpers in `devtools/harness/`. Target: folders only, with `devtools/harness/` and `devtools/testing/`. Imports `#devtools/<other>/index.ts` and the edge files of `src/`.
 - **Test code.** `*.test.ts`, `*.fixture.ts` and `*.scenario.ts` files sit beside their subject. Target: each driver scenario named `*.live.scenario.ts`.
 
 `herdr/`, and the `scripts/`, `templates/` and `cli/` folders shipped inside skills and playbooks, are outside the map.
@@ -51,7 +51,7 @@ These registries stay, since each is a selection, or a tool fails on a missing e
 
 ## Exemplars
 
-Copy the nearest exemplar of the noun you add: a pi extension feature `src/features/cost/`, a CLI command feature `src/features/diff-size/`, an Effect service client `src/client/terminals/herdr-app/`, a durable file store `src/client/agy/settings.ts`, extension entry files `agent/extensions/compaction/index.ts` and `agent/extensions/cache/index.ts`, the command entry `agent/bin/check.ts` with its shim `agent/bin/check`, the primitive `src/primitives/eventually.ts`, the driver scenario `src/features/owned-work/ledger/continuation/continue.scenario.ts` and the dev tool `devtools/usage/`.
+Copy the nearest exemplar of the noun you add: a pi extension feature `src/features/cost/`, a CLI command feature `src/features/diff-size/`, an Effect service client `src/client/terminals/herdr-app/`, a durable file store `src/client/agy/settings.ts`, extension entry files `agent/extensions/compaction/index.ts` and `agent/extensions/cache/index.ts`, the command entry `agent/bin/cmd/check.ts` with its shim `agent/bin/check`, the primitive `src/primitives/eventually.ts`, the driver scenario `src/features/owned-work/ledger/continuation/continue.scenario.ts` and the dev tool `devtools/usage/`.
 
 ## Growth
 

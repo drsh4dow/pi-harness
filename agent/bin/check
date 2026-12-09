@@ -1,2 +1,2 @@
 #!/bin/sh
-exec bun "$(dirname "$(readlink -f "$0")")/check.ts" -- "$@"
+exec bun "$(dirname "$(readlink -f "$0")")/cmd/check.ts" -- "$@"

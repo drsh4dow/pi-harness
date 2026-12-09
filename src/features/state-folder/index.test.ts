@@ -11,6 +11,7 @@ import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { fakeHc } from "#devtools/testing/index.ts";
 import { type StateFolder, stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { entryKind, finishCall, lastFolder, stateFolder, type Watched, watchCall } from "./index.ts";
 
@@ -247,29 +248,6 @@ const LabelRequest = Schema.fromJsonString(
 	Schema.Struct({ method: Schema.Literal("terminal.label"), params: LabelParams }),
 );
 
-const fakeHc = (socket: string) =>
-	Effect.acquireRelease(
-		Effect.sync(() => {
-			const requests: Array<string> = [];
-
-			const server = Bun.listen({
-				unix: socket,
-				socket: {
-					data: (client, chunk) => {
-						requests.push(Str.trimEnd(chunk.toString()));
-						client.write('{"result":{"address":"t1"}}\n');
-					},
-				},
-			});
-
-			return { server, requests };
-		}),
-		({ server }) =>
-			Effect.sync(() => {
-				server.stop(true);
-			}),
-	);
-
 const labelsSent = (requests: ReadonlyArray<string>) =>
 	Effect.forEach(requests, (line) =>
 		Effect.map(Schema.decodeEffect(LabelRequest)(line), ({ params }) => [params.terminal, params.labels["pi.state"]]),
@@ -286,7 +264,7 @@ const withExtension = <Value, Failure, Needs>(
 	Effect.scoped(
 		Effect.gen(function* () {
 			const socket = `${home}/${name}.sock`;
-			const { requests } = yield* fakeHc(socket);
+			const requests = yield* fakeHc({ socket, reply: '{"result":{"address":"t1"}}' });
 			const terminal = inHerdr ? { HC_TERMINAL_ID: "t1" } : {};
 			const recorded: Array<unknown> = [];
 

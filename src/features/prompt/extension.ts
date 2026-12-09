@@ -1,15 +1,15 @@
-import {
-	type BeforeAgentStartEvent,
-	type ExtensionAPI,
-	type ExtensionContext,
-	getAgentDir,
-	type Skill,
-} from "@earendil-works/pi-coding-agent";
+import type { BeforeAgentStartEvent, ExtensionAPI, ExtensionContext, Skill } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
 
-import { agentFileText, piHost, readStagedBrief, type StagedBrief } from "#src/client/pi/index.ts";
+import {
+	type StagedBrief,
+	agentFileText,
+	piHost,
+	readStagedBrief,
+	agentDir as userAgentDir,
+} from "#src/client/pi/index.ts";
 import { type Role, Self, selfFromEnv } from "#src/features/owned-work/index.ts";
 import { compose } from "./compose.ts";
 import { entryIndex, type Kind, loadEntries } from "./kinds.ts";
@@ -63,7 +63,7 @@ const run = Effect.fn("prompt")(function* (env: Env, event: BeforeAgentStartEven
 	const brief = yield* briefOf(self, ctx);
 
 	const { layers, problems } = yield* layersOf({
-		agentDir: getAgentDir(),
+		agentDir: userAgentDir(),
 		role: self.role,
 		brief,
 		loaded: event.systemPromptOptions.skills,

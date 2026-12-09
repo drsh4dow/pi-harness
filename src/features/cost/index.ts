@@ -9,23 +9,23 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
 import { appendedLines, piHost, sessionFileById } from "#src/client/pi/index.ts";
-import { labelTerminal, ownTerminal, type TerminalAddress } from "#src/client/terminals/index.ts";
-import { emptyTally, type StartedDelegate, type Tally, tallyLines } from "./tally.ts";
+import { type TerminalAddress, labelTerminal, ownTerminal } from "#src/client/terminals/index.ts";
+import { type StartedDelegate, type Tally, emptyTally, tallyLines } from "./tally.ts";
 
 const labelKey = "pi.cost";
 
 const Usd = Schema.Finite;
 
-export const CostLabel = Schema.Struct({
+const CostLabel = Schema.Struct({
 	own: Usd,
 	delegates: Schema.Array(Schema.Struct({ name: Schema.String, usd: Usd })),
 });
 
-export type CostLabel = typeof CostLabel.Type;
+type CostLabel = typeof CostLabel.Type;
 
 const encodeLabel = Schema.encodeEffect(Schema.fromJsonString(CostLabel));
 
-export interface SessionTreeFiles {
+interface SessionTreeFiles {
 	readonly root: string;
 	readonly delegates: string;
 }

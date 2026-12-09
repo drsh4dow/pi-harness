@@ -5,15 +5,18 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
-import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as Redacted from "effect/Redacted";
 import type * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
 import { stdoutOf } from "#src/client/child-process/index.ts";
-import { git, type GitError } from "#src/client/git/index.ts";
-import { fields, type PrView, viewOf } from "./view.ts";
+import { git } from "#src/client/git/index.ts";
+import type { GitError } from "#src/client/git/index.ts";
+import { fields, viewOf } from "./view.ts";
+import type { PrView } from "./view.ts";
 
 export type { PrView, Review, ReviewDecision } from "./view.ts";
 
@@ -138,3 +141,13 @@ export const ghLayer: Layer.Layer<Gh, never, Services> = Layer.effect(
 		}),
 	),
 );
+
+const tokenOf = (out: string) => Option.liftPredicate(Str.trim(out), Str.isNonEmpty).pipe(Option.map(Redacted.make));
+
+export const authToken: Effect.Effect<
+	Option.Option<Redacted.Redacted>,
+	never,
+	ChildProcessSpawner.ChildProcessSpawner
+> = Effect.flatMap(ChildProcessSpawner.ChildProcessSpawner, (spawner) =>
+	spawner.string(ChildProcess.make("gh", ["auth", "token"])),
+).pipe(Effect.map(tokenOf), Effect.orElseSucceed(Option.none));

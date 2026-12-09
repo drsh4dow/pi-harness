@@ -1,10 +1,104 @@
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 
-import { bin, copyOf, rejects, repo, scratchFor } from "./scratch.fixture.ts";
+import { bin, copyOf, rejects, repo, run, scratchFor } from "./scratch.fixture.ts";
 
 const scratch = scratchFor("gates-test");
+
+interface BunUse {
+	readonly ban: string;
+	readonly spellings: number;
+	readonly rejectedIn: ReadonlyArray<string>;
+	readonly passedIn: ReadonlyArray<string>;
+}
+
+const bunUses: ReadonlyArray<BunUse> = [
+	{
+		ban: "store",
+		spellings: 14,
+		rejectedIn: ["src/features/sample/store.ts", "agent/bin/store.ts"],
+		passedIn: ["src/client/sample/store.ts", "devtools/sample/store.ts", "src/features/sample/store.test.ts"],
+	},
+	{
+		ban: "process",
+		spellings: 21,
+		rejectedIn: ["src/features/sample/process.ts", "agent/extensions/sample/index.ts"],
+		passedIn: [
+			"src/client/sample/process.ts",
+			"devtools/sample/process.ts",
+			"src/features/sample/process.fixture.ts",
+		],
+	},
+	{
+		ban: "server",
+		spellings: 7,
+		rejectedIn: ["src/features/sample/server.ts", "devtools/sample/server.ts"],
+		passedIn: [
+			"devtools/driver/scripted/server.ts",
+			"devtools/sample/server.test.ts",
+			"src/features/sample/server.scenario.ts",
+		],
+	},
+	{
+		ban: "sleep",
+		spellings: 7,
+		rejectedIn: ["src/features/sample/sleep.test.ts", "devtools/sample/sleep.scenario.ts"],
+		passedIn: ["src/features/sample/sleep.ts", "devtools/sample/sleep.ts"],
+	},
+];
+
+const placements = Arr.flatMap(bunUses, ({ ban, spellings, rejectedIn, passedIn }) => [
+	...Arr.map(rejectedIn, (path) => ({
+		ban,
+		count: spellings,
+		name: `no-globalthis-bun-${ban} rejects each spelling in ${path}`,
+		path,
+	})),
+	...Arr.map(passedIn, (path) => ({ ban, count: 0, name: `no-globalthis-bun-${ban} passes ${path}`, path })),
+]);
+
+const Scanned = Schema.Struct({ file: Schema.String, ruleId: Schema.String }).pipe(Schema.Array, Schema.fromJsonString);
+
+const scanBunUses = Effect.gen(function* () {
+	const dir = `${scratch}/globalthis-bun`;
+
+	yield* Effect.forEach(placements, ({ ban, path }) =>
+		Effect.promise(
+			() =>
+				Bun.$`mkdir -p ${dir}/${Str.replace(/\/[^/]+$/u, "")(path)} && cp ${import.meta.dirname}/fixtures/globalthis-bun/${ban}.ts ${dir}/${path}`,
+		),
+	);
+
+	const { stdout } = yield* run({
+		cwd: dir,
+		command: [
+			`${bin}/ast-grep`,
+			"scan",
+			"--config",
+			`${repo}/sgconfig.yml`,
+			"--filter",
+			"^no-globalthis-bun-",
+			"--json=compact",
+			"src",
+			"devtools",
+			"agent",
+		],
+	});
+
+	return yield* Effect.orDie(Schema.decodeEffect(Scanned)(stdout));
+});
+
+const bunMatches = await Effect.runPromise(scanBunUses);
+
+test.each(placements)("$name", ({ ban, path, count }) => {
+	const found = Arr.filter(bunMatches, ({ file, ruleId }) => file === path && ruleId === `no-globalthis-bun-${ban}`);
+
+	expect(found).toHaveLength(count);
+});
 
 interface GateRun {
 	readonly fixture: string;

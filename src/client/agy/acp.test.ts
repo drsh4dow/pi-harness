@@ -12,7 +12,7 @@ import { resultLines } from "pi-antigravity-acp/src/render.ts";
 import type { ToolView } from "pi-antigravity-acp/src/session.ts";
 import { type ToolDetails, toolResult } from "pi-antigravity-acp/src/tool.ts";
 
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
 
 const unpainted = { fg: (_color: string, text: string) => text, bold: (text: string) => text };
 

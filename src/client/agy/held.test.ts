@@ -5,8 +5,8 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
-import { cacheHomeOf, claimHeld, type Conversation, heldEvents } from "./index.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
+import { type Conversation, cacheHomeOf, claimHeld, heldEvents } from "./index.ts";
 
 const scratch = scratchFolder("agy-held");
 

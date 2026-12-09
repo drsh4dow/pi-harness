@@ -1,4 +1,3 @@
-import { loadSkills } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -8,7 +7,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { agyHostOf, type Host, PI_OWNED_WORK_BRIEF, PI_OWNED_WORK_ROLE } from "#src/client/agy/index.ts";
-import { agentFileText, readBriefFile } from "#src/client/pi/index.ts";
+import { agentFileText, loadSkills, readBriefFile } from "#src/client/pi/index.ts";
 import { delegateGuidelines, ownerGuidelines, Role } from "#src/features/owned-work/index.ts";
 import { bullets, type Layers, preamble } from "#src/features/prompt/compose.ts";
 import { layersOf } from "#src/features/prompt/extension.ts";

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { harnessEntries } from "./harness.ts";
+import { harnessEntries } from "./index.ts";
 
 const gitignore = `/agent/*
 !/agent/extensions/

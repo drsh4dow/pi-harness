@@ -4,8 +4,8 @@ import * as Layer from "effect/Layer";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+
+import { combinedOutputOf } from "#src/client/child-process/index.ts";
 
 export class HerdrAppError extends Schema.TaggedError<HerdrAppError, { readonly brand: unique symbol }>()(
 	"HerdrAppError",
@@ -19,33 +19,18 @@ export class HerdrApp extends Context.Service<
 	}
 >()("pi-harness/client/terminals/herdr-app/HerdrApp") {}
 
-const failed = (command: string) => (message: string) => HerdrAppError.make({ command, message });
-
-const run = (
-	spawner: ChildProcessSpawner.ChildProcessSpawner["Service"],
-	command: string,
-	args: ReadonlyArray<string>,
-) =>
-	spawner.spawn(ChildProcess.make("herdr-app", ["do", command, ...args])).pipe(
-		Effect.flatMap((handle) =>
-			Effect.all(
-				{ code: handle.exitCode, output: handle.all.pipe(Stream.decodeText, Stream.mkString) },
-				{ concurrency: 2 },
-			),
-		),
-		Effect.scoped,
-		Effect.mapError((error) => error.message),
-		Effect.filterOrFail(
-			({ code }) => code === 0,
-			({ output }) => Str.trim(output),
-		),
-		Effect.mapError(failed(command)),
-		Effect.asVoid,
-	);
-
 export const herdrAppLayer: Layer.Layer<HerdrApp, never, ChildProcessSpawner.ChildProcessSpawner> = Layer.effect(
 	HerdrApp,
-	Effect.map(ChildProcessSpawner.ChildProcessSpawner, (spawner) =>
-		HerdrApp.of({ focus: (terminal) => run(spawner, "agent.focus", ["--terminal", terminal]) }),
-	),
+	Effect.gen(function* () {
+		const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+
+		const run = (command: string, args: ReadonlyArray<string>) =>
+			combinedOutputOf({ command: ChildProcess.make("herdr-app", ["do", command, ...args]), succeedsOn: [0] }).pipe(
+				Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+				Effect.mapError((message) => HerdrAppError.make({ command, message })),
+				Effect.asVoid,
+			);
+
+		return HerdrApp.of({ focus: (terminal) => run("agent.focus", ["--terminal", terminal]) });
+	}),
 );

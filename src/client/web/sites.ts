@@ -10,8 +10,8 @@ import { DOMParser } from "linkedom";
 import { pageOf, threadMarkdown } from "./direct.ts";
 import { type Content, Exa, type ExaError } from "./exa/index.ts";
 import { fetched } from "./guard.ts";
-import { Body, type Found, rendered, type Source, unlessGone, WebError } from "./page.ts";
-import { decoded, type Fetched, textOf } from "./text.ts";
+import { Body, type Found, type Source, WebError, rendered, unlessGone } from "./page.ts";
+import { type Fetched, decoded, textOf } from "./text.ts";
 
 const got = (url: string) => fetched(HttpClientRequest.get(url));
 

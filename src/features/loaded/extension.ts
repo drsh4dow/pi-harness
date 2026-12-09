@@ -1,9 +1,4 @@
-import {
-	type ExtensionAPI,
-	type ExtensionContext,
-	getAgentDir,
-	type SlashCommandInfo,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, SlashCommandInfo } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -11,7 +6,7 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { agyRootProvider } from "#src/client/agy/index.ts";
-import { piHost } from "#src/client/pi/index.ts";
+import { agentDir, piHost } from "#src/client/pi/index.ts";
 import { labelTerminal, ownTerminal } from "#src/client/terminals/index.ts";
 import { type Index, inContext } from "./context.ts";
 import { type GuideFile, guideFilesIn, loadGuides } from "./guides.ts";
@@ -41,8 +36,8 @@ interface Publisher {
 }
 
 export const guideFiles = Effect.fn("guideFiles")(function* (commands: ReadonlyArray<SlashCommandInfo>) {
-	const principles = yield* guideFilesIn("principle", `${getAgentDir()}/principles`);
-	const playbooks = yield* guideFilesIn("playbook", `${getAgentDir()}/playbooks`);
+	const principles = yield* guideFilesIn("principle", `${agentDir()}/principles`);
+	const playbooks = yield* guideFilesIn("playbook", `${agentDir()}/playbooks`);
 
 	return [...skillFiles(commands), ...principles, ...playbooks];
 });

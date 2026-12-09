@@ -11,7 +11,7 @@ import type * as Scope from "effect/Scope";
 import * as Str from "effect/String";
 
 import { type ScenarioFailed, SetupFailed } from "#devtools/driver/failed.ts";
-import { harnessEntries, withoutPackageBins } from "#devtools/harness.ts";
+import { harnessEntries, withoutPackageBins } from "#devtools/harness/index.ts";
 import { type Argv, execIn, type Exited, ran, startCore } from "./core.ts";
 import { modelsOf, type RunSetup, settingsOf } from "./setup.ts";
 

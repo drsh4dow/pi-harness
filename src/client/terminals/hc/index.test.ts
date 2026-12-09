@@ -18,7 +18,7 @@ import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
 import { eventually } from "#src/primitives/eventually.ts";
-import { Hc, HcNotice, hcLayer, type RunSpec, TerminalAddress, terminalName, terminalNameOf } from "./index.ts";
+import { Hc, HcNotice, type RunSpec, TerminalAddress, hcLayer, terminalName, terminalNameOf } from "./index.ts";
 
 const hcAccepts = (name: string) => /^[a-z0-9][a-z0-9_.-]{0,31}$/u.test(name) && !/^t\d[0-9a-z]*$/u.test(name);
 

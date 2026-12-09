@@ -2,13 +2,11 @@ import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as ChildProcess from "effect/process/ChildProcess";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
-import { stdoutOf } from "#src/client/child-process/index.ts";
+import { agyUsageJson } from "#src/client/agy/index.ts";
 import type { Window } from "#src/client/providers/claude-usage/index.ts";
 
 export class AntigravityError extends Schema.TaggedError<AntigravityError, { readonly brand: unique symbol }>()(
@@ -66,7 +64,7 @@ export const antigravityUsage: Effect.Effect<
 	ReadonlyArray<Window>,
 	AntigravityError,
 	ChildProcessSpawner.ChildProcessSpawner
-> = stdoutOf({ command: ChildProcess.make("agy", ["usage", "--json"], { stdin: Stream.empty }), failed }).pipe(
+> = agyUsageJson(failed).pipe(
 	Effect.flatMap((stdout) => Effect.mapError(decodeUsage(stdout), undecodable)),
 	Effect.map(windowsOf),
 );

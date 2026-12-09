@@ -6,8 +6,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
 
 const scratch = scratchFolder("queue-bin-test");
 

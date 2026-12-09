@@ -18,11 +18,12 @@ class AgyError extends Schema.TaggedError<AgyError, { readonly brand: unique sym
 	why: Schema.String,
 }) {}
 
-const agy = (args: ReadonlyArray<string>) =>
-	stdoutOf({
-		command: ChildProcess.make("agy", args, { stdin: Stream.empty }),
-		failed: (why, stdout) => AgyError.make({ args: ["agy", ...args], why: Str.trim(`${stdout}\n${why}`) }),
-	});
+const agyCommand = (args: ReadonlyArray<string>) => ChildProcess.make("agy", args, { stdin: Stream.empty });
+
+const agyFailed = (args: ReadonlyArray<string>) => (why: string, stdout: string) =>
+	AgyError.make({ args: ["agy", ...args], why: Str.trim(`${stdout}\n${why}`) });
+
+const agy = (args: ReadonlyArray<string>) => stdoutOf({ command: agyCommand(args), failed: agyFailed(args) });
 
 const UsageStatus = Schema.Struct({ status: Schema.String, error: Schema.optionalKey(Schema.String) });
 
@@ -30,7 +31,10 @@ const usageStatusOf = Schema.decodeEffect(Schema.fromJsonString(UsageStatus));
 
 const usageArgs = ["usage", "--json"];
 
-export const agyReady = Effect.flatMap(agy(usageArgs), (stdout) =>
+export const agyUsageJson = <Failure>(failed: (why: string, stdout: string) => Failure) =>
+	stdoutOf({ command: agyCommand(usageArgs), failed });
+
+export const agyReady = Effect.flatMap(agyUsageJson(agyFailed(usageArgs)), (stdout) =>
 	usageStatusOf(stdout).pipe(
 		Effect.mapError(() => AgyError.make({ args: ["agy", ...usageArgs], why: `unreadable answer: ${stdout}` })),
 		Effect.filterOrFail(

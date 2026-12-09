@@ -10,7 +10,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { type RunSpec, terminalNameOf } from "#src/client/terminals/hc/index.ts";
-import { ownCgroup, Slices, slicesLayer, stopRoot } from "./index.ts";
+import { Slices, ownCgroup, slicesLayer, stopRoot } from "./index.ts";
 
 type Argv = ReadonlyArray<ChildProcess.StandardCommand["args"][number]>;
 

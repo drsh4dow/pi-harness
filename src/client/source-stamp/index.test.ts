@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { SourceStamp, sourceStampLayer } from "./index.ts";
 
 const stamps = Layer.provideMerge(sourceStampLayer, NodeServices.layer);

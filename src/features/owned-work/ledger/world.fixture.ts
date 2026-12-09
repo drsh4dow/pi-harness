@@ -17,12 +17,12 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Str from "effect/String";
 
+import { assistantReply } from "#devtools/testing/index.ts";
 import { PiCli, piCliLayer, piSessionsLayer } from "#src/client/pi/index.ts";
 import { type Hc, type HcNotice, type RunSpec, type Slices, TerminalEnd } from "#src/client/terminals/index.ts";
 import { type ChildSession, type Role, Self } from "#src/features/owned-work/child.ts";
 import type { LedgerState, Verdict } from "#src/features/owned-work/step.ts";
 import { type FailReason, Outcome, type Settled, WorkEntry } from "#src/features/owned-work/work.ts";
-import { assistantReply } from "#src/primitives/assistant-reply.fixture.ts";
 import { Host, Ledger, ledgerLayer } from "./ledger.ts";
 import { Out } from "./out/index.ts";
 import { hcOf, slicesOf } from "./outside.fixture.ts";

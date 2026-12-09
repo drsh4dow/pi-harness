@@ -7,16 +7,16 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as Redacted from "effect/Redacted";
+import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { authToken } from "#src/client/github/index.ts";
 import { pageOf } from "./direct.ts";
 import { fetched } from "./guard.ts";
-import { type Found, rendered, type Source, unlessGone, type WebError } from "./page.ts";
-import { decoded, type Fetched, textOf } from "./text.ts";
+import { type Found, type Source, type WebError, rendered, unlessGone } from "./page.ts";
+import { type Fetched, decoded, textOf } from "./text.ts";
 
 const GithubToken = Context.Reference<Effect.Effect<Option.Option<Redacted.Redacted>>>(
 	"pi-harness/client/web/GithubToken",
@@ -27,16 +27,12 @@ const fromEnv = Config.option(Config.orElse(Config.Redacted("GH_TOKEN"), () => C
 
 const noToken = Option.none<Redacted.Redacted>;
 
-const tokenOf = (out: string) => Option.liftPredicate(Str.trim(out), Str.isNonEmpty).pipe(Option.map(Redacted.make));
-
 export const githubTokenLayer: Layer.Layer<never, never, ChildProcessSpawner.ChildProcessSpawner> = Layer.effect(
 	GithubToken,
 	Effect.gen(function* () {
 		const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 
-		const fromGh = spawner
-			.string(ChildProcess.make("gh", ["auth", "token"]))
-			.pipe(Effect.map(tokenOf), Effect.orElseSucceed(noToken));
+		const fromGh = Effect.provideService(authToken, ChildProcessSpawner.ChildProcessSpawner, spawner);
 
 		const env = yield* Effect.orElseSucceed(fromEnv, noToken);
 

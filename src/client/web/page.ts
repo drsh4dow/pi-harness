@@ -4,24 +4,12 @@ import type * as HttpClient from "effect/http/HttpClient";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import type { PublicUrl } from "./guard.ts";
-import type { Via } from "./sources.ts";
-
 export type Body = Data.TaggedEnum<{
 	Markdown: { readonly text: string };
 	File: { readonly bytes: Uint8Array; readonly mime: string; readonly markdown: Option.Option<string> };
 }>;
 
 export const Body = Data.taggedEnum<Body>();
-
-export interface Page {
-	readonly url: PublicUrl;
-	readonly finalUrl: string;
-	readonly title: Option.Option<string>;
-	readonly via: Via;
-	readonly caveat: Option.Option<string>;
-	readonly body: Body;
-}
 
 export class WebError extends Schema.TaggedError<WebError, { readonly brand: unique symbol }>()("WebError", {
 	kind: Schema.Literals([
@@ -37,7 +25,12 @@ export class WebError extends Schema.TaggedError<WebError, { readonly brand: uni
 	message: Schema.String,
 }) {}
 
-export type Found = Omit<Page, "url" | "via">;
+export interface Found {
+	readonly finalUrl: string;
+	readonly title: Option.Option<string>;
+	readonly caveat: Option.Option<string>;
+	readonly body: Body;
+}
 
 export interface Source<Name extends string = string, Needs = HttpClient.HttpClient> {
 	readonly via: Name;

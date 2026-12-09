@@ -9,7 +9,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { Body, type Page, PublicUrl } from "#src/client/web/index.ts";
-import { cacheRootOf, noStoreLayer, Store, storeLayer } from "./index.ts";
+import { Store, cacheRootOf, noStoreLayer, storeLayer } from "./index.ts";
 
 const root = `${Bun.env["TMPDIR"] ?? "/tmp"}/web-cache-${String(process.pid)}`;
 

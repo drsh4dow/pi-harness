@@ -10,7 +10,7 @@ import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#src/primitives/scratch.fixture.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { agentTools, pluginFiles } from "./plugin.ts";
 
 const repoRoot = `${import.meta.dirname}/../../..`;

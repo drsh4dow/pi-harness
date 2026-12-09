@@ -1,0 +1,39 @@
+id: no-globalthis-bun-store
+language: TypeScript
+severity: error
+message: "Read and write disk through the src/client/ folder that owns the file, such as Store from #src/client/web-cache/index.ts. Add a client for a new store."
+ignores:
+   - src/client/**
+   - devtools/**
+   - "**/*.test.ts"
+   - "**/*.fixture.ts"
+   - "**/*.scenario.ts"
+utils:
+   bun:
+      kind: member_expression
+      all:
+         - has: { field: object, regex: ^globalThis$ }
+         - has: { field: property, regex: ^Bun$ }
+   banned-binding:
+      kind: object_pattern
+      has:
+         any:
+            - { kind: shorthand_property_identifier_pattern, regex: ^(file|write)$ }
+            - kind: object_assignment_pattern
+              has: { field: left, regex: ^(file|write)$ }
+            - kind: pair_pattern
+              has: { field: key, regex: ^\W?(file|write)\W?$ }
+rule:
+   any:
+      - kind: member_expression
+        all:
+           - has: { field: object, matches: bun }
+           - has: { field: property, regex: ^(file|write)$ }
+      - kind: variable_declarator
+        all:
+           - has: { field: value, matches: bun }
+           - has: { field: name, matches: banned-binding }
+      - kind: assignment_expression
+        all:
+           - has: { field: right, matches: bun }
+           - has: { field: left, matches: banned-binding }

@@ -21,7 +21,7 @@ if (process.argv[2] === "--version") {
 }
 `;
 
-const linked = ["package.json", "node_modules", "src", ".gitignore", "devtools/harness.ts", "devtools/prompts/state"];
+const linked = ["package.json", "node_modules", "src", ".gitignore", "devtools/harness", "devtools/prompts/state"];
 
 const scratchHarness = (tmp: string) =>
 	Effect.gen(function* () {

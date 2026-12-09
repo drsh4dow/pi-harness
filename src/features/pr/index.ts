@@ -19,8 +19,6 @@ export { Authorization, gate } from "./gate.ts";
 
 export { mergeRequestOf, publishesPr } from "./merge-request.ts";
 
-export { pin, type ReviewTarget } from "./verdict.ts";
-
 const changed = (label: string, from: string, to: string) => (from === to ? [] : [`${label} ${from} -> ${to}`]);
 
 const shortSha = Str.slice(0, 7);

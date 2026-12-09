@@ -4,7 +4,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-import { recordVerdict, type VerdictRecord, verdictsOf } from "./index.ts";
+import { recordVerdict, verdictsOf } from "./index.ts";
+import type { VerdictRecord } from "./index.ts";
 
 const recordAt = (head: string): VerdictRecord => ({
 	repo: "o/r",

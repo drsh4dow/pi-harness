@@ -1,5 +1,5 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import { contentText, type ToolCall } from "@earendil-works/pi-ai";
+import { type ToolCall, contentText } from "@earendil-works/pi-ai";
 import { type FileEntry, parseSessionEntries } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
@@ -7,17 +7,17 @@ import * as Str from "effect/String";
 
 import {
 	type Call,
-	callOf,
 	type DelegateCall as GateDelegateCall,
+	type GuideEvent,
+	callOf,
 	delegateCallOf,
 	editedPaths,
 	firedBy,
 	firedByDelegates,
-	type GuideEvent,
 	stringArg,
 } from "#src/features/guide-gate/index.ts";
 import type { GuideOnDisk, Library } from "./guides.ts";
-import { noOffer, type Offer, offerOf, type Role } from "./offer.ts";
+import { type Offer, type Role, noOffer, offerOf } from "./offer.ts";
 
 export type Scope = "product" | "harness" | "trial";
 

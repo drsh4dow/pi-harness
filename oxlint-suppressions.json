@@ -1,9 +1,4 @@
 {
-	"agent/extensions/owned-work/index.ts": {
-		"no-restricted-imports": {
-			"count": 1
-		}
-	},
 	"devtools/cases/args.ts": {
 		"sort-imports": {
 			"count": 1
@@ -74,106 +69,6 @@
 			"count": 1
 		}
 	},
-	"devtools/usage/session.ts": {
-		"sort-imports": {
-			"count": 3
-		}
-	},
-	"src/client/agy/held.test.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
-	"src/client/agy/index.test.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
-	"src/client/github/gh/index.ts": {
-		"sort-imports": {
-			"count": 2
-		}
-	},
-	"src/client/github/verdicts/index.test.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
-	"src/client/pi/cli/index.test.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
-	"src/client/providers/claude-usage/index.test.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
-	"src/client/terminals/hc/index.test.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
-	"src/client/terminals/hc/index.ts": {
-		"sort-imports": {
-			"count": 2
-		}
-	},
-	"src/client/terminals/systemd/index.test.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
-	"src/client/web-cache/index.test.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
-	"src/client/web/exa.test.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
-	"src/client/web/github.ts": {
-		"sort-imports": {
-			"count": 2
-		}
-	},
-	"src/client/web/guard.test.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
-	"src/client/web/guard.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
-	"src/client/web/index.ts": {
-		"sort-imports": {
-			"count": 2
-		}
-	},
-	"src/client/web/search.test.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
-	"src/client/web/sites.ts": {
-		"sort-imports": {
-			"count": 2
-		}
-	},
-	"src/client/web/sources.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
-	"src/client/web/web.fixture.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
 	"src/features/agy-plugin/dispatch.ts": {
 		"sort-imports": {
 			"count": 1
@@ -200,9 +95,6 @@
 		}
 	},
 	"src/features/agy-root/index.ts": {
-		"no-restricted-imports": {
-			"count": 2
-		},
 		"sort-imports": {
 			"count": 1
 		}
@@ -210,11 +102,6 @@
 	"src/features/agy-root/no-agy-for-claude.scenario.ts": {
 		"sort-imports": {
 			"count": 1
-		}
-	},
-	"src/features/agy-root/patch.test.ts": {
-		"no-restricted-imports": {
-			"count": 4
 		}
 	},
 	"src/features/cache/index.test.ts": {
@@ -237,18 +124,7 @@
 			"count": 1
 		}
 	},
-	"src/features/claude-accounts/accounts.test.ts": {
-		"no-restricted-globals": {
-			"count": 1
-		},
-		"no-restricted-properties": {
-			"count": 3
-		}
-	},
 	"src/features/claude-accounts/accounts.ts": {
-		"no-restricted-properties": {
-			"count": 1
-		},
 		"sort-imports": {
 			"count": 1
 		}
@@ -293,19 +169,6 @@
 			"count": 1
 		}
 	},
-	"src/features/cost/index.ts": {
-		"sort-imports": {
-			"count": 2
-		}
-	},
-	"src/features/footer/index.ts": {
-		"no-restricted-imports": {
-			"count": 2
-		},
-		"sort-imports": {
-			"count": 1
-		}
-	},
 	"src/features/guide-gate/gate.test.ts": {
 		"sort-imports": {
 			"count": 2
@@ -322,14 +185,6 @@
 		}
 	},
 	"src/features/loaded/context.test.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
-	"src/features/loaded/extension.ts": {
-		"no-restricted-imports": {
-			"count": 1
-		},
 		"sort-imports": {
 			"count": 1
 		}
@@ -494,11 +349,6 @@
 			"count": 1
 		}
 	},
-	"src/features/owned-work/review/review.ts": {
-		"sort-imports": {
-			"count": 1
-		}
-	},
 	"src/features/owned-work/session/bridge.ts": {
 		"sort-imports": {
 			"count": 1
@@ -550,9 +400,6 @@
 		}
 	},
 	"src/features/prompt/agy/index.ts": {
-		"no-restricted-imports": {
-			"count": 1
-		},
 		"sort-imports": {
 			"count": 3
 		}
@@ -563,11 +410,8 @@
 		}
 	},
 	"src/features/prompt/extension.ts": {
-		"no-restricted-imports": {
-			"count": 1
-		},
 		"sort-imports": {
-			"count": 3
+			"count": 1
 		}
 	},
 	"src/features/prompt/fitting.ts": {
@@ -591,11 +435,6 @@
 		}
 	},
 	"src/features/prompt/routing.test.ts": {
-		"no-restricted-imports": {
-			"count": 1
-		}
-	},
-	"src/features/prompt/skills.test.ts": {
 		"no-restricted-imports": {
 			"count": 1
 		}
@@ -634,9 +473,6 @@
 		}
 	},
 	"src/features/usage/index.ts": {
-		"no-restricted-imports": {
-			"count": 1
-		},
 		"sort-imports": {
 			"count": 3
 		}

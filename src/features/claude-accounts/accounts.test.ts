@@ -1,5 +1,6 @@
-import { afterEach, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
+import type { StreamOptions } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
 import * as Arr from "effect/Array";
@@ -197,11 +198,7 @@ test("ultra-b refuses an API key at login and stores nothing", () =>
 		}),
 	));
 
-const realFetch = globalThis.fetch;
-
-afterEach(() => {
-	globalThis.fetch = realFetch;
-});
+type Fetch = NonNullable<StreamOptions["fetch"]>;
 
 const sent = Effect.fn("sent")(function* ({
 	credentials,
@@ -216,8 +213,8 @@ const sent = Effect.fn("sent")(function* ({
 }) {
 	const requests: Array<{ readonly url: string; readonly headers: Headers }> = [];
 
-	globalThis.fetch = Object.assign(
-		(...[url, init]: Parameters<typeof fetch>) => {
+	const fetch: Fetch = Object.assign(
+		(...[url, init]: Parameters<Fetch>) => {
 			requests.push({
 				url: Predicate.isString(url) || "href" in url ? url.toString() : url.url,
 				headers: new Headers(init?.headers),
@@ -225,7 +222,7 @@ const sent = Effect.fn("sent")(function* ({
 
 			return Promise.resolve(reply());
 		},
-		{ preconnect: realFetch.preconnect },
+		{ preconnect: Function.constVoid },
 	);
 
 	const models = modelsWith(credentials, limited);
@@ -237,7 +234,7 @@ const sent = Effect.fn("sent")(function* ({
 
 	const context = { messages: [{ role: "user" as const, content: "hi", timestamp: 0 }] };
 
-	const message = yield* Effect.promise(() => models.completeSimple(model, context));
+	const message = yield* Effect.promise(() => models.completeSimple(model, context, { fetch }));
 
 	return { requests, message };
 });

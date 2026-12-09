@@ -32,6 +32,28 @@ export const stdoutOf = <Failure>({
 		),
 	);
 
+export const combinedOutputOf = ({
+	command,
+	succeedsOn,
+}: {
+	readonly command: ChildProcess.Command;
+	readonly succeedsOn: ReadonlyArray<number>;
+}): Effect.Effect<string, string, ChildProcessSpawner.ChildProcessSpawner> =>
+	Effect.flatMap(ChildProcessSpawner.ChildProcessSpawner, (spawner) =>
+		spawner.spawn(command).pipe(
+			Effect.flatMap((handle) =>
+				Effect.all({ code: handle.exitCode, output: text(handle.all) }, { concurrency: 2 }),
+			),
+			Effect.scoped,
+			Effect.mapError((error) => error.message),
+			Effect.filterOrFail(
+				({ code }) => succeedsOn.includes(code),
+				({ output }) => Str.trim(output),
+			),
+			Effect.map(({ output }) => output),
+		),
+	);
+
 export const stdoutOfBinary = <Failure>({
 	binary,
 	args,
@@ -67,4 +89,9 @@ export const passthrough = ({
 		});
 
 		return Effect.scoped(Effect.flatMap(spawner.spawn(command), (handle) => handle.exitCode));
+	});
+
+export const exitWith = (code: number) =>
+	Effect.sync(() => {
+		process.exitCode = code;
 	});

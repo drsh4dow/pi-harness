@@ -1,9 +1,8 @@
-import type { Model, ProviderStreams, StreamOptions } from "@earendil-works/pi-ai";
-import { anthropicMessagesApi } from "@earendil-works/pi-ai/compat";
+import type { Model } from "@earendil-works/pi-ai";
 import { createProvider, hasApi, type Provider } from "@earendil-works/pi-ai/models";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import * as Arr from "effect/Array";
-import * as DateTime from "effect/DateTime";
+import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -11,7 +10,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { piHost } from "#src/client/pi/index.ts";
-import { backAt } from "#src/client/providers/index.ts";
+import { anthropicLimitWatchedApi } from "#src/client/providers/index.ts";
 
 type ApiKeyAuth = NonNullable<Provider["auth"]["apiKey"]>;
 
@@ -135,38 +134,6 @@ const authOf = (login: Login, { oauth }: Anthropic) => {
 	}
 };
 
-const tooManyRequests = 429;
-
-const limitWatched = (api: ProviderStreams, limited: (back: DateTime.Utc) => void): ProviderStreams => {
-	const watching =
-		(fetch: typeof globalThis.fetch) =>
-		(...request: Parameters<typeof fetch>) =>
-			accountsHost.run(
-				Effect.gen(function* () {
-					const response = yield* Effect.promise(() => fetch(...request));
-					const now = yield* DateTime.now;
-
-					if (response.status === tooManyRequests) {
-						limited(backAt({ headers: response.headers, now }));
-					}
-
-					return response;
-				}),
-			);
-
-	const watched = (options?: StreamOptions) => {
-		const fetch = options?.fetch ?? globalThis.fetch;
-
-		return { ...options, fetch: Object.assign(watching(fetch), { preconnect: fetch.preconnect }) };
-	};
-
-	return {
-		...api,
-		stream: (model, context, options) => api.stream(model, context, watched(options)),
-		streamSimple: (model, context, options) => api.streamSimple(model, context, watched(options)),
-	};
-};
-
 export const accountProvider = ({
 	anthropic,
 	account,
@@ -176,7 +143,7 @@ export const accountProvider = ({
 	account: Account;
 	limited: (back: DateTime.Utc) => void;
 }): Provider => {
-	const api = limitWatched(anthropicMessagesApi(), limited);
+	const api = anthropicLimitWatchedApi(limited);
 
 	return createProvider({
 		id: account.id,

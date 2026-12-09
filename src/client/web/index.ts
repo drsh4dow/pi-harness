@@ -5,16 +5,18 @@ import type * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { Exa, ExaError, exaLayer, type Hit, type SearchRequest } from "./exa/index.ts";
+import { Exa, ExaError, type Hit, type SearchRequest, exaLayer } from "./exa/index.ts";
 import { githubTokenLayer } from "./github.ts";
-import { guardedHttp, nodeTransport, type PublicUrl } from "./guard.ts";
-import { type Page, WebError } from "./page.ts";
+import { type PublicUrl, guardedHttp, nodeTransport } from "./guard.ts";
+import { WebError } from "./page.ts";
 import { parallelSearch } from "./parallel.ts";
-import { readPage } from "./sources.ts";
+import { type Page, readPage } from "./sources.ts";
 
 export { PublicUrl } from "./guard.ts";
 
-export { Body, WebError, type Page } from "./page.ts";
+export { Body, WebError } from "./page.ts";
+
+export { type Page } from "./sources.ts";
 
 export { Limit, type SearchRequest } from "./exa/index.ts";
 

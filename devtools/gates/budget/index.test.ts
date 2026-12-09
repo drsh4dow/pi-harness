@@ -175,15 +175,17 @@ test.concurrent("finish exits 1 while a count is left and changes nothing", () =
 		}),
 	));
 
+const atZero = {
+	"markdown-paths.txt": "README.md\ndocs/*\n",
+	"src/a.ts": "export const same = (left: number, right: number) => left === right;\n",
+	"oxlint-suppressions.json": "{}\n",
+	"budget.txt": "",
+};
+
 test.concurrent("finish at zero deletes every baseline and the budget, and puts the raw calls back", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const dir = yield* fixtureRepo("zero", {
-				"markdown-paths.txt": "README.md\ndocs/*\n",
-				"src/a.ts": "export const same = (left: number, right: number) => left === right;\n",
-				"oxlint-suppressions.json": "{}\n",
-				"budget.txt": "",
-			});
+			const dir = yield* fixtureRepo("zero", atZero);
 
 			const code = yield* codeOf(dir, [...budget, "finish"]);
 			const written = yield* jsonIn(dir, "package.json");
@@ -205,6 +207,54 @@ test.concurrent("finish at zero deletes every baseline and the budget, and puts 
 					checkInputs: { lint: ["src"] },
 				},
 				left: [],
+			});
+		}),
+	));
+
+const rawManifest = `{
+	"type": "module",
+	"scripts": {
+		"lint": "bun devtools/gates/budget/index.ts oxlint src",
+		"markdown": "bun devtools/gates/budget/index.ts sh devtools/markdown.sh markdown-paths.txt",
+		"sg": "ast-grep scan src",
+		"boundaries": "depcruise src"
+	},
+	"devDependencies": { "@ast-grep/cli": "0.51.3", "@swc/core": "1.16.22", "dependency-cruiser": "18.9.0", "oxlint": "1.95.0" }
+}
+`;
+
+const knipConfig = (budgetIgnores: string) => `{
+	"entry": ["src/a.ts!"],
+	"project": ["src/**/*.ts!"],
+	"ignoreDependencies": [
+		// dependency-cruiser loads it for "parser": "swc" in .dependency-cruiser.json
+		"@swc/core",
+${budgetIgnores}	],
+}
+`;
+
+const budgetIgnores = `		// devtools/gates/budget/index.ts runs them until bun devtools/gates/budget/index.ts finish puts their raw calls back in package.json
+		"@ast-grep/cli",
+		"dependency-cruiser",
+`;
+
+test.concurrent("finish at zero drops the budget's tools from knip's ignoreDependencies, and knip passes", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const dir = yield* fixtureRepo("knip", {
+				...atZero,
+				"package.json": rawManifest,
+				"knip.jsonc": knipConfig(budgetIgnores),
+			});
+
+			const finished = yield* codeOf(dir, [...budget, "finish"]);
+			const written = yield* textIn(dir, "knip.jsonc");
+			const knip = yield* run({ cwd: dir, command: ["node_modules/.bin/knip", "--no-progress"] });
+
+			expect({ finished, written, knip }).toEqual({
+				finished: 0,
+				written: knipConfig(""),
+				knip: { code: 0, stdout: "", output: "" },
 			});
 		}),
 	));
