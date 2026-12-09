@@ -2,7 +2,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { cacheHomeOf, claimHeld, heldEvents } from "#src/client/agy/index.ts";
+import { claimHeld, heldEvents } from "#src/client/agy/index.ts";
+import { cacheHomeOf } from "#src/primitives/env.ts";
 
 const events = ["PreToolUse edit .ts", "a/b%c", "commit"];
 

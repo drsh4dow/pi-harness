@@ -2,10 +2,10 @@
 
 **Agents that plan with you, work while you're away, and show every step.**
 
-pi-harness is a config folder for the [pi](https://github.com/earendil-works/pi) coding agent, plus panels for the [Herdr](https://herdr.dev/) terminal app. You say what you want in plain words. The agent picks a workflow, agrees the plan with you, builds it with helper agents, and proves it works before it calls the job done.
+pi-harness is a config folder for the [pi](https://github.com/earendil-works/pi) coding agent, plus panels for the [Herdr](https://herdr.dev/) terminal app. The agent picks a workflow, agrees the plan with you, builds it with helper agents, and proves it works before it calls the job done.
 
 > [!WARNING]
-> This repo is my personal agent setup, tested only on Linux. I do not guarantee compatibility with other systems or non-breaking changes. You can fork it, study it, or adapt it to your preferences.
+> This repo is my personal agent setup, tested only on Linux. I do not guarantee compatibility with other systems or non-breaking changes.
 
 ![A finished run in Herdr. On the left, the agent's report names the steps it skipped and the rules that changed its decisions. On the right, the Trace panel shows every step of its workflow, checked or skipped with a reason.](docs/media/hero.png)
 
@@ -23,7 +23,7 @@ You need Linux, because helper agents run in systemd user slices, plus [Herdr](h
 bun add -g @earendil-works/pi-coding-agent
 ```
 
-pi keeps its own config in `~/.pi`. If you already have one, move it aside with `mv ~/.pi ~/.pi.bak`. Then:
+If you already have a `~/.pi`, move it aside with `mv ~/.pi ~/.pi.bak`. Then:
 
 ```bash
 git clone https://github.com/drsh4dow/pi-harness.git ~/.pi
@@ -54,7 +54,7 @@ The agent restates your goal, suggests what an expert would add, and lists the c
 1. agree. 2. agree. Run autonomously until done, and dogfood it.
 ```
 
-"Dogfood it" means use the result like a real user would. The agent works in its own git worktree, hands parts to helper agents, checks each part, and opens one pull request for you. A question only you can answer becomes a card in the Actions panel, and the agent carries on with its best guess. Come back and ask "what is waiting on me?".
+"Dogfood it" means use the result like a real user would. The agent works in its own git worktree, hands parts to helper agents, checks each part, and opens one pull request for you. A question only you can answer becomes a card in the Actions panel, and the agent carries on with its best guess.
 
 ### Review through pull requests
 
@@ -70,7 +70,7 @@ Say "pause so a fresh session can resume". The agent writes a resume note into `
 
 ### Make it explain itself
 
-`/skill:wait-what` restates the last reply in plain words, with a little context. `/skill:unslop` rewrites any text so it stops reading like a machine wrote it.
+`/skill:wait-what` restates the last reply in plain words. `/skill:unslop` rewrites any text so it stops reading like a machine wrote it.
 
 ## What you see
 
@@ -123,14 +123,14 @@ pi runs Google's Antigravity CLI, `agy`, as the main agent when you pick one of 
 2. Run `agy` and choose **Google OAuth** to sign in through your browser. Once you are signed in, `agy usage --json` prints `"status":"SUCCESS"`.
 3. Turn off training on your data, as the next section shows.
 
-Before pi starts `agy`, it builds the hook bundle `agent/build/cmd/agy-hook.js` and writes the following into the config that `agy` itself reads, under `~/.gemini`:
+Before pi starts `agy`, it builds the hook bundle `agent/build/cmd/agy-hook.js` and writes two entries into the config of `agy`:
 
 - The `pi-harness` plugin, in `~/.gemini/config/plugins/pi-harness/`. The plugin holds `plugin.json`, `hooks.json`, and the `pi-root`, `pi-leaf` and `pi-read-only` agents. The hooks point at `agent/bin/agy-hook` in this checkout.
 - The key `"toolPermission": "always-proceed"`, in `~/.gemini/antigravity-cli/settings.json`. With that key, `agy` asks for no permissions. pi keeps every other key in the file.
 
 pi refuses to start `agy` while `settings.json` holds anything other than a JSON object, and names the file. Fix or delete the file and send your message again. pi's `delegate` tool and `ow-spawn` write the plugin and the key the same way before each agy helper agent.
 
-`agy` reads that config in every session, so every `agy` session on this machine runs under the harness, and no launcher or environment variable turns the harness on. A session you start by typing `agy` in a shell still runs the default agent of `agy`, not `pi-root`, because no `agy` setting picks the main agent.
+`agy` reads that config in every session, so every `agy` session on this machine runs under the harness. A session you start by typing `agy` in a shell still runs the default agent of `agy`, not `pi-root`, because no `agy` setting picks the main agent.
 
 `agy` loads its global rule files, such as `~/.gemini/GEMINI.md`, into every session, on top of the harness prompt. So pi refuses to start `agy` while one holds text, as the main agent or as a helper agent, and names each such file with its size in bytes. A missing file, an empty or whitespace-only file, or a link to `/dev/null` passes. For the main agent, the refusal is a notice in pi. Empty the file and send your message again.
 
@@ -140,21 +140,19 @@ Section 5 of the [Antigravity terms](https://antigravity.google/terms/) says Goo
 
 ### Pick an agy model in pi
 
-1. Open pi in a Herdr terminal, in the repo you want to work on.
-2. Type `/model` and pick `antigravity/gemini-4-neon`. Once pi first connects to `agy`, the list also holds every other model `agy` reports.
-3. Press Shift+Tab until the thinking level reads `xhigh`.
+Type `/model` in pi and pick `antigravity/gemini-4-neon`. Once pi first connects to `agy`, the list also holds every other model `agy` reports.
 
-The tracked `agent/settings.json` sets `antigravity/gemini-4-neon` to `xhigh` in `modelThinkingLevels` and lists it in `enabledModels`. If you replace that file with your own, copy both entries. `/model` shows only the models on an `enabledModels` list. With the `modelThinkingLevels` entry, a `/model` switch to `gemini-4-neon` from another model runs at `xhigh`, and `pi -c` restores it.
+The tracked `agent/settings.json` sets `antigravity/gemini-4-neon` to `xhigh` in `modelThinkingLevels` and lists it in `enabledModels`, the list of models `/model` shows. With that `modelThinkingLevels` entry, a `/model` switch to `gemini-4-neon` from another model runs at `xhigh`, and `pi -c` restores it. If you replace the file with your own, copy both entries.
 
 You can start pi on the model with `pi --model antigravity/gemini-4-neon:xhigh`.
 
 Your first message to an agy model starts `agy acp --agent pi-root --add-dir ${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/skill-mask` in the current folder. An `/agy mode`, `/agy login`, `/agy logout` or `/agy sessions` command starts it too, under any model. The added folder keeps the skills in `~/.agents/skills` out of every agy prompt, as pi keeps them out of its own. That `agy` process gets pi's own environment without its `PI_OWNED_WORK_*` variables, plus `PI_OWNED_WORK_ROLE=root`, `PI_OWNED_WORK_SOCK` while the control socket is open, and `agent/bin` first on `PATH`, because no `agy` setting can set `PATH`.
 
-`run_command` in `agy` runs with the `bin` folder of `agy` first on `PATH`, followed by the `PATH` of the process that started `agy`. So `git` and `gh` in `run_command` run the harness shims in `agent/bin`, with their push guard and merge gate.
+`run_command` in `agy` puts the `bin` folder of `agy` before that `PATH`, so its `git` and `gh` run the harness shims in `agent/bin`, with their push guard and merge gate.
 
 When the session starts, the plugin's `SessionStart` hook runs `agent/bin/agy-prompt` of this checkout by its full path, and adds the root prompt it prints to the conversation. Its `PreToolUse` hook is the gate, so the main agent hands every edit in the repo to a helper agent.
 
-pi sends `agy` your messages. pi's `/compact` and automatic compaction do nothing on an agy model, because `agy` keeps its own context. A pi session that never picks an agy model and runs none of those `/agy` commands starts no `agy` and installs no plugin.
+pi's `/compact` and automatic compaction do nothing on an agy model, because `agy` keeps its own context.
 
 ### How the agy main agent starts work
 
@@ -162,21 +160,19 @@ An agy session has none of pi's `watch`, `serve`, `delegate`, `group`, `cancel` 
 
 Each subcommand's work joins the same ledger as the work of pi's own tools, with its pane in Herdr's agents list.
 
-The main agent starts work with `ow` and ends its turn. pi wakes it with each result in a new turn, and you can talk to it meanwhile. `ow wait` blocks until a job is ready, but it hands over no result. `agy` moves a command that runs longer than about 10 seconds to the background, so a result that `ow wait` handed over could land in output no one reads.
-
-`ow` runs only inside pi.
+The main agent starts work with `ow` and ends its turn. pi wakes it with each result in a new turn, and you can talk to it meanwhile. `ow wait` blocks until a job is ready but hands over no result, because `agy` moves a command that runs longer than about 10 seconds to the background, where no one reads its output.
 
 ### How agy outside pi starts helper agents
 
-An `agy` you start in a shell has no control socket. Its prompt tells it to start each helper agent with `agent/bin/ow-spawn`, in an hc terminal of its own. `ow-spawn --help` prints the `hc run` line that starts it, starts nothing and exits 0. Each flag is the kebab-case name of a pi `delegate` tool parameter, with the same meaning and checks. `ow-spawn` has no flag for `continues`, so it cannot rerun a finished helper agent.
+An `agy` you start in a shell has no control socket. Its prompt tells it to start each helper agent with `agent/bin/ow-spawn`. `ow-spawn --help` prints the `hc run` line that starts it, starts nothing and exits 0. Each flag is the kebab-case name of a pi `delegate` tool parameter, with the same meaning and checks. `ow-spawn` has no flag for `continues`, so it cannot rerun a finished helper agent.
 
 That session then works in this order:
 
 1. It runs that `hc run` line, since `ow-spawn` runs only inside a terminal that `hc run --name` started.
-2. It waits with `hc wait --children all --timeout <seconds>`. A reply with `"reason":"timeout"` means a helper agent still runs, so it waits again. The timeout only sets how long one `hc wait` lasts, so a helper agent has no time limit.
-3. It reads each result with `hc read <name> | grep "^ow-spawn:"`. The helper agent's own output fills the rest of the terminal, so this prints only the lines `ow-spawn` writes.
+2. It waits with `hc wait --children all --timeout <seconds>`. A reply with `"reason":"timeout"` means a helper agent still runs, so it waits again. The timeout bounds one `hc wait`, not the helper agent.
+3. It reads each result with `hc read <name> | grep "^ow-spawn:"`.
 
-`ow-spawn` labels its terminal for Herdr's agents list, and runs the helper agent in that terminal, inside a systemd user slice. An agy helper agent's `agy` log sits beside its session file as `<session>.agy.log`. When the helper agent exits, `ow-spawn` prints one of these last lines:
+An agy helper agent's `agy` log sits beside its session file as `<session>.agy.log`. When the helper agent exits, `ow-spawn` prints one of these last lines:
 
 ```text
 ow-spawn: answered answer=<answer file>
@@ -193,15 +189,15 @@ With `--reviews <pr>`, the helper agent ends its answer with a `VERDICT:` line. 
 
 - `agy` has no hook that runs before it compacts a conversation, so an agy session gets no harness compaction summary.
 - `agy` lets a tool call through when its `PreToolUse` hook exits non-zero, prints bad JSON or nothing, or times out. The harness hook prints an explicit deny when its own code fails. A read-only agy helper agent and an agy reviewer run as the `pi-read-only` agent, which has no `write_file` and no `edit_file` tool, though its `run_command` can still write. The main agent has both tools, so nothing blocks its writes in the repo when the hook never answers.
-- A failing `SessionStart` hook does not stop the session. The session runs without the harness prompt. `ow-spawn` runs `agy-prompt` before each agy helper agent and refuses to start one when it fails, but pi does not check it before the main agent starts.
+- A failing `SessionStart` hook does not stop the session, which then runs without the harness prompt. `ow-spawn` runs `agy-prompt` before each agy helper agent and refuses to start one when it fails, but pi does not check it before the main agent starts.
 - When you switch to an agy model in the middle of a pi session, pi sends `agy` the earlier visible conversation as one block of context, cut to 24,000 characters.
 - A pi model you switch to after an agy model reads each agy tool output cut to its first 2,000 characters, with a line that gives the full length. The transcript row shows up to 20,000.
 - A hook deny fails only the denied tool call, with `tool call denied by pre-tool hook: ...`, and the turn goes on. A turn that `agy` fails reads as `stopReason: "error"`, or as an answer with no text.
-- An `agy` you start yourself in a shell runs the harness `git` and `gh` shims only when the `PATH` of your shell holds `agent/bin`. Otherwise it runs the real `git` and `gh`, with no push guard and no merge gate.
+- An `agy` you start yourself in a shell runs the harness `git` and `gh` shims only when the `PATH` of your shell holds `agent/bin`.
 - Each agy helper agent waits on `agy usage --json` before it starts. It waits on the plugin install too when the installed plugin differs from the one pi writes.
 - A helper agent that `ow-spawn` starts runs with `PI_PROGRAM_STATUS=0`, so it reports no working or idle status to `hc`. `hc wait --children all` counts it as working until it exits.
 - Two launches that install the plugin at the same moment are untested.
-- Section 6 of the [Antigravity terms](https://antigravity.google/terms/) forbids using Antigravity OAuth tokens outside the Antigravity runtime, modifying or bypassing that runtime, and using it as a raw model proxy for another agent loop. The harness runs unmodified `agy` through its ACP server, flags, settings file, custom agents, plugins and hooks. It reads no `agy` token, and pi never sends its own system prompt, tools or compaction prompts to `agy`.
+- Section 6 of the [Antigravity terms](https://antigravity.google/terms/) forbids using Antigravity OAuth tokens outside the Antigravity runtime, modifying or bypassing that runtime, and using it as a raw model proxy for another agent loop. The harness runs unmodified `agy` through its ACP server, flags, settings, agents, plugins and hooks, and reads no `agy` token. pi never sends its own system prompt, tools or compaction prompts to `agy`.
 
 ## Coming from pi-setup
 

@@ -11,7 +11,7 @@ import * as Str from "effect/String";
 
 import { writeAtomic } from "#src/client/files/index.ts";
 import { type Page, WebError } from "#src/client/web/index.ts";
-import { variable } from "#src/primitives/env.ts";
+import { cacheHomeOf } from "#src/primitives/env.ts";
 
 export interface SavedFile {
 	readonly path: string;
@@ -114,15 +114,8 @@ const pruneWith = (fs: FileSystem.FileSystem, root: string) =>
 		yield* Effect.forEach(stale, (name) => Effect.ignore(fs.remove(`${root}/${name}`, { recursive: true })));
 	}).pipe(Effect.ignore);
 
-type Env = Readonly<Record<string, string | undefined>>;
-
-export const cacheRootOf = (env: Env): Option.Option<string> =>
-	Option.map(
-		Option.orElse(variable(env)("XDG_CACHE_HOME"), () =>
-			Option.map(variable(env)("HOME"), (home) => `${home}/.cache`),
-		),
-		(cache) => `${cache}/pi-web`,
-	);
+export const cacheRootOf = (env: Readonly<Record<string, string | undefined>>): Option.Option<string> =>
+	Option.map(cacheHomeOf(env), (cache) => `${cache}/pi-web`);
 
 export const noStoreLayer: Layer.Layer<Store> = Layer.succeed(
 	Store,

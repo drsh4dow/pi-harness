@@ -11,7 +11,7 @@ export { agyBaseModel, registerAcp } from "./acp.ts";
 
 export { buildHook, type HookBuild, hookDrifted, hookFiles, inlinedHookBuild, rerunHook } from "./bundle.ts";
 
-export { cacheHomeOf, claimHeld, type Conversation, heldEvents } from "./held.ts";
+export { claimHeld, type Conversation, heldEvents } from "./held.ts";
 
 export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "./hook.ts";
 

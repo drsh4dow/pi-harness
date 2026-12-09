@@ -9,7 +9,6 @@ import {
 	PI_OWNED_WORK_BRIEF,
 	type PiCall,
 	agyHostOf,
-	cacheHomeOf,
 	claimHeld,
 	heldEvents,
 	piCallOf,
@@ -25,7 +24,7 @@ import { contextLabelOf, guideFilesIn, loadGuides, loadedFrom, publishContext } 
 import { refusal } from "#src/features/orchestrator-guard/index.ts";
 import { guidesFor } from "#src/features/prompt/index.ts";
 import { foldersIn, publishState, reportOn } from "#src/features/state-folder/index.ts";
-import { variable } from "#src/primitives/env.ts";
+import { cacheHomeOf, variable } from "#src/primitives/env.ts";
 import type { Handlers } from "./dispatch.ts";
 
 export type HookServices = Effect.Services<ReturnType<typeof transcriptTexts>> | StateFolder;

@@ -11,7 +11,6 @@ import {
 	HarnessSession,
 	acpLaunch,
 	buildHook,
-	cacheHomeOf,
 	globalRuleTextMessage,
 	harnessSessionOf,
 	hookFiles,
@@ -22,6 +21,7 @@ import {
 } from "#src/client/agy/index.ts";
 import { controlSocketOf, ownProcess, piHost, reachable } from "#src/client/pi/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
+import { cacheHomeOf } from "#src/primitives/env.ts";
 
 interface Launcher {
 	readonly agentDir: string;
