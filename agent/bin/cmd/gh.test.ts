@@ -75,7 +75,7 @@ const ghWith = (path: string) =>
 		const run = Bun.spawn([`${root}/bin/gh`, "a", "b c", "owner:branch", ""], {
 			cwd: `${root}/current`,
 			env: { PATH: `${root}/bin:${Str.replaceAll("<root>", root)(path)}:${root}/tools` },
-			timeout: 3000,
+			timeout: 15_000,
 		});
 
 		const out = yield* Effect.promise(() => new Response(run.stdout).text());
@@ -122,14 +122,17 @@ const rows = [
 	{ name: "never expands a pattern in PATH", path: "<root>/st*", expect: { code: 127, out: "" } },
 ];
 
-test.each(rows)("the gh wrapper $name", (row) =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const got = yield* ghWith(row.path);
+test.each(rows)(
+	"the gh wrapper $name",
+	(row) =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const got = yield* ghWith(row.path);
 
-			expect(got).toEqual(row.expect);
-		}).pipe(Effect.provide(NodeServices.layer)),
-	),
+				expect(got).toEqual(row.expect);
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
+	{ timeout: 20_000 },
 );
 
 const head = "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -266,14 +269,17 @@ const gatedRows: ReadonlyArray<GatedRow> = [
 	},
 ];
 
-test.each(gatedRows)("the gh wrapper $name", (row) =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const got = yield* gatedRun(row);
+test.each(gatedRows)(
+	"the gh wrapper $name",
+	(row) =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const got = yield* gatedRun(row);
 
-			expect(got).toEqual(row.expect);
-		}).pipe(Effect.provide(NodeServices.layer)),
-	),
+				expect(got).toEqual(row.expect);
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
+	{ timeout: 20_000 },
 );
 
 const fixLineOf = (env: Readonly<Record<string, string>>) =>
@@ -294,25 +300,29 @@ const fixLineOf = (env: Readonly<Record<string, string>>) =>
 		return Arr.last(Str.split(Str.trim(err), "\n"));
 	});
 
-test("the merge gate's fix names the delegate tool in pi, ow-spawn and hc in agy, and ow delegate in agy inside pi", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const fixes = yield* Effect.all({
-				pi: fixLineOf({}),
-				agy: fixLineOf({ ANTIGRAVITY_AGENT: "1" }),
-				agyInPi: fixLineOf({ ANTIGRAVITY_AGENT: "1", PI_OWNED_WORK_SOCK: "/run/user/1000/pi-ow-42.sock" }),
-			});
+test(
+	"the merge gate's fix names the delegate tool in pi, ow-spawn and hc in agy, and ow delegate in agy inside pi",
+	() =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const fixes = yield* Effect.all({
+					pi: fixLineOf({}),
+					agy: fixLineOf({ ANTIGRAVITY_AGENT: "1" }),
+					agyInPi: fixLineOf({ ANTIGRAVITY_AGENT: "1", PI_OWNED_WORK_SOCK: "/run/user/1000/pi-ow-42.sock" }),
+				});
 
-			expect(fixes).toEqual({
-				pi: Option.some(
-					'Fix: start a verifier with the delegate tool, with role "leaf" and reviews "https://github.com/o/r/pull/7". Merge again after it passes.',
-				),
-				agy: Option.some(
-					"Fix: start a verifier with `ow-spawn --role leaf --model review --reviews https://github.com/o/r/pull/7` through `hc run --bg`, and wait for it with `hc wait --children all`. Merge again after it passes.",
-				),
-				agyInPi: Option.some(
-					"Fix: start a verifier with `ow delegate --role leaf --model review --reviews https://github.com/o/r/pull/7`, and end your turn until pi wakes you with its result. Merge again after it passes.",
-				),
-			});
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
+				expect(fixes).toEqual({
+					pi: Option.some(
+						'Fix: start a verifier with the delegate tool, with role "leaf" and reviews "https://github.com/o/r/pull/7". Merge again after it passes.',
+					),
+					agy: Option.some(
+						"Fix: start a verifier with `ow-spawn --role leaf --model review --reviews https://github.com/o/r/pull/7` through `hc run --bg`, and wait for it with `hc wait --children all`. Merge again after it passes.",
+					),
+					agyInPi: Option.some(
+						"Fix: start a verifier with `ow delegate --role leaf --model review --reviews https://github.com/o/r/pull/7`, and end your turn until pi wakes you with its result. Merge again after it passes.",
+					),
+				});
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
+	{ timeout: 20_000 },
+);

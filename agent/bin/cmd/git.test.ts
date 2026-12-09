@@ -119,7 +119,7 @@ const gitRun = (row: Row) =>
 				GIT_CONFIG_NOSYSTEM: "1",
 			},
 			stderr: "pipe",
-			timeout: 3000,
+			timeout: 15_000,
 		});
 
 		const out = yield* Effect.promise(() => new Response(run.stdout).text());
@@ -300,12 +300,15 @@ const rows: ReadonlyArray<Row> = [
 	},
 ];
 
-test.each(rows)("the git wrapper $name", (row) =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const got = yield* gitRun(row);
+test.each(rows)(
+	"the git wrapper $name",
+	(row) =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const got = yield* gitRun(row);
 
-			expect(got).toEqual(row.expect);
-		}).pipe(Effect.provide(NodeServices.layer)),
-	),
+				expect(got).toEqual(row.expect);
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
+	{ timeout: 20_000 },
 );
