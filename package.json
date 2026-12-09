@@ -11,8 +11,7 @@
 		"prepare": "effect-tsgo patch --oxlint --tsrs && git config core.hooksPath .githooks",
 		"fmt": "oxfmt",
 		"fmt:check": "oxfmt --check",
-		"lint": "oxlint src devtools agent/extensions agent/bin",
-		"types": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/tsbuildinfo",
+		"lint": "bun devtools/gates/budget/index.ts oxlint src devtools agent/extensions agent/bin",
 		"test": "sh devtools/test.sh",
 		"test:skills": "sh devtools/test.sh ./agent/skills/runbook ./agent/skills/writing-good-tickets ./agent/skills/dumpfile ./agent/skills/dunstify/scripts ./.pi/skills/verify-pi-harness",
 		"test:templates": "sh devtools/test.sh ./agent/skills/dunstify/templates",
@@ -20,11 +19,16 @@
 		"prompts": "bun devtools/prompts/index.ts",
 		"cases": "bun devtools/cases/index.ts",
 		"usage": "bun devtools/usage/index.ts",
-		"check": "bun run --parallel fmt:check lint types boundaries sg width knip test",
-		"boundaries": "depcruise src devtools agent/extensions agent/bin --output-type err-long",
-		"sg": "ast-grep scan src devtools agent/extensions agent/bin",
-		"knip": "knip --no-progress",
-		"width": "sh devtools/width.sh size-limits.txt src devtools agent/extensions agent/bin"
+		"boundaries": "bun devtools/gates/budget/index.ts depcruise src devtools agent/extensions agent/bin --output-type err-long",
+		"sg": "bun devtools/gates/budget/index.ts ast-grep scan src devtools agent/extensions agent/bin",
+		"knip": "bun devtools/gates/budget/index.ts knip --no-progress",
+		"width": "sh devtools/width.sh size-limits.txt src devtools agent/extensions agent/bin",
+		"file-size": "sh devtools/file-size.sh size-limits.txt",
+		"expiry": "sh devtools/expiry.sh size-limits.txt oxlint.config.ts",
+		"markdown": "bun devtools/gates/budget/index.ts sh devtools/markdown.sh markdown-paths.txt",
+		"registry": "bun devtools/gates/registry.ts --check",
+		"gates": "bun run --parallel expiry fmt:check markdown registry sg file-size width knip lint boundaries",
+		"check": "bun run --parallel expiry fmt:check markdown registry sg file-size width knip lint boundaries test"
 	},
 	"dependencies": {
 		"@effect/platform-node": "4.1.2",
@@ -46,9 +50,9 @@
 		"@swc/core": "1.16.22",
 		"@types/bun": "1.4.4",
 		"@types/node": "26.6.6",
-		"dependency-cruiser": "18.8.0",
+		"dependency-cruiser": "18.9.0",
 		"knip": "6.45.1",
-		"oxfmt": "0.77.0",
+		"oxfmt": "0.81.0",
 		"oxlint": "1.95.0",
 		"tsrs": "7.1.0-beta.tsrs5",
 		"typebox": "1.3.27",
@@ -65,17 +69,10 @@
 			".gitignore",
 			"oxlint.config.ts",
 			"oxlint-effect.json",
-			"tsconfig.json"
-		],
-		"types": [
-			"src",
-			"devtools",
-			"agent/extensions",
-			"agent/bin",
-			"bun.lock",
-			"patches",
-			".gitignore",
-			"tsconfig.json"
+			"tsconfig.json",
+			"oxlint-suppressions.json",
+			"budget.txt",
+			"devtools/gates/budget"
 		],
 		"boundaries": [
 			"src",
@@ -85,7 +82,9 @@
 			"bun.lock",
 			".gitignore",
 			".dependency-cruiser.json",
-			"tsconfig.json"
+			"tsconfig.json",
+			".dependency-cruiser-known-violations.json",
+			"devtools/gates/budget"
 		],
 		"sg": [
 			"src",
@@ -94,7 +93,9 @@
 			"agent/bin",
 			"bun.lock",
 			".gitignore",
-			"sgconfig.yml"
+			"sgconfig.yml",
+			"budget.txt",
+			"devtools/gates/budget"
 		],
 		"width": [
 			"src",
@@ -121,7 +122,19 @@
 			"oxlint-effect.json",
 			".oxfmtrc.json",
 			"bunfig.toml",
-			"sgconfig.yml"
+			"sgconfig.yml",
+			"budget.txt",
+			"devtools/gates/budget"
+		],
+		"expiry": [
+			"size-limits.txt",
+			"oxlint.config.ts"
+		],
+		"registry": [
+			"devtools/cases/cases",
+			"devtools/gates/registry.ts",
+			".oxfmtrc.json",
+			"bun.lock"
 		]
 	},
 	"patchedDependencies": {
