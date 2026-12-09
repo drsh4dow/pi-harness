@@ -1,4 +1,3 @@
-README.md 6217 baseline
 GLOSSARY.md 8000 the single-context domain glossary AGENTS.md names, design.md Item 6, until 2027-03-08
 docs/upstream/pstack-differences.md 7500 the upstream pstack sync ledger, design.md Item 6, until 2027-03-08
 devtools/oxlint/anti-slop/vendor/eslint-stylistic/padding-line-between-statements.ts 6647 vendored anti-slop copy that changes only through its upstream install script, until 2027-03-08
