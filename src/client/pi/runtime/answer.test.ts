@@ -11,7 +11,8 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { assistantReply, scratchFolder } from "#devtools/testing/index.ts";
-import { ChildReply, PiSessions, piSessionsLayer } from "./index.ts";
+import { ChildReply, PiSessions } from "#src/client/pi/sessions/index.ts";
+import { piSessionsLayer } from "./sessions.ts";
 
 const piSessions = Layer.provideMerge(piSessionsLayer, NodeServices.layer);
 

@@ -8,7 +8,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { assistantReply, scratchFolder } from "#devtools/testing/index.ts";
-import { PiSessions, piSessionsLayer } from "./index.ts";
+import { PiSessions } from "#src/client/pi/sessions/index.ts";
+import { piSessionsLayer } from "./sessions.ts";
 
 const piSessions = Layer.provide(piSessionsLayer, NodeServices.layer);
 
