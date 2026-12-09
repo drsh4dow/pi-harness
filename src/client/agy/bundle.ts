@@ -35,8 +35,8 @@ class HookSourcesMoved extends Schema.TaggedError<HookSourcesMoved, { readonly b
 ) {}
 
 export const hookFiles = (agentDir: string): HookFiles => ({
-	entry: `${agentDir}/bin/agy-hook.ts`,
-	outfile: `${agentDir}/build/agy-hook.js`,
+	entry: `${agentDir}/bin/cmd/agy-hook.ts`,
+	outfile: `${agentDir}/build/cmd/agy-hook.js`,
 });
 
 declare global {

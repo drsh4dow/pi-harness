@@ -10,7 +10,7 @@ import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
 
-import { PiCli, piCliLayer, type StagedBrief } from "#src/client/pi/index.ts";
+import { PiCli, type StagedBrief, piCliLayer } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import { modelNameOf, modelOf, modelTable } from "./models.ts";

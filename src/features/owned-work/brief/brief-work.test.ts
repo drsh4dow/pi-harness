@@ -13,10 +13,11 @@ import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
 import type { Static } from "typebox";
 
-import { Design, PiCli, piCliLayer, readStagedBrief, type StagedBrief } from "#src/client/pi/index.ts";
+import { Design, PiCli, type StagedBrief, piCliLayer, readStagedBrief } from "#src/client/pi/index.ts";
 import { callerOf, delegate, host, runtime, started, table } from "#src/features/owned-work/brief.fixture.ts";
-import { type Brief, launch } from "#src/features/owned-work/child.ts";
+import { launch } from "#src/features/owned-work/child.ts";
 import { Tools } from "#src/features/owned-work/session/index.ts";
+import type { Brief } from "#src/features/owned-work/work.ts";
 import { entryKind } from "#src/features/state-folder/index.ts";
 import type { DelegateParams } from "./brief.ts";
 

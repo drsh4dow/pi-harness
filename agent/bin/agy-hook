@@ -1,4 +1,4 @@
 #!/bin/sh
 bin=${0%/*}
-[ -f "$bin/../build/agy-hook.js" ] && exec bun --no-env-file "$bin/../build/agy-hook.js"
-exec bun --no-env-file "$bin/agy-hook.ts"
+[ -f "$bin/../build/cmd/agy-hook.js" ] && exec bun --no-env-file "$bin/../build/cmd/agy-hook.js"
+exec bun --no-env-file "$bin/cmd/agy-hook.ts"

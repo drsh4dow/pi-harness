@@ -1,6 +1,16 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 
-import { SessionManager, type ToolCallEvent } from "@earendil-works/pi-coding-agent";
+import {
+	SessionManager,
+	type SessionShutdownEvent,
+	type SessionStartEvent,
+	type SessionTreeEvent,
+	type ToolCallEvent,
+	type ToolExecutionEndEvent,
+	type ToolResultEvent,
+	type ToolResultEventResult,
+} from "@earendil-works/pi-coding-agent";
+import * as Option from "effect/Option";
 
 import { entryKind, stateFolder } from "#src/features/state-folder/index.ts";
 
@@ -24,32 +34,53 @@ const server = Bun.listen({
 	},
 });
 
-type Feature = ReturnType<ReturnType<typeof stateFolder>>;
+interface Session {
+	readonly sessionManager: SessionManager;
+}
+
+interface Handlers {
+	session_start: (event: SessionStartEvent, ctx: Session) => Promise<void>;
+	session_tree: (event: SessionTreeEvent, ctx: Session) => Promise<void>;
+	tool_call: (event: ToolCallEvent) => Promise<void>;
+	tool_result: (event: ToolResultEvent) => Promise<ToolResultEventResult | undefined>;
+	tool_execution_end: (event: Pick<ToolExecutionEndEvent, "toolCallId">) => void;
+	session_shutdown: (event: SessionShutdownEvent) => Promise<void>;
+}
+
+type HandlerOf = <Name extends keyof Handlers>(event: Name) => Handlers[Name];
+
+const start: SessionStartEvent = { type: "session_start", reason: "startup" };
 
 const featureFor = () => {
 	const entries: Array<unknown> = [];
+	const handlers: Partial<Handlers> = {};
 
 	requests.length = 0;
 
-	const feature = stateFolder({ HOME: home, HC_TERMINAL_SOCKET: socket, HC_TERMINAL_ID: "t1" })({
+	stateFolder({ HOME: home, HC_TERMINAL_SOCKET: socket, HC_TERMINAL_ID: "t1" })({
 		appendEntry: (customType, data) => {
 			entries.push({ customType, data });
 		},
+		on: <Name extends keyof Handlers>(event: Name, handler: Handlers[Name]) => {
+			handlers[event] = handler;
+		},
 	});
 
-	return { feature, entries };
+	const handlerOf: HandlerOf = (event) => Option.getOrThrow(Option.fromUndefinedOr(handlers[event]));
+
+	return { handlerOf, entries };
 };
 
-const writeState = async (feature: Feature, { work, text }: { readonly work: string; readonly text: string }) => {
+const writeState = async (handlerOf: HandlerOf, { work, text }: { readonly work: string; readonly text: string }) => {
 	const folder = `${stateRoot}/${work}`;
 	const input = { path: `${folder}/STATE.md`, content: text };
 	const call: ToolCallEvent = { type: "tool_call", toolCallId: work, toolName: "write", input };
 
-	await feature.toolCall(call);
+	await handlerOf("tool_call")(call);
 	mkdirSync(folder, { recursive: true });
 	writeFileSync(input.path, text);
 
-	return feature.toolResult({
+	return handlerOf("tool_result")({
 		type: "tool_result",
 		toolCallId: work,
 		toolName: "write",
@@ -61,11 +92,11 @@ const writeState = async (feature: Feature, { work, text }: { readonly work: str
 };
 
 const validWrite = async () => {
-	const { feature, entries } = featureFor();
+	const { handlerOf, entries } = featureFor();
 
-	await feature.restore({ sessionManager: SessionManager.inMemory() });
+	await handlerOf("session_start")(start, { sessionManager: SessionManager.inMemory() });
 
-	const result = await writeState(feature, { work: "alpha", text: `# alpha\n\n${sections}` });
+	const result = await writeState(handlerOf, { work: "alpha", text: `# alpha\n\n${sections}` });
 
 	return {
 		name: "restore on an empty session, then a valid write",
@@ -80,19 +111,19 @@ const brokenText = `# beta\n\n${sections.replace("## Status\n\n", "")}`
 	.concat(`## 2026-11-13 session\n${"x".repeat(24_000)}\n`);
 
 const brokenWrite = async () => {
-	const { feature, entries } = featureFor();
-	const result = await writeState(feature, { work: "beta", text: brokenText });
+	const { handlerOf, entries } = featureFor();
+	const result = await writeState(handlerOf, { work: "beta", text: brokenText });
 
 	return { name: "a write that breaks the rules", entries, requests: [...requests], result };
 };
 
 const restoreAndShutdown = async () => {
-	const { feature, entries } = featureFor();
+	const { handlerOf, entries } = featureFor();
 	const session = SessionManager.inMemory();
 
 	session.appendCustomEntry(entryKind, { folder: `${stateRoot}/gamma` });
-	await feature.restore({ sessionManager: session });
-	await feature.shutdown();
+	await handlerOf("session_start")(start, { sessionManager: session });
+	await handlerOf("session_shutdown")({ type: "session_shutdown", reason: "quit" });
 
 	return { name: "restore from a branch with an entry, then shutdown", entries, requests: [...requests] };
 };

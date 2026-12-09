@@ -11,7 +11,7 @@ import * as Str from "effect/String";
 
 import { selfFromEnv } from "#src/features/owned-work/child.ts";
 import { aliases, runsOnAgy } from "#src/features/owned-work/models.ts";
-import { stagedLaunches, type StagedLaunch } from "./preview.ts";
+import { type StagedLaunch, stagedLaunches } from "./preview.ts";
 
 const instructionsFolder = `${import.meta.dirname}/../../../../agent/instructions`;
 

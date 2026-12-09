@@ -5,9 +5,9 @@ import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 
 import {
+	type Ctx,
 	answering,
 	compact,
-	type Ctx,
 	delegateEnv,
 	eventFor,
 	modelWith,

@@ -11,8 +11,8 @@ import * as Str from "effect/String";
 import type { GuideFile } from "#src/features/loaded/index.ts";
 import type { Role } from "#src/features/owned-work/index.ts";
 import { guidesFor } from "#src/features/prompt/index.ts";
-import { type Call, callOf, firedBy, type GuideEvent } from "./events.ts";
-import { heldBack, type Moment, reasonOf } from "./gate.ts";
+import { type Call, type GuideEvent, callOf, firedBy } from "./events.ts";
+import { type Moment, heldBack, reasonOf } from "./gate.ts";
 import { listedIn } from "./listed.ts";
 
 const commit = firedBy({ tool: "bash", argsJson: '{"command":"git commit -m x"}', path: undefined });

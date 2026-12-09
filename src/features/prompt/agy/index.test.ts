@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { beforeAll, expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
@@ -8,10 +8,11 @@ import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { delegateGuidelines, ownerGuidelines } from "#src/features/owned-work/index.ts";
 import { agyPromptOf } from "./index.ts";
 
-const dir = `${Bun.env["TMPDIR"] ?? "/tmp"}/agy-prompt-test-${String(process.pid)}`;
+const dir = scratchFolder("agy-prompt-test");
 const agentDir = `${dir}/agent`;
 const cwd = `${dir}/project`;
 const briefFile = `${dir}/sessions/leaf-1.brief.json`;
@@ -38,8 +39,6 @@ const files = {
 };
 
 beforeAll(() => Promise.all(Arr.map(Rec.toEntries(files), ([file, text]) => Bun.write(`${dir}/${file}`, text))));
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${dir}`.quiet())));
 
 const promptFor = (env: Readonly<Record<string, string>>) =>
 	Effect.map(agyPromptOf({ binDir: `${agentDir}/bin`, cwd, env }), ({ prompt }) => prompt);

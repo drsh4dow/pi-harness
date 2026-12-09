@@ -6,10 +6,10 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { agyHostOf, type Host, PI_OWNED_WORK_BRIEF, PI_OWNED_WORK_ROLE } from "#src/client/agy/index.ts";
+import { type Host, PI_OWNED_WORK_BRIEF, PI_OWNED_WORK_ROLE, agyHostOf } from "#src/client/agy/index.ts";
 import { agentFileText, loadSkills, readBriefFile } from "#src/client/pi/index.ts";
-import { delegateGuidelines, ownerGuidelines, Role } from "#src/features/owned-work/index.ts";
-import { bullets, type Layers, preamble } from "#src/features/prompt/compose.ts";
+import { Role, delegateGuidelines, ownerGuidelines } from "#src/features/owned-work/index.ts";
+import { type Layers, bullets, preamble } from "#src/features/prompt/compose.ts";
 import { layersOf } from "#src/features/prompt/extension.ts";
 import { skillsSection } from "#src/features/prompt/skills.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";

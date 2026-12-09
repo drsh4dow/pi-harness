@@ -46,7 +46,12 @@ const startSession = (commands: ReadonlyArray<SlashCommandInfo>, hasUI: boolean)
 		},
 	};
 
-	skillMenu({ getCommands: () => [...commands] })({ type: "session_start" } as never, ctx as never);
+	skillMenu({
+		getCommands: () => [...commands],
+		on: (_event, handler) => {
+			handler({ type: "session_start", reason: "startup" }, ctx);
+		},
+	});
 
 	return factories;
 };

@@ -1,6 +1,5 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
-import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -9,6 +8,8 @@ import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
+import { parseFrontmatter } from "#src/primitives/frontmatter.ts";
 import { loadEntries } from "./kinds.ts";
 import { collisions, corpusOf, rank, routingFailures } from "./routing.fixture.ts";
 
@@ -116,7 +117,7 @@ test("every trigger prompt routes to its own skill or playbook over every other 
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/routing-test-${String(process.pid)}`;
+const scratch = scratchFolder("routing-test");
 
 test("a playbook whose trigger reads like a skill's description, or that shares a skill's name, collides with it", () =>
 	Effect.runPromise(
@@ -156,5 +157,3 @@ test("no two skill descriptions or playbook triggers the model sees read alike",
 			expect(collisions(triggers)).toEqual([]);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`.quiet())));

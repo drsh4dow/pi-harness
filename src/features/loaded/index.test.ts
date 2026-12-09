@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -7,19 +7,20 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { agyBaseModel, agyRootProvider } from "#src/client/agy/index.ts";
 import {
 	ContextLabel,
+	type Loaded,
 	contextLabelOf,
 	guideFilesIn,
 	inContext,
 	labelKey,
-	type Loaded,
-	loadedFrom,
 	loadGuides,
+	loadedFrom,
 } from "./index.ts";
 
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/loaded-test-${String(process.pid)}`;
+const scratch = scratchFolder("loaded");
 
 const lines = (name: string) =>
 	Arr.join(
@@ -293,5 +294,3 @@ test("herdr-app's Skills panel reads the label the loaded feature sends", () =>
 			expect(panel).toContain(`const LABEL = "${labelKey}";`);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`.quiet())));

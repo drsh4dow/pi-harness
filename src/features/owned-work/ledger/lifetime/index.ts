@@ -2,16 +2,16 @@ import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Option from "effect/Option";
 
-import type { ChildSession } from "#src/features/owned-work/child.ts";
 import { Command, Draft, type LedgerState, type Woke } from "#src/features/owned-work/step.ts";
 import {
+	type ChildSession,
 	type LiveWork,
 	type MonotonicNanos,
 	NameTaken,
 	StartRequest,
-	whoOf,
 	Work,
 	type WorkRef,
+	whoOf,
 } from "#src/features/owned-work/work.ts";
 
 export const deadlineOf = (work: Work): Option.Option<Duration.Duration> =>

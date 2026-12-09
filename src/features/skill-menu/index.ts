@@ -1,10 +1,9 @@
-import {
-	type AutocompleteProviderFactory,
-	type ExtensionAPI,
-	type ExtensionContext,
-	parseFrontmatter,
-	type SessionStartEvent,
-	type SlashCommandInfo,
+import type {
+	AutocompleteProviderFactory,
+	ExtensionAPI,
+	ExtensionContext,
+	SessionStartEvent,
+	SlashCommandInfo,
 } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
@@ -13,7 +12,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { agentFileText, type PiHost, piHost } from "#src/client/pi/index.ts";
+import { type PiHost, agentFileText, piHost } from "#src/client/pi/index.ts";
+import { parseFrontmatter } from "#src/primitives/frontmatter.ts";
 
 type AutocompleteProvider = Parameters<AutocompleteProviderFactory>[0];
 
@@ -23,7 +23,7 @@ const frontmatterOf = Option.liftThrowable((skillFile: string) => parseFrontmatt
 
 export const hidesFromMenu = (skillFile: string) =>
 	frontmatterOf(skillFile).pipe(
-		Option.flatMap(Schema.decodeOption(Frontmatter)),
+		Option.flatMap(Schema.decodeUnknownOption(Frontmatter)),
 		Option.exists((fields) => fields["user-invocable"] === false),
 	);
 
@@ -76,12 +76,21 @@ export const withoutHiddenSkills =
 			current.shouldTriggerFileCompletion?.(lines, cursorLine, cursorCol) ?? true,
 	});
 
-export const skillMenu = (pi: Pick<ExtensionAPI, "getCommands">) => {
+interface Session {
+	readonly hasUI: boolean;
+	readonly ui: Pick<ExtensionContext["ui"], "addAutocompleteProvider">;
+}
+
+export const skillMenu = (
+	pi: Pick<ExtensionAPI, "getCommands"> & {
+		readonly on: (event: "session_start", handler: (event: SessionStartEvent, ctx: Session) => void) => void;
+	},
+) => {
 	const host = piHost(NodeServices.layer);
 
-	return (_event: SessionStartEvent, ctx: ExtensionContext) => {
+	pi.on("session_start", (_event, ctx) => {
 		if (ctx.hasUI) {
 			ctx.ui.addAutocompleteProvider(withoutHiddenSkills({ host, commands: () => pi.getCommands() }));
 		}
-	};
+	});
 };

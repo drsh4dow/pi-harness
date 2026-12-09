@@ -10,7 +10,7 @@ import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import type * as Schema from "effect/Schema";
 
-import { type Asked, scripted, Turn } from "./index.ts";
+import { type Asked, Turn, scripted } from "./index.ts";
 
 const claudeCode = { type: "text", text: "You are Claude Code, Anthropic's official CLI for Claude." };
 

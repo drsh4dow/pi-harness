@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 
 import { ScenarioFailed, SetupFailed } from "#devtools/driver/failed.ts";
-import { execIn, type Layout, modelsOf, type World } from "#devtools/driver/world/index.ts";
+import { type Layout, type World, execIn, modelsOf } from "#devtools/driver/world/index.ts";
 import { type Root, startRoot } from "./root.ts";
 
 export interface SpawnRequest {

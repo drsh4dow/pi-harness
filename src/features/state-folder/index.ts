@@ -2,6 +2,9 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 	SessionEntry,
+	SessionShutdownEvent,
+	SessionStartEvent,
+	SessionTreeEvent,
 	ToolCallEvent,
 	ToolExecutionEndEvent,
 	ToolResultEvent,
@@ -21,9 +24,9 @@ import * as Str from "effect/String";
 import { piHost } from "#src/client/pi/index.ts";
 import { type Fingerprint, StateFolder, stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { labelTerminal, ownTerminal } from "#src/client/terminals/index.ts";
-import { type FormatProblem, stateCheck } from "./checks.ts";
+import { type FormatProblem, stateCheck } from "./state-file/index.ts";
 
-export { stateTemplate } from "./checks.ts";
+export { stateTemplate } from "./state-file/index.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -199,29 +202,44 @@ const finish = Effect.fn("finish")(function* (
 	return Option.getOrUndefined(checked);
 });
 
-export const stateFolder = (env: Env) => (pi: Pick<ExtensionAPI, "appendEntry">) => {
+type Session = Pick<ExtensionContext, "sessionManager">;
+
+interface Pi {
+	readonly appendEntry: ExtensionAPI["appendEntry"];
+	readonly on: {
+		(event: "session_start", handler: (event: SessionStartEvent, ctx: Session) => Promise<void>): void;
+		(event: "session_tree", handler: (event: SessionTreeEvent, ctx: Session) => Promise<void>): void;
+		(event: "tool_call", handler: (event: ToolCallEvent) => Promise<void>): void;
+		(event: "tool_result", handler: (event: ToolResultEvent) => Promise<ToolResultEventResult | undefined>): void;
+		(event: "tool_execution_end", handler: (event: Pick<ToolExecutionEndEvent, "toolCallId">) => void): void;
+		(event: "session_shutdown", handler: (event: SessionShutdownEvent) => Promise<void>): void;
+	};
+}
+
+export const stateFolder = (env: Env) => (pi: Pi) => {
 	const tracker: Tracker = { watched: new Map(), lastWritten: Option.none(), publishedLabel: "" };
 	const config = ConfigProvider.layer(ConfigProvider.fromEnvRecord(env));
 	const host = piHost(Layer.provide(Layer.merge(stateFolderLayer, config), NodeServices.layer));
 
 	const run = <Value, Failure>(effect: Effect.Effect<Value, Failure, StateFolder>) =>
-		host.run(Effect.catchCause(effect, (cause) => Effect.logWarning(cause)));
+		host.run(Effect.catchCause(effect, (cause) => Effect.andThen(Effect.logWarning(cause), Effect.undefined)));
 
-	return {
-		restore: (ctx: Pick<ExtensionContext, "sessionManager">) => {
-			tracker.lastWritten = lastFolder(ctx.sessionManager.getBranch());
+	const restore = (ctx: Session) => {
+		tracker.lastWritten = lastFolder(ctx.sessionManager.getBranch());
 
-			return run(publish(tracker));
-		},
-		toolCall: (event: ToolCallEvent) => run(watch(tracker, event)),
-		toolResult: (result: ToolResultEvent) => run(finish(tracker, { pi, result })),
-		endWatch: ({ toolCallId }: Pick<ToolExecutionEndEvent, "toolCallId">) => {
-			tracker.watched.delete(toolCallId);
-		},
-		shutdown: () => {
-			tracker.lastWritten = Option.none();
-
-			return run(publish(tracker));
-		},
+		return run(publish(tracker));
 	};
+
+	pi.on("session_start", (_event, ctx) => restore(ctx));
+	pi.on("session_tree", (_event, ctx) => restore(ctx));
+	pi.on("tool_call", (event) => run(watch(tracker, event)));
+	pi.on("tool_result", (result) => run(finish(tracker, { pi, result })));
+	pi.on("tool_execution_end", ({ toolCallId }) => {
+		tracker.watched.delete(toolCallId);
+	});
+	pi.on("session_shutdown", () => {
+		tracker.lastWritten = Option.none();
+
+		return run(publish(tracker));
+	});
 };

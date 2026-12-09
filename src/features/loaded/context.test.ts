@@ -6,7 +6,7 @@ import * as Function from "effect/Function";
 import * as Str from "effect/String";
 
 import { assistantReply } from "#devtools/testing/index.ts";
-import { guidesOf, indexOf, inContext, loadedFrom, type Seen } from "./context.ts";
+import { type Seen, guidesOf, inContext, indexOf, loadedFrom } from "./context.ts";
 
 const body = (name: string) =>
 	Arr.makeBy(10, (line) => `Line ${String(line)} of the ${name} guide, long enough to mark it.`);

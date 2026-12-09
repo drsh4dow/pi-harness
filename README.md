@@ -123,7 +123,7 @@ pi runs Google's Antigravity CLI, `agy`, as the main agent when you pick one of 
 2. Run `agy` and choose **Google OAuth** to sign in through your browser. Once you are signed in, `agy usage --json` prints `"status":"SUCCESS"`.
 3. Turn off training on your data, as the next section shows.
 
-You don't install or configure the harness in `agy` yourself. Before pi starts `agy`, it builds the hook bundle `agent/build/agy-hook.js` and writes the following into the config that `agy` itself reads, under `~/.gemini`:
+You don't install or configure the harness in `agy` yourself. Before pi starts `agy`, it builds the hook bundle `agent/build/cmd/agy-hook.js` and writes the following into the config that `agy` itself reads, under `~/.gemini`:
 
 - The `pi-harness` plugin, in `~/.gemini/config/plugins/pi-harness/`. The plugin holds `plugin.json`, `hooks.json`, and the `pi-root`, `pi-leaf` and `pi-read-only` agents. pi writes the plugin to a temp folder, then runs `agy plugin validate <dir> --strict` and `agy plugin install <dir>`. The hooks point at `agent/bin/agy-hook` in this checkout.
 - The key `"toolPermission": "always-proceed"`, in `~/.gemini/antigravity-cli/settings.json`. With that key, `agy` asks for no permissions. pi creates the file when it is missing. In a file that exists, pi sets that key and keeps every other key. When the key already holds that value, pi does not write the file.
@@ -158,7 +158,7 @@ With this setting, a `/model` switch to `gemini-4-neon` from another model runs 
 
 If your `settings.json` has an `enabledModels` list, add `"antigravity/gemini-4-neon"` to it. By default, `/model` shows only the models on that list.
 
-You can also start pi on the model with `pi --model antigravity/gemini-4-neon:xhigh`.
+You can start pi on the model with `pi --model antigravity/gemini-4-neon:xhigh`.
 
 Your first message to an agy model starts `agy acp --agent pi-root --add-dir ${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/skill-mask` in the current folder. An `/agy mode`, `/agy login`, `/agy logout` or `/agy sessions` command starts it too, under any model. The added folder holds a disabled stub for each skill in `~/.agents/skills`, which keeps those skills out of the prompt of the agy root and of every agy helper agent, as pi keeps them out of its own. `--agent` and `--add-dir` are the only launch flags, because no `agy` setting picks the main agent or adds a folder. That `agy` process gets pi's own environment with three changes. pi drops every `PI_OWNED_WORK_*` variable, then sets `PI_OWNED_WORK_ROLE=root`, and sets `PI_OWNED_WORK_SOCK` to the control socket of its owned work when that socket is open. Without it, the agy root falls back to `ow-spawn` and `hc`. pi also puts `agent/bin` first on `PATH`, because no `agy` setting can set `PATH`.
 

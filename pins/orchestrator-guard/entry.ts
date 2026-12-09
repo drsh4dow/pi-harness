@@ -81,10 +81,26 @@ const result = (label: string, value: unknown) => {
 	lines.push(`${JSON.stringify(label)} ${value === undefined ? "through" : abbreviated(JSON.stringify(value))}`);
 };
 
+type Handler = Parameters<Parameters<ReturnType<typeof orchestratorGuard>>[0]["on"]>[1];
+
 const guard = async ({ label, env, event, session = sessionDir, id = "self" }: Call) => {
+	const handlers: Array<Handler> = [];
+
+	orchestratorGuard(env)({
+		on: (_event, handler) => {
+			handlers.push(handler);
+		},
+	});
+
+	const [handler] = handlers;
+
+	if (handlers.length !== 1 || handler === undefined) {
+		throw new Error(`the guard registered ${String(handlers.length)} handlers, not 1`);
+	}
+
 	result(
 		label,
-		await orchestratorGuard(env)(event, {
+		await handler(event, {
 			cwd,
 			sessionManager: { getSessionDir: () => session, getSessionId: () => id },
 		}),

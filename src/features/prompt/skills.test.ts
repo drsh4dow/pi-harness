@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
@@ -6,11 +6,12 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { loadSkills } from "#src/client/pi/index.ts";
 import type { Role } from "#src/features/owned-work/index.ts";
 import { skillsFor } from "./skills.ts";
 
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/skills-test-${String(process.pid)}`;
+const scratch = scratchFolder("skills-test");
 
 const harness = `${import.meta.dirname}/../../..`;
 
@@ -278,5 +279,3 @@ test("no skill contradicts a rule the always-on prompt owns", () =>
 			expect(Arr.flatten(found)).toEqual([]);
 		}),
 	));
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`.quiet())));

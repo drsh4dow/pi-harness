@@ -1,5 +1,6 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import type * as Latch from "effect/Latch";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -16,7 +17,23 @@ import {
 	TerminalAddress,
 	TerminalEnd,
 } from "#src/client/terminals/index.ts";
-import type { World } from "./world.fixture.ts";
+import type { ChildSession } from "#src/features/owned-work/work.ts";
+
+export type HeldSpawn = "succeeds" | "fails";
+
+export interface HcWorld {
+	readonly notices: Queue.Queue<HcNotice>;
+	readonly listening: Latch.Latch;
+	readonly spawns: Array<HeldSpawn>;
+	readonly gate: Semaphore.Semaphore;
+	readonly sessions: Map<string, ChildSession>;
+	readonly specs: Map<string, RunSpec>;
+	readonly kills: Array<string>;
+	readonly gone: Set<string>;
+	readonly slices: Set<string>;
+	readonly spawnLevels: Array<string>;
+	readonly shown: Array<string>;
+}
 
 const hangUp = (terminal: TerminalAddress) =>
 	HcNotice.Ended({ terminal, end: TerminalEnd.Exited({ code: Option.none(), signal: Option.some(1) }) });
@@ -41,7 +58,7 @@ const argOf = (argv: ReadonlyArray<string>, flag: string) =>
 		(at) => Arr.get(argv, at + 1),
 	);
 
-const recordSpawn = (world: Omit<World, "ledger" | "fs" | "reload">, spec: RunSpec, terminal: TerminalAddress) => {
+const recordSpawn = (world: HcWorld, spec: RunSpec, terminal: TerminalAddress) => {
 	const session = Option.all({ id: argOf(spec.argv, "--session-id"), dir: argOf(spec.argv, "--session-dir") });
 
 	world.specs.set(terminal, spec);
@@ -56,7 +73,7 @@ const recordSpawn = (world: Omit<World, "ledger" | "fs" | "reload">, spec: RunSp
 	return terminal;
 };
 
-export const hcOf = (world: Omit<World, "ledger" | "fs" | "reload">) => {
+export const hcOf = (world: HcWorld) => {
 	const spawned = { count: 0 };
 
 	const recorded = (terminal: TerminalAddress) => () => {
@@ -105,7 +122,7 @@ export const hcOf = (world: Omit<World, "ledger" | "fs" | "reload">) => {
 	});
 };
 
-export const slicesOf = (world: Omit<World, "ledger" | "fs" | "reload">) =>
+export const slicesOf = (world: HcWorld) =>
 	Layer.succeed(Slices, {
 		wrap: (spec) => spec,
 		stop: (ref) =>

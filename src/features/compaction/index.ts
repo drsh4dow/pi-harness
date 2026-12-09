@@ -1,12 +1,12 @@
 import { type Api, type Model, type Usage, uuidv7 } from "@earendil-works/pi-ai";
 import {
-	convertToLlm,
 	type ExtensionContext,
 	type SessionBeforeCompactEvent,
 	type SessionBeforeCompactResult,
 	type SessionEntry,
-	serializeConversation,
 	type SlashCommandInfo,
+	convertToLlm,
+	serializeConversation,
 } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Clock from "effect/Clock";
@@ -23,16 +23,16 @@ import { lastFolder } from "#src/features/state-folder/index.ts";
 import { guidesToRestore, noGuides } from "./guides.ts";
 import {
 	Anchor,
+	Narrative,
+	type Parts,
+	type Prior,
+	Reply,
 	carriedNote,
 	detailsOf,
 	filesOf,
-	Narrative,
 	narrativeFrom,
-	type Parts,
-	type Prior,
 	priorOf,
 	promptOf,
-	Reply,
 	replyOf,
 	summaryOf,
 	systemPrompt,

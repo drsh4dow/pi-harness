@@ -12,14 +12,14 @@ import {
 	type Run,
 	type Session,
 	type Sessions,
+	Turn,
 	scenario,
 	scripted,
-	Turn,
 } from "#devtools/driver/index.ts";
 import { terminalNameOf } from "#src/client/terminals/index.ts";
 import { treeReader } from "#src/features/cost/index.ts";
 import { stateTemplate } from "#src/features/state-folder/index.ts";
-import { atLevel, type ChildRole } from "./child.ts";
+import { type ChildRole, atLevel } from "./child.ts";
 import { entryKind } from "./recorded.ts";
 
 const model = "ultra-a/claude-fable-5-2";

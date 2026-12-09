@@ -158,6 +158,19 @@ const envCases: ReadonlyArray<Case> = [
 		path: "src/features/gate-fixture/chain-env.ts",
 		text: blocks(chainReads),
 	},
+	...Arr.map(
+		[
+			["no-import-meta-env", envReads],
+			["no-globalthis-chain", chainReads],
+		] as const,
+		([rule, reads]) => ({
+			count: reads.length,
+			finding: rule,
+			name: `${rule} rejects agent/bin/${rule}.ts, a file outside agent/bin/cmd/`,
+			path: `agent/bin/${rule}.ts`,
+			text: blocks([...envReads, ...chainReads]),
+		}),
+	),
 	...Arr.flatMap(envRules, (rule) => [
 		{
 			count: 0,
@@ -167,12 +180,7 @@ const envCases: ReadonlyArray<Case> = [
 			text: otherFields,
 		},
 		...Arr.map(
-			[
-				`agent/bin/${rule}.ts`,
-				`agent/bin/cmd/${rule}.ts`,
-				pathIn["runtime tests"](rule),
-				pathIn["devtools code"](rule),
-			],
+			[`agent/bin/cmd/${rule}.ts`, pathIn["runtime tests"](rule), pathIn["devtools code"](rule)],
 			(path) => ({
 				count: 0,
 				finding: rule,
@@ -192,8 +200,8 @@ const cases: ReadonlyArray<Case> = [
 	stillBanned("src/client/pi/host/agy.ts", "agy"),
 	stillBanned("src/client/web/runners.ts", "runners"),
 	stillBanned("src/client/agy/pi.ts", "pi"),
-	stillBanned("agent/bin/store.ts", "store"),
-	...Arr.map(["agent/extensions/entry/index.ts", "agent/bin/entry.ts", "agent/bin/cmd/entry.ts"], (path) => ({
+	stillBanned("agent/bin/cmd/store.ts", "store"),
+	...Arr.map(["agent/extensions/entry/index.ts", "agent/bin/cmd/entry.ts"], (path) => ({
 		count: 0,
 		finding: "node(no-process-env)",
 		name: `the entry file ${path} may read process.env`,
@@ -202,9 +210,16 @@ const cases: ReadonlyArray<Case> = [
 	})),
 	{
 		count: 1,
+		finding: "node(no-process-env)",
+		name: "agent/bin/entry.ts, a file outside agent/bin/cmd/, may not read process.env",
+		path: "agent/bin/entry.ts",
+		text: "export const home = process.env;\n",
+	},
+	{
+		count: 1,
 		finding: banOf("sleep").message,
-		name: "merge-gate.scenario.ts may wait with Effect.sleep and still not with Bun.sleep",
-		path: "src/features/pr/merge-gate.scenario.ts",
+		name: "merge-gate.live.scenario.ts may wait with Effect.sleep and still not with Bun.sleep",
+		path: "src/features/publish/pr/merge-gate.live.scenario.ts",
 		text: blocks(["Effect.sleep;", "Bun.sleep;"]),
 	},
 ];

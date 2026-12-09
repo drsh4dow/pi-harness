@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { atLevel, type ChildRole, childExtensions, inheritedEnv, selfFromEnv, withAgentBin } from "./child.ts";
+import { type ChildRole, atLevel, childExtensions, inheritedEnv, selfFromEnv, withAgentBin } from "./child.ts";
 
 const binRows = [
 	{

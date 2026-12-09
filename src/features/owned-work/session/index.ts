@@ -4,6 +4,6 @@ export { messageOf } from "./host.ts";
 
 export { delegateGuidelines, ownerGuidelines } from "./params.ts";
 
-export { ownedWork } from "./session.ts";
+export { ownedWorkWith } from "./session.ts";
 
 export { delegateStart, Tools } from "./tools.ts";

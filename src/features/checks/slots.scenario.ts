@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Asked, type Call, type Run, scenario, scripted, Turn } from "#devtools/driver/index.ts";
+import { type Asked, type Call, type Run, Turn, scenario, scripted } from "#devtools/driver/index.ts";
 import { entryKind } from "#src/features/owned-work/index.ts";
 
 const model = "ultra-a/claude-fable-5-2";

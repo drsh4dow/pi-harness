@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { beforeAll, expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
@@ -6,10 +6,11 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import type { Role } from "#src/features/owned-work/index.ts";
 import { layersOf } from "./index.ts";
 
-const agentDir = `${Bun.env["TMPDIR"] ?? "/tmp"}/prompt-layers-test-${String(process.pid)}`;
+const agentDir = scratchFolder("prompt-layers-test");
 
 const files = {
 	"roles/root.md": "<role>\nroot\n</role>",
@@ -21,8 +22,6 @@ const files = {
 };
 
 beforeAll(() => Promise.all(Arr.map(Rec.toEntries(files), ([file, text]) => Bun.write(`${agentDir}/${file}`, text))));
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${agentDir}`.quiet())));
 
 const principles = Option.some(
 	`<principles dir="${agentDir}/principles">\n- fix-root-causes: Debugging.\n</principles>`,

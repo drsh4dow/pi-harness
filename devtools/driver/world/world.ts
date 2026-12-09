@@ -12,8 +12,8 @@ import * as Str from "effect/String";
 
 import { type ScenarioFailed, SetupFailed } from "#devtools/driver/failed.ts";
 import { harnessEntries, withoutPackageBins } from "#devtools/harness/index.ts";
-import { type Argv, execIn, type Exited, ran, startCore } from "./core.ts";
-import { modelsOf, type RunSetup, settingsOf } from "./setup.ts";
+import { type Argv, type Exited, execIn, ran, startCore } from "./core.ts";
+import { type RunSetup, modelsOf, settingsOf } from "./setup.ts";
 
 type Env = Readonly<Record<string, string>>;
 

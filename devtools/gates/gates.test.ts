@@ -20,7 +20,7 @@ const bunUses: ReadonlyArray<BunUse> = [
 	{
 		ban: "store",
 		spellings: 14,
-		rejectedIn: ["src/features/sample/store.ts", "agent/bin/store.ts"],
+		rejectedIn: ["src/features/sample/store.ts", "agent/bin/cmd/store.ts"],
 		passedIn: ["src/client/sample/store.ts", "devtools/sample/store.ts", "src/features/sample/store.test.ts"],
 	},
 	{

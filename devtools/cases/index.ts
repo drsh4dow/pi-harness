@@ -17,7 +17,7 @@ import * as Str from "effect/String";
 import { requestOf } from "./args.ts";
 import { cases } from "./cases/index.ts";
 import { askClaude, modelIdentity } from "./claude.ts";
-import { casesFor, exitCodeOf, Outcome, type Row, runCases, type Selection, type Side } from "./run.ts";
+import { Outcome, type Row, type Selection, type Side, casesFor, exitCodeOf, runCases } from "./run.ts";
 
 const root = Str.replace(/\/devtools\/cases$/u, "")(import.meta.dirname);
 

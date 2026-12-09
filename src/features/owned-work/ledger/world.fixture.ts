@@ -19,39 +19,26 @@ import * as Str from "effect/String";
 
 import { assistantReply } from "#devtools/testing/index.ts";
 import { PiCli, piCliLayer, piSessionsLayer } from "#src/client/pi/index.ts";
-import { type Hc, type HcNotice, type RunSpec, type Slices, TerminalEnd } from "#src/client/terminals/index.ts";
-import { type ChildSession, type Role, Self } from "#src/features/owned-work/child.ts";
+import { type Hc, type HcNotice, type Slices, TerminalEnd } from "#src/client/terminals/index.ts";
+import { type Role, Self } from "#src/features/owned-work/child.ts";
 import type { LedgerState, Verdict } from "#src/features/owned-work/step.ts";
-import { type FailReason, Outcome, type Settled, WorkEntry } from "#src/features/owned-work/work.ts";
+import { type ChildSession, type FailReason, Outcome, type Settled, WorkEntry } from "#src/features/owned-work/work.ts";
 import { Host, Ledger, ledgerLayer } from "./ledger.ts";
 import { Out } from "./out/index.ts";
-import { hcOf, slicesOf } from "./outside.fixture.ts";
-import { countingFiles, type Pacing } from "./settle.fixture.ts";
+import { type HcWorld, hcOf, slicesOf } from "./outside.fixture.ts";
+import { type Pacing, countingFiles } from "./settle.fixture.ts";
 
-export type HeldSpawn = "succeeds" | "fails";
-
-export interface World extends Pacing {
+export interface World extends Pacing, HcWorld {
 	ledger: (typeof Ledger)["Service"];
 	readonly reload: Effect.Effect<void>;
-	readonly notices: Queue.Queue<HcNotice>;
-	readonly listening: Latch.Latch;
-	readonly spawns: Array<HeldSpawn>;
-	readonly gate: Semaphore.Semaphore;
 	readonly pending: Array<Fiber.Fiber<string>>;
 	readonly waits: Array<{ readonly reply: Fiber.Fiber<string>; readonly stop: Latch.Latch }>;
 	readonly scope: Scope.Closeable;
-	readonly sessions: Map<string, ChildSession>;
-	readonly specs: Map<string, RunSpec>;
 	readonly delivered: Array<Settled>;
 	readonly owed: Array<string>;
 	readonly groups: Map<string, ReadonlyArray<string>>;
 	readonly terminals: Map<string, string>;
 	readonly wakes: Array<string>;
-	readonly kills: Array<string>;
-	readonly gone: Set<string>;
-	readonly slices: Set<string>;
-	readonly spawnLevels: Array<string>;
-	readonly shown: Array<string>;
 	readonly hostCallsAfterDeath: Array<string>;
 	readonly settles: Array<string>;
 	readonly settledRefs: Array<string>;

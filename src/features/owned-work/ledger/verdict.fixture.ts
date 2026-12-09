@@ -3,7 +3,7 @@ import { expect } from "bun:test";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-import { verdictsFolder, verdictsOf } from "#src/features/pr/index.ts";
+import { verdictsFolder, verdictsOf } from "#src/client/github/index.ts";
 import { sessionRoot } from "./world.fixture.ts";
 
 interface Expected {

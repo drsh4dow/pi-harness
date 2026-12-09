@@ -9,7 +9,7 @@ The pi harness, built on pi and Herdr-Core. This repo is also pi's live config f
 One runtime, the bun process that pi and the bin commands run in, so `src/` is the runtime directory and no `src/shared/` contract exists. pi loads entry files by path, so they stay outside `src/`. `bun run boundaries` holds what each noun may import. A target is where the dunstify run moves the noun, and until then the place of today holds.
 
 - **Entry file, extension.** `agent/extensions/<name>/index.ts` wires one feature into pi, which discovers the folder. Target: the same file, as `feature(process.env)(pi)` or `feature(pi)`. Imports `#src/features/<name>/index.ts`.
-- **Entry file, command.** `agent/bin/<name>.ts` and its shim `agent/bin/<name>` wire one feature into argv. Target: the shims in `agent/bin/` and each entry in `agent/bin/cmd/<name>.ts`. Imports feature and client edge files.
+- **Entry file, command.** The shim `agent/bin/<name>` and its entry `agent/bin/cmd/<name>.ts` wire one feature into argv. Imports feature and client edge files.
 - **Feature.** `src/features/<name>/`, 22 folders, holds one piece of harness behavior behind `index.ts`. Target: 19 folders, with the groups `src/features/agy/` and `src/features/publish/`. Imports its own files, edge files of features, `src/client/` and `src/primitives/`.
 - **Client.** `src/client/<name>/`, 13 folders, is the adapter to one outside system and the one writer of a durable value. Target: the same, plus each outside-system adapter a feature holds today. Imports its own files, edge files of other clients and `src/primitives/`.
 - **Primitives.** `src/primitives/` knows no feature and owns no state. Its test fixtures live in `devtools/testing/`. Imports its own files.
@@ -41,7 +41,7 @@ Each durable value has one writer.
 - **An agy delegate's log, `<id>.agy.log` beside its child session.** agy, through the `--log-file` flag that `src/client/agy/` builds.
 - **The model list of agy sessions, `antigravity/catalog.json` in the user agent folder.** The `pi-antigravity-acp` package.
 - **Driver run folders, `system-prompts.md`.** `devtools/driver/`, `devtools/prompts/`.
-- **The agy hook bundle `agent/build/agy-hook.js` with its bytecode `agy-hook.js.jsc`, the held-event store `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/<conversationId>/held/`, and the skill mask `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/skill-mask/`.** `src/client/agy/`.
+- **The agy hook bundle `agent/build/cmd/agy-hook.js` with its bytecode `agy-hook.js.jsc`, the held-event store `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/<conversationId>/held/`, and the skill mask `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/skill-mask/`.** `src/client/agy/`.
 
 These registries stay, since each is a selection, or a tool fails on a missing entry:
 
@@ -75,7 +75,7 @@ Each API below belongs to its owner. Elsewhere, call the function its message na
 - **`Bun.serve`** outside tests belongs to `devtools/driver/scripted/**`. Call `scripted` from `#devtools/driver/index.ts`.
 - **Raw timers**, everywhere, have no owner. Wait with `Effect.sleep` or a `Schedule`.
 - **Fixed sleeps** in tests have no owner. Call `eventually` from `#src/primitives/eventually.ts`.
-- **The environment** in runtime code, with ast-grep's `no-import-meta-env` and `no-globalthis-chain`, belongs to `agent/extensions/*/index.ts` and `agent/bin/*.ts`. Take it as the entry file's argument, or read one variable with Effect's `Config`.
+- **The environment** in runtime code, with ast-grep's `no-import-meta-env` and `no-globalthis-chain`, belongs to `agent/extensions/*/index.ts` and `agent/bin/cmd/*.ts`. Take it as the entry file's argument, or read one variable with Effect's `Config`.
 - **Effect runners** in runtime code belong to `src/client/pi/host/**`. Hand the Effect to `run` or `fork` from `piHost` in `#src/client/pi/index.ts`.
 - **pi's `parseFrontmatter`** belongs to `src/primitives/frontmatter.test.ts`. Call `parseFrontmatter` from `#src/primitives/frontmatter.ts`.
 - **pi's `getAgentDir`, `SettingsManager` and `loadSkills`** belong to `src/client/pi/**`. Call `#src/client/pi/index.ts`.
@@ -127,9 +127,9 @@ The violations left during the dunstify run are counts that may only fall: `oxli
 - **A gate that fails caught something.** Fix the code. When a rule is wrong for this repo, such as an Effect or pi idiom it rejects, take it to the user with what it flags and your pick. An approved off goes in the ledger with its reason, and the idiom joins `devtools/oxlint/fixtures/effect-pi-idioms.ts`. An exception, an `approvedExemptions` entry or a line in `size-limits.txt`, carries its reason and an `until` date at most 90 days out.
 - `React Hook "use"` on an Effect service means you get the service with `yield* <Service>` inside `Effect.gen`.
 - **Each durable value has one writer.** A new file, store or label gets its folder in `src/client/` before a feature writes it, every writer calls that client, and a ban in `devtools/gates/bans.ts` names it.
-- **New product work adds a folder.** A new piece of behavior goes in `src/features/<name>/`, with its entry file in `agent/extensions/<name>/index.ts` or `agent/bin/<name>.ts`.
+- **New product work adds a folder.** A new piece of behavior goes in `src/features/<name>/`, with its entry file in `agent/extensions/<name>/index.ts` or `agent/bin/cmd/<name>.ts`.
 - **Tests run in parallel workers.** A test shares no fixed path, port or process with another file.
-- **A fact about the harness at runtime needs a scenario.** Prove it with a `*.scenario.ts` run by the driver, as `devtools/driver/README.md` describes, not with a unit test or a reading of the code. For what a whole root run does under a prompt, follow `.pi/skills/verify-pi-harness/SKILL.md`.
+- **A fact about the harness at runtime needs a scenario.** Prove it with a `*.scenario.ts` run by the driver, as `.pi/skills/verify-pi-harness/references/driver.md` describes, not with a unit test or a reading of the code. For what a whole root run does under a prompt, follow `.pi/skills/verify-pi-harness/SKILL.md`.
 - **The harness itself follows pi's docs.** Before you change an extension, `SYSTEM.md`, a role file or a principle, read `node_modules/@earendil-works/pi-coding-agent/README.md` and its `docs/` and `examples/`.
 - **Prompt changes get a look at the result.** After changing `SYSTEM.md`, a role file, a principle, an extension's prompt guidelines or a file in `agent/instructions/`, capture the prompts as `.pi/skills/verify-pi-harness/features/prompts.md` describes.
 - **A prompt change starts with its prompt case.** Before you word a change to a prompt file, write the prompt case it must pass in its area's file in `devtools/cases/cases/`, such as `roles.ts`, and see it fail. A new area's file exports a const named for the file, and `bun devtools/gates/registry.ts` adds it to that folder's `index.ts`. Word the change until `bun run cases --base main <prompt-file>` shows that case pass and its controls, the core cases on that file, unchanged. A run that selects 0 cases succeeds. Keep the case in the core only if it guards a behavior no code enforces: publishing, the delegation boundary, autonomy, model routing, check cadence, assert or parse, or task scope. Remove any other case before merge. A cut is proven the other way. The cases that hold its file answer the same with the sentence and without it.

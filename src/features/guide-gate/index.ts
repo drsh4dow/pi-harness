@@ -13,10 +13,10 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { piHost } from "#src/client/pi/index.ts";
-import { type GuideFile, guideFiles, type Index, inContext, loadGuides } from "#src/features/loaded/index.ts";
+import { type GuideFile, type Index, guideFiles, inContext, loadGuides } from "#src/features/loaded/index.ts";
 import { selfFromEnv } from "#src/features/owned-work/index.ts";
 import { guidesFor } from "#src/features/prompt/index.ts";
-import { callOf, delegateCallOf, firedBy, firedByDelegates, type GuideEvent, startedLeafGroup } from "./events.ts";
+import { type GuideEvent, callOf, delegateCallOf, firedBy, firedByDelegates, startedLeafGroup } from "./events.ts";
 import { heldBack, reasonOf } from "./gate.ts";
 
 export {

@@ -4,19 +4,19 @@ import * as Order from "effect/Order";
 import * as Record from "effect/Record";
 import * as Str from "effect/String";
 
-export interface Skill {
+interface Skill {
 	readonly name: string;
 	readonly description: string;
 }
 
-export interface Triggers {
+interface Triggers {
 	readonly positive: ReadonlyArray<{ readonly prompt: string; readonly topK?: number }>;
 	readonly negative: ReadonlyArray<{ readonly prompt: string; readonly owner?: string }>;
 }
 
 type Vector = ReadonlyMap<string, number>;
 
-export interface Corpus {
+interface Corpus {
 	readonly docs: ReadonlyMap<string, Vector>;
 	readonly idf: (term: string) => number;
 }

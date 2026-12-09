@@ -8,8 +8,8 @@ import * as Str from "effect/String";
 
 import { Design } from "#src/client/pi/index.ts";
 import {
-	body,
 	type BriefRow,
+	body,
 	callerOf,
 	delegate,
 	fixtures,
@@ -22,7 +22,7 @@ import {
 	started,
 	table,
 } from "#src/features/owned-work/brief.fixture.ts";
-import type { Brief } from "#src/features/owned-work/child.ts";
+import type { Brief } from "#src/features/owned-work/work.ts";
 import { roleUses } from "./brief.ts";
 
 afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${fixtures}`.quiet())));

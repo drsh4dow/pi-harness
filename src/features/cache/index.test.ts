@@ -7,7 +7,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Type } from "typebox";
 
-import { Cause, entryKind, Miss, recordMisses } from "./index.ts";
+import { Cause, Miss, entryKind, recordMisses } from "./index.ts";
 
 const minute = 60_000;
 

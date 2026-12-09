@@ -11,7 +11,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { piHost } from "#src/client/pi/index.ts";
 import { accounts } from "./accounts.ts";
-import { endedOnRateLimit, failOver, failoverOf, type Limits } from "./failover.ts";
+import { type Limits, endedOnRateLimit, failOver, failoverOf } from "./failover.ts";
 
 const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
 

@@ -1,5 +1,5 @@
 import type { Model } from "@earendil-works/pi-ai";
-import { createProvider, hasApi, type Provider } from "@earendil-works/pi-ai/models";
+import { type Provider, createProvider, hasApi } from "@earendil-works/pi-ai/models";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import * as Arr from "effect/Array";
 import type * as DateTime from "effect/DateTime";

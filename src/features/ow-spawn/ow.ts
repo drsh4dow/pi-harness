@@ -9,7 +9,7 @@ import * as Str from "effect/String";
 
 import { PI_OWNED_WORK_SOCK } from "#src/client/agy/index.ts";
 import { request } from "#src/client/pi/index.ts";
-import { asksForHelp, bothBriefs, briefFile, delegateFlags, flagsIn, flagTable } from "./flags.ts";
+import { asksForHelp, bothBriefs, briefFile, delegateFlags, flagTable, flagsIn } from "./flags.ts";
 
 const Tool = Schema.Literals(["watch", "serve", "delegate", "group", "cancel", "wait", "ls"]);
 

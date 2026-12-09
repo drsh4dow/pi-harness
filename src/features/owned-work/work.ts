@@ -5,11 +5,12 @@ import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
+import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
-import type { TerminalAddress, TerminalEnd } from "#src/client/terminals/index.ts";
-import type { VerdictRecord } from "#src/features/pr/index.ts";
-import type { Brief, ChildSession } from "./child.ts";
+import type { ReviewTarget, VerdictRecord } from "#src/client/github/index.ts";
+import type { ChildPi, Design, SessionAddress } from "#src/client/pi/index.ts";
+import type { HcError, TerminalAddress, TerminalEnd } from "#src/client/terminals/index.ts";
 
 export type WorkRef = string & Brand.Brand<"WorkRef">;
 
@@ -22,6 +23,32 @@ export const MonotonicNanos = Brand.nominal<MonotonicNanos>();
 export const monotonicNow = Effect.map(Clock.monotonicTimeNanos, MonotonicNanos);
 
 export type WorkKind = "delegate" | "serve" | "watch" | "group";
+
+export type ChildSession = SessionAddress;
+
+interface BriefCommon extends Omit<ChildPi, "session" | "brief"> {
+	readonly goal: string;
+	readonly state: Option.Option<string>;
+	readonly facts: Option.Option<string>;
+	readonly destinationFile: Option.Option<string>;
+	readonly sharedDocuments: ReadonlyArray<string>;
+	readonly instructions: Option.Option<{ readonly file: string; readonly text: string }>;
+}
+
+export type Brief =
+	| (BriefCommon & {
+			readonly role: "owner";
+			readonly ownerRules: Option.Option<string>;
+			readonly design: Design;
+			readonly review?: never;
+			readonly allowPublish?: never;
+	  })
+	| (BriefCommon & {
+			readonly role: "leaf";
+			readonly ownerRules?: never;
+			readonly review?: ReviewTarget;
+			readonly allowPublish?: boolean;
+	  });
 
 export type FailReason = Data.TaggedEnum<{
 	Oom: { readonly signal: number };
@@ -186,6 +213,12 @@ export class NoJobs extends Schema.TaggedError<NoJobs, { readonly brand: unique 
 }) {}
 
 export type LedgerError = UnknownRef | NotYours | NoJobs;
+
+export type SpawnError = HcError | PlatformError.PlatformError;
+
+export type StartError = SpawnError | NameTaken;
+
+export type LedgerFailure = LedgerError | StartError | NotContinuable;
 
 export interface Handle {
 	readonly ref: WorkRef;

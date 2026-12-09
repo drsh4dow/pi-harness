@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { beforeAll, expect, test } from "bun:test";
 
 import type { ToolCallEvent } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -8,8 +8,9 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
-import { PiCli, piCliLayer, type StagedBrief } from "#src/client/pi/index.ts";
-import { orchestratorGuard, publishRefusal, refusal, refusalOf, type Session } from "./index.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
+import { PiCli, type StagedBrief, piCliLayer } from "#src/client/pi/index.ts";
+import { type Session, orchestratorGuard, publishRefusal, refusal, refusalOf } from "./index.ts";
 
 const home = "/home/u";
 const sessionDir = "/home/u/.pi/agent/sessions/--home-u-repo--";
@@ -39,13 +40,26 @@ interface Call {
 	readonly id?: string;
 }
 
-const guarded = ({ env, event, session = sessionDir, id = "self" }: Call) =>
-	Effect.promise(() =>
-		orchestratorGuard(env)(event, {
-			cwd: "/home/u/repo",
-			sessionManager: { getSessionDir: () => session, getSessionId: () => id },
-		}),
+type Handler = Parameters<Parameters<ReturnType<typeof orchestratorGuard>>[0]["on"]>[1];
+
+const guarded = ({ env, event, session = sessionDir, id = "self" }: Call) => {
+	const handlers = new Map<string, Handler>();
+
+	orchestratorGuard(env)({
+		on: (name, handler) => {
+			handlers.set(name, handler);
+		},
+	});
+
+	return Effect.flatMap(Effect.fromNullishOr(handlers.get("tool_call")), (handler) =>
+		Effect.promise(() =>
+			handler(event, {
+				cwd: "/home/u/repo",
+				sessionManager: { getSessionDir: () => session, getSessionId: () => id },
+			}),
+		),
 	);
+};
 
 const expectRefused = (call: Call, refused: { readonly tool: "edit" | "write"; readonly path: string }) =>
 	Effect.runPromise(
@@ -156,7 +170,7 @@ test("an in-memory session has no session folder, so the working folder is not l
 test("without HOME every write is refused, since ~ cannot be placed", () =>
 	expectRefused({ env: {}, event: write("/tmp/scratch.txt") }, { tool: "write", path: "/tmp/scratch.txt" }));
 
-const briefs = `${Bun.env["TMPDIR"] ?? "/tmp"}/orchestrator-guard-test-${String(process.pid)}`;
+const briefs = scratchFolder("orchestrator-guard");
 
 const plainBrief: Extract<StagedBrief, { readonly role: "leaf" }> = {
 	role: "leaf",
@@ -192,8 +206,6 @@ const stagedBoth = Effect.all([
 ]);
 
 beforeAll(() => Effect.runPromise(Effect.provide(stagedBoth, stagingLayer)));
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${briefs}`.quiet())));
 
 const bash = (command: string): ToolCallEvent => ({
 	type: "tool_call",

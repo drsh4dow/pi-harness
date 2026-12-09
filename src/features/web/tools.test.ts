@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
@@ -10,19 +10,12 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { storeLayer } from "#src/client/web-cache/index.ts";
 import { Body, type Hits, type Page, type PublicUrl, Web, WebError } from "#src/client/web/index.ts";
 import { fetchCall, replyOf, searchCall } from "./tools.ts";
 
-const root = `${Bun.env["TMPDIR"] ?? "/tmp"}/web-tools-${String(process.pid)}`;
-
-afterAll(() =>
-	Effect.runPromise(
-		Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(root, { recursive: true })).pipe(
-			Effect.provide(NodeServices.layer),
-		),
-	),
-);
+const root = scratchFolder("web-tools");
 
 interface Answer {
 	readonly body: Body;

@@ -10,7 +10,7 @@ import { type AccountId, accountOf, fallbackChain } from "./accounts.ts";
 
 export type Limits = ReadonlyMap<AccountId, DateTime.Utc>;
 
-export type Failover =
+type Failover =
 	| { readonly kind: "move"; readonly model: Model<Api> }
 	| { readonly kind: "wait"; readonly model: Model<Api>; readonly until: DateTime.Utc };
 

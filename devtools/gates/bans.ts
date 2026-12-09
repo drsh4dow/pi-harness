@@ -95,7 +95,7 @@ const bans: ReadonlyArray<Ban> = [
 	},
 	{
 		id: "env",
-		owner: "{agent/extensions/*/index.ts,agent/bin/*.ts,agent/bin/cmd/*.ts}",
+		owner: "{agent/extensions/*/index.ts,agent/bin/cmd/*.ts}",
 		holds: runtimeCode,
 		message: "Read the environment in the entry file and pass it in, or read one variable with Effect's Config.",
 		imports: [

@@ -10,8 +10,8 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { assistantReply } from "#devtools/testing/index.ts";
-import { piHost, PiSessions } from "#src/client/pi/index.ts";
-import { Hc, herdrAppLayer, type RunSpec, TerminalAddress } from "#src/client/terminals/index.ts";
+import { PiSessions, piHost } from "#src/client/pi/index.ts";
+import { Hc, type RunSpec, TerminalAddress, herdrAppLayer } from "#src/client/terminals/index.ts";
 import { forkInTab, forkPlanOf, restoreDraft } from "./fork.ts";
 
 const conversation = () => {

@@ -1,6 +1,15 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { beforeAll, expect, test } from "bun:test";
 
-import { SessionManager, type ToolResultEventResult } from "@earendil-works/pi-coding-agent";
+import {
+	SessionManager,
+	type SessionShutdownEvent,
+	type SessionStartEvent,
+	type SessionTreeEvent,
+	type ToolCallEvent,
+	type ToolExecutionEndEvent,
+	type ToolResultEvent,
+	type ToolResultEventResult,
+} from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -11,11 +20,11 @@ import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { fakeHc } from "#devtools/testing/index.ts";
+import { fakeHc, scratchFolder } from "#devtools/testing/index.ts";
 import { type StateFolder, stateFolderLayer } from "#src/client/state-folder/index.ts";
-import { entryKind, finishCall, lastFolder, stateFolder, type Watched, watchCall } from "./index.ts";
+import { type Watched, entryKind, finishCall, lastFolder, stateFolder, watchCall } from "./index.ts";
 
-const home = `${Bun.env["TMPDIR"] ?? "/tmp"}/state-folder-test-${String(process.pid)}`;
+const home = scratchFolder("state-folder-test");
 const folder = (work: string) => `${home}/.local/state/pi-agent/pi/${work}`;
 const logScript = `${import.meta.dir}/../../../agent/skills/show-me-your-work/scripts/log.sh`;
 
@@ -253,11 +262,26 @@ const labelsSent = (requests: ReadonlyArray<string>) =>
 		Effect.map(Schema.decodeEffect(LabelRequest)(line), ({ params }) => [params.terminal, params.labels["pi.state"]]),
 	);
 
+interface Session {
+	readonly sessionManager: SessionManager;
+}
+
+interface Handlers {
+	session_start: (event: SessionStartEvent, ctx: Session) => Promise<void>;
+	session_tree: (event: SessionTreeEvent, ctx: Session) => Promise<void>;
+	tool_call: (event: ToolCallEvent) => Promise<void>;
+	tool_result: (event: ToolResultEvent) => Promise<ToolResultEventResult | undefined>;
+	tool_execution_end: (event: Pick<ToolExecutionEndEvent, "toolCallId">) => void;
+	session_shutdown: (event: SessionShutdownEvent) => Promise<void>;
+}
+
+type HandlerOf = <Name extends keyof Handlers>(event: Name) => Handlers[Name];
+
 const withExtension = <Value, Failure, Needs>(
 	name: string,
 	{ inHerdr }: { readonly inHerdr: boolean },
 	use: (
-		feature: ReturnType<ReturnType<typeof stateFolder>>,
+		handlerOf: HandlerOf,
 		seen: { readonly requests: ReadonlyArray<string>; readonly recorded: ReadonlyArray<unknown> },
 	) => Effect.Effect<Value, Failure, Needs>,
 ) =>
@@ -267,25 +291,33 @@ const withExtension = <Value, Failure, Needs>(
 			const requests = yield* fakeHc({ socket, reply: '{"result":{"address":"t1"}}' });
 			const terminal = inHerdr ? { HC_TERMINAL_ID: "t1" } : {};
 			const recorded: Array<unknown> = [];
+			const handlers: Partial<Handlers> = {};
 
-			const feature = stateFolder({ HOME: home, HC_TERMINAL_SOCKET: socket, ...terminal })({
+			stateFolder({ HOME: home, HC_TERMINAL_SOCKET: socket, ...terminal })({
 				appendEntry: (customType, data) => {
 					recorded.push({ customType, data });
 				},
+				on: <Name extends keyof Handlers>(event: Name, handler: Handlers[Name]) => {
+					handlers[event] = handler;
+				},
 			});
 
-			return yield* use(feature, { requests, recorded });
+			const handlerOf: HandlerOf = (event) => Option.getOrThrow(Option.fromUndefinedOr(handlers[event]));
+
+			return yield* use(handlerOf, { requests, recorded });
 		}),
 	);
 
-const writeBeta = (feature: ReturnType<ReturnType<typeof stateFolder>>) =>
+const writeBeta = (handlerOf: HandlerOf) =>
 	Effect.gen(function* () {
 		const input = { path: `${folder("beta")}/STATE.md`, content: "# beta" };
 
-		yield* Effect.promise(() => feature.toolCall({ type: "tool_call", toolCallId: "w", toolName: "write", input }));
+		yield* Effect.promise(() =>
+			handlerOf("tool_call")({ type: "tool_call", toolCallId: "w", toolName: "write", input }),
+		);
 		yield* write(input.path, `# beta\n\n${sections}`);
 		yield* Effect.promise(() =>
-			feature.toolResult({
+			handlerOf("tool_result")({
 				type: "tool_result",
 				toolCallId: "w",
 				toolName: "write",
@@ -299,16 +331,18 @@ const writeBeta = (feature: ReturnType<ReturnType<typeof stateFolder>>) =>
 
 test("a resumed session labels its terminal with the folder its branch last recorded, and a shutdown clears it", () =>
 	runTest(
-		withExtension("resumed", { inHerdr: true }, (feature, { requests }) =>
+		withExtension("resumed", { inHerdr: true }, (handlerOf, { requests }) =>
 			Effect.gen(function* () {
 				const session = SessionManager.inMemory();
+				const start: SessionStartEvent = { type: "session_start", reason: "resume" };
+				const tree: SessionTreeEvent = { type: "session_tree", newLeafId: "alpha", oldLeafId: "root" };
 
-				yield* Effect.promise(() => feature.restore({ sessionManager: session }));
+				yield* Effect.promise(() => handlerOf("session_start")(start, { sessionManager: session }));
 
 				session.appendCustomEntry(entryKind, { folder: folder("alpha") });
 
-				yield* Effect.promise(() => feature.restore({ sessionManager: session }));
-				yield* Effect.promise(() => feature.shutdown());
+				yield* Effect.promise(() => handlerOf("session_tree")(tree, { sessionManager: session }));
+				yield* Effect.promise(() => handlerOf("session_shutdown")({ type: "session_shutdown", reason: "quit" }));
 
 				const labels = yield* labelsSent(requests);
 
@@ -322,9 +356,9 @@ test("a resumed session labels its terminal with the folder its branch last reco
 
 test("a call that writes a new state folder records it in the session and labels the terminal with it", () =>
 	runTest(
-		withExtension("wrote", { inHerdr: true }, (feature, { requests, recorded }) =>
+		withExtension("wrote", { inHerdr: true }, (handlerOf, { requests, recorded }) =>
 			Effect.gen(function* () {
-				yield* writeBeta(feature);
+				yield* writeBeta(handlerOf);
 
 				const labels = yield* labelsSent(requests);
 
@@ -338,9 +372,9 @@ test("a call that writes a new state folder records it in the session and labels
 
 test("outside herdr-core a call that writes a new state folder is only recorded", () =>
 	runTest(
-		withExtension("outside", { inHerdr: false }, (feature, { requests, recorded }) =>
+		withExtension("outside", { inHerdr: false }, (handlerOf, { requests, recorded }) =>
 			Effect.gen(function* () {
-				yield* writeBeta(feature);
+				yield* writeBeta(handlerOf);
 
 				expect({ recorded, requests }).toEqual({
 					recorded: [{ customType: entryKind, data: { folder: folder("beta") } }],
@@ -349,5 +383,3 @@ test("outside herdr-core a call that writes a new state folder is only recorded"
 			}),
 		),
 	));
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${home}`.quiet())));

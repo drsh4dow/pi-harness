@@ -1,15 +1,15 @@
 import { expect, test } from "bun:test";
 
 import {
-	createSyntheticSourceInfo,
 	type NormalizedBuildSystemPromptOptions,
 	type Skill,
+	createSyntheticSourceInfo,
 } from "@earendil-works/pi-coding-agent";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { Design } from "#src/client/pi/index.ts";
-import { briefBlocks, compose, type Layers, playbooksWorkflow } from "./compose.ts";
+import { type Layers, briefBlocks, compose, playbooksWorkflow } from "./compose.ts";
 
 const options = (overrides: Partial<NormalizedBuildSystemPromptOptions>): NormalizedBuildSystemPromptOptions => ({
 	customPrompt: "you are a coding agent.\n",

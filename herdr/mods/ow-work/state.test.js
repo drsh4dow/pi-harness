@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { stateCheck } from "../../../src/features/state-folder/checks.ts";
+import { stateCheck } from "../../../src/features/state-folder/state-file/index.ts";
 import { waitingCount } from "../ow-tabs/waiting.js";
 import { steps, trail, waiting } from "./state.js";
 

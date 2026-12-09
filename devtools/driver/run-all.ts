@@ -15,11 +15,24 @@ import type * as Runtime from "effect/Runtime";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
-import { fastScenarios, liveScenarios } from "./scenarios.ts";
-
 const repo = Str.replace(/\/devtools\/driver$/u, "")(import.meta.dirname);
 
-const nameOf = Str.replace(/^(?:.*\/)?(?<name>[^/]+)\.scenario\.ts$/u, "$<name>");
+const isLive = Str.endsWith(".live.scenario.ts");
+
+export const scenarios = Effect.promise(() =>
+	Array.fromAsync(new Bun.Glob("src/**/*.scenario.ts").scan({ cwd: repo })),
+).pipe(
+	Effect.map((found) => {
+		const files = Arr.sort(found, Str.Order);
+
+		return {
+			fast: Arr.filter(files, (file) => !isLive(file)),
+			live: Arr.filter(files, isLive),
+		};
+	}),
+);
+
+const nameOf = Str.replace(/^(?:.*\/)?(?<name>[^/]+?)(?:\.live)?\.scenario\.ts$/u, "$<name>");
 
 const verdictOf = (code: number) => {
 	if (code === 0) {
@@ -64,10 +77,11 @@ const played = Effect.fn("played")(function* (file: string, logs: string) {
 
 const program = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
+	const found = yield* scenarios;
 	const args = Arr.drop(process.argv, 2);
 	const live = Arr.contains(args, "--live");
 	const names = Arr.filter(args, (arg) => arg !== "--live");
-	const pool = live ? [...fastScenarios, ...liveScenarios] : fastScenarios;
+	const pool = live ? [...found.fast, ...found.live] : found.fast;
 	const picked = (file: string) => Arr.isReadonlyArrayEmpty(names) || Arr.contains(names, nameOf(file));
 	const chosen = Arr.filter(pool, picked);
 
@@ -96,4 +110,6 @@ const exitCode: Runtime.Teardown = (exit, onExit) => {
 	}
 };
 
-NodeRuntime.runMain(program.pipe(Effect.provide(NodeServices.layer)), { teardown: exitCode });
+if (import.meta.main) {
+	NodeRuntime.runMain(program.pipe(Effect.provide(NodeServices.layer)), { teardown: exitCode });
+}

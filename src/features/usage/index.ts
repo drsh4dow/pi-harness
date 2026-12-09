@@ -12,15 +12,15 @@ import * as Schema from "effect/Schema";
 
 import { piHost, sessionsFolder, spendSince } from "#src/client/pi/index.ts";
 import {
-	antigravityUsage,
 	type ClaudeUsage,
-	claudeUsageFetchLayer,
 	OpencodeGo,
-	opencodeGoFetchLayer,
 	type Window,
+	antigravityUsage,
+	claudeUsageFetchLayer,
+	opencodeGoFetchLayer,
 } from "#src/client/providers/index.ts";
-import { type Account, accounts, keyOf, type Login, planOf } from "#src/features/claude-accounts/index.ts";
-import { type Block, blockOf, Card, type Meter, type Outcome, readAtOf } from "./card.ts";
+import { type Account, type Login, accounts, keyOf, planOf } from "#src/features/claude-accounts/index.ts";
+import { type Block, Card, type Meter, type Outcome, blockOf, readAtOf } from "./card.ts";
 import { cardComponent, liveCard } from "./view.ts";
 
 type Services =
@@ -178,7 +178,9 @@ const showUsage = (pi: Host, ctx: ExtensionCommandContext) =>
 		),
 	);
 
-export const usage = (pi: Host) => {
+export const usage = (
+	pi: Host & { readonly on: (event: "session_shutdown", handler: () => Promise<void>) => void },
+) => {
 	const clients = Layer.mergeAll(claudeUsageFetchLayer, opencodeGoFetchLayer);
 	const host = piHost(Layer.merge(clients, NodeServices.layer));
 
@@ -192,5 +194,5 @@ export const usage = (pi: Host) => {
 		handler: (_args, ctx) => host.run(showUsage(pi, ctx)),
 	});
 
-	return { shutdown: () => host.dispose() };
+	pi.on("session_shutdown", () => host.dispose());
 };

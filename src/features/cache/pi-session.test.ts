@@ -7,7 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { entryKind, Miss } from "./index.ts";
+import { Miss, entryKind } from "./index.ts";
 
 const pi = `${import.meta.dirname}/../../../node_modules/.bin/pi`;
 
@@ -107,7 +107,7 @@ const sessionEntries = (runs: ReadonlyArray<ReadonlyArray<string>>) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const server = yield* provider;
-		const folder = yield* fs.makeTempDirectoryScoped({ directory: "/tmp" });
+		const folder = yield* fs.makeTempDirectoryScoped();
 		const sessions = `${folder}/sessions`;
 		const baseUrl = `http://127.0.0.1:${String(server.port)}/v1`;
 

@@ -12,7 +12,7 @@ const seen = [];
 const registered = {};
 const stored = [];
 
-const feature = usage({
+usage({
 	appendEntry: (type, card) => {
 		stored.push(card);
 		seen.push({ entry: type, blocks: card.blocks });
@@ -22,6 +22,9 @@ const feature = usage({
 	},
 	registerEntryRenderer: (type, render) => {
 		registered[type + " entry"] = render;
+	},
+	on: (event, handler) => {
+		registered[event] = handler;
 	},
 });
 
@@ -34,7 +37,7 @@ const theme = { fg: (_color, text) => text, bold: (text) => text, bg: (_color, t
 const drawn = (data) => registered["usage entry"]({ data }, {}, theme) !== undefined;
 seen.push({ entry: "usage", storedDrawn: drawn(stored[0]), malformedDrawn: drawn({ readAt: "Nov 10, 16:40", blocks: "none" }) });
 
-await feature.shutdown();
+await registered.session_shutdown();
 console.log(JSON.stringify(seen));
 `;
 

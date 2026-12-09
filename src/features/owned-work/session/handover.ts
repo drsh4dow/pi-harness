@@ -8,7 +8,7 @@ import * as Str from "effect/String";
 
 import { PiCli } from "#src/client/pi/index.ts";
 import { SourceStamp } from "#src/client/source-stamp/index.ts";
-import { ownCgroup, Slices, stopRoot } from "#src/client/terminals/index.ts";
+import { Slices, ownCgroup, stopRoot } from "#src/client/terminals/index.ts";
 import { Ledger } from "#src/features/owned-work/ledger/index.ts";
 import type { LedgerState } from "#src/features/owned-work/step.ts";
 

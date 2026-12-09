@@ -9,7 +9,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as Scope from "effect/Scope";
 import * as Str from "effect/String";
 
-import { type Layout, layoutOf, type World } from "#devtools/driver/world/index.ts";
+import { type Layout, type World, layoutOf } from "#devtools/driver/world/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 import { lfLines } from "./lines.ts";
 import { type RootProcess, startRoot } from "./root.ts";

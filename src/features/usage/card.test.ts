@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { type Block, blockLines, blockOf, Card } from "./card.ts";
+import { type Block, Card, blockLines, blockOf } from "./card.ts";
 
 const now = DateTime.makeUnsafe("2026-11-10T16:40:00Z");
 

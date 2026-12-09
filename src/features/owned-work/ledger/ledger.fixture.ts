@@ -20,26 +20,26 @@ import { HcNotice, TerminalAddress, type TerminalEnd } from "#src/client/termina
 import { Verdict } from "#src/features/owned-work/step.ts";
 import {
 	type Handle,
+	type LedgerFailure,
 	MonotonicNanos,
-	monotonicNow,
 	Outcome,
 	type Settled,
 	StartRequest,
 	WorkRef,
+	monotonicNow,
 } from "#src/features/owned-work/work.ts";
-import { type Act, type AgyLaunch, recordsAre, type Row } from "./act.fixture.ts";
-import type { LedgerFailure } from "./ledger.ts";
+import { type Act, type AgyLaunch, type Row, recordsAre } from "./act.fixture.ts";
 import { Out } from "./out/index.ts";
 import { printed } from "./outside.fixture.ts";
 import { drained, settling } from "./settle.fixture.ts";
 import {
+	type World,
 	deliveredRefs,
 	leftovers,
 	sessionRoot,
 	showAll,
 	showVerdict,
 	undelivered,
-	type World,
 	worldOf,
 	writeAnswer,
 } from "./world.fixture.ts";

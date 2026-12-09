@@ -1,15 +1,16 @@
 import { expect, test } from "bun:test";
 
-import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Match from "effect/Match";
 import * as Order from "effect/Order";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { guideEvents } from "#src/features/guide-gate/index.ts";
+import { parseFrontmatter } from "#src/primitives/frontmatter.ts";
 
 const harness = Bun.fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -181,10 +182,12 @@ const listPromptFiles = Effect.fn("listPromptFiles")(function* (root: string) {
 	return Arr.sort([...Arr.flatten(listed), ...loose], Order.String);
 });
 
+const isHidden = Schema.is(Schema.Struct({ "disable-model-invocation": Schema.Literal(true) }));
+
 const skillAt = Effect.fn("skillAt")(function* (root: string, dir: string) {
 	const fs = yield* FileSystem.FileSystem;
 	const text = yield* fs.readFileString(`${root}${dir}SKILL.md`);
-	const skill: Skill = { dir, hidden: parseFrontmatter(text).frontmatter["disable-model-invocation"] === true };
+	const skill: Skill = { dir, hidden: isHidden(parseFrontmatter(text).frontmatter) };
 
 	return skill;
 });

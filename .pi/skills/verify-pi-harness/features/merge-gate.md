@@ -21,8 +21,8 @@ Preconditions:
 - `bun install` ran in the worktree.
 - `gh auth status` shows a login that can push to `drsh4dow/pi-gate-scratch`, for the scenario.
 
-- **Offline drive.** Run `bun test agent/bin/gh.test.ts`. It runs the real wrapper with a fake `gh` second on PATH and a scratch HOME. It passes when the refusal, the pinned pass with `--match-head-commit`, and a call that only names a merge all hold. It covers `gate-refuse`, `gate-pass` and `gate-through`.
-- **Real drive.** Run `bun src/features/pr/merge-gate.scenario.ts` with the `watch` tool and a 30 minute deadline. It opens PRs on `drsh4dow/pi-gate-scratch`, has six verifiers record passes, and merges through the wrapper. It prints `pass merge-gate` and an `evidence` folder, whose `report.txt` holds every check.
+- **Offline drive.** Run `bun test agent/bin/cmd/gh.test.ts`. It runs the real wrapper with a fake `gh` second on PATH and a scratch HOME. It passes when the refusal, the pinned pass with `--match-head-commit`, and a call that only names a merge all hold. It covers `gate-refuse`, `gate-pass` and `gate-through`.
+- **Real drive.** Run `bun src/features/publish/pr/merge-gate.live.scenario.ts` with the `watch` tool and a 30 minute deadline. It opens PRs on `drsh4dow/pi-gate-scratch`, has six verifiers record passes, and merges through the wrapper. It prints `pass merge-gate` and an `evidence` folder, whose `report.txt` holds every check.
 
 ## Gotchas
 

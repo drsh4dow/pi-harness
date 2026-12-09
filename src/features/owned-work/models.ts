@@ -21,7 +21,7 @@ import {
 	settingsNotObjectMessage,
 	syncPlugin,
 } from "#src/client/agy/index.ts";
-import { accountOf, type PlanReader, roomiestAccount } from "#src/features/claude-accounts/index.ts";
+import { type PlanReader, accountOf, roomiestAccount } from "#src/features/claude-accounts/index.ts";
 import { BadDelegate } from "./work.ts";
 
 export type ModelKey = `${string}/${string}`;
