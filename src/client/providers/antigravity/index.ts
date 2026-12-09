@@ -19,7 +19,7 @@ export class AntigravityError extends Schema.TaggedError<AntigravityError, { rea
 const BucketWire = Schema.Struct({
 	window: Schema.String,
 	remaining_fraction: Schema.Finite,
-	reset_time: Schema.String,
+	reset_time: Schema.String.pipe(Schema.NullOr, Schema.optionalKey),
 });
 
 const GroupWire = Schema.Struct({ name: Schema.String, buckets: Schema.Array(BucketWire) });
@@ -44,7 +44,10 @@ const windowNames = new Map([["5h", "5-hour"]]);
 const windowOf = (group: GroupWire, bucket: BucketWire): Window => ({
 	name: `${windowNames.get(bucket.window) ?? bucket.window} · ${group.name}`,
 	percent: (1 - bucket.remaining_fraction) * 100,
-	resetsAt: Option.filter(DateTime.make(bucket.reset_time), (at) => DateTime.toEpochMillis(at) > 0),
+	resetsAt: Option.fromNullishOr(bucket.reset_time).pipe(
+		Option.flatMap(DateTime.make),
+		Option.filter((at) => DateTime.toEpochMillis(at) > 0),
+	),
 });
 
 const windowsOf = ({ command }: UsageWire): ReadonlyArray<Window> =>
