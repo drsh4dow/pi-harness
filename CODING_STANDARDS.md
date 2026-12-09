@@ -2,9 +2,11 @@
 
 The pi harness, built on pi and Herdr-Core. This repo is also pi's live config folder, `~/.pi`, so `.gitignore` is an allowlist for `agent/`.
 
+`bun run gates` runs every gate in the table below in parallel, and `bun run check` adds the tests. The ledger `oxlint.config.ts` holds each rule that is off, narrowed or exempt, with its reason, and each exemption's `until` date. `devtools/gates/bans.ts` holds the oxlint bans with their owners, and `devtools/ast-grep/rules/` the rest.
+
 ## Layout map
 
-One runtime, the bun process that pi and the bin commands run in, so `src/` is the runtime directory and no `src/shared/` contract exists. pi loads entry files by path, so they stay outside `src/`. `bun run boundaries` holds what each noun may import.
+One runtime, the bun process that pi and the bin commands run in, so `src/` is the runtime directory and no `src/shared/` contract exists. pi loads entry files by path, so they stay outside `src/`. `bun run boundaries` holds what each noun may import. Cross folders with the `#src/*` and `#devtools/*` subpath imports.
 
 - **Entry file, extension.** `agent/extensions/<name>/index.ts` wires one feature into pi, which discovers the folder, with one call such as `feature(pi)` or `feature(process.env)(pi)`. Imports `#src/features/<name>/index.ts`.
 - **Entry file, command.** The shim `agent/bin/<name>` and its entry `agent/bin/cmd/<name>.ts` wire one feature into argv. Imports feature and client edge files.
@@ -59,7 +61,7 @@ These clients hold one outside system each:
 
 ## Durable values
 
-Each durable value has one writer.
+Each durable value has one writer. A new file, store or label gets its folder in `src/client/` before a feature writes it, every writer calls that client, and a ban in `devtools/gates/bans.ts` names it.
 
 - **pi session files.** pi, with one feature per custom entry type (state-folder, cache, usage, owned-work). Branched sessions go through `src/client/pi/sessions/`.
 - **hc terminal labels.** `src/client/terminals/hc/`, with one feature per key (`pi.context` loaded, `pi.cost` cost, `pi.state` state-folder, `ow.group` owned-work and ow-spawn, `herdr.space` owned-work).
@@ -71,9 +73,9 @@ Each durable value has one writer.
 - **The harness settings in agy's settings file, `~/.gemini/antigravity-cli/settings.json`.** `src/client/agy/`. agy writes the file's other keys.
 - **Delegate staged files, the reply file, systemd units, hc terminals, the heartbeat log.** `src/client/pi/cli/`, `src/client/pi/sessions/`, `src/client/terminals/systemd/`, `src/client/terminals/hc/`, `src/client/terminals/heartbeat/`.
 - **An agy delegate's log, `<id>.agy.log` beside its child session.** agy, through the `--log-file` flag that `src/client/agy/` builds.
-- **The model list of agy sessions, `antigravity/catalog.json` in the user agent folder.** The `pi-antigravity-acp` package.
-- **Driver run folders, `system-prompts.md`.** `devtools/driver/`, `devtools/prompts/`.
-- **The agy hook bundle `agent/build/cmd/agy-hook.js` with its bytecode `agy-hook.js.jsc`, the held-event store `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/<conversationId>/held/`, and the skill mask `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/skill-mask/`.** `src/client/agy/`.
+- **The model list of agy sessions, `<agent folder>/antigravity/catalog.json`.** The `pi-antigravity-acp` package.
+- **Driver run folders, the prompt capture `<repo>/system-prompts.md`.** `devtools/driver/`, `devtools/prompts/`.
+- **The agy hook bundle `<agent folder>/build/cmd/agy-hook.js` with its bytecode `agy-hook.js.jsc`, the held-event store `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/<conversationId>/held/`, and the skill mask `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/skill-mask/`.** `src/client/agy/`.
 
 ## Registries
 
@@ -81,76 +83,37 @@ These registries stay, since each is a selection, or a tool fails on a missing e
 
 - `childExtensions` in `src/features/owned-work/child.ts` picks the extensions delegates load.
 - `knip.jsonc` entries and the default-export exemption in `oxlint.config.ts` list the files pi loads by path.
-- A new top-level source folder needs a place in the `lint`, `boundaries`, `sg` and `width` scripts of `package.json`, in `include` of `tsconfig.json`, in `project` of `knip.jsonc`, in `devtools/test.sh` and `devtools/affected/graph.ts`, and in each gate's list under `checkInputs` in `package.json`. `devtools/gates/roots.test.ts` fails on a list that leaves it out.
+- A new top-level source folder goes in every source-root list, and `devtools/gates/roots.test.ts` names each list missing it.
 
-## Bans
+## Rules and their gates
 
-Each API below belongs to its owner. Elsewhere, call the function its message names, and add it to the owner when the owner has none. `devtools/gates/bans.ts` holds the oxlint bans, and `devtools/ast-grep/rules/` the rest. Runtime code is `src/` and `agent/` outside tests.
+A fix of "its message" means the gate's failure text names the fix.
 
-- **File system, child processes and HTTP clients** in runtime code belong to `src/client/**`. Call the client that owns the file or system, such as `Store` from `#src/client/web-cache/index.ts`, `stdoutOf` or `passthrough` from `#src/client/child-process/index.ts`, or `Web` from `#src/client/web/index.ts`.
-- **`fetch`** in runtime code and tests belongs to `src/client/web/**` and `src/client/providers/**`. Call `Web` or the provider's client.
-- **`Bun.serve`** outside tests belongs to `devtools/driver/scripted/**`. Call `scripted` from `#devtools/driver/index.ts`.
-- **Raw timers**, everywhere, have no owner. Wait with `Effect.sleep` or a `Schedule`.
-- **Fixed sleeps** in tests have no owner. Call `eventually` from `#src/primitives/eventually.ts`.
-- **The environment** in runtime code, with ast-grep's `no-import-meta-env` and `no-globalthis-chain`, belongs to `agent/extensions/*/index.ts` and `agent/bin/cmd/*.ts`. Take it as the entry file's argument, or read one variable with Effect's `Config`.
-- **Effect runners** in runtime code belong to `src/client/pi/host/**`. Hand the Effect to `run` or `fork` from `piHost` in `#src/client/pi/index.ts`.
-- **pi's `parseFrontmatter`** belongs to `src/primitives/frontmatter.test.ts`. Call `parseFrontmatter` from `#src/primitives/frontmatter.ts`.
-- **pi's `getAgentDir`, `SettingsManager` and `loadSkills`** belong to `src/client/pi/**`. Call `#src/client/pi/index.ts`.
-- **`pi-antigravity-acp`** belongs to `src/client/agy/**`. Call `#src/client/agy/index.ts`.
-- **Raw git**, ast-grep's `no-raw-git`, belongs to `src/client/git/**`. Call `git` from `#src/client/git/index.ts`.
-- **Model registry lookups** in owned-work, ast-grep's `delegate-model-lookup`, belong to `src/features/owned-work/models.ts`. Call its `modelOf`.
-- **Dynamic `import()` and a relative import without `.ts`** have no owner. Import at the top of the file and end the path in `.ts`.
-- **Comments**, ast-grep's `no-comments`, have no owner. Say it with a name, a type, an assertion, a test, an issue or the commit body.
-
-## Gates
-
-Cross folders with the `#src/*` and `#devtools/*` subpath imports. `bun run gates` runs these scripts of `package.json` in parallel, cheapest first, and `bun run check` adds `test`. `agent/bin/check` keeps one receipt per gate, keyed on its `checkInputs`.
-
-| Gate         | Runs                                          | Its failure points to                            |
-| ------------ | --------------------------------------------- | ------------------------------------------------ |
-| `expiry`     | `devtools/expiry.sh`                          | the exception to end or renew with the user      |
-| `fmt:check`  | `oxfmt --check`                               | `bun run fmt`                                    |
-| `markdown`   | `devtools/markdown.sh`, through the budget    | the stray file, or `markdown-paths.txt`          |
-| `registry`   | `bun devtools/gates/registry.ts --check`      | `bun devtools/gates/registry.ts`                 |
-| `sg`         | `ast-grep scan`, through the budget           | the function the rule's message names            |
-| `file-size`  | `devtools/file-size.sh`                       | the folder rule, or the `baseline` line to lower |
-| `width`      | `devtools/width.sh`                           | the folder rule, or the `baseline` line to lower |
-| `knip`       | `knip`, through the budget                    | the unused export, type, file or dependency      |
-| `lint`       | `oxlint` with type checks, through the budget | the rule's help, or the function a ban names     |
-| `boundaries` | `depcruise`, through the budget               | the placement order, the edge file or the cycle  |
-| `test`       | `devtools/test.sh`, in `check` only           | the failing test                                 |
+| Rule                                                                                      | Gate                                                                   | Fix                                                                                                                                                                        |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Code is formatted.                                                                        | `fmt:check`, `oxfmt --check`                                           | `bun run fmt`                                                                                                                                                              |
+| An exception ends by its `until` date.                                                    | `expiry`, `devtools/expiry.sh`                                         | its message                                                                                                                                                                |
+| Markdown lives only in the paths of `markdown-paths.txt`.                                 | `markdown`, `devtools/markdown.sh`                                     | its message                                                                                                                                                                |
+| The prompt case registry matches `devtools/cases/cases/`.                                 | `registry`, `devtools/gates/registry.ts --check`                       | its message                                                                                                                                                                |
+| A file holds at most 5,000 tokens, and a folder at most 20 entries.                       | `file-size`, `devtools/file-size.sh`, and `width`, `devtools/width.sh` | its message                                                                                                                                                                |
+| Nothing is unused.                                                                        | `knip`                                                                 | delete the file, export, type or dependency, or unexport it                                                                                                                |
+| Every lint rule of the ceiling holds, and the code type-checks.                           | `lint`, `oxlint` with `typeCheck`                                      | the rule's help. A `typescript(TS...)` code means fix the type. `React Hook "use"` on an Effect service means get the service with `yield* <Service>` inside `Effect.gen`. |
+| Each banned API belongs to its owner.                                                     | `lint`, `devtools/gates/bans.ts`, and `sg`, `devtools/ast-grep/rules/` | its message                                                                                                                                                                |
+| Imports follow the layout map, enter a folder through its `index.ts`, and close no cycle. | `boundaries`, `depcruise` with `.dependency-cruiser.json`              | its message                                                                                                                                                                |
+| The source-root lists stay in sync.                                                       | `test`, `devtools/gates/roots.test.ts`                                 | add the root to the list the failing test names                                                                                                                            |
+| Each gate fails on its fixture with its message.                                          | `test`, `devtools/gates/*.test.ts`                                     | the failing test                                                                                                                                                           |
 
 A new gate gets a fixture test beside those of its kind in `devtools/gates/`, which share the helpers in `scratch.fixture.ts`.
-
-## Baseline
-
-The violations left during the dunstify run are counts that may only fall: `oxlint-suppressions.json`, `.dependency-cruiser-known-violations.json`, `budget.txt` for knip, ast-grep, markdown and type errors, and the `baseline` lines of `size-limits.txt`. The `lint`, `boundaries`, `sg`, `knip` and `markdown` scripts run their tool through the budget, `bun devtools/gates/budget/index.ts`, which fails on a count above its baseline or below it.
-
-- **Record.** `bun devtools/gates/budget/index.ts record` writes the lower counts. While a count is above its baseline it exits 1 and writes nothing. Commit what it writes.
-- **Finish.** `bun devtools/gates/budget/index.ts finish` exits 1 while a count is left. At zero it deletes the baseline files, `pins/` and `devtools/gates/budget/`, and puts the raw tool calls back in `package.json`. Then drop `@ast-grep/cli` and `dependency-cruiser` from `ignoreDependencies` in `knip.jsonc`, and this section.
-
-## Rules off
-
-`oxlint.config.ts` turns these rules off or narrows them. A rule goes off only with the user's approval, or when files prove that no spelling satisfies it and another rule together.
-
-- **Effect and pi idioms, design.md Item 4.** `sort-keys`: sorting changes stored bytes. `prefer-readonly-parameter-types`: pi and Effect types are not deeply readonly. `explicit-function-return-type`, `explicit-module-boundary-types`: inferred. `no-magic-numbers`: `Schedule.recurs(3)`. `no-array-callback-reference`, `no-array-method-this-argument`, `no-array-for-each`, `prefer-await-to-callbacks`: they misread data-first `Arr` and `Effect` calls. `func-names`: `Effect.gen(function* () {})` is anonymous. `group-exports`, `exports-last`: each value is exported inline. `no-rest-spread-properties`: updates and Effect options spread objects. `no-ternary`: plain ternaries. `consistent-type-specifier-style`: a mixed import keeps its inline `type`. `api-stability-leak`: the services `allowedUnstableApis` lists. `no-undefined`: pi and `exactOptionalPropertyTypes` take `undefined`. `missing-concurrency-option`: it restates the default. `max-dependencies`: each Effect namespace is an import. `no-optional-chaining`: pi's optional fields. `throw-new-error`: it misreads `Schema.TaggedError`. `no-underscore-dangle`: `_tag`. `max-classes-per-file`: tagged errors and services are classes.
-- **Narrowed, design.md Item 4.** `one-var` to `"never"`, so a guard between two values keeps its order. `new-cap` with `capIsNew: false` for Effect constructors. `no-use-before-define` for functions and variables, so mutual recursion passes.
-- **Collisions.** `no-named-export` and `prefer-default-export` collide with `no-default-export`, `no-top-level-await` with `prefer-top-level-await`, `promise-function-async` with `async-function` and `no-async-await`, and `no-namespace` with `prefer-namespace-import`. `no-duplicate-imports` allows separate type imports, and `sort-imports` leaves declaration order to oxfmt.
-- **Standing choices.** `max-lines`, `max-lines-per-function` and `max-statements`: the file cap, `complexity` and `max-depth` bound them.
-- **Exemptions until 2027-03-08.** `approvedExemptions` holds each one-file exception, with its files and reason as data: default exports pi loads by path, `process.env` in the prompt capture and the scenarios, `node:dns` and `node:net` in the URL guard, five parameters in pi's handlers, and the merge-gate scenario's 20 s `Effect.sleep`.
 
 ## Rules that need judgment
 
 ### Code
 
-- **A gate that fails caught something.** Fix the code. When a rule is wrong for this repo, such as an Effect or pi idiom it rejects, take it to the user with what it flags and your pick. An approved off goes in the ledger with its reason, and the idiom joins `devtools/oxlint/fixtures/effect-pi-idioms.ts`. An exception, an `approvedExemptions` entry or a line in `size-limits.txt`, carries its reason and an `until` date at most 90 days out.
-- `React Hook "use"` on an Effect service means you get the service with `yield* <Service>` inside `Effect.gen`.
-- **Each durable value has one writer.** A new file, store or label gets its folder in `src/client/` before a feature writes it, every writer calls that client, and a ban in `devtools/gates/bans.ts` names it.
-- **New product work adds a folder.** A new piece of behavior goes in `src/features/<name>/`, with its entry file in `agent/extensions/<name>/index.ts` or `agent/bin/cmd/<name>.ts`.
+- **A gate that fails caught something.** Fix the code. A rule goes off only with the user's approval, or when files prove that no spelling satisfies it and another rule together. When a rule is wrong for this repo, such as an Effect or pi idiom it rejects, take it to the user with what it flags and your pick. An approved off goes in `oxlint.config.ts` with its reason, and the idiom joins `devtools/oxlint/fixtures/effect-pi-idioms.ts`. An exception, an `approvedExemptions` entry or a line in `size-limits.txt`, carries its reason and an `until` date.
 
 ### Tests
 
-- **Tests run in parallel workers.** A test shares no fixed path, port or process with another file.
+- **A test shares no fixed path, port or process with another file.** Test files run in parallel workers.
 - **A fact about the harness at runtime needs a scenario.** Prove it with a `*.scenario.ts` run by the driver, as `.pi/skills/verify-pi-harness/references/driver.md` describes, not with a unit test or a reading of the code. For what a whole root run does under a prompt, follow `.pi/skills/verify-pi-harness/SKILL.md`.
 
 ### Prompt files
@@ -159,13 +122,13 @@ Markdown and everything that reaches the system prompt is code. Delete dead pros
 
 - **The harness itself follows pi's docs.** Before you change an extension, `SYSTEM.md`, a role file or a principle, read `node_modules/@earendil-works/pi-coding-agent/README.md` and its `docs/` and `examples/`.
 - **Prompt changes get a look at the result.** After changing `SYSTEM.md`, a role file, a principle, an extension's prompt guidelines or a file in `agent/instructions/`, capture the prompts as `.pi/skills/verify-pi-harness/features/prompts.md` describes.
-- **A prompt change starts with its prompt case.** Before you word a change to a prompt file, write the prompt case it must pass in its area's file in `devtools/cases/cases/`, such as `roles.ts`, and see it fail. A new area's file exports a const named for the file, and `bun devtools/gates/registry.ts` adds it to that folder's `index.ts`. Word the change until `bun run cases --base main <prompt-file>` shows that case pass and its controls, the core cases on that file, unchanged. A run that selects 0 cases succeeds. Keep the case in the core only if it guards a behavior no code enforces: publishing, the delegation boundary, autonomy, model routing, check cadence, assert or parse, or task scope. Remove any other case before merge. A cut is proven the other way. The cases that hold its file answer the same with the sentence and without it.
+- **A prompt change starts with its prompt case.** Before you word a change to a prompt file, write the prompt case it must pass in its area's file in `devtools/cases/cases/`, such as `roles.ts`, and see it fail. Word the change until `bun run cases --base main <prompt-file>` shows that case pass and its controls, the core cases on that file, unchanged. A run that selects 0 cases succeeds. Keep the case in the core only if it guards a behavior no code enforces: publishing, the delegation boundary, autonomy, model routing, check cadence, assert or parse, or task scope. Remove any other case before merge. A cut is proven the other way. The cases that hold its file answer the same with the sentence and without it.
 - **A prompt file states its rules without naming an outside style guide.** Naming Tiger Style made agents apply rules this repo does not hold.
 - **A prompt file names a model by its alias.** A skill, playbook, role or instructions file names an alias from `src/features/owned-work/models.ts`, never a model id.
 - **A read-only profile says so in words too.** `readonly: true` drops only the `edit` and `write` tools and bash still writes, so its instructions tell the delegate to edit nothing.
 
 ### Vendored code, patches and Herdr
 
-- **Vendored code keeps its upstream.** `devtools/oxlint/anti-slop/` changes only by rerunning the upstream install script its `UPSTREAM.md` names, at the commit it records. The code inside skills and playbooks (`scripts/`, `templates/`, `cli/`) is outside oxfmt and oxlint, and `bun run test:skills` and `bun run test:templates` run its tests, which CI runs only when a skill changes.
-- **A dependency patch changes only through `bun patch`.** Run `bun patch <name>@<version>`, edit the package under `node_modules/`, then run `bun patch --commit node_modules/<name>`, which rewrites `patches/` and `patchedDependencies`. The type check reads a package that ships `.ts` sources under this repo's flags, so a patch leaves no unused import, local or parameter.
+- **Vendored code keeps its upstream.** `devtools/oxlint/anti-slop/` changes only by rerunning the upstream install script its `UPSTREAM.md` names, at the commit it records.
+- **A dependency patch changes only through `bun patch`.** Run `bun patch <name>@<version>`, edit the package under `node_modules/`, then run `bun patch --commit node_modules/<name>`, which rewrites `patches/` and `patchedDependencies`.
 - **Herdr-App and Herdr-Core** follow `~/.config/herdr-app/AGENTS.md`. Read it before you change them.
