@@ -5,9 +5,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schedule from "effect/Schedule";
-import * as Stream from "effect/Stream";
 
 import { ScenarioFailed, SetupFailed } from "#devtools/driver/failed.ts";
+import { exitAndOutputOf } from "#src/client/child-process/index.ts";
 
 export type Argv = readonly [string, ...Array<string>];
 
@@ -24,10 +24,9 @@ export const ran = Effect.fn("ran")(function* (command: {
 	readonly cwd: string;
 	readonly forceKillAfter?: Duration.Input;
 }) {
-	const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 	const [program, ...args] = command.argv;
 
-	const handle = yield* spawner.spawn(
+	return yield* exitAndOutputOf(
 		ChildProcess.make(program, args, {
 			cwd: command.cwd,
 			env: command.env,
@@ -36,12 +35,7 @@ export const ran = Effect.fn("ran")(function* (command: {
 			forceKillAfter: command.forceKillAfter ?? "2 seconds",
 		}),
 	);
-
-	return yield* Effect.all(
-		{ code: handle.exitCode, output: handle.all.pipe(Stream.decodeText, Stream.mkString) },
-		{ concurrency: 2 },
-	);
-}, Effect.scoped);
+});
 
 export const execIn = Effect.fn("execIn")(function* (place: { readonly env: Env; readonly cwd: string }) {
 	const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;

@@ -5,6 +5,7 @@ import { type ContextUsage, SessionManager } from "@earendil-works/pi-coding-age
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
+import { assistantReply } from "#devtools/testing/index.ts";
 import { type FooterContext, type FooterInputs, footerView } from "./index.ts";
 
 const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
@@ -36,23 +37,19 @@ interface Response {
 }
 
 const respond = (session: SessionManager, { input, cacheRead, cacheWrite, cost }: Response) => {
-	session.appendMessage({
-		role: "assistant",
-		content: [{ type: "text", text: "Done." }],
-		api: "anthropic-messages",
-		provider: "anthropic",
-		model: "claude-opus-5-5",
-		usage: {
-			input,
-			output: 40,
-			cacheRead,
-			cacheWrite,
-			totalTokens: input + 40 + cacheRead + cacheWrite,
-			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: cost },
-		},
-		stopReason: "stop",
-		timestamp: 0,
-	});
+	session.appendMessage(
+		assistantReply({
+			text: "Done.",
+			usage: {
+				input,
+				output: 40,
+				cacheRead,
+				cacheWrite,
+				totalTokens: input + 40 + cacheRead + cacheWrite,
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: cost },
+			},
+		}),
+	);
 };
 
 interface Setup {

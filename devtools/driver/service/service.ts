@@ -1,20 +1,15 @@
-import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeStream from "@effect/platform-node/NodeStream";
 import * as Arr from "effect/Array";
-import * as Cause from "effect/Cause";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
 import * as Rec from "effect/Record";
-import type * as Runtime from "effect/Runtime";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
+import { runMain } from "#devtools/harness/index.ts";
 import { guardedFolders } from "./tripwire.ts";
 
 const marker = "PI_DRIVER_SERVICE";
@@ -73,14 +68,6 @@ const failureOf = (argv: Array<string>) =>
 		Effect.option,
 	);
 
-const exitCode: Runtime.Teardown = (exit, onExit) => {
-	if (Exit.isSuccess(exit)) {
-		onExit(Predicate.isNumber(exit.value) ? exit.value : 1);
-	} else {
-		onExit(Cause.hasInterruptsOnly(exit.cause) ? 130 : 1);
-	}
-};
-
 export const runAsService = ({
 	name,
 	argv,
@@ -128,8 +115,5 @@ export const runAsService = ({
 		return yield* Effect.promise(() => started.exited);
 	}).pipe(Effect.scoped);
 
-	NodeRuntime.runMain(Effect.provide(program, NodeServices.layer), {
-		disableErrorReporting: true,
-		teardown: exitCode,
-	});
+	runMain({ program, failure: 1, disableErrorReporting: true });
 };

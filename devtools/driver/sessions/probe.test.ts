@@ -7,8 +7,9 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
 
+import { spawned } from "#devtools/testing/index.ts";
+import { linesOf } from "#src/primitives/text.ts";
 import { Probed, textOf } from "./probe.ts";
 
 const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json));
@@ -84,16 +85,11 @@ const runPi = ({
 	Effect.gen(function* () {
 		const argv = yield* encodeSteps(steps);
 
-		const pi = Bun.spawn([process.execPath, "-e", fakePi, argv], {
+		const { pid, code, stdout, stderr } = yield* spawned({
+			command: [process.execPath, "-e", fakePi, argv],
 			env: { HOME: Bun.env["HOME"] ?? "", ...env },
 			cwd,
-			stdout: "pipe",
-			stderr: "pipe",
 		});
-
-		const [stdout, stderr, code] = yield* Effect.promise(() =>
-			Promise.all([new Response(pi.stdout).text(), new Response(pi.stderr).text(), pi.exited]),
-		);
 
 		if (code !== 0) {
 			return yield* Effect.die(stderr);
@@ -101,7 +97,7 @@ const runPi = ({
 
 		const returned = yield* decodeReturned(stdout);
 
-		return { pid: pi.pid, returned };
+		return { pid, returned };
 	});
 
 const socket = "/run/core.sock";
@@ -122,9 +118,7 @@ const probe = ({ home, steps }: { readonly home: string; readonly steps: Readonl
 		const files = yield* fs.readDirectory(folder);
 		const text = yield* fs.readFileString(`${folder}/${String(pid)}.jsonl`);
 
-		const records = yield* Effect.forEach(Arr.filter(Str.split(text, "\n"), Str.isNonEmpty), (line) =>
-			decodeProbed(line),
-		);
+		const records = yield* Effect.forEach(linesOf(text), (line) => decodeProbed(line));
 
 		return { pid, files, returned, records };
 	});

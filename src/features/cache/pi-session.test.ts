@@ -7,6 +7,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { fakeServer } from "#devtools/driver/index.ts";
+import { linesOf } from "#src/primitives/text.ts";
 import { Miss, entryKind } from "./index.ts";
 
 const pi = `${import.meta.dirname}/../../../node_modules/.bin/pi`;
@@ -69,21 +71,7 @@ const answered = (body: string) =>
 		headers: { "content-type": "text/event-stream" },
 	});
 
-const provider = Effect.acquireRelease(
-	Effect.sync(() =>
-		Bun.serve({
-			port: 0,
-			fetch: (request) =>
-				Effect.runPromise(
-					Effect.map(
-						Effect.promise(() => request.text()),
-						answered,
-					),
-				),
-		}),
-	),
-	(server) => Effect.promise(() => server.stop(true)),
-);
+const provider = fakeServer(answered);
 
 const Entry = Schema.Struct({
 	type: Schema.String,
@@ -135,7 +123,7 @@ const sessionEntries = (runs: ReadonlyArray<ReadonlyArray<string>>) =>
 		const [file = ""] = yield* fs.readDirectory(sessions);
 		const lines = yield* fs.readFileString(`${sessions}/${file}`);
 
-		return yield* Effect.forEach(Arr.filter(Str.split(lines, "\n"), Str.isNonEmpty), (line) => decodeLine(line));
+		return yield* Effect.forEach(linesOf(lines), (line) => decodeLine(line));
 	}).pipe(Effect.scoped);
 
 test("in pi, a reply that misses the cache gets its entry right before it, and the first reply none", () =>

@@ -1,6 +1,8 @@
-import { afterAll, expect } from "bun:test";
+import { expect } from "bun:test";
 
 import * as Effect from "effect/Effect";
+
+import { spawned } from "#devtools/testing/index.ts";
 
 export const repo = `${import.meta.dirname}/../..`;
 export const bin = `${repo}/node_modules/.bin`;
@@ -13,14 +15,6 @@ export interface Ran {
 	readonly output: string;
 }
 
-export const scratchFor = (name: string): string => {
-	const folder = `${Bun.env["TMPDIR"] ?? "/tmp"}/${name}-${process.pid}`;
-
-	afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${folder}`)));
-
-	return folder;
-};
-
 export const run = ({
 	cwd,
 	command,
@@ -28,15 +22,7 @@ export const run = ({
 	readonly cwd: string;
 	readonly command: ReadonlyArray<string>;
 }): Effect.Effect<Ran> =>
-	Effect.gen(function* () {
-		const child = Bun.spawn([...command], { cwd, stdout: "pipe", stderr: "pipe" });
-
-		const [stdout, stderr, code] = yield* Effect.promise(() =>
-			Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]),
-		);
-
-		return { code, stdout, output: stdout + stderr };
-	});
+	Effect.map(spawned({ command, cwd }), ({ code, stdout, stderr }) => ({ code, stdout, output: stdout + stderr }));
 
 export const rejects = ({
 	setup,

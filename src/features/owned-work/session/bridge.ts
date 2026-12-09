@@ -17,12 +17,12 @@ import { Ledger, Out, Waiting } from "#src/features/owned-work/ledger/index.ts";
 import { WaitParams } from "./params.ts";
 import { type Registered, Tools } from "./tools.ts";
 
-const Tool = Schema.Literals(["watch", "serve", "delegate", "group", "cancel", "wait", "ls"]);
+export const ControlTool = Schema.Literals(["watch", "serve", "delegate", "group", "cancel", "wait", "ls"]);
 
-type Tool = typeof Tool.Type;
+export type ControlTool = typeof ControlTool.Type;
 
 const Request = Schema.fromJsonString(
-	Schema.Struct({ tool: Tool, params: Schema.Unknown, cwd: Schema.optionalKey(Schema.String) }),
+	Schema.Struct({ tool: ControlTool, params: Schema.Unknown, cwd: Schema.optionalKey(Schema.String) }),
 );
 
 interface Reply {
@@ -89,7 +89,7 @@ const noDelegates: Route = () => Effect.succeed(refused("NoDelegates", "this ses
 
 const callId = "ow";
 
-const routesTo = ({ watch, serve, group, cancel, delegate }: Registered): Record<Tool, Route> => ({
+const routesTo = ({ watch, serve, group, cancel, delegate }: Registered): Record<ControlTool, Route> => ({
 	watch: valid(watch.parameters, ({ signal, ctx }, params) =>
 		Effect.promise(() => watch.execute(callId, params, signal, undefined, ctx)),
 	),

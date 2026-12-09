@@ -9,6 +9,7 @@ export {
 	type Money,
 	type PlanUsage,
 	type Spend,
+	unnamedResetWait,
 	weeklyWindow,
 	type Window,
 } from "./claude-usage/index.ts";

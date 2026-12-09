@@ -7,6 +7,8 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { git } from "#src/client/git/index.ts";
+import { sha256Hex } from "#src/primitives/hash.ts";
+import { linesOf } from "#src/primitives/text.ts";
 
 type Letter = "A" | "B" | "C" | "D" | "E";
 
@@ -79,8 +81,6 @@ export const selected = ({
 	readonly files: ReadonlyArray<string>;
 }) => Arr.filter(cases, ({ context }) => Arr.some(context, (file) => Arr.contains(files, file)));
 
-const linesOf = (output: string) => Arr.filter(Str.split(output, "\n"), Str.isNonEmpty);
-
 export const changedFiles = Effect.fn("changedFiles")(function* ({
 	root,
 	base,
@@ -130,12 +130,8 @@ const outcomeOf = (source: Source) => (reply: string) =>
 
 const keyOf = (model: string, { systemPrompt, question, trial }: Call) => {
 	const fields = Arr.map([model, systemPrompt, question, String(trial)], (field) => `${field.length}:${field}`);
-	const bytes = new TextEncoder().encode(Arr.join(fields, ""));
 
-	return Effect.map(
-		Effect.promise(() => crypto.subtle.digest("SHA-256", bytes)),
-		(digest) => Buffer.from(digest).toString("hex"),
-	);
+	return sha256Hex(Arr.join(fields, ""));
 };
 
 const cachedTrial = <Requirements>(ask: Ask<Requirements>, { dir, model, reads }: Cache) =>

@@ -1,15 +1,13 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeSocketServer from "@effect/platform-node/NodeSocketServer";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Latch from "effect/Latch";
-import type * as Scope from "effect/Scope";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
+import { run, scratchFolder } from "#devtools/testing/index.ts";
 import { ControlSocketError, controlSocketOf, listen, ownProcess, reachable, request } from "./index.ts";
 
 const scratch = scratchFolder("pi-control-socket");
@@ -19,10 +17,6 @@ const sockets = { made: 0 };
 const freshFolder = () => `${scratch}/${String((sockets.made += 1))}`;
 
 const freshPath = () => `${freshFolder()}/pi.sock`;
-
-const run = <Value, Failure>(
-	body: Effect.Effect<Value, Failure, NodeServices.NodeServices | Scope.Scope>,
-): Promise<Value> => Effect.runPromise(body.pipe(Effect.scoped, Effect.provide(NodeServices.layer)));
 
 test.each([
 	{ env: { XDG_RUNTIME_DIR: "/run/user/1000" }, path: "/run/user/1000/pi-ow-42.sock" },

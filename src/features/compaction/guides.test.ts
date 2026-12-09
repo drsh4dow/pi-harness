@@ -6,20 +6,9 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
+import { readResult, run, scratchFolder } from "#devtools/testing/index.ts";
 import { guidesOf, inContext, indexOf } from "#src/features/loaded/index.ts";
-import {
-	answering,
-	compact,
-	delegateEnv,
-	eventFor,
-	readA,
-	readResult,
-	record,
-	reply,
-	run,
-	sessionWithTask,
-} from "./session.fixture.ts";
+import { answering, compact, delegateEnv, eventFor, readA, record, reply, sessionWithTask } from "./session.fixture.ts";
 import { rereadNote } from "./summary.ts";
 
 const scratch = scratchFolder("compaction-guides-test");
@@ -69,7 +58,7 @@ const compactAfterReading = ({
 		const session = sessionWithTask();
 
 		for (const text of read) {
-			readResult({ session, text });
+			session.appendMessage(readResult(text));
 		}
 
 		const entry = yield* compact({

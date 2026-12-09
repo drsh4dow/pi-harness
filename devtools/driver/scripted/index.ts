@@ -8,6 +8,8 @@ import { type Turn, type Usage, responseOf } from "./turn.ts";
 
 export type { Asked } from "./asked.ts";
 
+export { fakeServer } from "./server.ts";
+
 export { Turn } from "./turn.ts";
 
 export type { Call } from "./turn.ts";

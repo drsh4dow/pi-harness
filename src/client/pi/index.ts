@@ -13,7 +13,7 @@ export {
 	unwrapMessage,
 } from "./cli/index.ts";
 
-export { piHost, type PiHost } from "./host/index.ts";
+export { piHost, type PiHost, toolResult } from "./host/index.ts";
 
 export {
 	appendedLines,

@@ -9,14 +9,13 @@ import {
 	type SlashCommandInfo,
 	serializeConversation,
 } from "@earendil-works/pi-coding-agent";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
-import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { assistantReply, readResult } from "#devtools/testing/index.ts";
 import { compaction } from "./index.ts";
 import { Details } from "./summary.ts";
 
@@ -60,16 +59,7 @@ export const reply = ({
 	readonly text: string;
 	readonly stopReason?: AssistantMessage["stopReason"];
 	readonly cost?: number;
-}): AssistantMessage => ({
-	role: "assistant",
-	content: [{ type: "text", text }],
-	api: "anthropic-messages",
-	provider: "anthropic",
-	model: "claude-opus-5-5",
-	usage: usage(cost),
-	stopReason,
-	timestamp: 0,
-});
+}): AssistantMessage => assistantReply({ text, usage: usage(cost), stopReason });
 
 export const modelWith = (answers: ReadonlyArray<() => Promise<AssistantMessage>>) => {
 	const prompts: Array<string> = [];
@@ -117,16 +107,6 @@ export const sessionWithTask = () => {
 	return session;
 };
 
-export const readResult = ({ session, text }: { readonly session: SessionManager; readonly text: string }) =>
-	session.appendMessage({
-		role: "toolResult",
-		toolCallId: "call",
-		toolName: "read",
-		content: [{ type: "text", text }],
-		isError: false,
-		timestamp: 0,
-	});
-
 export const eventFor = ({
 	session,
 	fileOps,
@@ -141,7 +121,7 @@ export const eventFor = ({
 	const firstKeptEntryId = session.appendMessage({ role: "user", content: "Carry on.", timestamp: 0 });
 
 	for (const text of keptReads) {
-		readResult({ session, text });
+		session.appendMessage(readResult(text));
 	}
 
 	const branchEntries = session.getBranch();
@@ -267,6 +247,3 @@ export const keptHolds = ({
 		!Arr.isReadonlyArrayNonEmpty(kept) || Arr.some(kept, (entry) => Option.exists(jsonOf(entry), Str.includes(text)))
 	);
 };
-
-export const run = <Value, Failure>(effect: Effect.Effect<Value, Failure, FileSystem.FileSystem>) =>
-	Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));

@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
 
+import { scratchFolder, valueAfter } from "#devtools/testing/index.ts";
 import { PiCli, type StagedBrief, piCliLayer } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
@@ -33,7 +34,7 @@ const registry = [
 	on("openrouter", "openrouter/auto"),
 ];
 
-const staging = `${Bun.env["TMPDIR"] ?? "/tmp"}/child-provider-test-${String(process.pid)}`;
+const staging = scratchFolder("child-provider-test");
 
 const cli = Layer.provideMerge(Layer.merge(piCliLayer(["/entrypoint.ts"]), sourceStampLayer), NodeServices.layer);
 
@@ -48,12 +49,6 @@ const leafBrief: StagedBrief = {
 	sharedDocuments: [],
 	instructions: Option.none(),
 };
-
-const valueAfter = (argv: ReadonlyArray<string>, flag: string) =>
-	Option.flatMap(
-		Arr.findFirstIndex(argv, (arg) => arg === flag),
-		(at) => Arr.get(argv, at + 1),
-	);
 
 const modelFlagsOf = (argv: ReadonlyArray<string>) => ({
 	...Option.match(valueAfter(argv, "--provider"), { onNone: () => ({}), onSome: (cliProvider) => ({ cliProvider }) }),
@@ -169,9 +164,4 @@ test.each(rows)("the child pi of a delegate of $from that names $name resolves t
 	runtime.runPromise(resolvesAsPlaced(row)),
 );
 
-const cleanUp = Effect.andThen(
-	runtime.disposeEffect,
-	Effect.promise(() => Bun.$`rm -rf ${staging}`.quiet()),
-);
-
-afterAll(() => Effect.runPromise(cleanUp));
+afterAll(() => runtime.dispose());

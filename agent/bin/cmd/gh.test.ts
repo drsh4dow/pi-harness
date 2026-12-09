@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
@@ -8,10 +8,11 @@ import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { patchIdOf, recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
 import { publishRefusal } from "#src/features/publish/index.ts";
 
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/gh-wrapper-test-${String(process.pid)}`;
+const scratch = scratchFolder("gh-wrapper-test");
 
 const bin = Str.replace(/\/cmd$/u, "")(import.meta.dirname);
 
@@ -63,13 +64,7 @@ const worldIn = (root: string) =>
 		yield* fs.symlink(bin, `${root}/bin`);
 	});
 
-const freshRoot = Effect.gen(function* () {
-	const fs = yield* FileSystem.FileSystem;
-
-	yield* fs.makeDirectory(scratch, { recursive: true });
-
-	return yield* fs.makeTempDirectory({ directory: scratch });
-});
+const freshRoot = Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectory({ directory: scratch }));
 
 const ghWith = (path: string) =>
 	Effect.gen(function* () {
@@ -321,5 +316,3 @@ test("the merge gate's fix names the delegate tool in pi, ow-spawn and hc in agy
 			});
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`.quiet())));

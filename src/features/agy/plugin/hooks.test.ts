@@ -9,7 +9,7 @@ import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { fakeHc, scratchFolder } from "#devtools/testing/index.ts";
+import { fakeHc, labelRequests, scratchFolder } from "#devtools/testing/index.ts";
 import type { PostToolUseInput, PreToolUseInput } from "#src/client/agy/index.ts";
 import { stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { ContextLabel } from "#src/features/loaded/index.ts";
@@ -423,15 +423,6 @@ test("PostToolUse adds nothing for a valid STATE.md, a leaf, a failed call or a 
 		}),
 	));
 
-const Labels = Schema.Record(Schema.String, Schema.String);
-
-const Request = Schema.Struct({
-	method: Schema.String,
-	params: Schema.Struct({ terminal: Schema.String, labels: Labels }),
-});
-
-const decodeRequest = Schema.decodeEffect(Schema.fromJsonString(Request));
-
 const decodeContext = Schema.decodeEffect(Schema.fromJsonString(ContextLabel));
 
 test("PostToolUse labels the terminal with the state folder written and the guides in context, the tool result included", () =>
@@ -446,7 +437,7 @@ test("PostToolUse labels the terminal with the state folder written and the guid
 
 			const answers = yield* Effect.all([session.post(editOf(path), edited), session.post(read, guideRead)]);
 
-			const requests = yield* Effect.forEach(lines, (line) => decodeRequest(line));
+			const requests = yield* labelRequests(lines);
 			const targets = Arr.dedupe(Arr.map(requests, ({ method, params }) => `${method} ${params.terminal}`));
 			const labelled = (key: string) => Arr.getSomes(Arr.map(requests, ({ params }) => Rec.get(params.labels, key)));
 			const contexts = yield* Effect.forEach(labelled("pi.context"), (text) => decodeContext(text));

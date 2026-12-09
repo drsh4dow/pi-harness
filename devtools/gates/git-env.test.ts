@@ -1,14 +1,14 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import * as Effect from "effect/Effect";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
+
 const repo = `${import.meta.dirname}/../..`;
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/git-env-test-${process.pid}`;
+const scratch = scratchFolder("git-env-test");
 
 const stateOf = (dir: string) =>
 	Effect.promise(() => Bun.$`git -C ${dir} for-each-ref && git -C ${dir} config core.bare`.text());
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`)));
 
 test("a test that runs git in its own folder leaves alone the repository git exported to bun run test", () =>
 	Effect.runPromise(

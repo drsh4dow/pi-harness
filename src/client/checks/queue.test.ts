@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -8,15 +7,12 @@ import * as FileSystem from "effect/FileSystem";
 import * as Latch from "effect/Latch";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
+import { run, scratchFolder } from "#devtools/testing/index.ts";
 import { holdPlace } from "./queue.ts";
 
 const folder = scratchFolder("queue-client-test");
 
 const poll = Duration.millis(20);
-
-const run = <Value, Failure>(body: Effect.Effect<Value, Failure, FileSystem.FileSystem>) =>
-	Effect.runPromise(Effect.provide(body, NodeServices.layer));
 
 const lateTickets = (fs: FileSystem.FileSystem, latch: Latch.Latch): FileSystem.FileSystem => ({
 	...fs,

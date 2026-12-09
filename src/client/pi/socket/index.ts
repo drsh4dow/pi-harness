@@ -11,6 +11,8 @@ import * as Socket from "effect/socket/Socket";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
+import { exchange } from "#src/client/line-socket/index.ts";
+
 export class ControlSocketError extends Schema.TaggedError<ControlSocketError, { readonly brand: unique symbol }>()(
 	"ControlSocketError",
 	{ path: Schema.String, why: Schema.String },
@@ -131,20 +133,8 @@ export const reachable = (path: string): Effect.Effect<boolean, never, FileSyste
 		return true;
 	}).pipe(Effect.orElseSucceed(() => false));
 
-const exchange = ({ path, line }: { readonly path: string; readonly line: string }) =>
-	Effect.map(NodeSocket.makeNet({ path }), (conn) =>
-		Stream.pipeThroughChannel(
-			Stream.concat(Stream.make(`${line}\n`), Stream.never),
-			Socket.toChannelString<never>(conn),
-		),
-	);
-
 export const request = (sent: { readonly path: string; readonly line: string }) =>
-	Stream.unwrap(exchange(sent)).pipe(
-		Stream.catchReason("SocketError", "SocketCloseError", (reason, error) =>
-			reason.code === 1000 ? Stream.empty : Stream.fail(error),
-		),
-		Stream.splitLines,
+	exchange(sent).pipe(
 		Stream.runHead,
 		Effect.mapError((error) => ControlSocketError.make({ path: sent.path, why: error.message })),
 		Effect.flatMap(

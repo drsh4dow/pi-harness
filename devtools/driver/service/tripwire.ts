@@ -2,10 +2,10 @@ import * as Arr from "effect/Array";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Str from "effect/String";
 
 import { SetupFailed } from "#devtools/driver/failed.ts";
 import { type Layout, ran } from "#devtools/driver/world/index.ts";
+import { linesOf } from "#src/primitives/text.ts";
 
 type Names = readonly [string, ...Array<string>];
 
@@ -37,14 +37,14 @@ export const strayed = Effect.fn("strayed")(function* (input: {
 		return yield* SetupFailed.make({ message: `the tripwire could not list your folders: ${found.output}` });
 	}
 
-	return Arr.filter(Str.split(found.output, "\n"), Str.isNonEmpty);
+	return linesOf(found.output);
 });
 
 export const leftAlone = Effect.fn("leftAlone")(
 	function* (layout: Layout, readOnly: ReadonlyArray<string>) {
 		const fs = yield* FileSystem.FileSystem;
 		const refused = (yield* fs.exists(layout.refused)) ? yield* fs.readFileString(layout.refused) : "";
-		const outside = Arr.filter(Str.split(refused, "\n"), Str.isNonEmpty);
+		const outside = linesOf(refused);
 
 		if (Arr.isReadonlyArrayNonEmpty(outside)) {
 			return yield* SetupFailed.make({

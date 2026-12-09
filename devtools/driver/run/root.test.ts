@@ -1,15 +1,13 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import type * as Scope from "effect/Scope";
 import * as Str from "effect/String";
 
 import { type Layout, type World, layoutOf } from "#devtools/driver/world/index.ts";
+import { run } from "#devtools/testing/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 import { lfLines } from "./lines.ts";
 import { type RootProcess, startRoot } from "./root.ts";
@@ -120,10 +118,6 @@ const fakeWorld = (env: Readonly<Record<string, string>>) =>
 	});
 
 const started = (world: World) => startRoot({ world, model: "a/b", progress: () => Effect.void });
-
-const run = <Value, Failure>(
-	effect: Effect.Effect<Value, Failure, Scope.Scope | FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner>,
-) => Effect.runPromise(effect.pipe(Effect.scoped, Effect.provide(NodeServices.layer)));
 
 const withRoot = <Value, Failure>(
 	env: Readonly<Record<string, string>>,

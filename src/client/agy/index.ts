@@ -21,7 +21,7 @@ export { settingsNotObjectMessage } from "./settings.ts";
 
 export { syncSkillMask } from "./skill-mask.ts";
 
-export { transcriptTexts, withoutLineNumbers } from "./transcript.ts";
+export { decodeTranscriptRow, transcriptTexts, withoutLineNumbers } from "./transcript.ts";
 
 export { type PiCall, piCallOf } from "./translate.ts";
 

@@ -5,9 +5,10 @@ import * as Effect from "effect/Effect";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
-import { rejects, repo, run, scratchFor } from "./scratch.fixture.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
+import { rejects, repo, run } from "./scratch.fixture.ts";
 
-const scratch = scratchFor("gate-scripts-test");
+const scratch = scratchFolder("gate-scripts-test");
 
 const folderRule =
 	"Apply the folder rule: make it a folder named for its concept, put what callers use in its edge file, and place each part by the placement order.";

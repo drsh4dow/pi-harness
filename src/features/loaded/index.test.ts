@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
+import { readResult, scratchFolder, spawned } from "#devtools/testing/index.ts";
 import { agyBaseModel, agyRootProvider } from "#src/client/agy/index.ts";
 import {
 	ContextLabel,
@@ -46,14 +46,7 @@ const sessionReading = (texts: ReadonlyArray<string>) => {
 	const session = SessionManager.inMemory();
 
 	for (const text of texts) {
-		session.appendMessage({
-			role: "toolResult",
-			toolCallId: "call",
-			toolName: "read",
-			content: [{ type: "text", text }],
-			isError: false,
-			timestamp: 0,
-		});
+		session.appendMessage(readResult(text));
 	}
 
 	return session;
@@ -205,19 +198,14 @@ const runLoaded = (env: Readonly<Record<string, string>>, model?: Model, run: Re
 
 		const args = yield* encodeArgs({ commands, steps: run, model });
 
-		const pi = Bun.spawn([process.execPath, "-e", fakePi, args], {
+		const { stdout, stderr, code } = yield* spawned({
+			command: [process.execPath, "-e", fakePi, args],
 			env: {
 				HOME: Bun.env["HOME"] ?? "",
 				PI_CODING_AGENT_DIR: agentDir,
 				...env,
 			},
-			stdout: "pipe",
-			stderr: "pipe",
 		});
-
-		const [stdout, stderr, code] = yield* Effect.promise(() =>
-			Promise.all([new Response(pi.stdout).text(), new Response(pi.stderr).text(), pi.exited]),
-		);
 
 		return code === 0 ? yield* decodeLabelled(stdout) : yield* Effect.die(stderr);
 	});

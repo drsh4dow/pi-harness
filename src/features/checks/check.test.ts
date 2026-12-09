@@ -1,18 +1,14 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
+import { run, scratchFolder, spawned } from "#devtools/testing/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 
 const scratch = scratchFolder("check-bin-test");
-
-const run = <Value, Failure>(body: Effect.Effect<Value, Failure, FileSystem.FileSystem>) =>
-	Effect.runPromise(Effect.provide(body, NodeServices.layer));
 
 const spawnLimit = { timeout: 60_000 };
 
@@ -20,22 +16,15 @@ const path = Bun.env["PATH"] ?? "";
 
 const checkBin = `${import.meta.dirname}/../../../agent/bin/check`;
 
-const spawned = (argv: ReadonlyArray<string>, { cwd, home }: { readonly cwd: string; readonly home: string }) =>
-	Effect.gen(function* () {
-		const env = { PATH: path, HOME: home, RUNS: `${home}/runs`, PI_CHECK_POLL_MS: "20" };
-		const child = Bun.spawn([...argv], { cwd, env, stderr: "pipe" });
-		const read = Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-		const [out, err, code] = yield* Effect.promise(() => read);
-
-		return { code, out, err };
-	});
+const spawnedIn = (argv: ReadonlyArray<string>, { cwd, home }: { readonly cwd: string; readonly home: string }) =>
+	spawned({ command: argv, cwd, env: { PATH: path, HOME: home, RUNS: `${home}/runs`, PI_CHECK_POLL_MS: "20" } });
 
 const seeded = (repo: string, home: string) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 
 		const git = (...args: ReadonlyArray<string>) =>
-			spawned(["git", "-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo, home });
+			spawnedIn(["git", "-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo, home });
 
 		yield* fs.makeDirectory(`${repo}/sub`, { recursive: true });
 		yield* fs.writeFileString(`${repo}/a.txt`, "a\n");
@@ -54,7 +43,7 @@ const world = (name: string) =>
 		yield* seeded(repo, home);
 
 		const check = (script: string, options: ReadonlyArray<string> = [], cwd = repo) =>
-			spawned([checkBin, ...options, "--", "sh", "-c", script], {
+			spawnedIn([checkBin, ...options, "--", "sh", "-c", script], {
 				cwd,
 				home,
 			});
@@ -84,8 +73,8 @@ test.concurrent(
 				const afterSub = yield* runs;
 
 				expect({ afterTwo, afterSub, code: second.code }).toEqual({ afterTwo: 1, afterSub: 2, code: 0 });
-				expect(second.out).toBe("tests ok\n");
-				expect(second.err).toContain("did not run again");
+				expect(second.stdout).toBe("tests ok\n");
+				expect(second.stderr).toContain("did not run again");
 			}),
 		),
 	spawnLimit,
@@ -133,7 +122,7 @@ test.concurrent(
 				const count = yield* runs;
 
 				expect({ code: failed.code, count }).toEqual({ code: 3, count: 4 });
-				expect(wrote.err).toContain("the tree changed while it ran");
+				expect(wrote.stderr).toContain("the tree changed while it ran");
 			}),
 		),
 	spawnLimit,
@@ -150,10 +139,10 @@ test.concurrent(
 				const first = yield* check(printing);
 				const second = yield* check(printing);
 
-				expect([first.out, second.out]).toEqual(['{"a":1}\n', '{"a":1}\n']);
-				expect(first.err).toStartWith("warned\n");
-				expect(second.err).toStartWith("warned\n");
-				expect(second.err).toContain("did not run again");
+				expect([first.stdout, second.stdout]).toEqual(['{"a":1}\n', '{"a":1}\n']);
+				expect(first.stderr).toStartWith("warned\n");
+				expect(second.stderr).toStartWith("warned\n");
+				expect(second.stderr).toContain("did not run again");
 			}),
 		),
 	spawnLimit,
@@ -172,7 +161,7 @@ test.concurrent(
 				const second = yield* check(long);
 				const count = yield* runs;
 
-				expect({ count, printed: second.out.length }).toEqual({ count: 2, printed: 1_100_000 });
+				expect({ count, printed: second.stdout.length }).toEqual({ count: 2, printed: 1_100_000 });
 			}),
 		),
 	spawnLimit,
@@ -186,7 +175,7 @@ test.concurrent(
 				const { repo, check, runs } = yield* world("worktrees");
 				const other = `${repo}-worktree`;
 
-				yield* spawned(["git", "worktree", "add", "-q", "--detach", other], {
+				yield* spawnedIn(["git", "worktree", "add", "-q", "--detach", other], {
 					cwd: repo,
 					home: `${scratch}/worktrees`,
 				});
@@ -196,7 +185,7 @@ test.concurrent(
 				const count = yield* runs;
 
 				expect(count).toBe(1);
-				expect(second.err).toContain(`in ${repo}`);
+				expect(second.stderr).toContain(`in ${repo}`);
 			}),
 		),
 	spawnLimit,
@@ -229,10 +218,10 @@ test.concurrent(
 			Effect.gen(function* () {
 				const { home, repo } = yield* world("usage");
 				const calls = [[], ["--"], ["--bogus", "--", "true"]];
-				const ran = yield* Effect.forEach(calls, (args) => spawned([checkBin, ...args], { cwd: repo, home }));
+				const ran = yield* Effect.forEach(calls, (args) => spawnedIn([checkBin, ...args], { cwd: repo, home }));
 
-				expect(Arr.map(ran, ({ code, err }) => ({ code, err }))).toEqual(
-					Arr.map(calls, () => ({ code: 2, err: "usage: check [--nice] [--fresh] -- <command>...\n" })),
+				expect(Arr.map(ran, ({ code, stderr }) => ({ code, stderr }))).toEqual(
+					Arr.map(calls, () => ({ code: 2, stderr: "usage: check [--nice] [--fresh] -- <command>...\n" })),
 				);
 			}),
 		),
@@ -288,7 +277,7 @@ test.concurrent(
 				const plain = yield* check("nice", ["--fresh"]);
 				const niced = yield* check("nice", ["--nice", "--fresh"]);
 
-				expect(Number(niced.out)).toBe(Math.min(19, Number(plain.out) + 10));
+				expect(Number(niced.stdout)).toBe(Math.min(19, Number(plain.stdout) + 10));
 			}),
 		),
 	spawnLimit,
@@ -305,7 +294,7 @@ test.concurrent(
 
 				const second = yield* check("echo 'a b'");
 
-				expect(second.err).toContain("`sh -c 'echo '\\''a b'\\'''` passed on this tree");
+				expect(second.stderr).toContain("`sh -c 'echo '\\''a b'\\'''` passed on this tree");
 			}),
 		),
 	spawnLimit,
@@ -323,7 +312,7 @@ test.concurrent(
 
 				const count = yield* runs;
 
-				expect({ count, err: first.err }).toEqual({ count: 2, err: "" });
+				expect({ count, stderr: first.stderr }).toEqual({ count: 2, stderr: "" });
 			}),
 		),
 	spawnLimit,

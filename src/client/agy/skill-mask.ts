@@ -1,7 +1,8 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Random from "effect/Random";
+
+import { writeAtomic } from "#src/client/files/index.ts";
 
 const maskStub = `---
 description: Left out by the pi harness, which leaves ~/.agents/skills out of every agy session as pi does.
@@ -36,14 +37,8 @@ const writeStub = Effect.fn("writeStub")(function* (folder: string) {
 		return;
 	}
 
-	const nonce = yield* Random.nextInt;
-	const temporary = `${file}.${String(nonce)}.tmp`;
-
 	yield* fs.makeDirectory(folder, { recursive: true });
-	yield* fs.writeFileString(temporary, maskStub).pipe(
-		Effect.andThen(fs.rename(temporary, file)),
-		Effect.onError(() => Effect.ignore(fs.remove(temporary))),
-	);
+	yield* writeAtomic({ path: file, text: maskStub });
 });
 
 export const syncSkillMask = Effect.fn("syncSkillMask")(function* ({

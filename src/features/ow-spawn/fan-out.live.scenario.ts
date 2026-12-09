@@ -6,7 +6,8 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Run, scenario } from "#devtools/driver/index.ts";
+import { type Run, scenario, sh, units } from "#devtools/driver/index.ts";
+import { linesOf } from "#src/primitives/text.ts";
 
 class Unseen extends Schema.TaggedError<Unseen, { readonly brand: unique symbol }>()("Unseen", {
 	message: Schema.String,
@@ -86,16 +87,6 @@ const decodeTerminal = Schema.decodeUnknownOption(Schema.fromJsonString(Terminal
 
 const found = <Value>(value: Option.Option<Value>, message: string) =>
 	Effect.mapError(Effect.fromOption(value), () => Unseen.make({ message }));
-
-const sh = (run: Run, script: string) =>
-	Effect.flatMap(run.exec(["sh", "-c", script]), ({ code, output }) =>
-		Effect.as(run.check(code === 0, `${script} exits 0 (it exited ${String(code)}: ${output})`), Str.trim(output)),
-	);
-
-const units = (run: Run) =>
-	Effect.map(sh(run, "systemctl --user list-units --plain --no-legend 'pi-ow-*' | cut -d ' ' -f 1"), (output) =>
-		Arr.filter(Str.split(output, "\n"), Str.isNonEmpty),
-	);
 
 const unitsOf = (all: ReadonlyArray<string>, agentKey: string) => Arr.filter(all, Str.includes(`-${agentKey}`));
 
@@ -207,7 +198,7 @@ const collected = (run: Run, out: string) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const written = yield* fs.readFileString(`${out}/waits.jsonl`);
-		const lines = Arr.filter(Str.split(written, "\n"), Str.isNonEmpty);
+		const lines = linesOf(written);
 		const replies = Arr.getSomes(Arr.map(lines, (line) => decodeWaited(line)));
 		const timeouts = Arr.filter(replies, ({ reason }) => reason === "timeout").length;
 

@@ -10,11 +10,16 @@ import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 
-import { type AccountId, accountProviders, accounts, isRateLimited } from "#src/features/claude-accounts/index.ts";
+import { unnamedResetWait } from "#src/client/providers/index.ts";
+import {
+	type AccountId,
+	type Limits,
+	accountProviders,
+	accounts,
+	isRateLimited,
+} from "#src/features/claude-accounts/index.ts";
 import { aliases } from "#src/features/owned-work/index.ts";
 import type { Ask, Call } from "./run.ts";
-
-type Limits = ReadonlyMap<AccountId, DateTime.Utc>;
 
 type Turn =
 	| { readonly kind: "send"; readonly account: AccountId }
@@ -35,8 +40,6 @@ export const modelIdentity = Arr.join(
 	[`${home}/${modelId}`, ...Arr.map(Rec.toEntries(request), ([name, value]) => `${name} ${String(value)}`)],
 	", ",
 );
-
-const unnamedResetWait = { minutes: 1 };
 
 const turnOf = (limits: Limits, now: DateTime.Utc): Turn => {
 	const backAt = (account: AccountId) => limits.get(account) ?? now;

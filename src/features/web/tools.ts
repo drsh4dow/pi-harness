@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { type Static, Type } from "typebox";
 
-import type { PiHost } from "#src/client/pi/index.ts";
+import { type PiHost, toolResult } from "#src/client/pi/index.ts";
 import { Store } from "#src/client/web-cache/index.ts";
 import { Limit, PublicUrl, Web, WebError } from "#src/client/web/index.ts";
 import { fetchReply, hitsJson } from "./view.ts";
@@ -61,17 +61,11 @@ export const fetchCall = ({ url }: Static<typeof FetchParams>) =>
 
 type Runtime = PiHost<Web | Store, never>;
 
-const resultOf = ({ text, json }: Reply, isError: boolean) => ({
-	content: [{ type: "text" as const, text }],
-	details: json,
-	structuredContent: json,
-	isError,
-});
-
 export const replyOf = <Needs extends Web | Store>(call: Effect.Effect<Reply, WebError, Needs>) =>
 	Effect.matchEffect(call, {
-		onFailure: ({ kind, message }) => Effect.map(asJson({ error: kind, message }), (reply) => resultOf(reply, true)),
-		onSuccess: (reply) => Effect.succeed(resultOf(reply, false)),
+		onFailure: ({ kind, message }) =>
+			Effect.map(asJson({ error: kind, message }), (reply) => toolResult({ ...reply, isError: true })),
+		onSuccess: (reply) => Effect.succeed(toolResult({ ...reply, isError: false })),
 	});
 
 export const webTools = (runtime: Runtime) => [

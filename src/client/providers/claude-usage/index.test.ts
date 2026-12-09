@@ -2,14 +2,12 @@ import { expect, test } from "bun:test";
 
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
-import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
+import { type Reply, fakeTransport } from "#devtools/testing/index.ts";
 import { ClaudeUsage, backAt, claudeUsageLayer } from "./index.ts";
 
 interface Sent {
@@ -18,21 +16,27 @@ interface Sent {
 	readonly body: string;
 }
 
+const usagePage = "https://api.anthropic.com/api/oauth/usage";
+
+const messages = "https://api.anthropic.com/v1/messages";
+
 const answering = (reply: () => Response) => {
 	const sent: Array<Sent> = [];
 
-	const transport = HttpClient.make((request, url) => {
-		const body = Match.value(request.body).pipe(
-			Match.tag("Uint8Array", ({ body: bytes }) => new TextDecoder().decode(bytes)),
-			Match.orElse(() => ""),
-		);
+	const recorded =
+		(url: string): Reply =>
+		(body, headers) => {
+			sent.push({ url, authorization: headers["authorization"], body });
 
-		sent.push({ url: url.href, authorization: request.headers["authorization"], body });
+			return reply();
+		};
 
-		return Effect.succeed(HttpClientResponse.fromWeb(request, reply()));
+	const transport = fakeTransport({
+		[`GET ${usagePage}`]: recorded(usagePage),
+		[`POST ${messages}`]: recorded(messages),
 	});
 
-	const layer = claudeUsageLayer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, transport)));
+	const layer = claudeUsageLayer.pipe(Layer.provide(transport));
 
 	return { sent, layer };
 };

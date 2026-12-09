@@ -2,10 +2,11 @@ import { expect, test } from "bun:test";
 
 import * as Effect from "effect/Effect";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { problemsOf, sizeCap } from "./hook-bundle.ts";
-import { rejects, repo, scratchFor, workspaceOf } from "./scratch.fixture.ts";
+import { rejects, repo, workspaceOf } from "./scratch.fixture.ts";
 
-const scratch = scratchFor("hook-bundle-test");
+const scratch = scratchFolder("hook-bundle-test");
 
 const store = `${repo}/node_modules/.bun`;
 

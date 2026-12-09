@@ -1,3 +1,4 @@
+import type { JsonValue } from "@earendil-works/pi-ai";
 import type * as Effect from "effect/Effect";
 import type * as Fiber from "effect/Fiber";
 import type * as Layer from "effect/Layer";
@@ -29,3 +30,16 @@ export const piHost = <Services, Failure>(layer: Layer.Layer<Services, Failure>)
 		dispose: (): Promise<void> => runtime.dispose(),
 	};
 };
+
+interface ToolReply {
+	readonly text: string;
+	readonly json: JsonValue;
+	readonly isError: boolean;
+}
+
+export const toolResult = ({ text, json, isError }: ToolReply) => ({
+	content: [{ type: "text" as const, text }],
+	details: json,
+	structuredContent: json,
+	isError,
+});

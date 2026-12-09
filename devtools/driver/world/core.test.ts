@@ -11,21 +11,12 @@ import * as Schedule from "effect/Schedule";
 import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
 
+import { isAlive } from "#devtools/testing/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 import { execIn, ran, startCore } from "./core.ts";
 import { layoutOf } from "./world.ts";
 
 const path = Bun.env["PATH"] ?? "";
-
-const isAlive = (pid: number) => {
-	try {
-		process.kill(pid, 0);
-
-		return true;
-	} catch {
-		return false;
-	}
-};
 
 const killedAtTheEnd = (pid: number) => Effect.addFinalizer(() => Effect.sync(() => isAlive(pid) && process.kill(pid)));
 

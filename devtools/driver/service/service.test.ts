@@ -8,17 +8,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 
+import { isAlive } from "#devtools/testing/index.ts";
 import { mountedReadOnly } from "./service.ts";
-
-const isAlive = (pid: number) => {
-	try {
-		process.kill(pid, 0);
-
-		return true;
-	} catch {
-		return false;
-	}
-};
 
 const goneWithin = (pids: ReadonlyArray<number>, bound: Duration.Input) =>
 	Effect.sync(() => Arr.some(pids, isAlive)).pipe(

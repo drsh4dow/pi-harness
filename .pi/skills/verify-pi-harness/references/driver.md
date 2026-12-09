@@ -167,10 +167,11 @@ as `compaction`.
   start a command.
 
 A session is `{ id, file, entries, loaded, requests }`. `entries` are pi's `SessionEntry` values, header left out.
-`sessions.root` is the root's, and `sessions.delegates` holds every delegate's at any depth, oldest first. Decode the
-entries you assert on with a `Schema` whose literals come from the feature that writes them, such as `entryKind` from
-`src/features/owned-work/recorded.ts`, so a change to the shape breaks the scenario at compile time or as a timeout
-that names it.
+`sessions.root` is the root's, and `sessions.delegates` holds every delegate's at any depth, oldest first. Decode
+owned-work's entries with `delegatesStarted`, `jobsSettled` and `wakesWith(details)` from the driver, which key on
+`entryKind` from `src/features/owned-work/index.ts`. Decode any other entry you assert on with a `Schema` whose
+literals come from the feature that writes it, so a change to the shape breaks the scenario at compile time or as a
+timeout that names it.
 
 The other two fields come from a probe extension the run's `pi` wrapper loads into every pi, delegates included:
 

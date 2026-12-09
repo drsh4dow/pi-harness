@@ -1,18 +1,14 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
+import { run, scratchFolder } from "#devtools/testing/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 
 const scratch = scratchFolder("queue-bin-test");
-
-const run = <Value, Failure>(body: Effect.Effect<Value, Failure, FileSystem.FileSystem>) =>
-	Effect.runPromise(Effect.provide(body, NodeServices.layer));
 
 const queued = (dir: string, script: string) =>
 	Bun.spawn([`${import.meta.dirname}/../../../agent/bin/queue`, "lane", "--", "sh", "-c", script], {

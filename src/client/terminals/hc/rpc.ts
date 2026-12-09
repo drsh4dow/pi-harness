@@ -1,9 +1,9 @@
-import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import * as Effect from "effect/Effect";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import * as Socket from "effect/socket/Socket";
 import * as Stream from "effect/Stream";
+
+import { exchange } from "#src/client/line-socket/index.ts";
 
 export class HcError extends Schema.TaggedError<HcError, { readonly brand: unique symbol }>()("HcError", {
 	method: Schema.String,
@@ -25,26 +25,14 @@ export const closed = (method: string) => HcError.make({ method, kind: "closed",
 export const retrying = Schedule.min([Schedule.exponential("100 millis"), Schedule.spaced("5 seconds")]);
 export const safely = { while: transient, times: 10, schedule: retrying };
 
-const exchange = (socket: string, request: string) =>
-	Effect.map(NodeSocket.makeNet({ path: socket }), (conn) =>
-		Stream.pipeThroughChannel(
-			Stream.concat(Stream.make(`${request}\n`), Stream.never),
-			Socket.toChannelString<never>(conn),
-		),
-	);
-
 export const lines =
 	(socket: string) =>
 	<Out>(method: string, params: Schema.Json, schema: Schema.Decoder<Out>) =>
 		Schema.encodeEffect(Request)({ id: 1, method, params }).pipe(
 			Effect.orDie,
-			Effect.flatMap((request) => exchange(socket, request)),
+			Effect.map((line) => exchange({ path: socket, line })),
 			Stream.unwrap,
-			Stream.catchReason("SocketError", "SocketCloseError", (reason, error) =>
-				reason.code === 1000 ? Stream.empty : Stream.fail(error),
-			),
 			Stream.mapError((error) => HcError.make({ method, kind: "socket", message: error.message })),
-			Stream.splitLines,
 			Stream.mapEffect((line) =>
 				Schema.decodeEffect(Schema.fromJsonString(schema))(line).pipe(
 					Effect.mapError((error) => HcError.make({ method, kind: "decode", message: error.message })),

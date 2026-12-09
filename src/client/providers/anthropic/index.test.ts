@@ -4,11 +4,9 @@ import { type StreamOptions, normalizeContext } from "@earendil-works/pi-ai";
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Function from "effect/Function";
 
+import { fakeFetch, weeklyLimitHit } from "#devtools/testing/index.ts";
 import { anthropicLimitWatchedApi } from "./index.ts";
-
-type Fetch = NonNullable<StreamOptions["fetch"]>;
 
 afterEach(() => {
 	mock.restore();
@@ -31,19 +29,6 @@ const streamed = Effect.fn("streamed")(function* (options: StreamOptions) {
 	return backs;
 });
 
-const weeklyLimitHit = () =>
-	Response.json(
-		{ type: "error", error: { type: "rate_limit_error", message: "limit" } },
-		{
-			status: 429,
-			headers: {
-				"anthropic-ratelimit-unified-status": "rejected",
-				"anthropic-ratelimit-unified-7d-status": "rejected",
-				"anthropic-ratelimit-unified-7d-reset": "1794438000",
-			},
-		},
-	);
-
 const stopHere = () => Response.json({ error: { message: "stop here" } }, { status: 400 });
 
 test("with no fetch in the options, a request goes through globalThis.fetch and its 429 tells when the limit lifts", () =>
@@ -62,16 +47,7 @@ test("a fetch in the options carries the request instead of globalThis.fetch, an
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const globalFetch = globalAnswering(stopHere());
-			const requests: Array<Parameters<Fetch>> = [];
-
-			const fetch: Fetch = Object.assign(
-				(...request: Parameters<Fetch>) => {
-					requests.push(request);
-
-					return Promise.resolve(stopHere());
-				},
-				{ preconnect: Function.constVoid },
-			);
+			const { fetch, requests } = fakeFetch(stopHere);
 
 			const backs = yield* streamed({ fetch });
 

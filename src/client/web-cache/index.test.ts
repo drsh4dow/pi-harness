@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { beforeAll, expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
@@ -8,28 +8,17 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { Body, type Page, PublicUrl } from "#src/client/web/index.ts";
 import { Store, cacheRootOf, noStoreLayer, storeLayer } from "./index.ts";
 
-const root = `${Bun.env["TMPDIR"] ?? "/tmp"}/web-cache-${String(process.pid)}`;
+const root = scratchFolder("web-cache");
 
 const notAFolder = `${root}/a-file`;
 
 beforeAll(() =>
 	Effect.runPromise(
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-
-			yield* fs.remove(root, { recursive: true, force: true });
-			yield* fs.makeDirectory(root, { recursive: true });
-			yield* fs.writeFileString(notAFolder, "");
-		}).pipe(Effect.provide(NodeServices.layer)),
-	),
-);
-
-afterAll(() =>
-	Effect.runPromise(
-		Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(root, { recursive: true })).pipe(
+		Effect.flatMap(FileSystem.FileSystem, (fs) => fs.writeFileString(notAFolder, "")).pipe(
 			Effect.provide(NodeServices.layer),
 		),
 	),

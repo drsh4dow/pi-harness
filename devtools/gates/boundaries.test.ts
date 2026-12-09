@@ -3,9 +3,10 @@ import { expect, test } from "bun:test";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 
-import { bin, copyOf, repo, run, scratchFor } from "./scratch.fixture.ts";
+import { scratchFolder } from "#devtools/testing/index.ts";
+import { bin, copyOf, repo, run } from "./scratch.fixture.ts";
 
-const scratch = scratchFor("boundaries-test");
+const scratch = scratchFolder("boundaries-test");
 
 const placement = "by the placement order in CODING_STANDARDS.md.";
 const srcRows = `src/ holds features/, client/ and primitives/. Place this folder ${placement}`;

@@ -1,15 +1,13 @@
 import { expect, test } from "bun:test";
 
 import { type SessionBeforeForkEvent, SessionManager } from "@earendil-works/pi-coding-agent";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { assistantReply } from "#devtools/testing/index.ts";
+import { assistantReply, spawnerAs } from "#devtools/testing/index.ts";
 import { PiSessions, piHost } from "#src/client/pi/index.ts";
 import { Hc, type RunSpec, TerminalAddress, herdrAppLayer } from "#src/client/terminals/index.ts";
 import { forkInTab, forkPlanOf, restoreDraft } from "./fork.ts";
@@ -100,22 +98,15 @@ const forked = (tab: Tab) => {
 			}),
 	});
 
-	const herdrAppCommands = Layer.effect(
-		ChildProcessSpawner.ChildProcessSpawner,
-		Effect.map(ChildProcessSpawner.ChildProcessSpawner, (real) =>
-			ChildProcessSpawner.make(() =>
-				Effect.suspend(() => {
-					focus.tries += 1;
+	const herdrAppCommands = spawnerAs(() => {
+		focus.tries += 1;
 
-					const code = focus.tries > tab.focusesBeforeShown ? 0 : 1;
+		const code = focus.tries > tab.focusesBeforeShown ? 0 : 1;
 
-					return real.spawn(ChildProcess.make("sh", ["-c", `exit ${String(code)}`]));
-				}),
-			),
-		),
-	);
+		return ChildProcess.make("sh", ["-c", `exit ${String(code)}`]);
+	});
 
-	const herdrApp = Layer.provide(herdrAppLayer, Layer.provideMerge(herdrAppCommands, NodeServices.layer));
+	const herdrApp = Layer.provide(herdrAppLayer, herdrAppCommands);
 
 	const ctx = {
 		mode: tab.mode,

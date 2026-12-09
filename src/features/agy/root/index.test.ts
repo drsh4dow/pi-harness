@@ -18,6 +18,7 @@ import {
 	hookFiles,
 } from "#src/client/agy/index.ts";
 import { ownProcess } from "#src/client/pi/index.ts";
+import { linesOf } from "#src/primitives/text.ts";
 
 const scratch = scratchFolder("agy-root");
 
@@ -112,8 +113,6 @@ console.log(JSON.stringify(got));
 `;
 
 const builds = "console.log('{}');\n";
-
-const linesOf = (text: string) => Arr.filter(Str.split(text, "\n"), Str.isNonEmpty);
 
 const settingsIn = (world: string) => `${world}/home/.gemini/antigravity-cli/settings.json`;
 

@@ -6,14 +6,13 @@ import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
+import { pinned, scratchFolder } from "#devtools/testing/index.ts";
 import type { VerdictRecord } from "#src/client/github/index.ts";
 import { usage } from "./flags.ts";
 import {
 	type Run,
 	answering,
 	delegatesIn,
-	pinned,
 	providerError,
 	servicesOf,
 	spawnedIn,

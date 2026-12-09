@@ -5,7 +5,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Stdio from "effect/Stdio";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+
+import { twoDigits } from "#src/primitives/text.ts";
 
 type Event = Data.TaggedEnum<{
 	Output: { readonly bytes: Uint8Array; readonly at: number };
@@ -24,8 +25,6 @@ interface Pane {
 const newline = 10;
 
 const quietBefore = (beats: number): Duration.Duration => Duration.seconds([30, 60, 120][beats] ?? 300 * (beats - 2));
-
-const twoDigits = (value: number) => Str.padStart(2, "0")(String(value));
 
 const spanOf = (millis: number): string => {
 	const seconds = Math.floor(millis / 1000);

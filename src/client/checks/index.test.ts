@@ -1,22 +1,16 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
+import { isAlive, run, scratchFolder } from "#devtools/testing/index.ts";
 import { git } from "#src/client/git/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 import { type Receipt, receiptOf, recordReceipt, worktreeAt } from "./index.ts";
 
 const scratch = scratchFolder("checks-client-test");
-
-const run = <Value, Failure>(
-	body: Effect.Effect<Value, Failure, FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner>,
-) => Effect.runPromise(Effect.provide(body, NodeServices.layer));
 
 const receipt = (stdout: string): Receipt => ({
 	command: ["true"],
@@ -68,16 +62,6 @@ test("a receipt write that stops halfway leaves the receipt before it whole", ()
 			expect(kept).toEqual(Option.some(receipt("first\n")));
 		}),
 	));
-
-const isAlive = (pid: number) => {
-	try {
-		process.kill(pid, 0);
-
-		return true;
-	} catch {
-		return false;
-	}
-};
 
 const inOwnGroup = (home: string, script: string) =>
 	Bun.spawn(["setsid", `${import.meta.dirname}/../../../agent/bin/queue`, "group", "--", "sh", "-c", script], {

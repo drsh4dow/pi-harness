@@ -1,10 +1,12 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
+
 const hook = `${import.meta.dirname}/../../.githooks/commit-msg`;
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/commit-msg-test-${process.pid}`;
+const scratch = scratchFolder("commit-msg-test");
 
 const runHook = (message: string) =>
 	Effect.gen(function* () {
@@ -16,8 +18,6 @@ const runHook = (message: string) =>
 			Effect.map(({ exitCode, stderr }) => ({ exitCode, reasons: Str.split(Str.trim(stderr.toString()), "\n") })),
 		);
 	});
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`)));
 
 test.each([
 	"fix(owned-work): SIGKILL a stopped job",

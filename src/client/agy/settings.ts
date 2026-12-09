@@ -2,9 +2,10 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Order from "effect/Order";
-import * as Random from "effect/Random";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
+
+import { writeAtomic } from "#src/client/files/index.ts";
 
 const harnessSettings = { toolPermission: "always-proceed" } as const satisfies Readonly<Record<string, string>>;
 
@@ -49,12 +50,7 @@ export const syncSettings = Effect.fn("syncSettings")(function* (home: string) {
 
 	const entries = Arr.sortWith(Rec.toEntries({ ...settings, ...harnessSettings }), ([key]) => key, Order.String);
 	const json = yield* Effect.orDie(encodeSettings(Rec.fromEntries(entries)));
-	const nonce = yield* Random.nextInt;
-	const temporary = `${file}.${String(nonce)}.tmp`;
 
 	yield* fs.makeDirectory(folder, { recursive: true });
-	yield* fs.writeFileString(temporary, `${json}\n`, { mode: 0o600 }).pipe(
-		Effect.andThen(fs.rename(temporary, file)),
-		Effect.onError(() => Effect.ignore(fs.remove(temporary))),
-	);
+	yield* writeAtomic({ path: file, text: `${json}\n`, mode: 0o600 });
 });

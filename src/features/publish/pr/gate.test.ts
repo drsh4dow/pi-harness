@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import {
 	Gh,
 	GhError,
@@ -18,7 +19,7 @@ import {
 import { Authorization, gate } from "./gate.ts";
 import { mergeRequestOf } from "./merge-request.ts";
 
-const scratch = `${Bun.env["TMPDIR"] ?? "/tmp"}/merge-gate-test-${String(process.pid)}`;
+const scratch = scratchFolder("merge-gate-test");
 
 const headOf = (number: number) => Str.repeat(40)(String(number));
 
@@ -235,5 +236,3 @@ test.each(refusedRows)("the merge gate $name", (row) => {
 
 	return Effect.runPromise(Effect.provide(check, world));
 });
-
-afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${scratch}`.quiet())));

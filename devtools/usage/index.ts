@@ -6,9 +6,9 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { UsageError } from "#devtools/harness/index.ts";
 import { git } from "#src/client/git/index.ts";
 import { sessionsFolder } from "#src/client/pi/index.ts";
 import { type GuideFile, guideFilesIn, readGuides } from "#src/features/loaded/index.ts";
@@ -24,10 +24,6 @@ const guideFolders = ["agent/skills", "agent/playbooks", "agent/principles", "sr
 
 const guidePath =
 	/^(?:agent\/skills\/(?<skill>[^/]+)\/SKILL\.md|src\/features\/web\/(?<web>[^/]+)\/SKILL\.md|agent\/(?:playbooks|principles)\/(?<file>[^/]+)\.md)$/u;
-
-class UsageError extends Schema.TaggedError<UsageError, { readonly brand: unique symbol }>()("UsageError", {
-	message: Schema.String,
-}) {}
 
 interface Window {
 	readonly since: number;

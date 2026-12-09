@@ -8,6 +8,7 @@ import * as Rec from "effect/Record";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
+import { valueAfter } from "#devtools/testing/index.ts";
 import {
 	Hc,
 	HcError,
@@ -52,14 +53,11 @@ const shownAs = (what: string, labels: Readonly<Record<string, string>>) => {
 	return `${what} (${Arr.join(pairs, ", ")})`;
 };
 
-const argOf = (argv: ReadonlyArray<string>, flag: string) =>
-	Option.flatMap(
-		Arr.findFirstIndex(argv, (word) => word === flag),
-		(at) => Arr.get(argv, at + 1),
-	);
-
 const recordSpawn = (world: HcWorld, spec: RunSpec, terminal: TerminalAddress) => {
-	const session = Option.all({ id: argOf(spec.argv, "--session-id"), dir: argOf(spec.argv, "--session-dir") });
+	const session = Option.all({
+		id: valueAfter(spec.argv, "--session-id"),
+		dir: valueAfter(spec.argv, "--session-dir"),
+	});
 
 	world.specs.set(terminal, spec);
 	world.slices.add(spec.ref);

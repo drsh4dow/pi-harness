@@ -9,13 +9,14 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import type { Static } from "typebox";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { PiCli, piCliLayer, readStagedBrief } from "#src/client/pi/index.ts";
 import { callerOf, delegate, goal, started } from "#src/features/owned-work/brief.fixture.ts";
 import { launch } from "#src/features/owned-work/child.ts";
 import { briefBlocks } from "#src/features/prompt/index.ts";
 import type { DelegateParams } from "./brief.ts";
 
-const root = `${Bun.env["TMPDIR"] ?? "/tmp"}/owned-work-work-files-test-${String(process.pid)}`;
+const root = scratchFolder("owned-work-work-files-test");
 
 const staging = ManagedRuntime.make(Layer.provideMerge(piCliLayer([]), NodeServices.layer));
 
@@ -30,14 +31,7 @@ beforeAll(() =>
 	]),
 );
 
-afterAll(() =>
-	Effect.runPromise(
-		Effect.andThen(
-			Effect.promise(() => staging.dispose()),
-			Effect.promise(() => Bun.$`rm -rf ${root}`.quiet()),
-		),
-	),
-);
+afterAll(() => staging.dispose());
 
 const repoWith = (name: string, files: ReadonlyArray<string>) =>
 	Effect.gen(function* () {

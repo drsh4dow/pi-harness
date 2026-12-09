@@ -6,11 +6,11 @@ import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
-import * as Random from "effect/Random";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { writeAtomic } from "#src/client/files/index.ts";
 import { SourceStamp } from "#src/client/source-stamp/index.ts";
 
 const HookBuild = Schema.Struct({
@@ -155,16 +155,11 @@ export const buildHook = Effect.fn("buildHook")(function* (files: HookFiles) {
 		Effect.catchTag("HookSourcesMoved", () => Effect.fail(failed("its sources kept changing over 3 builds"))),
 	);
 
-	const nonce = yield* Random.nextInt;
-	const temporary = `${files.outfile}.${String(nonce)}.tmp`;
 	const bytecodeFile = `${files.outfile}.jsc`;
 
 	yield* fs.makeDirectory(path.dirname(files.outfile), { recursive: true }).pipe(
-		Effect.andThen(fs.writeFile(temporary, bytecode)),
-		Effect.andThen(fs.rename(temporary, bytecodeFile)),
-		Effect.andThen(fs.writeFileString(temporary, script)),
-		Effect.andThen(fs.rename(temporary, files.outfile)),
-		Effect.onError(() => Effect.ignore(fs.remove(temporary))),
+		Effect.andThen(writeAtomic({ path: bytecodeFile, bytes: bytecode })),
+		Effect.andThen(writeAtomic({ path: files.outfile, text: script })),
 		Effect.mapError((error) => failed(error.message)),
 	);
 

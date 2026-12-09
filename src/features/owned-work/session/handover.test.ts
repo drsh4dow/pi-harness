@@ -8,9 +8,9 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as ChildProcess from "effect/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Str from "effect/String";
 
+import { spawnerAs } from "#devtools/testing/index.ts";
 import { PiCli, piHost } from "#src/client/pi/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import { Slices } from "#src/client/terminals/index.ts";
@@ -114,24 +114,15 @@ test.each(["quit", "new", "resume", "fork"] as const)("a %s stops every slice an
 	),
 );
 
-type Argv = ReadonlyArray<ChildProcess.StandardCommand["args"][number]>;
-
 const started = (inheritance: Inheritance) => {
-	const commands: Array<Argv> = [];
+	const words: Array<ChildProcess.StandardCommand["args"][number]> = [];
 	const warnings: Array<string> = [];
 
-	const spawner = Layer.effect(
-		ChildProcessSpawner.ChildProcessSpawner,
-		Effect.map(ChildProcessSpawner.ChildProcessSpawner, (real) =>
-			ChildProcessSpawner.make((command) =>
-				Effect.suspend(() => {
-					commands.push(ChildProcess.isStandardCommand(command) ? [command.command, ...command.args] : []);
+	const spawner = spawnerAs((command) => {
+		words.push(command.command, ...command.args);
 
-					return real.spawn(ChildProcess.make("true"));
-				}),
-			),
-		),
-	);
+		return ChildProcess.make("true");
+	});
 
 	const ui = {
 		notify: (message: string) => {
@@ -142,13 +133,11 @@ const started = (inheritance: Inheritance) => {
 	const stop = stopStale({ ui, sliceOf: (agentKey) => `pi-ow-${agentKey}` })(inheritance);
 
 	const stopped = Effect.sync(() => ({
-		stopped: Arr.filter(Arr.filter(Arr.flatten(commands), Predicate.isString), Str.endsWith(".service")),
+		stopped: Arr.filter(Arr.filter(words, Predicate.isString), Str.endsWith(".service")),
 		warned: warnings.length,
 	}));
 
-	return Effect.promise(() =>
-		piHost(Layer.provideMerge(spawner, NodeServices.layer)).run(Effect.andThen(stop, stopped)),
-	);
+	return Effect.promise(() => piHost(spawner).run(Effect.andThen(stop, stopped)));
 };
 
 interface StopRow {

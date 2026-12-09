@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 
-import type { StreamOptions } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
 import * as Arr from "effect/Array";
@@ -11,6 +10,7 @@ import * as Function from "effect/Function";
 import * as Predicate from "effect/Predicate";
 import * as Rec from "effect/Record";
 
+import { fakeFetch, weeklyLimitHit } from "#devtools/testing/index.ts";
 import { type Account, type AccountId, accountProvider, accounts, anthropicOf } from "./accounts.ts";
 import { isRateLimited } from "./failover.ts";
 
@@ -198,8 +198,6 @@ test("ultra-b refuses an API key at login and stores nothing", () =>
 		}),
 	));
 
-type Fetch = NonNullable<StreamOptions["fetch"]>;
-
 const sent = Effect.fn("sent")(function* ({
 	credentials,
 	provider,
@@ -211,19 +209,7 @@ const sent = Effect.fn("sent")(function* ({
 	readonly reply?: () => Response;
 	readonly limited?: (account: AccountId, back: DateTime.Utc) => void;
 }) {
-	const requests: Array<{ readonly url: string; readonly headers: Headers }> = [];
-
-	const fetch: Fetch = Object.assign(
-		(...[url, init]: Parameters<Fetch>) => {
-			requests.push({
-				url: Predicate.isString(url) || "href" in url ? url.toString() : url.url,
-				headers: new Headers(init?.headers),
-			});
-
-			return Promise.resolve(reply());
-		},
-		{ preconnect: Function.constVoid },
-	);
+	const { fetch, requests } = fakeFetch(reply);
 
 	const models = modelsWith(credentials, limited);
 	const model = models.getModel(provider, "claude-opus-5-5");
@@ -236,7 +222,13 @@ const sent = Effect.fn("sent")(function* ({
 
 	const message = yield* Effect.promise(() => models.completeSimple(model, context, { fetch }));
 
-	return { requests, message };
+	return {
+		requests: Arr.map(requests, ([url, init]) => ({
+			url: Predicate.isString(url) || "href" in url ? url.toString() : url.url,
+			headers: new Headers(init?.headers),
+		})),
+		message,
+	};
 });
 
 test("a request on an account goes to Anthropic with that account's token as a subscription login", () =>
@@ -255,19 +247,6 @@ test("a request on an account goes to Anthropic with that account's token as a s
 const ultraB = { "ultra-b": { type: "api_key", key: "sk-ant-oat01-ultra-b" } } satisfies Readonly<
 	Record<string, Credential>
 >;
-
-const weeklyLimitHit = () =>
-	Response.json(
-		{ type: "error", error: { type: "rate_limit_error", message: "limit" } },
-		{
-			status: 429,
-			headers: {
-				"anthropic-ratelimit-unified-status": "rejected",
-				"anthropic-ratelimit-unified-7d-status": "rejected",
-				"anthropic-ratelimit-unified-7d-reset": "1794438000",
-			},
-		},
-	);
 
 test("a 429 on an account tells when that account is back, from the reply's headers", () =>
 	Effect.runPromise(

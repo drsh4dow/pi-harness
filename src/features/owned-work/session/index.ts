@@ -1,3 +1,5 @@
+export { ControlTool } from "./bridge.ts";
+
 export { newAgentKey, rootSlices } from "./handover.ts";
 
 export { messageOf } from "./host.ts";

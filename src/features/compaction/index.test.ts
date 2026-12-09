@@ -6,7 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
+import { run, scratchFolder } from "#devtools/testing/index.ts";
 import { entryKind } from "#src/features/state-folder/index.ts";
 import {
 	answering,
@@ -20,7 +20,6 @@ import {
 	record,
 	reply,
 	rootEnv,
-	run,
 	sessionDir,
 	sessionWithTask,
 	stepsFile,

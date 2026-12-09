@@ -6,8 +6,9 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { scratchFolder } from "#devtools/testing/index.ts";
 import { type Ban, type Zone, bans, sampleOf } from "./bans.ts";
-import { bin, repo, run, scratchFor, workspaceOf } from "./scratch.fixture.ts";
+import { bin, repo, run, workspaceOf } from "./scratch.fixture.ts";
 
 interface Case {
 	readonly name: string;
@@ -17,7 +18,7 @@ interface Case {
 	readonly count: number;
 }
 
-const scratch = scratchFor("bans-test");
+const scratch = scratchFolder("bans-test");
 
 const zones: ReadonlyArray<Zone> = ["runtime code", "runtime tests", "devtools code", "devtools tests"];
 

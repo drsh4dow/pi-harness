@@ -5,9 +5,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { fakePiEvents } from "#devtools/testing/index.ts";
 import { web } from "./index.ts";
 
 interface Handlers {
@@ -20,19 +20,14 @@ const quit: SessionShutdownEvent = { type: "session_shutdown", reason: "quit" };
 
 const registered = () => {
 	const tools: Array<{ readonly name: string }> = [];
-	const handlers: Partial<Handlers> = {};
+	const { on, handlerOf } = fakePiEvents<Handlers>();
 
 	web({})({
 		registerTool: (tool) => {
 			tools.push(tool);
 		},
-		on: <Name extends keyof Handlers>(event: Name, handler: Handlers[Name]) => {
-			handlers[event] = handler;
-		},
+		on,
 	});
-
-	const handlerOf = <Name extends keyof Handlers>(event: Name) =>
-		Option.getOrThrow(Option.fromUndefinedOr(handlers[event]));
 
 	return { handlerOf, tools };
 };
