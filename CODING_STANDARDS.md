@@ -2,20 +2,18 @@
 
 The pi harness, built on pi and Herdr-Core. This repo is also pi's live config folder, `~/.pi`, so `.gitignore` is an allowlist for `agent/`.
 
-`bun run gates` runs every gate below, and `bun run check` runs them and then the tests.
-
 ## Layout map
 
 One runtime, the bun process that pi and the bin commands run in, so `src/` is the runtime directory and no `src/shared/` contract exists. pi loads entry files by path, so they stay outside `src/`. `bun run boundaries` holds what each noun may import. A target is where the dunstify run moves the noun, and until then the place of today holds.
 
 - **Entry file, extension.** `agent/extensions/<name>/index.ts` wires one feature into pi, which discovers the folder. Target: the same file, as `feature(process.env)(pi)` or `feature(pi)`. Imports `#src/features/<name>/index.ts`.
 - **Entry file, command.** The shim `agent/bin/<name>` and its entry `agent/bin/cmd/<name>.ts` wire one feature into argv. Imports feature and client edge files.
-- **Feature.** `src/features/<name>/`, 22 folders, holds one piece of harness behavior behind `index.ts`. Target: 19 folders, with the groups `src/features/agy/` and `src/features/publish/`. Imports its own files, edge files of features, `src/client/` and `src/primitives/`.
+- **Feature.** `src/features/<name>/`, 19 folders with the groups `src/features/agy/` and `src/features/publish/`, holds one piece of harness behavior behind `index.ts`. Imports its own files, edge files of features, `src/client/` and `src/primitives/`.
 - **Client.** `src/client/<name>/`, 13 folders, is the adapter to one outside system and the one writer of a durable value. Target: the same, plus each outside-system adapter a feature holds today. Imports its own files, edge files of other clients and `src/primitives/`.
-- **Primitives.** `src/primitives/` knows no feature and owns no state. Its test fixtures live in `devtools/testing/`. Imports its own files.
+- **Primitives.** `src/primitives/`, `eventually.ts` and `frontmatter.ts`, knows no feature and owns no state. Imports its own files.
 - **Inner module.** Any folder inside a feature, a client or `devtools/<name>/` holds a concept with its own `index.ts`. Imports its own files and what its parent may import.
-- **Dev tools.** `devtools/<name>/` holds the scenario driver, the gates and reports, with the harness helpers in `devtools/harness/`. Target: folders only, with `devtools/harness/` and `devtools/testing/`. Imports `#devtools/<other>/index.ts` and the edge files of `src/`.
-- **Test code.** `*.test.ts`, `*.fixture.ts` and `*.scenario.ts` files sit beside their subject. Target: each driver scenario named `*.live.scenario.ts`.
+- **Dev tools.** `devtools/<name>/` holds the scenario driver, the gates and reports, with the harness helpers in `devtools/harness/` and the shared test fixtures `scratchFolder`, `assistantReply` and `fakeHc` in `devtools/testing/`. Target: folders only. Imports `#devtools/<other>/index.ts` and the edge files of `src/`.
+- **Test code.** `*.test.ts`, `*.fixture.ts` and `*.scenario.ts` files sit beside their subject. `devtools/driver/run-all.ts` finds each `*.scenario.ts` under `src/` with `Bun.Glob`, and runs a `*.live.scenario.ts` one only with `--live`.
 
 `herdr/`, and the `scripts/`, `templates/` and `cli/` folders shipped inside skills and playbooks, are outside the map.
 
@@ -87,7 +85,7 @@ Each API below belongs to its owner. Elsewhere, call the function its message na
 
 ## Gates
 
-Cross folders with the `#src/*` and `#devtools/*` subpath imports and write the `.ts` extension. `bun run gates` runs these scripts of `package.json` in parallel, cheapest first, and `bun run check` adds `test`. `agent/bin/check` keeps one receipt per gate, keyed on its `checkInputs`.
+Cross folders with the `#src/*` and `#devtools/*` subpath imports. `bun run gates` runs these scripts of `package.json` in parallel, cheapest first, and `bun run check` adds `test`. `agent/bin/check` keeps one receipt per gate, keyed on its `checkInputs`.
 
 | Gate         | Runs                                          | Its failure points to                            |
 | ------------ | --------------------------------------------- | ------------------------------------------------ |
