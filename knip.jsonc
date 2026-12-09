@@ -27,9 +27,6 @@
 		"@effect/language-service",
 		// dependency-cruiser loads it for "parser": "swc" in .dependency-cruiser.json
 		"@swc/core",
-		// devtools/gates/budget/index.ts runs them until bun devtools/gates/budget/index.ts finish puts their raw calls back in package.json
-		"@ast-grep/cli",
-		"dependency-cruiser",
 	],
 	"includeEntryExports": true,
 	"includeSubpathExports": true,
