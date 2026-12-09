@@ -17,8 +17,8 @@ const thirdParty = `{"name":"Claude and GPT models","buckets":[
 {"id":"3p-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"},
 {"id":"3p-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":0.25,"reset_time":"1970-01-01T00:00:00Z"}]}`;
 
-const payload = (status: string) =>
-	`{"conversation_id":"","status":"${status}","response":"...","command":{"name":"usage","data":{"groups":[${gemini},${thirdParty}]}}}`;
+const payload = (status: string, groups = `${gemini},${thirdParty}`) =>
+	`{"conversation_id":"","status":"${status}","response":"...","command":{"name":"usage","data":{"groups":[${groups}]}}}`;
 
 const onlyUsageJson = `[ "$0 $*" = "agy usage --json" ] || { echo "unexpected $0 $*" >&2; exit 9; }`;
 
@@ -56,6 +56,52 @@ test("agy usage --json gives one window per bucket, named by window and group, w
 			expect(windows[0]?.percent).toBeCloseTo(0.06991028785705566, 10);
 			expect(Arr.map(Arr.drop(windows, 1), ({ percent }) => percent)).toEqual([0, 0, 75]);
 		}).pipe(Effect.provide(agyAnswering)),
+	));
+
+const withoutResets = `{"name":"Claude and GPT models","buckets":[
+{"id":"3p-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":0.5,"reset_time":"2026-12-13T12:58:25Z"},
+{"id":"3p-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":1},
+{"id":"3p-daily","name":"Daily Limit Remaining","window":"daily","remaining_fraction":0.75,"reset_time":null},
+{"id":"3p-monthly","name":"Monthly Limit Remaining","window":"monthly","remaining_fraction":0.25,"reset_time":""}]}`;
+
+const agyWithoutResets = agyRunning(`printf '%s' '${payload("SUCCESS", withoutResets)}'`);
+
+test("buckets whose reset_time is omitted, null or empty decode with no reset, as agy 1.5.27 answers", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const windows = yield* antigravityUsage;
+
+			const named = Arr.map(windows, ({ name, percent, resetsAt }) => ({
+				name,
+				percent,
+				resetsAt: Option.map(resetsAt, DateTime.formatIso),
+			}));
+
+			expect(named).toEqual([
+				{
+					name: "weekly · Claude and GPT models",
+					percent: 50,
+					resetsAt: Option.some("2026-12-13T12:58:25.000Z"),
+				},
+				{ name: "5-hour · Claude and GPT models", percent: 0, resetsAt: Option.none() },
+				{ name: "daily · Claude and GPT models", percent: 25, resetsAt: Option.none() },
+				{ name: "monthly · Claude and GPT models", percent: 75, resetsAt: Option.none() },
+			]);
+		}).pipe(Effect.provide(agyWithoutResets)),
+	));
+
+const numericReset = `{"name":"Gemini Models","buckets":[
+{"id":"gemini-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":1,"reset_time":123}]}`;
+
+const agyNumericReset = agyRunning(`printf '%s' '${payload("SUCCESS", numericReset)}'`);
+
+test("a bucket whose reset_time is not a string fails with an AntigravityError", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const error = yield* failure;
+
+			expect(error).toBeInstanceOf(AntigravityError);
+		}).pipe(Effect.provide(agyNumericReset)),
 	));
 
 const agyErroring = agyRunning(`printf '%s' '${payload("ERROR")}'`);
