@@ -254,3 +254,4 @@ Terms from the scenario driver, which proves a runtime fact against the real pi.
 - **Session id.** The id in a pi session file's header. Owned work records a delegate's in its ledger.
 - **Settled reply.** The root's last turn-ending text, once every job it started has settled and no owned-work entry follows it.
 - **Scripted model.** A local model server a scenario starts. It answers every pi of the run with the turns the scenario's reply function picks, so the run makes no live model call.
+- **Fake server.** A local HTTP server that a test or scenario starts with `fakeServer`, which answers each request body with the function it is given.

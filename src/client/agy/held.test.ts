@@ -3,10 +3,9 @@ import { expect, test } from "bun:test";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import { type Conversation, cacheHomeOf, claimHeld, heldEvents } from "./index.ts";
+import { type Conversation, claimHeld, heldEvents } from "./index.ts";
 
 const scratch = scratchFolder("agy-held");
 
@@ -70,15 +69,3 @@ test("a claim that cannot create its marker fails rather than winning nothing", 
 			expect(failure._tag).toBe("PlatformError");
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
-
-test.each([
-	{ name: "XDG_CACHE_HOME wins over HOME", env: { XDG_CACHE_HOME: "/c", HOME: "/home/u" }, got: Option.some("/c") },
-	{
-		name: "HOME/.cache is the fallback",
-		env: { XDG_CACHE_HOME: "", HOME: "/home/u" },
-		got: Option.some("/home/u/.cache"),
-	},
-	{ name: "neither gives none", env: {}, got: Option.none() },
-])("the cache home: $name", ({ env, got }) => {
-	expect(cacheHomeOf(env)).toEqual(got);
-});

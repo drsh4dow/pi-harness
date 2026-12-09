@@ -11,6 +11,7 @@
 		"devtools/prompts/capture.ts",
 		// commands run with bun <file>
 		"devtools/driver/run-all.ts",
+		"devtools/*/index.ts",
 		"devtools/**/*.{test,scenario}.ts",
 	],
 	"project": [

@@ -103,7 +103,8 @@ spends no model calls.
 
 A scenario is a file named `<fact>.scenario.ts` beside the code whose runtime behavior it proves, or
 `<fact>.live.scenario.ts` when it needs a real model. It calls `scenario` once. The lint lets nothing import a
-scenario, so `bun test` can never run one.
+scenario, so `bun test` can never run one. Copy `src/features/owned-work/ledger/continuation/continue.scenario.ts`, the
+driver scenario exemplar that `CODING_STANDARDS.md` names.
 
 ```ts
 import * as Effect from "effect/Effect";
@@ -282,11 +283,3 @@ scenario({
 - A script that starts a delegate names a spelled model, such as `ultra-a/claude-fable-5-2`, never an alias such as
   `mechanical`. For an alias, the root reads both accounts' quota from `api.anthropic.com` to pick one, and for
   ultra-b that read is a real model call.
-
-### Examples
-
-- `src/features/claude-accounts/failover.scenario.ts`: `models` points both Claude accounts at a scripted model that
-  answers 429 until each account's reset, and the root moves to ultra-b and back to ultra-a.
-- `src/features/compaction/compaction.live.scenario.ts`: `contextWindow` makes pi compact.
-- `src/features/owned-work/levels.scenario.ts`: the root starts an owner, the owner starts a leaf, and the root wakes
-  with the result.
