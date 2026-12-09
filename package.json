@@ -27,8 +27,9 @@
 		"expiry": "sh devtools/expiry.sh size-limits.txt oxlint.config.ts",
 		"markdown": "bun devtools/gates/budget/index.ts sh devtools/markdown.sh markdown-paths.txt",
 		"registry": "bun devtools/gates/registry.ts --check",
-		"gates": "bun run --parallel expiry fmt:check markdown registry sg file-size width knip lint boundaries",
-		"check": "bun run --parallel expiry fmt:check markdown registry sg file-size width knip lint boundaries test"
+		"hook-bundle": "bun devtools/gates/hook-bundle.ts",
+		"gates": "bun run --parallel expiry fmt:check markdown registry sg file-size width knip lint boundaries hook-bundle",
+		"check": "bun run --parallel expiry fmt:check markdown registry sg file-size width knip lint boundaries hook-bundle test"
 	},
 	"dependencies": {
 		"@effect/platform-node": "4.1.2",
@@ -129,6 +130,14 @@
 		"expiry": [
 			"size-limits.txt",
 			"oxlint.config.ts"
+		],
+		"hook-bundle": [
+			"src",
+			"devtools",
+			"agent/extensions",
+			"agent/bin",
+			"bun.lock",
+			"patches"
 		],
 		"registry": [
 			"devtools/cases/cases",
