@@ -16,26 +16,12 @@ const agentDir = `${import.meta.dirname}/../../../agent`;
 
 const every: ReadonlyArray<Role> = ["root", "owner", "leaf"];
 
-const kinds: ReadonlyArray<Kind> = ["principles", "playbooks"];
-
 const rows: ReadonlyArray<{ name: string; file: string; text: string; roles?: ReadonlyArray<Role> }> = [
-	{
-		name: "a playbook with no `for` fits the root and owners",
-		file: "fix-root-causes.md",
-		text: "---\nwhen: Debugging.\n---\n# Fix\n\nBody.",
-		roles: ["root", "owner"],
-	},
 	{
 		name: "`for` narrows the roles",
 		file: "ask-less.md",
 		text: "---\nwhen: Asking.\nfor: [root]\n---\nBody.",
 		roles: ["root"],
-	},
-	{
-		name: "`for` can name a leaf",
-		file: "read-cold.md",
-		text: "---\nwhen: Reviewing.\nfor: [leaf]\n---\nBody.",
-		roles: ["leaf"],
 	},
 	{
 		name: "a hidden playbook loads",
@@ -134,25 +120,23 @@ test("a missing folder holds no entries and no problems", () =>
 		}),
 	));
 
-test.each(kinds)(
-	"the %s index names the folder once, then each entry's name and trigger, only for the roles it fits",
-	(kind) => {
-		const everywhere: Entry = { name: "bug-fix", when: "Debugging.", roles: every, hidden: false };
-		const rootOnly: Entry = { name: "ask-less", when: "Asking.", roles: ["root"], hidden: false };
-		const hidden: Entry = { name: "opening-a-pr", when: "Opening a PR.", roles: every, hidden: true };
+test("the principles index names the folder once, then each entry's name and trigger, only for the roles it fits", () => {
+	const kind = "principles";
+	const everywhere: Entry = { name: "bug-fix", when: "Debugging.", roles: every, hidden: false };
+	const rootOnly: Entry = { name: "ask-less", when: "Asking.", roles: ["root"], hidden: false };
+	const hidden: Entry = { name: "opening-a-pr", when: "Opening a PR.", roles: every, hidden: true };
 
-		expect(entryIndex({ kind, role: "leaf", dir: "/p", entries: [everywhere, rootOnly, hidden] })).toEqual(
-			Option.some(`<${kind} dir="/p">\n- bug-fix: Debugging.\n</${kind}>`),
-		);
+	expect(entryIndex({ kind, role: "leaf", dir: "/p", entries: [everywhere, rootOnly, hidden] })).toEqual(
+		Option.some('<principles dir="/p">\n- bug-fix: Debugging.\n</principles>'),
+	);
 
-		expect(entryIndex({ kind, role: "root", dir: "/p", entries: [everywhere, rootOnly] })).toEqual(
-			Option.some(`<${kind} dir="/p">\n- bug-fix: Debugging.\n- ask-less: Asking.\n</${kind}>`),
-		);
+	expect(entryIndex({ kind, role: "root", dir: "/p", entries: [everywhere, rootOnly] })).toEqual(
+		Option.some('<principles dir="/p">\n- bug-fix: Debugging.\n- ask-less: Asking.\n</principles>'),
+	);
 
-		expect(entryIndex({ kind, role: "leaf", dir: "/p", entries: [rootOnly] })).toEqual(Option.none());
-		expect(entryIndex({ kind, role: "root", dir: "/p", entries: [] })).toEqual(Option.none());
-	},
-);
+	expect(entryIndex({ kind, role: "leaf", dir: "/p", entries: [rootOnly] })).toEqual(Option.none());
+	expect(entryIndex({ kind, role: "root", dir: "/p", entries: [] })).toEqual(Option.none());
+});
 
 const principleReferences = (text: string) => {
 	const found = [...Str.matchAll(/\bprinciple(?:-|s\/)(?<name>[a-z][a-z0-9-]*[a-z0-9])/gu)(text)];

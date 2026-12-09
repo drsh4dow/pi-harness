@@ -1,0 +1,12 @@
+step 1: run mkdir -p {dir}/tmp {dir}/repo/sub && cd {dir}/repo && git init -q && printf 'one\n' > a.txt && printf 'two\n' > sub/b.txt
+exit 0
+stdout ""
+step 2: run cd {dir}/tmp && GIT_DIR={dir}/nowhere GIT_WORK_TREE={dir}/tmp GIT_INDEX_FILE={dir}/nowhere/index bun $OLDPWD/pins/src-client/git.ts {dir}/repo
+exit 0
+stdout "\"32619bcf6c4121a1bccf4ec88f841f7caa8232c9\\n\"\n\"pinned bytes\\n\"\n\"\"\n\"145a99c12d4a6c80da1cacfa2ba36b3fec28a586\\n\"\n{\"tag\":\"GitError\",\"args\":[\"git\",\"-C\",\"{dir}/repo\",\"cat-file\",\"-p\",\"0000000000000000000000000000000000000001\"],\"why\":\"fatal: Not a valid object name 0000000000000000000000000000000000000001\"}\n"
+step 3: run cd {dir}/repo && git cat-file -p $(GIT_INDEX_FILE=.git/other-index git write-tree) && git status --porcelain
+exit 0
+stdout "100644 blob 5626abf0f72e58d7a153368ba57db4c673c0e171\ta.txt\n040000 tree 3db3aa529af33f55f038ad50d70c686d6757af32\tsub\n?? a.txt\n?? sub/\n"
+step 4: run test -e {dir}/nowhere && echo touched || echo untouched
+exit 0
+stdout "untouched\n"

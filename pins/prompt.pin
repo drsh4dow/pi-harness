@@ -1,0 +1,33 @@
+step 1: run mkdir -p {dir}/tmp {dir}/run {dir}/home && printf '%s' '{"role":"leaf","goal":"Cap the retries.","facts":"Build with make.","instructions":"Review one diff.","sharedDocuments":["/repo/GLOSSARY.md"],"review":{"pr":"acme/widgets#42","head":"abc123"}}' > {dir}/leaf.brief.json && printf '%s' '{"role":"owner","goal":"Cap the retries.","state":"/state/work","facts":"Build with make.","ownerRules":"Push only to work branches.","design":{"_tag":"Sketch","path":"/state/work/sketch.md"},"stepsFile":"/sessions/owner.steps.md","instructions":"Review one diff."}' > {dir}/owner.brief.json
+exit 0
+stdout ""
+step 2: run { env -u PI_OWNED_WORK_ROLE -u PI_OWNED_WORK_BRIEF -u PI_OWNED_WORK_SOCK agent/bin/agy-prompt 2>&1; echo "exit $?"; } | sed "s|$PWD|<repo>|g; s|{dir}|<dir>|g" | sha256sum
+exit 0
+stdout "8af046a617400064ae9c2b5fe6253fbd7122db67076eea7aa8218c19cad53c90  -\n"
+step 3: run { env -u PI_OWNED_WORK_ROLE -u PI_OWNED_WORK_BRIEF -u PI_OWNED_WORK_SOCK PI_OWNED_WORK_ROLE=root agent/bin/agy-prompt 2>&1; echo "exit $?"; } | sed "s|$PWD|<repo>|g; s|{dir}|<dir>|g" | sha256sum
+exit 0
+stdout "8af046a617400064ae9c2b5fe6253fbd7122db67076eea7aa8218c19cad53c90  -\n"
+step 4: run { env -u PI_OWNED_WORK_ROLE -u PI_OWNED_WORK_BRIEF -u PI_OWNED_WORK_SOCK PI_OWNED_WORK_ROLE=owner agent/bin/agy-prompt 2>&1; echo "exit $?"; } | sed "s|$PWD|<repo>|g; s|{dir}|<dir>|g" | sha256sum
+exit 0
+stdout "b004e24dc99de5c4c17a0bb044273e5c8200f2ffb89bc6f9dc82ac9bd2ef1159  -\n"
+step 5: run { env -u PI_OWNED_WORK_ROLE -u PI_OWNED_WORK_BRIEF -u PI_OWNED_WORK_SOCK PI_OWNED_WORK_ROLE=leaf agent/bin/agy-prompt 2>&1; echo "exit $?"; } | sed "s|$PWD|<repo>|g; s|{dir}|<dir>|g" | sha256sum
+exit 0
+stdout "c8ad3f78bd10491ca38eccee487e2f0e153056afb78529ad7aba90bc8f28f30e  -\n"
+step 6: run { env -u PI_OWNED_WORK_ROLE -u PI_OWNED_WORK_BRIEF -u PI_OWNED_WORK_SOCK PI_OWNED_WORK_ROLE=leaf PI_OWNED_WORK_BRIEF={dir}/leaf.brief.json agent/bin/agy-prompt 2>&1; echo "exit $?"; } | sed "s|$PWD|<repo>|g; s|{dir}|<dir>|g" | sha256sum
+exit 0
+stdout "b5e4ddbb433c6f8b1da158c4202e57ded398b4341ed19979e5cfbec13009fe3c  -\n"
+step 7: run { env -u PI_OWNED_WORK_ROLE -u PI_OWNED_WORK_BRIEF -u PI_OWNED_WORK_SOCK PI_OWNED_WORK_ROLE=owner PI_OWNED_WORK_BRIEF={dir}/owner.brief.json agent/bin/agy-prompt 2>&1; echo "exit $?"; } | sed "s|$PWD|<repo>|g; s|{dir}|<dir>|g" | sha256sum
+exit 0
+stdout "94e310a812a53310cfa73b5cf16947e61d1606ea0d76de684c6b8545f8a43d44  -\n"
+step 8: run { env -u PI_OWNED_WORK_ROLE -u PI_OWNED_WORK_BRIEF -u PI_OWNED_WORK_SOCK PI_OWNED_WORK_ROLE=root PI_OWNED_WORK_SOCK={dir}/run/ow.sock agent/bin/agy-prompt 2>&1; echo "exit $?"; } | sed "s|$PWD|<repo>|g; s|{dir}|<dir>|g" | sha256sum
+exit 0
+stdout "66b7d860af26b39ae983fd1252acc1495a4447aaa363c9d3175a53901ef3e756  -\n"
+step 9: run { env -u PI_OWNED_WORK_ROLE -u PI_OWNED_WORK_BRIEF -u PI_OWNED_WORK_SOCK PI_OWNED_WORK_ROLE= agent/bin/agy-prompt 2>&1; echo "exit $?"; } | sed "s|$PWD|<repo>|g"
+exit 0
+stdout "agy-prompt: Expected \"root\" | \"owner\" | \"leaf\"\n  at [\"PI_OWNED_WORK_ROLE\"]\nexit 1\n"
+step 10: run { env -u PI_OWNED_WORK_ROLE -u PI_OWNED_WORK_BRIEF -u PI_OWNED_WORK_SOCK PI_OWNED_WORK_ROLE=boss agent/bin/agy-prompt 2>&1; echo "exit $?"; } | sed "s|$PWD|<repo>|g"
+exit 0
+stdout "agy-prompt: Expected \"root\" | \"owner\" | \"leaf\"\n  at [\"PI_OWNED_WORK_ROLE\"]\nexit 1\n"
+step 11: run { env -u PI_OWNED_WORK_ROLE -u PI_OWNED_WORK_BRIEF -u PI_OWNED_WORK_SOCK PI_OWNED_WORK_ROLE=leaf PI_OWNED_WORK_BRIEF={dir}/missing.brief.json agent/bin/agy-prompt 2>&1; echo "exit $?"; } | sed "s|$PWD|<repo>|g"
+exit 0
+stdout "agy-prompt: cannot read the brief {dir}/missing.brief.json: NotFound\nexit 1\n"

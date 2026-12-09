@@ -1,0 +1,6 @@
+step 1: run mkdir -p {dir}/home {dir}/config {dir}/state {dir}/cache {dir}/tmp {dir}/agent
+exit 0
+stdout ""
+step 2: run bun pins/skill-menu/entry.ts
+exit 0
+stdout "{\"case\":\"hidesFromMenu user-invocable: false\",\"hides\":true}\n{\"case\":\"hidesFromMenu user-invocable: true\",\"hides\":false}\n{\"case\":\"hidesFromMenu key absent\",\"hides\":false}\n{\"case\":\"hidesFromMenu quoted \\\"false\\\"\",\"hides\":false}\n{\"case\":\"hidesFromMenu unparseable frontmatter\",\"hides\":false}\n{\"case\":\"menu over hidden, shown and missing skills\",\"shown\":[\"model\",\"skill:shown\",\"skill:unreadable\"]}\n{\"case\":\"live reread before edit\",\"shown\":[]}\n{\"case\":\"live reread after edit\",\"shown\":[\"skill:edited\"]}\n{\"case\":\"hasUI false\",\"providersAdded\":0}\n"

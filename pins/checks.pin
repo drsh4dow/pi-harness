@@ -1,0 +1,29 @@
+step 1: run mkdir -p {dir}/tmp {dir}/run {dir}/home {dir}/repo && cd {dir}/repo && git init -q && printf 'one\n' > a.txt && git add a.txt && git -c user.name=t -c user.email=t@t commit -qm one && git rev-parse HEAD^{tree}
+exit 0
+stdout "20e50a07feffafe7699bf38ff4027a606f406eaa\n"
+step 2: run R=$PWD; cd {dir}/repo && "$R/agent/bin/check" -- sh -c 'echo run >> "$RUNS"; echo tests ok' 2>&1; echo exit=$?
+exit 0
+stdout "tests ok\ncheck: receipt {masked}: `sh -c 'echo run >> \"$RUNS\"; echo tests ok'` passed on tree 20e50a07feff in {dir}/repo, taking {masked} s.\nexit=0\n"
+step 3: run R=$PWD; cd {dir}/repo && "$R/agent/bin/check" -- sh -c 'echo run >> "$RUNS"; echo tests ok' 2>&1; echo exit=$?
+exit 0
+stdout "tests ok\ncheck: receipt {masked}: `sh -c 'echo run >> \"$RUNS\"; echo tests ok'` passed on this tree, 20e50a07feff, in {dir}/repo at {masked}, taking {masked} s, so it did not run again. `check --fresh -- sh -c 'echo run >> \"$RUNS\"; echo tests ok'` runs it again.\nexit=0\n"
+step 4: read {dir}/runs
+bytes "run\n"
+step 5: run cd {dir}/home/.local/state/pi-agent/receipts && ls -A && cat *.json
+exit 0
+stdout "{masked}.json\n{\"command\":[\"sh\",\"-c\",\"echo run >> \\\"$RUNS\\\"; echo tests ok\"],\"repo\":\"{dir}/repo/.git\",\"root\":\"{dir}/repo\",\"prefix\":\"\",\"tree\":\"20e50a07feffafe7699bf38ff4027a606f406eaa\",\"passedAt\":\"{masked}\",\"seconds\":{masked},\"stdout\":\"tests ok\\n\",\"stderr\":\"\"}"
+step 6: run R=$PWD; cd {dir}/repo && "$R/agent/bin/check" -- sh -c 'echo broke; exit 3' 2>&1; echo exit=$?; ls -A {dir}/home/.local/state/pi-agent/receipts | wc -l
+exit 0
+stdout "broke\nexit=3\n1\n"
+step 7: run R=$PWD; cd {dir}/repo && "$R/agent/bin/check" sh -c 'echo never' 2>&1; echo exit=$?; "$R/agent/bin/check" --bogus -- sh -c 'echo never' 2>&1; echo exit=$?
+exit 0
+stdout "usage: check [--nice] [--fresh] -- <command>...\nexit=2\nusage: check [--nice] [--fresh] -- <command>...\nexit=2\n"
+step 8: run Q=$PWD/agent/bin/queue; cd {dir}/repo || exit; { "$Q" lane -- sh -c 'touch {dir}/started; while [ ! -f {dir}/go ]; do sleep 0.02; done; echo first done' > {dir}/q1.out 2>&1; echo exit=$? >> {dir}/q1.out; } & until [ -f {dir}/started ]; do sleep 0.02; done; { "$Q" lane -- sh -c 'echo second ran' > {dir}/q2.out 2>{dir}/q2.err; echo exit=$? >> {dir}/q2.out; } & until grep -q queued {dir}/q2.err 2>/dev/null; do sleep 0.02; done; touch {dir}/go; wait; echo '--- first'; cat {dir}/q1.out; echo '--- second stdout'; cat {dir}/q2.out; echo '--- second stderr'; cat {dir}/q2.err
+exit 0
+stdout "--- first\nfirst done\nexit=0\n--- second stdout\nsecond ran\nexit=0\n--- second stderr\nqueue lane: queued, 1 ahead of this one. Running: `sh -c 'touch {dir}/started; while [ ! -f {dir}/go ]; do sleep 0.02; done; echo first done'` in {dir}/repo (pid {masked})\nqueue lane: got a place after {masked} s\n"
+step 9: run ls -A {dir}/home/.local/state/pi-agent/queues {dir}/home/.local/state/pi-agent/queues/*
+exit 0
+stdout "{dir}/home/.local/state/pi-agent/queues:\ncheck-slots\nlane\n\n{dir}/home/.local/state/pi-agent/queues/check-slots:\n\n{dir}/home/.local/state/pi-agent/queues/lane:\n"
+step 10: run R=$PWD; cd {dir}/repo && "$R/agent/bin/queue" 'bad name' -- true 2>&1; echo exit=$?; "$R/agent/bin/queue" lane true 2>&1; echo exit=$?; "$R/agent/bin/queue" lane --places 0 -- true 2>&1; echo exit=$?
+exit 0
+stdout "usage: queue <name> [--places <n>] -- <command>...\nexit=2\nusage: queue <name> [--places <n>] -- <command>...\nexit=2\nusage: queue <name> [--places <n>] -- <command>...\nexit=2\n"

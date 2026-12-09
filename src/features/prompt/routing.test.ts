@@ -10,7 +10,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { loadEntries } from "./kinds.ts";
-import { collisions, corpusOf, rank, routingFailures } from "./routing.ts";
+import { collisions, corpusOf, rank, routingFailures } from "./routing.fixture.ts";
 
 const SkillFrontmatter = Schema.Struct({
 	name: Schema.String,

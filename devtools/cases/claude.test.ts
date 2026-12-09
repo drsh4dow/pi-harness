@@ -5,10 +5,12 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
+import * as TestClock from "effect/testing/TestClock";
 
 import { type AccountId, accounts } from "#src/features/claude-accounts/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
@@ -18,7 +20,6 @@ type Reply = (signal: AbortSignal) => Promise<Response>;
 
 interface Asked {
 	readonly account: AccountId;
-	readonly at: number;
 	readonly body: string;
 	readonly signal: AbortSignal;
 }
@@ -67,6 +68,12 @@ const rateLimited =
 			),
 		);
 
+const resetAt = (seconds: number) =>
+	rateLimited({
+		"anthropic-ratelimit-unified-status": "rejected",
+		"anthropic-ratelimit-unified-reset": String(seconds),
+	});
+
 const badRequest: Reply = () =>
 	Promise.resolve(
 		Response.json(
@@ -95,7 +102,7 @@ const served = (replies: Readonly<Record<AccountId, ReadonlyArray<Reply>>>) => {
 			const tried = Arr.filter(asked, (one) => one.account === id).length;
 			const reply = Arr.get(replies[id], tried).pipe(Option.orElse(() => Arr.last(replies[id])));
 
-			asked.push({ account: id, at: performance.now(), body: Predicate.isString(body) ? body : "", signal });
+			asked.push({ account: id, body: Predicate.isString(body) ? body : "", signal });
 
 			return Effect.runPromise(Effect.yieldNow).then(() => Option.getOrElse(reply, () => badRequest)(signal));
 		},
@@ -117,8 +124,10 @@ const askWith = Effect.fn("askWith")(function* (fetch: typeof globalThis.fetch) 
 	return yield* askClaude({ authPath, fetch });
 });
 
-const inTest = <Value, Failure>(effect: Effect.Effect<Value, Failure, FileSystem.FileSystem | Scope.Scope>) =>
-	effect.pipe(Effect.scoped, Effect.provide(NodeServices.layer), Effect.runPromise);
+const inTest = <Value, Failure>(
+	effect: Effect.Effect<Value, Failure, FileSystem.FileSystem | Scope.Scope>,
+	world: Layer.Layer<FileSystem.FileSystem> = NodeServices.layer,
+) => effect.pipe(Effect.scoped, Effect.provide(world), Effect.runPromise);
 
 const call = { systemPrompt: "Rules of the house.", question: "Which line? Answer with one letter only.", trial: 0 };
 
@@ -164,20 +173,25 @@ test("when every account is limited, the call waits for the soonest one back and
 	inTest(
 		Effect.gen(function* () {
 			const mock = served({
-				"ultra-a": [rateLimited({ "retry-after": "0.9" })],
-				"ultra-b": [rateLimited({ "retry-after": "0.2" }), answered("A")],
-				ent: [rateLimited({ "retry-after": "0.6" })],
+				"ultra-a": [resetAt(0.9)],
+				"ultra-b": [resetAt(0.2), answered("A")],
+				ent: [resetAt(0.6)],
 			});
 
 			const ask = yield* askWith(mock.fetch);
-			const reply = yield* ask(call);
-			const asked = mock.asked();
-			const waited = Option.zipWith(Arr.get(asked, 1), Arr.last(asked), (limit, retry) => retry.at - limit.at);
+			const asking = yield* Effect.forkChild(ask(call));
+
+			yield* Effect.sync(() => mock.asked().length >= 3).pipe(eventually("5 seconds"), TestClock.withLive);
+			expect(accountsOf(mock.asked())).toEqual(["ultra-a", "ultra-b", "ent"]);
+
+			yield* TestClock.adjust("200 millis");
+
+			const reply = yield* Fiber.join(asking).pipe(Effect.timeout("5 seconds"), TestClock.withLive);
 
 			expect(reply).toBe("A");
-			expect(accountsOf(asked)).toEqual(["ultra-a", "ultra-b", "ent", "ultra-b"]);
-			expect(Option.getOrElse(waited, () => 0)).toBeGreaterThanOrEqual(200);
+			expect(accountsOf(mock.asked())).toEqual(["ultra-a", "ultra-b", "ent", "ultra-b"]);
 		}),
+		Layer.merge(NodeServices.layer, TestClock.layer()),
 	));
 
 test("a 429 whose reset has already passed still limits its account for a minute", () =>

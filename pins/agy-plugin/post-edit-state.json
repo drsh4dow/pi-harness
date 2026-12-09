@@ -1,0 +1,22 @@
+{
+	"artifactDirectoryPath": "/home/u/.gemini/antigravity-cli/brain/007dbb64-8e84-4f3b-810a-25bf47f12b17",
+	"conversationId": "007dbb64-8e84-4f3b-810a-25bf47f12b17",
+	"cwd": "@DIR@/work",
+	"modelName": "gemini-4-hydrogen-low",
+	"rootConversationId": "007dbb64-8e84-4f3b-810a-25bf47f12b17",
+	"transcriptPath": "@DIR@/brain/transcript_full.jsonl",
+	"workspacePaths": ["@DIR@/work"],
+	"hookEventName": "PostToolUse",
+	"stepIdx": 1,
+	"toolCall": {
+		"id": "call_1",
+		"name": "edit_file",
+		"args": {
+			"Path": "@DIR@/home/.local/state/pi-agent/pi/work/STATE.md",
+			"Target": "a",
+			"Replacement": "b"
+		}
+	},
+	"error": "",
+	"result": "Made 1 replacement in STATE.md starting at line 1 (+1/-1 lines)."
+}

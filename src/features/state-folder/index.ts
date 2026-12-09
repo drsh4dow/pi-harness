@@ -27,7 +27,7 @@ export { stateTemplate } from "./checks.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-export const labelKey = "pi.state";
+const labelKey = "pi.state";
 
 export const entryKind = "pi.state";
 

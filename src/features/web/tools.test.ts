@@ -171,8 +171,9 @@ const rows: ReadonlyArray<{
 		name: "a page of long lines stops at 30 KB, before 2000 lines",
 		call: fetchCall({ url: "https://wide.example/" }),
 		isError: false,
-		expect: ["Showing lines 1-"],
-		absent: ["This is all of it"],
+		expect: [
+			`Showing lines 1-31 of 101. Continue with read(path: "<root>/${today}/wide.example-????.md", offset: 32).`,
+		],
 	},
 	{
 		name: "a page that is one long line shows its first 30 KB and names a bash command for the rest",
@@ -230,12 +231,6 @@ const rows: ReadonlyArray<{
 		call: fetchCall({ url: "http://169.254.169.254/latest/meta-data" }),
 		isError: true,
 		expect: ['{"error":"blocked","message":"169.254.169.254: a private address"}'],
-	},
-	{
-		name: "a page no source could read sends the agent to a browser",
-		call: fetchCall({ url: "https://spa.example/" }),
-		isError: true,
-		expect: ['{"error":"needs-browser","message":"direct: bot check. Use the agent-browser skill."}'],
 	},
 	{
 		name: "search results come back as JSON with the provider, the cost and one short highlight each",

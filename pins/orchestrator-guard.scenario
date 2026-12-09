@@ -1,0 +1,7 @@
+env HOME={dir}/home
+env XDG_CONFIG_HOME={dir}/config
+env TMPDIR={dir}/tmp
+env LC_ALL=C
+env BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+run mkdir -p {dir}/home {dir}/config {dir}/tmp
+run bun pins/orchestrator-guard/entry.ts

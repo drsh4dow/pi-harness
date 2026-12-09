@@ -1,0 +1,14 @@
+step 1: run mkdir -p {dir}/tmp && printf 'polling\nhalf a line' | bun agent/bin/heartbeat.ts {dir}/log
+exit 0
+stdout "polling\nhalf a line"
+step 2: read {dir}/log
+bytes "polling\nhalf a line"
+step 3: run printf 'old\n' > {dir}/log && printf 'new\n' | bun agent/bin/heartbeat.ts {dir}/log && cat {dir}/log
+exit 0
+stdout "new\nnew\n"
+step 4: run bun agent/bin/heartbeat.ts 2>&1
+exit 2
+stdout "usage: heartbeat <log>\n"
+step 5: run bun -e 'import { isHeartbeat } from "#src/client/terminals/index.ts"; for (const l of ["⋯ still running after 2m00s, quiet for 30s", "⋯ still running after 2m, quiet", "still running after 1s, quiet for 1s"]) console.log(isHeartbeat(l))'
+exit 0
+stdout "true\nfalse\nfalse\n"

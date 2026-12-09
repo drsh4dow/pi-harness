@@ -87,19 +87,13 @@ test("the label holds the session's own spend and each delegate's, at every leve
 		}),
 	));
 
-test("a session with no reply yet has no file and has spent nothing", () =>
+test("a session with no reply yet has spent nothing", () =>
 	run(
 		Effect.gen(function* () {
 			const { dir, delegates } = yield* sessionsDir;
-			const root = open(dir);
-			const written = yield* Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exists(fileOf(root)));
-			const label = yield* readerOf(root, delegates).read;
+			const label = yield* readerOf(open(dir), delegates).read;
 
-			expect({ inDir: Str.startsWith(dir)(fileOf(root)), written, label }).toEqual({
-				inDir: true,
-				written: false,
-				label: { own: 0, delegates: [] },
-			});
+			expect(label).toEqual({ own: 0, delegates: [] });
 		}),
 	));
 

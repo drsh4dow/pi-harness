@@ -1,0 +1,17 @@
+step 1: run mkdir -p {dir}/tmp {dir}/home/.local/state/pi-agent/queues/q && printf '{"pid":999999999,"command":"dead","cwd":"/"}' > {dir}/home/.local/state/pi-agent/queues/q/000000000000007-999999999-1.json
+exit 0
+stdout ""
+step 2: run r=$PWD && cd {dir} && "$r/agent/bin/queue" q -- sh -c 'cd {dir}/home/.local/state/pi-agent/queues/q && ls && cat *.json'
+exit 0
+stdout "000000000000001{masked}.json\n{\"pid\":{masked},\"command\":\"sh -c 'cd {dir}/home/.local/state/pi-agent/queues/q && ls && cat *.json'\",\"cwd\":\"{dir}\"}"
+step 3: run ls -A {dir}/home/.local/state/pi-agent/queues/q
+exit 0
+stdout ""
+step 4: run q={dir}/home/.local/state/pi-agent/queues/q && printf '{"pid":1,"command":"init","cwd":"/"}' > $q/000000000000005-1-9.json && (sleep 1; rm $q/000000000000005-1-9.json) >/dev/null 2>&1 & r=$PWD && cd {dir} && "$r/agent/bin/queue" q -- sh -c 'ls {dir}/home/.local/state/pi-agent/queues/q' 2>{dir}/err; echo "code $?"
+exit 0
+stdout "000000000000006{masked}.json\ncode 0\n"
+step 5: read {dir}/err
+bytes "queue q: queued, 1 ahead of this one. Running: `init` in / (pid 1)\nqueue q: got a place after {masked} s\n"
+step 6: run r=$PWD && cd {dir} && "$r/agent/bin/queue" q --places 2 -- sh -c 'exit 4'; echo "code $?" && "$r/agent/bin/queue" 'bad name' -- true 2>&1; echo "code $?"
+exit 0
+stdout "code 4\nusage: queue <name> [--places <n>] -- <command>...\ncode 2\n"

@@ -10,7 +10,7 @@ import * as Option from "effect/Option";
 import { piHost } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
-import { aliasThinking, modelKeyOf, modelNameOf, modelOf, modelTable } from "./models.ts";
+import { modelKeyOf, modelNameOf, modelOf, modelTable } from "./models.ts";
 import { BadDelegate } from "./work.ts";
 
 const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
@@ -116,12 +116,4 @@ test("a delegate placed on a provider whose id another registry provider repeats
 			);
 		}),
 	);
-});
-
-test("the table gives the alias mechanical the thinking level medium", () => {
-	expect(aliasThinking(modelTable, modelNameOf("mechanical"))).toEqual(Option.some("medium"));
-});
-
-test("the table gives the alias review the thinking level xhigh", () => {
-	expect(aliasThinking(modelTable, modelNameOf("review"))).toEqual(Option.some("xhigh"));
 });

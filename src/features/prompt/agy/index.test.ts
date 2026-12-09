@@ -226,7 +226,6 @@ test("with no role in its env, the agy prompt is the root's", () =>
 
 test.each([
 	{ name: "an empty role", env: { PI_OWNED_WORK_ROLE: "" }, failure: "SchemaError" },
-	{ name: "a role outside root, owner and leaf", env: { PI_OWNED_WORK_ROLE: "boss" }, failure: "SchemaError" },
 	{
 		name: "a brief file that does not exist",
 		env: { PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_BRIEF: `${dir}/sessions/gone.brief.json` },

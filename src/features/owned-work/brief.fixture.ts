@@ -89,7 +89,6 @@ const handle: Handle = {
 const settledOn = new Map([
 	["delegate-1", { provider: "openai", id: "gpt-6-luna" }],
 	["delegate-2", { provider: "ultra-a", id: "claude-opus-5-5" }],
-	["delegate-3", { provider: "openai", id: "gpt-6.2-sol" }],
 ]);
 
 const ledger = Layer.mock(Ledger)({
@@ -131,7 +130,7 @@ const ledger = Layer.mock(Ledger)({
 
 const home = ConfigProvider.layer(ConfigProvider.fromUnknown({ HOME: fixtures }));
 
-export const pinned = { repo: "o/r", number: 7, head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", patchId: "6499691" };
+const pinned = { repo: "o/r", number: 7, head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", patchId: "6499691" };
 
 const noPullRequest = (pr: string) =>
 	Effect.fail(GhError.make({ args: ["gh", "pr", "view", pr], why: "no pull requests found" }));

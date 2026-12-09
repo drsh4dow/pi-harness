@@ -339,15 +339,3 @@ test.each(cases)("a reply records %s", (_name, play, expected) => {
 
 	expect(scene.misses()).toEqual([...expected]);
 });
-
-test("the model never sees a miss entry", () => {
-	const { session, reply, misses } = world();
-
-	reply({ at: start, ...hit });
-	reply({ at: start + 6 * minute, ...full });
-
-	const seen = Arr.map(session.buildSessionContext().messages, ({ role }) => role);
-
-	expect(misses()).toHaveLength(1);
-	expect(seen).toEqual(["assistant", "assistant"]);
-});

@@ -1,0 +1,15 @@
+step 1: run mkdir -p {dir}/tmp
+exit 0
+stdout ""
+step 2: run bun pins/src-client/held.ts
+exit 0
+stdout "{\"cacheHome\":\"{dir}/cache\",\"before\":[],\"first\":[\"PreToolUse edit .ts\",\"a/b%c\",\"commit\"],\"second\":[\"push\"],\"after\":[\"PreToolUse edit .ts\",\"a/b%c\",\"commit\",\"push\"],\"elsewhere\":[]}\n"
+step 3: run cd {dir}/cache && find pi-agent | sort
+exit 0
+stdout "pi-agent\npi-agent/agy\npi-agent/agy/conv-1\npi-agent/agy/conv-1/held\npi-agent/agy/conv-1/held/PreToolUse%20edit%20%2Ets\npi-agent/agy/conv-1/held/a%2Fb%25c\npi-agent/agy/conv-1/held/commit\npi-agent/agy/conv-1/held/push\n"
+step 4: run bun pins/src-client/held.ts
+exit 0
+stdout "{\"cacheHome\":\"{dir}/cache\",\"before\":[\"PreToolUse edit .ts\",\"a/b%c\",\"commit\",\"push\"],\"first\":[],\"second\":[],\"after\":[\"PreToolUse edit .ts\",\"a/b%c\",\"commit\",\"push\"],\"elsewhere\":[]}\n"
+step 5: run mkdir -p {dir}/blocked && printf x > {dir}/blocked/pi-agent && XDG_CACHE_HOME={dir}/blocked bun pins/src-client/held.ts 2>/dev/null; echo "code $?"
+exit 0
+stdout "code 1\n"

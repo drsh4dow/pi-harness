@@ -6,13 +6,13 @@ import * as Schema from "effect/Schema";
 import { type Asked, askedOf } from "./asked.ts";
 import { responseOf, type Turn, type Usage } from "./turn.ts";
 
-export type { Agent, Asked } from "./asked.ts";
+export type { Asked } from "./asked.ts";
 
 export { Turn } from "./turn.ts";
 
-export type { Call, Usage } from "./turn.ts";
+export type { Call } from "./turn.ts";
 
-export interface ScriptedProvider extends Schema.JsonObject {
+interface ScriptedProvider extends Schema.JsonObject {
 	readonly baseUrl: string;
 	readonly compat: { readonly supportsMessageThreads: false };
 }

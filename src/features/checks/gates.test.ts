@@ -205,17 +205,9 @@ test.concurrent(
 );
 
 test.each([
-	["no package.json field", "{}", lint],
 	["a package.json that is not JSON", "{", lint],
 	["an entry that is not a list of paths", '{"checkInputs":{"lint":"src"}}', lint],
 	["another script", '{"checkInputs":{"lint":["src"]}}', ["bun", "run", "types"]],
-	["a command with extra arguments", '{"checkInputs":{"lint":["src"]}}', [...lint, "--fix"]],
 ])("%s gives no check inputs, so the receipt keys on the whole tree", (_reason, text, command) => {
 	expect(checkInputsOf(command)(text)).toEqual(Option.none());
-});
-
-test("a gate's check inputs are package.json and the paths its entry lists", () => {
-	expect(checkInputsOf(lint)('{"checkInputs":{"lint":["src","a.json"]}}')).toEqual(
-		Option.some(["package.json", "src", "a.json"]),
-	);
 });

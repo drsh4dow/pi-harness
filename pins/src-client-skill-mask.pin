@@ -1,0 +1,26 @@
+step 1: run mkdir -p {dir}/tmp {dir}/home/.agents/skills/kept {dir}/home/.agents/skills/no-skill {dir}/elsewhere/linked && printf -- '---\nname: kept\n---\nBody.\n' > {dir}/home/.agents/skills/kept/SKILL.md && printf 'x\n' > {dir}/home/.agents/skills/no-skill/README.md && printf -- '---\nname: linked\n---\n' > {dir}/elsewhere/linked/SKILL.md && ln -s {dir}/elsewhere/linked {dir}/home/.agents/skills/linked && printf 'notes\n' > {dir}/home/.agents/skills/notes.md
+exit 0
+stdout ""
+step 2: run bun pins/src-client/skill-mask.ts
+exit 0
+stdout "{dir}/cache/pi-agent/agy/skill-mask\n"
+step 3: run cd {dir}/cache/pi-agent/agy/skill-mask && find . | sort
+exit 0
+stdout ".\n./.agents\n./.agents/skills\n./.agents/skills/kept\n./.agents/skills/kept/SKILL.md\n./.agents/skills/linked\n./.agents/skills/linked/SKILL.md\n"
+step 4: read {dir}/cache/pi-agent/agy/skill-mask/.agents/skills/kept/SKILL.md
+bytes "---\ndescription: Left out by the pi harness, which leaves ~/.agents/skills out of every agy session as pi does.\ndisable-model-invocation: true\n---\n"
+step 5: read {dir}/cache/pi-agent/agy/skill-mask/.agents/skills/linked/SKILL.md
+bytes "---\ndescription: Left out by the pi harness, which leaves ~/.agents/skills out of every agy session as pi does.\ndisable-model-invocation: true\n---\n"
+step 6: run rm -r {dir}/home/.agents/skills/kept && mkdir -p {dir}/home/.agents/skills/added && printf 'a\n' > {dir}/home/.agents/skills/added/SKILL.md && printf 'stale\n' > {dir}/cache/pi-agent/agy/skill-mask/.agents/skills/linked/SKILL.md
+exit 0
+stdout ""
+step 7: run bun pins/src-client/skill-mask.ts
+exit 0
+stdout "{dir}/cache/pi-agent/agy/skill-mask\n"
+step 8: run cd {dir}/cache/pi-agent/agy/skill-mask && find . | sort
+exit 0
+stdout ".\n./.agents\n./.agents/skills\n./.agents/skills/added\n./.agents/skills/added/SKILL.md\n./.agents/skills/linked\n./.agents/skills/linked/SKILL.md\n"
+step 9: read {dir}/cache/pi-agent/agy/skill-mask/.agents/skills/linked/SKILL.md
+bytes "---\ndescription: Left out by the pi harness, which leaves ~/.agents/skills out of every agy session as pi does.\ndisable-model-invocation: true\n---\n"
+step 10: read {dir}/cache/pi-agent/agy/skill-mask/.agents/skills/added/SKILL.md
+bytes "---\ndescription: Left out by the pi harness, which leaves ~/.agents/skills out of every agy session as pi does.\ndisable-model-invocation: true\n---\n"

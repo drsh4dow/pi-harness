@@ -138,13 +138,6 @@ const withRoot = <Value, Failure>(
 		}),
 	);
 
-test.concurrent("startRoot returns the session pi reports to get_state", () =>
-	withRoot({}, (root) =>
-		Effect.sync(() => {
-			expect(root.session).toEqual({ id: "s", file: "/s.jsonl" });
-		}),
-	));
-
 test.concurrent("prompt returns the text pi has once it settles, not before", () =>
 	withRoot({ FAKE_TEXT: "ok" }, (root) =>
 		Effect.gen(function* () {

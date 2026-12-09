@@ -1,0 +1,20 @@
+env HOME={dir}/home
+env XDG_CACHE_HOME={dir}/cache
+env XDG_STATE_HOME={dir}/state
+env XDG_CONFIG_HOME={dir}/config
+env XDG_RUNTIME_DIR={dir}/run
+env PI_CODING_AGENT_DIR={dir}/agent
+env TMPDIR={dir}/tmp
+env GIT_CONFIG_NOSYSTEM=1
+env BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+env LC_ALL=C
+env PI_CHECK_POLL_MS=50
+mask (?<=[0-9]{15})-[0-9]+--?[0-9]+(?=\.json)
+mask (?<="pid":)[0-9]+
+mask (?<=after )[0-9]+(?= s)
+run mkdir -p {dir}/tmp {dir}/home/.local/state/pi-agent/queues/q && printf '{"pid":999999999,"command":"dead","cwd":"/"}' > {dir}/home/.local/state/pi-agent/queues/q/000000000000007-999999999-1.json
+run r=$PWD && cd {dir} && "$r/agent/bin/queue" q -- sh -c 'cd {dir}/home/.local/state/pi-agent/queues/q && ls && cat *.json'
+run ls -A {dir}/home/.local/state/pi-agent/queues/q
+run q={dir}/home/.local/state/pi-agent/queues/q && printf '{"pid":1,"command":"init","cwd":"/"}' > $q/000000000000005-1-9.json && (sleep 1; rm $q/000000000000005-1-9.json) >/dev/null 2>&1 & r=$PWD && cd {dir} && "$r/agent/bin/queue" q -- sh -c 'ls {dir}/home/.local/state/pi-agent/queues/q' 2>{dir}/err; echo "code $?"
+read {dir}/err
+run r=$PWD && cd {dir} && "$r/agent/bin/queue" q --places 2 -- sh -c 'exit 4'; echo "code $?" && "$r/agent/bin/queue" 'bad name' -- true 2>&1; echo "code $?"

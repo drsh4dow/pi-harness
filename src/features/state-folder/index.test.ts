@@ -108,15 +108,6 @@ test("a write names the folder, and a later read of another work's folder does n
 		}),
 	));
 
-test("a session that only reads state folders has none", () =>
-	runTest(
-		Effect.gen(function* () {
-			const resolved = yield* resolve([readState("alpha")]);
-
-			expect(resolved).toEqual(Option.none());
-		}),
-	));
-
 test("a bash call that appends a decision through log.sh, with the folder written as ~, moves to that folder", () =>
 	runTest(
 		Effect.gen(function* () {

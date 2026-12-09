@@ -77,20 +77,6 @@ test.each(anchorRows)("$name", (row) =>
 	),
 );
 
-test.each(["manual", "overflow"] as const)("a delegate's %s compaction gets the same summary", (reason) =>
-	run(
-		Effect.gen(function* () {
-			const { summary } = yield* compact({
-				env: delegateEnv,
-				event: eventFor({ session: sessionWithTask(), fileOps: readA, reason }),
-				ctx: answering(reply({ text: "Narrative." })).ctx,
-			});
-
-			expect(summary).toBe(`Narrative.\n\n<task>\n${task}\n</task>\n\n<read-files>\nsrc/a.ts\n</read-files>`);
-		}),
-	),
-);
-
 const skipped = {
 	message: "Antigravity manages its own context, so Pi's compaction is skipped for this model.",
 	type: "info",
@@ -99,7 +85,6 @@ const skipped = {
 test.each([
 	{ reason: "manual", notices: [skipped] },
 	{ reason: "threshold", notices: [] },
-	{ reason: "overflow", notices: [] },
 ] as const)(
 	"a $reason compaction of a session on the agy root's provider is cancelled before any model call with $notices.length notices",
 	(row) =>

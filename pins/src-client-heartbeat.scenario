@@ -1,0 +1,15 @@
+env HOME={dir}/home
+env XDG_CACHE_HOME={dir}/cache
+env XDG_STATE_HOME={dir}/state
+env XDG_CONFIG_HOME={dir}/config
+env XDG_RUNTIME_DIR={dir}/run
+env PI_CODING_AGENT_DIR={dir}/agent
+env TMPDIR={dir}/tmp
+env GIT_CONFIG_NOSYSTEM=1
+env BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+env LC_ALL=C
+run mkdir -p {dir}/tmp && printf 'polling\nhalf a line' | bun agent/bin/heartbeat.ts {dir}/log
+read {dir}/log
+run printf 'old\n' > {dir}/log && printf 'new\n' | bun agent/bin/heartbeat.ts {dir}/log && cat {dir}/log
+run bun agent/bin/heartbeat.ts 2>&1
+run bun -e 'import { isHeartbeat } from "#src/client/terminals/index.ts"; for (const l of ["⋯ still running after 2m00s, quiet for 30s", "⋯ still running after 2m, quiet", "still running after 1s, quiet for 1s"]) console.log(isHeartbeat(l))'

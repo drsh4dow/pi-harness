@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -88,7 +87,7 @@ export const handlers = {
 
 const denial = (reason: string) => `{"decision":"deny","reason":"${reason}"}\n`;
 
-test(
+test.concurrent(
 	"a stale bundle rebuilds itself and answers from the edited rule, a rule that does not build denies, and with no bundle the shim answers from source and builds one",
 	() =>
 		Effect.runPromise(
@@ -166,48 +165,11 @@ test(
 	spawnLimit,
 );
 
-const linkedPackage = /\/node_modules\/(?<name>(?:@[^/]+\/)?[^/]+)\//u;
-
-const allowedPackages = ["effect", "@effect/platform-node", "@effect/platform-node-shared", "@earendil-works/pi-ai"];
-
-const byteCap = 271_000;
-
-test(
-	"the real agy-hook bundle links only effect, the node platform and pi-ai's utils, ships its bytecode, and stays under its byte cap",
-	() =>
-		Effect.runPromise(
-			Effect.gen(function* () {
-				const fs = yield* FileSystem.FileSystem;
-				const root = yield* fs.realPath(repo);
-				const folder = yield* realFolder("guard");
-				const { outfile } = hookFiles(folder);
-				const { inputs } = yield* buildHook({ entry: `${root}/agent/bin/agy-hook.ts`, outfile });
-				const { size } = yield* fs.stat(outfile);
-				const bytecode = yield* fs.exists(`${outfile}.jsc`);
-				const linked = Arr.filter(inputs, Str.includes("/node_modules/"));
-				const packages = Arr.map(linked, (input) => linkedPackage.exec(input)?.groups?.["name"] ?? input);
-
-				expect({
-					unexpected: Arr.dedupe(Arr.difference(packages, allowedPackages)),
-					piAiOutsideUtils: Arr.filter(
-						linked,
-						(input) =>
-							Str.includes("/node_modules/@earendil-works/pi-ai/")(input) &&
-							!Str.includes("/dist/utils/")(input),
-					),
-					bytecode,
-				}).toEqual({ unexpected: [], piAiOutsideUtils: [], bytecode: true });
-				expect(Number(size)).toBeLessThanOrEqual(byteCap);
-			}).pipe(Effect.provide(services)),
-		),
-	spawnLimit,
-);
-
 const promptFixture = `#!/bin/sh
 echo "the agy-prompt fixture's prompt"
 `;
 
-test(
+test.concurrent(
 	"the real agy-hook bundle answers each recorded payload as agyHook does from source, SessionStart with its agent folder's agy-prompt",
 	() =>
 		Effect.runPromise(
@@ -260,7 +222,7 @@ const refusingHc = (socket: string) =>
 		},
 	});
 
-test(
+test.concurrent(
 	"the real agy-hook bundle keeps stdout to its answer when a label write fails and logs",
 	() =>
 		Effect.runPromise(

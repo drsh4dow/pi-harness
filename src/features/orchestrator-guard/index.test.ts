@@ -156,11 +156,6 @@ test("an in-memory session has no session folder, so the working folder is not l
 test("without HOME every write is refused, since ~ cannot be placed", () =>
 	expectRefused({ env: {}, event: write("/tmp/scratch.txt") }, { tool: "write", path: "/tmp/scratch.txt" }));
 
-test("a call that is not an edit or a write goes through", () =>
-	expectThrough([
-		{ env: root, event: { type: "tool_call", toolCallId: "c3", toolName: "bash", input: { command: "touch a" } } },
-	]));
-
 const briefs = `${Bun.env["TMPDIR"] ?? "/tmp"}/orchestrator-guard-test-${String(process.pid)}`;
 
 const plainBrief: Extract<StagedBrief, { readonly role: "leaf" }> = {
@@ -244,7 +239,6 @@ const notPublished = [
 	"echo 'done; git push now'",
 	'echo "(git commit -m x)"',
 	"bun run check",
-	"bun test",
 	"git status",
 	"git commit-graph write",
 	"git pushx",

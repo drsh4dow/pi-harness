@@ -1,0 +1,33 @@
+env HOME={dir}/home
+env XDG_CONFIG_HOME={dir}/config
+env XDG_STATE_HOME={dir}/state
+env XDG_CACHE_HOME={dir}/cache
+env XDG_RUNTIME_DIR={dir}/run
+env PI_CODING_AGENT_DIR={dir}/agent
+env TMPDIR={dir}/tmp
+env GIT_CONFIG_NOSYSTEM=1
+env BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+env LC_ALL=C
+env TZ=UTC
+env PI_CHECK_POLL_MS=20
+env PI_CHECK_SLOTS=2
+env PI_OWNED_WORK_ROLE=
+env RUNS={dir}/runs
+mask [0-9a-f]{64}
+mask (?<=receipt )[0-9a-f]{12}
+mask (?<=taking )[0-9.]+(?= s)
+mask (?<="seconds":)[0-9.]+
+mask [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z
+mask (?<=pid )[0-9]+
+mask (?<=got a place after )[0-9]+(?= s)
+
+run mkdir -p {dir}/tmp {dir}/run {dir}/home {dir}/repo && cd {dir}/repo && git init -q && printf 'one\n' > a.txt && git add a.txt && git -c user.name=t -c user.email=t@t commit -qm one && git rev-parse HEAD^{tree}
+run R=$PWD; cd {dir}/repo && "$R/agent/bin/check" -- sh -c 'echo run >> "$RUNS"; echo tests ok' 2>&1; echo exit=$?
+run R=$PWD; cd {dir}/repo && "$R/agent/bin/check" -- sh -c 'echo run >> "$RUNS"; echo tests ok' 2>&1; echo exit=$?
+read {dir}/runs
+run cd {dir}/home/.local/state/pi-agent/receipts && ls -A && cat *.json
+run R=$PWD; cd {dir}/repo && "$R/agent/bin/check" -- sh -c 'echo broke; exit 3' 2>&1; echo exit=$?; ls -A {dir}/home/.local/state/pi-agent/receipts | wc -l
+run R=$PWD; cd {dir}/repo && "$R/agent/bin/check" sh -c 'echo never' 2>&1; echo exit=$?; "$R/agent/bin/check" --bogus -- sh -c 'echo never' 2>&1; echo exit=$?
+run Q=$PWD/agent/bin/queue; cd {dir}/repo || exit; { "$Q" lane -- sh -c 'touch {dir}/started; while [ ! -f {dir}/go ]; do sleep 0.02; done; echo first done' > {dir}/q1.out 2>&1; echo exit=$? >> {dir}/q1.out; } & until [ -f {dir}/started ]; do sleep 0.02; done; { "$Q" lane -- sh -c 'echo second ran' > {dir}/q2.out 2>{dir}/q2.err; echo exit=$? >> {dir}/q2.out; } & until grep -q queued {dir}/q2.err 2>/dev/null; do sleep 0.02; done; touch {dir}/go; wait; echo '--- first'; cat {dir}/q1.out; echo '--- second stdout'; cat {dir}/q2.out; echo '--- second stderr'; cat {dir}/q2.err
+run ls -A {dir}/home/.local/state/pi-agent/queues {dir}/home/.local/state/pi-agent/queues/*
+run R=$PWD; cd {dir}/repo && "$R/agent/bin/queue" 'bad name' -- true 2>&1; echo exit=$?; "$R/agent/bin/queue" lane true 2>&1; echo exit=$?; "$R/agent/bin/queue" lane --places 0 -- true 2>&1; echo exit=$?

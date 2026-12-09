@@ -1,0 +1,27 @@
+env HOME={dir}/home
+env XDG_CONFIG_HOME={dir}/home/.config
+env PI_OWNED_WORK_ROLE=root
+env PI_OWNED_WORK_PUBLISH=
+env ANTIGRAVITY_AGENT=0
+
+run mkdir -p {dir}/bin {dir}/views {dir}/home && printf '%s\n' '#!/bin/sh' 'case "$1 $2 $4" in' '"pr view --json") cat {dir}/views/${3##*/}.json ;;' '"pr diff ") cat {dir}/diff ;;' '*) echo "fake gh: $*" ;;' 'esac' > {dir}/bin/gh && chmod +x {dir}/bin/gh
+run printf 'diff --git a/x.txt b/x.txt\n--- a/x.txt\n+++ b/x.txt\n@@ -1 +1 @@\n-a\n+b\n' > {dir}/diff
+run printf '%s' '{"url":"https://github.com/o/r/pull/5","headRefOid":"5555555aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","reviewDecision":"","reviews":[],"statusCheckRollup":[],"state":"OPEN"}' > {dir}/views/5.json
+run printf '%s' '{"url":"https://github.com/o/r/pull/6","headRefOid":"6666666bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","reviewDecision":"","reviews":[],"statusCheckRollup":[],"state":"OPEN"}' > {dir}/views/6.json
+run printf '%s' '{"url":"https://github.com/o/r/pull/7","headRefOid":"7777777ccccccccccccccccccccccccccccccccc","reviewDecision":"","reviews":[],"statusCheckRollup":[],"state":"MERGED"}' > {dir}/views/7.json
+run printf '%s' '{"url":"https://github.com/o/r/pull/8","headRefOid":"8888888ddddddddddddddddddddddddddddddddd","reviewDecision":"","reviews":[],"statusCheckRollup":[],"state":"CLOSED"}' > {dir}/views/8.json
+run mkdir -p {dir}/home/.local/state/pi-agent/verdicts/o/r/5 && printf '%s' '{"repo":"o/r","number":5,"head":"5555555aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","patchId":"p5","result":"pass","verifier":{"name":"verify 5","session":"s5","model":"m"},"answer":"VERDICT: PASS"}' > {dir}/home/.local/state/pi-agent/verdicts/o/r/5/5555555aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.s5.json
+run mkdir -p {dir}/home/.local/state/pi-agent/verdicts/o/r/6 && printf '%s' '{"repo":"o/r","number":6,"head":"6666666bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","patchId":"p6","result":"fail","verifier":{"name":"verify 6","session":"s6","model":"m"},"answer":"VERDICT: FAIL"}' > {dir}/home/.local/state/pi-agent/verdicts/o/r/6/6666666bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.s6.json
+
+run PATH={dir}/bin:$PATH command -v gh
+run PATH={dir}/bin:$PATH agent/bin/gh pr merge 5 --auto --squash 2>&1; echo exit=$?
+run PATH={dir}/bin:$PATH agent/bin/gh api -X PUT repos/o/r/pulls/5/merge 2>&1; echo exit=$?
+run PATH={dir}/bin:$PATH agent/bin/gh pr merge --squash 2>&1; echo exit=$?
+run PATH={dir}/bin:$PATH agent/bin/gh pr merge feature -R o/r --squash 2>&1; echo exit=$?
+run PATH={dir}/bin:$PATH agent/bin/gh pr merge 6 --squash 2>&1; echo exit=$?
+run PATH={dir}/bin:$PATH agent/bin/gh pr merge 7 --squash 2>&1; echo exit=$?
+run PATH={dir}/bin:$PATH agent/bin/gh pr merge 5 --squash 2>&1; echo exit=$?
+run PATH={dir}/bin:$PATH agent/bin/gh pr merge 5 -R o/r --squash 2>&1; echo exit=$?
+run PATH={dir}/bin:$PATH agent/bin/gh pr view 5 2>&1; echo exit=$?
+run PATH={dir}/bin:$PATH agent/bin/pr-wait 7 8 2>&1; echo exit=$?
+run PATH={dir}/bin:$PATH agent/bin/pr-wait 2>&1; echo exit=$?

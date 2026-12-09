@@ -12,7 +12,7 @@ const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
 
 const on = (provider: string, id: string): Model<Api> => ({ ...opus, provider, id });
 
-const registry = [on("ultra-a", opus.id), on("ultra-b", opus.id), on("ent", opus.id), on("openai", "gpt-6.2-sol")];
+const registry = [on("ultra-a", opus.id), on("ultra-b", opus.id)];
 
 type DelegateCall = Parameters<typeof delegate.execute>[1];
 
@@ -29,31 +29,19 @@ const calledFrom = (parent: Model<Api>, call: DelegateCall) => {
 	);
 };
 
-const relaunched = (model: string) => ({
-	isError: false,
-	details: { ref: "delegate-1", kind: "delegate", next: "call wait, or end your turn and delegate-1 wakes you" },
-	started: [model],
-});
+const ultraB = on("ultra-b", opus.id);
 
-const calls = [
-	{
-		title: "continuing an openai/gpt-6.2-sol delegate from an ent parent starts on it",
-		parent: on("ent", opus.id),
-		call: { continues: "delegate-3" },
-		expect: relaunched("openai/gpt-6.2-sol"),
-	},
-	{
-		title: "continuing an ultra-a/claude-opus-5-5 delegate from an ultra-b parent starts on it",
-		parent: on("ultra-b", opus.id),
-		call: { continues: "delegate-2" },
-		expect: relaunched("ultra-a/claude-opus-5-5"),
-	},
-];
-
-test.each(calls)("a delegate call $title", ({ parent, call, expect: expected }) =>
+test("a delegate call continuing an ultra-a/claude-opus-5-5 delegate from an ultra-b parent starts on it", () =>
 	runtime.runPromise(
-		Effect.map(calledFrom(parent, call), (got) => {
-			expect(got).toEqual(expected);
+		Effect.map(calledFrom(ultraB, { continues: "delegate-2" }), (got) => {
+			expect(got).toEqual({
+				isError: false,
+				details: {
+					ref: "delegate-1",
+					kind: "delegate",
+					next: "call wait, or end your turn and delegate-1 wakes you",
+				},
+				started: ["ultra-a/claude-opus-5-5"],
+			});
 		}),
-	),
-);
+	));

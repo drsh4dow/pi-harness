@@ -1,0 +1,15 @@
+env HOME={dir}/home
+env XDG_CACHE_HOME={dir}/cache
+env XDG_STATE_HOME={dir}/state
+env XDG_CONFIG_HOME={dir}/config
+env XDG_RUNTIME_DIR={dir}/run
+env PI_CODING_AGENT_DIR={dir}/agent
+env TMPDIR={dir}/tmp
+env GIT_CONFIG_NOSYSTEM=1
+env BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+env LC_ALL=C
+run mkdir -p {dir}/tmp
+run bun pins/src-client/held.ts
+run cd {dir}/cache && find pi-agent | sort
+run bun pins/src-client/held.ts
+run mkdir -p {dir}/blocked && printf x > {dir}/blocked/pi-agent && XDG_CACHE_HOME={dir}/blocked bun pins/src-client/held.ts 2>/dev/null; echo "code $?"

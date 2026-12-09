@@ -17,7 +17,6 @@ const recorded: ReadonlyArray<{ readonly payload: Payload; readonly call: PiCall
 		payload: recordedPayloads.PreToolUse.edit_file,
 		call: { toolName: "edit", input: { path: "/home/u/work/new.txt", edits: [{ oldText: "two", newText: "TWO" }] } },
 	},
-	{ payload: recordedPayloads.PreToolUse.run_command, call: { toolName: "bash", input: { command: "echo hello" } } },
 	{
 		payload: recordedPayloads.PreToolUse.read_file,
 		call: { toolName: "read", input: { path: "/home/u/work/notes.md" } },

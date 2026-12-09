@@ -4,7 +4,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { callerOf, delegate, pinned, runtime, started } from "#src/features/owned-work/brief.fixture.ts";
+import { callerOf, delegate, runtime, started } from "#src/features/owned-work/brief.fixture.ts";
 import type { VerdictResult } from "#src/features/pr/index.ts";
 import { lastLineVerdict } from "./review.ts";
 
@@ -49,14 +49,5 @@ test("an owner call with reviews fails before anything spawns", () =>
 				},
 				reviews: [],
 			});
-		}),
-	));
-
-test("a leaf call with reviews pins the pull request's repository, number, head and patch-id in the brief", () =>
-	runtime.runPromise(
-		Effect.gen(function* () {
-			const got = yield* execute({ role: "leaf" });
-
-			expect(got).toMatchObject({ isError: false, reviews: [pinned] });
 		}),
 	));

@@ -1,0 +1,17 @@
+env HOME={dir}/home
+env XDG_CACHE_HOME={dir}/cache
+env XDG_STATE_HOME={dir}/state
+env XDG_CONFIG_HOME={dir}/config
+env XDG_RUNTIME_DIR={dir}/run
+env PI_CODING_AGENT_DIR={dir}/agent
+env TMPDIR={dir}/tmp
+env GIT_CONFIG_NOSYSTEM=1
+env BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+env LC_ALL=C
+mask 20[2-9][0-9]-[0-9]{2}-[0-9]{2}(T[0-9:.]+Z)?
+mask (?<=-)[0-9a-z]{8}(?=\.)
+run mkdir -p {dir}/tmp && bun pins/src-client/web-cache.ts save
+run cd {dir}/cache/pi-web && find . -exec stat -c '%a %n' {} + | sort -k2
+run cd {dir}/cache/pi-web && for f in */*; do printf '== %s\n' "$f"; cat "$f"; printf '\n'; done
+run mkdir -p {dir}/cache/pi-web/2000-01-01/x {dir}/cache/pi-web/notes && bun pins/src-client/web-cache.ts prune && ls {dir}/cache/pi-web | wc -l && ls {dir}/cache/pi-web | grep -v '^20[2-9]'
+run XDG_CACHE_HOME= bun -e 'import { cacheRootOf } from "#src/client/web-cache/index.ts"; console.log(JSON.stringify(cacheRootOf(process.env)))'

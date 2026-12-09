@@ -8,7 +8,6 @@ import * as Str from "effect/String";
 
 import {
 	acpLaunch,
-	agentTools,
 	agyLogOf,
 	HarnessSession,
 	harnessSessionOf,
@@ -20,26 +19,6 @@ import {
 	PI_OWNED_WORK_SOCK,
 	sessionRole,
 } from "./index.ts";
-
-test("the agents' tools hold run_command, none of agy's six subagent tools, no schedule, and one name for reading a file", () => {
-	const listed: ReadonlyArray<string> = agentTools;
-
-	const nativeSubagentTools = [
-		"invoke_subagent",
-		"define_subagent",
-		"manage_subagents",
-		"send_message",
-		"swarm",
-		"run_workflow",
-	];
-
-	expect({
-		native: Arr.intersection(listed, nativeSubagentTools),
-		runs: listed.includes("run_command"),
-		schedules: listed.includes("schedule"),
-		readers: Arr.filter(listed, (tool) => tool === "read_file" || tool === "view_file"),
-	}).toEqual({ native: [], runs: true, schedules: false, readers: ["read_file"] });
-});
 
 const socket = "/run/user/1000/pi-ow-42.sock";
 

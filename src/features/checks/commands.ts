@@ -57,7 +57,7 @@ const throughCheckAt = (prefix: string) => (line: string, start: number) => {
 	return `${Str.slice(0, at)(line)}${prefix}${assigned === 0 ? "" : "env "}${command}`;
 };
 
-export const throughCheck =
+const throughCheck =
 	(prefix: string) =>
 	(line: string): string =>
 		Arr.reduce(Arr.reverse(commandStarts(line)), line, throughCheckAt(prefix));

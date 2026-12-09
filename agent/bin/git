@@ -1,5 +1,4 @@
 #!/bin/sh
-# A builtin other than push runs at once, since git never lets an alias stand for a builtin.
 self=$(readlink -f "$0")
 path="$PATH:"
 set -f

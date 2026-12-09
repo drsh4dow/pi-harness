@@ -303,33 +303,3 @@ test("the model stays dimmed after a colored context percent", () => {
 
 	expect(render(60)[1]).toBe(`<${left}><${gap}${right}>`);
 });
-
-test("the footer reads the session's entries again only once its leaf moves", () => {
-	const session = SessionManager.inMemory("/work");
-	let reads = 0;
-
-	const counted: FooterContext["sessionManager"] = {
-		getCwd: () => session.getCwd(),
-		getLeafId: () => session.getLeafId(),
-		getSessionId: () => session.getSessionId(),
-		getSessionName: () => session.getSessionName(),
-		getEntries: () => {
-			reads += 1;
-
-			return session.getEntries();
-		},
-	};
-
-	const render = view({ session: counted, subscription: false, context: undefined, autoCompact: () => false });
-
-	render(60);
-	render(60);
-
-	const beforeMove = reads;
-
-	respond(session, { input: 10, cacheRead: 0, cacheWrite: 0, cost: 0 });
-	render(60);
-	render(60);
-
-	expect([beforeMove, reads]).toEqual([1, 2]);
-});

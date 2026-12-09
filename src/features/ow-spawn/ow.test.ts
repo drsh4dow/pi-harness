@@ -20,8 +20,7 @@ const scratch = scratchFolder("ow-cli");
 
 type Call = Parameters<typeof Asked.Call>[0];
 
-const call = (tool: Call["tool"], params: Call["params"], messageFile = Option.none<string>()) =>
-	Asked.Call({ tool, params, messageFile });
+const call = (tool: Call["tool"], params: Call["params"]) => Asked.Call({ tool, params, messageFile: Option.none() });
 
 const help = Asked.Help({ usage: owUsage });
 
@@ -90,16 +89,10 @@ const calls = [
 		}),
 	},
 	{
-		name: "a delegate keeps --message-file to read before it sends",
-		argv: ["delegate", "--continues", "fix a", "--message-file", "brief.md"],
-		asked: call("delegate", { continues: "fix a" }, Option.some("brief.md")),
-	},
-	{
 		name: "a group names its members",
 		argv: ["group", "--name", "eval", "a", "b"],
 		asked: call("group", { name: "eval", of: [{ ref: "a" }, { ref: "b" }] }),
 	},
-	{ name: "a cancel names its refs", argv: ["cancel", "a"], asked: call("cancel", { of: [{ ref: "a" }] }) },
 	{ name: "a bare wait waits for any job", argv: ["wait"], asked: call("wait", {}) },
 	{
 		name: "a wait takes refs and a timeout in any order",
@@ -118,7 +111,6 @@ test.each(calls)("$name", ({ argv, asked }) => {
 
 const refusals = [
 	{ argv: [], why: "give a command" },
-	{ argv: ["spawn"], why: "spawn is not an ow command" },
 	{ argv: ["watch", "--name", "x"], why: "give the command after --" },
 	{ argv: ["watch", "--name", "x", "--"], why: "give the command after --" },
 	{ argv: ["watch", "--", "bun", "test"], why: "give a --name" },

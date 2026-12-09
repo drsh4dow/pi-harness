@@ -1,0 +1,31 @@
+step 1: run mkdir -p {dir}/tmp {dir}/bin && cp pins/src-client/fake-agy.sh {dir}/bin/agy
+exit 0
+stdout ""
+step 2: run PATH={dir}/bin:$PATH bun pins/src-client/sync-plugin.ts {dir}/agent/bin
+exit 0
+stdout "synced\n"
+step 3: read {dir}/home/.gemini/antigravity-cli/settings.json
+bytes "{\n  \"toolPermission\": \"always-proceed\"\n}\n"
+step 4: run stat -c '%a' {dir}/home/.gemini/antigravity-cli/settings.json && ls -A {dir}/home/.gemini/antigravity-cli
+exit 0
+stdout "600\nsettings.json\n"
+step 5: run printf '{"zeta": 1, "alpha": {"b": [2, "x"]}, "toolPermission": "ask"}' > {dir}/home/.gemini/antigravity-cli/settings.json && PATH={dir}/bin:$PATH bun pins/src-client/sync-plugin.ts {dir}/agent/bin
+exit 0
+stdout "synced\n"
+step 6: read {dir}/home/.gemini/antigravity-cli/settings.json
+bytes "{\n  \"alpha\": {\n    \"b\": [\n      2,\n      \"x\"\n    ]\n  },\n  \"toolPermission\": \"always-proceed\",\n  \"zeta\": 1\n}\n"
+step 7: run printf '{ "toolPermission":"always-proceed",   "b":1 }' > {dir}/home/.gemini/antigravity-cli/settings.json && PATH={dir}/bin:$PATH bun pins/src-client/sync-plugin.ts {dir}/agent/bin
+exit 0
+stdout "synced\n"
+step 8: read {dir}/home/.gemini/antigravity-cli/settings.json
+bytes "{ \"toolPermission\":\"always-proceed\",   \"b\":1 }"
+step 9: run printf '[1, 2]' > {dir}/home/.gemini/antigravity-cli/settings.json && PATH={dir}/bin:$PATH bun pins/src-client/sync-plugin.ts {dir}/agent/bin
+exit 0
+stdout "agy's settings file does not hold a JSON object (Expected object), so pi cannot set its keys in it: fix or delete {dir}/home/.gemini/antigravity-cli/settings.json\n"
+step 10: read {dir}/home/.gemini/antigravity-cli/settings.json
+bytes "[1, 2]"
+step 11: run printf '{"toolPermission": "ask"}' > {dir}/home/.gemini/antigravity-cli/settings.json && rm -r {dir}/home/.gemini/config/plugins && PATH={dir}/bin:$PATH AGY_REFUSE=1 bun pins/src-client/sync-plugin.ts {dir}/agent/bin
+exit 0
+stdout "AgyError {\"args\":[\"agy\",\"plugin\",\"validate\",\"{dir}/tmp/{masked}\",\"--strict\"],\"why\":\"plugin.json: refused\"}\n"
+step 12: read {dir}/home/.gemini/antigravity-cli/settings.json
+bytes "{\"toolPermission\": \"ask\"}"

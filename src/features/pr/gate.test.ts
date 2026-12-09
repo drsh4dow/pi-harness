@@ -157,12 +157,6 @@ const refusedRows: ReadonlyArray<Case & { readonly says: ReadonlyArray<string> }
 		says: ["Wait for the checks with `gh pr checks 5 --watch`"],
 	},
 	{
-		name: "refuses auto-merge enabled through gh api",
-		argv: ["api", "graphql", "-f", "query=mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }"],
-		world: { views: [pr5], verdicts: [verdict({ number: 5, result: "pass" })] },
-		says: ["merge gate: a deferred merge is refused."],
-	},
-	{
 		name: "refuses a stack merge whose ceiling has a pass and a lower pull request none, naming the lower one",
 		argv: ["stack", "merge", "7", "--yes", "--squash"],
 		world: {

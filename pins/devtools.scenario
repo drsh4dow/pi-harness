@@ -1,0 +1,17 @@
+env HOME={dir}/home
+mask \[\d\d:\d\d:\d\d\.\d{3}\]
+
+run mkdir -p {dir}/home
+run bun devtools/gates/registry.ts --check 2>&1; echo exit=$?
+run bun devtools/cases/index.ts --bogus 2>&1; echo exit=$?
+run bun devtools/cases/index.ts --all a.md 2>&1; echo exit=$?
+run bun devtools/cases/index.ts --base 2>&1; echo exit=$?
+run bun devtools/cases/index.ts --base --all 2>&1; echo exit=$?
+run bun devtools/affected/index.ts --bogus 2>&1; echo exit=$?
+run bun devtools/affected/index.ts --base 2>&1; echo exit=$?
+run bun devtools/affected/index.ts --base main extra 2>&1; echo exit=$?
+run bun devtools/driver/run-all.ts no-such-scenario 2>&1; echo exit=$?
+run bun devtools/driver/run-all.ts --live no-such-scenario 2>&1; echo exit=$?
+run out=$(bun devtools/usage/index.ts --bogus x 2>&1); echo exit=$?; printf '%s\n' "$out" | head -n 1
+run out=$(bun devtools/usage/index.ts --since 2>&1); echo exit=$?; printf '%s\n' "$out" | head -n 1
+run out=$(bun devtools/usage/index.ts --since notadate 2>&1); echo exit=$?; printf '%s\n' "$out" | head -n 1

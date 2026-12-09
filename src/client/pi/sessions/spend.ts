@@ -17,7 +17,7 @@ export interface Estimate {
 	readonly replies: number;
 }
 
-export class SessionsUnreadable extends Schema.TaggedError<SessionsUnreadable, { readonly brand: unique symbol }>()(
+class SessionsUnreadable extends Schema.TaggedError<SessionsUnreadable, { readonly brand: unique symbol }>()(
 	"SessionsUnreadable",
 	{
 		path: Schema.String,
