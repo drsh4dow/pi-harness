@@ -268,9 +268,7 @@ test("a watch of `bun test 2>&1` starts with no warning", () =>
 const waitStopped = (signal: AbortSignal, queued: () => boolean) =>
 	Tools.wait(commandRuntime).execute("call", {}, signal, undefined, { hasPendingMessages: queued });
 
-const stillRunning = [
-	{ type: "text" as const, text: "watch-1 still run. Call wait again, or end your turn and each result wakes you." },
-];
+const stillRunning = { type: "text" as const, text: "watch-1 still run. End your turn and each result wakes you." };
 
 const contentOf = (reply: ReturnType<typeof waitStopped>) =>
 	Effect.map(
@@ -287,7 +285,7 @@ test("a wait returns when the human presses Escape, with the jobs still running"
 	return Effect.gen(function* () {
 		const content = yield* contentOf(reply);
 
-		expect(content).toEqual(stillRunning);
+		expect(content).toEqual([stillRunning]);
 	}).pipe(Effect.runPromise);
 });
 
@@ -301,10 +299,7 @@ test("a wait returns once the human queues a message, with the jobs still runnin
 	return Effect.gen(function* () {
 		const content = yield* contentOf(reply);
 
-		expect(content).toEqual([
-			{ type: "text", text: "watch-1 still run, and each result wakes you once you end your turn." },
-			{ type: "text", text: message },
-		]);
+		expect(content).toEqual([stillRunning, { type: "text", text: message }]);
 	}).pipe(Effect.runPromise);
 });
 
