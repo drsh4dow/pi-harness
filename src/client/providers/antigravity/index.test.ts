@@ -95,24 +95,45 @@ const numericReset = `{"name":"Gemini Models","buckets":[
 
 const agyNumericReset = agyRunning(`printf '%s' '${payload("SUCCESS", numericReset)}'`);
 
-test("a bucket whose reset_time is not a string fails with an AntigravityError", () =>
+test("a SUCCESS answer whose bucket reset_time is not a string fails as an unexpected shape", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const error = yield* failure;
 
-			expect(error).toBeInstanceOf(AntigravityError);
+			expect(error).toEqual(AntigravityError.make({ message: "agy usage answered in an unexpected shape" }));
 		}).pipe(Effect.provide(agyNumericReset)),
 	));
 
-const agyErroring = agyRunning(`printf '%s' '${payload("ERROR")}'`);
+const refusal = (fields: string) => agyRunning(`printf '%s' '{"conversation_id":"",${fields}}'`);
 
-test("a status other than SUCCESS fails with an AntigravityError", () =>
+test.each([
+	{
+		name: "with its error",
+		agy: refusal('"status":"ERROR","error":"quota service unavailable"'),
+		message: "agy usage answered ERROR: quota service unavailable",
+	},
+	{ name: "without an error", agy: refusal('"status":"ERROR"'), message: "agy usage answered ERROR: no error given" },
+])("a status other than SUCCESS $name fails naming its status and error", ({ agy, message }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const error = yield* failure;
 
-			expect(error).toBeInstanceOf(AntigravityError);
-		}).pipe(Effect.provide(agyErroring)),
+			expect(error).toEqual(AntigravityError.make({ message }));
+		}).pipe(Effect.provide(agy)),
+	),
+);
+
+const signedOut = "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.";
+
+const agySignedOut = agyRunning(`echo '${signedOut}' >&2; exit 1`);
+
+test("a signed-out agy, which exits 1 with its reason on stderr as agy 1.5.27 does, fails naming that reason", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const error = yield* failure;
+
+			expect(error).toEqual(AntigravityError.make({ message: signedOut }));
+		}).pipe(Effect.provide(agySignedOut)),
 	));
 
 const agyMalformed = agyRunning(`printf '%s' '{"status":"SUCCESS",'`);
