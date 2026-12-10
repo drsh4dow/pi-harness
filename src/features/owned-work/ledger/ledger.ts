@@ -14,7 +14,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import { type VerdictRecord, recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
 import { PiCli, PiSessions } from "#src/client/pi/index.ts";
 import { Hc, type RunSpec, Slices, terminalNameOf } from "#src/client/terminals/index.ts";
-import { type Self, atLevel, launch, levels, publishEnv, readReply } from "#src/features/owned-work/child.ts";
+import { type Self, atLevel, launch, levels, publishEnv } from "#src/features/owned-work/child.ts";
 import { Command, Draft, type LedgerState, type Step, type Verdict } from "#src/features/owned-work/step.ts";
 import {
 	type ContinueRequest,
@@ -142,8 +142,8 @@ const run = (kit: Kit, command: Command): Effect.Effect<unknown> =>
 		ShowInGroup: ({ terminal, group, name }) =>
 			kit.hc.label(terminal, { [workLabel.group]: group, [workLabel.groupName]: name }),
 		StopSlice: ({ ref }) => kit.slices.stop(ref),
-		ReadAnswer: ({ ref, session, model, end }) =>
-			Effect.flatMap(readReply(kit.sessions)({ session, model }), (answer) =>
+		ReadAnswer: ({ ref, session, end }) =>
+			Effect.flatMap(kit.sessions.readAnswer(session), (answer) =>
 				apply(kit, (current) => Transitions.answered(current, { ref, end, reply: answer })),
 			),
 		ReadTail: ({ watch, terminal, end }) =>
