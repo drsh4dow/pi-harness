@@ -29,6 +29,8 @@ import { type FormatProblem, stateCheck } from "./state-file/index.ts";
 
 export { stateTemplate } from "./state-file/index.ts";
 
+export const stateFileRules = stateCheck.fix();
+
 type Env = Readonly<Record<string, string | undefined>>;
 
 const labelKey = "pi.state";

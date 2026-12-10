@@ -8,6 +8,7 @@ import { skillsSection } from "./skills.ts";
 
 export interface Layers {
 	readonly roleFile: string;
+	readonly stateFileRules: Option.Option<string>;
 	readonly guides: string;
 	readonly brief: Option.Option<StagedBrief>;
 	readonly principlesIndex: Option.Option<string>;
@@ -114,6 +115,10 @@ export const compose = (layers: Layers) => (event: BeforeAgentStartEvent) => {
 	const parts = [
 		options.customPrompt ?? "",
 		layers.roleFile,
+		...layers.stateFileRules.pipe(
+			Option.map((rules) => block("state-file-rules", rules)),
+			Option.toArray,
+		),
 		...layers.brief.pipe(Option.map(briefBlocks), Option.toArray),
 		block("guides", layers.guides),
 		...Option.toArray(layers.principlesIndex),
