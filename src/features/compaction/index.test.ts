@@ -13,6 +13,7 @@ import {
 	compact,
 	delegateEnv,
 	eventFor,
+	handled,
 	ops,
 	ownerEnv,
 	readA,
@@ -74,6 +75,24 @@ test.each(anchorRows)("$name", (row) =>
 			expect(summary).toBe(`Narrative.\n\n${row.anchor}<read-files>\nsrc/a.ts\n</read-files>`);
 		}),
 	),
+);
+
+test.each(["manual", "threshold", "overflow"] as const)(
+	"a compaction for reason %s of a session on antigravity is cancelled before any model call, since agy keeps its own context",
+	(reason) =>
+		run(
+			Effect.gen(function* () {
+				const { prompts, ctx } = answering(reply({ text: "Narrative." }));
+
+				const results = yield* handled({
+					env: delegateEnv,
+					event: eventFor({ session: sessionWithTask(), fileOps: readA, reason }),
+					ctx: { ...ctx, model: { ...ctx.model, provider: "antigravity" } },
+				});
+
+				expect({ results, prompts }).toEqual({ results: [{ cancel: true }], prompts: [] });
+			}),
+		),
 );
 
 const steps = "## Steps\n### feature\n- [x] 1. Name the acceptance criteria.\n- [ ] 2. Trace the affected subsystem.";

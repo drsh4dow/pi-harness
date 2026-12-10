@@ -8,6 +8,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 
 import { readResult, scratchFolder, spawned } from "#devtools/testing/index.ts";
+import { agyBaseModel, agyProvider } from "#src/client/agy/index.ts";
 import {
 	ContextLabel,
 	type Loaded,
@@ -94,7 +95,7 @@ const fakePi = `
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { loaded } from "${import.meta.dirname}/index.ts";
 
-const { commands, steps } = JSON.parse(process.argv[1]);
+const { commands, steps, model } = JSON.parse(process.argv[1]);
 const labels = [];
 
 const hc = Bun.listen({
@@ -114,7 +115,7 @@ loaded({ on: (event, handler) => handlers.set(event, handler), getCommands: () =
 
 const session = SessionManager.inMemory();
 const asked = session.appendMessage({ role: "user", content: "fix the bug", timestamp: 0 });
-const ctx = { sessionManager: session };
+const ctx = { sessionManager: session, model };
 
 for (const step of steps) {
 	if (step.event !== undefined) {
@@ -131,6 +132,11 @@ hc.stop(true);
 console.log(JSON.stringify(labels));
 process.exit(0);
 `;
+
+interface Model {
+	readonly provider: string;
+	readonly id: string;
+}
 
 type Step = { readonly event: string } | { readonly read: string } | { readonly backTo: "the question" };
 
@@ -180,11 +186,11 @@ const steps: ReadonlyArray<Step> = [
 	{ event: "session_shutdown" },
 ];
 
-const runLoaded = (env: Readonly<Record<string, string>>) =>
+const runLoaded = (env: Readonly<Record<string, string>>, model?: Model, run: ReadonlyArray<Step> = steps) =>
 	Effect.gen(function* () {
 		yield* agentFolder;
 
-		const args = yield* encodeArgs({ commands, steps });
+		const args = yield* encodeArgs({ commands, steps: run, model });
 
 		const { stdout, stderr, code } = yield* spawned({
 			command: [process.execPath, "-e", fakePi, args],
@@ -223,6 +229,17 @@ test("outside herdr-core the context label is never sent", () =>
 			const sent = yield* runLoaded({ HC_TERMINAL_SOCKET: `${scratch}/outside.sock` });
 
 			expect(sent).toEqual([]);
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+const onAgy: Model = { provider: agyProvider, id: agyBaseModel };
+
+test("on an antigravity model the context label is never published, so the agy hook is its one writer, and the session's end clears it", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const sent = yield* runLoaded({ HC_TERMINAL_SOCKET: `${scratch}/on-agy.sock`, HC_TERMINAL_ID: "t9" }, onAgy);
+
+			expect(sent).toEqual([{ terminal: "t9", label: "" }]);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 

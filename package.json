@@ -35,6 +35,7 @@
 		"defuddle": "0.19.13",
 		"effect": "4.2.1",
 		"linkedom": "0.18.15",
+		"pi-antigravity-acp": "0.2.2",
 		"unpdf": "3.0.0"
 	},
 	"devDependencies": {
@@ -64,6 +65,7 @@
 			"agent/extensions",
 			"agent/bin",
 			"bun.lock",
+			"patches",
 			".gitignore",
 			"oxlint.config.ts",
 			"oxlint-effect.json",
@@ -125,6 +127,9 @@
 			".oxfmtrc.json",
 			"bun.lock"
 		]
+	},
+	"patchedDependencies": {
+		"pi-antigravity-acp@0.2.2": "patches/pi-antigravity-acp@0.2.2.patch"
 	},
 	"trustedDependencies": [
 		"@ast-grep/cli",

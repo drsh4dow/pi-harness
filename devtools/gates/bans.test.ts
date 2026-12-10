@@ -200,6 +200,7 @@ const cases: ReadonlyArray<Case> = [
 	stillBanned("src/client/pi/host/fetch.ts", "fetch"),
 	stillBanned("src/client/web/runners.ts", "runners"),
 	stillBanned("src/client/web/pi.ts", "pi"),
+	stillBanned("src/client/providers/agy.ts", "agy"),
 	stillBanned("agent/bin/cmd/store.ts", "store"),
 	...Arr.map(["agent/extensions/entry/index.ts", "agent/bin/cmd/entry.ts"], (path) => ({
 		count: 0,
