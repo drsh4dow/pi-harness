@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import { Gh, GhError } from "#src/client/github/index.ts";
 import { ClaudeUsage, ClaudeUsageError } from "#src/client/providers/index.ts";
 
-export const pinned = { repo: "o/r", number: 7, head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", patchId: "6499691" };
+const pinned = { repo: "o/r", number: 7, head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", patchId: "6499691" };
 
 const noPullRequest = (pr: string) =>
 	Effect.fail(GhError.make({ args: ["gh", "pr", "view", pr], why: "no pull requests found" }));

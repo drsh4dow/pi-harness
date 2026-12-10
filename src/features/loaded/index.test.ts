@@ -8,7 +8,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 
 import { readResult, scratchFolder, spawned } from "#devtools/testing/index.ts";
-import { agyBaseModel, agyRootProvider } from "#src/client/agy/index.ts";
 import {
 	ContextLabel,
 	type Loaded,
@@ -95,7 +94,7 @@ const fakePi = `
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { loaded } from "${import.meta.dirname}/index.ts";
 
-const { commands, steps, model } = JSON.parse(process.argv[1]);
+const { commands, steps } = JSON.parse(process.argv[1]);
 const labels = [];
 
 const hc = Bun.listen({
@@ -115,13 +114,11 @@ loaded({ on: (event, handler) => handlers.set(event, handler), getCommands: () =
 
 const session = SessionManager.inMemory();
 const asked = session.appendMessage({ role: "user", content: "fix the bug", timestamp: 0 });
-const ctx = { sessionManager: session, model };
+const ctx = { sessionManager: session };
 
 for (const step of steps) {
 	if (step.event !== undefined) {
 		await handlers.get(step.event)({}, ctx);
-	} else if (step.switchTo !== undefined) {
-		ctx.model = step.switchTo;
 	} else if (step.read !== undefined) {
 		const text = await Bun.file(step.read).text();
 		session.appendMessage({ role: "toolResult", toolCallId: "call", toolName: "read", content: [{ type: "text", text }], isError: false, timestamp: 0 });
@@ -135,16 +132,7 @@ console.log(JSON.stringify(labels));
 process.exit(0);
 `;
 
-interface Model {
-	readonly provider: string;
-	readonly id: string;
-}
-
-type Step =
-	| { readonly event: string }
-	| { readonly read: string }
-	| { readonly backTo: "the question" }
-	| { readonly switchTo: Model };
+type Step = { readonly event: string } | { readonly read: string } | { readonly backTo: "the question" };
 
 const Cleared = Schema.Literal("");
 
@@ -192,11 +180,11 @@ const steps: ReadonlyArray<Step> = [
 	{ event: "session_shutdown" },
 ];
 
-const runLoaded = (env: Readonly<Record<string, string>>, model?: Model, run: ReadonlyArray<Step> = steps) =>
+const runLoaded = (env: Readonly<Record<string, string>>) =>
 	Effect.gen(function* () {
 		yield* agentFolder;
 
-		const args = yield* encodeArgs({ commands, steps: run, model });
+		const args = yield* encodeArgs({ commands, steps });
 
 		const { stdout, stderr, code } = yield* spawned({
 			command: [process.execPath, "-e", fakePi, args],
@@ -235,41 +223,6 @@ test("outside herdr-core the context label is never sent", () =>
 			const sent = yield* runLoaded({ HC_TERMINAL_SOCKET: `${scratch}/outside.sock` });
 
 			expect(sent).toEqual([]);
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-const onAgy: Model = { provider: agyRootProvider, id: agyBaseModel };
-
-const onClaude: Model = { provider: "anthropic", id: "claude-opus-4-5" };
-
-test("on an antigravity model the context label is never published, so the agy plugin's hook is its one writer, and the session's end clears it", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const sent = yield* runLoaded({ HC_TERMINAL_SOCKET: `${scratch}/on-agy.sock`, HC_TERMINAL_ID: "t9" }, onAgy);
-
-			expect(sent).toEqual([{ terminal: "t9", label: "" }]);
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-test("a switch to an antigravity model and back publishes the context label again over the agy plugin's", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const sent = yield* runLoaded(
-				{ HC_TERMINAL_SOCKET: `${scratch}/agy-and-back.sock`, HC_TERMINAL_ID: "t9" },
-				onClaude,
-				[
-					{ event: "session_start" },
-					{ switchTo: onAgy },
-					{ event: "turn_end" },
-					{ switchTo: onClaude },
-					{ event: "turn_end" },
-				],
-			);
-
-			expect(sent).toEqual([
-				{ terminal: "t9", label: { loaded: [], available } },
-				{ terminal: "t9", label: { loaded: [], available } },
-			]);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 

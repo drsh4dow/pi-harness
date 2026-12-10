@@ -282,46 +282,35 @@ test.each(gatedRows)(
 	{ timeout: 20_000 },
 );
 
-const fixLineOf = (env: Readonly<Record<string, string>>) =>
-	Effect.gen(function* () {
-		const root = yield* freshRoot;
+const fixLine = Effect.gen(function* () {
+	const root = yield* freshRoot;
 
-		yield* gatedWorld(root, false);
+	yield* gatedWorld(root, false);
 
-		const run = Bun.spawn([`${root}/bin/gh`, "pr", "merge", "7", "--squash"], {
-			env: { ...env, PATH: `${root}/bin:${root}/real:${root}/tools`, HOME: `${root}/home` },
-			stderr: "pipe",
-		});
-
-		const err = yield* Effect.promise(() => new Response(run.stderr).text());
-
-		yield* Effect.promise(() => run.exited);
-
-		return Arr.last(Str.split(Str.trim(err), "\n"));
+	const run = Bun.spawn([`${root}/bin/gh`, "pr", "merge", "7", "--squash"], {
+		env: { PATH: `${root}/bin:${root}/real:${root}/tools`, HOME: `${root}/home` },
+		stderr: "pipe",
 	});
 
+	const err = yield* Effect.promise(() => new Response(run.stderr).text());
+
+	yield* Effect.promise(() => run.exited);
+
+	return Arr.last(Str.split(Str.trim(err), "\n"));
+});
+
 test(
-	"the merge gate's fix names the delegate tool in pi, ow-spawn and hc in agy, and ow delegate in agy inside pi",
+	"the merge gate's fix names the delegate tool",
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
-				const fixes = yield* Effect.all({
-					pi: fixLineOf({}),
-					agy: fixLineOf({ ANTIGRAVITY_AGENT: "1" }),
-					agyInPi: fixLineOf({ ANTIGRAVITY_AGENT: "1", PI_OWNED_WORK_SOCK: "/run/user/1000/pi-ow-42.sock" }),
-				});
+				const fix = yield* fixLine;
 
-				expect(fixes).toEqual({
-					pi: Option.some(
+				expect(fix).toEqual(
+					Option.some(
 						'Fix: start a verifier with the delegate tool, with role "leaf" and reviews "https://github.com/o/r/pull/7". Merge again after it passes.',
 					),
-					agy: Option.some(
-						"Fix: start a verifier with `ow-spawn --role leaf --model review --reviews https://github.com/o/r/pull/7` through `hc run --bg`, and wait for it with `hc wait --children all`. Merge again after it passes.",
-					),
-					agyInPi: Option.some(
-						"Fix: start a verifier with `ow delegate --role leaf --model review --reviews https://github.com/o/r/pull/7`, and end your turn until pi wakes you with its result. Merge again after it passes.",
-					),
-				});
+				);
 			}).pipe(Effect.provide(NodeServices.layer)),
 		),
 	{ timeout: 20_000 },

@@ -2,10 +2,7 @@
 
 ## Layout
 
-- **Host.** The program that loads an entrypoint, one of three that `hostOf` reads from the environment: `pi`, `agy-in-pi` or `agy`. A command that agy runs has agy's own `ANTIGRAVITY_AGENT=1` in its environment, and the host is `agy-in-pi` when `PI_OWNED_WORK_SOCK` names a **control socket** too, as it does for the **agy root**. Any other agy session, such as an **agy delegate** or an agy the human starts in a shell, is `agy`. A delegate's environment drops every `ANTIGRAVITY_*` variable and the control socket. An orchestrator starts a delegate with pi's `delegate` tool in `pi`, with **ow** in `agy-in-pi`, and with **ow-spawn** through hc in `agy`.
-- **Harness session.** An agy session on a machine where pi has written the plugin and the **harness settings** into agy's own config. Every agy session there is one, whether pi starts it for an **agy root** or an **agy delegate**, or the human types `agy` in a shell. It gets the plugin's hooks and prompt, and agy asks for no permissions. Its role comes from `PI_OWNED_WORK_ROLE`, and a session without that variable is a root. A leaf session that pi starts also names its agent in `PI_OWNED_WORK_AGY_AGENT` and its log file in `PI_OWNED_WORK_AGY_LOG`.
-- **Harness settings.** The keys pi sets in agy's own settings file, `~/.gemini/antigravity-cli/settings.json`, before it starts agy. Today the one key is `"toolPermission": "always-proceed"`. pi keeps every other key in the file, and writes nothing when the keys already hold these values.
-- **Entrypoint.** The file the host loads for one extension or one command. It only wires a feature into pi or argv.
+- **Entrypoint.** The file pi loads for one extension, or a shim in `agent/bin/` runs for one command. It only wires a feature into pi or argv.
 - **Feature.** One piece of harness behavior, kept in its own folder.
 - **Client.** The one writer of a durable value, or a typed adapter to one outside system such as hc, systemd or pi's session store.
 - **Pi host.** The one place that runs an Effect for a pi callback.
@@ -64,13 +61,6 @@ Terms from the owned-work feature.
 - **Design.** Who settled the shape of an owner's slice: a sketch made before the hand-off, which the owner builds to, or the owner itself as it builds.
 - **Leaf.** A delegate handed one bounded task, such as a search, a review, a verification lane or a scoped edit, that starts no delegates.
 - **Read-only delegate.** A delegate started without the edit and write tools. Read-only is apart from the **role**: a leaf can edit what its task scopes.
-- **Agy delegate.** A leaf whose model runs on the `antigravity` provider, such as the `review` alias. It runs as a child pi like any delegate, and that pi starts `agy acp --agent pi-leaf`, or `--agent pi-read-only` when it is a **read-only delegate** or a verifier. Its answer is read from its pi session file like any delegate's, and a **continuation** resumes its agy conversation through ACP `session/load`.
-- **Agy root.** A root that runs on agy inside pi: the `pi-root` agent in the harness session that pi starts with `agy acp --agent pi-root`, on the first message to a model of the `antigravity` provider or on an `/agy mode`, `/agy login`, `/agy logout` or `/agy sessions` command under any model. agy runs its own loop and tools, and pi shows its stream. It has none of pi's owned-work tools, so it runs **ow** in their place, on the **control socket** that pi names in its `PI_OWNED_WORK_SOCK`.
-- **Global rule file.** A rule file under `~/.gemini` that agy loads into every session: `AGENTS.md` or `GEMINI.md` in `~/.gemini` or `~/.gemini/config`, or a `.md` file in `~/.gemini/config/rules`. An agy root and agy delegates refuse to start while one holds text.
-- **Skill mask.** The folder `${XDG_CACHE_HOME:-~/.cache}/pi-agent/agy/skill-mask` that pi passes with `--add-dir` to each `agy acp` it starts, for an **agy root** or an **agy delegate**, writing it again before each launch. It holds a stub `.agents/skills/<name>/SKILL.md` with `disable-model-invocation: true` for each skill in `~/.agents/skills`, so agy leaves those skills out of the prompt as pi does. agy reads the folder as a workspace, and a workspace skill wins over a user skill of the same name.
-- **ow.** The command an **agy root** runs in place of pi's owned-work tools. `ow watch`, `ow serve`, `ow delegate`, `ow group`, `ow cancel` and `ow wait` each send the call of the pi tool of that name to the root's **control socket**, `ow ls` asks it for the work that still runs, and each prints the reply as JSON. A watch, serve or delegate starts in the folder `ow` runs in. `ow wait` reports which jobs are ready and **delivers** nothing, so each result still reaches the root at the end of its turn or as a **wake**.
-- **Control socket.** The Unix socket, mode 0600, at `$XDG_RUNTIME_DIR/pi-ow-<pid>.sock`, or `/tmp/pi-ow-<uid>/pi-ow-<pid>.sock` when `XDG_RUNTIME_DIR` is unset, on which a root pi's owned work answers **ow**, with one JSON request line and one reply line per connection. pi makes a missing folder with mode 0700, and refuses to open the socket in a folder that is a link, belongs to another user or lets other users in. The root session opens it when it starts and removes it when it ends, and pi passes its path to the **agy root** in `PI_OWNED_WORK_SOCK`. A socket that does not open leaves the session running without `PI_OWNED_WORK_SOCK`, so the **agy root** falls back to **ow-spawn** and hc, and pi shows a warning with its path and the reason.
-- **ow-spawn.** The command a root in an agy session with no **control socket** runs through `hc run --bg --name <name>` to start one delegate, with flags named after the `delegate` tool's parameters. It runs the delegate in that hc terminal until the delegate exits. When the delegate answered, ow-spawn writes the **answer** file and, for `--reviews`, the **verdict**, and names both on its last line.
 - **Level.** How deep an agent sits: the root is level 1, its delegates level 2, and an owner's leaves level 3.
 - **Serve.** A long-running command, such as a dev server, whose end never wakes anyone.
 - **Watch.** A command whose exit wakes the agent with its exit code and last lines.
@@ -96,7 +86,6 @@ Terms from the owned-work feature.
 - **Staged files.** A delegate's task message and its **brief**, written beside its child session for it to read.
 - **Source stamp.** A hash of the source files that lay out a stored value, such as the owned-work ledger, so a reload can tell whether the code that wrote the value changed. An unreadable file gives a stamp no other read shares, so it never matches.
 - **Subscribed at.** The monotonic clock reading taken when the hc subscription that reported a list of terminals began. A live spawn missing from that list counts as lost only if the ledger learned of it before this reading.
-- **Hook bundle.** The agy hook built into one file, `agent/build/cmd/agy-hook.js`, with its bytecode beside it in `agent/build/cmd/agy-hook.js.jsc`, that carries the **source stamp** of the files it was built from. A hook run whose stamp no longer matches rebuilds the bundle and answers from it, and denies the tool call when the rebuild fails.
 
 ## Skill menu
 
@@ -160,7 +149,6 @@ Terms from the loaded feature and herdr-app's Skills panel.
 - **Marker.** A guide and one line of its body whose presence in a session shows the guide reached it.
 - **Guide event.** A moment, such as a commit or an edit of a `.ts` file, that the guides it names are written for.
 - **Guide gate.** The harness holding back a tool call that is a guide event, once per context, while a guide its event names fits the agent's role and is not in context, whether the prompt lists the guide or hides it. Its reason names those guides and says to run the call again.
-- **Held event.** A **guide event** that the **guide gate** has held back once in an agy conversation. Each is an empty file in that conversation's cache folder, so later hook runs let the event through.
 
 ## Compaction
 

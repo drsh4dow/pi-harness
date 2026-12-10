@@ -67,9 +67,6 @@ interface StagedFiles {
 export class PiCli extends Context.Service<
 	PiCli,
 	{
-		readonly stage: (
-			child: Pick<ChildPi, "session" | "message" | "brief">,
-		) => Effect.Effect<StagedFiles, PlatformError.PlatformError>;
 		readonly launch: (
 			child: ChildPi,
 		) => Effect.Effect<readonly [string, ...Array<string>], PlatformError.PlatformError>;
@@ -144,7 +141,6 @@ export const piCliLayer = (childExtensions: ReadonlyArray<string>): Layer.Layer<
 			};
 
 			return PiCli.of({
-				stage,
 				launch: (child) => Effect.map(stage(child), (files) => argvOf(childExtensions, child, files)),
 				unstage: (session) => remove(Rec.values(stagedFiles(session))),
 				release: Effect.sync(() => {
@@ -172,7 +168,7 @@ class BriefUnreadable extends Schema.TaggedError<BriefUnreadable, { readonly bra
 	{ file: Schema.String, why: Schema.String },
 ) {}
 
-export const readBriefFile = Effect.fn("readBriefFile")(function* (file: string) {
+const readBriefFile = Effect.fn("readBriefFile")(function* (file: string) {
 	const fs = yield* FileSystem.FileSystem;
 
 	const json = yield* Effect.mapError(fs.readFileString(file), (error) =>
@@ -197,5 +193,3 @@ export const unwrapMessage =
 			? Option.some(Str.slice(opening.length, -closing.length)(input))
 			: Option.none();
 	};
-
-export const delegatesFolder = (home: string) => `${home}/.local/state/pi-agent/delegates`;

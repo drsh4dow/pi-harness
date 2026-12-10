@@ -1,7 +1,6 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
 import type { ExtensionContext, ModelRegistry } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
-import * as Config from "effect/Config";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Function from "effect/Function";
@@ -11,16 +10,6 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import {
-	agyBaseModel,
-	agyReady,
-	agyRootProvider,
-	buildHook,
-	globalRuleTextMessage,
-	hookFiles,
-	settingsNotObjectMessage,
-	syncPlugin,
-} from "#src/client/agy/index.ts";
 import { type PlanReader, accountOf, roomiestAccount } from "#src/features/claude-accounts/index.ts";
 import { BadDelegate } from "./work.ts";
 
@@ -40,8 +29,6 @@ export const splitAtFirstSlash = (key: ModelKey): RegistryEntry => {
 };
 
 const isModelKey = (name: string): name is ModelKey => Str.includes("/")(name);
-
-export const runsOnAgy = ({ provider }: Pick<RegistryEntry, "provider">): boolean => provider === agyRootProvider;
 
 export type ModelName = Data.TaggedEnum<{
 	Alias: { readonly alias: string };
@@ -87,8 +74,8 @@ export const aliases = {
 		use: "low-effort mechanical work only: mechanical edits, file and chat sweeps such as recall, scouting, and classifiers",
 	},
 	review: {
-		provider: agyRootProvider,
-		id: agyBaseModel,
+		provider: "google-ai-ultra",
+		id: "gemini-4-neon",
 		thinking: "xhigh",
 		use: "a panel seat, and independent code review, security audit, or second opinion on Anthropic-authored work",
 	},
@@ -142,16 +129,10 @@ export const aliasThinking: {
 );
 
 const aliasedModel = (ctx: ModelCaller, { provider: home, id }: Alias) => {
-	if (runsOnAgy({ provider: home })) {
-		return { provider: home, id };
-	}
-
 	const registry = ctx.modelRegistry.getAll();
 
-	const own = Option.filter(
-		Option.fromUndefinedOr(ctx.model),
-		({ provider }) =>
-			provider !== agyRootProvider && Arr.some(registry, (model) => model.provider === provider && model.id === id),
+	const own = Option.filter(Option.fromUndefinedOr(ctx.model), ({ provider }) =>
+		Arr.some(registry, (model) => model.provider === provider && model.id === id),
 	);
 
 	const provider = Option.match(own, { onNone: () => home, onSome: (model) => model.provider });
@@ -220,42 +201,9 @@ const placementOf = Effect.fn("placementOf")(function* (ctx: ModelCaller, { spel
 	return { provider: roomiest.id, id: model.id };
 });
 
-const agentDir = `${import.meta.dirname}/../../../agent`;
-
-const agentBin = `${agentDir}/bin`;
-
-const unready = "install agy and log in, or name another model";
-
-const agyPreflight = Effect.gen(function* () {
-	const home = yield* Effect.orElseSucceed(Config.String("HOME"), () => "~");
-
-	yield* agyReady;
-	yield* buildHook(hookFiles(agentDir));
-	yield* syncPlugin({ binDir: agentBin, home });
-}).pipe(
-	Effect.catchTags({
-		AgyError: ({ args, why }) => Effect.fail(`${Arr.join(args, " ")} failed: ${why}: ${unready}`),
-		GlobalRuleText: (error) => Effect.fail(`${globalRuleTextMessage(error)}, or name another model`),
-		SettingsNotObject: (error) => Effect.fail(`${settingsNotObjectMessage(error)}, or name another model`),
-		HookBundleError: ({ bundle, why }) => Effect.fail(`building ${bundle} failed: ${why}, or name another model`),
-		PlatformError: ({ message }) => Effect.fail(`${message}: ${unready}`),
-	}),
-);
-
 export const modelOf = Effect.fn("modelOf")(function* (ctx: ModelCaller, table: ModelTable, name: ModelName) {
 	const resolved = yield* resolvedOf(ctx, table, name);
 	const { whyClause } = resolved;
-
-	if (runsOnAgy(resolved.model)) {
-		yield* Effect.mapError(agyPreflight, (why) =>
-			BadDelegate.make({
-				why: `model ${modelKeyOf(resolved.model)}${whyClause} runs on agy, which could not start its delegate: ${why}`,
-			}),
-		);
-
-		return resolved.model;
-	}
-
 	const model = yield* placementOf(ctx, resolved);
 	const key = modelKeyOf(model);
 	const registry = ctx.modelRegistry.getAll();

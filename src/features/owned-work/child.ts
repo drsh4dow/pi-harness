@@ -7,16 +7,8 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import {
-	type LeafAgent,
-	PI_OWNED_WORK_AGY_AGENT,
-	PI_OWNED_WORK_AGY_LOG,
-	PI_OWNED_WORK_BRIEF,
-	agyLogOf,
-} from "#src/client/agy/index.ts";
 import { type ChildPi, type PiCli, type PiSessions, type StagedBrief, stepsFileOf } from "#src/client/pi/index.ts";
 import { type RunSpec, terminalNameOf } from "#src/client/terminals/index.ts";
-import { runsOnAgy } from "./models.ts";
 import type { Brief, ChildSession } from "./work.ts";
 
 export const levels = 3;
@@ -79,9 +71,7 @@ export const atLevel = ({ level, role }: { readonly level: number; readonly role
 
 export const inheritedEnv = (env: Readonly<Record<string, string | undefined>>): Readonly<Record<string, string>> =>
 	Rec.filterMap(env, (value, key) =>
-		value === undefined || /^HC_TERMINAL_|^PI_OWNED_WORK_|^ANTIGRAVITY_/u.test(key)
-			? Result.failVoid
-			: Result.succeed(value),
+		value === undefined || /^HC_TERMINAL_|^PI_OWNED_WORK_/u.test(key) ? Result.failVoid : Result.succeed(value),
 	);
 
 export const withAgentBin = (agentDir: string) => (env: Readonly<Record<string, string | undefined>>) => {
@@ -105,7 +95,6 @@ export const childExtensions: ReadonlyArray<string> = [
 	`${extensionsFolder}/loaded/index.ts`,
 	`${extensionsFolder}/guide-gate/index.ts`,
 	`${extensionsFolder}/orchestrator-guard/index.ts`,
-	`${extensionsFolder}/agy-root/index.ts`,
 ];
 
 const stagedOf = (brief: Brief, session: ChildSession): StagedBrief => {
@@ -151,31 +140,16 @@ export const publishEnv = (allowPublish: boolean) => (allowPublish ? { PI_OWNED_
 
 type PiCliService = (typeof PiCli)["Service"];
 
-const agyEnv = (cli: PiCliService, child: ChildPi, brief: Brief) =>
-	Effect.map(cli.stage(child), (files) => {
-		const agent: LeafAgent = brief.readOnly || brief.review !== undefined ? "pi-read-only" : "pi-leaf";
-
-		return {
-			[PI_OWNED_WORK_BRIEF]: files.brief,
-			[PI_OWNED_WORK_AGY_AGENT]: agent,
-			[PI_OWNED_WORK_AGY_LOG]: agyLogOf(child.session),
-		};
-	});
-
 export const launch = (cli: PiCliService) => (request: LaunchRequest) => {
 	const { brief, childSession } = request;
 	const { oomScoreAdj, env } = atLevel({ level: request.level, role: brief.role });
 	const child: ChildPi = { ...brief, session: childSession, brief: stagedOf(brief, childSession) };
-	const agyVariables = runsOnAgy(brief.model) ? agyEnv(cli, child, brief) : Effect.succeed({});
 
-	return Effect.map(
-		Effect.all([cli.launch(child), agyVariables]),
-		([argv, agy]): Pick<RunSpec, "name" | "argv" | "env"> => ({
-			name: terminalNameOf(brief.name),
-			argv: ["choom", "-n", oomScoreAdj, "--", ...argv],
-			env: { ...request.passEnv, ...env, ...publishEnv(brief.allowPublish === true), ...agy },
-		}),
-	);
+	return Effect.map(cli.launch(child), (argv): Pick<RunSpec, "name" | "argv" | "env"> => ({
+		name: terminalNameOf(brief.name),
+		argv: ["choom", "-n", oomScoreAdj, "--", ...argv],
+		env: { ...request.passEnv, ...env, ...publishEnv(brief.allowPublish === true) },
+	}));
 };
 
 export const readReply =

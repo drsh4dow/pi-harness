@@ -1,5 +1,4 @@
 import { uuidv7 } from "@earendil-works/pi-ai";
-import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -10,7 +9,7 @@ import * as Str from "effect/String";
 import { BriefSources, briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { PiCli, piCliLayer } from "#src/client/pi/index.ts";
 import { type ChildRole, childExtensions, inheritedEnv, launch } from "#src/features/owned-work/child.ts";
-import { ModelName, aliases, modelTable, runsOnAgy, splitAtFirstSlash } from "#src/features/owned-work/models.ts";
+import { ModelName, aliases, modelTable, splitAtFirstSlash } from "#src/features/owned-work/models.ts";
 import type { Brief } from "#src/features/owned-work/work.ts";
 import { roleFieldsFor, workFilesOf } from "./brief.ts";
 import { parseProfile } from "./profile.ts";
@@ -94,10 +93,9 @@ export const stagedLaunches = Effect.fn("stagedLaunches")(function* ({ cwd, dir,
 	const files = yield* Context.get(services, BriefSources).list(instructionsFolder);
 
 	const withInstructions = yield* Effect.provideContext(Effect.forEach(files, onInstructionsFile), services);
-	const onPi = Arr.filter(withInstructions, ({ model }) => !runsOnAgy(model));
 	const workFiles = yield* Effect.provideContext(workFilesOf(cwd, Option.some(state)), services);
 
-	const launches = Effect.forEach([...onPi, ...bareDelegates], ({ level, role, design, ...staged }) =>
+	const launches = Effect.forEach([...withInstructions, ...bareDelegates], ({ level, role, design, ...staged }) =>
 		Effect.gen(function* () {
 			const roleFields = yield* roleFieldsFor({ cwd: state, state: Option.some(state), role, design });
 

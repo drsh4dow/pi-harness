@@ -7,7 +7,6 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import type { Host } from "#src/client/agy/index.ts";
 import { type StagedBrief, piHost, readStagedBrief } from "#src/client/pi/index.ts";
 import { type Role, selfFromEnv } from "#src/features/owned-work/index.ts";
 import { type ToolUse, publishes } from "./publish.ts";
@@ -19,8 +18,7 @@ interface Caller {
 	readonly sessionManager: Pick<ExtensionContext["sessionManager"], "getSessionDir" | "getSessionId">;
 }
 
-export interface Session<Failure = never, Services = never> {
-	readonly host: Host;
+interface Session<Failure, Services> {
 	readonly role: Role;
 	readonly cwd: string;
 	readonly home: Option.Option<string>;
@@ -89,15 +87,8 @@ const isOwnState = Effect.fn("isOwnState")(function* ({
 	});
 });
 
-const handOver: Readonly<Record<Host, string>> = {
-	pi: "Hand it over with the `delegate` tool, role leaf, in a brief that names the file and the change, then judge its result.",
-	agy: 'Hand it over to a leaf: write a brief that names the file and the change, start ow-spawn with `--role leaf` through `hc run --bg`, wait with `hc wait --children all`, read its result with `hc read <name> | grep "^ow-spawn:"`, then judge it.',
-	"agy-in-pi":
-		"Hand it over to a leaf: write a brief that names the file and the change, start it with `ow delegate --role leaf`, end your turn, then judge its result when pi wakes you with it.",
-};
-
-export const refusalOf = ({ tool, path, host }: Edit & { readonly host: Host }) =>
-	`The harness refused this ${tool} of ${path}. A root or an owner edits only its own state: ~/.local/state/pi-agent/, its session folder and /tmp. Any other edit is hands-on work for a leaf. ${handOver[host]}`;
+export const refusalOf = ({ tool, path }: Edit) =>
+	`The harness refused this ${tool} of ${path}. A root or an owner edits only its own state: ~/.local/state/pi-agent/, its session folder and /tmp. Any other edit is hands-on work for a leaf. Hand it over with the \`delegate\` tool, role leaf, in a brief that names the file and the change, then judge its result.`;
 
 export const publishRefusal =
 	"The harness refused this command. Your brief does not allow committing or publishing, so you run no `git commit`, `git push`, `gh pr create` or `gh pr merge`. Name the needed action in your answer instead, and your parent takes it.";
@@ -108,7 +99,7 @@ const allowsPublish = <Failure, Services>(brief: Session<Failure, Services>["bri
 		Effect.orElseSucceed(() => false),
 	);
 
-export const refusal = Effect.fn("refusal")(function* <Failure, Services>({
+const refusal = Effect.fn("refusal")(function* <Failure, Services>({
 	session,
 	call,
 }: {
@@ -137,7 +128,7 @@ export const refusal = Effect.fn("refusal")(function* <Failure, Services>({
 			() => false,
 		));
 
-	return own ? Option.none() : Option.some(refusalOf({ ...edit.value, host: session.host }));
+	return own ? Option.none() : Option.some(refusalOf(edit.value));
 });
 
 const decide = Effect.fn("decide")(function* ({
@@ -154,7 +145,6 @@ const decide = Effect.fn("decide")(function* ({
 
 	const reason = yield* refusal({
 		session: {
-			host: "pi",
 			role,
 			cwd,
 			home: Option.fromNullishOr(env["HOME"]),

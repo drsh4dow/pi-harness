@@ -10,7 +10,7 @@ One runtime, the bun process that pi and the bin commands run in, so `src/` is t
 
 - **Entry file, extension.** `agent/extensions/<name>/index.ts` wires one feature into pi, which discovers the folder, with one call such as `feature(pi)` or `feature(process.env)(pi)`. Imports `#src/features/<name>/index.ts`.
 - **Entry file, command.** The shim `agent/bin/<name>` and its entry `agent/bin/cmd/<name>.ts` wire one feature into argv. Imports feature and client edge files.
-- **Feature.** `src/features/<name>/`, with the groups `src/features/agy/` and `src/features/publish/`, holds one piece of harness behavior behind `index.ts`. Imports its own files, edge files of features, `src/client/` and `src/primitives/`.
+- **Feature.** `src/features/<name>/`, with the group `src/features/publish/`, holds one piece of harness behavior behind `index.ts`. Imports its own files, edge files of features, `src/client/` and `src/primitives/`.
 - **Client.** `src/client/<name>/` is the adapter to one outside system and the one writer of a durable value. Imports its own files, edge files of other clients and `src/primitives/`.
 - **Primitives.** `src/primitives/`, such as `eventually.ts` and `frontmatter.ts`, knows no feature and owns no state. Imports its own files.
 - **Inner module.** Any folder inside a feature, a client or `devtools/<name>/` holds a concept with its own `index.ts`. Imports its own files and what its parent may import.
@@ -38,7 +38,6 @@ Copy the exemplar of the noun you add:
 - **CLI command feature.** `src/features/diff-size/`.
 - **Effect service client.** `src/client/terminals/herdr-app/`.
 - **Client that stores files.** `src/client/web-cache/`.
-- **Module that rewrites another program's settings file.** `src/client/agy/settings.ts`.
 - **Extension entry file.** `agent/extensions/compaction/index.ts` passes the environment, and `agent/extensions/cache/index.ts` passes only `pi`.
 - **Command entry file.** `agent/bin/cmd/check.ts`, with its shim `agent/bin/check`.
 - **Primitive.** `src/primitives/eventually.ts`.
@@ -56,22 +55,17 @@ These clients hold one outside system each:
 - **Client group.** `src/client/<group>/` (`pi`, `terminals`, `providers`, `github`) holds related clients as inner modules behind one `index.ts`.
 - **Pi host.** `src/client/pi/host/` is the one place that runs an Effect.
 - **Git.** `src/client/git/` runs git with the caller's repository variables, such as `GIT_DIR`, dropped.
-- **Child process.** `src/client/child-process/` runs a command for its stdout, for the git, gh and agy clients and the agy plugin's `agy-prompt` call, or hands it the caller's terminal, for the `git` and `gh` wrappers in `agent/bin/` and the delegate that ow-spawn runs.
+- **Child process.** `src/client/child-process/` runs a command for its stdout, for the git and gh clients and `antigravityUsage`, or hands it the caller's terminal, for the `git` and `gh` wrappers in `agent/bin/`.
 - **Files.** `src/client/files/` writes a file whole through a temp file and a rename, for every client that stores files.
-- **Line socket.** `src/client/line-socket/` sends one line to a Unix socket and streams back the lines of its reply, for the pi control socket and hc.
-- **Agy.** `src/client/agy/` holds what a harness session of the Antigravity CLI is made of: its env variables, agents and tools, harness settings, launch flags, hook wire types and plugin install.
+- **Line socket.** `src/client/line-socket/` sends one line to a Unix socket and streams back the lines of its reply, for hc.
 
 ## Durable values
 
 Each durable value has one writer. A dedicated file or store lives in its own `src/client/<name>/` folder, and every writer calls that client. The `store` ban in `devtools/gates/bans.ts` fails runtime code outside `src/client/` that reads or writes disk through `node:fs`, `effect/FileSystem`, `Bun.file` or `Bun.write`, so such a store needs no entry here. The list below names only the values whose owner `ls src/client/` does not show: shared stores, and values another program writes.
 
 - **pi session files.** pi, with one feature per custom entry type (state-folder, cache, usage, owned-work). Branched sessions go through `src/client/pi/sessions/`.
-- **hc terminal labels.** `src/client/terminals/hc/`, with one feature per key (`pi.context` loaded, `pi.cost` cost, `pi.state` state-folder, `ow.group` owned-work and ow-spawn, `herdr.space` owned-work).
+- **hc terminal labels.** `src/client/terminals/hc/`, with one feature per key (`pi.context` loaded, `pi.cost` cost, `pi.state` state-folder, `ow.group` owned-work, `herdr.space` owned-work).
 - **The default model in `agent/settings.json`.** pi, through `setModel`, called only from claude-accounts.
-- **The installed agy plugin, `~/.gemini/config/plugins/pi-harness/`.** `src/client/agy/`, through `agy plugin install`.
-- **The harness settings in agy's settings file, `~/.gemini/antigravity-cli/settings.json`.** `src/client/agy/`. agy writes the file's other keys.
-- **An agy delegate's log, `<id>.agy.log` beside its child session.** agy, through the `--log-file` flag that `src/client/agy/` builds.
-- **The model list of agy sessions, `<agent folder>/antigravity/catalog.json`.** The `pi-antigravity-acp` package.
 - **Driver run folders, the prompt capture `<repo>/system-prompts.md`.** `devtools/driver/`, `devtools/prompts/`.
 
 ## Registries
@@ -97,7 +91,6 @@ A fix of "its message" means the gate's failure text names the fix.
 | Every lint rule of the ceiling holds, and the code type-checks.                           | `lint`, `oxlint` with `typeCheck`                                      | the rule's help. A `typescript(TS...)` code means fix the type. `React Hook "use"` on an Effect service means get the service with `yield* <Service>` inside `Effect.gen`. |
 | Each banned API belongs to its owner.                                                     | `lint`, `devtools/gates/bans.ts`, and `sg`, `devtools/ast-grep/rules/` | its message                                                                                                                                                                |
 | Imports follow the layout map, enter a folder through its `index.ts`, and close no cycle. | `boundaries`, `depcruise` with `.dependency-cruiser.json`              | its message                                                                                                                                                                |
-| The agy-hook bundle stays under 271 KB and links only its allowed packages.               | `hook-bundle`, `devtools/gates/hook-bundle.ts`                         | its message                                                                                                                                                                |
 | The source-root lists stay in sync.                                                       | `test`, `devtools/gates/roots.test.ts`                                 | add the root to the list the failing test names                                                                                                                            |
 | Each gate fails on its fixture with its message.                                          | `test`, `devtools/gates/*.test.ts`                                     | the failing test                                                                                                                                                           |
 

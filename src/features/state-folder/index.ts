@@ -47,13 +47,7 @@ const encodeInput = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const statePath = "/.local/state/pi-agent/";
 const segment = "[^/\\s\"'`$\\\\;|&<>()*?{}]+";
 
-export const foldersIn = ({
-	home,
-	input,
-}: {
-	readonly home: string;
-	readonly input: string;
-}): ReadonlyArray<string> => {
+const foldersIn = ({ home, input }: { readonly home: string; readonly input: string }): ReadonlyArray<string> => {
 	const homes = Arr.join([escaped(home), "~", String.raw`\$HOME`, String.raw`\$\{HOME\}`], "|");
 	const pattern = new RegExp(`(?:${homes})${escaped(statePath)}(${segment}/${segment})`, "gu");
 	const named = Arr.getSomes(Arr.map([...Str.matchAll(pattern)(input)], (match) => Option.fromNullishOr(match[1])));
@@ -83,7 +77,7 @@ const changedNames = (before: Fingerprint, after: Fingerprint) =>
 
 const byLine = Order.mapInput(Order.Number, ({ line }: FormatProblem) => line);
 
-export const reportOn = Effect.fn("reportOn")(function* ({
+const reportOn = Effect.fn("reportOn")(function* ({
 	folder,
 	name,
 }: {
@@ -162,7 +156,7 @@ interface Tracker {
 	publishedLabel: string;
 }
 
-export const publishState = Effect.fn("publishState")(function* (folder: string) {
+const publishState = Effect.fn("publishState")(function* (folder: string) {
 	const terminal = yield* ownTerminal;
 
 	if (Option.isSome(terminal)) {

@@ -3,7 +3,6 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { hostOf } from "#src/client/agy/index.ts";
 import { passthrough } from "#src/client/child-process/index.ts";
 import { verdictsFolder } from "#src/client/github/index.ts";
 import { publishAllowed, publishRefusal } from "#src/features/publish/gate/index.ts";
@@ -34,7 +33,7 @@ export const mergeGateCli = ({
 		}
 
 		const home = yield* Config.String("HOME");
-		const authorization = yield* gate({ root: verdictsFolder(home), host: hostOf(env) })(request.value);
+		const authorization = yield* gate(verdictsFolder(home))(request.value);
 
 		return yield* Authorization.$match(authorization, {
 			Allow: ({ headPinArgs }) => runReal([...ghArgs, ...headPinArgs]),

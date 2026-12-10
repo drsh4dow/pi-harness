@@ -63,7 +63,6 @@ export const reply = ({
 
 export const modelWith = (answers: ReadonlyArray<() => Promise<AssistantMessage>>) => {
 	const prompts: Array<string> = [];
-	const notices: Array<{ readonly message: string; readonly type: string | undefined }> = [];
 
 	const streamSimple = (_model: Model<Api>, context: Context) => {
 		prompts.push(serializeConversation(context.messages));
@@ -73,14 +72,9 @@ export const modelWith = (answers: ReadonlyArray<() => Promise<AssistantMessage>
 		return { result: () => answer?.() ?? Promise.reject(new Error("the test gave no answer for this call")) };
 	};
 
-	const notify = (message: string, type?: string) => {
-		notices.push({ message, type });
-	};
-
 	return {
 		prompts,
-		notices,
-		ctx: { model: getBuiltinModel("anthropic", "claude-opus-5-5"), modelRegistry: { streamSimple }, ui: { notify } },
+		ctx: { model: getBuiltinModel("anthropic", "claude-opus-5-5"), modelRegistry: { streamSimple } },
 	};
 };
 
@@ -166,7 +160,7 @@ interface Compacting {
 	readonly skills?: ReadonlyArray<string>;
 }
 
-export const handled = ({ env, event, ctx, skills = [] }: Compacting) => {
+const handled = ({ env, event, ctx, skills = [] }: Compacting) => {
 	const handlers: Array<Handler> = [];
 
 	compaction(env)({

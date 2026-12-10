@@ -6,11 +6,10 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
 import { PiCli, type StagedBrief, piCliLayer } from "#src/client/pi/index.ts";
-import { type Session, orchestratorGuard, publishRefusal, refusal, refusalOf } from "./index.ts";
+import { orchestratorGuard, publishRefusal, refusalOf } from "./index.ts";
 
 const home = "/home/u";
 const sessionDir = "/home/u/.pi/agent/sessions/--home-u-repo--";
@@ -64,7 +63,7 @@ const guarded = ({ env, event, session = sessionDir, id = "self" }: Call) => {
 const expectRefused = (call: Call, refused: { readonly tool: "edit" | "write"; readonly path: string }) =>
 	Effect.runPromise(
 		Effect.map(guarded(call), (result) => {
-			expect(result).toEqual({ block: true, reason: refusalOf({ ...refused, host: "pi" }) });
+			expect(result).toEqual({ block: true, reason: refusalOf(refused) });
 		}),
 	);
 
@@ -84,40 +83,10 @@ const expectThrough = (calls: ReadonlyArray<Call>) =>
 		),
 	);
 
-test("in pi, the refusal says the edit is hands-on work for a leaf and hands it to the delegate tool", () => {
-	expect(refusalOf({ tool: "write", path: "src/a.ts", host: "pi" })).toBe(
+test("the refusal says the edit is hands-on work for a leaf and hands it to the delegate tool", () => {
+	expect(refusalOf({ tool: "write", path: "src/a.ts" })).toBe(
 		"The harness refused this write of src/a.ts. A root or an owner edits only its own state: ~/.local/state/pi-agent/, its session folder and /tmp. Any other edit is hands-on work for a leaf. Hand it over with the `delegate` tool, role leaf, in a brief that names the file and the change, then judge its result.",
 	);
-});
-
-test("in agy, the refusal hands the edit to a leaf started with ow-spawn and collected with hc", () => {
-	const reason = refusalOf({ tool: "write", path: "src/a.ts", host: "agy" });
-
-	expect({
-		missing: Arr.filter(
-			[
-				"src/a.ts",
-				"hands-on work for a leaf",
-				"ow-spawn with `--role leaf`",
-				"hc wait --children all",
-				'hc read <name> | grep "^ow-spawn:"',
-			],
-			(text) => !Str.includes(text)(reason),
-		),
-		namesDelegateTool: Str.includes("`delegate` tool")(reason),
-	}).toEqual({ missing: [], namesDelegateTool: false });
-});
-
-test("in agy inside pi, the refusal hands the edit to a leaf started with ow delegate, without ow-spawn or hc", () => {
-	const reason = refusalOf({ tool: "write", path: "src/a.ts", host: "agy-in-pi" });
-
-	expect({
-		missing: Arr.filter(
-			["src/a.ts", "hands-on work for a leaf", "`ow delegate --role leaf`", "end your turn"],
-			(text) => !Str.includes(text)(reason),
-		),
-		stale: Arr.filter(["ow-spawn", "hc ", "`delegate` tool"], (text) => Str.includes(text)(reason)),
-	}).toEqual({ missing: [], stale: [] });
 });
 
 test("a root's write to a repo file is refused", () =>
@@ -304,77 +273,4 @@ test("a root's and an owner's commits and publishes go through", () =>
 			{ env: root, event: bash(command) },
 			{ env: owner, event: bash(command) },
 		]),
-	));
-
-const artifacts = "/home/u/.gemini/antigravity-cli/brain/c1";
-
-type OutsidePi = Session<string>;
-
-const outsidePi: OutsidePi = {
-	host: "agy",
-	role: "root",
-	cwd: "/home/u/repo",
-	home: Option.some(home),
-	sessionFolder: Option.some(artifacts),
-	brief: Effect.die("a root reads no brief"),
-};
-
-const briefAllowing = (allowPublish: boolean): OutsidePi["brief"] => Effect.succeed({ ...plainBrief, allowPublish });
-
-const leafWith = (brief: OutsidePi["brief"]): OutsidePi => ({ ...outsidePi, role: "leaf", brief });
-
-const writeOf = (path: string) => ({ toolName: "write", input: { path, content: "" } });
-
-const commit = { toolName: "bash", input: { command: "git commit -m x" } };
-
-const reasons = (calls: ReadonlyArray<readonly [OutsidePi, { readonly toolName: string; readonly input: unknown }]>) =>
-	Effect.forEach(calls, ([session, call]) => Effect.map(refusal({ session, call }), Option.getOrUndefined));
-
-test("outside pi, a root may write its state, /tmp and the session folder it is given, and nothing else", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const found = yield* reasons([
-				[outsidePi, writeOf(`${artifacts}/plan.md`)],
-				[outsidePi, writeOf("~/.local/state/pi-agent/work/STATE.md")],
-				[outsidePi, writeOf("/tmp/x")],
-				[outsidePi, writeOf("src/a.ts")],
-				[{ ...outsidePi, sessionFolder: Option.none() }, writeOf(`${artifacts}/plan.md`)],
-				[{ ...outsidePi, home: Option.none() }, writeOf("/tmp/x")],
-			]);
-
-			expect(found).toEqual([
-				undefined,
-				undefined,
-				undefined,
-				refusalOf({ tool: "write", path: "src/a.ts", host: "agy" }),
-				refusalOf({ tool: "write", path: `${artifacts}/plan.md`, host: "agy" }),
-				refusalOf({ tool: "write", path: "/tmp/x", host: "agy" }),
-			]);
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-test("outside pi, a leaf commits only when the brief it is given allows publishing", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const found = yield* reasons([
-				[leafWith(briefAllowing(true)), commit],
-				[leafWith(briefAllowing(false)), commit],
-				[leafWith(Effect.fail("unreadable")), commit],
-				[leafWith(briefAllowing(false)), writeOf("src/a.ts")],
-			]);
-
-			expect(found).toEqual([undefined, publishRefusal, publishRefusal, undefined]);
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-test("a call whose input does not fit its tool is not refused", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const found = yield* reasons([
-				[outsidePi, { toolName: "write", input: { file: "src/a.ts" } }],
-				[leafWith(briefAllowing(false)), { toolName: "bash", input: { cmd: "git commit -m x" } }],
-			]);
-
-			expect(found).toEqual([undefined, undefined]);
-		}).pipe(Effect.provide(NodeServices.layer)),
 	));

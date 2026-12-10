@@ -4,4 +4,4 @@ export { type GuideFile, guideFilesIn, loadGuides, readGuides } from "./guides.t
 
 export { guideFiles, loaded } from "./extension.ts";
 
-export { ContextLabel, contextLabelOf, labelKey, publishContext } from "./label.ts";
+export { ContextLabel, contextLabelOf, labelKey } from "./label.ts";

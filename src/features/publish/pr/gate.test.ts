@@ -206,7 +206,7 @@ test.each(allowedRows)("the merge gate $name", (row) => {
 		yield* Effect.forEach(row.world.verdicts, recordVerdict(root));
 
 		const request = Option.getOrThrow(mergeRequestOf(row.argv));
-		const authorization = yield* gate({ root, host: "pi" })(request);
+		const authorization = yield* gate(root)(request);
 
 		expect(authorization).toEqual(Authorization.Allow({ headPinArgs: row.headPinArgs }));
 	});
@@ -223,7 +223,7 @@ test.each(refusedRows)("the merge gate $name", (row) => {
 		yield* Effect.forEach(row.world.verdicts, recordVerdict(root));
 
 		const request = Option.getOrThrow(mergeRequestOf(row.argv));
-		const authorization = yield* gate({ root, host: "pi" })(request);
+		const authorization = yield* gate(root)(request);
 
 		const why = whyOf(authorization);
 

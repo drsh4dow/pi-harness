@@ -36,7 +36,7 @@ const registered = [
 	onAccount("google", "gemini-4-neon"),
 	onAccount("proxy", "openai/x"),
 	onAccount("proxy/openai", "x"),
-	onAccount("antigravity"),
+	onAccount("google-ai-ultra", "gemini-4-neon"),
 ];
 
 const modelRegistry = {
@@ -64,7 +64,8 @@ const startsOn = ({ parent, name, starts }: { parent: string; name: string; star
 test.each([
 	{ parent: "ultra-a", name: "code", starts: "ultra-b/claude-opus-5-5" },
 	{ parent: "ultra-a", name: "ultra-a/claude-opus-5-5", starts: "ultra-a/claude-opus-5-5" },
-	{ parent: "antigravity", name: "mechanical", starts: "ultra-b/claude-opus-5-5" },
+	{ parent: "ultra-a", name: "review", starts: "google-ai-ultra/gemini-4-neon" },
+	{ parent: "google-ai-ultra", name: "mechanical", starts: "ultra-b/claude-opus-5-5" },
 	{
 		parent: "ultra-a",
 		name: "proxy/openai/x",

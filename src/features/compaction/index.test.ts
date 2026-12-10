@@ -13,7 +13,6 @@ import {
 	compact,
 	delegateEnv,
 	eventFor,
-	handled,
 	ops,
 	ownerEnv,
 	readA,
@@ -75,36 +74,6 @@ test.each(anchorRows)("$name", (row) =>
 			expect(summary).toBe(`Narrative.\n\n${row.anchor}<read-files>\nsrc/a.ts\n</read-files>`);
 		}),
 	),
-);
-
-const skipped = {
-	message: "Antigravity manages its own context, so Pi's compaction is skipped for this model.",
-	type: "info",
-};
-
-test.each([
-	{ reason: "manual", notices: [skipped] },
-	{ reason: "threshold", notices: [] },
-] as const)(
-	"a $reason compaction of a session on the agy root's provider is cancelled before any model call with $notices.length notices",
-	(row) =>
-		run(
-			Effect.gen(function* () {
-				const { prompts, notices, ctx } = answering(reply({ text: "Narrative." }));
-
-				const results = yield* handled({
-					env: rootEnv,
-					event: eventFor({ session: sessionWithTask(), fileOps: readA, reason: row.reason }),
-					ctx: { ...ctx, model: { ...ctx.model, provider: "antigravity" } },
-				});
-
-				expect({ results, prompts, notices }).toEqual({
-					results: [{ cancel: true }],
-					prompts: [],
-					notices: [...row.notices],
-				});
-			}),
-		),
 );
 
 const steps = "## Steps\n### feature\n- [x] 1. Name the acceptance criteria.\n- [ ] 2. Trace the affected subsystem.";
