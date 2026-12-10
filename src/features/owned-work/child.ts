@@ -7,8 +7,16 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type ChildPi, type PiCli, type StagedBrief, stepsFileOf } from "#src/client/pi/index.ts";
+import {
+	type LeafAgent,
+	PI_OWNED_WORK_AGY_AGENT,
+	PI_OWNED_WORK_AGY_LOG,
+	PI_OWNED_WORK_BRIEF,
+	agyLogOf,
+} from "#src/client/agy/index.ts";
+import { type ChildPi, type PiCli, type StagedBrief, stagedBriefPath, stepsFileOf } from "#src/client/pi/index.ts";
 import { type RunSpec, terminalNameOf } from "#src/client/terminals/index.ts";
+import { runsOnAgy } from "./models.ts";
 import type { Brief, ChildSession } from "./work.ts";
 
 export const levels = 3;
@@ -97,6 +105,7 @@ export const childExtensions: ReadonlyArray<string> = [
 	`${extensionsFolder}/orchestrator-guard/index.ts`,
 	`${extensionsFolder}/usage-ledger/index.ts`,
 	`${extensionsFolder}/google-ai-ultra/index.ts`,
+	`${extensionsFolder}/agy-leaf/index.ts`,
 ];
 
 const stagedOf = (brief: Brief, session: ChildSession): StagedBrief => {
@@ -142,6 +151,20 @@ export const publishEnv = (allowPublish: boolean) => (allowPublish ? { PI_OWNED_
 
 type PiCliService = (typeof PiCli)["Service"];
 
+const agyEnv = (brief: Brief, childSession: ChildSession) => {
+	if (!runsOnAgy(brief.model)) {
+		return {};
+	}
+
+	const agent: LeafAgent = brief.readOnly || brief.review !== undefined ? "pi-read-only" : "pi-leaf";
+
+	return {
+		[PI_OWNED_WORK_BRIEF]: stagedBriefPath(childSession),
+		[PI_OWNED_WORK_AGY_AGENT]: agent,
+		[PI_OWNED_WORK_AGY_LOG]: agyLogOf(childSession),
+	};
+};
+
 export const launch = (cli: PiCliService) => (request: LaunchRequest) => {
 	const { brief, childSession } = request;
 	const { oomScoreAdj, env } = atLevel({ level: request.level, role: brief.role });
@@ -150,6 +173,6 @@ export const launch = (cli: PiCliService) => (request: LaunchRequest) => {
 	return Effect.map(cli.launch(child), (argv): Pick<RunSpec, "name" | "argv" | "env"> => ({
 		name: terminalNameOf(brief.name),
 		argv: ["choom", "-n", oomScoreAdj, "--", ...argv],
-		env: { ...request.passEnv, ...env, ...publishEnv(brief.allowPublish === true) },
+		env: { ...request.passEnv, ...env, ...publishEnv(brief.allowPublish === true), ...agyEnv(brief, childSession) },
 	}));
 };

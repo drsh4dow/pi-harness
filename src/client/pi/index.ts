@@ -9,6 +9,7 @@ export {
 	readBriefFile,
 	readStagedBrief,
 	type StagedBrief,
+	stagedBriefPath,
 	unwrapMessage,
 } from "./cli/index.ts";
 

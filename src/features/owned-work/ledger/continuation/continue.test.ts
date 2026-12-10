@@ -10,7 +10,7 @@ import type { DelegateParams } from "#src/features/owned-work/brief/index.ts";
 import { Act, type Row, runRow } from "#src/features/owned-work/ledger/ledger.fixture.ts";
 import { exit, killed, sessionRoot } from "#src/features/owned-work/ledger/world.fixture.ts";
 
-const { Hook, Start, Answer, End, Launched, TurnEnds, Delivered, SpawnLevels, Pause } = Act;
+const { Hook, Start, Answer, End, Launched, AgyLaunched, TurnEnds, Delivered, SpawnLevels, Pause } = Act;
 
 const runs = Hook({ event: "run starts" });
 
@@ -107,6 +107,27 @@ const rows: ReadonlyArray<Row> = [
 					},
 				],
 			}),
+		],
+	},
+	{
+		name: "a continued antigravity leaf starts again under its child session, with the same agy agent, staged brief and agy log, so agy loads its conversation",
+		role: "root",
+		acts: [
+			runs,
+			Start({ kind: "delegate", name: "scout", onAntigravity: true }),
+			Answer({ terminal: "t1", text: "ok", end: exit(0) }),
+			TurnEnds({ expect: "continue: delegate-1 done: ok" }),
+			Start({ kind: "delegate", continues: "delegate-1", message: "Also check the docs." }),
+			AgyLaunched({
+				terminal: "t2",
+				expect: (sessionIdOf) => ({
+					PI_OWNED_WORK_BRIEF: `${sessionRoot}/delegates/${sessionIdOf("t1")}.brief.json`,
+					PI_OWNED_WORK_AGY_AGENT: "pi-leaf",
+					PI_OWNED_WORK_AGY_LOG: `${sessionRoot}/delegates/${sessionIdOf("t1")}.agy.log`,
+				}),
+			}),
+			End({ terminal: "t2", end: killed(9) }),
+			TurnEnds({ expect: "continue: delegate-2 failed: oom" }),
 		],
 	},
 	{
