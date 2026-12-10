@@ -9,6 +9,8 @@ Draw how a TLA+ system moves between states or how a Lean 4 proof works, in the 
 
 ## Run
 
+A root or an owner has a leaf write the spec and the view and run `scripts/statechart`, names this skill in the leaf's brief, and shows the operator the leaf's chart.
+
 Run `scripts/statechart` with no arguments for its usage, flags, defaults, view exports and exit codes. The first positional argument picks TLA+ or Lean 4 mode. Work in a scratch folder outside the repo, and point `--out` there so charts stay out of your checkout.
 
 - The first TLA+ run installs TLC and Java with mise and needs network access.
