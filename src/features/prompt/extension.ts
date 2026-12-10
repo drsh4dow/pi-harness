@@ -1,7 +1,7 @@
 import type { BeforeAgentStartEvent, ExtensionAPI, ExtensionContext, Skill } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
-import type * as Option from "effect/Option";
+import * as Option from "effect/Option";
 
 import {
 	type StagedBrief,
@@ -11,6 +11,7 @@ import {
 	agentDir as userAgentDir,
 } from "#src/client/pi/index.ts";
 import { type Role, Self, selfFromEnv } from "#src/features/owned-work/index.ts";
+import { stateFileRules } from "#src/features/state-folder/index.ts";
 import { compose } from "./compose.ts";
 import { type Kind, entryIndex, loadEntries } from "./kinds.ts";
 import { skillsFor } from "./skills.ts";
@@ -39,6 +40,7 @@ export const layersOf = Effect.fn("layersOf")(function* ({ agentDir, role, brief
 	return {
 		layers: {
 			roleFile: roleText,
+			stateFileRules: role === "root" ? Option.some(stateFileRules) : Option.none(),
 			guides,
 			brief,
 			principlesIndex: principles.index,

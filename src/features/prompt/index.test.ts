@@ -1,13 +1,16 @@
 import { beforeAll, expect, test } from "bun:test";
 
+import type { NormalizedBuildSystemPromptOptions } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
+import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
 import type { Role } from "#src/features/owned-work/index.ts";
+import { compose } from "./compose.ts";
 import { layersOf } from "./index.ts";
 
 const agentDir = scratchFolder("prompt-layers-test");
@@ -51,6 +54,69 @@ test.each(rows)("a $role reads its own role file, every principle, and only the 
 				playbooksIndex: row.playbooks,
 				problems: [],
 			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	),
+);
+
+const promptOf = (role: Role) =>
+	Effect.map(layersOf({ agentDir, role, brief: Option.none(), loaded: [] }), ({ layers }) => {
+		const systemPromptOptions: NormalizedBuildSystemPromptOptions = {
+			selectedTools: [],
+			hiddenTools: [],
+			toolSnippets: {},
+			toolGuidelines: {},
+			promptGuidelines: [],
+			appendSystemPrompt: "",
+			sections: {},
+			cwd: "/project",
+			contextFiles: [],
+			skills: [],
+		};
+
+		compose(layers)({
+			type: "before_agent_start",
+			messageType: "user",
+			prompt: "hi",
+			systemPrompt: "",
+			systemPromptOptions,
+		});
+
+		return systemPromptOptions.customPrompt ?? "";
+	});
+
+const stateFileRules = /<state-file-rules>\n(?<rules>[\s\S]*)\n<\/state-file-rules>/u;
+
+test("the root's prompt holds the STATE.md rules: the six sections in order, the bold lead, and the line for nothing waiting", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const prompt = yield* promptOf("root");
+			const rules = stateFileRules.exec(prompt)?.groups?.["rules"] ?? "";
+			const headings = Arr.filter(Str.split("\n")(rules), Str.startsWith("## "));
+
+			expect(headings).toEqual([
+				"## Destination",
+				"## Standing instructions",
+				"## Waiting on you",
+				"## Decisions in force",
+				"## Steps",
+				"## Status",
+			]);
+			expect(rules).toContain("- **<what the human must do>.**");
+			expect(rules).toContain(
+				"With nothing waiting, write `Nothing waits on you.` as a plain line under ## Waiting on you.",
+			);
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test.each(["owner", "leaf"] as const)("the %s, which never writes STATE.md, gets none of its rules", (role) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const prompt = yield* promptOf(role);
+
+			expect(prompt).toContain(`<role>\n${role}\n</role>`);
+			expect(prompt).not.toContain("state-file-rules");
+			expect(prompt).not.toContain("## Waiting on you");
+			expect(prompt).not.toContain("With nothing waiting");
 		}).pipe(Effect.provide(NodeServices.layer)),
 	),
 );

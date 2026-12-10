@@ -29,6 +29,7 @@ const options = (overrides: Partial<NormalizedBuildSystemPromptOptions>): Normal
 
 const root: Layers = {
 	roleFile: "<role>\nroot\n</role>",
+	stateFileRules: Option.none(),
 	guides: "Read guides.\n",
 	brief: Option.none(),
 	principlesIndex: Option.none(),
@@ -121,6 +122,12 @@ const preambleRows: ReadonlyArray<{ name: string; shared: string; layers: Layers
 		},
 		expect:
 			"<role>\nleaf\n</role>\n\n<work>\nThe user's goal: Cap the retries.\n</work>\n\n<review>\nYou verify pull request o/r#7 at head 9c1e2a0. Review that commit. End your answer with one of these as its last line: `VERDICT: PASS`, `VERDICT: PASS+NOTES`, `VERDICT: FAIL`, or `VERDICT: INCOMPLETE` when you could not finish. Your parent's ledger records it for that head, and an answer without it records incomplete.\n</review>\n\n<guides>\nRead guides.\n</guides>",
+	},
+	{
+		name: "the root reads its state-file rules right after its role file",
+		shared: "you are a coding agent.",
+		layers: { ...root, stateFileRules: Option.some("Keep STATE.md short.\n") },
+		expect: `you are a coding agent.\n\n<role>\nroot\n</role>\n\n<state-file-rules>\nKeep STATE.md short.\n</state-file-rules>\n\n${guideBlocks}`,
 	},
 	{
 		name: "with no SYSTEM.md the role layer still comes first",
