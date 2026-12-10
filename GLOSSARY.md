@@ -61,6 +61,8 @@ Terms from the owned-work feature.
 - **Design.** Who settled the shape of an owner's slice: a sketch made before the hand-off, which the owner builds to, or the owner itself as it builds.
 - **Leaf.** A delegate handed one bounded task, such as a search, a review, a verification lane or a scoped edit, that starts no delegates.
 - **Read-only delegate.** A delegate started without the edit and write tools. Read-only is apart from the **role**: a leaf can edit what its task scopes.
+- **ACP leaf.** A **leaf** that owned work routes to `antigravity/gemini-4-neon`. It runs as a child pi like any delegate, and that pi starts `agy acp --agent pi-leaf`, or `--agent pi-read-only` for a **read-only delegate** or a delegate started with `reviews`. Its answer is read from its pi session file like any delegate's, and a **continuation** resumes its agy conversation through ACP `session/load`.
+- **ACP routing.** The rule that picks an **ACP leaf**. A leaf whose call or profile names `review`, `google-ai-ultra/gemini-4-neon` or `antigravity/gemini-4-neon` runs on `antigravity/gemini-4-neon`, whatever its parent's model. An owner on `review` or `google-ai-ultra/gemini-4-neon` stays on direct `google-ai-ultra`. Owned work refuses `antigravity` for an owner, and any `antigravity` model other than `gemini-4-neon`. It never reroutes a paid provider such as `google/gemini-4-neon`. Before it starts an ACP leaf, owned work runs `agy usage --json`, and a failure refuses the delegate with its cause instead of falling back to `google-ai-ultra`.
 - **Level.** How deep an agent sits: the root is level 1, its delegates level 2, and an owner's leaves level 3.
 - **Serve.** A long-running command, such as a dev server, whose end never wakes anyone.
 - **Watch.** A command whose exit wakes the agent with its exit code and last lines.
@@ -87,6 +89,15 @@ Terms from the owned-work feature.
 - **Staged files.** A delegate's task message and its **brief**, written beside its child session for it to read.
 - **Source stamp.** A hash of the source files that lay out a stored value, such as the owned-work ledger, so a reload can tell whether the code that wrote the value changed. An unreadable file gives a stamp no other read shares, so it never matches.
 - **Subscribed at.** The monotonic clock reading taken when the hc subscription that reported a list of terminals began. A live spawn missing from that list counts as lost only if the ledger learned of it before this reading.
+
+## Agy
+
+Terms from the agy client and feature, which run each **ACP leaf** on agy, Google's Antigravity CLI. `<cacheHome>` is `${XDG_CACHE_HOME:-~/.cache}`.
+
+- **Gemini dir.** The folder `<cacheHome>/pi-agent/agy/gemini` that every ACP leaf's `agy acp` gets with `--gemini-dir`, in place of `~/.gemini`. agy keeps its config and conversations there, and reads no rule, plugin or setting from `~/.gemini`. The harness never writes to `~/.gemini`, so an agy the human starts in a shell stays plain.
+- **Harness agy plugin.** The `pi-harness` plugin in `<gemini dir>/config/plugins/pi-harness/`: `plugin.json`, the `pi-leaf` and `pi-read-only` agents, and `hooks.json`, whose hooks run `agy-hook` by name from `PATH`. Its files hold no checkout path, so worktrees that share one gemini dir write the same files. An ACP leaf's pi writes each file that is missing or differs right before it starts `agy acp`, and removes none.
+- **agy-hook.** The command `agent/bin/agy-hook`, run under bun, that agy runs for each hook of the harness agy plugin. Its `SessionStart` adds the leaf's prompt, brief, facts, instructions and skills. Its `PreToolUse` on `run_command`, `edit_file` and `write_file` applies the **orchestrator guard**, the **guide gate** and the `checks` wrapping, and denies the call when its own code fails. Its `PostToolUse` on `read_file` and `run_command` updates the **context label**. An ACP leaf's pi puts `agent/bin` first on agy's `PATH`, so agy runs that checkout's `agy-hook`.
+- **Skill mask.** The folder `<cacheHome>/pi-agent/agy/skill-mask` that each ACP leaf's `agy acp` gets with `--add-dir`, written again before each launch. It holds a stub `.agents/skills/<name>/SKILL.md` with `disable-model-invocation: true` for each skill in `~/.agents/skills`, so agy leaves those skills out of the prompt as pi does. agy reads the folder as a workspace, and a workspace skill wins over a user skill of the same name.
 
 ## Skill menu
 
@@ -151,6 +162,7 @@ Terms from the loaded feature and herdr-app's Skills panel.
 - **Marker.** A guide and one line of its body whose presence in a session shows the guide reached it.
 - **Guide event.** A moment, such as a commit or an edit of a `.ts` file, that the guides it names are written for.
 - **Guide gate.** The harness holding back a tool call that is a guide event, once per context, while a guide its event names fits the agent's role and is not in context, whether the prompt lists the guide or hides it. Its reason names those guides and says to run the call again.
+- **Held event.** A **guide event** that the **guide gate** has held back once in an agy conversation. Each is an empty file in `<cacheHome>/pi-agent/agy/held/<conversation id>/`, so later hook runs in that conversation let the event through.
 
 ## Compaction
 
