@@ -10,6 +10,7 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Queue from "effect/Queue";
+import * as Rec from "effect/Record";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Str from "effect/String";
@@ -61,7 +62,7 @@ const briefOf = (world: World, act: Data.TaggedEnum.Value<Act, "Start">) => {
 	const fixed = {
 		name,
 		role: "leaf",
-		model: { provider: "a", id: "b" },
+		model: act.onAntigravity === true ? { provider: "antigravity", id: "gemini-4-neon" } : { provider: "a", id: "b" },
 		goal: "Cap the retries.",
 		readOnly: false,
 	} as const;
@@ -280,12 +281,22 @@ const staged = (world: World, terminal: string) => {
 	}));
 };
 
+const agyEnvOf = (world: World, terminal: string) =>
+	Effect.map(Effect.fromNullishOr(world.specs.get(terminal)), ({ env }) =>
+		Rec.filter(env, (_value, key) => Str.startsWith("PI_OWNED_WORK_AGY_")(key) || key === "PI_OWNED_WORK_BRIEF"),
+	);
+
 const perform = (world: World, act: Act): Effect.Effect<void> =>
 	Match.valueTags(act, {
 		Hook: ({ event }) => hook(world, event),
 		Start: (starting) => start(world, starting),
 		Launched: ({ terminal, expect: expected }) =>
 			staged(world, terminal).pipe(
+				Effect.orDie,
+				Effect.flatMap((got) => checked(() => got, expected(sessionOf(world)))),
+			),
+		AgyLaunched: ({ terminal, expect: expected }) =>
+			agyEnvOf(world, terminal).pipe(
 				Effect.orDie,
 				Effect.flatMap((got) => checked(() => got, expected(sessionOf(world)))),
 			),

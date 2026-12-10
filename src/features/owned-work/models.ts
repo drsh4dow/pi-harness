@@ -10,6 +10,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { agyProvider } from "#src/client/agy/index.ts";
 import { type PlanReader, accountOf, roomiestAccount } from "#src/features/claude-accounts/index.ts";
 import { BadDelegate } from "./work.ts";
 
@@ -27,6 +28,8 @@ export const splitAtFirstSlash = (key: ModelKey): RegistryEntry => {
 
 	return { provider, id: Arr.join(id, "/") };
 };
+
+export const runsOnAgy = ({ provider }: Pick<RegistryEntry, "provider">): boolean => provider === agyProvider;
 
 const isModelKey = (name: string): name is ModelKey => Str.includes("/")(name);
 

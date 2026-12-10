@@ -24,10 +24,15 @@ export type Act = Data.TaggedEnum<{
 		readonly handle?: Readonly<Record<string, string | boolean>>;
 		readonly verifies?: { readonly review: ReviewTarget };
 		readonly allowPublish?: true;
+		readonly onAntigravity?: true;
 	};
 	Launched: {
 		readonly terminal: string;
 		readonly expect: (sessionIdOf: (terminal: string) => string) => Record<"session" | "brief" | "message", string>;
+	};
+	AgyLaunched: {
+		readonly terminal: string;
+		readonly expect: (sessionIdOf: (terminal: string) => string) => Readonly<Record<string, string>>;
 	};
 	Spawned: { readonly expect: string };
 	Resync: { readonly askedMsAgo: number };
