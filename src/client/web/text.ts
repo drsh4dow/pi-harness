@@ -24,7 +24,7 @@ export const mimeOf = (headers: Headers.Headers) => {
 const charsetOf = (headers: Headers.Headers) =>
 	Option.fromNullishOr(/charset="?(?<label>[^";\s]+)/iu.exec(headers["content-type"] ?? "")?.groups?.["label"]);
 
-const isEncoding = (label: string): label is Bun.Encoding =>
+const isEncoding = (label: string): label is NonNullable<ConstructorParameters<typeof TextDecoder>[0]> =>
 	Option.getOrElse(
 		Option.liftThrowable(() => Predicate.isObject(Reflect.construct(TextDecoder, [label])))(),
 		() => false,

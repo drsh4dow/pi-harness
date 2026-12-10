@@ -1,11 +1,10 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { contentText } from "@earendil-works/pi-ai/utils/text";
-import type { ProjectedSessionEntry } from "@earendil-works/pi-coding-agent";
+import { type ProjectedSessionEntry, parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { parseFrontmatter } from "#src/primitives/frontmatter.ts";
 import { unescaped } from "#src/primitives/text.ts";
 
 const Kind = Schema.Literals(["skill", "principle", "playbook"]);

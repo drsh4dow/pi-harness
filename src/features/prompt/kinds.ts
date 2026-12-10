@@ -1,3 +1,4 @@
+import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -7,7 +8,6 @@ import * as Str from "effect/String";
 
 import { type MarkdownFile, agentFileText, markdownIn } from "#src/client/pi/index.ts";
 import { Role, Roles } from "#src/features/owned-work/index.ts";
-import { parseFrontmatter } from "#src/primitives/frontmatter.ts";
 
 export type Kind = "principles" | "playbooks";
 

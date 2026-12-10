@@ -6,13 +6,13 @@ The pi harness, built on pi and Herdr-Core. This repo is also pi's live config f
 
 ## Layout map
 
-One runtime, the bun process that pi and the bin commands run in, so `src/` is the runtime directory and no `src/shared/` contract exists. pi loads entry files by path, so they stay outside `src/`. `bun run boundaries` holds what each noun may import. Cross folders with the `#src/*` and `#devtools/*` subpath imports.
+pi runs extensions in its Node process and the `agent/bin/` commands run under bun. Both load the one runtime directory `src/`, so it uses no `Bun` API, and no `src/shared/` contract exists. pi loads entry files by path, so they stay outside `src/`. `bun run boundaries` holds what each noun may import. Cross folders with the `#src/*` and `#devtools/*` subpath imports.
 
 - **Entry file, extension.** `agent/extensions/<name>/index.ts` wires one feature into pi, which discovers the folder, with one call such as `feature(pi)` or `feature(process.env)(pi)`. Imports `#src/features/<name>/index.ts`.
 - **Entry file, command.** The shim `agent/bin/<name>` and its entry `agent/bin/cmd/<name>.ts` wire one feature into argv. Imports feature and client edge files.
 - **Feature.** `src/features/<name>/`, with the group `src/features/publish/`, holds one piece of harness behavior behind `index.ts`. Imports its own files, edge files of features, `src/client/` and `src/primitives/`.
 - **Client.** `src/client/<name>/` is the adapter to one outside system and the one writer of a durable value. Imports its own files, edge files of other clients and `src/primitives/`.
-- **Primitives.** `src/primitives/`, such as `eventually.ts` and `frontmatter.ts`, knows no feature and owns no state. Imports its own files.
+- **Primitives.** `src/primitives/`, such as `eventually.ts` and `hash.ts`, knows no feature and owns no state. Imports its own files.
 - **Inner module.** Any folder inside a feature, a client or `devtools/<name>/` holds a concept with its own `index.ts`. Imports its own files and what its parent may import.
 - **Dev tools.** `devtools/<name>/` holds the scenario driver, the gates and reports, with the harness helpers in `devtools/harness/` and the shared test helpers and fakes, such as `scratchFolder`, `spawned` and `fakeHc`, in `devtools/testing/`. A standalone dev tool runs with `bun devtools/<name>/index.ts` and needs no `package.json` script unless asked. The shell scripts that `package.json` runs, such as `devtools/test.sh`, sit directly in `devtools/`. Imports `#devtools/<other>/index.ts` and the edge files of `src/`.
 - **Test code.** `*.test.ts`, `*.fixture.ts` and `*.scenario.ts` files sit beside their subject. `devtools/driver/run-all.ts` finds each `*.scenario.ts` under `src/` with `Bun.Glob`, and runs a `*.live.scenario.ts` one only with `--live`.

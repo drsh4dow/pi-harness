@@ -140,11 +140,13 @@ const bans: ReadonlyArray<Ban> = [
 		],
 	},
 	{
-		id: "frontmatter",
-		owner: "src/primitives/frontmatter.test.ts",
-		holds: runtime,
-		message: "Call parseFrontmatter from #src/primitives/frontmatter.ts instead of pi's.",
-		imports: [["@earendil-works/pi-coding-agent", ["parseFrontmatter"]]],
+		id: "bun",
+		holds: runtimeCode,
+		message:
+			"pi runs extensions on Node, where Bun is undefined, so runtime code calls a Node or Effect API instead.",
+		globals: ["Bun"],
+		imports: [["bun"]],
+		patterns: ["bun:*"],
 	},
 	{
 		id: "pi",

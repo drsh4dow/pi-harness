@@ -1,3 +1,4 @@
+import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -5,7 +6,6 @@ import * as Str from "effect/String";
 
 import { ChildRole } from "#src/features/owned-work/child.ts";
 import { DelegateThinking, type ModelName, modelNameOf } from "#src/features/owned-work/models.ts";
-import { parseFrontmatter } from "#src/primitives/frontmatter.ts";
 
 const Frontmatter = Schema.Struct({
 	model: Schema.optionalKey(Schema.NonEmptyString),
