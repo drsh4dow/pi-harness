@@ -134,6 +134,14 @@ test.each(preambleRows)("$name", (row) => {
 	expect(composed(options({ customPrompt: row.shared }), row.layers).customPrompt).toBe(row.expect);
 });
 
+test("an agent with playbooks keeps using a playbook's steps section that already exists", () => {
+	const layers = { ...root, playbooksIndex: Option.some("<playbooks>\n…\n</playbooks>") };
+
+	expect(composed(options({}), layers).customPrompt).toContain(
+		"When `### <playbook name>` already exists, keep using it.",
+	);
+});
+
 test("an owner handed its own design reads that it settles the shape, with architect for a one-way door or when its task asks", () => {
 	const brief = {
 		role: "owner",
