@@ -18,7 +18,7 @@ const instructionsFolder = `${import.meta.dirname}/../../../../agent/instruction
 
 const message = "Say which tools you have.";
 
-const messageFileOf = ({ argv }: StagedLaunch) => Effect.map(Effect.fromOption(Arr.last(argv)), Str.slice(1));
+const messageFileOf = ({ argv }: StagedLaunch) => Arr.last(argv).pipe(Effect.fromOption, Effect.map(Str.slice(1)));
 
 const staged = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
@@ -79,10 +79,7 @@ test("each staged launch's environment starts a child that knows its role and le
 			const { launches } = yield* shown;
 
 			const selves = yield* Effect.forEach(launches, ({ env }) =>
-				Effect.map(
-					Effect.option(selfFromEnv(env)),
-					Option.map(({ role, level }) => ({ role, level })),
-				),
+				selfFromEnv(env).pipe(Effect.option, Effect.map(Option.map(({ role, level }) => ({ role, level })))),
 			);
 
 			expect(selves).toEqual(Arr.map(launches, ({ role, level }) => Option.some({ role, level })));

@@ -51,10 +51,7 @@ const sourceRoots = Effect.map(tsconfig, ({ include }) => sorted(include));
 const foldersAmong = (words: ReadonlyArray<string>) =>
 	Effect.flatMap(FileSystem.FileSystem, (fs) =>
 		Effect.filter(sorted(words), (word) =>
-			Effect.map(
-				Effect.option(fs.stat(`${repo}/${word}`)),
-				Option.exists((info) => info.type === "Directory"),
-			),
+			fs.stat(`${repo}/${word}`).pipe(Effect.option, Effect.map(Option.exists((info) => info.type === "Directory"))),
 		),
 	);
 

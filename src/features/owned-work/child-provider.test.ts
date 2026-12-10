@@ -36,9 +36,9 @@ const registry = [
 
 const staging = scratchFolder("child-provider-test");
 
-const cli = Layer.provideMerge(Layer.merge(piCliLayer(["/entrypoint.ts"]), sourceStampLayer), NodeServices.layer);
+const cli = piCliLayer(["/entrypoint.ts"]).pipe(Layer.merge(sourceStampLayer), Layer.provideMerge(NodeServices.layer));
 
-const runtime = ManagedRuntime.make(Layer.merge(cli, Layer.mock(ClaudeUsage)({})));
+const runtime = cli.pipe(Layer.merge(Layer.mock(ClaudeUsage)({})), ManagedRuntime.make);
 
 const leafBrief: StagedBrief = {
 	role: "leaf",

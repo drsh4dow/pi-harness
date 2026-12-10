@@ -98,7 +98,10 @@ export const passthrough = ({
 			...options,
 		});
 
-		return Effect.scoped(Effect.flatMap(spawner.spawn(command), (handle) => handle.exitCode));
+		return spawner.spawn(command).pipe(
+			Effect.flatMap((handle) => handle.exitCode),
+			Effect.scoped,
+		);
 	});
 
 export const exitWith = (code: number) =>

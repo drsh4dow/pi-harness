@@ -25,17 +25,15 @@ const memoryStore = (initial: Readonly<Record<string, Credential>>): Store => {
 		read: (id) => Promise.resolve(stored.get(id)),
 		list: () => Promise.resolve(Arr.map([...stored], ([providerId, { type }]) => ({ providerId, type }))),
 		modify: (id, change) =>
-			Effect.runPromise(
-				Effect.map(
-					Effect.promise(() => change(stored.get(id))),
-					(next) => {
-						if (next !== undefined) {
-							stored.set(id, next);
-						}
+			Effect.promise(() => change(stored.get(id))).pipe(
+				Effect.map((next) => {
+					if (next !== undefined) {
+						stored.set(id, next);
+					}
 
-						return stored.get(id);
-					},
-				),
+					return stored.get(id);
+				}),
+				Effect.runPromise,
 			),
 		delete: (id) => {
 			stored.delete(id);

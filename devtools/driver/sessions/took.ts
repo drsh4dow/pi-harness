@@ -71,7 +71,10 @@ export const unmetOf = ({ asked, loaded }: { readonly asked: AskedOfRoot; readon
 		...(loaded.contextWindow === window
 			? []
 			: [`its context window is ${String(loaded.contextWindow)}, not ${String(window)}`]),
-		...Arr.map(Option.toArray(dropped), (error) => `it dropped models.json: ${error}`),
+		...dropped.pipe(
+			Option.toArray,
+			Arr.map((error) => `it dropped models.json: ${error}`),
+		),
 		...Arr.map(missed, ([key]) => `its settings key ${key} is not the one set`),
 		...Arr.map(unloaded, (folder) => `it loaded no extension from the package ${folder}`),
 		...Arr.map(others, ([key]) => `the driver confirms only the settings keys compaction and packages, not ${key}`),

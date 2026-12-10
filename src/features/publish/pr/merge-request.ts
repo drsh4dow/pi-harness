@@ -89,7 +89,7 @@ const prUrl = (repo: string, number: string) =>
 
 const selectorOf = (target: string, repo: Option.Option<string>): Option.Option<string> => {
 	if (/^\d+$/u.test(target)) {
-		return Option.some(Option.match(repo, { onNone: () => target, onSome: (named) => prUrl(named, target) }));
+		return repo.pipe(Option.match({ onNone: () => target, onSome: (named) => prUrl(named, target) }), Option.some);
 	}
 
 	return Option.isSome(repo) && !Str.startsWith("https://")(target) ? Option.none() : Option.some(target);
@@ -119,8 +119,8 @@ const prMergeOf = (target: string | undefined, values: Values): Option.Option<Me
 
 	const selector = selectorOf(target, repo);
 
-	return Option.some(
-		Option.match(selector, {
+	return selector.pipe(
+		Option.match({
 			onNone: () =>
 				refuse([
 					"merge gate: with -R, name the pull request by number or URL, as in `gh pr merge <number> -R <owner/repo> --squash`.",
@@ -128,6 +128,7 @@ const prMergeOf = (target: string | undefined, values: Values): Option.Option<Me
 				]),
 			onSome: (pr) => MergeRequest.Merge({ pr }),
 		}),
+		Option.some,
 	);
 };
 

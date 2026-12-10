@@ -141,50 +141,50 @@ const forked = (tab: Tab) => {
 };
 
 test("/fork in a herdr-app tab opens pi on the branched session in a new tab of the same space, and focuses it", () =>
-	Effect.runPromise(
-		Effect.map(forked(herdrAppTab), ([seen]) => {
-			expect(seen).toEqual({
-				inTab: true,
-				branchedAt: ["the reply before the prompt"],
-				opened: [{ labels: { "herdr.space": "s1" }, argv: ["pi", "--session", "/s/fork.jsonl"], cwd: "/w" }],
-				focusTries: 1,
-				notes: ["Opened the fork in a new tab (t2)."],
-			});
-		}),
-	));
+	Effect.gen(function* () {
+		const [seen] = yield* forked(herdrAppTab);
+
+		expect(seen).toEqual({
+			inTab: true,
+			branchedAt: ["the reply before the prompt"],
+			opened: [{ labels: { "herdr.space": "s1" }, argv: ["pi", "--session", "/s/fork.jsonl"], cwd: "/w" }],
+			focusTries: 1,
+			notes: ["Opened the fork in a new tab (t2)."],
+		});
+	}).pipe(Effect.runPromise));
 
 test("a fork tab that herdr-app shows only after a few tries is still focused", () =>
-	Effect.runPromise(
-		Effect.map(forked({ ...herdrAppTab, focusesBeforeShown: 3 }), ([seen]) => {
-			expect({ focusTries: seen.focusTries, notes: seen.notes }).toEqual({
-				focusTries: 4,
-				notes: ["Opened the fork in a new tab (t2)."],
-			});
-		}),
-	));
+	Effect.gen(function* () {
+		const [seen] = yield* forked({ ...herdrAppTab, focusesBeforeShown: 3 });
+
+		expect({ focusTries: seen.focusTries, notes: seen.notes }).toEqual({
+			focusTries: 4,
+			notes: ["Opened the fork in a new tab (t2)."],
+		});
+	}).pipe(Effect.runPromise));
 
 test("the fork's pi puts the /fork prompt back in its editor when it starts, and not when it reloads", () =>
-	Effect.runPromise(
-		Effect.map(forked(herdrAppTab), ([, opened]) => {
-			const drafts: Array<string> = [];
+	Effect.gen(function* () {
+		const [, opened] = yield* forked(herdrAppTab);
 
-			const ctx = {
-				hasUI: true,
-				ui: {
-					setEditorText: (text: string) => {
-						drafts.push(text);
-					},
+		const drafts: Array<string> = [];
+
+		const ctx = {
+			hasUI: true,
+			ui: {
+				setEditorText: (text: string) => {
+					drafts.push(text);
 				},
-			};
+			},
+		};
 
-			Arr.forEach(opened, ({ env }) => {
-				restoreDraft({ event: { reason: "startup" }, ctx, env });
-				restoreDraft({ event: { reason: "reload" }, ctx, env });
-			});
+		Arr.forEach(opened, ({ env }) => {
+			restoreDraft({ event: { reason: "startup" }, ctx, env });
+			restoreDraft({ event: { reason: "reload" }, ctx, env });
+		});
 
-			expect(drafts).toEqual(["Fix it."]);
-		}),
-	));
+		expect(drafts).toEqual(["Fix it."]);
+	}).pipe(Effect.runPromise));
 
 test.each([
 	{ name: "a pi in no hc terminal", tab: { ...herdrAppTab, ownTerminal: Option.none() } },
@@ -192,9 +192,9 @@ test.each([
 	{ name: "a session with no file", tab: { ...herdrAppTab, sessionFile: undefined } },
 	{ name: "a pi with no tui", tab: { ...herdrAppTab, mode: "print" as const } },
 ])("$name leaves /fork to pi and opens no tab", ({ tab }) =>
-	Effect.runPromise(
-		Effect.map(forked(tab), ([seen]) => {
-			expect({ inTab: seen.inTab, opened: seen.opened }).toEqual({ inTab: false, opened: [] });
-		}),
-	),
+	Effect.gen(function* () {
+		const [seen] = yield* forked(tab);
+
+		expect({ inTab: seen.inTab, opened: seen.opened }).toEqual({ inTab: false, opened: [] });
+	}).pipe(Effect.runPromise),
 );

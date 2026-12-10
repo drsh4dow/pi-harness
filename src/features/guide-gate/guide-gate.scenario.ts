@@ -198,8 +198,8 @@ const ranOf =
 	(use: Use): ReadonlyArray<Ran> => {
 		const result = Arr.findFirst(results, ({ message }) => message.toolCallId === use.id);
 
-		return Option.toArray(
-			Option.map(result, ({ message }) => ({
+		return result.pipe(
+			Option.map(({ message }) => ({
 				tool: use.name,
 				input: use.arguments,
 				args: Option.getOrElse(encodeArgs(use.arguments), () => ""),
@@ -209,6 +209,7 @@ const ranOf =
 					"\n",
 				),
 			})),
+			Option.toArray,
 		);
 	};
 

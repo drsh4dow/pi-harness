@@ -88,7 +88,7 @@ interface Staging {
 }
 
 export const stagedLaunches = Effect.fn("stagedLaunches")(function* ({ cwd, dir, message, state, env }: Staging) {
-	const services = yield* Layer.build(Layer.merge(piCliLayer(childExtensions), briefSourcesLayer));
+	const services = yield* piCliLayer(childExtensions).pipe(Layer.merge(briefSourcesLayer), Layer.build);
 	const cli = Context.get(services, PiCli);
 	const files = yield* Context.get(services, BriefSources).list(instructionsFolder);
 

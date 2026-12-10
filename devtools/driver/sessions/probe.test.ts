@@ -30,11 +30,11 @@ const rows = [
 ] as const;
 
 test.each(rows)("textOf: $name", ({ payload, expected }) =>
-	Effect.runPromise(
-		Effect.map(decodeJson(payload), (json) => {
-			expect(textOf(json)).toBe(expected);
-		}),
-	),
+	Effect.gen(function* () {
+		const json = yield* decodeJson(payload);
+
+		expect(textOf(json)).toBe(expected);
+	}).pipe(Effect.runPromise),
 );
 
 interface Step {

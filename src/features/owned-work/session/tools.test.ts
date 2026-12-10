@@ -234,12 +234,9 @@ const started = {
 };
 
 const warningOf = (tool: keyof typeof started, command: string) =>
-	Effect.map(
-		Effect.flatMap(
-			Effect.promise(() => started[tool]({ name: "check", command })),
-			({ details }) => Schema.decodeUnknownEffect(Warned)(details),
-		),
-		({ warning }) => ({ started: commandsStarted.splice(0), warning }),
+	Effect.promise(() => started[tool]({ name: "check", command })).pipe(
+		Effect.flatMap(({ details }) => Schema.decodeUnknownEffect(Warned)(details)),
+		Effect.map(({ warning }) => ({ started: commandsStarted.splice(0), warning })),
 	);
 
 test.each([
@@ -287,11 +284,11 @@ test("a wait returns when the human presses Escape, with the jobs still running"
 
 	escape.abort();
 
-	return Effect.runPromise(
-		Effect.map(contentOf(reply), (content) => {
-			expect(content).toEqual(stillRunning);
-		}),
-	);
+	return Effect.gen(function* () {
+		const content = yield* contentOf(reply);
+
+		expect(content).toEqual(stillRunning);
+	}).pipe(Effect.runPromise);
 });
 
 test("a wait returns once the human queues a message, with the jobs still running", () => {
@@ -301,20 +298,25 @@ test("a wait returns once the human queues a message, with the jobs still runnin
 
 	queued.message = true;
 
-	return Effect.runPromise(
-		Effect.map(contentOf(reply), (content) => {
-			expect(content).toEqual([
-				{ type: "text", text: "watch-1 still run, and each result wakes you once you end your turn." },
-				{ type: "text", text: message },
-			]);
-		}),
-	);
+	return Effect.gen(function* () {
+		const content = yield* contentOf(reply);
+
+		expect(content).toEqual([
+			{ type: "text", text: "watch-1 still run, and each result wakes you once you end your turn." },
+			{ type: "text", text: message },
+		]);
+	}).pipe(Effect.runPromise);
 });
 
 const folderMode = (folder: string) =>
 	Effect.map(
 		Effect.promise(() =>
-			piHost(NodeServices.layer).run(Effect.orDie(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.stat(folder)))),
+			piHost(NodeServices.layer).run(
+				FileSystem.FileSystem.pipe(
+					Effect.flatMap((fs) => fs.stat(folder)),
+					Effect.orDie,
+				),
+			),
 		),
 		({ mode }) => Str.takeRight(mode.toString(8), 3),
 	);

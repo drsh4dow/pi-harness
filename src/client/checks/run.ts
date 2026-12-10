@@ -49,8 +49,8 @@ export const runShown = ({
 			const stdio = yield* Stdio.Stdio;
 			const [out, err] = [keeper(), keeper()];
 			const handle = yield* spawner.spawn(ChildProcess.make(file, args, { cwd, stdin: "inherit", detached: false }));
-			const stdout = Stream.run(Stream.tap(handle.stdout, out.keep), stdio.stdout({ endOnDone: false }));
-			const stderr = Stream.run(Stream.tap(handle.stderr, err.keep), stdio.stderr({ endOnDone: false }));
+			const stdout = handle.stdout.pipe(Stream.tap(out.keep), Stream.run(stdio.stdout({ endOnDone: false })));
+			const stderr = handle.stderr.pipe(Stream.tap(err.keep), Stream.run(stdio.stderr({ endOnDone: false })));
 			const [exitCode] = yield* Effect.all([handle.exitCode, stdout, stderr], { concurrency: 3 });
 			const kept = out.bytes() + err.bytes() <= keptBytes;
 
@@ -94,13 +94,13 @@ export const shownWhenDone =
 				{ discard: true },
 			);
 
-			return yield* Effect.ensuring(Effect.provideService(body, Stdio.Stdio, holding), Effect.ignore(show));
+			return yield* body.pipe(Effect.provideService(Stdio.Stdio, holding), Effect.ensuring(Effect.ignore(show)));
 		});
 
 export const replay = ({ stdout, stderr }: Output) =>
-	Effect.flatMap(Stdio.Stdio, (stdio) =>
-		Effect.andThen(
-			Stream.run(Stream.make(stdout), stdio.stdout({ endOnDone: false })),
-			Stream.run(Stream.make(stderr), stdio.stderr({ endOnDone: false })),
-		),
-	);
+	Effect.gen(function* () {
+		const stdio = yield* Stdio.Stdio;
+
+		yield* Stream.make(stdout).pipe(Stream.run(stdio.stdout({ endOnDone: false })));
+		yield* Stream.make(stderr).pipe(Stream.run(stdio.stderr({ endOnDone: false })));
+	});

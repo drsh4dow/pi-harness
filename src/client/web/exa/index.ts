@@ -113,9 +113,9 @@ const hitsOf = (answer: Answer): Hits => ({
 
 const contentOf = (answer: Answer): Option.Option<Content> =>
 	Option.flatMap(Arr.head(answer.results), (result) =>
-		Option.map(
-			Option.filter(Option.fromUndefinedOr(result.text), (text) => Str.isNonEmpty(Str.trim(text))),
-			(text) => ({ title: titleOf(result), text }),
+		Option.fromUndefinedOr(result.text).pipe(
+			Option.filter((text) => Str.isNonEmpty(Str.trim(text))),
+			Option.map((text) => ({ title: titleOf(result), text })),
 		),
 	);
 
@@ -166,7 +166,7 @@ const make = (key: Option.Option<Redacted.Redacted>) =>
 	});
 
 export const exaLayerWith = (key: Option.Option<Redacted.Redacted>): Layer.Layer<Exa, never, HttpClient.HttpClient> =>
-	Layer.effect(Exa, make(key));
+	key.pipe(make, Layer.effect(Exa));
 
 export const exaLayer: Layer.Layer<Exa, never, HttpClient.HttpClient> = Layer.unwrap(
 	Config.Redacted("EXA_API_KEY").pipe(Config.option, Effect.orElseSucceed(Option.none), Effect.map(exaLayerWith)),

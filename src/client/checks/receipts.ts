@@ -29,7 +29,7 @@ export const receiptOf = (folder: string) => (key: string) =>
 	Effect.flatMap(FileSystem.FileSystem, (fs) => {
 		const read = fs.readFileString(`${folder}/${key}.json`);
 
-		return Effect.option(Effect.flatMap(read, Schema.decodeUnknownEffect(receiptJson)));
+		return read.pipe(Effect.flatMap(Schema.decodeUnknownEffect(receiptJson)), Effect.option);
 	});
 
 const keptFor = Duration.toMillis(Duration.days(7));

@@ -32,7 +32,11 @@ interface Reply {
 
 const encode = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-const asJson = (json: JsonValue) => Effect.map(Effect.orDie(encode(json)), (text): Reply => ({ text, json }));
+const asJson = (json: JsonValue) =>
+	encode(json).pipe(
+		Effect.orDie,
+		Effect.map((text): Reply => ({ text, json })),
+	);
 
 export const searchCall = ({ query, limit, domains, since }: Static<typeof SearchParams>) =>
 	Effect.flatMap(Web, (web) =>

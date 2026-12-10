@@ -12,7 +12,7 @@ import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
 
 import { piHost } from "#src/client/pi/index.ts";
-import { ClaudeUsage, ClaudeUsageError, weeklyWindow } from "#src/client/providers/index.ts";
+import { ClaudeUsage, ClaudeUsageError, type Window, weeklyWindow } from "#src/client/providers/index.ts";
 import { type AccountId, accounts } from "./accounts.ts";
 import { type PlanReader, planOf, roomiestAccount } from "./quota.ts";
 
@@ -30,7 +30,7 @@ const registry = (): PlanReader => ({ getAll: () => offered, getApiKeyForProvide
 const meters = (used: Partial<Record<string, number>>, reads: Array<string> = [], hung: ReadonlyArray<string> = []) => {
 	const hangs = Rec.fromEntries(Arr.map(hung, (account) => [account, Effect.never] as const));
 
-	const weekly = (token: Redacted.Redacted) => {
+	const weekly = (token: Redacted.Redacted): Effect.Effect<ReadonlyArray<Window>, ClaudeUsageError> => {
 		const account = Redacted.value(token);
 
 		reads.push(account);
@@ -44,7 +44,7 @@ const meters = (used: Partial<Record<string, number>>, reads: Array<string> = []
 	};
 
 	return Layer.mock(ClaudeUsage)({
-		plan: (token) => Effect.map(weekly(token), (windows) => ({ windows, spend: Option.none() })),
+		plan: (token) => weekly(token).pipe(Effect.map((windows) => ({ windows, spend: Option.none() }))),
 		probe: ({ token }) => weekly(token),
 	});
 };
@@ -147,7 +147,7 @@ test("a meter that never answers is left out after five seconds", () => {
 		expect(account).toBe("ultra-a");
 	});
 
-	return piHost(Layer.merge(meters({ "ultra-a": 90 }, [], ["ultra-b"]), TestClock.layer())).run(starting);
+	return meters({ "ultra-a": 90 }, [], ["ultra-b"]).pipe(Layer.merge(TestClock.layer()), piHost).run(starting);
 });
 
 const week = [{ name: weeklyWindow, percent: 40, resetsAt: Option.none() }];
@@ -208,7 +208,9 @@ test("an account with no login fails with what the user runs to log in", () => {
 	const read = planOf({ registry: loggedInTo([]), account: accountNamed("ultra-b") });
 
 	return piHost(usageReads([])).run(
-		Effect.map(Effect.flip(read), (reason) => {
+		Effect.gen(function* () {
+			const reason = yield* Effect.flip(read);
+
 			expect(reason).toBe("ultra-b has no login. Run /login ultra-b.");
 		}),
 	);

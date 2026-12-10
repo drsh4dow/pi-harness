@@ -18,7 +18,10 @@ const hitsView = ({ provider, costUsd, hits }: Hits) =>
 	Arr.join(
 		[
 			`provider ${provider}`,
-			`cost ${Option.getOrElse(Option.map(costUsd, String), () => "-")}`,
+			`cost ${costUsd.pipe(
+				Option.map(String),
+				Option.getOrElse(() => "-"),
+			)}`,
 			...Arr.map(hits, ({ title, url, published, highlights }) =>
 				Arr.join(
 					[

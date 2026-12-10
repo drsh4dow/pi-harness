@@ -40,7 +40,7 @@ export const verdictsOf = (root: string) => (pr: Pick<VerdictRecord, "repo" | "n
 		const files = Arr.sort(Arr.filter(names, Str.endsWith(".json")), Order.String);
 
 		const read = yield* Effect.forEach(files, (file) =>
-			Effect.option(Effect.flatMap(fs.readFileString(`${folder}/${file}`), decode)),
+			fs.readFileString(`${folder}/${file}`).pipe(Effect.flatMap(decode), Effect.option),
 		);
 
 		return Arr.getSomes(read);

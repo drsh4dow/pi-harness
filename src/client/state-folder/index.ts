@@ -16,9 +16,8 @@ export class StateFolder extends Context.Service<
 	}
 >()("pi-harness/client/state-folder/StateFolder") {}
 
-export const stateFolderLayer: Layer.Layer<StateFolder, never, FileSystem.FileSystem> = Layer.effect(
-	StateFolder,
-	Effect.map(FileSystem.FileSystem, (fs) =>
+export const stateFolderLayer: Layer.Layer<StateFolder, never, FileSystem.FileSystem> = FileSystem.FileSystem.pipe(
+	Effect.map((fs) =>
 		StateFolder.of({
 			fingerprint: Effect.fn("fingerprint")(function* (folder: string) {
 				const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
@@ -26,7 +25,10 @@ export const stateFolderLayer: Layer.Layer<StateFolder, never, FileSystem.FileSy
 				const stamps = yield* Effect.forEach(names, (name) =>
 					fs.stat(`${folder}/${name}`).pipe(
 						Effect.map((info) => {
-							const mtime = Option.getOrUndefined(Option.map(info.mtime, (date) => date.getTime()));
+							const mtime = info.mtime.pipe(
+								Option.map((date) => date.getTime()),
+								Option.getOrUndefined,
+							);
 
 							return `${String(info.size)} ${String(mtime)}`;
 						}),
@@ -41,4 +43,5 @@ export const stateFolderLayer: Layer.Layer<StateFolder, never, FileSystem.FileSy
 			text: (path) => fs.readFileString(path),
 		}),
 	),
+	Layer.effect(StateFolder),
 );

@@ -55,7 +55,7 @@ test("a receipt write that stops halfway leaves the receipt before it whole", ()
 			const second = recordReceipt(folder)("key", receipt("second\n"));
 
 			yield* recordReceipt(folder)("key", receipt("first\n"));
-			yield* Effect.exit(Effect.provideService(second, FileSystem.FileSystem, stopsHalfway(fs)));
+			yield* second.pipe(Effect.provideService(FileSystem.FileSystem, stopsHalfway(fs)), Effect.exit);
 
 			const kept = yield* receiptOf(folder)("key");
 

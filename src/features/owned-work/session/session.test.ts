@@ -130,11 +130,11 @@ test.each([
 		asked: 0,
 	},
 ])("leaving a session $name", ({ reply, asked, ...situation }) =>
-	Effect.runPromise(
-		Effect.map(leaving(situation), (left) => {
-			expect(left).toEqual({ reply, asked });
-		}),
-	),
+	Effect.gen(function* () {
+		const left = yield* leaving(situation);
+
+		expect(left).toEqual({ reply, asked });
+	}).pipe(Effect.runPromise),
 );
 
 test("a session that shuts down for a reload is forgotten before its ledger freezes, so no later hook reaches the frozen ledger", () => {
@@ -169,12 +169,12 @@ test("a session that shuts down for a reload is forgotten before its ledger free
 		passEnv: {},
 	});
 
-	return Effect.runPromise(
-		Effect.map(end(current)({ type: "session_shutdown", reason: "reload" }), () => {
-			expect({ sessionKnownAtFreeze, handedOver: Option.isSome(take()) }).toEqual({
-				sessionKnownAtFreeze: [false],
-				handedOver: true,
-			});
-		}),
-	);
+	return Effect.gen(function* () {
+		yield* end(current)({ type: "session_shutdown", reason: "reload" });
+
+		expect({ sessionKnownAtFreeze, handedOver: Option.isSome(take()) }).toEqual({
+			sessionKnownAtFreeze: [false],
+			handedOver: true,
+		});
+	}).pipe(Effect.runPromise);
 });

@@ -73,15 +73,15 @@ export const rootSlices = Effect.map(ownCgroup, rootSliceOf);
 export const inheritanceOf =
 	({ stamp, agentKey }: Lineage) =>
 	(reason: SessionStartEvent["reason"], handover: Option.Option<Handover>): Inheritance =>
-		Option.match(
-			Option.filter(handover, () => reason === "reload"),
-			{
+		handover.pipe(
+			Option.filter(() => reason === "reload"),
+			Option.match({
 				onNone: () => Inheritance.Fresh({ agentKey }),
 				onSome: (handed) =>
 					handed.stamp === stamp
 						? Inheritance.Carried({ agentKey: handed.agentKey, state: handed.state })
 						: Inheritance.Stale({ agentKey, stale: handed.agentKey }),
-			},
+			}),
 		);
 
 export const stateOf = (inheritance: Inheritance): Option.Option<LedgerState> =>

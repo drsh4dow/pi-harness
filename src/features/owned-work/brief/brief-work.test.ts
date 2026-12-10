@@ -24,7 +24,7 @@ import type { DelegateParams } from "./brief.ts";
 
 const root = scratchFolder("owned-work-brief-work-test");
 
-const staging = ManagedRuntime.make(Layer.provideMerge(piCliLayer([]), NodeServices.layer));
+const staging = piCliLayer([]).pipe(Layer.provideMerge(NodeServices.layer), ManagedRuntime.make);
 
 const goal = "Cap the retries.";
 

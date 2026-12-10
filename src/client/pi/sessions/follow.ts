@@ -31,8 +31,9 @@ export const appendedLines = ({
 		const replaced = size < offset;
 		const from = replaced ? 0 : offset;
 
-		const bytes = yield* Effect.scoped(
-			Effect.flatMap(fs.open(path), (file) => file.readAlloc(size - from, { position: BigInt(from) })),
+		const bytes = yield* fs.open(path).pipe(
+			Effect.flatMap((file) => file.readAlloc(size - from, { position: BigInt(from) })),
+			Effect.scoped,
 		);
 
 		const appended = Option.getOrElse(bytes, () => new Uint8Array());

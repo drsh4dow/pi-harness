@@ -81,9 +81,9 @@ test.each(switches)("/account $name", ({ typed, picked, offered, moves }) => {
 
 	const session = { model: { ...opus, provider: "ultra-a" }, ui, modelRegistry: { find } };
 
-	return Effect.runPromise(
-		Effect.map(switchAccount(pi)(typed, session), () => {
-			expect(seen).toEqual({ offered, moves });
-		}),
-	);
+	return Effect.gen(function* () {
+		yield* switchAccount(pi)(typed, session);
+
+		expect(seen).toEqual({ offered, moves });
+	}).pipe(Effect.runPromise);
 });

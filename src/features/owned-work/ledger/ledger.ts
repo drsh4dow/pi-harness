@@ -155,8 +155,9 @@ const run = (kit: Kit, command: Command): Effect.Effect<unknown> =>
 			),
 		ArmDeadline: ({ ref, after }) => {
 			const passed = apply(kit, (current) => Transitions.deadlinePassed(current, ref));
+			const armed = after.pipe(Effect.sleep, Effect.andThen(FiberSet.run(kit.fibers, passed)));
 
-			return FiberMap.run(kit.deadlines, ref, Effect.andThen(Effect.sleep(after), FiberSet.run(kit.fibers, passed)));
+			return FiberMap.run(kit.deadlines, ref, armed);
 		},
 		Disarm: ({ ref }) => FiberMap.remove(kit.deadlines, ref),
 		Wake: ({ results }) => kit.host.wake(results),
@@ -165,7 +166,7 @@ const run = (kit: Kit, command: Command): Effect.Effect<unknown> =>
 	});
 
 const runOutsideLock = (kit: Kit, command: Command): Effect.Effect<void> =>
-	Effect.asVoid(FiberSet.run(kit.fibers, run(kit, command)));
+	run(kit, command).pipe(FiberSet.run(kit.fibers), Effect.asVoid);
 
 const attempt = <Reply, Failure>(
 	kit: Kit,
@@ -259,24 +260,29 @@ export const ledgerLayer = (
 				sessions: yield* PiSessions,
 				cli: yield* PiCli,
 				disk: yield* Effect.context<DiskServices>(),
-				state: yield* SubscriptionRef.make(
-					Option.getOrElse(options.handover, () => Transitions.initial(options.self.role, options.firstRef, now)),
+				state: yield* options.handover.pipe(
+					Option.getOrElse(() => Transitions.initial(options.self.role, options.firstRef, now)),
+					SubscriptionRef.make,
 				),
 				lock: yield* Semaphore.make(1),
 				fibers: yield* FiberSet.make(),
 				deadlines: yield* FiberMap.make<WorkRef>(),
 			};
 
-			yield* Effect.forEach(Option.toArray(options.handover), (state) =>
-				Effect.all([kit.hc.follow, kit.cli.adopt(liveDelegates(state)), apply(kit, Transitions.carried)]),
+			yield* options.handover.pipe(
+				Option.toArray,
+				Effect.forEach((state) =>
+					Effect.all([kit.hc.follow, kit.cli.adopt(liveDelegates(state)), apply(kit, Transitions.carried)]),
+				),
 			);
 			yield* Effect.forkScoped(follow(kit));
 
 			return {
 				start: (request) => start(kit, request),
 				continuation: (request) =>
-					Effect.flatMap(SubscriptionRef.get(kit.state), (state) =>
-						Effect.fromResult(continuationOf(state)(request)),
+					kit.state.pipe(
+						SubscriptionRef.get,
+						Effect.flatMap((state) => Effect.fromResult(continuationOf(state)(request))),
 					),
 				group: (request) => attempt(kit, (current) => Transitions.group(current, request)),
 				cancel: (refs) => attempt(kit, (current) => Transitions.cancel(current, refs)),
@@ -284,11 +290,14 @@ export const ledgerLayer = (
 				turnEnded: apply(kit, Transitions.turnEnded),
 				wait: Waiting.waitOn(kit.state, (scope) => apply(kit, (current) => Waiting.take(current, scope))),
 				peek: Waiting.waitOn(kit.state, (scope) =>
-					Effect.map(SubscriptionRef.get(kit.state), (current) => Waiting.peek(current, scope)),
+					kit.state.pipe(
+						SubscriptionRef.get,
+						Effect.map((current) => Waiting.peek(current, scope)),
+					),
 				),
 				wentIdle: Effect.asVoid(apply(kit, Transitions.wentIdle)),
-				running: Effect.map(SubscriptionRef.get(kit.state), Transitions.running),
-				live: Effect.map(SubscriptionRef.get(kit.state), Transitions.live),
+				running: kit.state.pipe(SubscriptionRef.get, Effect.map(Transitions.running)),
+				live: kit.state.pipe(SubscriptionRef.get, Effect.map(Transitions.live)),
 				freeze: Effect.andThen(Semaphore.take(kit.lock, 1), SubscriptionRef.get(kit.state)),
 			};
 		}),

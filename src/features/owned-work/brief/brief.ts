@@ -252,14 +252,15 @@ const workOf = Effect.fn("workOf")(function* (
 		() => goalMissing,
 	);
 
-	const namedState = yield* Effect.transposeOption(
-		Option.map(Option.fromUndefinedOr(call.state), (folder) => folderOf(ctx.cwd, folder, "cannot use state folder")),
+	const namedState = yield* Option.fromUndefinedOr(call.state).pipe(
+		Option.map((folder) => folderOf(ctx.cwd, folder, "cannot use state folder")),
+		Effect.transposeOption,
 	);
 
 	const state = Option.orElse(namedState, () =>
-		Option.orElse(
-			Option.flatMap(inherited, (own) => own.state),
-			() => lastFolder(ctx.sessionManager.getBranch()),
+		inherited.pipe(
+			Option.flatMap((own) => own.state),
+			Option.orElse(() => lastFolder(ctx.sessionManager.getBranch())),
 		),
 	);
 
@@ -287,12 +288,14 @@ export const parseCall = Effect.fn("parseCall")(function* (
 ) {
 	const { ctx, table, roles } = parent;
 
-	const cwd = yield* Effect.transposeOption(
-		Option.map(Option.fromUndefinedOr(call.cwd), (folder) => folderOf(ctx.cwd, folder, "cannot start in cwd")),
+	const cwd = yield* Option.fromUndefinedOr(call.cwd).pipe(
+		Option.map((folder) => folderOf(ctx.cwd, folder, "cannot start in cwd")),
+		Effect.transposeOption,
 	);
 
-	const profile = yield* Effect.transposeOption(
-		Option.map(Option.fromUndefinedOr(call.instructionsFile), (file) => instructionsOf(ctx.cwd, file)),
+	const profile = yield* Option.fromUndefinedOr(call.instructionsFile).pipe(
+		Option.map((file) => instructionsOf(ctx.cwd, file)),
+		Effect.transposeOption,
 	);
 
 	const role = yield* roleOf(
@@ -300,8 +303,9 @@ export const parseCall = Effect.fn("parseCall")(function* (
 		roles,
 	);
 
-	const named = Option.orElse(Option.map(Option.fromUndefinedOr(call.model), modelNameOf), () =>
-		Option.flatMap(profile, (own) => own.model),
+	const named = Option.fromUndefinedOr(call.model).pipe(
+		Option.map(modelNameOf),
+		Option.orElse(() => Option.flatMap(profile, (own) => own.model)),
 	);
 
 	const wanted = yield* Effect.fromOption(named, () =>

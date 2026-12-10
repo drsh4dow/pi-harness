@@ -4,6 +4,7 @@ import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -124,8 +125,11 @@ const spawned = Effect.fn("spawned")(function* ({
 
 	const records = recordsIn(logged(fs, handle.stdout, layout.rpcOut));
 
-	yield* Effect.forkScoped(Stream.runForEach(records, (record) => PubSub.publish(channels.stdoutRecords, record)));
-	yield* Effect.forkScoped(Stream.run(handle.stderr, fs.sink(layout.rootStderr)));
+	yield* records.pipe(
+		Stream.runForEach((record) => PubSub.publish(channels.stdoutRecords, record)),
+		Effect.forkScoped,
+	);
+	yield* handle.stderr.pipe(Stream.run(fs.sink(layout.rootStderr)), Effect.forkScoped);
 	yield* handle.exitCode.pipe(
 		Effect.orElseSucceed(() => -1),
 		Effect.flatMap((code) => Deferred.succeed(channels.ended, code)),
@@ -154,7 +158,7 @@ const openWire = Effect.fn("openWire")(function* (root: { readonly world: World;
 	yield* spawned({ ...root, channels });
 
 	const send = Effect.fn("send")(function* (command: Command) {
-		const count = yield* Ref.updateAndGet(ids, (next) => next + 1);
+		const count = yield* Ref.updateAndGet(ids, Num.increment);
 		const id = `c${String(count)}`;
 		const json = yield* Effect.orDie(encodeCommand({ id, ...command }));
 
@@ -167,8 +171,9 @@ const openWire = Effect.fn("openWire")(function* (root: { readonly world: World;
 	return {
 		stdoutRecords: channels.stdoutRecords,
 		stderr: Effect.orElseSucceed(fs.readFileString(layout.rootStderr), () => ""),
-		exited: Effect.flatMap(Deferred.await(channels.ended), (code) =>
-			failed(`the root pi exited ${String(code)}, see ${layout.rootStderr}`),
+		exited: channels.ended.pipe(
+			Deferred.await,
+			Effect.flatMap((code) => failed(`the root pi exited ${String(code)}, see ${layout.rootStderr}`)),
 		),
 		send,
 	} satisfies Wire;

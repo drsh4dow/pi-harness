@@ -33,9 +33,8 @@ const scratch = scratchFolder("gh-client-test");
 
 const origin = `${scratch}/origin`;
 
-const fakeGhWithLocalOrigin = Layer.effect(
-	ChildProcessSpawner.ChildProcessSpawner,
-	Effect.map(ChildProcessSpawner.ChildProcessSpawner, (real) =>
+const fakeGhWithLocalOrigin = ChildProcessSpawner.ChildProcessSpawner.pipe(
+	Effect.map((real) =>
 		ChildProcessSpawner.make((command) => {
 			if (!ChildProcess.isStandardCommand(command)) {
 				return real.spawn(command);
@@ -53,10 +52,12 @@ const fakeGhWithLocalOrigin = Layer.effect(
 			return real.spawn(ChildProcess.make(program, command.args, { ...command.options, env, extendEnv: true }));
 		}),
 	),
+	Layer.effect(ChildProcessSpawner.ChildProcessSpawner),
 );
 
-const runtime = ManagedRuntime.make(
-	Layer.provideMerge(ghLayer, Layer.provideMerge(fakeGhWithLocalOrigin, NodeServices.layer)),
+const runtime = ghLayer.pipe(
+	Layer.provideMerge(Layer.provideMerge(fakeGhWithLocalOrigin, NodeServices.layer)),
+	ManagedRuntime.make,
 );
 
 test("the patch identity holds across moved lines, and changes with whitespace or a changed line of context", () =>
@@ -125,9 +126,8 @@ case "$*" in
 esac
 `;
 
-const fakeGhWithOneBranch = Layer.effect(
-	ChildProcessSpawner.ChildProcessSpawner,
-	Effect.map(ChildProcessSpawner.ChildProcessSpawner, (real) =>
+const fakeGhWithOneBranch = ChildProcessSpawner.ChildProcessSpawner.pipe(
+	Effect.map((real) =>
 		ChildProcessSpawner.make((command) => {
 			const script = `case "$1 $2 $3" in "pr view feature-x") echo '${viewJson("12", "h12")}' ;; *) exit 2 ;; esac`;
 			const args = ChildProcess.isStandardCommand(command) ? command.args : [];
@@ -135,6 +135,7 @@ const fakeGhWithOneBranch = Layer.effect(
 			return real.spawn(ChildProcess.make("sh", ["-c", script, "gh", ...args]));
 		}),
 	),
+	Layer.effect(ChildProcessSpawner.ChildProcessSpawner),
 );
 
 const ghWithOneBranch = Layer.provide(ghLayer, Layer.provideMerge(fakeGhWithOneBranch, NodeServices.layer));

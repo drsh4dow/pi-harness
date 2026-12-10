@@ -178,5 +178,8 @@ test("three compactions keep the union of their file lists and feed each narrati
 	));
 
 afterAll(() =>
-	run(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(sessionDir, { recursive: true, force: true }))),
+	FileSystem.FileSystem.pipe(
+		Effect.flatMap((fs) => fs.remove(sessionDir, { recursive: true, force: true })),
+		run,
+	),
 );

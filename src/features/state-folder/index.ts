@@ -213,10 +213,10 @@ interface Pi {
 export const stateFolder = (env: Env) => (pi: Pi) => {
 	const tracker: Tracker = { watched: new Map(), lastWritten: Option.none(), publishedLabel: "" };
 	const config = ConfigProvider.layer(ConfigProvider.fromEnvRecord(env));
-	const host = piHost(Layer.provide(Layer.merge(stateFolderLayer, config), NodeServices.layer));
+	const host = stateFolderLayer.pipe(Layer.merge(config), Layer.provide(NodeServices.layer), piHost);
 
 	const run = <Value, Failure>(effect: Effect.Effect<Value, Failure, StateFolder>) =>
-		host.run(Effect.catchCause(effect, (cause) => Effect.andThen(Effect.logWarning(cause), Effect.undefined)));
+		host.run(Effect.catchCause(effect, (cause) => cause.pipe(Effect.logWarning, Effect.andThen(Effect.undefined))));
 
 	const restore = (ctx: Session) => {
 		tracker.lastWritten = lastFolder(ctx.sessionManager.getBranch());

@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import type * as PlatformError from "effect/PlatformError";
 import * as Schedule from "effect/Schedule";
@@ -37,7 +38,7 @@ interface Followed {
 
 const unread: Followed = { readOffset: 0, tally: emptyTally };
 
-const usd = (amount: number) => Math.round(amount * 10_000) / 10_000;
+const usd = (amount: number) => Num.round(amount, 4);
 
 const locate = Effect.fn("locate")(function* (
 	located: Map<string, string>,

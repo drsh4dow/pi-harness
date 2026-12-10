@@ -14,6 +14,7 @@ class SourceRefused extends Schema.TaggedError<SourceRefused, { readonly brand: 
 		"BadArgument",
 		"BadResource",
 		"Busy",
+		"DirectoryNotEmpty",
 		"InvalidData",
 		"NotFound",
 		"PermissionDenied",

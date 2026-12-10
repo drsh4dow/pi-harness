@@ -43,11 +43,11 @@ class Files extends Context.Service<
 	}
 >()("pi-harness/devtools/oxlint/fixtures/effect-pi-idioms/Files") {}
 
-const FilesLive = Layer.effect(
-	Files,
-	Effect.map(FileSystem.FileSystem, (fs) =>
+const FilesLive = FileSystem.FileSystem.pipe(
+	Effect.map((fs) =>
 		Files.of({ read: (path) => Effect.mapError(fs.readFileString(path), () => ReadFailed.make({ path })) }),
 	),
+	Layer.effect(Files),
 );
 
 const describe = Match.type<Event>().pipe(
@@ -64,7 +64,10 @@ const summarize = Effect.fn("summarize")(function* (path: string) {
 	const text = yield* files.read(path);
 	const turns = yield* Effect.forEach([text], (line) => Effect.succeed<Turn>({ role: "user", text: line }));
 
-	return Str.toUpperCase(Option.getOrElse(lastUserTurn(turns), () => describe(Event.Started({ id: path }))));
+	return lastUserTurn(turns).pipe(
+		Option.getOrElse(() => describe(Event.Started({ id: path }))),
+		Str.toUpperCase,
+	);
 });
 
 const toolResult = ({ path }: SummarizeParams) =>
@@ -76,7 +79,7 @@ const toolResult = ({ path }: SummarizeParams) =>
 	);
 
 export default function idiomsExtension(pi: ExtensionAPI) {
-	const runtime = ManagedRuntime.make(Layer.provide(FilesLive, NodeServices.layer));
+	const runtime = FilesLive.pipe(Layer.provide(NodeServices.layer), ManagedRuntime.make);
 
 	pi.on("session_shutdown", () => runtime.dispose());
 	pi.registerTool({

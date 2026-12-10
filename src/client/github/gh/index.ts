@@ -69,15 +69,17 @@ const membersOf = ({ pull_requests }: typeof Stack.Type): ReadonlyArray<StackMem
 
 const json = <Value>(args: ReadonlyArray<string>, decode: (stdout: string) => Result.Result<Value, Error>) =>
 	Effect.flatMap(gh(args), (stdout) =>
-		Effect.mapError(Effect.fromResult(decode(stdout)), ({ message }) =>
-			GhError.make({ args: ["gh", ...args], why: message }),
+		decode(stdout).pipe(
+			Effect.fromResult,
+			Effect.mapError(({ message }) => GhError.make({ args: ["gh", ...args], why: message })),
 		),
 	);
 
 const view = (pr: string) =>
 	Effect.flatMap(gh(["pr", "view", pr, "--json", fields]), (stdout) =>
-		Effect.mapError(Effect.fromResult(viewOf(stdout)), (why) =>
-			GhError.make({ args: ["gh", "pr", "view", pr], why }),
+		viewOf(stdout).pipe(
+			Effect.fromResult,
+			Effect.mapError((why) => GhError.make({ args: ["gh", "pr", "view", pr], why })),
 		),
 	);
 
@@ -131,15 +133,15 @@ const stackOf = (ceiling: string) => {
 
 type Services = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem;
 
-export const ghLayer: Layer.Layer<Gh, never, Services> = Layer.effect(
-	Gh,
-	Effect.map(Effect.context<Services>(), (context) =>
+export const ghLayer: Layer.Layer<Gh, never, Services> = Effect.context<Services>().pipe(
+	Effect.map((context) =>
 		Gh.of({
 			view: (pr) => Effect.provide(view(pr), context),
 			patchId: (pr) => Effect.provide(patchId(pr), context),
 			stackOf: (ceiling) => Effect.provide(stackOf(ceiling), context),
 		}),
 	),
+	Layer.effect(Gh),
 );
 
 const tokenOf = (out: string) => Option.liftPredicate(Str.trim(out), Str.isNonEmpty).pipe(Option.map(Redacted.make));

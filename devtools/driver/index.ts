@@ -73,7 +73,7 @@ const verdictOf = <Value, Failure>(name: string, exit: Exit.Exit<Value, Failure>
 		return `interrupted ${name}`;
 	}
 
-	return Option.exists(Cause.findErrorOption(exit.cause), Schema.is(SetupFailed))
+	return exit.cause.pipe(Cause.findErrorOption, Option.exists(Schema.is(SetupFailed)))
 		? `broken ${name}: ${messageOf(exit.cause)}`
 		: `fail ${name}: ${messageOf(exit.cause)}`;
 };
@@ -226,7 +226,7 @@ const codeOf = <Value, Failure>(exit: Exit.Exit<Value, Failure>): number => {
 		return 130;
 	}
 
-	return Option.exists(Cause.findErrorOption(exit.cause), Schema.is(SetupFailed)) ? 2 : 1;
+	return exit.cause.pipe(Cause.findErrorOption, Option.exists(Schema.is(SetupFailed))) ? 2 : 1;
 };
 
 export const scenario = <Failure>(spec: Scenario<Failure>): void => {

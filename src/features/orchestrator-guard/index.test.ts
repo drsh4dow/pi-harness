@@ -61,18 +61,18 @@ const guarded = ({ env, event, session = sessionDir, id = "self" }: Call) => {
 };
 
 const expectRefused = (call: Call, refused: { readonly tool: "edit" | "write"; readonly path: string }) =>
-	Effect.runPromise(
-		Effect.map(guarded(call), (result) => {
-			expect(result).toEqual({ block: true, reason: refusalOf(refused) });
-		}),
-	);
+	Effect.gen(function* () {
+		const result = yield* guarded(call);
+
+		expect(result).toEqual({ block: true, reason: refusalOf(refused) });
+	}).pipe(Effect.runPromise);
 
 const expectBlocked = (call: Call, reason: string) =>
-	Effect.runPromise(
-		Effect.map(guarded(call), (result) => {
-			expect(result).toEqual({ block: true, reason });
-		}),
-	);
+	Effect.gen(function* () {
+		const result = yield* guarded(call);
+
+		expect(result).toEqual({ block: true, reason });
+	}).pipe(Effect.runPromise);
 
 const expectThrough = (calls: ReadonlyArray<Call>) =>
 	Effect.runPromise(
@@ -174,7 +174,7 @@ const stagedBoth = Effect.all([
 	staged("publishing", { ...plainBrief, allowPublish: true }),
 ]);
 
-beforeAll(() => Effect.runPromise(Effect.provide(stagedBoth, stagingLayer)));
+beforeAll(() => stagedBoth.pipe(Effect.provide(stagingLayer), Effect.runPromise));
 
 const bash = (command: string): ToolCallEvent => ({
 	type: "tool_call",

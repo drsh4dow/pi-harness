@@ -30,9 +30,9 @@ export const modelsOf = (input: {
 }): Schema.JsonObject => {
 	const theirs = Option.getOrElse(input.human, (): Schema.JsonObject => ({}));
 
-	const theirProviders = Option.getOrElse(
-		Option.filter(Option.fromUndefinedOr(theirs["providers"]), isJsonObject),
-		(): Schema.JsonObject => ({}),
+	const theirProviders = Option.fromUndefinedOr(theirs["providers"]).pipe(
+		Option.filter(isJsonObject),
+		Option.getOrElse((): Schema.JsonObject => ({})),
 	);
 
 	const providers = Rec.map(Rec.union(theirProviders, input.providers, replaced), (entry, name) =>

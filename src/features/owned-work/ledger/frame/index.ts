@@ -28,7 +28,7 @@ interface Reading {
 }
 
 export const startTimeNow: Effect.Effect<string> = Effect.map(DateTime.now, (now) => {
-	const { hour, minute, second } = DateTime.toParts(DateTime.setZone(now, DateTime.zoneMakeLocal()));
+	const { hour, minute, second } = now.pipe(DateTime.setZone(DateTime.zoneMakeLocal()), DateTime.toParts);
 
 	return `${twoDigits(hour)}:${twoDigits(minute)}:${twoDigits(second)}`;
 });
@@ -66,7 +66,10 @@ const extrasOf = (shown: PaneCommand): ReadonlyArray<string> =>
 	Match.valueTags(shown, {
 		Serve: () => [],
 		Watch: ({ deadline, log }) => [
-			...Option.toArray(Option.map(deadline, (after) => `deadline ${Duration.format(after)}`)),
+			...deadline.pipe(
+				Option.map((after) => `deadline ${Duration.format(after)}`),
+				Option.toArray,
+			),
 			`log ${log}`,
 		],
 	});

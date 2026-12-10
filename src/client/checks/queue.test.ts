@@ -92,7 +92,7 @@ const placeOrWait = (lane: string, places: number) =>
 			holdPlace({ folder: lane, places, poll, holder: { command: "check", cwd: lane }, onWait: () => waited.open }),
 		);
 
-		return yield* Effect.raceFirst(Effect.as(place, "held"), Effect.as(waited.await, "waited"));
+		return yield* place.pipe(Effect.as("held"), Effect.raceFirst(Effect.as(waited.await, "waited")));
 	});
 
 test("a ticket numbered 10 lines up behind one numbered 9", () =>
@@ -100,7 +100,7 @@ test("a ticket numbered 10 lines up behind one numbered 9", () =>
 		Effect.gen(function* () {
 			const lane = yield* laneWith("tenth", ["000000000000008-1-0.json"]);
 
-			const tenth = yield* Effect.scoped(Effect.andThen(holds(lane, 2), placeOrWait(lane, 2)));
+			const tenth = yield* holds(lane, 2).pipe(Effect.andThen(placeOrWait(lane, 2)), Effect.scoped);
 
 			expect(tenth).toBe("waited");
 		}),

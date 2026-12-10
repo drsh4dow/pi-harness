@@ -120,7 +120,7 @@ const sent = (event: BeforeProviderRequestEvent, ctx: ExtensionContext) =>
 	});
 
 const run = <Failure>(effect: Effect.Effect<void, Failure, FileSystem.FileSystem>) =>
-	Effect.runPromise(Effect.provide(effect, NodeServices.layer));
+	effect.pipe(Effect.provide(NodeServices.layer), Effect.runPromise);
 
 export default function probeExtension(pi: ExtensionAPI) {
 	pi.on("session_start", (_event, ctx) => run(loaded(pi, ctx)));

@@ -74,10 +74,13 @@ type Call<Reply> = (
 const runTool =
 	(runtime: Runtime, signal: AbortSignal | undefined) =>
 	<Reply>(call: Call<Reply>, render: (reply: Reply) => JsonValue) => {
-		const tool = Effect.matchEffect(Effect.flatMap(Ledger, call), {
-			onFailure: (error) => resultOf(Out.error(error), true),
-			onSuccess: (reply) => resultOf(render(reply), false),
-		});
+		const tool = Ledger.pipe(
+			Effect.flatMap(call),
+			Effect.matchEffect({
+				onFailure: (error) => resultOf(Out.error(error), true),
+				onSuccess: (reply) => resultOf(render(reply), false),
+			}),
+		);
 
 		return runtime.run(tool, { signal });
 	};
@@ -87,12 +90,13 @@ const refsOf = (of: ReadonlyArray<Static<typeof HandleRef>>) => Arr.map(of, ({ r
 type OwnSession = Pick<SessionAddress, "dir" | "id">;
 
 const ownBrief = (ownSession: Option.Option<OwnSession>) =>
-	Effect.transposeOption(
-		Option.map(ownSession, (session) =>
+	ownSession.pipe(
+		Option.map((session) =>
 			Effect.mapError(readStagedBrief(session), ({ file, why }) =>
 				BadDelegate.make({ why: `cannot read your own brief ${file}: ${why}` }),
 			),
 		),
+		Effect.transposeOption,
 	);
 
 const relaunched = Effect.fn("relaunched")(function* ({

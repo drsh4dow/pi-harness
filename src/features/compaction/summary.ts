@@ -218,7 +218,10 @@ export const promptOf = ({
 }) =>
 	Arr.join(
 		[
-			...Option.toArray(Option.map(prior, (text) => `<previous-narrative>\n${text}\n</previous-narrative>`)),
+			...prior.pipe(
+				Option.map((text) => `<previous-narrative>\n${text}\n</previous-narrative>`),
+				Option.toArray,
+			),
 			`<conversation>\n${conversation}\n</conversation>`,
 			Arr.join(
 				[
@@ -234,7 +237,10 @@ export const promptOf = ({
 				],
 				"\n",
 			),
-			...Option.toArray(Option.map(customInstructions, (focus) => `Additional focus: ${focus}`)),
+			...customInstructions.pipe(
+				Option.map((focus) => `Additional focus: ${focus}`),
+				Option.toArray,
+			),
 		],
 		"\n\n",
 	);

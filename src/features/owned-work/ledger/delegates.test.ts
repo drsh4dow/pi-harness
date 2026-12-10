@@ -259,11 +259,11 @@ const launchRows = [
 ];
 
 test.each(launchRows)("$name", (row) =>
-	Effect.runPromise(
-		Effect.map(row.spec, (spec) => {
-			expect(plumbing(spec)).toEqual(row.expect);
-		}).pipe(Effect.provide(node)),
-	),
+	Effect.gen(function* () {
+		const spec = yield* row.spec;
+
+		expect(plumbing(spec)).toEqual(row.expect);
+	}).pipe(Effect.provide(node), Effect.runPromise),
 );
 
 const cleanup = Effect.promise(() => Bun.$`rm -rf ${sessionRoot}`.quiet());

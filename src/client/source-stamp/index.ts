@@ -13,9 +13,8 @@ export class SourceStamp extends Context.Service<
 	}
 >()("pi-harness/client/source-stamp/SourceStamp") {}
 
-export const sourceStampLayer: Layer.Layer<SourceStamp, never, FileSystem.FileSystem> = Layer.effect(
-	SourceStamp,
-	Effect.map(FileSystem.FileSystem, (fs) =>
+export const sourceStampLayer: Layer.Layer<SourceStamp, never, FileSystem.FileSystem> = FileSystem.FileSystem.pipe(
+	Effect.map((fs) =>
 		SourceStamp.of({
 			of: (files) =>
 				Effect.forEach(files, (file) => fs.readFileString(file), { concurrency: "unbounded" }).pipe(
@@ -24,4 +23,5 @@ export const sourceStampLayer: Layer.Layer<SourceStamp, never, FileSystem.FileSy
 				),
 		}),
 	),
+	Layer.effect(SourceStamp),
 );

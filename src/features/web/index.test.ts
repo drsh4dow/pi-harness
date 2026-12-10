@@ -46,6 +46,7 @@ test("the web entry gives pi web_search, web_fetch and the folder holding both s
 			const present = yield* Effect.forEach(skillFiles, (file) => fs.exists(file));
 
 			yield* Effect.promise(() => handlerOf("session_shutdown")(quit));
+
 			expect({ names: Arr.map(tools, (tool) => tool.name), present }).toEqual({
 				names: ["web_search", "web_fetch"],
 				present: [true, true],
@@ -60,6 +61,7 @@ test("the tool definitions stay under 3 KB", () =>
 			const json = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(tools);
 
 			yield* Effect.promise(() => handlerOf("session_shutdown")(quit));
+
 			expect(Buffer.byteLength(json)).toBeLessThan(3072);
 		}),
 	));

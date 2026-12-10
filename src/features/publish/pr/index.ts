@@ -43,7 +43,10 @@ export const changes = ({
 const untilChanged = <Services>(
 	round: Effect.Effect<ReadonlyArray<string>, GhError, Services>,
 ): Effect.Effect<Arr.NonEmptyReadonlyArray<string>, GhError, Services> =>
-	Effect.filterOrElse(Effect.retry(round, { times: 2 }), Arr.isReadonlyArrayNonEmpty, () => untilChanged(round));
+	round.pipe(
+		Effect.retry({ times: 2 }),
+		Effect.filterOrElse(Arr.isReadonlyArrayNonEmpty, () => untilChanged(round)),
+	);
 
 export const prWait = (
 	prs: Arr.NonEmptyReadonlyArray<string>,

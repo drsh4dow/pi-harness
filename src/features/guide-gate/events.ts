@@ -90,7 +90,11 @@ const jsonOf = Schema.encodeUnknownOption(Schema.fromJsonString(Schema.Unknown))
 export const stringArg = (key: string) => {
 	const decode = Schema.decodeUnknownOption(Schema.Struct({ [key]: Schema.String }));
 
-	return (args: Args) => Option.getOrUndefined(Option.flatMapNullishOr(decode(args), (found) => found[key]));
+	return (args: Args) =>
+		decode(args).pipe(
+			Option.flatMapNullishOr((found) => found[key]),
+			Option.getOrUndefined,
+		);
 };
 
 const pathOf = stringArg("path");

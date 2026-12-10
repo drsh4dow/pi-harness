@@ -220,10 +220,11 @@ test.concurrent("pi reads each command the root sends, as root.in.jsonl logs it,
 
 			const logged = yield* fs.readFileString(layout.rpcIn);
 
-			yield* eventually(
-				Effect.map(root.stderr, (read) => read === logged),
-				"5 seconds",
+			yield* root.stderr.pipe(
+				Effect.map((read) => read === logged),
+				eventually("5 seconds"),
 			);
+
 			expect(Str.split(logged, "\n")).toEqual([
 				'{"id":"c1","type":"get_state"}',
 				'{"id":"c2","type":"prompt","streamingBehavior":"followUp","message":"hi"}',

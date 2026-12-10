@@ -1,4 +1,5 @@
 import * as Arr from "effect/Array";
+import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Record from "effect/Record";
@@ -119,7 +120,7 @@ const cosine = (left: Vector, right: Vector) => {
 	const dot = Arr.reduce([...left], 0, (sum, [term, weight]) => sum + weight * (right.get(term) ?? 0));
 	const length = norm(left) * norm(right);
 
-	return length === 0 ? 0 : dot / length;
+	return Option.getOrElse(Num.divide(dot, length), () => 0);
 };
 
 const byScore = Order.mapInput(Order.Number, ({ score }: Ranked) => score);
@@ -134,7 +135,7 @@ export const rank = ({ prompt, corpus }: { prompt: string; corpus: Corpus }): Re
 const placeOf = (ranking: ReadonlyArray<Ranked>, name: string) => {
 	const index = Arr.findFirstIndex(ranking, (entry) => entry.name === name && entry.score > 0);
 
-	return Option.map(index, (at) => at + 1);
+	return Option.map(index, Num.increment);
 };
 
 const quote = (prompt: string) => `"${prompt}"`;

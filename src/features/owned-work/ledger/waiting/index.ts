@@ -81,7 +81,9 @@ const waitOn =
 
 const messageQueued = (ctx: Pick<ExtensionContext, "hasPendingMessages">): Effect.Effect<void> =>
 	Effect.suspend(() =>
-		ctx.hasPendingMessages() ? Effect.void : Effect.andThen(Effect.sleep(Duration.millis(250)), messageQueued(ctx)),
+		ctx.hasPendingMessages()
+			? Effect.void
+			: Duration.millis(250).pipe(Effect.sleep, Effect.andThen(messageQueued(ctx))),
 	);
 
 const aborted = (signal: AbortSignal | undefined): Effect.Effect<void> =>

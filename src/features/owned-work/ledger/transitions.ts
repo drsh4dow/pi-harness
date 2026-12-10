@@ -117,7 +117,10 @@ const spawned = (state: LedgerState, ref: WorkRef, terminal: TerminalAddress): S
 		draft.commands.push(Command.Kill({ terminal }), Command.StopSlice({ ref }));
 	}
 
-	for (const holder of Option.toArray(Option.filter(Draft.holderOf(draft, work), () => Draft.isLive(work)))) {
+	for (const holder of Draft.holderOf(draft, work).pipe(
+		Option.filter(() => Draft.isLive(work)),
+		Option.toArray,
+	)) {
 		Groups.showInGroup(draft, holder, [work]);
 	}
 
@@ -150,9 +153,9 @@ const endWork = (draft: Draft, work: Work, end: TerminalEnd): void => {
 				() => Draft.isLive(delegate),
 			),
 		Watch: (watch) =>
-			Option.map(
-				Option.filter(watch.spawn, () => Draft.isLive(watch)),
-				({ terminal }) => Command.ReadTail({ watch, terminal, end }),
+			watch.spawn.pipe(
+				Option.filter(() => Draft.isLive(watch)),
+				Option.map(({ terminal }) => Command.ReadTail({ watch, terminal, end })),
 			),
 		Serve: (serve) => {
 			Draft.settle(draft, serve, { outcome: Draft.failure(end), end: Option.some(end) });
@@ -228,7 +231,7 @@ const watchEnded = (state: LedgerState, { ref, end, tail }: WatchEnd): Woke => {
 const deadlinePassed = (state: LedgerState, ref: WorkRef): Woke => {
 	const draft = Draft.of(state);
 
-	for (const after of Option.toArray(Option.flatMap(Draft.find(draft, ref), deadlineOf))) {
+	for (const after of Draft.find(draft, ref).pipe(Option.flatMap(deadlineOf), Option.toArray)) {
 		Draft.halt(draft, ref, FailReason.Deadline({ after }));
 	}
 

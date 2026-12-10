@@ -128,11 +128,11 @@ describe.each([true, false])("with all: %p", (all) => {
 	test.each(lookupRows)("$name", ({ answerPerCall, expect: wanted }) => {
 		const { calls, resolve } = resolveFrom(answerPerCall);
 
-		return Effect.runPromise(
-			Effect.map(lookedUp(resolve, all), (text) => {
-				expect({ got: text, calls: calls.count }).toEqual(wanted);
-			}),
-		);
+		return Effect.gen(function* () {
+			const text = yield* lookedUp(resolve, all);
+
+			expect({ got: text, calls: calls.count }).toEqual(wanted);
+		}).pipe(Effect.runPromise);
 	});
 });
 
@@ -153,7 +153,8 @@ afterAll(() => local.stop(true));
 test("Exa is asked once when its DNS answer is a private address", () => {
 	const { calls, resolve } = resolveFrom([["127.0.0.1"]]);
 	const key = Option.some(Redacted.make("test-key"));
-	const exa = Layer.provide(exaLayerWith(key), guardedHttp(transportWith(resolve)));
+	const http = guardedHttp(transportWith(resolve));
+	const exa = key.pipe(exaLayerWith, Layer.provide(http));
 
 	return Effect.runPromise(
 		Effect.gen(function* () {

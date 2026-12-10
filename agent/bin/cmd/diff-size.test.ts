@@ -79,25 +79,25 @@ test.each([
 	{ name: "sizes the branch against the base it names", args: ["main"] },
 	{ name: "sizes the branch against the default branch when it names no base", args: [] },
 ])("diff-size $name, by kind of path, from the merge base", ({ args }) =>
-	Effect.runPromise(
-		Effect.map(diffSize(repo, args), (got) => {
-			expect(got).toEqual({
-				code: 0,
-				lines: [`size: production +4 -1, tests +3 -0, docs +1 -0, other +9 -0 (base ${built.base})`],
-			});
-		}),
-	),
+	Effect.gen(function* () {
+		const got = yield* diffSize(repo, args);
+
+		expect(got).toEqual({
+			code: 0,
+			lines: [`size: production +4 -1, tests +3 -0, docs +1 -0, other +9 -0 (base ${built.base})`],
+		});
+	}).pipe(Effect.runPromise),
 );
 
 test("diff-size sizes the head it names in place of HEAD", () =>
-	Effect.runPromise(
-		Effect.map(diffSize(repo, ["work", "main"]), (got) => {
-			expect(got).toEqual({
-				code: 0,
-				lines: [`size: production +1 -0, tests +0 -0, docs +0 -0, other +0 -0 (base ${built.base})`],
-			});
-		}),
-	));
+	Effect.gen(function* () {
+		const got = yield* diffSize(repo, ["work", "main"]);
+
+		expect(got).toEqual({
+			code: 0,
+			lines: [`size: production +1 -0, tests +0 -0, docs +0 -0, other +0 -0 (base ${built.base})`],
+		});
+	}).pipe(Effect.runPromise));
 
 test("diff-size reads .gitattributes from the head it names, not from the checkout", () =>
 	Effect.runPromise(
@@ -124,9 +124,9 @@ test.each([
 	{ name: "an unknown base", cwd: repo, args: ["nope"] },
 	{ name: "a folder outside a git repository", cwd: scratch, args: [] },
 ])("diff-size in $name prints one line on what is wrong and fails", ({ cwd, args }) =>
-	Effect.runPromise(
-		Effect.map(diffSize(cwd, args), ({ code, lines }) => {
-			expect({ failed: code !== 0, lines: lines.length }).toEqual({ failed: true, lines: 1 });
-		}),
-	),
+	Effect.gen(function* () {
+		const { code, lines } = yield* diffSize(cwd, args);
+
+		expect({ failed: code !== 0, lines: lines.length }).toEqual({ failed: true, lines: 1 });
+	}).pipe(Effect.runPromise),
 );

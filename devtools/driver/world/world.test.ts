@@ -229,7 +229,10 @@ test("openWorld: the agent folder links into agentDir, but auth.json, which link
 				during: ({ layout: { agent } }) =>
 					Effect.flatMap(fs.readDirectory(agent), (names) =>
 						Effect.forEach(names, (name) =>
-							Effect.map(Effect.option(fs.readLink(`${agent}/${name}`)), (target) => [name, target] as const),
+							fs.readLink(`${agent}/${name}`).pipe(
+								Effect.option,
+								Effect.map((target) => [name, target] as const),
+							),
 						),
 					),
 			});

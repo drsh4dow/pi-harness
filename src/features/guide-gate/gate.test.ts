@@ -104,55 +104,46 @@ const heldFor = ({
 	);
 
 test("an owner's commit is held for the hidden skill and the playbook", () =>
-	run(
-		Effect.map(heldFor({ role: "owner", fired: commit, read: [] }), (held) => {
-			expect(held).toEqual(Option.some(["writing-good-commits", "code-simplification"]));
-		}),
-	));
+	Effect.gen(function* () {
+		const held = yield* heldFor({ role: "owner", fired: commit, read: [] });
+
+		expect(held).toEqual(Option.some(["writing-good-commits", "code-simplification"]));
+	}).pipe(run));
 
 test("a leaf's commit is held for the hidden skill, never for the playbook", () =>
-	run(
-		Effect.map(heldFor({ role: "leaf", fired: commit, read: [] }), (held) => {
-			expect(held).toEqual(Option.some(["writing-good-commits"]));
-		}),
-	));
+	Effect.gen(function* () {
+		const held = yield* heldFor({ role: "leaf", fired: commit, read: [] });
+
+		expect(held).toEqual(Option.some(["writing-good-commits"]));
+	}).pipe(run));
 
 test("a PR is held for a hidden playbook and a hidden skill scoped to the root and owners, but not for a leaf", () =>
-	run(
-		Effect.map(
-			Effect.forEach(["root", "leaf"] satisfies ReadonlyArray<Role>, (role) =>
-				heldFor({ role, fired: pr, read: [] }),
-			),
-			(held) => {
-				expect(held).toEqual([Option.some(["opening-a-pr", "no-comments"]), Option.none()]);
-			},
-		),
-	));
+	Effect.gen(function* () {
+		const held = yield* Effect.forEach(["root", "leaf"] satisfies ReadonlyArray<Role>, (role) =>
+			heldFor({ role, fired: pr, read: [] }),
+		);
+
+		expect(held).toEqual([Option.some(["opening-a-pr", "no-comments"]), Option.none()]);
+	}).pipe(run));
 
 test("a visible skill is held for every role, as before", () => {
 	const roles: ReadonlyArray<Role> = ["root", "owner", "leaf"];
 
-	return run(
-		Effect.map(
-			Effect.forEach(roles, (role) => heldFor({ role, fired: tsEdit, read: [] })),
-			(held) => {
-				expect(held).toEqual(Arr.map(roles, () => Option.some(["typescript-best-practices"])));
-			},
-		),
-	);
+	return Effect.gen(function* () {
+		const held = yield* Effect.forEach(roles, (role) => heldFor({ role, fired: tsEdit, read: [] }));
+
+		expect(held).toEqual(Arr.map(roles, () => Option.some(["typescript-best-practices"])));
+	}).pipe(run);
 });
 
 test("a hidden guide already read is not named again", () =>
-	run(
-		Effect.map(
-			Effect.forEach(["owner", "leaf"] satisfies ReadonlyArray<Role>, (role) =>
-				heldFor({ role, fired: commit, read: ["writing-good-commits"] }),
-			),
-			(held) => {
-				expect(held).toEqual([Option.some(["code-simplification"]), Option.none()]);
-			},
-		),
-	));
+	Effect.gen(function* () {
+		const held = yield* Effect.forEach(["owner", "leaf"] satisfies ReadonlyArray<Role>, (role) =>
+			heldFor({ role, fired: commit, read: ["writing-good-commits"] }),
+		);
+
+		expect(held).toEqual([Option.some(["code-simplification"]), Option.none()]);
+	}).pipe(run));
 
 test("the listed guides are the names in the principles, playbooks and skills lists of a prompt", () => {
 	const prompt = Arr.join(

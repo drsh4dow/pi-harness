@@ -144,7 +144,7 @@ const writeConfig = Effect.fn("writeConfig")(function* (layout: Layout, setup: R
 	const readHuman = (file: string) =>
 		Effect.flatMap(fs.exists(`${humanAgent}/${file}`), (exists) =>
 			exists
-				? Effect.asSome(Effect.flatMap(fs.readFileString(`${humanAgent}/${file}`), decodeJson))
+				? fs.readFileString(`${humanAgent}/${file}`).pipe(Effect.flatMap(decodeJson), Effect.asSome)
 				: Effect.succeedNone,
 		);
 

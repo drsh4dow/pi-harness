@@ -18,9 +18,9 @@ const onWork: Repository = {
 const onMain: Repository = { ...onWork, current: Option.some("main"), upstream: Option.some("refs/heads/main") };
 
 const outcome = (args: ReadonlyArray<string>, repository: Repository) =>
-	Option.match(
-		Option.flatMap(pushPlanOf(args), (plan) => refusalOf({ plan, repository })),
-		{ onNone: () => "pass", onSome: (why) => Arr.headNonEmpty(Str.split(why, "\n")) },
+	pushPlanOf(args).pipe(
+		Option.flatMap((plan) => refusalOf({ plan, repository })),
+		Option.match({ onNone: () => "pass", onSome: (why) => Arr.headNonEmpty(Str.split(why, "\n")) }),
 	);
 
 const refusedTo = (branch: string) => `push guard: refused a push to ${branch}, a shared branch.`;

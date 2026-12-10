@@ -44,10 +44,9 @@ const npmRead = (url: URL) => {
 	const at = `${groups?.["name"] ?? ""}@${groups?.["version"] ?? "latest"}`;
 	const tries = Arr.map(readmeNames, (file) => got(`https://cdn.jsdelivr.net/npm/${at}/${file}`));
 
-	return unlessGone(
-		Effect.map(Effect.firstSuccessOf(tries), (page) =>
-			rendered({ finalUrl: page.finalUrl, title: `${at} README`, text: textOf(page) }),
-		),
+	return Effect.firstSuccessOf(tries).pipe(
+		Effect.map((page) => rendered({ finalUrl: page.finalUrl, title: `${at} README`, text: textOf(page) })),
+		unlessGone,
 	);
 };
 
@@ -99,7 +98,12 @@ const hnRead = (url: URL) =>
 		const id = url.searchParams.get("id") ?? "";
 		const item = yield* Effect.flatMap(got(`https://hn.algolia.com/api/v1/items/${id}`), decoded(HnItem));
 		const title = item.title ?? `Hacker News item ${id}`;
-		const link = Option.getOrElse(Option.map(Option.fromNullishOr(item.url), linkHtml), () => "");
+
+		const link = Option.fromNullishOr(item.url).pipe(
+			Option.map(linkHtml),
+			Option.getOrElse(() => ""),
+		);
+
 		const comments = Arr.join(Arr.map(item.children, hnThread), "");
 		const text = yield* threadText(url.href, title, `${link}${hnPost(item)}<hr>${comments}`);
 
@@ -187,10 +191,13 @@ const isNotAppShell = (page: Fetched) => page.mime !== "text/html";
 
 const docsifyCopy = (file: URL) =>
 	Effect.flatMap(got(file.href).pipe(unlessGone), (copy) =>
-		Option.match(Option.filter(copy, isNotAppShell), {
-			onNone: () => Effect.succeedNone,
-			onSome: (page) => Effect.asSome(pageOf(page)),
-		}),
+		copy.pipe(
+			Option.filter(isNotAppShell),
+			Option.match({
+				onNone: () => Effect.succeedNone,
+				onSome: (page) => Effect.asSome(pageOf(page)),
+			}),
+		),
 	);
 
 const docsifyRead = (url: URL) =>

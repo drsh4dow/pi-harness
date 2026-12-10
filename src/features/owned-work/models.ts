@@ -159,11 +159,12 @@ const registeredAs = (ctx: ModelCaller, key: ModelKey) => {
 		);
 	}
 
-	return Effect.succeed(
-		Option.match(Arr.head(matches), {
+	return Arr.head(matches).pipe(
+		Option.match({
 			onNone: () => splitAtFirstSlash(key),
 			onSome: ({ provider, id }): RegistryEntry => ({ provider, id }),
 		}),
+		Effect.succeed,
 	);
 };
 

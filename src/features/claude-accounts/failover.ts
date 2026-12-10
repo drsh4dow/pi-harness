@@ -33,9 +33,9 @@ const failoverFrom = ({
 	readonly now: DateTime.Utc;
 }): Failover => {
 	const backAt = (on: Model<Api>) =>
-		Option.getOrElse(
-			Option.flatMapNullishOr(accountOf(on.provider), ({ id }) => limits.get(id)),
-			() => now,
+		accountOf(on.provider).pipe(
+			Option.flatMapNullishOr(({ id }) => limits.get(id)),
+			Option.getOrElse(() => now),
 		);
 
 	const open = Arr.findFirst(chain, (on) => !DateTime.isGreaterThan(backAt(on), now));
@@ -102,7 +102,7 @@ const waitFor = (ctx: Session, model: Model<Api>, until: DateTime.Utc) =>
 	Effect.gen(function* () {
 		const now = yield* DateTime.now;
 		const clock = clockOf(until);
-		const backIn = Effect.as(Effect.sleep(DateTime.distance(now, until)), true);
+		const backIn = now.pipe(DateTime.distance(until), Effect.sleep, Effect.as(true));
 
 		ctx.ui.notify(
 			`Every Claude account this session may use is rate-limited. Waiting until ${clock}, when ${model.provider} is back.`,

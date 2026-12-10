@@ -107,7 +107,7 @@ export const askClaude = Effect.fn("askClaude")(function* ({
 			const turn = turnOf(MutableRef.get(limits), sentAt);
 
 			if (turn.kind === "wait") {
-				yield* Effect.sleep(DateTime.distance(sentAt, turn.until));
+				yield* sentAt.pipe(DateTime.distance(turn.until), Effect.sleep);
 
 				return yield* ask(call);
 			}

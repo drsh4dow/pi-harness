@@ -116,7 +116,7 @@ export const hcOf = (world: HcWorld) => {
 		waitForOutput: () => Effect.succeed(true),
 		read: () => Effect.succeed(printed),
 		follow: world.listening.open,
-		notices: Stream.unwrap(Effect.as(world.listening.await, queued)),
+		notices: world.listening.await.pipe(Effect.as(queued), Stream.unwrap),
 	});
 };
 

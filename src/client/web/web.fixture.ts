@@ -42,7 +42,7 @@ export const checkRow =
 			expect(missingParts(got, row)).toEqual({ lacking: [], unwanted: [] });
 		});
 
-		return Effect.runPromise(Effect.provide(check, webFor(row)));
+		return check.pipe(Effect.provide(webFor(row)), Effect.runPromise);
 	};
 
 const bodyView = (page: Page) =>

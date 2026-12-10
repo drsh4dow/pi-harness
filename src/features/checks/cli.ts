@@ -32,7 +32,7 @@ const home = Config.String("HOME");
 
 const checkSlots = Config.withDefault(Config.Int("PI_CHECK_SLOTS"), checkSlotsFor(navigator.hardwareConcurrency));
 
-const poll = Config.map(Config.withDefault(Config.Int("PI_CHECK_POLL_MS"), 1000), Duration.millis);
+const poll = Config.Int("PI_CHECK_POLL_MS").pipe(Config.withDefault(1000), Config.map(Duration.millis));
 
 const checkOptions = new Set(["--nice", "--fresh"]);
 
