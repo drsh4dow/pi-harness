@@ -95,6 +95,7 @@ export const childExtensions: ReadonlyArray<string> = [
 	`${extensionsFolder}/loaded/index.ts`,
 	`${extensionsFolder}/guide-gate/index.ts`,
 	`${extensionsFolder}/orchestrator-guard/index.ts`,
+	`${extensionsFolder}/usage-ledger/index.ts`,
 ];
 
 const stagedOf = (brief: Brief, session: ChildSession): StagedBrief => {
