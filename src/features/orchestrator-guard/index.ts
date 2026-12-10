@@ -7,7 +7,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type StagedBrief, piHost, readStagedBrief } from "#src/client/pi/index.ts";
+import { piHost, readStagedBrief } from "#src/client/pi/index.ts";
 import { type Role, selfFromEnv } from "#src/features/owned-work/index.ts";
 import { type ToolUse, publishes } from "./publish.ts";
 
@@ -16,14 +16,6 @@ type Env = Readonly<Record<string, string | undefined>>;
 interface Caller {
 	readonly cwd: string;
 	readonly sessionManager: Pick<ExtensionContext["sessionManager"], "getSessionDir" | "getSessionId">;
-}
-
-interface Session<Failure, Services> {
-	readonly role: Role;
-	readonly cwd: string;
-	readonly home: Option.Option<string>;
-	readonly sessionFolder: Option.Option<string>;
-	readonly brief: Effect.Effect<StagedBrief, Failure, Services>;
 }
 
 interface Edit {
@@ -74,11 +66,11 @@ const isOwnState = Effect.fn("isOwnState")(function* ({
 	readonly edit: Edit;
 	readonly cwd: string;
 	readonly home: string;
-	readonly sessionFolder: Option.Option<string>;
+	readonly sessionFolder: string;
 }) {
 	const path = yield* Path.Path;
 	const target = yield* targetOf({ typed: edit.path, cwd, home });
-	const own = [`${home}/.local/state/pi-agent`, ...Option.toArray(sessionFolder), "/tmp"];
+	const own = [`${home}/.local/state/pi-agent`, sessionFolder, "/tmp"];
 
 	return Arr.some(Arr.filter(own, Str.isNonEmpty), (folder) => {
 		const resolved = path.resolve(folder);
@@ -93,21 +85,25 @@ export const refusalOf = ({ tool, path }: Edit) =>
 export const publishRefusal =
 	"The harness refused this command. Your brief does not allow committing or publishing, so you run no `git commit`, `git push`, `gh pr create` or `gh pr merge`. Name the needed action in your answer instead, and your parent takes it.";
 
-const allowsPublish = <Failure, Services>(brief: Session<Failure, Services>["brief"]) =>
-	brief.pipe(
+const allowsPublish = ({ sessionManager }: Caller) =>
+	readStagedBrief({ dir: sessionManager.getSessionDir(), id: sessionManager.getSessionId() }).pipe(
 		Effect.map((staged) => staged.role === "leaf" && staged.allowPublish === true),
 		Effect.orElseSucceed(() => false),
 	);
 
-const refusal = Effect.fn("refusal")(function* <Failure, Services>({
-	session,
+const refusal = Effect.fn("refusal")(function* ({
+	role,
+	env,
+	ctx,
 	call,
 }: {
-	readonly session: Session<Failure, Services>;
+	readonly role: Role;
+	readonly env: Env;
+	readonly ctx: Caller;
 	readonly call: ToolUse;
 }) {
-	if (session.role === "leaf") {
-		return publishes(call) && !(yield* allowsPublish(session.brief)) ? Option.some(publishRefusal) : Option.none();
+	if (role === "leaf") {
+		return publishes(call) && !(yield* allowsPublish(ctx)) ? Option.some(publishRefusal) : Option.none();
 	}
 
 	const edit = editOf(call);
@@ -116,15 +112,12 @@ const refusal = Effect.fn("refusal")(function* <Failure, Services>({
 		return Option.none();
 	}
 
+	const home = env["HOME"];
+
 	const own =
-		Option.isSome(session.home) &&
+		home !== undefined &&
 		(yield* Effect.orElseSucceed(
-			isOwnState({
-				edit: edit.value,
-				cwd: session.cwd,
-				home: session.home.value,
-				sessionFolder: session.sessionFolder,
-			}),
+			isOwnState({ edit: edit.value, cwd: ctx.cwd, home, sessionFolder: ctx.sessionManager.getSessionDir() }),
 			() => false,
 		));
 
@@ -141,18 +134,7 @@ const decide = Effect.fn("decide")(function* ({
 	readonly ctx: Caller;
 }) {
 	const { role } = yield* selfFromEnv(env);
-	const { cwd, sessionManager } = ctx;
-
-	const reason = yield* refusal({
-		session: {
-			role,
-			cwd,
-			home: Option.fromNullishOr(env["HOME"]),
-			sessionFolder: Option.some(sessionManager.getSessionDir()),
-			brief: readStagedBrief({ dir: sessionManager.getSessionDir(), id: sessionManager.getSessionId() }),
-		},
-		call: event,
-	});
+	const reason = yield* refusal({ role, env, ctx, call: event });
 
 	return Option.map(reason, (why): ToolCallEventResult => ({ block: true, reason: why }));
 });
