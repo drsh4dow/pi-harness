@@ -7,7 +7,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type ChildPi, type PiCli, type PiSessions, type StagedBrief, stepsFileOf } from "#src/client/pi/index.ts";
+import { type ChildPi, type PiCli, type StagedBrief, stepsFileOf } from "#src/client/pi/index.ts";
 import { type RunSpec, terminalNameOf } from "#src/client/terminals/index.ts";
 import type { Brief, ChildSession } from "./work.ts";
 
@@ -151,8 +151,3 @@ export const launch = (cli: PiCliService) => (request: LaunchRequest) => {
 		env: { ...request.passEnv, ...env, ...publishEnv(brief.allowPublish === true) },
 	}));
 };
-
-export const readReply =
-	(sessions: (typeof PiSessions)["Service"]) =>
-	({ session }: { readonly session: ChildSession; readonly model: Brief["model"] }) =>
-		sessions.readAnswer(session);

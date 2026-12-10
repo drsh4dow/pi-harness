@@ -9,7 +9,6 @@ import type { VerdictRecord } from "#src/client/github/index.ts";
 import { type TerminalAddress, TerminalEnd } from "#src/client/terminals/index.ts";
 import type { Role } from "./child.ts";
 import {
-	type Brief,
 	type ChildSession,
 	FailReason,
 	type Handle,
@@ -42,7 +41,6 @@ export type Command = Data.TaggedEnum<{
 	ReadAnswer: {
 		readonly ref: WorkRef;
 		readonly session: ChildSession;
-		readonly model: Brief["model"];
 		readonly end: TerminalEnd;
 	};
 	ReadTail: { readonly watch: WatchWork; readonly terminal: TerminalAddress; readonly end: TerminalEnd };

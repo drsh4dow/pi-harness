@@ -147,7 +147,6 @@ const endWork = (draft: Draft, work: Work, end: TerminalEnd): void => {
 				Command.ReadAnswer({
 					ref: delegate.ref,
 					session: delegate.childSession,
-					model: delegate.brief.model,
 					end,
 				}),
 				() => Draft.isLive(delegate),
