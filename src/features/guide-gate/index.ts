@@ -35,6 +35,8 @@ export {
 	stringArg,
 } from "./events.ts";
 
+export { heldBack, reasonOf } from "./gate.ts";
+
 export { listedIn } from "./listed.ts";
 
 interface Sources {
