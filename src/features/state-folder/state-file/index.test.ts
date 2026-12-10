@@ -52,6 +52,15 @@ test("STATE.md with the six sections in order and nothing else passes", () => {
 	expect(problemsOf(sections)).toEqual([]);
 });
 
+test("the fix names the plain line to write when nothing waits, and that line passes", () => {
+	const line = "Nothing waits on you.";
+
+	expect(stateCheck.fix()).toContain(
+		`With nothing waiting, write \`${line}\` as a plain line under ## Waiting on you.`,
+	);
+	expect(problemsOf(Str.replace("## Waiting on you\n", `## Waiting on you\n${line}\n`)(sections))).toEqual([]);
+});
+
 test("STATE.md with other sections and text between the six passes", () => {
 	const text = Str.replace(
 		"## Steps\n",
