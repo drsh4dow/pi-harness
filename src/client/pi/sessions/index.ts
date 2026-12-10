@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema";
 
 export { appendedLines, sessionFileById } from "./follow.ts";
 
-export { spendSince } from "./spend.ts";
+export { repliesBetween } from "./spend.ts";
 
 export interface SessionAddress {
 	readonly id: string;

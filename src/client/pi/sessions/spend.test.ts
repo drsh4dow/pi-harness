@@ -5,15 +5,18 @@ import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Order from "effect/Order";
 import * as Path from "effect/Path";
 import * as Rec from "effect/Record";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import { spendSince } from "./index.ts";
+import { repliesBetween } from "./index.ts";
 
 const scratch = scratchFolder("pi-sessions-spend");
 
 const since = DateTime.makeUnsafe("2026-10-11T12:00:00Z");
+
+const until = DateTime.makeUnsafe("2026-11-09T00:00:00Z");
 
 const at = (iso: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(iso));
 
@@ -42,11 +45,16 @@ const sessionsWith = (name: string, files: Readonly<Record<string, ReadonlyArray
 		return root;
 	});
 
+const byCost = Order.mapInput(Order.Number, ({ cost }: Reply) => cost);
+
 const mixed = {
 	"--home--/one.jsonl": [
 		`{"type":"model_change","provider":"openai"}`,
 		replyLine({ provider: "openai", timestamp: at("2026-11-01T00:00:00Z"), cost: 1.25 }),
 		replyLine({ provider: "openai", timestamp: at("2026-09-01T00:00:00Z"), cost: 100 }),
+		replyLine({ provider: "openai", timestamp: DateTime.toEpochMillis(since), cost: 2 }),
+		replyLine({ provider: "openai", timestamp: DateTime.toEpochMillis(until) - 1, cost: 3 }),
+		replyLine({ provider: "openai", timestamp: DateTime.toEpochMillis(until), cost: 200 }),
 		replyLine({ provider: "ultra-a", timestamp: at("2026-11-01T00:00:00Z"), cost: 7 }),
 		replyLine({ provider: "google", timestamp: at("2026-11-02T00:00:00Z"), cost: 0.25 }),
 		replyLine({ provider: "google", timestamp: at("2026-09-02T00:00:00Z"), cost: 50 }),
@@ -54,23 +62,25 @@ const mixed = {
 		"not json",
 	],
 	"--home--/delegates/child.jsonl": [
-		replyLine({ provider: "openai", timestamp: at("2026-11-09T00:00:00Z"), cost: 0.5 }),
-		replyLine({ provider: "google", timestamp: at("2026-11-09T00:00:00Z"), cost: 0.5 }),
+		replyLine({ provider: "openai", timestamp: at("2026-11-08T00:00:00Z"), cost: 0.5 }),
+		replyLine({ provider: "google", timestamp: at("2026-11-09T00:00:01Z"), cost: 300 }),
 	],
-	"--home--/notes.txt": [replyLine({ provider: "openai", timestamp: at("2026-11-09T00:00:00Z"), cost: 9 })],
+	"--home--/notes.txt": [replyLine({ provider: "openai", timestamp: at("2026-11-08T00:00:00Z"), cost: 9 })],
 };
 
-test("one read sums each provider's replies since the cutoff, in root and delegate sessions alike", () =>
+test("one read lists the asked providers' replies from the cutoff up to, not including, the end, in root and delegate sessions alike", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const root = yield* sessionsWith("mixed", mixed);
-			const spendOf = yield* spendSince({ root, providers: ["google", "openai", "mistral"], since });
+			const replies = yield* repliesBetween({ root, providers: ["google", "openai", "mistral"], since, until });
 
-			expect({ google: spendOf("google"), openai: spendOf("openai"), mistral: spendOf("mistral") }).toEqual({
-				google: { usd: 0.75, replies: 2 },
-				openai: { usd: 1.75, replies: 2 },
-				mistral: { usd: 0, replies: 0 },
-			});
+			expect(Arr.sort(replies, byCost)).toEqual([
+				{ provider: "google", timestamp: at("2026-11-02T00:00:00Z"), cost: 0.25 },
+				{ provider: "openai", timestamp: at("2026-11-08T00:00:00Z"), cost: 0.5 },
+				{ provider: "openai", timestamp: at("2026-11-01T00:00:00Z"), cost: 1.25 },
+				{ provider: "openai", timestamp: DateTime.toEpochMillis(since), cost: 2 },
+				{ provider: "openai", timestamp: DateTime.toEpochMillis(until) - 1, cost: 3 },
+			]);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
@@ -79,22 +89,25 @@ test("a session file last written before the cutoff is not read", () =>
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 			const line = replyLine({ provider: "openai", timestamp: at("2026-11-01T00:00:00Z"), cost: 3 });
-			const root = yield* sessionsWith("stale", { "old.jsonl": [line] });
+			const root = yield* sessionsWith("stale", { "old.jsonl": [line], "new.jsonl": [line] });
 			const longAgo = DateTime.toDate(DateTime.makeUnsafe("2026-09-01T00:00:00Z"));
+			const lately = DateTime.toDate(DateTime.makeUnsafe("2026-11-01T00:00:00Z"));
 
 			yield* fs.utimes(`${root}/old.jsonl`, longAgo, longAgo);
+			yield* fs.utimes(`${root}/new.jsonl`, lately, lately);
 
-			const spendOf = yield* spendSince({ root, providers: ["openai"], since });
+			const replies = yield* repliesBetween({ root, providers: ["openai"], since, until });
 
-			expect(spendOf("openai")).toEqual({ usd: 0, replies: 0 });
+			expect(replies).toEqual([{ provider: "openai", timestamp: at("2026-11-01T00:00:00Z"), cost: 3 }]);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
 test("a missing sessions folder fails with its path", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const got = yield* Effect.flip(spendSince({ root: `${scratch}/absent`, providers: ["openai"], since }));
+			const absent = `${scratch}/absent`;
+			const got = yield* Effect.flip(repliesBetween({ root: absent, providers: ["openai"], since, until }));
 
-			expect(got.path).toBe(`${scratch}/absent`);
+			expect(got.path).toBe(absent);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));

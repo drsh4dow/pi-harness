@@ -117,6 +117,7 @@ Terms from the usage feature, which shows `/usage`.
 - **Note.** A row that shows a value with no limit to fill. A quiet note tells of something switched off and reads dimmed.
 - **Probe.** A one-token message to a Claude account that cannot read the usage page, whose reply carries the rate-limit windows.
 - **Estimate.** What pi priced its own replies at, from the models' list prices. It leaves out every other client that uses the same key.
+- **Usage ledger.** The folder under the user agent folder where root and delegate sessions append each priced assistant reply to a daily TSV file as it ends, with a one-time backfill file for earlier session history. `/usage` reads its last 30 days for **Estimate** rows and removes older day files. Not the owned-work **Ledger**, and unlike **Spend**, it spans all sessions rather than one session tree.
 - **Window.** A rate-limit window of an account's plan, such as five hours or a week, with the percent of it the account has used and when it resets.
 - **Money.** An amount given as a whole number of a currency's minor unit and the exponent that places its decimal point, such as 884857 at exponent 2 for $8,848.57.
 - **Extra usage.** What a Claude account spends past its plan's limits this month, against its monthly cap when it has one. It is on, or off with Anthropic's reason.
