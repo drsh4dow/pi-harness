@@ -212,7 +212,11 @@ export class NoJobs extends Schema.TaggedError<NoJobs, { readonly brand: unique 
 	refs: Schema.Array(Schema.String),
 }) {}
 
-export type LedgerError = UnknownRef | NotYours | NoJobs;
+export class RepeatWait extends Schema.TaggedError<RepeatWait, { readonly brand: unique symbol }>()("RepeatWait", {
+	running: Schema.Array(Schema.String),
+}) {}
+
+export type LedgerError = UnknownRef | NotYours | NoJobs | RepeatWait;
 
 export type SpawnError = HcError | PlatformError.PlatformError;
 

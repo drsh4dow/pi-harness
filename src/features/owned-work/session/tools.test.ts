@@ -211,6 +211,7 @@ const commandRuntime = piHost(
 					return startedHandle;
 				}),
 			wait: (_scope, stop) => Effect.as(stop, { results: [], running: [WorkRef("watch-1")] }),
+			waitEnded: () => Effect.void,
 		}),
 		Layer.mock(Gh)({}),
 		Layer.mock(ClaudeUsage)({}),

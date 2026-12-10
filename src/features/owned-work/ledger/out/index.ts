@@ -234,6 +234,8 @@ const errorText = (error: LedgerFailure | BadDelegate): string =>
 			`${by} runs under the name "${wanted}"; pick another name, or wait for ${by} to settle`,
 		NotYours: ({ ref, why }) => `${ref}: ${why}`,
 		NoJobs: ({ refs }) => `a group needs a delegate or a watch, and ${Arr.join(refs, ", ")} are only serves`,
+		RepeatWait: ({ running }) =>
+			`nothing changed since your last wait timed out, with ${Arr.join(running, ", ")} still running. End your turn, and each result wakes you.`,
 		HcError: ({ method, kind, message }) => `hc ${method} failed (${kind}): ${message}`,
 		PlatformError: ({ message }) => message,
 	});

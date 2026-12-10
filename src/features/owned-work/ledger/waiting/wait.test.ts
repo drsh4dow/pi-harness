@@ -9,13 +9,139 @@ import { exit, sessionRoot } from "#src/features/owned-work/ledger/world.fixture
 import { messageOf } from "#src/features/owned-work/session/index.ts";
 import { Outcome, WorkRef } from "#src/features/owned-work/work.ts";
 import { Waiting } from "./index.ts";
-import { peekStarts, together, waitEnds, waitReturns, waitStarts, waitStops, waitsBlocking } from "./wait.fixture.ts";
+import {
+	peekStarts,
+	together,
+	waitEnds,
+	waitReturns,
+	waitStarts,
+	waitStops,
+	waitTimedOut,
+	waitToolReturns,
+	waitsBlocking,
+} from "./wait.fixture.ts";
 
 const { Hook, Start, Answer, End, TurnEnds, Wakes } = Act;
 
 const runs = Hook({ event: "run starts" });
 
 const fired = (ref: string) => `${ref} fired 0 (log watch.log): tail`;
+
+const stillRun = (refs: string) => `${refs} still run. End your turn and each result wakes you.`;
+
+const repeatRefused = (refs: string) =>
+	`refused: nothing changed since your last wait timed out, with ${refs} still running. End your turn, and each result wakes you.`;
+
+const short = 0.05;
+
+const wouldHang = 3600;
+
+const timesOut = (refs: string) => waitToolReturns({ timeout: short, expect: `none | ${stillRun(refs)}` });
+
+const messageQueued =
+	"A message from the human is queued. If it does not follow this reply, end your turn to receive it.";
+
+const repeatRows: ReadonlyArray<Row> = [
+	{
+		name: "a wait that timed out tells the agent to end its turn, and a wait right after it, for every job or for named ones, is refused at once",
+		role: "owner",
+		acts: [
+			runs,
+			Start({ kind: "watch" }),
+			timesOut("watch-1"),
+			waitToolReturns({ timeout: wouldHang, expect: repeatRefused("watch-1") }),
+			waitToolReturns({ of: ["watch-1"], timeout: wouldHang, expect: repeatRefused("watch-1") }),
+			End({ terminal: "t1", end: exit(0) }),
+			TurnEnds({ expect: `continue: ${fired("watch-1")}` }),
+		],
+	},
+	{
+		name: "a wait after a timed-out one waits again once a job started since",
+		role: "owner",
+		acts: [
+			runs,
+			Start({ kind: "watch" }),
+			timesOut("watch-1"),
+			Start({ kind: "watch", name: "lint" }),
+			timesOut("watch-1, watch-2"),
+			End({ terminal: "t1", end: exit(0) }),
+			End({ terminal: "t2", end: exit(0) }),
+			TurnEnds({ expect: `continue: ${fired("watch-1")}; ${fired("watch-2")}` }),
+		],
+	},
+	{
+		name: "a wait after a timed-out one waits again once a job settled since, and returns its result",
+		role: "owner",
+		acts: [
+			runs,
+			Start({ kind: "watch" }),
+			Start({ kind: "watch", name: "lint" }),
+			timesOut("watch-1, watch-2"),
+			End({ terminal: "t1", end: exit(0) }),
+			waitStarts(["watch-2"]),
+			waitStops,
+			waitReturns(`${fired("watch-1")} | running watch-2`),
+			End({ terminal: "t2", end: exit(0) }),
+			TurnEnds({ expect: `continue: ${fired("watch-2")}` }),
+		],
+	},
+	{
+		name: "a result that settles as a wait times out returns at once in the next wait",
+		role: "owner",
+		acts: [
+			runs,
+			Start({ kind: "watch" }),
+			Start({ kind: "watch", name: "lint" }),
+			End({ terminal: "t1", end: exit(0) }),
+			waitTimedOut,
+			waitStarts(),
+			waitReturns(`${fired("watch-1")} | running watch-2`),
+			End({ terminal: "t2", end: exit(0) }),
+			TurnEnds({ expect: `continue: ${fired("watch-2")}` }),
+		],
+	},
+	{
+		name: "a wait after a timed-out one waits again in the agent's next run",
+		role: "owner",
+		acts: [
+			runs,
+			Start({ kind: "watch" }),
+			timesOut("watch-1"),
+			runs,
+			timesOut("watch-1"),
+			End({ terminal: "t1", end: exit(0) }),
+			TurnEnds({ expect: `continue: ${fired("watch-1")}` }),
+		],
+	},
+	{
+		name: "a wait after one the human stopped with Escape waits again",
+		role: "owner",
+		acts: [
+			runs,
+			Start({ kind: "watch" }),
+			waitToolReturns({ timeout: wouldHang, stoppedBy: "escape", expect: `none | ${stillRun("watch-1")}` }),
+			timesOut("watch-1"),
+			End({ terminal: "t1", end: exit(0) }),
+			TurnEnds({ expect: `continue: ${fired("watch-1")}` }),
+		],
+	},
+	{
+		name: "a wait after one a queued message stopped waits again",
+		role: "owner",
+		acts: [
+			runs,
+			Start({ kind: "watch" }),
+			waitToolReturns({
+				timeout: wouldHang,
+				stoppedBy: "message",
+				expect: `none | ${stillRun("watch-1")} ${messageQueued}`,
+			}),
+			timesOut("watch-1"),
+			End({ terminal: "t1", end: exit(0) }),
+			TurnEnds({ expect: `continue: ${fired("watch-1")}` }),
+		],
+	},
+];
 
 const rows: ReadonlyArray<Row> = [
 	{
@@ -166,7 +292,7 @@ const rows: ReadonlyArray<Row> = [
 	},
 ];
 
-test.each(rows)("$name", (row) => Effect.runPromise(runRow(row)));
+test.each([...rows, ...repeatRows])("$name", (row) => Effect.runPromise(runRow(row)));
 
 test.each([
 	{

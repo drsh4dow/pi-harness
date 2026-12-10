@@ -77,6 +77,7 @@ Terms from the owned-work feature.
 - **Wake.** A message that carries results to an idle agent and starts its next turn.
 - **Wait.** A tool call that keeps the agent's turn until a job it holds settles, then delivers the results due in its reply.
 - **Wait scope.** The jobs one wait is for: those its call names, or every job the agent holds when it names none.
+- **Repeat wait.** A wait called after one that timed out, before a prompt or a wake starts the agent again, while the same jobs run and no result waits. The ledger refuses it and tells the agent to end its turn, so each result arrives as a wake.
 - **Ledger.** The one module that records owned work, who holds it and what was delivered.
 - **Entry kind.** The type a feature gives the session entries it writes. Owned work's also marks the results the ledger hands the agent.
 - **Terminal name.** The name Herdr shows for a delegate, serve or watch: the name its agent gave it.

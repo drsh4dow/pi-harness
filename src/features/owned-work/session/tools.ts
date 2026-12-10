@@ -32,6 +32,7 @@ import {
 	Ledger,
 	Out,
 	ResultsOut,
+	type Waited,
 	Waiting,
 	freshCall,
 	parseContinuation,
@@ -249,7 +250,15 @@ const waitTool = (runtime: Runtime) =>
 			const scope = Option.map(Option.fromUndefinedOr(of), refsOf);
 			const stop = Waiting.stop({ after: Duration.seconds(timeout ?? waitTimeout.default), signal, ctx });
 
-			const tool = Effect.flatMap(Ledger, (ledger) => ledger.wait(scope, stop)).pipe(
+			const timedOut = ({ results, running }: Waited) =>
+				Arr.isReadonlyArrayEmpty(results) &&
+				Arr.isReadonlyArrayNonEmpty(running) &&
+				!ctx.hasPendingMessages() &&
+				signal?.aborted !== true;
+
+			const tool = Effect.flatMap(Ledger, (ledger) =>
+				Effect.tap(ledger.wait(scope, stop), (waited) => ledger.waitEnded(timedOut(waited))),
+			).pipe(
 				Effect.matchEffect({
 					onFailure: (error) => resultOf(Out.error(error), true),
 					onSuccess: (waited) => Waiting.reply(waited, ctx.hasPendingMessages()),

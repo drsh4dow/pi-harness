@@ -4,13 +4,14 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
+import * as Str from "effect/String";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { Groups } from "#src/features/owned-work/ledger/groups/index.ts";
 import { waking } from "#src/features/owned-work/ledger/lifetime/index.ts";
 import { Out } from "#src/features/owned-work/ledger/out/index.ts";
-import { Draft, type LedgerState, type Step } from "#src/features/owned-work/step.ts";
-import type { LedgerError, Settled, WorkRef } from "#src/features/owned-work/work.ts";
+import { Draft, type LedgerState, type Step, type Woke } from "#src/features/owned-work/step.ts";
+import { type LedgerError, RepeatWait, type Settled, type WorkRef } from "#src/features/owned-work/work.ts";
 
 type WaitScope = Option.Option<ReadonlyArray<WorkRef>>;
 
@@ -29,14 +30,32 @@ const withinScope =
 	(ref: WorkRef): boolean =>
 		Option.match(scope, { onNone: () => true, onSome: (refs) => refs.includes(ref) });
 
-const refused = (state: LedgerState, scope: WaitScope): Option.Option<LedgerError> =>
-	Option.flatMap(scope, (refs) => Arr.findFirst(refs, (ref) => Groups.refused(Draft.of(state), ref)));
-
 const over = (state: LedgerState, scope: WaitScope): boolean => {
 	const within = withinScope(scope);
 	const settled = Arr.some(Draft.deliverable(Draft.of(state), within), (work) => !Draft.isServe(work));
 
 	return settled || !Arr.some(waking(state), within);
+};
+
+const sameRunning = Arr.makeEquivalence(Str.Equivalence);
+
+const repeated = (state: LedgerState, scope: WaitScope): Option.Option<LedgerError> =>
+	state.timedOutWait.pipe(
+		Option.filter((last) => sameRunning(last.running, waking(state)) && !over(state, scope)),
+		Option.map(({ running }) => RepeatWait.make({ running })),
+	);
+
+const refused = (state: LedgerState, scope: WaitScope): Option.Option<LedgerError> =>
+	Option.flatMap(scope, (refs) => Arr.findFirst(refs, (ref) => Groups.refused(Draft.of(state), ref))).pipe(
+		Option.orElse(() => repeated(state, scope)),
+	);
+
+const waitEnded = (state: LedgerState, timedOut: boolean): Woke => {
+	const draft = Draft.of(state);
+
+	draft.timedOutWait = timedOut ? Option.some({ running: waking(state) }) : Option.none();
+
+	return Draft.woke(draft);
 };
 
 const take = (state: LedgerState, scope: WaitScope): Step<Waited> => {
@@ -161,4 +180,4 @@ const peekOut = (peeked: Peeked, messagePending: boolean) => ({
 	note: Arr.join(peekNotes(peeked, messagePending), " "),
 });
 
-export const Waiting = { take, peek, waitOn, stop, reply, peekOut };
+export const Waiting = { take, peek, waitOn, waitEnded, stop, reply, peekOut };

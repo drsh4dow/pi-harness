@@ -1,14 +1,24 @@
 import { expect } from "bun:test";
 
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Latch from "effect/Latch";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
+import { BriefSources } from "#src/client/brief-sources/index.ts";
+import { Gh } from "#src/client/github/index.ts";
+import { piHost } from "#src/client/pi/index.ts";
+import { ClaudeUsage } from "#src/client/providers/index.ts";
+import { SourceStamp } from "#src/client/source-stamp/index.ts";
 import { Act } from "#src/features/owned-work/ledger/act.fixture.ts";
+import { Ledger } from "#src/features/owned-work/ledger/index.ts";
 import { Out } from "#src/features/owned-work/ledger/out/index.ts";
 import { type World, showAll } from "#src/features/owned-work/ledger/world.fixture.ts";
+import { Tools } from "#src/features/owned-work/session/index.ts";
 import { type LedgerFailure, WorkRef } from "#src/features/owned-work/work.ts";
 import type { Peeked, Waited } from "./index.ts";
 
@@ -80,6 +90,79 @@ export const waitReturns = (expected: string) =>
 	});
 
 export const waitEnds = Act.Drive({ run: (world) => Effect.asVoid(firstReply(world)) });
+
+const toolHostOf = (world: World) =>
+	piHost(
+		Layer.mergeAll(
+			Layer.succeed(Ledger, world.ledger),
+			Layer.mock(Gh)({}),
+			Layer.mock(BriefSources)({}),
+			Layer.mock(ClaudeUsage)({}),
+			Layer.mock(SourceStamp)({}),
+			NodeServices.layer,
+		),
+	);
+
+type ToolReply = Awaited<ReturnType<ReturnType<typeof Tools.wait>["execute"]>>;
+
+const Refused = Schema.Struct({ message: Schema.String });
+
+const Replied = Schema.Struct({ results: Schema.Array(Schema.Struct({ ref: Schema.String })) });
+
+const showTool = ({ content, details, isError }: ToolReply) => {
+	if (isError) {
+		return Effect.map(Schema.decodeUnknownEffect(Refused)(details), ({ message }) => `refused: ${message}`);
+	}
+
+	return Effect.map(Schema.decodeUnknownEffect(Replied)(details), ({ results }) => {
+		const refs = Arr.map(results, ({ ref }) => ref);
+		const notes = Arr.map(Arr.drop(content, results.length), ({ text }) => text);
+
+		return `${noneIfEmpty(Arr.join(refs, ", "))} | ${Arr.join(notes, " ")}`;
+	});
+};
+
+interface ToolWait {
+	readonly of?: ReadonlyArray<string>;
+	readonly timeout: number;
+	readonly stoppedBy?: "escape" | "message";
+	readonly expect: string;
+}
+
+export const waitToolReturns = ({ of, timeout, stoppedBy, expect: expected }: ToolWait) =>
+	Act.Drive({
+		run: (world) => {
+			const escape = new AbortController();
+			const named = of === undefined ? {} : { of: Arr.map(of, (ref) => ({ ref })) };
+			const ctx = { hasPendingMessages: () => stoppedBy === "message" };
+
+			if (stoppedBy === "escape") {
+				escape.abort();
+			}
+
+			const called = (host: ReturnType<typeof toolHostOf>) =>
+				Effect.promise(() =>
+					Tools.wait(host).execute("call", { ...named, timeout }, escape.signal, undefined, ctx),
+				);
+
+			const shown = Effect.acquireUseRelease(
+				Effect.sync(() => toolHostOf(world)),
+				(host) => Effect.flatMap(called(host), showTool),
+				(host) => Effect.promise(() => host.dispose()),
+			);
+
+			return shown.pipe(
+				Effect.orDie,
+				Effect.flatMap((got) =>
+					Effect.sync(() => {
+						expect(got).toBe(expected);
+					}),
+				),
+			);
+		},
+	});
+
+export const waitTimedOut = Act.Drive({ run: (world) => world.ledger.waitEnded(true) });
 
 export const together = (...acts: ReadonlyArray<Act>) =>
 	Act.Drive({ run: (_world, perform) => Effect.asVoid(Effect.forEach(acts, perform, { concurrency: "unbounded" })) });

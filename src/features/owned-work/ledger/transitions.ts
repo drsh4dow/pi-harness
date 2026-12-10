@@ -39,6 +39,7 @@ const initial = (role: Role, next: number, now: MonotonicNanos): LedgerState => 
 	work: new Map(),
 	phase: "idle",
 	now,
+	timedOutWait: Option.none(),
 });
 
 type Started = readonly [Work, WorkEntry];
@@ -241,6 +242,7 @@ const runStarted = (state: LedgerState): Woke => {
 	const draft = Draft.of(state);
 
 	draft.phase = "running";
+	draft.timedOutWait = Option.none();
 
 	return Draft.woke(draft);
 };
