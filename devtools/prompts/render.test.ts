@@ -49,9 +49,9 @@ const payloadRows = [
 ];
 
 test.each(payloadRows)("$name", (row) =>
-	Effect.runPromise(
-		Effect.map(Schema.decodeEffect(SystemPromptPayload)(row.payload), (payload) => {
-			expect(render(reportOf(payload))).toContain(`## Root agent\n\nThe pi you start.\n\n${fenced}`);
-		}),
-	),
+	Effect.gen(function* () {
+		const payload = yield* Schema.decodeEffect(SystemPromptPayload)(row.payload);
+
+		expect(render(reportOf(payload))).toContain(`## Root agent\n\nThe pi you start.\n\n${fenced}`);
+	}).pipe(Effect.runPromise),
 );

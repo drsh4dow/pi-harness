@@ -222,7 +222,7 @@ const settle = (draft: Draft, settling: Work, ending: Ending): void => {
 const halt = (draft: Draft, ref: WorkRef, reason: FailReason): void => {
 	const live = Option.filter(find(draft, ref), isLive);
 
-	for (const terminal of Option.toArray(Option.flatMap(live, terminalOf))) {
+	for (const terminal of live.pipe(Option.flatMap(terminalOf), Option.toArray)) {
 		draft.commands.push(Command.Kill({ terminal }));
 	}
 

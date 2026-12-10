@@ -22,7 +22,7 @@ export type TerminalAddress = string & Brand.Brand<"TerminalAddress">;
 
 export const TerminalAddress = Brand.nominal<TerminalAddress>();
 
-export const ownTerminal = Effect.map(Effect.option(Config.String("HC_TERMINAL_ID")), Option.map(TerminalAddress));
+export const ownTerminal = Config.String("HC_TERMINAL_ID").pipe(Effect.option, Effect.map(Option.map(TerminalAddress)));
 
 export { terminalNameOf } from "./name.ts";
 
@@ -199,15 +199,21 @@ const socketConfig = Config.all({
 	session: Config.withDefault(Config.String("HC_SESSION"), "default"),
 });
 
-const socketPath = Effect.map(Effect.orDie(socketConfig), ({ socket, runtimeDir, session }) =>
-	Option.getOrElse(socket, () => `${runtimeDir}/herdr-core/${session}.sock`),
+const socketPath = socketConfig.pipe(
+	Effect.orDie,
+	Effect.map(({ socket, runtimeDir, session }) =>
+		Option.getOrElse(socket, () => `${runtimeDir}/herdr-core/${session}.sock`),
+	),
 );
 
 const Named = Schema.Struct({ name: Schema.OptionFromNullOr(Schema.String) });
 
 export const terminalName = (terminal: TerminalAddress): Effect.Effect<Option.Option<string>, HcError> =>
 	Effect.flatMap(socketPath, (socket) =>
-		Effect.map(Effect.retry(call(socket)("terminal.get", { terminal }, Named), safely), ({ name }) => name),
+		call(socket)("terminal.get", { terminal }, Named).pipe(
+			Effect.retry(safely),
+			Effect.map(({ name }) => name),
+		),
 	);
 
 export const labelTerminal = ({
@@ -239,7 +245,7 @@ export const hcLayer = (options: HcOptions): Layer.Layer<Hc> =>
 			const feed = yield* makeFeed;
 			const scope = yield* Effect.scope;
 			const agent = agentLabel(options.agentKey);
-			const subscription = yield* Effect.cached(Effect.forkIn(follow(socket, agent, feed), scope));
+			const subscription = yield* follow(socket, agent, feed).pipe(Effect.forkIn(scope), Effect.cached);
 			const parent = Option.getOrNull(options.parent);
 
 			return Hc.of({
@@ -247,7 +253,10 @@ export const hcLayer = (options: HcOptions): Layer.Layer<Hc> =>
 					const own = workLabels({ agentKey: options.agentKey, ref });
 
 					yield* subscription;
-					yield* Effect.mapError(Effect.timeout(feed.subscribed.await, "10 seconds"), () => notSubscribed);
+					yield* feed.subscribed.await.pipe(
+						Effect.timeout("10 seconds"),
+						Effect.mapError(() => notSubscribed),
+					);
 
 					return yield* start(socket, own, {
 						argv: program,
@@ -260,7 +269,7 @@ export const hcLayer = (options: HcOptions): Layer.Layer<Hc> =>
 				}),
 				open: (spec) => Effect.map(runNamed(socket, { ...spec, no_parent: true }, 1), addressOf),
 				labelsOf: (terminal) =>
-					Effect.map(Effect.retry(call(socket)("terminal.get", { terminal }, Labelled), safely), labelsIn),
+					call(socket)("terminal.get", { terminal }, Labelled).pipe(Effect.retry(safely), Effect.map(labelsIn)),
 				follow: Effect.asVoid(subscription),
 				kill: (terminal) => change(socket, "terminal.kill", { terminal }),
 				label: (terminal, labels) => change(socket, "terminal.label", { terminal, labels }),

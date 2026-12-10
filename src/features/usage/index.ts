@@ -149,7 +149,10 @@ const showUsage = (pi: Host, ctx: ExtensionCommandContext) =>
 			ctx.ui.setWidget(widgetKey, live.component);
 		});
 
-		const spinning = yield* Effect.forkChild(Effect.repeat(Effect.sync(live.tick), Schedule.spaced(spinnerEvery)));
+		const spinning = yield* Effect.sync(live.tick).pipe(
+			Effect.repeat(Schedule.spaced(spinnerEvery)),
+			Effect.forkChild,
+		);
 
 		const blocks = yield* Effect.forEach(
 			sources,
@@ -182,10 +185,13 @@ export const usage = (
 	pi: Host & { readonly on: (event: "session_shutdown", handler: () => Promise<void>) => void },
 ) => {
 	const clients = Layer.mergeAll(claudeUsageFetchLayer, opencodeGoFetchLayer);
-	const host = piHost(Layer.merge(clients, NodeServices.layer));
+	const host = clients.pipe(Layer.merge(NodeServices.layer), piHost);
 
 	pi.registerEntryRenderer(cardType, (entry, _options, theme) =>
-		Option.getOrUndefined(Option.map(decodeCard(entry.data), (card) => cardComponent({ card, theme }))),
+		decodeCard(entry.data).pipe(
+			Option.map((card) => cardComponent({ card, theme })),
+			Option.getOrUndefined,
+		),
 	);
 
 	pi.registerCommand("usage", {

@@ -3,6 +3,7 @@ import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
@@ -131,7 +132,10 @@ const settledWait = (run: Run) =>
 			calledBefore > 0,
 			`the root called wait before watch-1 settled (${String(calledBefore)} ms before)`,
 		);
-		yield* run.check(lag >= 0 && lag <= 1000, `the wait replied within 1 s of watch-1's settle (${String(lag)} ms)`);
+		yield* run.check(
+			Num.between(lag, { minimum: 0, maximum: 1000 }),
+			`the wait replied within 1 s of watch-1's settle (${String(lag)} ms)`,
+		);
 		yield* run.check(
 			Str.includes('"ref":"watch-1"')(text) && Str.includes("napped")(text),
 			`the wait's reply carries watch-1's result (it reads ${text})`,

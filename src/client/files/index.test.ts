@@ -12,7 +12,7 @@ import { writeAtomic } from "./index.ts";
 const scratch = scratchFolder("files-client-test");
 
 const run = <Value, Failure>(body: Effect.Effect<Value, Failure, FileSystem.FileSystem>) =>
-	Effect.runPromise(Effect.provide(body, NodeServices.layer));
+	body.pipe(Effect.provide(NodeServices.layer), Effect.runPromise);
 
 const folderFor = (name: string) =>
 	Effect.flatMap(FileSystem.FileSystem, (fs) =>

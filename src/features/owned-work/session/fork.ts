@@ -66,9 +66,9 @@ const spaceOf = (terminal: Option.Option<TerminalAddress>): Effect.Effect<Option
 	Option.match(terminal, {
 		onNone: () => Effect.succeedNone,
 		onSome: (address) =>
-			Effect.map(
-				Effect.flatMap(Hc, (hc) => hc.labelsOf(address)),
-				(labels) => Option.fromUndefinedOr(labels[spaceLabel]),
+			Hc.pipe(
+				Effect.flatMap((hc) => hc.labelsOf(address)),
+				Effect.map((labels) => Option.fromUndefinedOr(labels[spaceLabel])),
 			),
 	});
 
@@ -101,7 +101,7 @@ const openInTab = ({ plan, manager, source, space, cwd, env }: TabRequest) =>
 			return sessions.branch({ source, dir: manager.getSessionDir(), leaf, note });
 		};
 
-		const session = yield* Effect.forEach(Option.toArray(plan.leaf), branch);
+		const session = yield* plan.leaf.pipe(Option.toArray, Effect.forEach(branch));
 
 		const draft = Option.match(plan.draft, { onNone: () => ({}), onSome: (text) => ({ [draftVariable]: text }) });
 

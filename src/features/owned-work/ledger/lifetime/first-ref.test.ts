@@ -43,7 +43,7 @@ test("a ledger's first work takes the first ref it is given, so refs go on past 
 				handover: Option.none(),
 			});
 
-			const context = yield* Layer.build(Layer.provide(ledger, outside));
+			const context = yield* ledger.pipe(Layer.provide(outside), Layer.build);
 			const serve = StartRequest.Serve({ name: "dev server", command: "true", cwd: "/", ready: Option.none() });
 			const handle = yield* Context.get(context, Ledger).start(serve);
 

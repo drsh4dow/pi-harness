@@ -54,7 +54,7 @@ test("run.spawn starts a pi on the run's model and env, in its own folders under
 
 			const spawned = yield* spawn({ name: "a", providers: {} });
 
-			yield* eventually(Effect.map(spawned.stderr, Str.isNonEmpty), "5 seconds");
+			yield* spawned.stderr.pipe(Effect.map(Str.isNonEmpty), eventually("5 seconds"));
 
 			const seen = yield* Effect.flatMap(spawned.stderr, decodeJson);
 
@@ -76,10 +76,11 @@ test("a spawned pi's agent folder links the run's entries but models.json, and d
 			const spawn = yield* spawnIn(world, "a/b");
 			const agent = `${world.layout.folder}/pis/a/agent`;
 
-			const linked = yield* Effect.scoped(
-				Effect.andThen(spawn({ name: "a", providers: { swapped: { baseUrl: "new" } } }), () =>
+			const linked = yield* spawn({ name: "a", providers: { swapped: { baseUrl: "new" } } }).pipe(
+				Effect.andThen(() =>
 					Effect.all([fs.readLink(`${agent}/settings.json`), fs.readLink(`${agent}/auth.json`)]),
 				),
+				Effect.scoped,
 			);
 
 			const authLeft = yield* fs.exists(`${agent}/auth.json`);

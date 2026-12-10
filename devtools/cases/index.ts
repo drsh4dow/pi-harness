@@ -4,6 +4,7 @@ import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
+import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Str from "effect/String";
@@ -35,9 +36,11 @@ const lineOf = (nameWidth: number, sideWidth: number) => (row: Row) => {
 	});
 };
 
+const widest = (lengths: ReadonlyArray<number>) => Arr.reduce(lengths, 0, Num.max);
+
 const reportOf = (rows: ReadonlyArray<Row>, millis: number) => {
-	const nameWidth = Math.max(...Arr.map(rows, ({ promptCase }) => promptCase.name.length));
-	const sideWidth = Math.max(...Arr.map(rows, ({ side }) => sideName(side).length));
+	const nameWidth = widest(Arr.map(rows, ({ promptCase }) => promptCase.name.length));
+	const sideWidth = widest(Arr.map(rows, ({ side }) => sideName(side).length));
 	const lines = Arr.map(rows, lineOf(nameWidth, sideWidth));
 	const caseCount = Arr.dedupe(Arr.map(rows, ({ promptCase }) => promptCase.name)).length;
 	const outcomes = Arr.flatMap(rows, (row) => row.outcomes);

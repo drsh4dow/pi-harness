@@ -11,25 +11,25 @@ const fastOne = "src/features/owned-work/levels.scenario.ts";
 const liveOne = "src/features/compaction/compaction.live.scenario.ts";
 
 test("a scenario named *.live.scenario.ts is live and any other *.scenario.ts is fast, each list sorted", () =>
-	Effect.runPromise(
-		Effect.map(scenarios, ({ fast, live }) => {
-			expect({
-				fastHasFast: Arr.contains(fast, fastOne),
-				fastHasLive: Arr.contains(fast, liveOne),
-				liveHasLive: Arr.contains(live, liveOne),
-				liveHasFast: Arr.contains(live, fastOne),
-				fastSorted: Arr.sort(fast, Str.Order),
-				liveSorted: Arr.sort(live, Str.Order),
-			}).toEqual({
-				fastHasFast: true,
-				fastHasLive: false,
-				liveHasLive: true,
-				liveHasFast: false,
-				fastSorted: fast,
-				liveSorted: live,
-			});
-		}),
-	));
+	Effect.gen(function* () {
+		const { fast, live } = yield* scenarios;
+
+		expect({
+			fastHasFast: Arr.contains(fast, fastOne),
+			fastHasLive: Arr.contains(fast, liveOne),
+			liveHasLive: Arr.contains(live, liveOne),
+			liveHasFast: Arr.contains(live, fastOne),
+			fastSorted: Arr.sort(fast, Str.Order),
+			liveSorted: Arr.sort(live, Str.Order),
+		}).toEqual({
+			fastHasFast: true,
+			fastHasLive: false,
+			liveHasLive: true,
+			liveHasFast: false,
+			fastSorted: fast,
+			liveSorted: live,
+		});
+	}).pipe(Effect.runPromise));
 
 test("a name no fast scenario has exits 1 and says on stderr that --live adds the live ones", () =>
 	Effect.runPromise(

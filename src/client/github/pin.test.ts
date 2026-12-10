@@ -37,5 +37,5 @@ test("a pin whose head moves while it reads the diff refuses, naming both heads"
 		);
 	});
 
-	return Effect.runPromise(Effect.provide(check, layer));
+	return check.pipe(Effect.provide(layer), Effect.runPromise);
 });

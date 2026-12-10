@@ -18,7 +18,7 @@ import type { DelegateParams } from "./brief.ts";
 
 const root = scratchFolder("owned-work-work-files-test");
 
-const staging = ManagedRuntime.make(Layer.provideMerge(piCliLayer([]), NodeServices.layer));
+const staging = piCliLayer([]).pipe(Layer.provideMerge(NodeServices.layer), ManagedRuntime.make);
 
 const plainState = `${root}/plain`;
 

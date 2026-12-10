@@ -10,14 +10,14 @@ export const exchange = ({
 	readonly path: string;
 	readonly line: string;
 }): Stream.Stream<string, Socket.SocketError> =>
-	Stream.unwrap(
-		Effect.map(NodeSocket.makeNet({ path }), (conn) =>
-			Stream.pipeThroughChannel(
-				Stream.concat(Stream.make(`${line}\n`), Stream.never),
-				Socket.toChannelString<never>(conn),
+	NodeSocket.makeNet({ path }).pipe(
+		Effect.map((conn) =>
+			Stream.make(`${line}\n`).pipe(
+				Stream.concat(Stream.never),
+				Stream.pipeThroughChannel(Socket.toChannelString<never>(conn)),
 			),
 		),
-	).pipe(
+		Stream.unwrap,
 		Stream.catchReason("SocketError", "SocketCloseError", (reason, error) =>
 			reason.code === 1000 ? Stream.empty : Stream.fail(error),
 		),

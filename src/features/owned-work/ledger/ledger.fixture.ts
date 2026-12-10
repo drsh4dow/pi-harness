@@ -136,8 +136,9 @@ const replied = <Reply>(
 	render: (value: Reply) => string,
 	expected: string,
 ) =>
-	Effect.flatMap(Effect.match(reply, { onFailure: refusal, onSuccess: render }), (got) =>
-		checked(() => got, expected),
+	reply.pipe(
+		Effect.match({ onFailure: refusal, onSuccess: render }),
+		Effect.flatMap((got) => checked(() => got, expected)),
 	);
 
 const start = (world: World, act: Data.TaggedEnum.Value<Act, "Start">) => {
@@ -163,14 +164,17 @@ const start = (world: World, act: Data.TaggedEnum.Value<Act, "Start">) => {
 	}
 
 	if (act.heldThen === undefined) {
-		return Effect.map(Effect.orDie(request), started);
+		return request.pipe(Effect.orDie, Effect.map(started));
 	}
 
 	world.spawns.push(act.heldThen);
 
 	const reply = Effect.match(request, { onFailure: refusal, onSuccess: started });
 
-	return Effect.map(Effect.forkIn(reply, world.scope), (fiber) => world.pending.push(fiber));
+	return reply.pipe(
+		Effect.forkIn(world.scope),
+		Effect.map((fiber) => world.pending.push(fiber)),
+	);
 };
 
 const spawnedNow = (world: World, expected: string) =>
@@ -281,7 +285,10 @@ const perform = (world: World, act: Act): Effect.Effect<void> =>
 		Hook: ({ event }) => hook(world, event),
 		Start: (starting) => start(world, starting),
 		Launched: ({ terminal, expect: expected }) =>
-			Effect.flatMap(Effect.orDie(staged(world, terminal)), (got) => checked(() => got, expected(sessionOf(world)))),
+			staged(world, terminal).pipe(
+				Effect.orDie,
+				Effect.flatMap((got) => checked(() => got, expected(sessionOf(world)))),
+			),
 		Spawned: ({ expect: expected }) => spawnedNow(world, expected),
 		Resync: ({ askedMsAgo }) => resync(world, askedMsAgo),
 		Answer: (answering) => answer(world, answering),
@@ -295,7 +302,10 @@ const perform = (world: World, act: Act): Effect.Effect<void> =>
 		Delivered: ({ expect: expected }) =>
 			checked(() => Arr.map(world.delivered, Out.result), [...expected(sessionOf(world))]),
 		AnswerFiles: ({ expect: expected }) =>
-			Effect.flatMap(Effect.orDie(answerFiles(world)), (texts) => checked(() => texts, [...expected])),
+			answerFiles(world).pipe(
+				Effect.orDie,
+				Effect.flatMap((texts) => checked(() => texts, [...expected])),
+			),
 		VerdictRecords: ({ pr, expect: expected }) => recordsAre(world.fs)({ pr, expected: expected(sessionOf(world)) }),
 		Killed: ({ expect: expected }) => checked(() => world.kills.splice(0), [...expected]),
 		Settles: ({ expect: expected }) => checked(() => world.settles.splice(0), [...expected]),

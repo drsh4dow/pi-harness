@@ -36,7 +36,7 @@ const fed = (input: Queue.Queue<Uint8Array, Cause.Done>, parts: Array<Part>) => 
 
 	return Effect.andThen(
 		Queue.offer(input, encoder.encode(step.print)),
-		TestClock.withLive(eventually(passedOn, "2 seconds")),
+		passedOn.pipe(eventually("2 seconds"), TestClock.withLive),
 	);
 };
 
@@ -60,8 +60,9 @@ const relayed = (steps: ReadonlyArray<Step>) =>
 		const input = yield* Queue.make<Uint8Array, Cause.Done>();
 		const parts: Array<Part> = [];
 
-		const running = yield* Effect.forkChild(
-			Effect.provideService(teeWithHeartbeats(log), Stdio.Stdio, stdioOf(input, parts)),
+		const running = yield* teeWithHeartbeats(log).pipe(
+			Effect.provideService(Stdio.Stdio, stdioOf(input, parts)),
+			Effect.forkChild,
 		);
 
 		yield* Effect.forEach(steps, fed(input, parts), { discard: true });

@@ -24,7 +24,7 @@ const meters = Layer.mock(ClaudeUsage)({
 	probe: () => Effect.succeed(weekly(10)),
 });
 
-const host = piHost(Layer.merge(meters, Layer.provideMerge(sourceStampLayer, NodeServices.layer)));
+const host = meters.pipe(Layer.merge(Layer.provideMerge(sourceStampLayer, NodeServices.layer)), piHost);
 
 const registered = [
 	onAccount("ultra-a"),
@@ -88,7 +88,9 @@ test("a delegate placed on a provider that has no login is refused with BadDeleg
 	const placed = modelOf(caller, modelTable, modelNameOf("advisory"));
 
 	return host.run(
-		Effect.map(Effect.flip(placed), (refusal) => {
+		Effect.gen(function* () {
+			const refusal = yield* Effect.flip(placed);
+
 			expect(refusal).toBeInstanceOf(BadDelegate);
 			expect(refusal.why).toBe(
 				"model openai/gpt-6.2-sol, which the alias advisory names, has no login on this machine, so its delegate could not start: log in to openai or name another model",
@@ -110,7 +112,9 @@ test("a delegate placed on a provider whose id another registry provider repeats
 	const placed = modelOf(caller, modelTable, modelNameOf("advisory"));
 
 	return host.run(
-		Effect.map(Effect.flip(placed), (refusal) => {
+		Effect.gen(function* () {
+			const refusal = yield* Effect.flip(placed);
+
 			expect(refusal).toBeInstanceOf(BadDelegate);
 			expect(refusal.why).toBe(
 				"model openai/gpt-6.2-sol, which the alias advisory names, runs on provider openai, but the model registry also holds provider OpenAI, and pi's --provider cannot tell provider ids apart that differ only in case: rename one in models.json or name another model",

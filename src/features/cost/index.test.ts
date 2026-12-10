@@ -16,9 +16,9 @@ import { labelSpend, treeReader } from "./index.ts";
 
 const scratch = scratchFolder("cost");
 
-const sessionsDir = Effect.map(
-	Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectory({ directory: scratch })),
-	(dir) => ({ dir, delegates: `${dir}/delegates` }),
+const sessionsDir = FileSystem.FileSystem.pipe(
+	Effect.flatMap((fs) => fs.makeTempDirectory({ directory: scratch })),
+	Effect.map((dir) => ({ dir, delegates: `${dir}/delegates` })),
 );
 
 const usageOf = (usd: number) => ({
@@ -199,9 +199,9 @@ test("a fork counts only what it spent after the fork, not its source's history"
 
 			const repliedAt = yield* Clock.currentTimeMillis;
 
-			yield* eventually(
-				Effect.map(Clock.currentTimeMillis, (now) => now > repliedAt),
-				"1 second",
+			yield* Clock.currentTimeMillis.pipe(
+				Effect.map((now) => now > repliedAt),
+				eventually("1 second"),
 			);
 
 			const fork = SessionManager.open(fileOf(source), dir);

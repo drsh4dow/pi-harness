@@ -61,6 +61,7 @@ test("a driver killed outright takes every process of its run with it, and only 
 			yield* goneWithin(pids, "2 seconds");
 
 			expect([Arr.map(pids, isAlive), isAlive(outsider.pid)]).toEqual([[false, false], true]);
+
 			outsider.kill();
 		}),
 	));

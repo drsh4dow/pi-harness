@@ -63,9 +63,13 @@ const reviewText = (pr: string, head: string) =>
 export const briefBlocks = (brief: StagedBrief): string => {
 	const workLines = [
 		`The user's goal: ${Str.trim(brief.goal)}`,
-		...Option.toArray(Option.map(brief.state, (state) => `The work's state folder: ${Str.trim(state)}`)),
-		...Option.toArray(
-			Option.map(brief.destinationFile, (file) => `The work's destination and acceptance criteria live in ${file}.`),
+		...brief.state.pipe(
+			Option.map((state) => `The work's state folder: ${Str.trim(state)}`),
+			Option.toArray,
+		),
+		...brief.destinationFile.pipe(
+			Option.map((file) => `The work's destination and acceptance criteria live in ${file}.`),
+			Option.toArray,
 		),
 		...(brief.role === "owner"
 			? [designLine(brief.design), `Your steps file: ${brief.stepsFile}. Keep \`## Steps\` there and nothing else.`]
@@ -83,10 +87,22 @@ export const briefBlocks = (brief: StagedBrief): string => {
 
 	const blocks = [
 		block("work", Arr.join(workLines, "\n")),
-		...Option.toArray(Option.map(brief.facts, (facts) => block("project-facts", facts))),
-		...Option.toArray(Option.map(ownerRules, (rules) => block("owner-rules", rules))),
-		...Option.toArray(Option.map(review, ({ pr, head }) => block("review", reviewText(pr, head)))),
-		...Option.toArray(Option.map(brief.instructions, (text) => block("instructions", text))),
+		...brief.facts.pipe(
+			Option.map((facts) => block("project-facts", facts)),
+			Option.toArray,
+		),
+		...ownerRules.pipe(
+			Option.map((rules) => block("owner-rules", rules)),
+			Option.toArray,
+		),
+		...review.pipe(
+			Option.map(({ pr, head }) => block("review", reviewText(pr, head))),
+			Option.toArray,
+		),
+		...brief.instructions.pipe(
+			Option.map((text) => block("instructions", text)),
+			Option.toArray,
+		),
 	];
 
 	return Arr.join(blocks, "\n\n");
@@ -96,10 +112,13 @@ const preamble = ({ shared, layers }: { readonly shared: string; readonly layers
 	const parts = [
 		shared,
 		layers.roleFile,
-		...Option.toArray(Option.map(layers.brief, briefBlocks)),
+		...layers.brief.pipe(Option.map(briefBlocks), Option.toArray),
 		block("guides", layers.guides),
 		...Option.toArray(layers.principlesIndex),
-		...Option.toArray(Option.map(layers.playbooksIndex, (index) => `${playbooksWorkflow}\n\n${index}`)),
+		...layers.playbooksIndex.pipe(
+			Option.map((index) => `${playbooksWorkflow}\n\n${index}`),
+			Option.toArray,
+		),
 	];
 
 	return Arr.join(Arr.filter(Arr.map(parts, Str.trim), Str.isNonEmpty), "\n\n");

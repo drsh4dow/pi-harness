@@ -27,7 +27,12 @@ const repositoryOf = (plan: PushPlan, ask: Ask) =>
 		const head = yield* ask(["symbolic-ref", "--quiet", "--short", "HEAD"]);
 		const listed = yield* ask(["config", "--list", "-z"]);
 		const current = Option.map(head, Str.trim);
-		const settings = settingsOf(Option.getOrElse(listed, () => ""));
+
+		const settings = listed.pipe(
+			Option.getOrElse(() => ""),
+			settingsOf,
+		);
+
 		const all = (key: string) => Arr.flatMap(settings, ([name, value]) => (name === key ? [value] : []));
 		const last = (key: string) => Arr.last(all(key));
 		const ofBranch = (key: string) => Option.flatMap(current, (branch) => last(`branch.${branch}.${key}`));

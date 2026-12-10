@@ -48,12 +48,9 @@ const extensionOf = (url: string, mime: string) => {
 	const fromPath = Arr.last(Str.split(new URL(url).pathname, "."));
 	const [subtype] = Str.split(Arr.lastNonEmpty(Str.split(mime, "/")), "+");
 
-	return Option.getOrElse(
-		Option.orElse(
-			Option.liftPredicate(subtype, (ext) => plainExtension.test(ext)),
-			() => Option.filter(fromPath, (ext) => plainExtension.test(ext)),
-		),
-		() => "bin",
+	return Option.liftPredicate(subtype, (ext) => plainExtension.test(ext)).pipe(
+		Option.orElse(() => Option.filter(fromPath, (ext) => plainExtension.test(ext))),
+		Option.getOrElse(() => "bin"),
 	);
 };
 
@@ -91,7 +88,7 @@ const saveWith = (fs: FileSystem.FileSystem, root: string) => (page: Page) =>
 				return Effect.gen(function* () {
 					yield* writeAtomic({ path: file.path, bytes, mode: ownerOnly.file });
 
-					const text = yield* Effect.transposeOption(Option.map(markdown, markdownFile(`${file.path}.md`)));
+					const text = yield* markdown.pipe(Option.map(markdownFile(`${file.path}.md`)), Effect.transposeOption);
 
 					return { markdown: text, file: Option.some(file) };
 				});
@@ -107,7 +104,7 @@ const saveWith = (fs: FileSystem.FileSystem, root: string) => (page: Page) =>
 const pruneWith = (fs: FileSystem.FileSystem, root: string) =>
 	Effect.gen(function* () {
 		const now = yield* DateTime.now;
-		const cutoff = DateTime.formatIsoDateUtc(DateTime.subtract(now, { days: keepDays }));
+		const cutoff = now.pipe(DateTime.subtract({ days: keepDays }), DateTime.formatIsoDateUtc);
 		const names = yield* fs.readDirectory(root);
 		const stale = Arr.filter(names, (name) => datedFolder.test(name) && name < cutoff);
 
@@ -132,7 +129,7 @@ export const noStoreLayer: Layer.Layer<Store> = Layer.succeed(
 );
 
 export const storeLayer = (root: string): Layer.Layer<Store, never, FileSystem.FileSystem> =>
-	Layer.effect(
-		Store,
-		Effect.map(FileSystem.FileSystem, (fs) => Store.of({ save: saveWith(fs, root), prune: pruneWith(fs, root) })),
+	FileSystem.FileSystem.pipe(
+		Effect.map((fs) => Store.of({ save: saveWith(fs, root), prune: pruneWith(fs, root) })),
+		Layer.effect(Store),
 	);

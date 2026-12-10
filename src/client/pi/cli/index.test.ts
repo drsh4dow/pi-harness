@@ -43,9 +43,9 @@ const childOf = (session: SessionAddress) => ({
 });
 
 const modeOf = (file: string) =>
-	Effect.map(
-		Effect.flatMap(FileSystem.FileSystem, (fs) => fs.stat(file)),
-		({ mode }) => (mode % 0o1000).toString(8),
+	FileSystem.FileSystem.pipe(
+		Effect.flatMap((fs) => fs.stat(file)),
+		Effect.map(({ mode }) => (mode % 512).toString(8)),
 	);
 
 test("a launch whose files can't be staged fails with the filesystem's error, not hc's", () =>

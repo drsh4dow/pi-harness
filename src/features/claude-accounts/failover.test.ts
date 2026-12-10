@@ -180,11 +180,11 @@ const someday = DateTime.makeUnsafe("2099-01-01T00:00:00Z");
 test("an account without a login is never where a session moves", () => {
 	const { seen, run } = failingOver({ limits: new Map([["ultra-a", someday]]), loggedIn: (id) => id !== "ultra-b" });
 
-	return Effect.runPromise(
-		Effect.map(run, () => {
-			expect(seen.moves).toEqual(["ent"]);
-		}),
-	);
+	return Effect.gen(function* () {
+		yield* run;
+
+		expect(seen.moves).toEqual(["ent"]);
+	}).pipe(Effect.runPromise);
 });
 
 const showedTheWait = ({ status }: Seen) => {
@@ -197,12 +197,13 @@ test("Escape ends the wait, and the session stays where it is", () => {
 	const limits = new Map(Arr.map(accounts, ({ id }) => [id, someday] as const));
 	const { seen, run } = failingOver({ limits, signal: AbortSignal.abort() });
 
-	return Effect.runPromise(
-		Effect.map(run, () => {
-			expect(seen.moves).toEqual([]);
-			showedTheWait(seen);
-		}),
-	);
+	return Effect.gen(function* () {
+		yield* run;
+
+		expect(seen.moves).toEqual([]);
+
+		showedTheWait(seen);
+	}).pipe(Effect.runPromise);
 });
 
 const minutesIn = (minutes: number) => DateTime.makeUnsafe(minutes * 60_000);
@@ -223,6 +224,7 @@ test("the wait ends at the first reset, and the session moves to that account", 
 		yield* Fiber.join(failing);
 
 		expect(seen.moves).toEqual(["ultra-b"]);
+
 		showedTheWait(seen);
 	});
 

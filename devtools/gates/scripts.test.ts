@@ -30,7 +30,7 @@ const repoWith = (gate: string, files: Readonly<Record<string, string>>): Effect
 	);
 
 const daysOut = (days: number) =>
-	Effect.map(DateTime.now, (now) => DateTime.formatIsoDateUtc(DateTime.add(now, { days })));
+	Effect.map(DateTime.now, (now) => now.pipe(DateTime.add({ days }), DateTime.formatIsoDateUtc));
 
 test("the file size gate rejects a file over the cap of 5000 tokens and names the folder rule", () =>
 	rejects({

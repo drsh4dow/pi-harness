@@ -54,9 +54,9 @@ const lineIn = (folder: string) =>
 const holdersIn = (folder: string, tickets: ReadonlyArray<string>) =>
 	Effect.flatMap(FileSystem.FileSystem, (fs) => {
 		const holderIn = (ticket: string) =>
-			Effect.option(
-				Effect.flatMap(fs.readFileString(`${folder}/${ticket}`), Schema.decodeUnknownEffect(holderJson)),
-			);
+			fs
+				.readFileString(`${folder}/${ticket}`)
+				.pipe(Effect.flatMap(Schema.decodeUnknownEffect(holderJson)), Effect.option);
 
 		return Effect.map(Effect.forEach(tickets, holderIn), Arr.getSomes);
 	});

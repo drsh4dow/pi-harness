@@ -77,7 +77,7 @@ const resolve = Effect.fn("resolve")(function* (calls: ReadonlyArray<Call>) {
 });
 
 const runTest = <Value, Failure>(effect: Effect.Effect<Value, Failure, FileSystem.FileSystem | StateFolder>) =>
-	Effect.runPromise(Effect.provide(effect, Layer.provideMerge(stateFolderLayer, NodeServices.layer)));
+	effect.pipe(Effect.provide(Layer.provideMerge(stateFolderLayer, NodeServices.layer)), Effect.runPromise);
 
 beforeAll(() =>
 	runTest(

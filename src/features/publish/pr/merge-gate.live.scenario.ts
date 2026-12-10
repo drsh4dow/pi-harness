@@ -370,7 +370,7 @@ scenario({
 			});
 
 			const played = (prs: Prs) =>
-				Effect.andThen(Effect.andThen(reviewWoke(run, prs), carried(run, prs)), gated(run, prs, realGh));
+				reviewWoke(run, prs).pipe(Effect.andThen(carried(run, prs)), Effect.andThen(gated(run, prs, realGh)));
 
 			yield* Effect.flatMap(opened({ run, tag }), played).pipe(Effect.ensuring(closed({ run, tag })));
 		}),

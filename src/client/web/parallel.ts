@@ -34,7 +34,10 @@ const failed = (why: string) => WebError.make({ kind: "provider", message: `para
 const payloadOf = (body: string) => {
 	const event = Arr.findFirst(Str.split(body, "\n"), Str.startsWith("data:"));
 
-	return Option.getOrElse(Option.map(event, Str.slice(5)), () => body);
+	return event.pipe(
+		Option.map(Str.slice(5)),
+		Option.getOrElse(() => body),
+	);
 };
 
 const hitOf = (result: Result): Hit => ({

@@ -103,9 +103,9 @@ const watchPush = (row: PushRow) =>
 	});
 
 test.each(pushRows)("a watch that $parent starts runs git push with its parent's right to publish", (row) =>
-	Effect.runPromise(
-		Effect.map(watchPush(row), (got) => {
-			expect(got).toEqual(row.expect);
-		}),
-	),
+	Effect.gen(function* () {
+		const got = yield* watchPush(row);
+
+		expect(got).toEqual(row.expect);
+	}).pipe(Effect.runPromise),
 );

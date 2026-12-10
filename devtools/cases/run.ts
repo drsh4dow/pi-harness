@@ -139,7 +139,7 @@ const cachedTrial = <Requirements>(ask: Ask<Requirements>, { dir, model, reads }
 		const fs = yield* FileSystem.FileSystem;
 		const key = yield* keyOf(model, call);
 		const file = `${dir}/${key}`;
-		const read = Effect.map(Effect.option(fs.readFileString(file)), Option.filter(Str.isNonEmpty));
+		const read = fs.readFileString(file).pipe(Effect.option, Effect.map(Option.filter(Str.isNonEmpty)));
 		const hit = reads ? yield* read : Option.none();
 
 		if (Option.isSome(hit)) {

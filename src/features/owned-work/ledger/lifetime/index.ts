@@ -43,8 +43,9 @@ const rearmed =
 		const left = (deadline: Duration.Duration) => Duration.max(Duration.zero, Duration.subtract(deadline, spent));
 		const deadline = Option.filter(deadlineOf(work), () => Draft.isLive(work));
 
-		return Option.toArray(
-			Option.map(deadline, (after) => Command.ArmDeadline({ ref: work.ref, after: left(after) })),
+		return deadline.pipe(
+			Option.map((after) => Command.ArmDeadline({ ref: work.ref, after: left(after) })),
+			Option.toArray,
 		);
 	};
 

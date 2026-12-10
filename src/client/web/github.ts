@@ -23,7 +23,10 @@ const GithubToken = Context.Reference<Effect.Effect<Option.Option<Redacted.Redac
 	{ defaultValue: () => Effect.succeedNone },
 );
 
-const fromEnv = Config.option(Config.orElse(Config.Redacted("GH_TOKEN"), () => Config.Redacted("GITHUB_TOKEN")));
+const fromEnv = Config.Redacted("GH_TOKEN").pipe(
+	Config.orElse(() => Config.Redacted("GITHUB_TOKEN")),
+	Config.option,
+);
 
 const noToken = Option.none<Redacted.Redacted>;
 
@@ -36,7 +39,7 @@ export const githubTokenLayer: Layer.Layer<never, never, ChildProcessSpawner.Chi
 
 		const env = yield* Effect.orElseSucceed(fromEnv, noToken);
 
-		return yield* Effect.cached(Option.match(env, { onSome: Effect.succeedSome, onNone: () => fromGh }));
+		return yield* env.pipe(Option.match({ onSome: Effect.succeedSome, onNone: () => fromGh }), Effect.cached);
 	}),
 );
 
@@ -150,9 +153,9 @@ const routeOf = (url: URL): Option.Option<Effect.Effect<Found, WebError, HttpCli
 		Match.when("blob", () => (ref === undefined || path === "" ? Option.none() : Option.some(blob(repo, ref, path)))),
 		Match.when("tree", () => Option.map(Option.fromUndefinedOr(ref), (at) => tree(repo, at, path))),
 		Match.whenOr("issues", "pull", () =>
-			Option.map(
-				Option.filter(Option.fromUndefinedOr(ref), (digits) => /^\d+$/u.test(digits)),
-				(number) => thread(repo, Number(number)),
+			Option.fromUndefinedOr(ref).pipe(
+				Option.filter((digits) => /^\d+$/u.test(digits)),
+				Option.map((number) => thread(repo, Number(number))),
 			),
 		),
 		Match.orElse(() => Option.none()),

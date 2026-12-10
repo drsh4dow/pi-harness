@@ -76,14 +76,17 @@ const touched = (log: string) => {
 const pastGuides = Effect.gen(function* () {
 	const log = yield* gitInRoot(["log", "--format=@%H", "--name-only", "--", ...guideFolders]);
 
-	const versions = yield* Effect.forEach(
-		touched(Option.getOrElse(log, () => "")),
-		({ name, object }) =>
-			Effect.map(
-				gitInRoot(["show", object]),
-				Option.map((text) => ({ name, text })),
-			),
-		{ concurrency: 16 },
+	const versions = yield* log.pipe(
+		Option.getOrElse(() => ""),
+		touched,
+		Effect.forEach(
+			({ name, object }) =>
+				Effect.map(
+					gitInRoot(["show", object]),
+					Option.map((text) => ({ name, text })),
+				),
+			{ concurrency: 16 },
+		),
 	);
 
 	return Arr.getSomes(versions);

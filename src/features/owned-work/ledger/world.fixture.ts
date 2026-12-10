@@ -213,7 +213,7 @@ const loadOf =
 			const clients = Layer.mergeAll(piSessionsLayer, piCliLayer(["/entrypoint.ts"]));
 			const passEnv = { HOME: sessionRoot, PATH: `${agentBin}:${Bun.env["PATH"] ?? ""}` };
 			const ledger = ledgerLayer({ self, passEnv, allowPublish: false, firstRef: 1, handover });
-			const layer = Layer.provide(Layer.provideMerge(ledger, clients), Layer.succeedContext(kept));
+			const layer = ledger.pipe(Layer.provideMerge(clients), Layer.provide(Layer.succeedContext(kept)));
 			const context = yield* Layer.buildWithScope(layer, own);
 
 			return { ledger: Context.get(context, Ledger), cli: Context.get(context, PiCli), scope: own };
@@ -237,7 +237,7 @@ export const worldOf = (pacing: Pacing) => (role: Role) =>
 		const kept = Context.add(
 			built,
 			FileSystem.FileSystem,
-			countingFiles(pacing.inFlight)(Context.get(built, FileSystem.FileSystem)),
+			built.pipe(Context.get(FileSystem.FileSystem), countingFiles(pacing.inFlight)),
 		);
 
 		const load = loadOf(selfOf(role), kept, scope);

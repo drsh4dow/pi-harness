@@ -53,7 +53,11 @@ const coreSources = Effect.gen(function* () {
 
 	const read = yield* Effect.forEach(
 		modules,
-		(file) => Effect.option(Effect.map(fs.readFileString(`${root}/${file}`), (code) => [file, code] as const)),
+		(file) =>
+			fs.readFileString(`${root}/${file}`).pipe(
+				Effect.map((code) => [file, code] as const),
+				Effect.option,
+			),
 		{ concurrency: 32 },
 	);
 

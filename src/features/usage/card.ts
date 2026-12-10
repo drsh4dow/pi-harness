@@ -2,6 +2,7 @@ import type { Theme } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
+import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
@@ -78,7 +79,7 @@ const windowRow = ({ name, percent, resetsAt }: Window, now: DateTime.Utc): Row 
 	percent,
 	detail: Option.match(resetsAt, {
 		onNone: () => "",
-		onSome: (at) => `resets in ${untilText(DateTime.distance(now, at))}`,
+		onSome: (at) => `resets in ${now.pipe(DateTime.distance(at), untilText)}`,
 	}),
 });
 
@@ -170,7 +171,7 @@ const severityOf = (percent: number) => {
 };
 
 const gaugeText = (theme: Paint, percent: number) => {
-	const filled = Math.min(barCells, Math.max(0, Math.round(percent / barCells)));
+	const filled = Num.clamp(Math.round(percent / barCells), { minimum: 0, maximum: barCells });
 	const color = severityOf(percent);
 	const bar = `${theme.fg(color, Str.repeat(filled)("█"))}${theme.fg("dim", Str.repeat(barCells - filled)("░"))}`;
 

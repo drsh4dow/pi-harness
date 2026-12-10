@@ -100,18 +100,18 @@ const shutDown = (reason: SessionShutdownEvent["reason"]) => {
 };
 
 test("a reload hands the ledger's state to the one session start after it, and stops no work", () =>
-	Effect.runPromise(
-		Effect.map(shutDown("reload"), (shut) => {
-			expect(shut).toEqual({ stoppedAll: false, startsHanded: [handover, Option.none()] });
-		}),
-	));
+	Effect.gen(function* () {
+		const shut = yield* shutDown("reload");
+
+		expect(shut).toEqual({ stoppedAll: false, startsHanded: [handover, Option.none()] });
+	}).pipe(Effect.runPromise));
 
 test.each(["quit", "new", "resume", "fork"] as const)("a %s stops every slice and hands nothing over", (reason) =>
-	Effect.runPromise(
-		Effect.map(shutDown(reason), (shut) => {
-			expect(shut).toEqual({ stoppedAll: true, startsHanded: [Option.none(), Option.none()] });
-		}),
-	),
+	Effect.gen(function* () {
+		const shut = yield* shutDown(reason);
+
+		expect(shut).toEqual({ stoppedAll: true, startsHanded: [Option.none(), Option.none()] });
+	}).pipe(Effect.runPromise),
 );
 
 const started = (inheritance: Inheritance) => {
@@ -165,14 +165,14 @@ const stopRows: ReadonlyArray<StopRow> = [
 ];
 
 test.each(stopRows)("$name", ({ inheritance, expected }) =>
-	Effect.runPromise(
-		Effect.map(started(inheritance), (start) => {
-			expect(start).toEqual(expected);
-		}),
-	),
+	Effect.gen(function* () {
+		const start = yield* started(inheritance);
+
+		expect(start).toEqual(expected);
+	}).pipe(Effect.runPromise),
 );
 
-const stamps = piHost(Layer.provideMerge(sourceStampLayer, NodeServices.layer));
+const stamps = sourceStampLayer.pipe(Layer.provideMerge(NodeServices.layer), piHost);
 
 const twoLoads = Effect.all([ledgerStamp, ledgerStamp]);
 

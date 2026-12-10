@@ -55,8 +55,9 @@ export const planOf = ({
 }): Effect.Effect<PlanUsage, string, ClaudeUsage> => {
 	switch (login) {
 		case "oauth": {
-			return Effect.flatMap(Effect.zip(keyOf({ registry, provider: id }), ClaudeUsage), ([token, claude]) =>
-				Effect.mapError(claude.plan(token), ({ message }) => message),
+			return keyOf({ registry, provider: id }).pipe(
+				Effect.zip(ClaudeUsage),
+				Effect.flatMap(([token, claude]) => Effect.mapError(claude.plan(token), ({ message }) => message)),
 			);
 		}
 

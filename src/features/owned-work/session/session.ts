@@ -102,7 +102,7 @@ const runtimeOf = (pi: SessionPi, { ctx, env, childExtensions, inheritance, stam
 		: slicesLayer({ slice: self.slice, rootPid: Option.none() });
 
 	const services = servicesOf(pi, { agentKey, parent, relay, slices, childExtensions });
-	const host = piHost(Layer.provideMerge(ledger, services));
+	const host = ledger.pipe(Layer.provideMerge(services), piHost);
 
 	return { host, lineage: { agentKey, stamp }, relay, ownTerminal: parent, passEnv };
 };
@@ -112,7 +112,11 @@ export const delegatesDirOf = ({ sessionDir, tmpDir }: { readonly sessionDir: st
 
 const placeOf = (self: Self, ctx: StartContext, env: Env) => {
 	const sessionDir = ctx.sessionManager.getSessionDir();
-	const tmpDir = Option.getOrElse(Option.filter(Option.fromUndefinedOr(env["TMPDIR"]), Str.isNonEmpty), () => "/tmp");
+
+	const tmpDir = Option.fromUndefinedOr(env["TMPDIR"]).pipe(
+		Option.filter(Str.isNonEmpty),
+		Option.getOrElse(() => "/tmp"),
+	);
 
 	return { dir: Self.$is("Root")(self) ? delegatesDirOf({ sessionDir, tmpDir }) : sessionDir };
 };
@@ -239,16 +243,16 @@ export const end = (current: Current) => (event: SessionShutdownEvent) => {
 	return Option.match(ending, {
 		onNone: () => Effect.void,
 		onSome: (session) =>
-			Effect.andThen(
-				awaitOn(session.host)(Handover.leave(session.lineage)(event)),
-				Effect.promise(() => session.host.dispose()),
+			Handover.leave(session.lineage)(event).pipe(
+				awaitOn(session.host),
+				Effect.andThen(Effect.promise(() => session.host.dispose())),
 			),
 	});
 };
 
 const hooksOf = (childExtensions: ReadonlyArray<string>) => (agentDir: string, processEnv: Env) => (pi: SessionPi) => {
 	const env = withAgentBin(agentDir)(processEnv);
-	const host = piHost(Layer.provideMerge(sourceStampLayer, NodeServices.layer));
+	const host = sourceStampLayer.pipe(Layer.provideMerge(NodeServices.layer), piHost);
 	const current: Current = { session: Option.none() };
 	const load: Load = { pi, env, childExtensions, current };
 

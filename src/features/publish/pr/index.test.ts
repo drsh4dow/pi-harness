@@ -179,5 +179,5 @@ test.each(loopRows)("prWait $name", (row) => {
 		expect(got).toEqual(row.expect);
 	});
 
-	return Effect.runPromise(Effect.provide(check, layer));
+	return check.pipe(Effect.provide(layer), Effect.runPromise);
 });

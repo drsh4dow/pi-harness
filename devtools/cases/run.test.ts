@@ -76,10 +76,10 @@ const resultsOf = (policy: TrialPolicy, replies: ReadonlyArray<Reply>) =>
 		const cache = yield* cacheIn();
 
 		const running = runCases({ root, cases: [promptCase(["rules.md"])], sides: [workingTree], policy, ask, cache });
-		const fiber = yield* Effect.forkChild(Effect.provideService(running, Clock.Clock, clock));
+		const fiber = yield* running.pipe(Effect.provideService(Clock.Clock, clock), Effect.forkChild);
 		const done = Effect.sync(() => fiber.pollUnsafe() !== undefined);
 
-		yield* eventually(Effect.andThen(clock.adjust("10 seconds"), done), "20 seconds");
+		yield* clock.adjust("10 seconds").pipe(Effect.andThen(done), eventually("20 seconds"));
 
 		const rows = yield* Fiber.join(fiber);
 
@@ -95,9 +95,9 @@ const hung: Reply = Effect.never;
 const recordingAsk =
 	(prompts: Ref.Ref<ReadonlyArray<string>>): Ask<never> =>
 	({ systemPrompt }) =>
-		Effect.as(
-			Ref.update(prompts, Arr.append(systemPrompt)),
-			Str.includes("Give the reason")(systemPrompt) ? "B" : "A",
+		prompts.pipe(
+			Ref.update(Arr.append(systemPrompt)),
+			Effect.as(Str.includes("Give the reason")(systemPrompt) ? "B" : "A"),
 		);
 
 const row = (side: Row["side"], result: Row["result"]): Row => ({
@@ -230,7 +230,7 @@ const sourcesOf = (rows: ReadonlyArray<Row>) =>
 const countingAsk =
 	(calls: Ref.Ref<ReadonlyArray<Call>>, reply: (call: Call) => Reply): Ask<never> =>
 	(call) =>
-		Effect.andThen(Ref.update(calls, Arr.append(call)), reply(call));
+		calls.pipe(Ref.update(Arr.append(call)), Effect.andThen(reply(call)));
 
 test("a reply answers with its first letter, bold or followed by a stop, and an empty reply gives no answer", () =>
 	inTest(

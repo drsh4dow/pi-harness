@@ -67,7 +67,11 @@ test("realFolder resolves a link to a folder, and refuses a file or a missing pa
 			yield* fs.symlink(folder, `${scratch}/link`);
 			yield* fs.writeFileString(file, "");
 
-			const refusal = (path: string) => Effect.map(Effect.flip(sources.realFolder(path)), ({ why }) => why);
+			const refusal = (path: string) =>
+				sources.realFolder(path).pipe(
+					Effect.flip,
+					Effect.map(({ why }) => why),
+				);
 
 			expect({
 				linked: yield* sources.realFolder(`${scratch}/link`),

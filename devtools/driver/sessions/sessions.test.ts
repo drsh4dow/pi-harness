@@ -53,32 +53,32 @@ const read = (files: Readonly<Record<string, string>>) =>
 	});
 
 test("a root with no file yet has its id, its file and no entries", () =>
-	run(
-		Effect.map(read({}), ({ tmp, sessions }) => {
-			expect(sessions).toEqual({
-				root: { id: "root", file: `${tmp}/sessions/root.jsonl`, entries: [], loaded: Option.none(), requests: [] },
-				delegates: [],
-			});
-		}),
-	));
+	Effect.gen(function* () {
+		const { tmp, sessions } = yield* read({});
+
+		expect(sessions).toEqual({
+			root: { id: "root", file: `${tmp}/sessions/root.jsonl`, entries: [], loaded: Option.none(), requests: [] },
+			delegates: [],
+		});
+	}).pipe(run));
 
 const unendedEntry = { "sessions/root.jsonl": `${headerOf("root")}\n${entryLine}\n${entryLine}` };
 
 test("entries leave out the header and a last line pi has not ended with an LF", () =>
-	run(
-		Effect.map(read(unendedEntry), ({ sessions }) => {
-			expect(sessions.root.entries).toEqual([entry]);
-		}),
-	));
+	Effect.gen(function* () {
+		const { sessions } = yield* read(unendedEntry);
+
+		expect(sessions.root.entries).toEqual([entry]);
+	}).pipe(run));
 
 const unendedHeader = { "sessions/delegates/d.jsonl": headerOf("d") };
 
 test("a delegate file whose header has no LF yet is no session", () =>
-	run(
-		Effect.map(read(unendedHeader), ({ sessions }) => {
-			expect(sessions.delegates).toEqual([]);
-		}),
-	));
+	Effect.gen(function* () {
+		const { sessions } = yield* read(unendedHeader);
+
+		expect(sessions.delegates).toEqual([]);
+	}).pipe(run));
 
 const nested = {
 	"sessions/delegates/2026-01-02_b.jsonl": `${headerOf("b")}\n`,
@@ -87,11 +87,11 @@ const nested = {
 };
 
 test("delegates come from every depth under delegates/, ordered by file name", () =>
-	run(
-		Effect.map(read(nested), ({ sessions }) => {
-			expect(Arr.map(sessions.delegates, (session) => session.id)).toEqual(["a", "b", "c"]);
-		}),
-	));
+	Effect.gen(function* () {
+		const { sessions } = yield* read(nested);
+
+		expect(Arr.map(sessions.delegates, (session) => session.id)).toEqual(["a", "b", "c"]);
+	}).pipe(run));
 
 const twiceLoaded = {
 	"sessions/root.jsonl": `${headerOf("root")}\n`,
@@ -108,14 +108,14 @@ const twiceLoaded = {
 };
 
 test("loaded is the session's latest loaded record, and None before its first", () =>
-	run(
-		Effect.map(read(twiceLoaded), ({ sessions }) => {
-			expect({
-				root: Option.map(sessions.root.loaded, (loaded) => loaded.model),
-				delegates: Arr.map(sessions.delegates, (session) => session.loaded),
-			}).toEqual({ root: Option.some("p/later"), delegates: [Option.none()] });
-		}),
-	));
+	Effect.gen(function* () {
+		const { sessions } = yield* read(twiceLoaded);
+
+		expect({
+			root: Option.map(sessions.root.loaded, (loaded) => loaded.model),
+			delegates: Arr.map(sessions.delegates, (session) => session.loaded),
+		}).toEqual({ root: Option.some("p/later"), delegates: [Option.none()] });
+	}).pipe(run));
 
 const interleaved = {
 	"probe/1.jsonl": Arr.join(
@@ -130,11 +130,11 @@ const interleaved = {
 };
 
 test("requests hold the text of the session's own requests, oldest first", () =>
-	run(
-		Effect.map(read(interleaved), ({ sessions }) => {
-			expect(sessions.root.requests).toEqual(["first", "second"]);
-		}),
-	));
+	Effect.gen(function* () {
+		const { sessions } = yield* read(interleaved);
+
+		expect(sessions.root.requests).toEqual(["first", "second"]);
+	}).pipe(run));
 
 const unendedRequest = {
 	"probe/1.jsonl": Arr.join(
@@ -148,8 +148,8 @@ const unendedRequest = {
 };
 
 test("a probe line that is not a record, or that has no LF yet, is skipped", () =>
-	run(
-		Effect.map(read(unendedRequest), ({ sessions }) => {
-			expect(sessions.root.requests).toEqual(["first"]);
-		}),
-	));
+	Effect.gen(function* () {
+		const { sessions } = yield* read(unendedRequest);
+
+		expect(sessions.root.requests).toEqual(["first"]);
+	}).pipe(run));

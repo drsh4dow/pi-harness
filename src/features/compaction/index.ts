@@ -252,7 +252,7 @@ export const compaction =
 		) => void;
 		readonly getCommands: () => ReadonlyArray<SlashCommandInfo>;
 	}) => {
-		const host = piHost(Layer.provideMerge(stateFolderLayer, NodeServices.layer));
+		const host = stateFolderLayer.pipe(Layer.provideMerge(NodeServices.layer), piHost);
 
 		pi.on("session_before_compact", (event, ctx) =>
 			host.run<Compacted, never>(compact({ env, commands: pi.getCommands(), event, ctx })),

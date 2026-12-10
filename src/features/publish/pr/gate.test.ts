@@ -213,7 +213,7 @@ test.each(allowedRows)("the merge gate $name", (row) => {
 
 	const world = Layer.merge(ghOf(row.world), NodeServices.layer);
 
-	return Effect.runPromise(Effect.provide(check, world));
+	return check.pipe(Effect.provide(world), Effect.runPromise);
 });
 
 test.each(refusedRows)("the merge gate $name", (row) => {
@@ -234,5 +234,5 @@ test.each(refusedRows)("the merge gate $name", (row) => {
 
 	const world = Layer.merge(ghOf(row.world), NodeServices.layer);
 
-	return Effect.runPromise(Effect.provide(check, world));
+	return check.pipe(Effect.provide(world), Effect.runPromise);
 });

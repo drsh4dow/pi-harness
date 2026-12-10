@@ -27,7 +27,7 @@ export const web =
 			onSome: (root) => storeLayer(root).pipe(Layer.provide(NodeServices.layer)),
 		});
 
-		const runtime = piHost(Layer.merge(webLayer, store));
+		const runtime = webLayer.pipe(Layer.merge(store), piHost);
 
 		for (const tool of webTools(runtime)) {
 			pi.registerTool(tool);

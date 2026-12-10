@@ -97,7 +97,7 @@ export const piSessionsLayer = Layer.effect(
 				}).pipe(
 					Effect.tapError(Effect.logWarning),
 					Effect.orElseSucceed(Option.none),
-					Effect.tap((reply) => Effect.forEach(Option.toArray(reply), keep)),
+					Effect.tap((reply) => reply.pipe(Option.toArray, Effect.forEach(keep))),
 				),
 		});
 	}),

@@ -1,6 +1,7 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
@@ -345,7 +346,7 @@ const checkCost = (run: Run, root: Session, leaf: Session) =>
 	Effect.gen(function* () {
 		const label = yield* treeReader({ root: root.file, delegates: parentOf(leaf.file) }).read;
 		const counted = Arr.findFirst(label.delegates, ({ name }) => name === "level three");
-		const spent = Math.round(leafSpend(leaf) * 10_000) / 10_000;
+		const spent = Num.round(leafSpend(leaf), 4);
 
 		yield* run.say(label);
 		yield* run.check(

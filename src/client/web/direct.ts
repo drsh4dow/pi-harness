@@ -21,23 +21,26 @@ const kinds: ReadonlyArray<readonly [Kind, RegExp]> = [
 ];
 
 const kindOf = (mime: string): Kind =>
-	Option.getOrElse(
-		Option.map(
-			Arr.findFirst(kinds, ([, pattern]) => pattern.test(mime)),
-			([kind]) => kind,
-		),
-		(): Kind => "file",
+	Arr.findFirst(kinds, ([, pattern]) => pattern.test(mime)).pipe(
+		Option.map(([kind]) => kind),
+		Option.getOrElse((): Kind => "file"),
 	);
 
 const headingOf = (markdown: string) =>
 	Option.map(Option.fromNullishOr(/^#\s+(?<title>.+)$/mu.exec(markdown)?.groups?.["title"]), Str.trim);
 
+const unconverted = (url: string, why: string) =>
+	WebError.make({ kind: "bad-answer", message: `${url}: HTML did not convert (${why})` });
+
 const markdownWith = (options: DefuddleOptions) => (url: string) => (html: string) =>
-	Effect.tryPromise({
-		try: () => Defuddle(html, url, { ...options, markdown: true, useAsync: false }),
-		catch: (cause) =>
-			WebError.make({ kind: "bad-answer", message: `${url}: HTML did not convert (${String(cause)})` }),
-	}).pipe(Effect.map(({ content, title }) => ({ text: content, title: Option.liftPredicate(title, Str.isNonEmpty) })));
+	Str.isEmpty(Str.trim(html))
+		? Effect.fail(unconverted(url, "the page is empty"))
+		: Effect.tryPromise({
+				try: () => Defuddle(html, url, { ...options, markdown: true, useAsync: false }),
+				catch: (cause) => unconverted(url, String(cause)),
+			}).pipe(
+				Effect.map(({ content, title }) => ({ text: content, title: Option.liftPredicate(title, Str.isNonEmpty) })),
+			);
 
 const htmlMarkdown = markdownWith({});
 
@@ -133,7 +136,11 @@ const read = (url: URL) =>
 	Effect.gen(function* () {
 		const first = yield* fetched(HttpClientRequest.get(url.href, { headers: accept }));
 		const sibling = yield* markdownSibling(first);
-		const page = yield* pageOf(Option.getOrElse(sibling, () => first));
+
+		const page = yield* sibling.pipe(
+			Option.getOrElse(() => first),
+			pageOf,
+		);
 
 		return Option.some(page);
 	});

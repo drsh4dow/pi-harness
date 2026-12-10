@@ -134,12 +134,7 @@ const finished = ({ fake, driver }: Started) =>
 		const pidText = (yield* fs.exists(`${fake}/pids`)) ? yield* fs.readFileString(`${fake}/pids`) : "";
 		const pids = Arr.map(linesOf(pidText), Number);
 
-		yield* Effect.ignore(
-			eventually(
-				Effect.sync(() => !Arr.some(pids, isAlive)),
-				"2 seconds",
-			),
-		);
+		yield* Effect.sync(() => !Arr.some(pids, isAlive)).pipe(eventually("2 seconds"), Effect.ignore);
 
 		return { fake, code, lines, folder, alive: Arr.filter(pids, isAlive) };
 	});
@@ -268,22 +263,22 @@ const outcomes = [
 test.concurrent(
 	"a play that holds passes, prints the verdict and the evidence last, and leaves no process",
 	() =>
-		inWorld(
-			Effect.map(passing, (run) => {
-				expectEnding(run, { code: 0, verdict: /^pass passing in \d+ s$/u });
-			}),
-		),
+		Effect.gen(function* () {
+			const run = yield* passing;
+
+			expectEnding(run, { code: 0, verdict: /^pass passing in \d+ s$/u });
+		}).pipe(inWorld),
 	spawnLimit,
 );
 
 test.concurrent.each(outcomes)(
 	"$name, prints the verdict and the evidence last, and leaves no process",
 	(outcome) =>
-		inWorld(
-			Effect.map(played({ ...outcome, name: "outcome" }), (run) => {
-				expectEnding(run, outcome);
-			}),
-		),
+		Effect.gen(function* () {
+			const run = yield* played({ ...outcome, name: "outcome" });
+
+			expectEnding(run, outcome);
+		}).pipe(inWorld),
 	spawnLimit,
 );
 
@@ -313,89 +308,89 @@ test.concurrent(
 test.concurrent(
 	"a run's folder, HOME, agent folder, pi and commands are the run's own",
 	() =>
-		inWorld(
-			Effect.map(passing, (run) => {
-				const id = Str.replace(/^.*\//u, "")(run.folder);
-				const { pi, agentDir, home, shell } = run.said;
+		Effect.gen(function* () {
+			const run = yield* passing;
 
-				expect(id).toMatch(/^passing-\d{8}-\d{6}-\d+$/u);
-				expect({ pi, agentDir, home, shell }).toEqual({
-					pi: { version: "9.9.9", path: run.piPath },
-					agentDir: `${repo}/agent`,
-					home: `${run.folder}/home`,
-					shell: { code: 3, output: `${run.folder}/${id}\n${run.folder}/home copied\n${repo}/agent/extensions\n` },
-				});
-			}),
-		),
+			const id = Str.replace(/^.*\//u, "")(run.folder);
+			const { pi, agentDir, home, shell } = run.said;
+
+			expect(id).toMatch(/^passing-\d{8}-\d{6}-\d+$/u);
+			expect({ pi, agentDir, home, shell }).toEqual({
+				pi: { version: "9.9.9", path: run.piPath },
+				agentDir: `${repo}/agent`,
+				home: `${run.folder}/home`,
+				shell: { code: 3, output: `${run.folder}/${id}\n${run.folder}/home copied\n${repo}/agent/extensions\n` },
+			});
+		}).pipe(inWorld),
 	spawnLimit,
 );
 
 test.concurrent(
 	"play starts only after the root answered",
 	() =>
-		inWorld(
-			Effect.map(passing, (run) => {
-				expect(run.said.answered).toBe(true);
-			}),
-		),
+		Effect.gen(function* () {
+			const run = yield* passing;
+
+			expect(run.said.answered).toBe(true);
+		}).pipe(inWorld),
 	spawnLimit,
 );
 
 test.concurrent(
 	"a process started in the run's environment, as a delegate is, sees the scenario's setup",
 	() =>
-		inWorld(
-			Effect.map(passing, (run) => {
-				const { compaction, window, file } = run.said;
+		Effect.gen(function* () {
+			const run = yield* passing;
 
-				expect({ compaction, window, file }).toEqual({
-					compaction: { enabled: true, reserveTokens: 10_000, keepRecentTokens: 5000 },
-					window: { modelOverrides: { model: { contextWindow: 40_000 } } },
-					file: { home: `${run.folder}/home` },
-				});
-			}),
-		),
+			const { compaction, window, file } = run.said;
+
+			expect({ compaction, window, file }).toEqual({
+				compaction: { enabled: true, reserveTokens: 10_000, keepRecentTokens: 5000 },
+				window: { modelOverrides: { model: { contextWindow: 40_000 } } },
+				file: { home: `${run.folder}/home` },
+			});
+		}).pipe(inWorld),
 	spawnLimit,
 );
 
 test.concurrent(
 	"waitFor returns what find found, as a session that appears while it waits, and prints that it found it",
 	() =>
-		inWorld(
-			Effect.map(passing, (run) => {
-				expect([
-					Arr.some(run.lines, (line) => /^ {2}\d+ s {2}found the root's session$/u.test(line)),
-					/^\d+$/u.test(run.said.found),
-					Arr.some(run.lines, (line) => /^ {2}\d+ s {2}found a delegate's session$/u.test(line)),
-					run.said.late,
-				]).toEqual([true, true, true, "late"]);
-			}),
-		),
+		Effect.gen(function* () {
+			const run = yield* passing;
+
+			expect([
+				Arr.some(run.lines, (line) => /^ {2}\d+ s {2}found the root's session$/u.test(line)),
+				/^\d+$/u.test(run.said.found),
+				Arr.some(run.lines, (line) => /^ {2}\d+ s {2}found a delegate's session$/u.test(line)),
+				run.said.late,
+			]).toEqual([true, true, true, "late"]);
+		}).pipe(inWorld),
 	spawnLimit,
 );
 
 test.concurrent(
 	"run.spawn starts a pi on the scenario's model and core, in its own folders with its providers, until its scope closes",
 	() =>
-		inWorld(
-			Effect.map(passing, (run) => {
-				const models = Arr.map(run.second.probed, ({ model }) => model);
-				const sockets = Arr.dedupe(Arr.map(run.second.probed, ({ socket }) => socket));
+		Effect.gen(function* () {
+			const run = yield* passing;
 
-				expect([run.said.second, run.said.secondStopped, run.second.models, models, sockets.length]).toEqual([
-					`${run.folder}/pis/second/project`,
-					true,
-					{
-						providers: {
-							fake: { modelOverrides: { model: { contextWindow: 40_000 } } },
-							other: { baseUrl: "http://second" },
-						},
+			const models = Arr.map(run.second.probed, ({ model }) => model);
+			const sockets = Arr.dedupe(Arr.map(run.second.probed, ({ socket }) => socket));
+
+			expect([run.said.second, run.said.secondStopped, run.second.models, models, sockets.length]).toEqual([
+				`${run.folder}/pis/second/project`,
+				true,
+				{
+					providers: {
+						fake: { modelOverrides: { model: { contextWindow: 40_000 } } },
+						other: { baseUrl: "http://second" },
 					},
-					["fake/model", "fake/model"],
-					1,
-				]);
-			}),
-		),
+				},
+				["fake/model", "fake/model"],
+				1,
+			]);
+		}).pipe(inWorld),
 	spawnLimit,
 );
 

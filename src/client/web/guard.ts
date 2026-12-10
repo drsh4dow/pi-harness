@@ -9,6 +9,7 @@ import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
+import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -192,14 +193,17 @@ const bodyOf = (response: HttpClientResponse.HttpClientResponse) =>
 const bufferedUnderCap = (response: HttpClientResponse.HttpClientResponse) => {
 	const { request, status, headers } = response;
 
-	if (status < 200 || status > 599) {
+	if (!Num.between(status, { minimum: 200, maximum: 599 })) {
 		const odd = WebError.make({ kind: "bad-answer", message: `${request.url} answered HTTP ${String(status)}` });
 
 		return Effect.fail(failure(request, odd, response));
 	}
 
-	return Effect.map(bodyOf(response), (bytes) =>
-		HttpClientResponse.fromWeb(request, new Response(bytes.length === 0 ? undefined : bytes, { status, headers })),
+	return response.pipe(
+		bodyOf,
+		Effect.map((bytes) =>
+			HttpClientResponse.fromWeb(request, new Response(bytes.length === 0 ? undefined : bytes, { status, headers })),
+		),
 	);
 };
 
@@ -222,15 +226,16 @@ const guarding = (client: HttpClient.HttpClient) =>
 	);
 
 export const guardedHttp = (transport: Layer.Layer<HttpClient.HttpClient>): Layer.Layer<HttpClient.HttpClient> =>
-	Layer.effect(
-		HttpClient.HttpClient,
-		Effect.map(HttpClient.HttpClient, (client) =>
+	HttpClient.HttpClient.pipe(
+		Effect.map((client) =>
 			guarding(client).pipe(
 				HttpClient.mapRequest(HttpClientRequest.setHeader("user-agent", userAgent)),
 				HttpClient.transformResponse(Effect.provideService(HttpClient.TracerPropagationEnabled, false)),
 			),
 		),
-	).pipe(Layer.provide(transport));
+		Layer.effect(HttpClient.HttpClient),
+		Layer.provide(transport),
+	);
 
 export const transportWith = (resolve: Resolve): Layer.Layer<HttpClient.HttpClient> =>
 	NodeHttpClient.layerNodeHttpOptions({ lookup: lookupWith(resolve) });

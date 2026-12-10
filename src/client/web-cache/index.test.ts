@@ -17,10 +17,10 @@ const root = scratchFolder("web-cache");
 const notAFolder = `${root}/a-file`;
 
 beforeAll(() =>
-	Effect.runPromise(
-		Effect.flatMap(FileSystem.FileSystem, (fs) => fs.writeFileString(notAFolder, "")).pipe(
-			Effect.provide(NodeServices.layer),
-		),
+	FileSystem.FileSystem.pipe(
+		Effect.flatMap((fs) => fs.writeFileString(notAFolder, "")),
+		Effect.provide(NodeServices.layer),
+		Effect.runPromise,
 	),
 );
 
@@ -37,7 +37,7 @@ const page: Page = {
 	body: Body.Markdown({ text: "# HTTP" }),
 };
 
-const daysAgo = (days: number) => DateTime.formatIsoDateUtc(DateTime.subtract(DateTime.nowUnsafe(), { days }));
+const daysAgo = (days: number) => DateTime.nowUnsafe().pipe(DateTime.subtract({ days }), DateTime.formatIsoDateUtc);
 
 test("pruning deletes date folders older than 7 days and keeps the rest", () =>
 	Effect.runPromise(
@@ -58,15 +58,19 @@ test("pruning deletes date folders older than 7 days and keeps the rest", () =>
 const unmadeStore = storeLayer(`${root}/not-made-yet`).pipe(Layer.provide(NodeServices.layer));
 
 test("pruning a cache folder that does not exist yet succeeds", () =>
-	Effect.runPromise(
-		Effect.provide(
-			Effect.flatMap(Store, ({ prune }) => prune),
-			unmadeStore,
-		),
+	Store.pipe(
+		Effect.flatMap(({ prune }) => prune),
+		Effect.provide(unmadeStore),
+		Effect.runPromise,
 	));
 
 const savedPath = Effect.flatMap(Store, ({ save }) => save(page)).pipe(
-	Effect.map(({ markdown }) => Option.getOrThrow(Option.map(markdown, ({ path }) => path))),
+	Effect.map(({ markdown }) =>
+		markdown.pipe(
+			Option.map(({ path }) => path),
+			Option.getOrThrow,
+		),
+	),
 );
 
 test("the same page saved twice gets two files, readable only by the user, even in folders made open before", () =>

@@ -153,7 +153,8 @@ const windowsOf = (headers: HeadersWire): ReadonlyArray<Window> =>
 
 const rejectedStatus = /^anthropic-ratelimit-unified-(?:.+-)?status$/u;
 
-const secondsOf = (text: string | null) => Option.filter(Option.map(Option.fromNullOr(text), Number), Number.isFinite);
+const secondsOf = (text: string | null) =>
+	Option.fromNullOr(text).pipe(Option.map(Number), Option.filter(Number.isFinite));
 
 const resetOf429 = (headers: Headers, status: string) => {
 	const seconds = secondsOf(headers.get(Str.replace(/status$/u, "reset")(status)));
@@ -179,16 +180,16 @@ const claudeCodeSystem = "You are Claude Code, Anthropic's official CLI for Clau
 const failure = (what: string) => (cause: unknown) => ClaudeUsageError.make({ message: `${what}: ${String(cause)}` });
 
 const refusalOf = (what: string, response: HttpClientResponse.HttpClientResponse) =>
-	Effect.flatMap(
-		Effect.orElseSucceed(response.text, () => ""),
-		(body) => {
+	response.text.pipe(
+		Effect.orElseSucceed(() => ""),
+		Effect.flatMap((body) => {
 			const said = Option.match(decodeError(body), {
 				onNone: () => "",
 				onSome: ({ error }) => `: ${error.message}`,
 			});
 
 			return Effect.fail(ClaudeUsageError.make({ message: `${what} answered HTTP ${response.status}${said}` }));
-		},
+		}),
 	);
 
 const usagePage = "Claude usage page";
@@ -197,11 +198,15 @@ const planBody = (response: HttpClientResponse.HttpClientResponse) =>
 	response.status === 200 ? Effect.mapError(response.text, failure(usagePage)) : refusalOf(usagePage, response);
 
 const probeWindows = (response: HttpClientResponse.HttpClientResponse) =>
-	Effect.flatMap(Effect.mapError(decodeHeaders(response), failure("Claude probe")), (headers) => {
-		const windows = windowsOf(headers);
+	response.pipe(
+		decodeHeaders,
+		Effect.mapError(failure("Claude probe")),
+		Effect.flatMap((headers) => {
+			const windows = windowsOf(headers);
 
-		return Arr.isReadonlyArrayNonEmpty(windows) ? Effect.succeed(windows) : refusalOf("Claude probe", response);
-	});
+			return Arr.isReadonlyArrayNonEmpty(windows) ? Effect.succeed(windows) : refusalOf("Claude probe", response);
+		}),
+	);
 
 const probeBody = (model: string) => ({
 	model,

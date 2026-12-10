@@ -33,7 +33,7 @@ export const hostLayer = ({
 	const handOver = (waiter: Deferred.Deferred<ReadonlyArray<Settled>>, results: ReadonlyArray<Settled>) => {
 		relay.waiter = Option.none();
 
-		return Effect.asVoid(Deferred.succeed(waiter, results));
+		return waiter.pipe(Deferred.succeed(results), Effect.asVoid);
 	};
 
 	return Layer.succeed(Host, {

@@ -41,7 +41,7 @@ const modelsFor = Effect.fn("modelsFor")(function* (run: Layout, providers: Spaw
 	const fs = yield* FileSystem.FileSystem;
 	const file = `${run.agent}/models.json`;
 	const exists = yield* fs.exists(file);
-	const read = Effect.asSome(Effect.flatMap(fs.readFileString(file), decodeJson));
+	const read = fs.readFileString(file).pipe(Effect.flatMap(decodeJson), Effect.asSome);
 	const theirs = yield* exists ? read : Effect.succeedNone;
 
 	return yield* encodeJson(modelsOf({ human: theirs, providers }));

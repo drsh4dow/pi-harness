@@ -189,7 +189,7 @@ const slotFor = ({ command, cwd, home, slots, poll }: CheckRun) =>
 const timedRun = ({ command, cwd, nice }: CheckRun) =>
 	Effect.timed(runShown({ command: nice ? ["nice", "-n", "10", ...command] : command, cwd }));
 
-const runInSlot = (run: CheckRun) => Effect.scoped(Effect.andThen(slotFor(run), timedRun(run)));
+const runInSlot = (run: CheckRun) => slotFor(run).pipe(Effect.andThen(timedRun(run)), Effect.scoped);
 
 const checkedOn = <Services>(
 	run: CheckRun,
@@ -270,5 +270,5 @@ export const runQueued = ({ name, places, poll, command, cwd, home }: QueueRun) 
 
 	const ran = Effect.map(runShown({ command, cwd }), ({ exitCode }) => exitCode);
 
-	return Effect.scoped(Effect.andThen(place, ran));
+	return place.pipe(Effect.andThen(ran), Effect.scoped);
 };

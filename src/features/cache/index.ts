@@ -130,12 +130,12 @@ interface HeadChange {
 }
 
 const headChange = (before: Option.Option<RequestHead>, after: Option.Option<RequestHead>): HeadChange =>
-	Option.getOrElse(
-		Option.zipWith(before, after, (from, to) => ({
+	before.pipe(
+		Option.zipWith(after, (from, to) => ({
 			prompt: from.prompt !== to.prompt,
 			tools: !Equal.equals(from.tools, to.tools),
 		})),
-		() => ({ prompt: false, tools: false }),
+		Option.getOrElse(() => ({ prompt: false, tools: false })),
 	);
 
 const causesOf = (reply: AssistantMessage, { call, since }: Last, head: HeadChange) => {
@@ -191,7 +191,10 @@ export const recordMisses = (pi: Pick<ExtensionAPI, "appendEntry">) => {
 
 		sending = Option.some({
 			prompt: ctx.getSystemPrompt(),
-			tools: Option.getOrElse(Option.map(body, declaredTools), () => []),
+			tools: body.pipe(
+				Option.map(declaredTools),
+				Option.getOrElse(() => []),
+			),
 		});
 	};
 
