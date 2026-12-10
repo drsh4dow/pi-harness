@@ -10,7 +10,7 @@ import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
-import { piHost, sessionsFolder, spendSince } from "#src/client/pi/index.ts";
+import { piHost, sessionsFolder } from "#src/client/pi/index.ts";
 import {
 	type ClaudeUsage,
 	OpencodeGo,
@@ -19,15 +19,12 @@ import {
 	claudeUsageFetchLayer,
 	opencodeGoFetchLayer,
 } from "#src/client/providers/index.ts";
+import { estimateSince, usageLedgerFolder } from "#src/client/usage-ledger/index.ts";
 import { type Account, type Login, accounts, keyOf, planOf } from "#src/features/claude-accounts/index.ts";
 import { type Block, Card, type Meter, type Outcome, blockOf, readAtOf } from "./card.ts";
 import { cardComponent, liveCard } from "./view.ts";
 
-type Services =
-	| ClaudeUsage
-	| OpencodeGo
-	| Effect.Services<typeof antigravityUsage>
-	| Effect.Services<ReturnType<typeof spendSince>>;
+type Services = ClaudeUsage | OpencodeGo | Effect.Services<typeof antigravityUsage>;
 
 type Unreadable = Extract<Outcome, { readonly kind: "unreadable" }>;
 
@@ -83,12 +80,27 @@ const estimated = ["google", "openai"] as const;
 const estimatedSpends = Effect.gen(function* () {
 	const now = yield* DateTime.now;
 	const since = DateTime.subtract(now, { days: estimateDays });
-	const request = { root: sessionsFolder(), providers: estimated, since };
+	const request = { dir: usageLedgerFolder(), sessionsDir: sessionsFolder(), providers: estimated, since, now };
 
-	return yield* Effect.mapError(spendSince(request), ({ path, why }) => `${path}: ${why}`);
+	return yield* Effect.mapError(estimateSince(request), ({ message }) => message);
 });
 
-type Spends = typeof estimatedSpends;
+type Reading = Fiber.Fiber<Effect.Success<typeof estimatedSpends>, string>;
+
+type Spends = Effect.Effect<Effect.Success<typeof estimatedSpends>, string>;
+
+const sharedSpends = (fork: (read: typeof estimatedSpends) => Reading): Spends => {
+	let reading = Option.none<Reading>();
+
+	return Effect.suspend(() => {
+		const inFlight = Option.filter(reading, (fiber) => fiber.pollUnsafe() === undefined);
+		const fiber = Option.getOrElse(inFlight, () => fork(estimatedSpends));
+
+		reading = Option.some(fiber);
+
+		return Fiber.join(fiber);
+	});
+};
 
 const estimateSource = (provider: (typeof estimated)[number], spends: Spends): Source => ({
 	account: provider,
@@ -138,9 +150,9 @@ const spinnerEvery = Duration.millis(80);
 
 type Host = Pick<ExtensionAPI, "appendEntry" | "registerCommand" | "registerEntryRenderer">;
 
-const showUsage = (pi: Host, ctx: ExtensionCommandContext) =>
+const showUsage = (pi: Host, ctx: ExtensionCommandContext, sharedRead: Spends) =>
 	Effect.gen(function* () {
-		const spends = yield* Effect.cached(estimatedSpends);
+		const spends = yield* Effect.cached(sharedRead);
 		const sources = sourcesOf(spends);
 		const reading = Arr.map(sources, ({ account, via }): Block => ({ account, via, body: { kind: "reading" } }));
 		const live = liveCard(reading);
@@ -186,6 +198,7 @@ export const usage = (
 ) => {
 	const clients = Layer.mergeAll(claudeUsageFetchLayer, opencodeGoFetchLayer);
 	const host = clients.pipe(Layer.merge(NodeServices.layer), piHost);
+	const sharedRead = sharedSpends(host.fork);
 
 	pi.registerEntryRenderer(cardType, (entry, _options, theme) =>
 		decodeCard(entry.data).pipe(
@@ -197,7 +210,7 @@ export const usage = (
 	pi.registerCommand("usage", {
 		description:
 			"Show what every account has used: Claude plans, extra usage, OpenCode Go, Antigravity, Google and OpenAI spend",
-		handler: (_args, ctx) => host.run(showUsage(pi, ctx)),
+		handler: (_args, ctx) => host.run(showUsage(pi, ctx, sharedRead)),
 	});
 
 	pi.on("session_shutdown", () => host.dispose());

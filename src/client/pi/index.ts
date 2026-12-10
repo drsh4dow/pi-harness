@@ -17,10 +17,10 @@ export {
 	appendedLines,
 	type ChildReply,
 	PiSessions,
+	repliesBetween,
 	type SessionAddress,
 	sessionFileById,
 	type SessionUnwritable,
-	spendSince,
 	stepsFileOf,
 } from "./sessions/index.ts";
 

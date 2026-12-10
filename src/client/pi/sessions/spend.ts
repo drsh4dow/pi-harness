@@ -6,15 +6,17 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-export interface SpendRequest<Provider extends string = string> {
+interface RepliesRequest {
 	readonly root: string;
-	readonly providers: ReadonlyArray<Provider>;
+	readonly providers: ReadonlyArray<string>;
 	readonly since: DateTime.Utc;
+	readonly until: DateTime.Utc;
 }
 
-export interface Estimate {
-	readonly usd: number;
-	readonly replies: number;
+interface PricedReply {
+	readonly provider: string;
+	readonly timestamp: number;
+	readonly cost: number;
 }
 
 class SessionsUnreadable extends Schema.TaggedError<SessionsUnreadable, { readonly brand: unique symbol }>()(
@@ -27,7 +29,7 @@ class SessionsUnreadable extends Schema.TaggedError<SessionsUnreadable, { readon
 
 const Usage = Schema.Struct({ cost: Schema.Struct({ total: Schema.Finite }) });
 
-const PricedReply = Schema.Struct({
+const ReplyEntry = Schema.Struct({
 	type: Schema.Literal("message"),
 	message: Schema.Struct({
 		role: Schema.Literal("assistant"),
@@ -37,49 +39,51 @@ const PricedReply = Schema.Struct({
 	}),
 });
 
-const decodeReply = Schema.decodeOption(Schema.fromJsonString(PricedReply));
+const decodeReply = Schema.decodeOption(Schema.fromJsonString(ReplyEntry));
 
 const unreadable = (path: string) => (cause: unknown) => SessionsUnreadable.make({ path, why: String(cause) });
 
 const isOnOrAfter = (since: DateTime.Utc) => (mtime: Option.Option<Date>) =>
 	Option.exists(mtime, (modified) => modified.getTime() >= DateTime.toEpochMillis(since));
 
-const sessionFiles = ({ root, since }: SpendRequest) =>
+const sessionFiles = ({ root, since }: RepliesRequest) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const names = yield* Effect.mapError(fs.readDirectory(root, { recursive: true }), unreadable(root));
 		const files = Arr.map(Arr.filter(names, Str.endsWith(".jsonl")), (name) => `${root}/${name}`);
 		const touched = isOnOrAfter(since);
 
-		return yield* Effect.filter(files, (file) =>
-			Effect.mapBoth(fs.stat(file), { onFailure: unreadable(file), onSuccess: ({ mtime }) => touched(mtime) }),
+		return yield* Effect.filter(
+			files,
+			(file) =>
+				Effect.mapBoth(fs.stat(file), { onFailure: unreadable(file), onSuccess: ({ mtime }) => touched(mtime) }),
+			{ concurrency: 32 },
 		);
 	});
 
-interface Priced {
-	readonly provider: string;
-	readonly cost: number;
-}
-
-const pricedOf = ({ providers, since }: SpendRequest) => {
+const pricedOf = ({ providers, since, until }: RepliesRequest) => {
 	const mentions = Arr.map(providers, (provider) => Str.includes(`"provider":"${provider}"`));
+	const from = DateTime.toEpochMillis(since);
+	const before = DateTime.toEpochMillis(until);
 
-	return (line: string): Option.Option<Priced> => {
-		const priced = Arr.some(mentions, (mentioned) => mentioned(line)) ? decodeReply(line) : Option.none();
+	return (line: string): Option.Option<PricedReply> => {
+		const reply = Arr.some(mentions, (mentioned) => mentioned(line)) ? decodeReply(line) : Option.none();
 
-		const counted = Option.filter(priced, ({ message }) => message.timestamp >= DateTime.toEpochMillis(since));
+		const counted = Option.filter(
+			reply,
+			({ message: { provider, timestamp } }) =>
+				providers.includes(provider) && timestamp >= from && timestamp < before,
+		);
 
-		return Option.map(counted, ({ message }) => ({ provider: message.provider, cost: message.usage.cost.total }));
+		return Option.map(counted, ({ message: { provider, timestamp, usage } }) => ({
+			provider,
+			timestamp,
+			cost: usage.cost.total,
+		}));
 	};
 };
 
-const estimateOf = (replies: ReadonlyArray<Priced>, provider: string): Estimate => {
-	const counted = Arr.filter(replies, (reply) => reply.provider === provider);
-
-	return { usd: Arr.reduce(counted, 0, (sum, { cost }) => sum + cost), replies: counted.length };
-};
-
-export const spendSince = <Provider extends string>(request: SpendRequest<Provider>) =>
+export const repliesBetween = (request: RepliesRequest) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const files = yield* sessionFiles(request);
@@ -92,7 +96,6 @@ export const spendSince = <Provider extends string>(request: SpendRequest<Provid
 			});
 
 		const replies = yield* Effect.forEach(files, read, { concurrency: 8 });
-		const counted = Arr.flatten(replies);
 
-		return (provider: Provider) => estimateOf(counted, provider);
+		return Arr.flatten(replies);
 	});
