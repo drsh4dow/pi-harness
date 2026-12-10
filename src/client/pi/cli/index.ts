@@ -71,9 +71,11 @@ export class PiCli extends Context.Service<
 	}
 >()("pi-harness/client/pi/cli/PiCli") {}
 
-const stagedFiles = ({ dir, id }: Pick<SessionAddress, "dir" | "id">) => ({
-	message: `${dir}/${id}.message`,
-	brief: `${dir}/${id}.brief.json`,
+export const stagedBriefPath = ({ dir, id }: Pick<SessionAddress, "dir" | "id">): string => `${dir}/${id}.brief.json`;
+
+const stagedFiles = (session: Pick<SessionAddress, "dir" | "id">) => ({
+	message: `${session.dir}/${session.id}.message`,
+	brief: stagedBriefPath(session),
 });
 
 const ownerOnly = 0o600;
@@ -161,7 +163,7 @@ class BriefUnreadable extends Schema.TaggedError<BriefUnreadable, { readonly bra
 	{ file: Schema.String, why: Schema.String },
 ) {}
 
-const readBriefFile = Effect.fn("readBriefFile")(function* (file: string) {
+export const readBriefFile = Effect.fn("readBriefFile")(function* (file: string) {
 	const fs = yield* FileSystem.FileSystem;
 
 	const json = yield* Effect.mapError(fs.readFileString(file), (error) =>
@@ -173,8 +175,7 @@ const readBriefFile = Effect.fn("readBriefFile")(function* (file: string) {
 	);
 });
 
-export const readStagedBrief = (session: Pick<SessionAddress, "dir" | "id">) =>
-	readBriefFile(stagedFiles(session).brief);
+export const readStagedBrief = (session: Pick<SessionAddress, "dir" | "id">) => readBriefFile(stagedBriefPath(session));
 
 export const unwrapMessage =
 	(session: Pick<SessionAddress, "dir" | "id">) =>
