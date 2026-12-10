@@ -85,7 +85,7 @@ const expectThrough = (calls: ReadonlyArray<Call>) =>
 
 test("the refusal says the edit is hands-on work for a leaf and hands it to the delegate tool", () => {
 	expect(refusalOf({ tool: "write", path: "src/a.ts" })).toBe(
-		"The harness refused this write of src/a.ts. A root or an owner edits only its own state: ~/.local/state/pi-agent/, its session folder and /tmp. Any other edit is hands-on work for a leaf. Hand it over with the `delegate` tool, role leaf, in a brief that names the file and the change, then judge its result.",
+		"The harness refused this write of src/a.ts. A root or an owner edits only its own state: ~/.local/state/pi-agent/ and its session folder. Any other edit is hands-on work for a leaf. Hand it over with the `delegate` tool, role leaf, in a brief that names the file and the change, then judge its result.",
 	);
 });
 
@@ -110,8 +110,7 @@ test.each([
 	"@~/.local/state/pi-agent/work/STATE.md",
 	"../.local/state/pi-agent/work/STATE.md",
 	`${sessionDir}/abc.steps.md`,
-	"/tmp/scratch.txt",
-	"file:///tmp/scratch.txt",
+	"file:///home/u/.local/state/pi-agent/work/STATE.md",
 ])("an orchestrator's write to its own state goes through: %s", (path) =>
 	expectThrough([
 		{ env: root, event: write(path) },
@@ -122,8 +121,10 @@ test.each([
 test.each([
 	"~/.local/state/pi-agent-evil/work/STATE.md",
 	"~/.local/state/pi-agent/../pi-agent-evil/STATE.md",
-	"/tmp/../home/u/repo/a.ts",
-	"/tmpfile",
+	"~/.local/state/pi-agent/../../../repo/a.ts",
+	"~/.local/state/pi-agent-extra/x.md",
+	"/tmp/scratch.txt",
+	"file:///tmp/scratch.txt",
 	"~/.local/state",
 	"~",
 	"file:///home/u/repo/a.ts",
@@ -137,7 +138,7 @@ test("an in-memory session has no session folder, so the working folder is not l
 	expectRefused({ env: root, event: write("a.ts"), session: "" }, { tool: "write", path: "a.ts" }));
 
 test("without HOME every write is refused, since ~ cannot be placed", () =>
-	expectRefused({ env: {}, event: write("/tmp/scratch.txt") }, { tool: "write", path: "/tmp/scratch.txt" }));
+	expectRefused({ env: {}, event: write(`${sessionDir}/x.md`) }, { tool: "write", path: `${sessionDir}/x.md` }));
 
 const briefs = scratchFolder("orchestrator-guard");
 

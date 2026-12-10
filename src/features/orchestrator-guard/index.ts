@@ -70,7 +70,7 @@ const isOwnState = Effect.fn("isOwnState")(function* ({
 }) {
 	const path = yield* Path.Path;
 	const target = yield* targetOf({ typed: edit.path, cwd, home });
-	const own = [`${home}/.local/state/pi-agent`, sessionFolder, "/tmp"];
+	const own = [`${home}/.local/state/pi-agent`, sessionFolder];
 
 	return Arr.some(Arr.filter(own, Str.isNonEmpty), (folder) => {
 		const resolved = path.resolve(folder);
@@ -80,7 +80,7 @@ const isOwnState = Effect.fn("isOwnState")(function* ({
 });
 
 export const refusalOf = ({ tool, path }: Edit) =>
-	`The harness refused this ${tool} of ${path}. A root or an owner edits only its own state: ~/.local/state/pi-agent/, its session folder and /tmp. Any other edit is hands-on work for a leaf. Hand it over with the \`delegate\` tool, role leaf, in a brief that names the file and the change, then judge its result.`;
+	`The harness refused this ${tool} of ${path}. A root or an owner edits only its own state: ~/.local/state/pi-agent/ and its session folder. Any other edit is hands-on work for a leaf. Hand it over with the \`delegate\` tool, role leaf, in a brief that names the file and the change, then judge its result.`;
 
 export const publishRefusal =
 	"The harness refused this command. Your brief does not allow committing or publishing, so you run no `git commit`, `git push`, `gh pr create` or `gh pr merge`. Name the needed action in your answer instead, and your parent takes it.";
