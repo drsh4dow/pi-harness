@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
 
+import {
+	type SessionCompactEvent,
+	SessionManager,
+	type SessionStartEvent,
+	type SlashCommandInfo,
+	type ToolCallEvent,
+	type ToolCallEventResult,
+} from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -12,6 +20,7 @@ import type { Role } from "#src/features/owned-work/index.ts";
 import { guidesFor } from "#src/features/prompt/index.ts";
 import { type Call, type GuideEvent, callOf, firedBy } from "./events.ts";
 import { type Moment, heldBack, reasonOf } from "./gate.ts";
+import { guideGate } from "./index.ts";
 import { listedIn } from "./listed.ts";
 
 const commit = firedBy({ tool: "bash", argsJson: '{"command":"git commit -m x"}', path: undefined });
@@ -165,3 +174,77 @@ test("the listed guides are the names in the principles, playbooks and skills li
 		"web-docs",
 	]);
 });
+
+type ToolCallHandler = Parameters<Parameters<ReturnType<typeof guideGate>>[0]["on"]>[1];
+
+type Registered =
+	| readonly ["session_start", (event: SessionStartEvent) => Promise<void>]
+	| readonly ["session_compact", (event: SessionCompactEvent) => Promise<void>]
+	| readonly ["session_tree", () => void]
+	| readonly ["tool_call", ToolCallHandler];
+
+const skillCommand = (name: string): SlashCommandInfo => ({
+	name: `skill:${name}`,
+	source: "skill",
+	sourceInfo: { path: `${fixture}/skills/${name}/SKILL.md`, source: "local", scope: "user", origin: "top-level" },
+});
+
+const rootEnv = { HOME: "/home/u" };
+const leafEnv = { HOME: "/home/u", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_SLICE: "s" };
+
+const tsEditCall: ToolCallEvent = {
+	type: "tool_call",
+	toolCallId: "c1",
+	toolName: "edit",
+	input: { path: "src/x.ts", edits: [{ oldText: "a", newText: "b" }] },
+};
+
+const commitCall: ToolCallEvent = {
+	type: "tool_call",
+	toolCallId: "c2",
+	toolName: "bash",
+	input: { command: "git commit -m x" },
+};
+
+const gated = (env: Readonly<Record<string, string>>, event: ToolCallEvent) => {
+	const starts: Array<(event: SessionStartEvent) => Promise<void>> = [];
+	const toolCalls: Array<ToolCallHandler> = [];
+
+	guideGate(env)({
+		on: (...[name, handler]: Registered) => {
+			if (name === "tool_call") {
+				toolCalls.push(handler);
+			} else if (name === "session_start") {
+				starts.push(handler);
+			}
+		},
+		getCommands: () => Arr.map(["typescript-best-practices", "writing-good-commits"], skillCommand),
+	});
+
+	const ctx = { cwd: "/home/u/repo", sessionManager: SessionManager.inMemory() };
+
+	return Effect.andThen(
+		Effect.forEach(starts, (start) => Effect.promise(() => start({ type: "session_start", reason: "startup" }))),
+		Effect.forEach(toolCalls, (handler) => Effect.promise(() => handler(event, ctx))),
+	);
+};
+
+const heldNaming = (results: ReadonlyArray<ToolCallEventResult | undefined>, name: string) =>
+	Arr.map(results, (result) => result?.block === true && Str.includes(name)(result.reason ?? ""));
+
+test("a guide event the orchestrator guard refuses is not held back, so the guard's refusal comes first", () =>
+	Effect.gen(function* () {
+		const results = yield* Effect.all([gated(rootEnv, tsEditCall), gated(leafEnv, commitCall)]);
+
+		expect(results).toEqual([[undefined], [undefined]]);
+	}).pipe(run));
+
+test("the same guide events are held back when the orchestrator guard lets them through", () =>
+	Effect.gen(function* () {
+		const [leafEdit, rootCommit] = yield* Effect.all([gated(leafEnv, tsEditCall), gated(rootEnv, commitCall)]);
+
+		expect([
+			heldNaming(leafEdit, "typescript-best-practices"),
+			heldNaming(rootCommit, "writing-good-commits"),
+		]).toEqual([[true], [true]]);
+	}).pipe(run));
