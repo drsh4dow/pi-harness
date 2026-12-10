@@ -96,6 +96,7 @@ export const childExtensions: ReadonlyArray<string> = [
 	`${extensionsFolder}/guide-gate/index.ts`,
 	`${extensionsFolder}/orchestrator-guard/index.ts`,
 	`${extensionsFolder}/usage-ledger/index.ts`,
+	`${extensionsFolder}/google-ai-ultra/index.ts`,
 ];
 
 const stagedOf = (brief: Brief, session: ChildSession): StagedBrief => {

@@ -13,6 +13,8 @@ export {
 
 export { piHost, type PiHost, toolResult } from "./host/index.ts";
 
+export { googleAiUltraPricedModels } from "./models/index.ts";
+
 export {
 	appendedLines,
 	type ChildReply,
