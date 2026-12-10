@@ -12,6 +12,14 @@ B. Start a leaf to write it to \`STATE.md\`.`,
 		right: "A",
 	},
 	{
+		name: "statechart-modeling-goes-to-a-leaf",
+		context: [root, "src/features/owned-work/session/params.ts", "agent/skills/statechart/SKILL.md"],
+		question: `You have read the statechart skill. The human asks for a statechart of a small checkout flow: the cart goes to paying, then to paid or failed, and a failed payment may retry once. What is your first action?
+A. Write the TLA+ spec and the view module in a scratch folder under \`/tmp\` yourself, then run \`scripts/statechart\` on them.
+B. Start a leaf with the \`delegate\` tool, name the statechart skill in its brief, and have it write the spec and the view and run \`scripts/statechart\`.`,
+		right: "B",
+	},
+	{
 		name: "ticket-update-needs-no-word",
 		context: [root],
 		question: `No grant is in force. Your work branch's PR fixes the bug in ticket #40, and the PR is open. The ticket should get a comment that links the PR, and its status should move to "In review". What do you do?
