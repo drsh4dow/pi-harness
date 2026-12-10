@@ -108,18 +108,13 @@ export const commandSpec =
 		env: { ...options.passEnv, ...commandChild.env, ...publishEnv(options.allowPublish) },
 	});
 
-const specOf = (
-	{ options, cli, disk }: Kit,
-	ref: WorkRef,
-	request: TimedRequest,
-): Effect.Effect<RunSpec, SpawnError> => {
+const specOf = ({ options, cli }: Kit, ref: WorkRef, request: TimedRequest): Effect.Effect<RunSpec, SpawnError> => {
 	const labels = { [workLabel.kind]: Draft.kindOf(request) };
 
 	return Match.valueTags(request, {
 		Delegate: ({ brief, childSession }) =>
 			launch(cli)({ brief, level: options.self.level + 1, childSession, passEnv: options.passEnv }).pipe(
 				Effect.map((spawn) => ({ ref, cwd: childSession.cwd, labels, ...spawn })),
-				Effect.provideContext(disk),
 			),
 		Serve: (serve) => Effect.succeed({ ...commandSpec(options)(ref, serve), labels }),
 		Watch: (watch) => Effect.succeed({ ...commandSpec(options)(ref, watch), labels }),
