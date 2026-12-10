@@ -84,6 +84,28 @@ test("one read lists the asked providers' replies from the cutoff up to, not inc
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
+const ultraLine = (model: string, usage: string) =>
+	`{"type":"message","message":{"role":"assistant","provider":"google-ai-ultra","model":"${model}","timestamp":${at("2026-11-01T00:00:00Z")},"usage":{${usage}}}}`;
+
+test("a google-ai-ultra reply stored at no cost is priced at google's list price for its tokens", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const root = yield* sessionsWith("ultra", {
+				"one.jsonl": [
+					ultraLine(
+						"gemini-4-neon",
+						`"input":1000000,"output":100000,"cacheRead":2000000,"cacheWrite":0,"cost":{"total":0}`,
+					),
+					ultraLine("gemini-4-neon", `"input":1000000,"cost":{"total":0}`),
+				],
+			});
+
+			const replies = yield* repliesBetween({ root, providers: ["google-ai-ultra"], since, until });
+
+			expect(Arr.map(replies, ({ cost }) => cost)).toEqual([4.8, 3]);
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
 test("a session file last written before the cutoff is not read", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {

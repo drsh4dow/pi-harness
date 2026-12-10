@@ -6,6 +6,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { replyListCost } from "#src/client/pi/models/index.ts";
+
 interface RepliesRequest {
 	readonly root: string;
 	readonly providers: ReadonlyArray<string>;
@@ -27,13 +29,22 @@ class SessionsUnreadable extends Schema.TaggedError<SessionsUnreadable, { readon
 	},
 ) {}
 
-const Usage = Schema.Struct({ cost: Schema.Struct({ total: Schema.Finite }) });
+const Tokens = Schema.Finite.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0)));
+
+const Usage = Schema.Struct({
+	input: Tokens,
+	output: Tokens,
+	cacheRead: Tokens,
+	cacheWrite: Tokens,
+	cost: Schema.Struct({ total: Schema.Finite }),
+});
 
 const ReplyEntry = Schema.Struct({
 	type: Schema.Literal("message"),
 	message: Schema.Struct({
 		role: Schema.Literal("assistant"),
 		provider: Schema.String,
+		model: Schema.optionalKey(Schema.String),
 		timestamp: Schema.Finite,
 		usage: Usage,
 	}),
@@ -75,10 +86,10 @@ const pricedOf = ({ providers, since, until }: RepliesRequest) => {
 				providers.includes(provider) && timestamp >= from && timestamp < before,
 		);
 
-		return Option.map(counted, ({ message: { provider, timestamp, usage } }) => ({
-			provider,
-			timestamp,
-			cost: usage.cost.total,
+		return Option.map(counted, ({ message }) => ({
+			provider: message.provider,
+			timestamp: message.timestamp,
+			cost: replyListCost(message),
 		}));
 	};
 };
