@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -9,7 +10,6 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import { parseFrontmatter } from "#src/primitives/frontmatter.ts";
 import { loadEntries } from "./kinds.ts";
 import { collisions, corpusOf, rank, routingFailures } from "./routing.fixture.ts";
 

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -10,7 +11,6 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { guideEvents } from "#src/features/guide-gate/index.ts";
-import { parseFrontmatter } from "#src/primitives/frontmatter.ts";
 
 const harness = Bun.fileURLToPath(new URL("../../..", import.meta.url));
 

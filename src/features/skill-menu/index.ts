@@ -1,9 +1,10 @@
-import type {
-	AutocompleteProviderFactory,
-	ExtensionAPI,
-	ExtensionContext,
-	SessionStartEvent,
-	SlashCommandInfo,
+import {
+	type AutocompleteProviderFactory,
+	type ExtensionAPI,
+	type ExtensionContext,
+	type SessionStartEvent,
+	type SlashCommandInfo,
+	parseFrontmatter,
 } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
@@ -13,7 +14,6 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { type PiHost, agentFileText, piHost } from "#src/client/pi/index.ts";
-import { parseFrontmatter } from "#src/primitives/frontmatter.ts";
 
 type AutocompleteProvider = Parameters<AutocompleteProviderFactory>[0];
 
