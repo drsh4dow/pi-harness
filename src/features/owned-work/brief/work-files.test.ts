@@ -114,3 +114,14 @@ test("with no shared document in its repo, or no repo, and no STATE.md, a delega
 			expect([inBareRepo, outsideRepos]).toEqual([today, today]);
 		}),
 	));
+
+test("a leaf started with allowPublish reads in <work> that it may publish", () =>
+	staging.runPromise(
+		Effect.gen(function* () {
+			const block = yield* workBlockOf({ ...leaf, state: plainState, allowPublish: true }, "publishing");
+
+			expect(block).toEqual(
+				workBlock([`The work's state folder: ${plainState}`, "You may commit, push, and create or merge PRs."]),
+			);
+		}),
+	));

@@ -80,6 +80,9 @@ export const briefBlocks = (brief: StagedBrief): string => {
 					"Read the parts of them that cover your area before you name a thing or write code.",
 				]
 			: []),
+		...(brief.role === "leaf" && brief.allowPublish === true
+			? ["You may commit, push, and create or merge PRs."]
+			: []),
 	];
 
 	const ownerRules = brief.role === "owner" ? brief.ownerRules : Option.none();

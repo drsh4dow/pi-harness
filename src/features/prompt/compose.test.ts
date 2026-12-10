@@ -5,6 +5,7 @@ import {
 	type Skill,
 	createSyntheticSourceInfo,
 } from "@earendil-works/pi-coding-agent";
+import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
@@ -149,6 +150,44 @@ test("an owner handed its own design reads that it settles the shape, with archi
 
 	expect(briefBlocks(brief)).toBe(
 		"<work>\nThe user's goal: Cap the retries.\nYour design is yours to settle as you build. Run the `architect` skill first for a one-way-door shape (a schema, a wire format, or an interface another slice builds on) or when your task asks for it.\nYour steps file: /sessions/owner.steps.md. Keep `## Steps` there and nothing else.\n</work>",
+	);
+});
+
+const publishRows = [
+	{
+		name: "a leaf started with allowPublish reads that it may publish",
+		allowPublish: true,
+		lines: ["You may commit, push, and create or merge PRs."],
+	},
+	{ name: "a leaf started with allowPublish false reads no publish line", allowPublish: false, lines: [] },
+	{ name: "a leaf started without allowPublish reads no publish line", allowPublish: undefined, lines: [] },
+] as const;
+
+test.each(publishRows)("$name", ({ allowPublish, lines }) => {
+	const leaf = {
+		role: "leaf",
+		goal: "Cap the retries.",
+		state: Option.none(),
+		facts: Option.none(),
+		destinationFile: Option.none(),
+		sharedDocuments: ["/repo/GLOSSARY.md"],
+		instructions: Option.none(),
+	} as const;
+
+	const brief = allowPublish === undefined ? leaf : { ...leaf, allowPublish };
+
+	expect(briefBlocks(brief)).toBe(
+		Arr.join(
+			[
+				"<work>",
+				"The user's goal: Cap the retries.",
+				"Your repo's shared documents: /repo/GLOSSARY.md",
+				"Read the parts of them that cover your area before you name a thing or write code.",
+				...lines,
+				"</work>",
+			],
+			"\n",
+		),
 	);
 });
 
