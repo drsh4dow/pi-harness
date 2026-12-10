@@ -69,7 +69,7 @@ export const delegateGuidelines = [
 	"Reading of more than about 1,500 lines, or of three or more areas, goes to delegates, one per area in parallel, each asked for the facts you need with file, line, and quotes. This holds when the reading serves your own plan. Context spent on reading never comes back, so read yourself only what a brief or a judgment needs.",
 	"Run independent parts, where no two write the same file and none needs another's result, as delegates started in one turn with one `group` name, and use the **swarm** skill for three or more leaves.",
 	"Write each delegate task message as the delegate's whole world. Name the task, the inputs as file paths, what counts as done, and the shape of the answer.",
-	"Give each delegate that commits its own branch or worktree, and start it there with cwd.",
+	"Give each delegate that commits its own branch or worktree, and start it there with cwd. Start a leaf that commits with `allowPublish: true`.",
 	"Give a fix round, a follow-up, a retry or the next queue item to a fresh delegate, with the original brief, every later directive, and the prior answer and branch. Use `continues` only for state that lives in that delegate: its checkout, its uncommitted changes, or a process it still runs.",
 	"Keep a brief to its role. Text every delegate of the work needs goes in `facts.md`, and rules for owners go in `owner.md`. Hand a leaf no `instructionsFile` written for owners.",
 	"A delegate's answer is a claim. Check what you will act on against the real artifact before you report it as done.",
