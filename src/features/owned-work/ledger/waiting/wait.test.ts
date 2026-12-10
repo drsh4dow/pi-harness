@@ -173,7 +173,7 @@ test.each([
 		name: "that found a result while other work runs names both and tells the agent to end its turn",
 		peeked: { ready: ["watch-1"], running: ["watch-2"] },
 		messagePending: false,
-		note: "watch-1 settled, and each result reaches you once you end your turn. watch-2 still run, and each result wakes you once you end your turn.",
+		note: "watch-1 settled, and each result reaches you once you end your turn. watch-2 still run. End your turn and each result wakes you.",
 	},
 	{
 		name: "with nothing to wait for says so",
