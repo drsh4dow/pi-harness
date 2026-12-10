@@ -2,6 +2,8 @@ export { valueAfter } from "./argv.ts";
 
 export { assistantReply } from "./assistant-reply.ts";
 
+export { fakeAgy } from "./fake-agy.ts";
+
 export { fakeFetch, weeklyLimitHit } from "./fake-anthropic.ts";
 
 export { fakeGh, noMeters } from "./fake-gh.ts";

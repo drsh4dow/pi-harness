@@ -20,6 +20,11 @@ const message = "Say which tools you have.";
 
 const messageFileOf = ({ argv }: StagedLaunch) => Arr.last(argv).pipe(Effect.fromOption, Effect.map(Str.slice(1)));
 
+const acpModels = ["review", "google-ai-ultra/gemini-4-neon", "antigravity/gemini-4-neon"];
+
+const namesAcpLeaf = (text: string) =>
+	Str.includes("\nrole: leaf\n")(text) && Arr.some(acpModels, (model) => Str.includes(`\nmodel: ${model}\n`)(text));
+
 const staged = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
 	const state = yield* fs.makeTempDirectoryScoped();
@@ -42,7 +47,11 @@ const staged = Effect.gen(function* () {
 		Effect.flatMap(messageFileOf(launch), fs.exists),
 	);
 
-	const instructionFiles = yield* fs.readDirectory(instructionsFolder);
+	const listed = yield* fs.readDirectory(instructionsFolder);
+
+	const instructionFiles = yield* Effect.filter(listed, (file) =>
+		Effect.map(fs.readFileString(`${instructionsFolder}/${file}`), (text) => !namesAcpLeaf(text)),
+	);
 
 	return { ...shown, leftAfterScope, instructionFiles };
 });
@@ -53,7 +62,7 @@ const shown = Effect.promise(() => stagedOnce);
 
 const byName = Order.mapInput(Order.String, ({ name }: { readonly name: string }) => name);
 
-test("one level-2 delegate per harness instructions file is staged, beside an owner and a leaf at level 2", () =>
+test("one level-2 delegate per harness instructions file whose leaf runs on pi is staged, beside an owner and a leaf at level 2", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const { launches, instructionFiles } = yield* shown;
@@ -70,6 +79,15 @@ test("one level-2 delegate per harness instructions file is staged, beside an ow
 					byName,
 				),
 			).toEqual(Arr.sort([...fromFiles, ...bare], byName));
+		}),
+	));
+
+test("the code-reviewer, a review leaf that runs over agy acp, is not staged, since pi never builds its prompt", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const { launches } = yield* shown;
+
+			expect(Arr.map(launches, ({ name }) => name)).not.toContain("code-reviewer");
 		}),
 	));
 

@@ -10,9 +10,10 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { agyProvider } from "#src/client/agy/index.ts";
+import { agyBaseModel, agyProvider } from "#src/client/agy/index.ts";
+import { antigravityUsage } from "#src/client/providers/index.ts";
 import { type PlanReader, accountOf, roomiestAccount } from "#src/features/claude-accounts/index.ts";
-import { BadDelegate } from "./work.ts";
+import { BadDelegate, type Brief } from "./work.ts";
 
 export type ModelKey = `${string}/${string}`;
 
@@ -30,6 +31,45 @@ export const splitAtFirstSlash = (key: ModelKey): RegistryEntry => {
 };
 
 export const runsOnAgy = ({ provider }: Pick<RegistryEntry, "provider">): boolean => provider === agyProvider;
+
+const acpModel: RegistryEntry = { provider: agyProvider, id: agyBaseModel };
+
+const directNeon: RegistryEntry = { provider: "google-ai-ultra", id: agyBaseModel };
+
+type Route = "direct" | "acp";
+
+interface Routed {
+	readonly role: Brief["role"];
+	readonly model: RegistryEntry;
+}
+
+const routeOf = ({ role, model }: Routed): Result.Result<Route, BadDelegate> => {
+	const key = modelKeyOf(model);
+
+	if (runsOnAgy(model) && role === "owner") {
+		return Result.fail(
+			BadDelegate.make({
+				why: `model ${key} runs on agy, which runs leaves only: name \`review\` or \`${modelKeyOf(directNeon)}\` for an owner`,
+			}),
+		);
+	}
+
+	if (runsOnAgy(model) && model.id !== agyBaseModel) {
+		return Result.fail(
+			BadDelegate.make({
+				why: `model ${key} runs on agy, which runs only ${modelKeyOf(acpModel)}: name it, \`review\` or another model`,
+			}),
+		);
+	}
+
+	if (runsOnAgy(model) || (role === "leaf" && sameEntry(directNeon)(model))) {
+		return Result.succeed("acp");
+	}
+
+	return Result.succeed("direct");
+};
+
+export const routesOverAcp = (routed: Routed): boolean => Result.getOrElse(routeOf(routed), () => "direct") === "acp";
 
 const isModelKey = (name: string): name is ModelKey => Str.includes("/")(name);
 
@@ -176,6 +216,7 @@ const resolvedOf = (ctx: ModelCaller, table: ModelTable, name: ModelName) =>
 		Spelled: ({ key }) =>
 			Effect.map(registeredAs(ctx, key), (model) => ({
 				spelled: Option.some(model.provider),
+				named: model,
 				model,
 				whyClause: "",
 			})),
@@ -185,6 +226,7 @@ const resolvedOf = (ctx: ModelCaller, table: ModelTable, name: ModelName) =>
 			).pipe(
 				Effect.map((entry) => ({
 					spelled: Option.none<string>(),
+					named: { provider: entry.provider, id: entry.id },
 					model: aliasedModel(ctx, entry),
 					whyClause: `, which the alias ${alias} names,`,
 				})),
@@ -205,8 +247,7 @@ const placementOf = Effect.fn("placementOf")(function* (ctx: ModelCaller, { spel
 	return { provider: roomiest.id, id: model.id };
 });
 
-export const modelOf = Effect.fn("modelOf")(function* (ctx: ModelCaller, table: ModelTable, name: ModelName) {
-	const resolved = yield* resolvedOf(ctx, table, name);
+const directModelOf = Effect.fn("directModelOf")(function* (ctx: ModelCaller, resolved: Resolved) {
 	const { whyClause } = resolved;
 	const model = yield* placementOf(ctx, resolved);
 	const key = modelKeyOf(model);
@@ -238,4 +279,28 @@ export const modelOf = Effect.fn("modelOf")(function* (ctx: ModelCaller, table: 
 	}
 
 	return model;
+});
+
+const agyPreflight = ({ named, whyClause }: Resolved) =>
+	Effect.mapError(antigravityUsage, ({ message }) =>
+		BadDelegate.make({
+			why: `a leaf on model ${modelKeyOf(named)}${whyClause} runs on agy, which could not start: ${message}: install agy and log in, or name another model`,
+		}),
+	);
+
+export const modelOf = Effect.fn("modelOf")(function* (
+	ctx: ModelCaller,
+	table: ModelTable,
+	{ name, role }: { readonly name: ModelName; readonly role: Brief["role"] },
+) {
+	const resolved = yield* resolvedOf(ctx, table, name);
+	const route = yield* Effect.fromResult(routeOf({ role, model: resolved.named }));
+
+	if (route === "direct") {
+		return yield* directModelOf(ctx, resolved);
+	}
+
+	yield* agyPreflight(resolved);
+
+	return acpModel;
 });
