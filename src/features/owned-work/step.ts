@@ -26,12 +26,17 @@ import {
 	whoOf,
 } from "./work.ts";
 
+interface TimedOutWait {
+	readonly running: ReadonlyArray<WorkRef>;
+}
+
 export interface LedgerState {
 	readonly role: Role;
 	readonly next: number;
 	readonly work: ReadonlyMap<WorkRef, Work>;
 	readonly phase: "running" | "idle";
 	readonly now: MonotonicNanos;
+	readonly timedOutWait: Option.Option<TimedOutWait>;
 }
 
 export type Command = Data.TaggedEnum<{
@@ -79,11 +84,12 @@ type Job = Exclude<Work, Data.TaggedEnum.Value<Work, "Serve">>;
 
 type Group = Data.TaggedEnum.Value<Work, "Group">;
 
-export interface Draft extends Omit<LedgerState, "work" | "next" | "phase"> {
+export interface Draft extends Omit<LedgerState, "work" | "next" | "phase" | "timedOutWait"> {
 	readonly work: Map<WorkRef, Work>;
 	readonly commands: Array<Command>;
 	next: number;
 	phase: LedgerState["phase"];
+	timedOutWait: LedgerState["timedOutWait"];
 }
 
 const isServe = Work.$is("Serve");

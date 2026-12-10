@@ -6,4 +6,4 @@ export { HandleOut, Out, ResultsOut } from "./out/index.ts";
 
 export { Transitions } from "./transitions.ts";
 
-export { Waiting } from "./waiting/index.ts";
+export { type Waited, Waiting } from "./waiting/index.ts";

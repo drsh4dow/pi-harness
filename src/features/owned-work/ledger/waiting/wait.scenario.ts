@@ -27,6 +27,10 @@ const steer = "Stop waiting. Cancel the long nap watch.";
 
 const quickNap = "Watch a quick nap and wait for watch-3, the ref it will get, in the same response.";
 
+const slowNap = "Watch a slow nap and wait for it for one second in the same response.";
+
+const timedOutNote = "watch-4 still run. End your turn and each result wakes you.";
+
 interface Play {
 	readonly prompt: string;
 	readonly calls: ReadonlyArray<Call>;
@@ -55,6 +59,20 @@ const plays: ReadonlyArray<Play> = [
 			{ name: "wait", input: { of: [{ ref: "watch-3" }] } },
 		],
 	},
+	{
+		prompt: slowNap,
+		calls: [
+			{ name: "watch", input: { name: "slow nap", command: "sleep 30 && echo napped" } },
+			{ name: "wait", input: { timeout: 1 } },
+		],
+	},
+	{
+		prompt: timedOutNote,
+		calls: [
+			{ name: "wait", input: {} },
+			{ name: "wait", input: { of: [{ ref: "watch-4" }] } },
+		],
+	},
 ];
 
 const model = scripted({
@@ -80,6 +98,7 @@ const ReplyMessage = Schema.Struct({
 	role: Schema.Literal("toolResult"),
 	toolName: Schema.Literal("wait"),
 	toolCallId: Schema.String,
+	isError: Schema.Boolean,
 	timestamp: Schema.Finite,
 	content: Schema.Array(TextPart),
 });
@@ -186,6 +205,57 @@ const batchedWait = (run: Run) =>
 		);
 	});
 
+const waitIdsOf = (call: typeof WaitCall.Type) =>
+	Arr.flatMap(call.message.content, ({ type, name, id }) =>
+		type === "toolCall" && name === "wait" && id !== undefined ? [id] : [],
+	);
+
+const replyTo = (entries: ReadonlyArray<SessionEntry>, id: string) =>
+	Arr.findFirst(waitReplies(entries), ({ message }) => message.toolCallId === id);
+
+const firstReplyAt = (entries: ReadonlyArray<SessionEntry>, index: number) =>
+	Arr.get(waitCalls(entries), index).pipe(
+		Option.flatMap((call) => Arr.head(waitIdsOf(call))),
+		Option.flatMap((id) => replyTo(entries, id)),
+	);
+
+const repeatedWait = (run: Run) =>
+	Effect.gen(function* () {
+		yield* run.root.prompt(slowNap, "30 seconds");
+
+		const found = yield* run.waitFor("the timed-out wait and the two after it", "5 seconds", ({ root }) =>
+			Option.all({
+				timedOut: firstReplyAt(root.entries, 3),
+				again: Arr.get(waitCalls(root.entries), 4),
+				entries: Option.some(root.entries),
+			}),
+		);
+
+		const timedOutText = textOf(found.timedOut);
+
+		yield* run.check(
+			Str.includes(timedOutNote)(timedOutText) && !Str.includes("Call wait again")(timedOutText),
+			`the wait that timed out tells the root to end its turn (it reads ${timedOutText})`,
+		);
+
+		const repeats = Arr.getSomes(Arr.map(waitIdsOf(found.again), (id) => replyTo(found.entries, id)));
+
+		yield* run.check(repeats.length === 2, `both waits after it replied (${String(repeats.length)} did)`);
+
+		for (const repeat of repeats) {
+			const lag = repeat.message.timestamp - found.again.message.timestamp;
+			const text = textOf(repeat);
+
+			yield* run.say({ repeatReplyMsAfterCall: lag, repeatReply: text });
+			yield* run.check(
+				repeat.message.isError &&
+					Str.includes("nothing changed since your last wait timed out")(text) &&
+					lag <= 1000,
+				`a wait after the timed-out one is refused within 1 s (${String(lag)} ms, error ${String(repeat.message.isError)}, it reads ${text})`,
+			);
+		}
+	});
+
 scenario({
 	env: process.env,
 	model: "ultra-a/claude-fable-5-2",
@@ -205,5 +275,6 @@ scenario({
 			);
 
 			yield* batchedWait(run);
+			yield* repeatedWait(run);
 		}),
 });

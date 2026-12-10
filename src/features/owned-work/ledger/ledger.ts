@@ -60,6 +60,7 @@ export class Ledger extends Context.Service<
 		readonly runStarted: Effect.Effect<void>;
 		readonly turnEnded: Effect.Effect<Verdict>;
 		readonly wait: Wait;
+		readonly waitEnded: (timedOut: boolean) => Effect.Effect<void>;
 		readonly peek: Wait<Peeked>;
 		readonly wentIdle: Effect.Effect<void>;
 		readonly running: Effect.Effect<ReadonlyArray<WorkRef>>;
@@ -284,6 +285,7 @@ export const ledgerLayer = (
 				runStarted: Effect.asVoid(apply(kit, Transitions.runStarted)),
 				turnEnded: apply(kit, Transitions.turnEnded),
 				wait: Waiting.waitOn(kit.state, (scope) => apply(kit, (current) => Waiting.take(current, scope))),
+				waitEnded: (timedOut) => Effect.asVoid(apply(kit, (current) => Waiting.waitEnded(current, timedOut))),
 				peek: Waiting.waitOn(kit.state, (scope) =>
 					kit.state.pipe(
 						SubscriptionRef.get,
