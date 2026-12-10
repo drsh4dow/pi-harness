@@ -13,6 +13,7 @@ agent/skills/*
 .pi/skills/*
 src/features/web/*/SKILL.md
 src/features/web/agent-browser/UPSTREAM.md
+src/features/prompt/agy/*.md
 src/features/prompt/guides.md
 src/features/prompt/references-fixture/*
 src/features/guide-gate/guides-fixture/*

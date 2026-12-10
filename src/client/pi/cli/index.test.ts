@@ -13,7 +13,16 @@ import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
 import type { SessionAddress } from "#src/client/pi/sessions/index.ts";
-import { Design, PiCli, type StagedBrief, piCliLayer, readStagedBrief, unwrapMessage } from "./index.ts";
+import {
+	Design,
+	PiCli,
+	type StagedBrief,
+	piCliLayer,
+	readBriefFile,
+	readStagedBrief,
+	stagedBriefPath,
+	unwrapMessage,
+} from "./index.ts";
 
 const cli = Layer.provideMerge(piCliLayer(["/entrypoint.ts"]), NodeServices.layer);
 
@@ -83,6 +92,23 @@ test("a launch stages the message and the brief for the user alone, and names on
 				briefMode: "600",
 				briefArgs: [],
 				instructionsArg: false,
+			});
+		}).pipe(Effect.provide(cli)),
+	));
+
+test("the brief file at a session's staged brief path is the brief its launch staged", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const pi = yield* PiCli;
+			const session = { id: "named", cwd: "/", dir: staging };
+
+			yield* pi.launch(childOf(session));
+
+			const path = stagedBriefPath(session);
+
+			expect({ path, brief: yield* readBriefFile(path) }).toEqual({
+				path: `${staging}/named.brief.json`,
+				brief: ownerBrief,
 			});
 		}).pipe(Effect.provide(cli)),
 	));
