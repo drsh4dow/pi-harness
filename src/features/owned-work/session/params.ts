@@ -61,7 +61,7 @@ const WaitSeconds = Type.Number({
 export const WaitParams = Type.Object({ of: Type.Optional(WaitRefs), timeout: Type.Optional(WaitSeconds) });
 
 export const promptGuidelines = [
-	"Starting work returns a handle at once. Its result reaches you as a wake once you end your turn, or in the reply of a `wait` call, never while another tool call runs.",
+	"Starting work returns a handle at once. Its result reaches you as a wake once you end your turn, never while another tool call runs. Ending your turn is how you wait for running work. Use `wait` only when your next step needs a result due within a few minutes. When a `wait` times out, end your turn.",
 ];
 
 export const delegateGuidelines = [
