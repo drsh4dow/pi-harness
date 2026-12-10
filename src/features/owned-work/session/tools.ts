@@ -236,15 +236,6 @@ const cancelTool = (runtime: Runtime) =>
 			),
 	}) satisfies ToolDefinition<typeof RefsParams, JsonValue>;
 
-const waitingFor = (
-	{ of, timeout }: Static<typeof WaitParams>,
-	signal: AbortSignal | undefined,
-	ctx: Pick<ExtensionContext, "hasPendingMessages">,
-) => ({
-	scope: Option.map(Option.fromUndefinedOr(of), refsOf),
-	stop: Waiting.stop({ after: Duration.seconds(timeout ?? waitTimeout.default), signal, ctx }),
-});
-
 const waitTool = (runtime: Runtime) =>
 	({
 		name: "wait",
@@ -254,8 +245,9 @@ const waitTool = (runtime: Runtime) =>
 		exposure: "model-only",
 		executionMode: "sequential",
 		parameters: WaitParams,
-		execute: (_id, call, signal, _update, ctx: Pick<ExtensionContext, "hasPendingMessages">) => {
-			const { scope, stop } = waitingFor(call, signal, ctx);
+		execute: (_id, { of, timeout }, signal, _update, ctx: Pick<ExtensionContext, "hasPendingMessages">) => {
+			const scope = Option.map(Option.fromUndefinedOr(of), refsOf);
+			const stop = Waiting.stop({ after: Duration.seconds(timeout ?? waitTimeout.default), signal, ctx });
 
 			const tool = Effect.flatMap(Ledger, (ledger) => ledger.wait(scope, stop)).pipe(
 				Effect.matchEffect({
