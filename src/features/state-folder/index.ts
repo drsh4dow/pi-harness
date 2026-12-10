@@ -43,6 +43,7 @@ const StateEntry = Schema.Struct({
 
 const decodeEntry = Schema.decodeUnknownOption(StateEntry);
 const encodeInput = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+const decodePath = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ path: Schema.String })));
 
 const statePath = "/.local/state/pi-agent/";
 const segment = "[^/\\s\"'`$\\\\;|&<>()*?{}]+";
@@ -55,20 +56,49 @@ const foldersIn = ({ home, input }: { readonly home: string; readonly input: str
 	return Arr.dedupe(Arr.map(named, (folder) => `${home}${statePath}${folder}`));
 };
 
-export type Watched = Map<ToolCallEvent["toolCallId"], ReadonlyArray<readonly [folder: string, before: Fingerprint]>>;
+interface WatchedFolder {
+	readonly folder: string;
+	readonly before: Fingerprint;
+	readonly targetsStateFile: boolean;
+}
 
-export const watchCall = Effect.fn("watchCall")(function* (
-	watched: Watched,
-	{ home, toolCallId, input }: { readonly home: string; readonly toolCallId: string; readonly input: string },
-) {
+export type Watched = Map<ToolCallEvent["toolCallId"], ReadonlyArray<WatchedFolder>>;
+
+interface Call {
+	readonly home: string;
+	readonly toolCallId: string;
+	readonly toolName: string;
+	readonly input: string;
+}
+
+const stateFileTargeted = ({ home, toolName, input }: Call, folder: string) => {
+	if (toolName === "read") {
+		return false;
+	}
+
+	if (toolName === "write" || toolName === "edit") {
+		return Option.exists(
+			decodePath(input),
+			({ path }) => Str.endsWith("/STATE.md")(path) && Arr.contains(foldersIn({ home, input: path }), folder),
+		);
+	}
+
+	return Str.includes("STATE.md")(input);
+};
+
+export const watchCall = Effect.fn("watchCall")(function* (watched: Watched, call: Call) {
 	const stateFolder = yield* StateFolder;
 
-	const seen = yield* Effect.forEach(foldersIn({ home, input }), (folder) =>
-		Effect.map(stateFolder.fingerprint(folder), (before) => [folder, before] as const),
+	const seen = yield* Effect.forEach(foldersIn(call), (folder) =>
+		Effect.map(stateFolder.fingerprint(folder), (before) => ({
+			folder,
+			before,
+			targetsStateFile: stateFileTargeted(call, folder),
+		})),
 	);
 
 	if (seen.length > 0) {
-		watched.set(toolCallId, seen);
+		watched.set(call.toolCallId, seen);
 	}
 });
 
@@ -122,13 +152,18 @@ export const finishCall = Effect.fn("finishCall")(function* (
 
 	watched.delete(result.toolCallId);
 
-	const changes = yield* Effect.forEach(seen, ([folder, before]) =>
-		Effect.map(stateFolder.fingerprint(folder), (after) => ({ folder, names: changedNames(before, after) })),
+	const changes = yield* Effect.forEach(seen, ({ folder, before, targetsStateFile }) =>
+		Effect.map(stateFolder.fingerprint(folder), (after) => ({
+			folder,
+			targetsStateFile,
+			names: changedNames(before, after),
+		})),
 	);
 
 	const changed = Arr.filter(changes, ({ names }) => names.length > 0);
+	const targeted = Arr.filter(changed, ({ targetsStateFile }) => targetsStateFile);
 
-	const reports = yield* Effect.forEach(changed, ({ folder, names }) =>
+	const reports = yield* Effect.forEach(targeted, ({ folder, names }) =>
 		Effect.forEach(names, (name) => reportOn({ folder, name })),
 	);
 
@@ -174,11 +209,11 @@ const publish = Effect.fn("publish")(function* (tracker: Tracker) {
 	}
 });
 
-const watch = Effect.fn("watch")(function* (tracker: Tracker, { toolCallId, input }: ToolCallEvent) {
+const watch = Effect.fn("watch")(function* (tracker: Tracker, { toolCallId, toolName, input }: ToolCallEvent) {
 	const home = yield* Config.String("HOME");
 	const text = yield* encodeInput(input);
 
-	yield* watchCall(tracker.watched, { home, toolCallId, input: text });
+	yield* watchCall(tracker.watched, { home, toolCallId, toolName, input: text });
 });
 
 const finish = Effect.fn("finish")(function* (

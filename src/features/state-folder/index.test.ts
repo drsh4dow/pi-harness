@@ -31,6 +31,7 @@ const sections =
 	"## Destination\n\n## Standing instructions\n\n## Waiting on you\n\n## Decisions in force\n\n## Steps\n\n## Status\n\n";
 
 interface Call {
+	readonly toolName: string;
 	readonly input: string;
 	readonly run: Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem>;
 }
@@ -53,7 +54,7 @@ const bash = (command: string) =>
 	Effect.asVoid(Effect.promise(() => Bun.$`bash -c ${command}`.env({ ...Bun.env, HOME: home }).quiet()));
 
 const finish = Effect.fn("finish")(function* (watched: Watched, toolCallId: string, call: Call) {
-	yield* watchCall(watched, { home, toolCallId, input: call.input });
+	yield* watchCall(watched, { home, toolCallId, toolName: call.toolName, input: call.input });
 	yield* call.run;
 
 	const result = { toolCallId, content: [{ type: "text" as const, text: "ran" }], structuredContent: { ran: true } };
@@ -84,7 +85,7 @@ beforeAll(() =>
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 
-			for (const work of ["alpha", "beta", "gamma", "delta", "epsilon"]) {
+			for (const work of ["alpha", "beta", "gamma", "delta", "epsilon", "zeta"]) {
 				yield* fs.makeDirectory(folder(work), { recursive: true });
 				yield* fs.writeFileString(`${folder(work)}/STATE.md`, `# ${work}\n\n${sections}`);
 			}
@@ -95,15 +96,25 @@ beforeAll(() =>
 );
 
 const writeState = (work: string): Call => ({
+	toolName: "write",
 	input: `{"path":"${folder(work)}/STATE.md","content":"# updated"}`,
 	run: write(`${folder(work)}/STATE.md`, `# updated\n\n${sections}`),
 });
 
-const writeFile = (path: string, text: string): Call => ({ input: `{"path":"${path}"}`, run: write(path, text) });
+const writeFile = (path: string, text: string): Call => ({
+	toolName: "write",
+	input: `{"path":"${path}"}`,
+	run: write(path, text),
+});
 
-const runBash = (command: string): Call => ({ input: `{"command":"${command}"}`, run: bash(command) });
+const runBash = (command: string): Call => ({
+	toolName: "bash",
+	input: `{"command":"${command}"}`,
+	run: bash(command),
+});
 
 const readState = (work: string): Call => ({
+	toolName: "bash",
 	input: `{"command":"cat ${folder(work)}/STATE.md"}`,
 	run: read(`${folder(work)}/STATE.md`),
 });
@@ -121,7 +132,7 @@ test("a bash call that appends a decision through log.sh, with the folder writte
 	runTest(
 		Effect.gen(function* () {
 			const command = `${logScript} ~/.local/state/pi-agent/pi/beta/decisions.tsv frame "picked a label" simplest none open`;
-			const append: Call = { input: `{"command":"${command}"}`, run: bash(command) };
+			const append: Call = { toolName: "bash", input: `{"command":"${command}"}`, run: bash(command) };
 
 			const resolved = yield* resolve([writeState("alpha"), append]);
 
@@ -134,7 +145,7 @@ test("a codemode script that writes a file in a folder it names moves to that fo
 		Effect.gen(function* () {
 			const path = `${folder("gamma")}/notes.md`;
 			const code = `const state = await tools.read({ path: '${folder("alpha")}/STATE.md' });\\nawait tools.write({ path: '${path}', content: '# Notes' });`;
-			const script: Call = { input: `{"code":"${code}"}`, run: write(path, "# Notes\n") };
+			const script: Call = { toolName: "codemode", input: `{"code":"${code}"}`, run: write(path, "# Notes\n") };
 
 			const resolved = yield* resolve([writeState("beta"), script]);
 
@@ -247,6 +258,39 @@ test("a bash heredoc that grows STATE.md past the cap comes back as an error nam
 
 			expect(texts[1]).toContain("24,000");
 			expect(texts[1]).toContain("decisions.tsv");
+		}),
+	));
+
+test("in one parallel batch only the call that writes an invalid STATE.md gets the format error", () =>
+	runTest(
+		Effect.gen(function* () {
+			const watched: Watched = new Map();
+
+			const calls: ReadonlyArray<Call> = [
+				writeFile(`${folder("zeta")}/facts.md`, "# Facts\n"),
+				runBash(`cat ${folder("zeta")}/facts.md`),
+				{
+					toolName: "read",
+					input: `{"path":"${folder("zeta")}/STATE.md"}`,
+					run: read(`${folder("zeta")}/STATE.md`),
+				},
+				writeFile(`${folder("zeta")}/STATE.md`, "# zeta\n"),
+			];
+
+			for (const [index, call] of calls.entries()) {
+				yield* watchCall(watched, { home, toolCallId: String(index), toolName: call.toolName, input: call.input });
+			}
+
+			yield* Effect.forEach(calls, ({ run }) => run, { concurrency: "unbounded" });
+
+			const [facts, cat, readCall, stateWrite] = yield* Effect.forEach(calls, (_call, index) =>
+				finishCall(watched, { toolCallId: String(index), content: [{ type: "text", text: "ran" }] }),
+			);
+
+			expect(facts).toEqual({ wrote: Option.some(folder("zeta")), checked: Option.none() });
+			expect(cat?.checked).toEqual(Option.none());
+			expect(readCall?.checked).toEqual(Option.none());
+			expect(textsOf(stateWrite?.checked ?? Option.none())[1]).toContain('"## Status"');
 		}),
 	));
 
