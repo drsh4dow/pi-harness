@@ -206,16 +206,6 @@ const socketPath = socketConfig.pipe(
 	),
 );
 
-const Named = Schema.Struct({ name: Schema.OptionFromNullOr(Schema.String) });
-
-export const terminalName = (terminal: TerminalAddress): Effect.Effect<Option.Option<string>, HcError> =>
-	Effect.flatMap(socketPath, (socket) =>
-		call(socket)("terminal.get", { terminal }, Named).pipe(
-			Effect.retry(safely),
-			Effect.map(({ name }) => name),
-		),
-	);
-
 export const labelTerminal = ({
 	terminal,
 	labels,
