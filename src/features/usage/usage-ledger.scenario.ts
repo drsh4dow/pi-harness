@@ -11,7 +11,13 @@ import * as Str from "effect/String";
 import { type Run, type Session, Turn, scenario, scripted } from "#devtools/driver/index.ts";
 import { type Block, Card } from "./card.ts";
 
-const model = "openai/gpt-scripted";
+const provider = "google-ai-ultra";
+
+const model = `${provider}/gemini-4-neon`;
+
+const tokens = { input: 100_000, output: 10_000 };
+
+const listPrice = (3 * tokens.input + 15 * tokens.output) / 1_000_000;
 
 const providerKeys = ["OPENCODE_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"];
 
@@ -26,7 +32,7 @@ const whyOf = (block: Option.Option<Block>) =>
 	});
 
 const script = scripted({
-	usage: { input: 100, output: 100 },
+	usage: tokens,
 	reply: ({ agent, turn }) =>
 		agent === "root" && turn === 0
 			? Turn.Tools({
@@ -53,7 +59,7 @@ const Reply = Schema.Struct({
 	type: Schema.Literal("message"),
 	message: Schema.Struct({
 		role: Schema.Literal("assistant"),
-		provider: Schema.Literal("openai"),
+		provider: Schema.Literal(provider),
 		timestamp: Schema.Finite,
 		usage: Usage,
 	}),
@@ -71,7 +77,7 @@ const repliesIn = ({ entries }: Session) => Arr.getSomes(Arr.map(entries, (entry
 
 const cardsIn = ({ entries }: Session) => Arr.getSomes(Arr.map(entries, (entry) => decodeCard(entry)));
 
-const lineOf = ({ message: { timestamp, provider, usage } }: Reply) =>
+const lineOf = ({ message: { timestamp, usage } }: Reply) =>
 	`${String(timestamp)}\t${provider}\t${String(usage.cost.total)}`;
 
 const sorted = (lines: ReadonlyArray<string>) => Arr.join(Arr.sort(lines, Order.String), " | ");
@@ -118,7 +124,11 @@ const recordedReplies = (run: Run) =>
 		yield* run.say(recorded);
 		yield* run.check(
 			Arr.isReadonlyArrayNonEmpty(own) && sorted(recorded) === sorted(Arr.map(replies, lineOf)),
-			`the ledger's day files hold one line for each of the root's ${String(own.length)} and the leaf's ${String(below.length)} openai replies (they hold ${sorted(recorded)})`,
+			`the ledger's day files hold one line for each of the root's ${String(own.length)} and the leaf's ${String(below.length)} ${provider} replies (they hold ${sorted(recorded)})`,
+		);
+		yield* run.check(
+			Arr.every(replies, ({ message }) => Math.abs(message.usage.cost.total - listPrice) < 1e-9),
+			`with no cost in models.json, every reply costs gemini-4-neon's list price for its tokens at $3/M in and $15/M out, ${String(listPrice)} (they cost ${sorted(Arr.map(replies, ({ message }) => String(message.usage.cost.total)))})`,
 		);
 
 		return replies;
@@ -145,19 +155,25 @@ const usageShown = (run: Run, nth: number) =>
 
 		yield* run.say(data);
 		yield* run.check(
-			accounts === "google,openai",
+			accounts === `${provider},openai`,
 			`usage card ${String(nth)} read only the two estimates and every other account was unreadable, so the run made no live call (it read ${accounts})`,
+		);
+		yield* run.check(
+			!Arr.some(data.blocks, ({ account }) => account === "google"),
+			`usage card ${String(nth)} leaves out google, which has no reply`,
 		);
 		yield* run.check(
 			Option.exists(opencode, ({ body }) => body.kind === "unreadable" && body.why === noOpencodeLogin),
 			`usage card ${String(nth)} found no opencode-go login, so it asked opencode.ai for nothing (it shows ${whyOf(opencode)})`,
 		);
 
-		return Arr.flatMap(read, ({ account, body }) =>
-			account === "openai" && body.kind === "read"
-				? Arr.map(body.rows, (row) => (row.kind === "note" ? row.text : row.detail))
+		const rows = Arr.flatMap(read, ({ account, body }) =>
+			body.kind === "read"
+				? Arr.map(body.rows, (row) => `${account} ${row.kind === "note" ? row.text : row.detail}`)
 				: [],
 		);
+
+		return Arr.join(rows, ", ");
 	});
 
 const usdText = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -171,11 +187,11 @@ scenario({
 	env: scenarioEnv,
 	model,
 	models: {
-		openai: {
-			...script.provider("openai"),
+		[provider]: {
+			...script.provider(provider),
 			api: "anthropic-messages",
 			apiKey: "scripted",
-			models: [{ id: "gpt-scripted", cost: { input: 1000, output: 1000, cacheRead: 0, cacheWrite: 0 } }],
+			models: [{ id: "gemini-4-neon" }],
 		},
 	},
 	play: (run) =>
@@ -185,20 +201,21 @@ scenario({
 
 			const replies = yield* recordedReplies(run);
 			const usd = Arr.reduce(replies, 0, (sum, { message }) => sum + message.usage.cost.total);
-			const expected = `${usdText.format(usd)} over ${String(replies.length)} replies`;
+			const spent = `${provider} ${usdText.format(usd)} over ${String(replies.length)} replies`;
+			const expected = `${spent}, openai $0.00 over 0 replies`;
 			const first = yield* usageShown(run, 1);
 
 			yield* run.check(
-				usd > 0 && Arr.join(first, ",") === expected,
-				`/usage shows the recorded lines' sum for openai, ${expected} (it shows ${Arr.join(first, ",")})`,
+				first === expected,
+				`/usage shows the recorded lines' sum for ${provider} and nothing for openai, ${expected} (it shows ${first})`,
 			);
 			yield* sessionsUnreadable(run);
 
 			const second = yield* usageShown(run, 2);
 
 			yield* run.check(
-				Arr.join(second, ",") === expected,
-				`with a file where the sessions folder belongs, a second /usage still shows ${expected} from the ledger (it shows ${Arr.join(second, ",")})`,
+				second === expected,
+				`with a file where the sessions folder belongs, a second /usage still shows ${expected} from the ledger (it shows ${second})`,
 			);
 		}),
 });
