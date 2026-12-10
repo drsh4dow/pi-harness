@@ -56,6 +56,28 @@ test("a live card shows each account once it answers and counts the accounts rea
 	});
 });
 
+test("a live card drops an omitted account from its blocks and from the accounts it counts", () => {
+	const live = liveCard([reading("a"), reading("b"), reading("c")]);
+	const renders = { asked: 0 };
+
+	const component = live.component(
+		{
+			requestRender: () => {
+				renders.asked += 1;
+			},
+		},
+		plain,
+	);
+
+	live.omit(1);
+	live.update(2, read("c"));
+
+	expect({ asked: renders.asked, lines: visible(component.render(width)) }).toEqual({
+		asked: 2,
+		lines: ["", "⠋ Usage  1 of 2 accounts read", "", "a  page", "reading…", "", "c  page", "spend  $1.00", ""],
+	});
+});
+
 test("each tick moves the title's spinner one frame", () => {
 	const live = liveCard([reading("a")]);
 	const component = live.component({ requestRender: Function.constVoid }, plain);

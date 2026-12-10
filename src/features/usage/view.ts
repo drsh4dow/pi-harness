@@ -2,6 +2,7 @@ import type { Theme } from "@earendil-works/pi-coding-agent";
 import { Box, type Component, type TUI, Text } from "@earendil-works/pi-tui";
 import * as Arr from "effect/Array";
 import * as Function from "effect/Function";
+import * as Option from "effect/Option";
 
 import { type Block, type Card, blockLines } from "./card.ts";
 
@@ -32,25 +33,32 @@ export const cardComponent = ({ card, theme }: { readonly card: Card; readonly t
 
 interface LiveCard {
 	readonly update: (index: number, block: Block) => void;
+	readonly omit: (index: number) => void;
 	readonly tick: () => void;
 	readonly component: (tui: Pick<TUI, "requestRender">, theme: Paint) => Component;
 }
 
 export const liveCard = (initial: ReadonlyArray<Block>): LiveCard => {
-	const blocks = [...initial];
+	const blocks = Arr.map(initial, Option.some);
 	let frame = 0;
 	let redraw: () => void = Function.constVoid;
 
-	const title = (theme: Paint) => {
-		const read = Arr.filter(blocks, ({ body }) => body.kind !== "reading").length;
+	const lines = (theme: Paint) => {
+		const shown = Arr.getSomes(blocks);
+		const read = Arr.filter(shown, ({ body }) => body.kind !== "reading").length;
 		const glyph = theme.fg("accent", spinner[frame % spinner.length] ?? "");
+		const title = `${glyph} ${theme.bold("Usage")}  ${theme.fg("dim", `${read} of ${shown.length} accounts read`)}`;
 
-		return `${glyph} ${theme.bold("Usage")}  ${theme.fg("dim", `${read} of ${blocks.length} accounts read`)}`;
+		return titled(theme, title, shown);
 	};
 
 	return {
 		update: (index, block) => {
-			blocks[index] = block;
+			blocks[index] = Option.some(block);
+			redraw();
+		},
+		omit: (index) => {
+			blocks[index] = Option.none();
 			redraw();
 		},
 		tick: () => {
@@ -58,12 +66,10 @@ export const liveCard = (initial: ReadonlyArray<Block>): LiveCard => {
 			redraw();
 		},
 		component: (tui, theme) => {
-			const { box, text } = framed(theme, titled(theme, title(theme), blocks));
+			const { box, text } = framed(theme, lines(theme));
 
 			redraw = () => {
-				const lines = titled(theme, title(theme), blocks);
-
-				text.setText(Arr.join(lines, "\n"));
+				text.setText(Arr.join(lines(theme), "\n"));
 				tui.requestRender();
 			};
 

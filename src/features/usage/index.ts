@@ -5,6 +5,7 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
@@ -32,6 +33,7 @@ interface Source {
 	readonly account: string;
 	readonly via: string;
 	readonly read: (ctx: ExtensionCommandContext) => Effect.Effect<ReadonlyArray<Meter>, Unreadable["why"], Services>;
+	readonly show: (outcome: Outcome) => boolean;
 }
 
 const estimateDays = 30;
@@ -54,6 +56,7 @@ const claudeSource = (account: Account): Source => ({
 	account: account.id,
 	via: claudeVia[account.login],
 	read: (ctx) => planMeters(ctx, account),
+	show: Function.constTrue,
 });
 
 const opencodeGo: Source = {
@@ -67,15 +70,17 @@ const opencodeGo: Source = {
 
 			return windowMeters(windows);
 		}),
+	show: Function.constTrue,
 };
 
 const antigravity: Source = {
 	account: "antigravity",
 	via: "agy usage",
 	read: () => Effect.mapBoth(antigravityUsage, { onFailure: ({ message }) => message, onSuccess: windowMeters }),
+	show: Function.constTrue,
 };
 
-const estimated = ["google", "openai"] as const;
+const estimated = ["google", "google-ai-ultra", "openai"] as const;
 
 const estimatedSpends = Effect.gen(function* () {
 	const now = yield* DateTime.now;
@@ -102,6 +107,9 @@ const sharedSpends = (fork: (read: typeof estimatedSpends) => Reading): Spends =
 	});
 };
 
+const hasReplies = (outcome: Outcome) =>
+	outcome.kind === "read" && Arr.some(outcome.meters, (meter) => meter.kind === "estimate" && meter.replies > 0);
+
 const estimateSource = (provider: (typeof estimated)[number], spends: Spends): Source => ({
 	account: provider,
 	via: "estimate from pi's sessions at list prices",
@@ -111,6 +119,7 @@ const estimateSource = (provider: (typeof estimated)[number], spends: Spends): S
 
 			return [{ kind: "estimate", usd, replies, pastDays: estimateDays }];
 		}),
+	show: provider === "google" ? hasReplies : Function.constTrue,
 });
 
 const sourcesOf = (spends: Spends): ReadonlyArray<Source> => [
@@ -137,7 +146,9 @@ const blockFor = (source: Source, ctx: ExtensionCommandContext) =>
 		const outcome = yield* outcomeOf(source, ctx);
 		const now = yield* DateTime.now;
 
-		return { account: source.account, via: source.via, body: blockOf({ outcome, now }) };
+		const block = { account: source.account, via: source.via, body: blockOf({ outcome, now }) };
+
+		return source.show(outcome) ? Option.some(block) : Option.none();
 	});
 
 const cardType = "usage";
@@ -171,7 +182,11 @@ const showUsage = (pi: Host, ctx: ExtensionCommandContext, sharedRead: Spends) =
 			(source, index) =>
 				Effect.tap(blockFor(source, ctx), (block) =>
 					Effect.sync(() => {
-						live.update(index, block);
+						if (Option.isSome(block)) {
+							live.update(index, block.value);
+						} else {
+							live.omit(index);
+						}
 					}),
 				),
 			{ concurrency: "unbounded" },
@@ -180,7 +195,7 @@ const showUsage = (pi: Host, ctx: ExtensionCommandContext, sharedRead: Spends) =
 		yield* Fiber.interrupt(spinning);
 
 		const now = yield* DateTime.now;
-		const card: Card = { readAt: readAtOf(now), blocks };
+		const card: Card = { readAt: readAtOf(now), blocks: Arr.getSomes(blocks) };
 
 		yield* Effect.sync(() => {
 			pi.appendEntry(cardType, card);
@@ -209,7 +224,7 @@ export const usage = (
 
 	pi.registerCommand("usage", {
 		description:
-			"Show what every account has used: Claude plans, extra usage, OpenCode Go, Antigravity, Google and OpenAI spend",
+			"Show what every account has used: Claude plans, extra usage, OpenCode Go, Antigravity, Google, Google AI Ultra and OpenAI spend",
 		handler: (_args, ctx) => host.run(showUsage(pi, ctx, sharedRead)),
 	});
 
