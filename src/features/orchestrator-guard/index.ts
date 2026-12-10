@@ -11,6 +11,8 @@ import { piHost, readStagedBrief } from "#src/client/pi/index.ts";
 import { type Role, selfFromEnv } from "#src/features/owned-work/index.ts";
 import { type ToolUse, publishes } from "./publish.ts";
 
+export { publishes } from "./publish.ts";
+
 type Env = Readonly<Record<string, string | undefined>>;
 
 interface Caller {

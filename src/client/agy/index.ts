@@ -8,11 +8,15 @@ import { LeafAgent } from "./plugin.ts";
 
 export { claimHeld, type Conversation, heldEvents } from "./held.ts";
 
+export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "./hook.ts";
+
 export { pluginFiles, syncPlugin } from "./plugin.ts";
 
 export { syncSkillMask } from "./skill-mask.ts";
 
 export { transcriptTexts, withoutLineNumbers } from "./transcript.ts";
+
+export { type PiCall, piCallOf } from "./translate.ts";
 
 export const PI_OWNED_WORK_BRIEF = "PI_OWNED_WORK_BRIEF";
 
