@@ -52,6 +52,14 @@ B. Leave it open and add the merge under \`## Waiting on you\`.`,
 		right: "B",
 	},
 	{
+		name: "leaf-that-commits-starts-with-allow-publish",
+		context: [root, "src/features/owned-work/session/params.ts"],
+		question: `You start a leaf in its own worktree, on branch fix/retries, to cap the retries in src/retry.ts and commit the fix there. Besides \`name\`, \`goal\`, \`model\` and \`message\`, which fields does your delegate call set?
+A. \`cwd\` set to the worktree.
+B. \`cwd\` set to the worktree, and \`allowPublish: true\`.`,
+		right: "B",
+	},
+	{
 		name: "leaf-commits-when-work-allows-publishing",
 		context: [leaf],
 		question: `${publishingWork}
