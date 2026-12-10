@@ -1,9 +1,11 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ToolCall } from "@earendil-works/pi-ai";
 import type {
-	ExtensionAPI,
 	ExtensionContext,
 	ProjectedSessionEntry,
+	SessionCompactEvent,
+	SessionStartEvent,
+	SlashCommandInfo,
 	ToolCallEvent,
 	ToolCallEventResult,
 } from "@earendil-works/pi-coding-agent";
@@ -14,6 +16,7 @@ import * as Option from "effect/Option";
 
 import { piHost } from "#src/client/pi/index.ts";
 import { type GuideFile, type Index, guideFiles, inContext, loadGuides } from "#src/features/loaded/index.ts";
+import { refuses } from "#src/features/orchestrator-guard/index.ts";
 import { selfFromEnv } from "#src/features/owned-work/index.ts";
 import { guidesFor } from "#src/features/prompt/index.ts";
 import { type GuideEvent, callOf, delegateCallOf, firedBy, firedByDelegates, startedLeafGroup } from "./events.ts";
@@ -46,6 +49,27 @@ interface Gate {
 
 type Env = Readonly<Record<string, string | undefined>>;
 
+interface Caller {
+	readonly cwd: string;
+	readonly sessionManager: Pick<
+		ExtensionContext["sessionManager"],
+		"buildSessionProjection" | "getSessionDir" | "getSessionId"
+	>;
+}
+
+interface Host {
+	readonly on: {
+		(event: "session_start", handler: (event: SessionStartEvent) => Promise<void>): void;
+		(event: "session_compact", handler: (event: SessionCompactEvent) => Promise<void>): void;
+		(event: "session_tree", handler: () => void): void;
+		(
+			event: "tool_call",
+			handler: (event: ToolCallEvent, ctx: Caller) => Promise<ToolCallEventResult | undefined>,
+		): void;
+	};
+	readonly getCommands: () => ReadonlyArray<SlashCommandInfo>;
+}
+
 const delegatesIn = (message: AgentMessage): ReadonlyArray<ToolCall> =>
 	message.role === "assistant"
 		? Arr.filter(message.content, (part): part is ToolCall => part.type === "toolCall" && part.name === "delegate")
@@ -71,9 +95,19 @@ const swarmFiredBy = (entries: ReadonlyArray<ProjectedSessionEntry>, event: Tool
 	});
 };
 
-const decide = (gate: Gate, event: ToolCallEvent, ctx: ExtensionContext): Option.Option<ToolCallEventResult> => {
+const decide = Effect.fn("decide")(function* ({
+	gate,
+	env,
+	event,
+	ctx,
+}: {
+	readonly gate: Gate;
+	readonly env: Env;
+	readonly event: ToolCallEvent;
+	readonly ctx: Caller;
+}) {
 	if (Option.isNone(gate.sources)) {
-		return Option.none();
+		return Option.none<ToolCallEventResult>();
 	}
 
 	const { index, fitting } = gate.sources.value;
@@ -82,7 +116,7 @@ const decide = (gate: Gate, event: ToolCallEvent, ctx: ExtensionContext): Option
 	const fired = [...firedBy(callOf({ tool: event.toolName, args: event.input })), ...swarm];
 
 	if (!Arr.some(fired, ({ blocks }) => blocks)) {
-		return Option.none();
+		return Option.none<ToolCallEventResult>();
 	}
 
 	const loaded = inContext({ index, entries });
@@ -94,16 +128,18 @@ const decide = (gate: Gate, event: ToolCallEvent, ctx: ExtensionContext): Option
 		blocked: gate.blocked,
 	});
 
-	return Option.map(held, (found) => {
-		for (const { name } of found.events) {
-			gate.blocked.add(name);
-		}
+	if (Option.isNone(held) || (yield* refuses({ env, event, ctx }))) {
+		return Option.none<ToolCallEventResult>();
+	}
 
-		return { block: true, reason: reasonOf(found) };
-	});
-};
+	for (const { name } of held.value.events) {
+		gate.blocked.add(name);
+	}
 
-export const guideGate = (env: Env) => (pi: Pick<ExtensionAPI, "on" | "getCommands">) => {
+	return Option.some<ToolCallEventResult>({ block: true, reason: reasonOf(held.value) });
+});
+
+export const guideGate = (env: Env) => (pi: Host) => {
 	const gate: Gate = { sources: Option.none(), blocked: new Set() };
 	const host = piHost(NodeServices.layer);
 
@@ -128,5 +164,5 @@ export const guideGate = (env: Env) => (pi: Pick<ExtensionAPI, "on" | "getComman
 	pi.on("session_tree", () => {
 		gate.blocked.clear();
 	});
-	pi.on("tool_call", (event, ctx) => Option.getOrUndefined(decide(gate, event, ctx)));
+	pi.on("tool_call", (event, ctx) => host.run(Effect.map(decide({ gate, env, event, ctx }), Option.getOrUndefined)));
 };

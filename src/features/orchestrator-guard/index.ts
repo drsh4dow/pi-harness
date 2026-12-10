@@ -124,20 +124,30 @@ const refusal = Effect.fn("refusal")(function* ({
 	return own ? Option.none() : Option.some(refusalOf(edit.value));
 });
 
-const decide = Effect.fn("decide")(function* ({
-	env,
-	event,
-	ctx,
-}: {
+interface Guarded {
 	readonly env: Env;
 	readonly event: ToolCallEvent;
 	readonly ctx: Caller;
-}) {
+}
+
+const decide = Effect.fn("decide")(function* ({ env, event, ctx }: Guarded) {
 	const { role } = yield* selfFromEnv(env);
 	const reason = yield* refusal({ role, env, ctx, call: event });
 
 	return Option.map(reason, (why): ToolCallEventResult => ({ block: true, reason: why }));
 });
+
+const verdict = (guarded: Guarded) =>
+	decide(guarded).pipe(
+		Effect.catchCause((cause) =>
+			Effect.as(
+				Effect.logWarning("the orchestrator guard failed and let the call through", cause),
+				Option.none<ToolCallEventResult>(),
+			),
+		),
+	);
+
+export const refuses = (guarded: Guarded) => Effect.map(verdict(guarded), Option.isSome);
 
 export const orchestratorGuard =
 	(env: Env) =>
@@ -149,17 +159,5 @@ export const orchestratorGuard =
 	}) => {
 		const host = piHost(NodeServices.layer);
 
-		pi.on("tool_call", (event, ctx) =>
-			host.run(
-				decide({ env, event, ctx }).pipe(
-					Effect.catchCause((cause) =>
-						Effect.as(
-							Effect.logWarning("the orchestrator guard failed and let the call through", cause),
-							Option.none<ToolCallEventResult>(),
-						),
-					),
-					Effect.map(Option.getOrUndefined),
-				),
-			),
-		);
+		pi.on("tool_call", (event, ctx) => host.run(Effect.map(verdict({ env, event, ctx }), Option.getOrUndefined)));
 	};
