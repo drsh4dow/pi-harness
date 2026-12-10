@@ -160,7 +160,7 @@ interface Compacting {
 	readonly skills?: ReadonlyArray<string>;
 }
 
-const handled = ({ env, event, ctx, skills = [] }: Compacting) => {
+export const handled = ({ env, event, ctx, skills = [] }: Compacting) => {
 	const handlers: Array<Handler> = [];
 
 	compaction(env)({

@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
+import { agyProvider } from "#src/client/agy/index.ts";
 import { piHost, stepsFileOf } from "#src/client/pi/index.ts";
 import { StateFolder, stateFolderLayer } from "#src/client/state-folder/index.ts";
 import { guideFiles, readGuides } from "#src/features/loaded/index.ts";
@@ -254,7 +255,11 @@ export const compaction =
 	}) => {
 		const host = stateFolderLayer.pipe(Layer.provideMerge(NodeServices.layer), piHost);
 
-		pi.on("session_before_compact", (event, ctx) =>
-			host.run<Compacted, never>(compact({ env, commands: pi.getCommands(), event, ctx })),
-		);
+		pi.on("session_before_compact", (event, ctx) => {
+			if (ctx.model?.provider === agyProvider) {
+				return Promise.resolve({ cancel: true });
+			}
+
+			return host.run<Compacted, never>(compact({ env, commands: pi.getCommands(), event, ctx }));
+		});
 	};
