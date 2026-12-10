@@ -10,12 +10,10 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Queue from "effect/Queue";
-import * as Rec from "effect/Record";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Str from "effect/String";
 
-import { agyBaseModel, agyRootProvider } from "#src/client/agy/index.ts";
 import { HcNotice, TerminalAddress, type TerminalEnd } from "#src/client/terminals/index.ts";
 import { Verdict } from "#src/features/owned-work/step.ts";
 import {
@@ -28,7 +26,7 @@ import {
 	WorkRef,
 	monotonicNow,
 } from "#src/features/owned-work/work.ts";
-import { type Act, type AgyLaunch, type Row, recordsAre } from "./act.fixture.ts";
+import { type Act, type Row, recordsAre } from "./act.fixture.ts";
 import { Out } from "./out/index.ts";
 import { printed } from "./outside.fixture.ts";
 import { drained, settling } from "./settle.fixture.ts";
@@ -63,9 +61,9 @@ const briefOf = (world: World, act: Data.TaggedEnum.Value<Act, "Start">) => {
 	const fixed = {
 		name,
 		role: "leaf",
-		model: act.onAntigravity === true ? { provider: agyRootProvider, id: agyBaseModel } : { provider: "a", id: "b" },
+		model: { provider: "a", id: "b" },
 		goal: "Cap the retries.",
-		readOnly: act.readOnly === true,
+		readOnly: false,
 	} as const;
 
 	const none = Option.none();
@@ -208,21 +206,6 @@ const answer = (world: World, { terminal, text, closing, stopReason, end }: Data
 		ended(world, terminal, end),
 	);
 
-const agyLaunched = (world: World, terminal: string) =>
-	Effect.gen(function* () {
-		const { argv, env } = yield* Effect.fromNullishOr(world.specs.get(terminal));
-
-		const launched: AgyLaunch = {
-			pi: Arr.take(
-				Arr.dropWhile(argv, (word) => word !== "pi"),
-				5,
-			),
-			env: Rec.filter(env, (_value, key) => Str.startsWith("PI_OWNED_WORK_")(key)),
-		};
-
-		return launched;
-	}).pipe(Effect.orDie);
-
 const group = (world: World, act: Data.TaggedEnum.Value<Act, "Group">) => {
 	const adopted = ({ ref }: Handle) => {
 		world.groups.set(ref, act.refs);
@@ -303,8 +286,6 @@ const perform = (world: World, act: Act): Effect.Effect<void> =>
 		Resync: ({ askedMsAgo }) => resync(world, askedMsAgo),
 		Answer: (answering) => answer(world, answering),
 		End: ({ terminal, end }) => ended(world, terminal, end),
-		AgyLaunched: ({ terminal, expect: expected }) =>
-			Effect.flatMap(agyLaunched(world, terminal), (got) => checked(() => got, expected(sessionOf(world)))),
 		Group: (grouping) => group(world, grouping),
 		Cancel: (cancelling) => cancel(world, cancelling),
 		Running: ({ expect: expected }) => Effect.flatMap(world.ledger.running, (got) => checked(() => got, expected)),

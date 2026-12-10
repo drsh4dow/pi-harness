@@ -5,7 +5,6 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
-import { agyRootProvider } from "#src/client/agy/index.ts";
 import { agentDir, piHost } from "#src/client/pi/index.ts";
 import { labelTerminal, ownTerminal } from "#src/client/terminals/index.ts";
 import { type Index, inContext } from "./context.ts";
@@ -50,12 +49,6 @@ const load = Effect.fn("load")(function* (publisher: Publisher, commands: Readon
 });
 
 const refresh = Effect.fn("refresh")(function* (publisher: Publisher, ctx: ExtensionContext) {
-	if (ctx.model?.provider === agyRootProvider) {
-		publisher.published = "";
-
-		return;
-	}
-
 	const terminal = yield* ownTerminal;
 
 	if (Option.isNone(terminal) || Option.isNone(publisher.index)) {
@@ -71,10 +64,10 @@ const refresh = Effect.fn("refresh")(function* (publisher: Publisher, ctx: Exten
 	}
 });
 
-const clear = Effect.fn("clear")(function* (publisher: Publisher, ctx: ExtensionContext) {
+const clear = Effect.fn("clear")(function* (publisher: Publisher) {
 	const terminal = yield* ownTerminal;
 
-	if (Option.isSome(terminal) && (publisher.published !== "" || ctx.model?.provider === agyRootProvider)) {
+	if (Option.isSome(terminal) && publisher.published !== "") {
 		yield* labelTerminal({ terminal: terminal.value, labels: { [labelKey]: "" } });
 		publisher.published = "";
 	}
@@ -98,5 +91,5 @@ export const loaded = (pi: Pick<ExtensionAPI, "on" | "getCommands">) => {
 	pi.on("agent_end", (_event, ctx) => run(refresh(publisher, ctx)));
 	pi.on("session_tree", (_event, ctx) => run(refresh(publisher, ctx)));
 	pi.on("session_compact", (_event, ctx) => reload(ctx));
-	pi.on("session_shutdown", (_event, ctx) => run(clear(publisher, ctx)));
+	pi.on("session_shutdown", () => run(clear(publisher)));
 };

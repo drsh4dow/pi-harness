@@ -1,6 +1,6 @@
 {
-  "lastChangelogVersion": "1.8.0",
-  "defaultProvider": "antigravity",
+  "lastChangelogVersion": "1.9.0",
+  "defaultProvider": "google-ai-ultra",
   "defaultModel": "gemini-4-neon",
   "defaultThinkingLevel": "high",
   "defaultTools": [
@@ -15,7 +15,7 @@
     "ultra-b/claude-haiku-5-5": "medium",
     "ent/claude-haiku-5-5": "medium",
     "openai/gpt-6.1-sol": "high",
-    "antigravity/gemini-4-neon": "xhigh"
+    "google-ai-ultra/gemini-4-neon": "xhigh"
   },
   "enabledModels": [
     "ultra-a/claude-opus-5-5",
@@ -24,7 +24,7 @@
     "ultra-a/claude-fable-5-2",
     "ultra-b/claude-fable-5-2",
     "openai/gpt-6.2-sol",
-    "antigravity/gemini-4-neon"
+    "google-ai-ultra/gemini-4-neon"
   ],
   "defaultProjectTrust": "always",
   "skills": [
@@ -53,8 +53,8 @@
       "opencode-go/glm-5.3-flash": {
         "reserveTokens": 600000
       },
-      "google/gemini-4-neon": {
-        "reserveTokens": 748576
+      "google-ai-ultra/gemini-4-neon": {
+        "reserveTokens": 600000
       }
     },
     "enabled": true

@@ -2,12 +2,10 @@ export { agentFileText, type MarkdownFile, markdownIn, skillFilesIn } from "./ag
 
 export {
 	type ChildPi,
-	delegatesFolder,
 	Design,
 	makeSessionFolder,
 	PiCli,
 	piCliLayer,
-	readBriefFile,
 	readStagedBrief,
 	type StagedBrief,
 	unwrapMessage,
@@ -26,13 +24,4 @@ export {
 	stepsFileOf,
 } from "./sessions/index.ts";
 
-export {
-	agentDir,
-	compactionEnabled,
-	loadSkills,
-	openModelRegistry,
-	piSessionsLayer,
-	sessionsFolder,
-} from "./runtime/index.ts";
-
-export { ControlSocketError, controlSocketOf, listen, ownProcess, reachable, request } from "./socket/index.ts";
+export { agentDir, compactionEnabled, loadSkills, piSessionsLayer, sessionsFolder } from "./runtime/index.ts";

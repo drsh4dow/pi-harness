@@ -220,7 +220,7 @@ export const labelTerminal = ({
 
 const agentLabel = (agentKey: string) => ({ "ow.agent": agentKey });
 
-export const workLabels = ({ agentKey, ref }: { readonly agentKey: string; readonly ref: string }) => ({
+const workLabels = ({ agentKey, ref }: { readonly agentKey: string; readonly ref: string }) => ({
 	...agentLabel(agentKey),
 	"ow.ref": ref,
 });

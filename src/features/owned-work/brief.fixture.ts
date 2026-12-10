@@ -129,7 +129,7 @@ const ledger = Layer.mock(Ledger)({
 
 const home = ConfigProvider.layer(ConfigProvider.fromUnknown({ HOME: fixtures }));
 
-export const services = Layer.mergeAll(
+const services = Layer.mergeAll(
 	Layer.provideMerge(Layer.merge(briefSourcesLayer, sourceStampLayer), NodeServices.layer),
 	ledger,
 	home,

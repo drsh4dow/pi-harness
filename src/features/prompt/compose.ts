@@ -15,7 +15,7 @@ export interface Layers {
 	readonly skillsForRole: ReadonlyArray<Skill>;
 }
 
-export const bullets = (lines: ReadonlyArray<string>) =>
+const bullets = (lines: ReadonlyArray<string>) =>
 	Arr.join(
 		Arr.map(lines, (line) => `- ${line}`),
 		"\n",
@@ -92,7 +92,7 @@ export const briefBlocks = (brief: StagedBrief): string => {
 	return Arr.join(blocks, "\n\n");
 };
 
-export const preamble = ({ shared, layers }: { readonly shared: string; readonly layers: Layers }): string => {
+const preamble = ({ shared, layers }: { readonly shared: string; readonly layers: Layers }): string => {
 	const parts = [
 		shared,
 		layers.roleFile,

@@ -1,4 +1,4 @@
-export { delegatesStarted, type JobSettled, jobsSettled, TextPart, wakesWith } from "./entries.ts";
+export { delegatesStarted, jobsSettled, TextPart, wakesWith } from "./entries.ts";
 
 export { type Loaded } from "./probe.ts";
 

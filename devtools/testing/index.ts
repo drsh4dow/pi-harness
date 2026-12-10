@@ -4,7 +4,7 @@ export { assistantReply } from "./assistant-reply.ts";
 
 export { fakeFetch, weeklyLimitHit } from "./fake-anthropic.ts";
 
-export { fakeGh, noMeters, pinned } from "./fake-gh.ts";
+export { fakeGh, noMeters } from "./fake-gh.ts";
 
 export { fakeHc, labelRequests } from "./fake-hc.ts";
 

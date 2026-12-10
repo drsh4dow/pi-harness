@@ -1,6 +1,6 @@
 export { continueMessage, freshCall, parseContinuation } from "./continuation/index.ts";
 
-export { Host, Ledger, ledgerLayer, workLabel } from "./ledger.ts";
+export { Host, Ledger, ledgerLayer } from "./ledger.ts";
 
 export { HandleOut, Out, ResultsOut } from "./out/index.ts";
 

@@ -14,8 +14,6 @@ import { exit, killed, node, sessionRoot } from "./world.fixture.ts";
 
 const { Hook, Start, Answer, Cancel, TurnEnds, Wakes, Leftovers } = Act;
 
-const { AgyLaunched, AnswerFiles, VerdictRecords } = Act;
-
 const runs = Hook({ event: "run starts" });
 
 const idles = Hook({ event: "goes idle" });
@@ -267,113 +265,6 @@ test.each(launchRows)("$name", (row) =>
 		}).pipe(Effect.provide(node)),
 	),
 );
-
-const piOnAntigravity = ["pi", "--provider", "antigravity", "--model", "antigravity/gemini-4-neon"];
-
-const agyEnv = (session: string, agent: "pi-leaf" | "pi-read-only", publish: Record<string, string> = {}) => ({
-	PI_OWNED_WORK_LEVEL: "2",
-	PI_OWNED_WORK_ROLE: "leaf",
-	...publish,
-	PI_OWNED_WORK_BRIEF: `${sessionRoot}/delegates/${session}.brief.json`,
-	PI_OWNED_WORK_AGY_AGENT: agent,
-	PI_OWNED_WORK_AGY_LOG: `${sessionRoot}/delegates/${session}.agy.log`,
-});
-
-const verdict = "The retry cap holds.\n\nVERDICT: PASS";
-
-const agyRows: ReadonlyArray<Row> = [
-	{
-		name: "an antigravity leaf starts as a child pi on the antigravity provider as the pi-leaf agent, with its staged brief and an agy log beside its child session, and its answer is its pi session's last reply",
-		role: "root",
-		acts: [
-			runs,
-			Start({ kind: "delegate", onAntigravity: true }),
-			AgyLaunched({
-				terminal: "t1",
-				expect: (sessionIdOf) => ({ pi: piOnAntigravity, env: agyEnv(sessionIdOf("t1"), "pi-leaf") }),
-			}),
-			Answer({ terminal: "t1", text: "ok", end: exit(0) }),
-			TurnEnds({ expect: "continue: delegate-1 done: ok" }),
-		],
-	},
-	{
-		name: "a reviews leaf on antigravity starts as the pi-read-only agent, and its VERDICT line records a verdict on the antigravity model",
-		role: "root",
-		acts: [
-			runs,
-			Start({
-				kind: "delegate",
-				name: "verifier",
-				onAntigravity: true,
-				verifies: { review: { repo: "o/r", number: 9, head: "h9", patchId: "p" } },
-			}),
-			AgyLaunched({
-				terminal: "t1",
-				expect: (sessionIdOf) => ({ pi: piOnAntigravity, env: agyEnv(sessionIdOf("t1"), "pi-read-only") }),
-			}),
-			Answer({ terminal: "t1", text: verdict, end: exit(0) }),
-			TurnEnds({ expect: `continue: delegate-1 done: ${verdict}` }),
-			AnswerFiles({ expect: [verdict] }),
-			VerdictRecords({
-				pr: 9,
-				expect: (sessionIdOf) => [
-					{
-						repo: "o/r",
-						number: 9,
-						head: "h9",
-						patchId: "p",
-						result: "pass",
-						verifier: { name: "verifier", session: sessionIdOf("t1"), model: "antigravity/gemini-4-neon" },
-						answer: `${sessionRoot}/delegates/${sessionIdOf("t1")}.answer.md`,
-					},
-				],
-			}),
-			Leftovers({ expect: ["t1.answer.md"] }),
-		],
-	},
-	{
-		name: "a read-only leaf on antigravity starts as the pi-read-only agent, and a leaf allowed to publish starts as pi-leaf and gets PI_OWNED_WORK_PUBLISH",
-		role: "root",
-		acts: [
-			runs,
-			Start({ kind: "delegate", onAntigravity: true, readOnly: true }),
-			Start({ kind: "delegate", onAntigravity: true, allowPublish: true }),
-			AgyLaunched({
-				terminal: "t1",
-				expect: (sessionIdOf) => ({ pi: piOnAntigravity, env: agyEnv(sessionIdOf("t1"), "pi-read-only") }),
-			}),
-			AgyLaunched({
-				terminal: "t2",
-				expect: (sessionIdOf) => ({
-					pi: piOnAntigravity,
-					env: agyEnv(sessionIdOf("t2"), "pi-leaf", { PI_OWNED_WORK_PUBLISH: "1" }),
-				}),
-			}),
-			Answer({ terminal: "t1", text: "read", end: exit(0) }),
-			Answer({ terminal: "t2", text: "pushed", end: exit(0) }),
-			TurnEnds({ expect: "continue: delegate-1 done: read; delegate-2 done: pushed" }),
-		],
-	},
-	{
-		name: "a continued antigravity leaf starts again under the same child session, with the same agy agent and log",
-		role: "root",
-		acts: [
-			runs,
-			Start({ kind: "delegate", name: "scout", onAntigravity: true }),
-			Answer({ terminal: "t1", text: "ok", end: exit(0) }),
-			TurnEnds({ expect: "continue: delegate-1 done: ok" }),
-			Start({ kind: "delegate", continues: "delegate-1", message: "Also check the docs." }),
-			AgyLaunched({
-				terminal: "t2",
-				expect: (sessionIdOf) => ({ pi: piOnAntigravity, env: agyEnv(sessionIdOf("t1"), "pi-leaf") }),
-			}),
-			Answer({ terminal: "t2", text: "checked", end: exit(0) }),
-			TurnEnds({ expect: "continue: delegate-2 done: checked" }),
-		],
-	},
-];
-
-test.each(agyRows)("$name", (row) => Effect.runPromise(runRow(row)));
 
 const cleanup = Effect.promise(() => Bun.$`rm -rf ${sessionRoot}`.quiet());
 

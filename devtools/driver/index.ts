@@ -30,11 +30,9 @@ export type { Run } from "./run/index.ts";
 
 export { withScratchRepo } from "./scratch-repo.ts";
 
-export { sh, units } from "./shell.ts";
-
 export { delegatesStarted, jobsSettled, TextPart, wakesWith } from "./sessions/index.ts";
 
-export type { JobSettled, Loaded, Session, Sessions } from "./sessions/index.ts";
+export type { Loaded, Session, Sessions } from "./sessions/index.ts";
 
 export { fakeServer, scripted, Turn } from "./scripted/index.ts";
 

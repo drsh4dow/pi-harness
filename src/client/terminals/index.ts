@@ -8,10 +8,8 @@ export {
 	type RunSpec,
 	TerminalAddress,
 	TerminalEnd,
-	terminalName,
 	terminalNameOf,
 	type TerminalSnapshot,
-	workLabels,
 } from "./hc/index.ts";
 
 export { HerdrApp, type HerdrAppError, herdrAppLayer } from "./herdr-app/index.ts";

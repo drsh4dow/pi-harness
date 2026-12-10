@@ -11,7 +11,7 @@ import * as Str from "effect/String";
 
 import { valueAfter } from "#devtools/testing/index.ts";
 import { selfFromEnv } from "#src/features/owned-work/child.ts";
-import { aliases, runsOnAgy } from "#src/features/owned-work/models.ts";
+import { aliases } from "#src/features/owned-work/models.ts";
 import { type StagedLaunch, stagedLaunches } from "./preview.ts";
 
 const instructionsFolder = `${import.meta.dirname}/../../../../agent/instructions`;
@@ -42,13 +42,7 @@ const staged = Effect.gen(function* () {
 		Effect.flatMap(messageFileOf(launch), fs.exists),
 	);
 
-	const agyAliases = Rec.keys(Rec.filter(aliases, (alias) => runsOnAgy(alias)));
-	const namesAgy = (text: string) => Arr.some(agyAliases, (alias) => Str.includes(`\nmodel: ${alias}\n`)(text));
-	const listed = yield* fs.readDirectory(instructionsFolder);
-
-	const instructionFiles = yield* Effect.filter(listed, (file) =>
-		Effect.map(fs.readFileString(`${instructionsFolder}/${file}`), (text) => !namesAgy(text)),
-	);
+	const instructionFiles = yield* fs.readDirectory(instructionsFolder);
 
 	return { ...shown, leftAfterScope, instructionFiles };
 });
@@ -59,7 +53,7 @@ const shown = Effect.promise(() => stagedOnce);
 
 const byName = Order.mapInput(Order.String, ({ name }: { readonly name: string }) => name);
 
-test("one level-2 delegate per harness instructions file whose model runs on pi is staged, beside an owner and a leaf at level 2", () =>
+test("one level-2 delegate per harness instructions file is staged, beside an owner and a leaf at level 2", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const { launches, instructionFiles } = yield* shown;

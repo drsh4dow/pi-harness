@@ -9,7 +9,7 @@ import { Store, cacheRootOf, noStoreLayer, storeLayer } from "#src/client/web-ca
 import { webLayer } from "#src/client/web/index.ts";
 import { webTools } from "./tools.ts";
 
-export const skillPaths = [import.meta.dirname];
+const skillPaths = [import.meta.dirname];
 
 export const web =
 	(env: Readonly<Record<string, string | undefined>>) =>

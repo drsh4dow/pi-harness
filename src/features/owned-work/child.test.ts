@@ -28,14 +28,12 @@ test.each(binRows)("$name", (row) => {
 	expect(env).toEqual({ HOME: "/h", PATH: row.expect });
 });
 
-test("a child inherits its starter's env without the unset variables, the terminal's, the owned-work ones and agy's own, so a delegate of an agy root does not read as agy", () => {
+test("a child inherits its starter's env without the unset variables, the terminal's and the owned-work ones", () => {
 	const env = inheritedEnv({
 		HOME: "/h",
 		EDITOR: undefined,
 		HC_TERMINAL_ID: "t1",
 		PI_OWNED_WORK_ROLE: "root",
-		ANTIGRAVITY_AGENT: "1",
-		ANTIGRAVITY_CONVERSATION_ID: "c1",
 	});
 
 	expect(env).toEqual({ HOME: "/h" });

@@ -33,8 +33,6 @@ const JobSettled = Schema.Struct({
 	}),
 });
 
-export type JobSettled = typeof JobSettled.Type;
-
 export const TextPart = Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) });
 
 const decodedIn = <Decoded extends Schema.ConstraintDecoder<unknown>>(schema: Decoded) => {

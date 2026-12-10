@@ -118,7 +118,7 @@ const relaunched = Effect.fn("relaunched")(function* ({
 
 type Place = Pick<ChildSession, "dir">;
 
-export const delegateStart = Effect.fn("delegateStart")(function* (
+const delegateStart = Effect.fn("delegateStart")(function* (
 	parent: Parent & { readonly place: Place },
 	call: Parameters<typeof parseCall>[1],
 ) {
@@ -277,31 +277,16 @@ const register = (
 		? Option.some({ dir: session.getSessionDir(), id: session.getSessionId() })
 		: Option.none();
 
-	const tools = {
-		serve: serveTool(runtime),
-		watch: watchTool(runtime, place),
-		group: groupTool(runtime),
-		cancel: cancelTool(runtime),
-		wait: waitTool(runtime),
-		delegate: Arr.isReadonlyArrayNonEmpty(roles)
-			? Option.some(delegateTool(runtime, roles, place, modelTable, ownSession))
-			: Option.none(),
-	};
+	pi.registerTool(serveTool(runtime));
+	pi.registerTool(watchTool(runtime, place));
+	pi.registerTool(groupTool(runtime));
+	pi.registerTool(cancelTool(runtime));
+	pi.registerTool(waitTool(runtime));
 
-	pi.registerTool(tools.serve);
-	pi.registerTool(tools.watch);
-	pi.registerTool(tools.group);
-	pi.registerTool(tools.cancel);
-	pi.registerTool(tools.wait);
-
-	for (const delegate of Option.toArray(tools.delegate)) {
-		pi.registerTool(delegate);
+	if (Arr.isReadonlyArrayNonEmpty(roles)) {
+		pi.registerTool(delegateTool(runtime, roles, place, modelTable, ownSession));
 	}
-
-	return tools;
 };
-
-export type Registered = ReturnType<typeof register>;
 
 export type ToolServices = Gh | BriefSources | ClaudeUsage | SourceStamp;
 
@@ -311,6 +296,5 @@ export const Tools = {
 	serve: serveTool,
 	watch: watchTool,
 	wait: waitTool,
-	waitingFor,
 	layer: Layer.mergeAll(ghLayer, briefSourcesLayer, claudeUsageFetchLayer, sourceStampLayer),
 };

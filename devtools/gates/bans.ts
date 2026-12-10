@@ -153,14 +153,6 @@ const bans: ReadonlyArray<Ban> = [
 		message: "Reach pi's agent folder, settings and skills through #src/client/pi/index.ts.",
 		imports: [["@earendil-works/pi-coding-agent", ["getAgentDir", "SettingsManager", "loadSkills"]]],
 	},
-	{
-		id: "agy",
-		owner: "src/client/agy/**",
-		holds: runtime,
-		message: "Reach the pi-antigravity-acp package through #src/client/agy/index.ts.",
-		imports: [["pi-antigravity-acp"]],
-		patterns: ["pi-antigravity-acp/**"],
-	},
 ];
 
 const sampleOf = (glob: string): string => {
