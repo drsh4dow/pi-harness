@@ -116,7 +116,7 @@ const relaunched = Effect.fn("relaunched")(function* ({
 	const request = yield* parseContinuation(ref, call);
 	const continuation = yield* ledger.continuation(request);
 	const wanted = modelNameOf(modelKeyOf(continuation.brief.model));
-	const model = yield* modelOf(ctx, table, wanted);
+	const model = yield* modelOf(ctx, table, { name: wanted, role: continuation.brief.role });
 
 	return yield* ledger.start({ ...continuation, brief: { ...continuation.brief, model } });
 });

@@ -14,7 +14,7 @@ import type { Static } from "typebox";
 
 import { fakeGh, noMeters } from "#devtools/testing/index.ts";
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
-import { type Design, piHost } from "#src/client/pi/index.ts";
+import { Design, piHost } from "#src/client/pi/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import type { DelegateParams } from "./brief/index.ts";
 import type { ChildRole } from "./child.ts";
@@ -85,10 +85,36 @@ const handle: Handle = {
 	ready: Option.none(),
 };
 
-const settledOn = new Map([
-	["delegate-1", { provider: "openai", id: "gpt-6-luna" }],
-	["delegate-2", { provider: "ultra-a", id: "claude-opus-5-5" }],
+const leafOn = (provider: string, id: string) => ({ role: "leaf" as const, model: { provider, id } });
+
+const settledOn = new Map<string, Pick<Brief, "role" | "model">>([
+	["delegate-1", leafOn("openai", "gpt-6-luna")],
+	["delegate-2", leafOn("ultra-a", "claude-opus-5-5")],
+	["delegate-3", leafOn("antigravity", "gemini-4-neon")],
+	["delegate-4", { role: "owner", model: { provider: "google-ai-ultra", id: "gemini-4-neon" } }],
 ]);
+
+const briefOn = ({ role, model }: Pick<Brief, "role" | "model">, message: string): Brief => {
+	const common = {
+		name: "scout",
+		model,
+		message,
+		goal: "Cap the retries.",
+		readOnly: false,
+		thinking: Option.none(),
+		state: Option.none(),
+		facts: Option.none(),
+		destinationFile: Option.none(),
+		sharedDocuments: [],
+		instructions: Option.none(),
+	};
+
+	if (role === "owner") {
+		return { ...common, role, ownerRules: Option.none(), design: Design.cases.Yours.make({}) };
+	}
+
+	return { ...common, role };
+};
 
 const ledger = Layer.mock(Ledger)({
 	start: (request) =>
@@ -102,24 +128,14 @@ const ledger = Layer.mock(Ledger)({
 	continuation: (request) =>
 		Effect.mapBoth(Effect.fromNullishOr(settledOn.get(request.ref)), {
 			onFailure: () => UnknownRef.make({ ref: request.ref }),
-			onSuccess: (model) => {
+			onSuccess: (settled) => {
 				continued.push(request);
 
 				return StartRequest.Delegate({
-					brief: {
-						name: "scout",
-						role: "leaf",
-						model,
-						message: Option.getOrElse(request.message, () => continueMessage),
-						goal: "Cap the retries.",
-						readOnly: false,
-						thinking: Option.none(),
-						state: Option.none(),
-						facts: Option.none(),
-						destinationFile: Option.none(),
-						sharedDocuments: [],
-						instructions: Option.none(),
-					},
+					brief: briefOn(
+						settled,
+						Option.getOrElse(request.message, () => continueMessage),
+					),
 					childSession: { id: request.ref, cwd: "/", dir: "/d" },
 					group: request.group,
 				});
@@ -129,7 +145,7 @@ const ledger = Layer.mock(Ledger)({
 
 const home = ConfigProvider.layer(ConfigProvider.fromUnknown({ HOME: fixtures }));
 
-const services = Layer.mergeAll(
+export const services = Layer.mergeAll(
 	briefSourcesLayer.pipe(Layer.merge(sourceStampLayer), Layer.provideMerge(NodeServices.layer)),
 	ledger,
 	home,

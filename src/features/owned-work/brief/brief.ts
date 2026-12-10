@@ -314,7 +314,7 @@ export const parseCall = Effect.fn("parseCall")(function* (
 		}),
 	);
 
-	const model = yield* modelOf(ctx, table, wanted);
+	const model = yield* modelOf(ctx, table, { name: wanted, role });
 
 	const work = yield* workOf(parent, call, cwd);
 

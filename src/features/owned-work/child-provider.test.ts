@@ -92,7 +92,7 @@ const childResolves = (row: Row) =>
 			},
 		};
 
-		const placed = yield* modelOf(caller, modelTable, modelNameOf(row.name));
+		const placed = yield* modelOf(caller, modelTable, { name: modelNameOf(row.name), role: "leaf" });
 
 		const pi = yield* PiCli;
 
