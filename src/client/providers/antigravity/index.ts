@@ -41,6 +41,10 @@ type UsageWire = typeof UsageWire.Type;
 
 const decodeUsage = Schema.decodeEffect(Schema.fromJsonString(UsageWire));
 
+const RefusalWire = Schema.Struct({ status: Schema.String, error: Schema.optionalKey(Schema.String) });
+
+const decodeRefusal = Schema.decodeOption(Schema.fromJsonString(RefusalWire));
+
 const windowNames = new Map([["5h", "5-hour"]]);
 
 const windowOf = (group: GroupWire, bucket: BucketWire): Window => ({
@@ -63,13 +67,22 @@ const lastLine = (why: string) => {
 
 const failed = (why: string) => AntigravityError.make({ message: lastLine(why) });
 
-const undecodable = () => AntigravityError.make({ message: "agy usage answered in an unexpected shape" });
+const undecodable = (stdout: string) => {
+	const refusal = Option.filter(decodeRefusal(stdout), ({ status }) => status !== "SUCCESS");
+
+	const message = Option.match(refusal, {
+		onNone: () => "agy usage answered in an unexpected shape",
+		onSome: ({ status, error }) => `agy usage answered ${status}: ${error ?? "no error given"}`,
+	});
+
+	return AntigravityError.make({ message });
+};
 
 export const antigravityUsage: Effect.Effect<
 	ReadonlyArray<Window>,
 	AntigravityError,
 	ChildProcessSpawner.ChildProcessSpawner
 > = stdoutOf({ command: ChildProcess.make("agy", ["usage", "--json"], { stdin: Stream.empty }), failed }).pipe(
-	Effect.flatMap((stdout) => Effect.mapError(decodeUsage(stdout), undecodable)),
+	Effect.flatMap((stdout) => Effect.mapError(decodeUsage(stdout), () => undecodable(stdout))),
 	Effect.map(windowsOf),
 );
