@@ -10,7 +10,7 @@ pi runs extensions in its Node process and the `agent/bin/` commands run under b
 
 - **Entry file, extension.** `agent/extensions/<name>/index.ts` wires one feature into pi, which discovers the folder, with one call such as `feature(pi)` or `feature(process.env)(pi)`. Imports `#src/features/<name>/index.ts`.
 - **Entry file, command.** The shim `agent/bin/<name>` and its entry `agent/bin/cmd/<name>.ts` wire one feature into argv. Imports feature and client edge files.
-- **Feature.** `src/features/<name>/`, with the group `src/features/publish/`, holds one piece of harness behavior behind `index.ts`. Imports its own files, edge files of features, `src/client/` and `src/primitives/`.
+- **Feature.** `src/features/<name>/`, with the groups `src/features/agy/` and `src/features/publish/`, holds one piece of harness behavior behind `index.ts`. Imports its own files, edge files of features, `src/client/` and `src/primitives/`.
 - **Client.** `src/client/<name>/` is the adapter to one outside system and the one writer of a durable value. Imports its own files, edge files of other clients and `src/primitives/`.
 - **Primitives.** `src/primitives/`, such as `eventually.ts` and `hash.ts`, knows no feature and owns no state. Imports its own files.
 - **Inner module.** Any folder inside a feature, a client or `devtools/<name>/` holds a concept with its own `index.ts`. Imports its own files and what its parent may import.
@@ -58,6 +58,7 @@ These clients hold one outside system each:
 - **Child process.** `src/client/child-process/` runs a command for its stdout, for the git and gh clients and `antigravityUsage`, or hands it the caller's terminal, for the `git` and `gh` wrappers in `agent/bin/`.
 - **Files.** `src/client/files/` writes a file whole through a temp file and a rename, for every client that stores files.
 - **Line socket.** `src/client/line-socket/` sends one line to a Unix socket and streams back the lines of its reply, for hc.
+- **Agy.** `src/client/agy/` is the adapter to `agy` and the `pi-antigravity-acp` package, which the `agy` ban in `devtools/gates/bans.ts` keeps out of the rest of `src/` and `agent/`. It builds an ACP leaf's launch flags and environment, decodes the hook wire types, and writes the harness agy plugin, the skill mask and the held-event cache.
 
 ## Durable values
 
@@ -66,13 +67,16 @@ Each durable value has one writer. A dedicated file or store lives in its own `s
 - **pi session files.** pi, with one feature per custom entry type (state-folder, cache, usage, owned-work). Branched sessions go through `src/client/pi/sessions/`.
 - **hc terminal labels.** `src/client/terminals/hc/`, with one feature per key (`pi.context` loaded, `pi.cost` cost, `pi.state` state-folder, `ow.group` owned-work, `herdr.space` owned-work).
 - **The default model in `agent/settings.json`.** pi, through `setModel`, called only from claude-accounts.
+- **The gemini dir, `<cacheHome>/pi-agent/agy/gemini`.** agy, except `config/plugins/pi-harness/`, which `src/client/agy/` writes.
+- **An ACP leaf's log, `<id>.agy.log` beside its child session.** agy, through the `--log-file` flag that `src/client/agy/` builds.
+- **The model list of agy sessions, `<agent folder>/antigravity/catalog.json`.** The `pi-antigravity-acp` package.
 - **Driver run folders, the prompt capture `<repo>/system-prompts.md`.** `devtools/driver/`, `devtools/prompts/`.
 
 ## Registries
 
 These registries stay, since each is a selection, or a tool fails on a missing entry:
 
-- `childExtensions` in `src/features/owned-work/child.ts` picks the extensions delegates load.
+- `childExtensions` in `src/features/owned-work/child.ts` picks the extensions delegates load. It holds `agent/extensions/agy-leaf`, which pi discovers in the root too, and which registers the `antigravity` provider only in an ACP leaf.
 - `knip.jsonc` entries and the default-export exemption in `oxlint.config.ts` list the files pi loads by path.
 - A new top-level source folder goes in every source-root list, and `devtools/gates/roots.test.ts` names each list missing it.
 
@@ -122,4 +126,5 @@ Markdown and everything that reaches the system prompt is code. Delete dead pros
 
 - **Vendored code keeps its upstream.** `devtools/oxlint/anti-slop/` changes only by rerunning the upstream install script its `UPSTREAM.md` names, at the commit it records.
 - **A dependency patch changes only through `bun patch`.** Run `bun patch <name>@<version>`, edit the package under `node_modules/`, then run `bun patch --commit node_modules/<name>`, which rewrites `patches/` and `patchedDependencies`.
+- **The `pi-antigravity-acp` patch keeps `render.ts` upstream except how it reaches `util.diff`.** `render.ts` reads `util.diff` through `import * as util from "node:util"` at call time. bun 1.4.5 has no `util.diff`, and `agy-hook` runs under bun, where a named import of `diff` fails to link the package.
 - **Herdr-App and Herdr-Core** follow `~/.config/herdr-app/AGENTS.md`. Read it before you change them.
