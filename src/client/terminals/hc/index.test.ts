@@ -305,18 +305,45 @@ test("read asks hc for the screen and `history` lines, and keeps a line wider th
 		}),
 	));
 
-test("killing a terminal that is already gone succeeds without a warning", () => {
+test("keys asks hc to press the keys in the terminal", () =>
+	withHc({ "terminal.keys": ['{"result":{"turn":3,"status":null}}'] }, (hc, fake) =>
+		Effect.gen(function* () {
+			yield* hc.keys(TerminalAddress("t1"), ["enter"]);
+
+			const pressed = yield* sent(fake, "terminal.keys");
+
+			expect(pressed).toEqual([{ terminal: "t1", keys: ["enter"] }]);
+		}),
+	));
+
+const warningsOf = <Out, Failure>(effect: Effect.Effect<Out, Failure>) => {
 	const logged = { count: 0 };
 
 	const counting = Logger.make(() => {
 		logged.count += 1;
 	});
 
-	return withHc({ "terminal.kill": [failed("not_found")] }, (hc) =>
-		Effect.gen(function* () {
-			yield* Effect.provideService(hc.kill(TerminalAddress("t1")), Logger.CurrentLoggers, new Set([counting]));
-
-			expect(logged.count).toBe(0);
-		}),
+	return effect.pipe(
+		Effect.provideService(Logger.CurrentLoggers, new Set([counting])),
+		Effect.map(() => logged.count),
 	);
-});
+};
+
+test.each(["not_found", "finished"])("pressing keys in a terminal hc reports %s succeeds without a warning", (kind) =>
+	withHc({ "terminal.keys": [failed(kind)] }, (hc) =>
+		Effect.gen(function* () {
+			const warnings = yield* hc.keys(TerminalAddress("t1"), ["enter"]).pipe(warningsOf);
+
+			expect(warnings).toBe(0);
+		}),
+	),
+);
+
+test("killing a terminal that is already gone succeeds without a warning", () =>
+	withHc({ "terminal.kill": [failed("not_found")] }, (hc) =>
+		Effect.gen(function* () {
+			const warnings = yield* hc.kill(TerminalAddress("t1")).pipe(warningsOf);
+
+			expect(warnings).toBe(0);
+		}),
+	));
