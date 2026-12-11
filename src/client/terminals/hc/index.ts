@@ -72,6 +72,7 @@ export class Hc extends Context.Service<
 			timeout: Duration.Duration,
 		) => Effect.Effect<boolean, HcError>;
 		readonly read: (terminal: TerminalAddress, history: number) => Effect.Effect<string, HcError>;
+		readonly keys: (terminal: TerminalAddress, keys: ReadonlyArray<string>) => Effect.Effect<void>;
 		readonly notices: Stream.Stream<HcNotice>;
 	}
 >()("pi-harness/client/terminals/hc/Hc") {}
@@ -163,6 +164,16 @@ const waitForOutput = (socket: string) => (terminal: TerminalAddress, pattern: s
 	).pipe(
 		Effect.retry(safely),
 		Effect.map(({ reason }) => reason === "output"),
+	);
+
+const keys = (socket: string) => (terminal: TerminalAddress, pressed: ReadonlyArray<string>) =>
+	call(socket)("terminal.keys", { terminal, keys: pressed }, Schema.Struct({ turn: Schema.Finite })).pipe(
+		Effect.retry(safely),
+		Effect.catchIf(
+			(error) => notFound(error) || error.kind === "finished",
+			() => Effect.void,
+		),
+		Effect.ignore({ log: "Warn" }),
 	);
 
 const makeFeed = Effect.all({ notices: Queue.unbounded<HcNotice>(), subscribed: Latch.make() });
@@ -258,6 +269,7 @@ export const hcLayer = (options: HcOptions): Layer.Layer<Hc> =>
 				label: (terminal, labels) => change(socket, "terminal.label", { terminal, labels }),
 				waitForOutput: waitForOutput(socket),
 				read: read(socket),
+				keys: keys(socket),
 				notices: Stream.fromQueue(feed.notices),
 			});
 		}),
