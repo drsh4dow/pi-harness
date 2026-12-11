@@ -14,6 +14,7 @@ import {
 	syncPlugin,
 	syncSkillMask,
 } from "#src/client/agy/index.ts";
+import { controlSocketOf, ownProcess } from "#src/client/control-socket/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
 import { cacheHomeOf, variable } from "#src/primitives/env.ts";
 
@@ -27,25 +28,27 @@ interface PiSession {
 	readonly id: string;
 }
 
-const agentAndLog = ({
+const launchedAndLog = ({
 	session,
 	piSession,
 	cacheHome,
+	env,
 }: {
 	readonly session: AgySession;
 	readonly piSession: Option.Option<PiSession>;
 	readonly cacheHome: string;
+	readonly env: Launcher["env"];
 }) =>
 	AgySession.match(session, {
 		Root: () =>
 			Effect.map(
 				Effect.fromOption(piSession, () => "pi cannot start agy for a root before its session starts"),
 				({ file, id }) => ({
-					agent: "pi-root" as const,
+					launched: { agent: "pi-root" as const, controlSocket: controlSocketOf(env, ownProcess()) },
 					logFile: rootLogOf({ sessionFile: file, sessionId: id, cacheHome }),
 				}),
 			),
-		Leaf: ({ agent, logFile }) => Effect.succeed({ agent, logFile }),
+		Leaf: ({ agent, logFile }) => Effect.succeed({ launched: { agent }, logFile }),
 	});
 
 export const agyLaunch = Effect.fn("agyLaunch")(
@@ -58,14 +61,14 @@ export const agyLaunch = Effect.fn("agyLaunch")(
 		const path = yield* Path.Path;
 		const folders = Option.all({ home: variable(env)("HOME"), cacheHome: cacheHomeOf(env) });
 		const { home, cacheHome } = yield* Effect.fromOption(folders, () => "pi cannot start agy: HOME is not set");
-		const { agent, logFile } = yield* agentAndLog({ session, piSession, cacheHome });
+		const { launched, logFile } = yield* launchedAndLog({ session, piSession, cacheHome, env });
 		const geminiDir = geminiDirOf(cacheHome);
 
 		yield* syncPlugin({ geminiDir });
 
 		const skillMask = yield* syncSkillMask({ home, cacheHome });
 
-		return acpLaunch({ agent, logFile, geminiDir, skillMask, binDir: path.resolve(agentDir, "bin"), env });
+		return acpLaunch({ launched, logFile, geminiDir, skillMask, binDir: path.resolve(agentDir, "bin"), env });
 	},
 	Effect.catchTag("PlatformError", ({ message }) =>
 		Effect.fail(`pi cannot lay out agy's plugin and skill mask: ${message}`),

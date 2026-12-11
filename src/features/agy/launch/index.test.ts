@@ -8,6 +8,7 @@ import * as Schema from "effect/Schema";
 
 import { scratchFolder, spawned } from "#devtools/testing/index.ts";
 import { AgySession, PI_OWNED_WORK_AGY_AGENT, PI_OWNED_WORK_AGY_LOG, pluginFiles } from "#src/client/agy/index.ts";
+import { PI_OWNED_WORK_SOCK } from "#src/client/control-socket/index.ts";
 import { agyLaunch } from "./index.ts";
 
 const scratch = scratchFolder("agy-launch");
@@ -123,12 +124,14 @@ const launchArgs = ({
 	log,
 ];
 
+const rootSocket = `/run/user/1000/pi-ow-${String(process.pid)}.sock`;
+
 test.each([
-	{ name: "ACP leaf", session: leaf, agent: "pi-read-only", log: "/d/leaf.agy.log", role: "leaf" },
-	{ name: "root", session: root, agent: "pi-root", log: "/s/--repo--/r1.agy.log", role: "root" },
+	{ name: "ACP leaf", session: leaf, agent: "pi-read-only", log: "/d/leaf.agy.log", role: "leaf", socket: undefined },
+	{ name: "root", session: root, agent: "pi-root", log: "/s/--repo--/r1.agy.log", role: "root", socket: rootSocket },
 ])(
-	"an $name's launch writes the pi-harness plugin into the isolated gemini dir and starts agy as $agent on it, the skill mask and the agent's bin",
-	({ name, session, agent, log, role }) =>
+	"an $name's launch writes the pi-harness plugin into the isolated gemini dir and starts agy as $agent on it, the skill mask, the agent's bin and, for a root, the control socket of its pi",
+	({ name, session, agent, log, role, socket }) =>
 		Effect.runPromise(
 			Effect.gen(function* () {
 				const fs = yield* FileSystem.FileSystem;
@@ -138,7 +141,12 @@ test.each([
 
 				const { args, env } = yield* agyLaunch({
 					agentDir: `${world}/pi/agent/extensions/agy/../..`,
-					env: { HOME: `${world}/home`, XDG_CACHE_HOME: cache, PATH: "/usr/bin" },
+					env: {
+						HOME: `${world}/home`,
+						XDG_CACHE_HOME: cache,
+						XDG_RUNTIME_DIR: "/run/user/1000",
+						PATH: "/usr/bin",
+					},
 					session,
 					piSession: rootSession,
 				});
@@ -147,9 +155,16 @@ test.each([
 					Effect.map(fs.readFileString(`${plugin}/${path}`), (content) => ({ path, content })),
 				);
 
-				expect({ args, role: env["PI_OWNED_WORK_ROLE"], path: env["PATH"], written }).toEqual({
+				expect({
+					args,
+					role: env["PI_OWNED_WORK_ROLE"],
+					socket: env[PI_OWNED_WORK_SOCK],
+					path: env["PATH"],
+					written,
+				}).toEqual({
 					args: launchArgs({ cache, agent, log }),
 					role,
+					socket,
 					path: `${world}/pi/agent/bin:/usr/bin`,
 					written: [...pluginFiles],
 				});

@@ -4,7 +4,8 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type AgyAgent, LeafAgent } from "./plugin.ts";
+import { PI_OWNED_WORK_SOCK } from "#src/client/control-socket/index.ts";
+import { LeafAgent } from "./plugin.ts";
 
 export { agyBaseModel, agyProvider, registerAcp } from "./acp.ts";
 
@@ -90,21 +91,24 @@ const pathWith = (binDir: string, env: Env) => {
 	return path === "" ? binDir : `${binDir}:${path}`;
 };
 
-const roles: Readonly<Record<AgyAgent, "root" | "leaf">> = {
-	"pi-root": "root",
-	"pi-leaf": "leaf",
-	"pi-read-only": "leaf",
-};
+type Launched = { readonly agent: "pi-root"; readonly controlSocket: string } | { readonly agent: LeafAgent };
+
+const roleEnvOf = (launched: Launched): Readonly<Record<string, string>> =>
+	launched.agent === "pi-root"
+		? { PI_OWNED_WORK_ROLE: "root", [PI_OWNED_WORK_SOCK]: launched.controlSocket }
+		: { PI_OWNED_WORK_ROLE: "leaf" };
+
+const notPassedOn = (key: string) => Str.startsWith("ANTIGRAVITY_")(key) || key === PI_OWNED_WORK_SOCK;
 
 export const acpLaunch = ({
-	agent,
+	launched,
 	logFile,
 	geminiDir,
 	skillMask,
 	binDir,
 	env,
 }: {
-	readonly agent: AgyAgent;
+	readonly launched: Launched;
 	readonly logFile: string;
 	readonly geminiDir: string;
 	readonly skillMask: string;
@@ -117,7 +121,7 @@ export const acpLaunch = ({
 		geminiDir,
 		"--dangerously-skip-permissions",
 		"--agent",
-		agent,
+		launched.agent,
 		"--add-dir",
 		skillMask,
 		"--log-file",
@@ -125,9 +129,9 @@ export const acpLaunch = ({
 	],
 	env: {
 		...Rec.filterMap(env, (value, key) =>
-			value === undefined || Str.startsWith("ANTIGRAVITY_")(key) ? Result.failVoid : Result.succeed(value),
+			value === undefined || notPassedOn(key) ? Result.failVoid : Result.succeed(value),
 		),
-		PI_OWNED_WORK_ROLE: roles[agent],
+		...roleEnvOf(launched),
 		PATH: pathWith(binDir, env),
 	},
 });
