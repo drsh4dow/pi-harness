@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import * as Arr from "effect/Array";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -10,7 +11,9 @@ import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
 
-import { type Hits, Limit, type SearchRequest, Web } from "./index.ts";
+import { fakeTransport } from "#devtools/testing/index.ts";
+import { exaLayer } from "./exa/index.ts";
+import { type Hits, Limit, type SearchRequest, Web, webLayerWith } from "./index.ts";
 import { inTurn } from "./transport.fixture.ts";
 import { type Row, checkRow, webFor } from "./web.fixture.ts";
 
@@ -154,6 +157,20 @@ test.each(rows)(
 	"$name",
 	checkRow(() => search),
 );
+
+test("EXA_BASE_URL can point Exa at a loopback address, since the operator set it", () => {
+	const transport = fakeTransport({ "POST http://127.0.0.1:8411/search": exaHits });
+	const env = ConfigProvider.fromUnknown({ EXA_API_KEY: "test-key", EXA_BASE_URL: "http://127.0.0.1:8411" });
+	const web = webLayerWith({ transport, exa: exaLayer }).pipe(Layer.provide(ConfigProvider.layer(env)));
+
+	return Effect.runPromise(
+		Effect.gen(function* () {
+			const got = yield* search;
+
+			expect(got).toStartWith("provider exa\ncost 0.007\n- Bun.serve");
+		}).pipe(Effect.provide(web)),
+	);
+});
 
 const never = () => new Response(new ReadableStream());
 

@@ -8,7 +8,16 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
 import { Exa, exaLayerWith } from "./exa/index.ts";
-import { type Resolve, fetched, guardedHttp, isPublicAddress, lookupWith, problemOf, transportWith } from "./guard.ts";
+import {
+	type Resolve,
+	cappedHttp,
+	fetched,
+	guardedHttp,
+	isPublicAddress,
+	lookupWith,
+	problemOf,
+	transportWith,
+} from "./guard.ts";
 
 const urlRows = [
 	{ url: "https://bun.sh/docs", problem: "-" },
@@ -153,7 +162,7 @@ afterAll(() => local.stop(true));
 test("Exa is asked once when its DNS answer is a private address", () => {
 	const { calls, resolve } = resolveFrom([["127.0.0.1"]]);
 	const key = Option.some(Redacted.make("test-key"));
-	const http = guardedHttp(transportWith(resolve));
+	const http = cappedHttp(transportWith(resolve));
 	const exa = key.pipe(exaLayerWith, Layer.provide(http));
 
 	return Effect.runPromise(

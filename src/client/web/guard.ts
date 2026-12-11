@@ -207,35 +207,37 @@ const bufferedUnderCap = (response: HttpClientResponse.HttpClientResponse) => {
 	);
 };
 
-const guarding = (client: HttpClient.HttpClient) =>
+const capped = (client: HttpClient.HttpClient) =>
+	HttpClient.transform(client, (response, request) =>
+		response.pipe(
+			Effect.mapError((error) => (isWebError(error.reason.cause) ? failure(request, error.reason.cause) : error)),
+			Effect.flatMap(bufferedUnderCap),
+			Effect.timeoutOrElse({
+				duration: caps.timeout,
+				orElse: () => Effect.fail(failure(request, noAnswer(request.url))),
+			}),
+		),
+	).pipe(
+		HttpClient.mapRequest(HttpClientRequest.setHeader("user-agent", userAgent)),
+		HttpClient.transformResponse(Effect.provideService(HttpClient.TracerPropagationEnabled, false)),
+	);
+
+const refusingPrivate = (client: HttpClient.HttpClient) =>
 	HttpClient.transform(client, (response, request) =>
 		Option.match(problemOf(request.url), {
 			onSome: (why) => Effect.fail(failure(request, WebError.make({ kind: "blocked", message: why }))),
-			onNone: () =>
-				response.pipe(
-					Effect.mapError((error) =>
-						isWebError(error.reason.cause) ? failure(request, error.reason.cause) : error,
-					),
-					Effect.flatMap(bufferedUnderCap),
-					Effect.timeoutOrElse({
-						duration: caps.timeout,
-						orElse: () => Effect.fail(failure(request, noAnswer(request.url))),
-					}),
-				),
+			onNone: () => response,
 		}),
 	);
 
-export const guardedHttp = (transport: Layer.Layer<HttpClient.HttpClient>): Layer.Layer<HttpClient.HttpClient> =>
-	HttpClient.HttpClient.pipe(
-		Effect.map((client) =>
-			guarding(client).pipe(
-				HttpClient.mapRequest(HttpClientRequest.setHeader("user-agent", userAgent)),
-				HttpClient.transformResponse(Effect.provideService(HttpClient.TracerPropagationEnabled, false)),
-			),
-		),
-		Layer.effect(HttpClient.HttpClient),
-		Layer.provide(transport),
-	);
+const httpLayer =
+	(guard: (client: HttpClient.HttpClient) => HttpClient.HttpClient) =>
+	(transport: Layer.Layer<HttpClient.HttpClient>): Layer.Layer<HttpClient.HttpClient> =>
+		HttpClient.HttpClient.pipe(Effect.map(guard), Layer.effect(HttpClient.HttpClient), Layer.provide(transport));
+
+export const cappedHttp = httpLayer(capped);
+
+export const guardedHttp = httpLayer((client) => client.pipe(capped, refusingPrivate));
 
 export const transportWith = (resolve: Resolve): Layer.Layer<HttpClient.HttpClient> =>
 	NodeHttpClient.layerNodeHttpOptions({ lookup: lookupWith(resolve) });
