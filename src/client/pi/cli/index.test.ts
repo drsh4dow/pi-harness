@@ -248,6 +248,40 @@ test("closing a client removes the staged files of the children it adopted", () 
 	);
 });
 
+test.each([
+	{ project: "has no .pi folder", folders: [], files: [], warns: false },
+	{
+		project: "has only pi's own binaries and hidden files in .pi/tools",
+		folders: [".pi/tools"],
+		files: [".pi/tools/fd", ".pi/tools/RG.exe", ".pi/tools/.DS_Store"],
+		warns: false,
+	},
+	{
+		project: "has a custom tool in .pi/tools",
+		folders: [".pi/tools/oxlint"],
+		files: [".pi/tools/fd", ".pi/tools/oxlint/rule.js"],
+		warns: true,
+	},
+	{ project: "has a .pi/hooks folder", folders: [".pi/hooks"], files: [], warns: true },
+])("pi stops on its deprecation warning in a project that $project: $warns", ({ project, folders, files, warns }) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const pi = yield* PiCli;
+			const cwd = `${staging}/${String(Bun.hash(project))}`;
+
+			yield* Effect.forEach([cwd, ...Arr.map(folders, (folder) => `${cwd}/${folder}`)], (folder) =>
+				fs.makeDirectory(folder, { recursive: true }),
+			);
+			yield* Effect.forEach(files, (file) => fs.writeFileString(`${cwd}/${file}`, ""));
+
+			const warned = yield* pi.warnsOnDeprecatedDirs(cwd);
+
+			expect(warned).toBe(warns);
+		}).pipe(Effect.provide(cli)),
+	),
+);
+
 test("unwrapMessage takes the message back out of the text pi builds for its @file argument", () => {
 	const unwrap = unwrapMessage({ dir: "/delegates", id: "child" });
 
