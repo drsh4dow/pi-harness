@@ -23,10 +23,12 @@ const log = agyLogOf({ dir: "/state/delegates", id: "d1" });
 
 const root = Option.some(AgySession.cases.Root.make({}));
 
+const leafLevel = { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "leaf" };
+
 test.each(["pi-leaf", "pi-read-only"] as const)(
 	"a leaf on %s is an ACP leaf with its agent and log file, in pi and in agy",
 	(agent) => {
-		const env = { PI_OWNED_WORK_ROLE: "leaf", [PI_OWNED_WORK_AGY_AGENT]: agent, [PI_OWNED_WORK_AGY_LOG]: log };
+		const env = { ...leafLevel, [PI_OWNED_WORK_AGY_AGENT]: agent, [PI_OWNED_WORK_AGY_LOG]: log };
 		const leaf = Option.some(AgySession.cases.Leaf.make({ agent, logFile: "/state/delegates/d1.agy.log" }));
 
 		expect([agySessionInPi(env), agySessionInAgy(env)]).toEqual([leaf, leaf]);
@@ -42,29 +44,35 @@ const owner = { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner", PI_OWNED_
 test.each([
 	{ name: "the root, which has no level and no role", env: {}, inPi: root, inAgy: Option.none() },
 	{ name: "the root, even with agy's variables", env: agyVariables, inPi: root, inAgy: Option.none() },
-	{ name: "the root agy that pi started", env: agyRoot, inPi: Option.none(), inAgy: root },
+	{ name: "the root agy that pi started", env: agyRoot, inPi: root, inAgy: root },
+	{
+		name: "a pi that an agy root's run_command starts, with the root's role and socket",
+		env: { PI_OWNED_WORK_ROLE: "root", [PI_OWNED_WORK_SOCK]: "/x" },
+		inPi: root,
+		inAgy: root,
+	},
 	{
 		name: "the root agy that pi started, with a stale leaf's variables",
 		env: { ...agyRoot, ...agyVariables },
-		inPi: Option.none(),
+		inPi: root,
 		inAgy: root,
 	},
 	{
 		name: "an agy stamped root with no control socket",
 		env: { PI_OWNED_WORK_ROLE: "root" },
-		inPi: Option.none(),
+		inPi: root,
 		inAgy: Option.none(),
 	},
 	{
 		name: "an agy stamped root with an empty control socket",
 		env: { ...agyRoot, [PI_OWNED_WORK_SOCK]: "" },
-		inPi: Option.none(),
+		inPi: root,
 		inAgy: Option.none(),
 	},
 	{
 		name: "an agy stamped root with a blank control socket",
 		env: { ...agyRoot, [PI_OWNED_WORK_SOCK]: "   " },
-		inPi: Option.none(),
+		inPi: root,
 		inAgy: Option.none(),
 	},
 	{
@@ -86,22 +94,22 @@ test.each([
 		inPi: Option.none(),
 		inAgy: Option.none(),
 	},
-	{ name: "a leaf on another model", env: { PI_OWNED_WORK_ROLE: "leaf" }, inPi: Option.none(), inAgy: Option.none() },
+	{ name: "a leaf on another model", env: leafLevel, inPi: Option.none(), inAgy: Option.none() },
 	{
 		name: "a leaf without a log file",
-		env: { PI_OWNED_WORK_ROLE: "leaf", [PI_OWNED_WORK_AGY_AGENT]: "pi-leaf" },
+		env: { ...leafLevel, [PI_OWNED_WORK_AGY_AGENT]: "pi-leaf" },
 		inPi: Option.none(),
 		inAgy: Option.none(),
 	},
 	{
 		name: "a leaf with an empty log file",
-		env: { PI_OWNED_WORK_ROLE: "leaf", [PI_OWNED_WORK_AGY_AGENT]: "pi-leaf", [PI_OWNED_WORK_AGY_LOG]: "" },
+		env: { ...leafLevel, [PI_OWNED_WORK_AGY_AGENT]: "pi-leaf", [PI_OWNED_WORK_AGY_LOG]: "" },
 		inPi: Option.none(),
 		inAgy: Option.none(),
 	},
 	{
 		name: "a leaf on the root agent",
-		env: { PI_OWNED_WORK_ROLE: "leaf", [PI_OWNED_WORK_AGY_AGENT]: "pi-root", [PI_OWNED_WORK_AGY_LOG]: log },
+		env: { ...leafLevel, [PI_OWNED_WORK_AGY_AGENT]: "pi-root", [PI_OWNED_WORK_AGY_LOG]: log },
 		inPi: Option.none(),
 		inAgy: Option.none(),
 	},
