@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
@@ -9,6 +10,7 @@ import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
+import { AgySession, agySessionInPi } from "#src/client/agy/index.ts";
 import { PiCli, piCliLayer, readBriefFile } from "#src/client/pi/index.ts";
 import { type ChildRole, atLevel, childExtensions, inheritedEnv, launch, selfFromEnv, withAgentBin } from "./child.ts";
 import type { Brief } from "./work.ts";
@@ -84,6 +86,27 @@ test.each(envRows)("$name", (row) =>
 					Option.getOrUndefined,
 				),
 			).toEqual(row.reads);
+		}),
+	),
+);
+
+const levelsSeen = [{}, { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "s" }];
+
+const rolesSeen = [{}, ...Arr.map(["root", "owner", "leaf"], (role) => ({ PI_OWNED_WORK_ROLE: role }))];
+
+const socketsSeen = [{}, { PI_OWNED_WORK_SOCK: "/x" }];
+
+const envsSeen = Arr.flatMap(levelsSeen, (level) =>
+	Arr.flatMap(rolesSeen, (role) => Arr.map(socketsSeen, (socket) => ({ ...level, ...role, ...socket }))),
+);
+
+test.each(envsSeen)("owned work and the agy extension agree whether %o is a root pi", (env) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const self = yield* Effect.option(selfFromEnv(env));
+			const agyRoot = Option.exists(agySessionInPi(env), AgySession.guards.Root);
+
+			expect(agyRoot).toBe(Option.exists(self, ({ role }) => role === "root"));
 		}),
 	),
 );

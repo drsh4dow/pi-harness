@@ -54,7 +54,7 @@ const root = AgySession.cases.Root.make({});
 const hasNoLevel = (env: Env) => env["PI_OWNED_WORK_LEVEL"] === undefined;
 
 export const agySessionInPi = (env: Env): Option.Option<AgySession> =>
-	hasNoLevel(env) && env["PI_OWNED_WORK_ROLE"] === undefined ? Option.some(root) : leafOf(env);
+	hasNoLevel(env) ? Option.some(root) : leafOf(env);
 
 const hasControlSocket = (env: Env) => Str.isNonEmpty(Str.trim(env[PI_OWNED_WORK_SOCK] ?? ""));
 
