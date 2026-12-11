@@ -36,7 +36,7 @@ const fieldsOf = ([key, value]: readonly [string, Schema.Json]) => {
 		: [key];
 };
 
-const confirmedKeys = new Set(["compaction", "packages"]);
+const confirmedKeys = new Set(["compaction", "enabledModels", "packages"]);
 
 const unloadedOf = (settings: Schema.JsonObject, extensions: ReadonlyArray<string>) => {
 	const named = settings["packages"];
@@ -77,7 +77,10 @@ export const unmetOf = ({ asked, loaded }: { readonly asked: AskedOfRoot; readon
 		),
 		...Arr.map(missed, ([key]) => `its settings key ${key} is not the one set`),
 		...Arr.map(unloaded, (folder) => `it loaded no extension from the package ${folder}`),
-		...Arr.map(others, ([key]) => `the driver confirms only the settings keys compaction and packages, not ${key}`),
+		...Arr.map(
+			others,
+			([key]) => `the driver confirms only the settings keys compaction, enabledModels and packages, not ${key}`,
+		),
 		...Arr.map(
 			unconfirmed,
 			(path) => `the driver cannot confirm the setting ${path}, only ${Arr.join([...confirmable], ", ")}`,

@@ -53,7 +53,9 @@ const rows: ReadonlyArray<{
 		name: "a settings key the record cannot confirm is refused, even when the record shows it",
 		asked: { setup: { settings: { compaction, contextWindow: 40_000 } } },
 		loaded: { settings: { compaction, contextWindow: 40_000 } },
-		expected: ["the driver confirms only the settings keys compaction and packages, not contextWindow"],
+		expected: [
+			"the driver confirms only the settings keys compaction, enabledModels and packages, not contextWindow",
+		],
 	},
 	{
 		name: "a compaction field pi does not read is refused",
@@ -75,13 +77,15 @@ const rows: ReadonlyArray<{
 		name: "an unknown setting set to an empty object is refused",
 		asked: { setup: { settings: { compaction, bogusSetting: {} } } },
 		loaded: { settings: { compaction, bogusSetting: {} } },
-		expected: ["the driver confirms only the settings keys compaction and packages, not bogusSetting"],
+		expected: ["the driver confirms only the settings keys compaction, enabledModels and packages, not bogusSetting"],
 	},
 	{
 		name: "a dotted top-level key is refused, though pi records it as set",
 		asked: { setup: { settings: { "compaction.enabled": false } } },
 		loaded: { settings: { compaction, "compaction.enabled": false } },
-		expected: ["the driver confirms only the settings keys compaction and packages, not compaction.enabled"],
+		expected: [
+			"the driver confirms only the settings keys compaction, enabledModels and packages, not compaction.enabled",
+		],
 	},
 	{
 		name: "a context window given only through models is refused",
@@ -100,6 +104,18 @@ const rows: ReadonlyArray<{
 		name: "a root with no core socket misses the run's core",
 		loaded: { socket: Option.none() },
 		expected: [`it starts delegates in no core, not the run's ${socket}`],
+	},
+	{
+		name: "enabledModels the root holds are taken",
+		asked: { setup: { settings: { compaction, enabledModels: ["p/m", "q/n"] } } },
+		loaded: { settings: { compaction, enabledModels: ["p/m", "q/n"] } },
+		expected: [],
+	},
+	{
+		name: "enabledModels the root does not hold are a miss",
+		asked: { setup: { settings: { compaction, enabledModels: ["p/m", "q/n"] } } },
+		loaded: { settings: { compaction, enabledModels: ["p/m"] } },
+		expected: ["its settings key enabledModels is not the one set"],
 	},
 	{
 		name: "a package the root loaded an extension from is taken",
