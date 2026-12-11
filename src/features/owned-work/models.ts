@@ -174,8 +174,10 @@ export const aliasThinking: {
 const aliasedModel = (ctx: ModelCaller, { provider: home, id }: Alias) => {
 	const registry = ctx.modelRegistry.getAll();
 
-	const own = Option.filter(Option.fromUndefinedOr(ctx.model), ({ provider }) =>
-		Arr.some(registry, (model) => model.provider === provider && model.id === id),
+	const own = Option.filter(
+		Option.fromUndefinedOr(ctx.model),
+		(caller) =>
+			!runsOnAgy(caller) && Arr.some(registry, (model) => model.provider === caller.provider && model.id === id),
 	);
 
 	const provider = Option.match(own, { onNone: () => home, onSome: (model) => model.provider });

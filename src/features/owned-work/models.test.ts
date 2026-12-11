@@ -47,6 +47,8 @@ const registered = [
 	onAccount("proxy", "openai/x"),
 	onAccount("proxy/openai", "x"),
 	onAccount("google-ai-ultra", "gemini-4-neon"),
+	onAccount("antigravity", "claude-opus-5-5"),
+	onAccount("antigravity", "gemini-4-neon"),
 ];
 
 const modelRegistry = {
@@ -129,6 +131,23 @@ test.each([
 	},
 ] as const)(
 	"a $role of a $parent parent named $name starts on $starts, since agy runs gemini-4-neon leaves only",
+	startsUnder(host),
+);
+
+const agyRoot = { parent: "antigravity", parentId: "gemini-4-neon" };
+
+const ownerOnAgy =
+	"refused: model antigravity/gemini-4-neon runs on agy, which runs leaves only: name `review` or `google-ai-ultra/gemini-4-neon` for an owner";
+
+test.each([
+	{ ...agyRoot, role: "owner", name: "code", starts: "ultra-b/claude-opus-5-5" },
+	{ ...agyRoot, role: "leaf", name: "code", starts: "ultra-b/claude-opus-5-5" },
+	{ ...agyRoot, role: "leaf", name: "mechanical", starts: "ultra-b/claude-opus-5-5" },
+	{ ...agyRoot, role: "leaf", name: "review", starts: "antigravity/gemini-4-neon" },
+	{ ...agyRoot, role: "owner", name: "review", starts: "google-ai-ultra/gemini-4-neon" },
+	{ ...agyRoot, role: "owner", name: "antigravity/gemini-4-neon", starts: ownerOnAgy },
+] as const)(
+	"a $role of an antigravity root named $name starts on $starts, since an alias never inherits the antigravity provider",
 	startsUnder(host),
 );
 
