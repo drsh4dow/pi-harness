@@ -10,6 +10,7 @@ import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { agentDir } from "#src/client/pi/runtime/index.ts";
 import type { SessionAddress } from "#src/client/pi/sessions/index.ts";
 
 const briefFields = {
@@ -68,6 +69,7 @@ export class PiCli extends Context.Service<
 		readonly unstage: (session: SessionAddress) => Effect.Effect<void>;
 		readonly release: Effect.Effect<void>;
 		readonly adopt: (sessions: ReadonlyArray<SessionAddress>) => Effect.Effect<void>;
+		readonly warnsOnDeprecatedDirs: (cwd: string) => Effect.Effect<boolean>;
 	}
 >()("pi-harness/client/pi/cli/PiCli") {}
 
@@ -110,6 +112,15 @@ const argvOf = (
 		`@${files.message}`,
 	] as const;
 
+const piOwnTools: ReadonlySet<string> = new Set(["fd", "rg", "fd.exe", "rg.exe"]);
+
+const isCustomTool = (entry: string) => !Str.startsWith(".")(entry) && !piOwnTools.has(Str.toLowerCase(entry));
+
+const deprecationChecks = (fs: FileSystem.FileSystem) => (dir: string) => [
+	fs.exists(`${dir}/hooks`),
+	Effect.map(fs.readDirectory(`${dir}/tools`), Arr.some(isCustomTool)),
+];
+
 export const piCliLayer = (childExtensions: ReadonlyArray<string>): Layer.Layer<PiCli, never, FileSystem.FileSystem> =>
 	Layer.effect(
 		PiCli,
@@ -151,6 +162,10 @@ export const piCliLayer = (childExtensions: ReadonlyArray<string>): Layer.Layer<
 							staged.add(files.message).add(files.brief);
 						}
 					}),
+				warnsOnDeprecatedDirs: (cwd) =>
+					Effect.forEach(Arr.flatMap([agentDir(), `${cwd}/.pi`], deprecationChecks(fs)), (check) =>
+						Effect.orElseSucceed(check, () => false),
+					).pipe(Effect.map(Arr.some(Boolean))),
 			});
 		}),
 	);
