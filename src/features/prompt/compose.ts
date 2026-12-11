@@ -16,7 +16,7 @@ export interface Layers {
 	readonly skillsForRole: ReadonlyArray<Skill>;
 }
 
-const bullets = (lines: ReadonlyArray<string>) =>
+export const bullets = (lines: ReadonlyArray<string>) =>
 	Arr.join(
 		Arr.map(lines, (line) => `- ${line}`),
 		"\n",

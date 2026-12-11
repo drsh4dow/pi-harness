@@ -8,6 +8,7 @@ import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
+import { stateFileRules } from "#src/features/state-folder/index.ts";
 import { agyPromptOf } from "./index.ts";
 
 const dir = scratchFolder("agy-prompt-test");
@@ -38,10 +39,12 @@ const files = {
 
 beforeAll(() => Promise.all(Arr.map(Rec.toEntries(files), ([file, text]) => Bun.write(`${dir}/${file}`, text))));
 
-const promptFor = (env: Readonly<Record<string, string>>) =>
-	Effect.map(agyPromptOf({ agentDir, cwd, env }), ({ prompt }) => prompt);
+const promptFor = (role: "root" | "leaf", env: Readonly<Record<string, string>>) =>
+	Effect.map(agyPromptOf({ agentDir, cwd, env, role }), ({ prompt }) => prompt);
 
-const leafPrompt = promptFor({ PI_OWNED_WORK_BRIEF: briefFile });
+const leafPrompt = promptFor("leaf", { PI_OWNED_WORK_BRIEF: briefFile });
+
+const rootPrompt = promptFor("root", {});
 
 const missingFrom = (prompt: string, texts: ReadonlyArray<string>) =>
 	Arr.filter(texts, (text) => !Str.includes(text)(prompt));
@@ -94,6 +97,9 @@ test("a leaf's prompt holds no guide written only for a root or an owner, and no
 				"ask-the-operator",
 				"<delegation>",
 				"ow-spawn",
+				"ow delegate",
+				"<rules>",
+				"<state-file-rules>",
 				"hc wait --children all",
 				"<codemode>",
 				"tools.bash",
@@ -128,9 +134,76 @@ test.each([
 ])("with $name, the agy prompt fails with $failure", ({ env, failure }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const error = yield* Effect.flip(promptFor(env));
+			const error = yield* Effect.flip(promptFor("leaf", env));
 
 			expect(error._tag).toBe(failure);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	),
 );
+
+test("an agy root's prompt is SYSTEM.md, the root role, the STATE.md rules, its guides, the orchestration rules, the tools with ow, then its skills, in that order", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const prompt = yield* rootPrompt;
+
+			const marks = [
+				"You operate inside the harness.",
+				"You are the root at the human's terminal.",
+				`<state-file-rules>\n${Str.trim(stateFileRules)}\n</state-file-rules>`,
+				"<guides>",
+				"- ask-the-operator: Stuck on a choice only the operator can make.",
+				"- align: Settling a destination with the human.",
+				"<rules>\n- You orchestrate.",
+				"<tools>",
+				"- `bash` is `run_command`",
+				"`ow delegate --name <n> --role <owner|leaf> --model <alias|provider/id>",
+				"- domain-modeling: Use for domain-modeling.",
+			];
+
+			const positions = Arr.getSomes(Arr.map(marks, (mark) => Str.indexOf(mark)(prompt)));
+
+			expect({
+				missing: missingFrom(prompt, marks),
+				positions,
+				endsWithSkills: Str.endsWith("</available_skills>\n</skills>")(prompt),
+			}).toEqual({ missing: [], positions: Arr.sort(positions, Order.Number), endsWithSkills: true });
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test("an agy root's tools teach ow in place of pi's owned-work tools, a brief on stdin and --state, and hold no hc stand-in", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const prompt = yield* rootPrompt;
+
+			const ow = [
+				"`ow watch --name <n> [--deadline <s>] -- <cmd...>`",
+				"`ow serve --name <n> [--ready <text>] -- <cmd...>`",
+				"`ow delegate --continues <ref> [--message <text> | --message-file <path|->] [--group <name>]`",
+				"`ow group --name <n> <ref>...`",
+				"`ow cancel <ref>...`",
+				"`ow wait [--timeout <s>] [<ref>...]` hands you no result.",
+				"`ow ls`",
+				"--message-file - <<'EOF'",
+				"Always pass `--state <state folder>`",
+				"end your turn. pi wakes you with each result in a new turn.",
+			];
+
+			const leafOnly = [
+				"You are a leaf",
+				"<work>\n",
+				"review-lane",
+				"verify-app",
+				"hc run",
+				"hc wait",
+				"hc kill",
+				"<codemode>",
+				"tools.bash",
+				"/tmp/<name>.md",
+			];
+
+			expect({ missing: missingFrom(prompt, ow), held: heldIn(prompt, leafOnly) }).toEqual({
+				missing: [],
+				held: [],
+			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));

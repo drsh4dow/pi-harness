@@ -6,11 +6,12 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import {
+	AgySession,
 	type HookOutput,
 	type PiCall,
+	agySessionInAgy,
 	claimHeld,
 	heldEvents,
-	leafSessionOf,
 	piCallOf,
 	transcriptTexts,
 	withoutLineNumbers,
@@ -18,7 +19,7 @@ import {
 import { wrapChecks } from "#src/features/checks/index.ts";
 import { callOf, firedBy, heldBack, reasonOf } from "#src/features/guide-gate/index.ts";
 import { contextLabelOf, guideFilesIn, loadGuides, loadedFrom, publishContext } from "#src/features/loaded/index.ts";
-import { publishRefusal, publishes } from "#src/features/orchestrator-guard/index.ts";
+import { editRefusal, publishRefusal, publishes } from "#src/features/orchestrator-guard/index.ts";
 import { agyPromptOf, guidesFor } from "#src/features/prompt/index.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
 import { cacheHomeOf, variable } from "#src/primitives/env.ts";
@@ -30,19 +31,22 @@ const allow: HookOutput["PreToolUse"] = { decision: "allow" };
 
 const deny = (reason: string): HookOutput["PreToolUse"] => ({ decision: "deny", reason });
 
-const notALeaf =
-	"agy-hook: this agy session is not a pi harness ACP leaf, since PI_OWNED_WORK_ROLE, PI_OWNED_WORK_AGY_AGENT and PI_OWNED_WORK_AGY_LOG do not name one.";
+const notASession =
+	"agy-hook: this agy session is neither a pi harness agy root nor an ACP leaf, since PI_OWNED_WORK_ROLE, PI_OWNED_WORK_AGY_AGENT and PI_OWNED_WORK_AGY_LOG name neither.";
+
+const roleOf = AgySession.match({ Root: () => "root" as const, Leaf: () => "leaf" as const });
 
 export const sessionStart: Handlers<HookServices>["SessionStart"] = ({ input, env, agentDir }) =>
-	agyPromptOf({ agentDir, cwd: input.cwd, env }).pipe(
-		Effect.tap(({ problems }) =>
-			Effect.forEach(problems, ({ file, why }) =>
-				Console.error(`agy-hook: left out of the prompt, ${file}: ${why}`),
-			),
-		),
-		Effect.map(({ prompt }) => ({ injectSteps: [{ systemMessage: { systemMessage: prompt } }] })),
-		Effect.orDie,
-	);
+	Effect.gen(function* () {
+		const session = yield* Effect.fromOption(agySessionInAgy(env), () => notASession);
+		const { prompt, problems } = yield* agyPromptOf({ agentDir, cwd: input.cwd, env, role: roleOf(session) });
+
+		yield* Effect.forEach(problems, ({ file, why }) =>
+			Console.error(`agy-hook: left out of the prompt, ${file}: ${why}`),
+		);
+
+		return { injectSteps: [{ systemMessage: { systemMessage: prompt } }] };
+	}).pipe(Effect.orDie);
 
 const guideFilesOf = ({ agentDir, cwd }: { readonly agentDir: string; readonly cwd: string }) =>
 	Effect.map(
@@ -59,7 +63,9 @@ const guideFilesOf = ({ agentDir, cwd }: { readonly agentDir: string; readonly c
 		Arr.flatten,
 	);
 
-const gated = Effect.fn("gated")(function* (event: Call<"PreToolUse">, call: PiCall) {
+type Role = ReturnType<typeof roleOf>;
+
+const gated = Effect.fn("gated")(function* (event: Call<"PreToolUse">, call: PiCall, role: Role) {
 	const fired = Arr.filter(firedBy(callOf({ tool: call.toolName, args: call.input })), ({ blocks }) => blocks);
 
 	if (!Arr.isReadonlyArrayNonEmpty(fired)) {
@@ -77,7 +83,7 @@ const gated = Effect.fn("gated")(function* (event: Call<"PreToolUse">, call: PiC
 	const files = yield* guideFilesOf({ agentDir: event.agentDir, cwd: event.input.cwd });
 	const named = new Set(Arr.flatMap(fired, ({ guides }) => guides));
 	const index = yield* loadGuides(files);
-	const fitting = yield* guidesFor({ role: "leaf", guides: Arr.filter(files, ({ name }) => named.has(name)) });
+	const fitting = yield* guidesFor({ role, guides: Arr.filter(files, ({ name }) => named.has(name)) });
 	const seen = yield* transcriptTexts(event.input.transcriptPath);
 	const inContext = new Set(Arr.map(loadedFrom({ index, seen }), ({ name }) => name));
 	const found = heldBack({ fired, fitting, inContext, blocked });
@@ -102,10 +108,29 @@ const checked = ({ agentDir, env }: Call<"PreToolUse">, call: PiCall): HookOutpu
 	return wrapped === call.input.command ? allow : { decision: "allow", overwrite: { CommandLine: wrapped } };
 };
 
+const refused = (event: Call<"PreToolUse">, call: PiCall) =>
+	AgySession.match({
+		Root: () =>
+			editRefusal({
+				call,
+				cwd: event.input.cwd,
+				home: event.env["HOME"],
+				sessionFolder: event.input.artifactDirectoryPath ?? "",
+			}),
+		Leaf: () =>
+			Effect.succeed(
+				publishes(call) && event.env["PI_OWNED_WORK_PUBLISH"] !== "1"
+					? Option.some(publishRefusal)
+					: Option.none<string>(),
+			),
+	});
+
 export const preToolUse: Handlers<HookServices>["PreToolUse"] = (event) =>
 	Effect.gen(function* () {
-		if (Option.isNone(leafSessionOf(event.env))) {
-			return deny(notALeaf);
+		const session = agySessionInAgy(event.env);
+
+		if (Option.isNone(session)) {
+			return deny(notASession);
 		}
 
 		const call = yield* piCallOf(event.input.toolCall);
@@ -114,11 +139,8 @@ export const preToolUse: Handlers<HookServices>["PreToolUse"] = (event) =>
 			return allow;
 		}
 
-		if (publishes(call.value) && event.env["PI_OWNED_WORK_PUBLISH"] !== "1") {
-			return deny(publishRefusal);
-		}
-
-		const held = yield* gated(event, call.value);
+		const refusal = yield* refused(event, call.value)(session.value);
+		const held = Option.isSome(refusal) ? refusal : yield* gated(event, call.value, roleOf(session.value));
 
 		return Option.match(held, { onNone: () => checked(event, call.value), onSome: deny });
 	}).pipe(Effect.orDie);

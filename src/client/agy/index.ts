@@ -47,6 +47,18 @@ export const leafSessionOf = (env: Env): Option.Option<LeafSession> =>
 		logFile: leaf[PI_OWNED_WORK_AGY_LOG],
 	}));
 
+export const AgySession = Schema.TaggedUnion({
+	Root: {},
+	Leaf: { agent: LeafAgent, logFile: Schema.NonEmptyString },
+});
+
+export type AgySession = typeof AgySession.Type;
+
+const leafOf = (env: Env) => Option.map(leafSessionOf(env), (leaf) => AgySession.cases.Leaf.make(leaf));
+
+export const agySessionInAgy = (env: Env): Option.Option<AgySession> =>
+	env["PI_OWNED_WORK_ROLE"] === "root" ? Option.some(AgySession.cases.Root.make({})) : leafOf(env);
+
 export const geminiDirOf = (cacheHome: string): string => `${cacheHome}/pi-agent/agy/gemini`;
 
 export const agyLogOf = ({ dir, id }: { readonly dir: string; readonly id: string }): string => `${dir}/${id}.agy.log`;
