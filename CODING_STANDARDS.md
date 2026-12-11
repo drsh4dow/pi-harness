@@ -57,8 +57,9 @@ These clients hold one outside system each:
 - **Git.** `src/client/git/` runs git with the caller's repository variables, such as `GIT_DIR`, dropped.
 - **Child process.** `src/client/child-process/` runs a command for its stdout, for the git and gh clients and `antigravityUsage`, or hands it the caller's terminal, for the `git` and `gh` wrappers in `agent/bin/`.
 - **Files.** `src/client/files/` writes a file whole through a temp file and a rename, for every client that stores files.
-- **Line socket.** `src/client/line-socket/` sends one line to a Unix socket and streams back the lines of its reply, for hc.
-- **Agy.** `src/client/agy/` is the adapter to `agy` and the `pi-antigravity-acp` package, which the `agy` ban in `devtools/gates/bans.ts` keeps out of the rest of `src/` and `agent/`. It builds an ACP leaf's launch flags and environment, decodes the hook wire types, and writes the harness agy plugin, the skill mask and the held-event cache.
+- **Line socket.** `src/client/line-socket/` sends one line to a Unix socket and streams back the lines of its reply, for hc and the control socket.
+- **Control socket.** `src/client/control-socket/` binds a root's owned-work control socket, holds its wire format, and sends `ow`'s one request over it. It imports no pi package, so `agent/bin/ow` starts without loading `pi-coding-agent`.
+- **Agy.** `src/client/agy/` is the adapter to `agy` and the `pi-antigravity-acp` package, which the `agy` ban in `devtools/gates/bans.ts` keeps out of the rest of `src/` and `agent/`. It reads the agy session from the environment, builds an ACP root's or an ACP leaf's launch flags and environment, decodes the hook wire types, and writes the harness agy plugin, the skill mask and the held-event cache.
 
 ## Durable values
 
@@ -69,6 +70,9 @@ Each durable value has one writer. A dedicated file or store lives in its own `s
 - **The default model in `agent/settings.json`.** pi, through `setModel`, called only from claude-accounts.
 - **The gemini dir, `<cacheHome>/pi-agent/agy/gemini`.** agy, except `config/plugins/pi-harness/`, which `src/client/agy/` writes.
 - **An ACP leaf's log, `<id>.agy.log` beside its child session.** agy, through the `--log-file` flag that `src/client/agy/` builds.
+- **An ACP root's log, `<session id>.agy.log` beside its pi session file.** agy, through the same flag. For a session that pi does not save, the log is `<cacheHome>/pi-agent/agy/root/<session id>.agy.log`.
+- **`PI_OWNED_WORK_ROLE` and `PI_OWNED_WORK_SOCK` in agy's environment.** `src/client/agy/`, which sets `PI_OWNED_WORK_ROLE` to `root` or `leaf`, and for a root sets `PI_OWNED_WORK_SOCK` to its control socket. `agy-hook` reads both, and `ow` reads `PI_OWNED_WORK_SOCK`.
+- **The control socket, `${XDG_RUNTIME_DIR:-/tmp/pi-ow-<uid>}/pi-ow-<pid>.sock`.** `src/client/control-socket/`, which makes its folder 0700, refuses a folder that another user owns or can reach, and makes the socket 0600. Its wire format, in `wire.ts`, is one JSON line each way per connection: the request `{ tool, params, cwd }`, then the reply `{ isError, details }`. The root's pi and `ow` both decode with it.
 - **The model list of agy sessions, `<agent folder>/antigravity/catalog.json`.** The `pi-antigravity-acp` package.
 - **Driver run folders, the prompt capture `<repo>/system-prompts.md`.** `devtools/driver/`, `devtools/prompts/`.
 
@@ -76,7 +80,7 @@ Each durable value has one writer. A dedicated file or store lives in its own `s
 
 These registries stay, since each is a selection, or a tool fails on a missing entry:
 
-- `childExtensions` in `src/features/owned-work/child.ts` picks the extensions delegates load. It holds `agent/extensions/agy-leaf`, which pi discovers in the root too, and which registers the `antigravity` provider only in an ACP leaf.
+- `childExtensions` in `src/features/owned-work/child.ts` picks the extensions delegates load. It holds `agent/extensions/agy`, which pi discovers in the root too, and which registers the `antigravity` provider in a root and in an ACP leaf, never in an owner or another leaf.
 - `knip.jsonc` entries and the default-export exemption in `oxlint.config.ts` list the files pi loads by path.
 - A new top-level source folder goes in every source-root list, and `devtools/gates/roots.test.ts` names each list missing it.
 
