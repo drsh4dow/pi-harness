@@ -25,7 +25,7 @@ test.each([
 	{ env: {}, path: "/tmp/pi-ow-1000/pi-ow-42.sock" },
 	{ env: { XDG_RUNTIME_DIR: "" }, path: "/tmp/pi-ow-1000/pi-ow-42.sock" },
 ])("the control socket of pid 42 of user 1000 under $env is $path", ({ env, path }) => {
-	expect(controlSocketOf(env, { pid: 42, uid: 1000 })).toBe(path);
+	expect(controlSocketOf({ env, owner: { pid: 42, uid: 1000 } })).toBe(path);
 });
 
 const modeOf = (path: string) =>
@@ -39,7 +39,7 @@ const modeOf = (path: string) =>
 test("with no XDG_RUNTIME_DIR, the socket binds in a folder under /tmp that it makes for its owner alone", () =>
 	run(
 		Effect.gen(function* () {
-			const path = controlSocketOf({}, ownProcess());
+			const path = controlSocketOf({ env: {}, owner: ownProcess() });
 
 			yield* listen({ path, handle: echo });
 

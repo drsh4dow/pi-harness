@@ -151,7 +151,7 @@ const sessionOf = (pi: SessionPi, start: Start) =>
 				return session;
 			});
 
-		const path = controlSocketOf(env, ownProcess());
+		const path = controlSocketOf({ env, owner: ownProcess() });
 
 		return Bridge.opened({ host: session.host, path, ctx, tools, env }).pipe(
 			Effect.map(({ close }): Session => ({ ...session, closeBridge: close })),
