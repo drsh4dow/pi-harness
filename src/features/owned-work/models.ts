@@ -49,7 +49,7 @@ const routeOf = ({ role, model }: Routed): Result.Result<Route, BadDelegate> => 
 	if (runsOnAgy(model) && role === "owner") {
 		return Result.fail(
 			BadDelegate.make({
-				why: `model ${key} runs on agy, which runs leaves only: name \`review\` or \`${modelKeyOf(directNeon)}\` for an owner`,
+				why: `model ${key} runs on agy, which runs no owners: name \`review\` or \`${modelKeyOf(directNeon)}\` for an owner`,
 			}),
 		);
 	}
