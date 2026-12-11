@@ -68,13 +68,19 @@ const captured = Effect.gen(function* () {
 	return { root, code, report, borrowedAfter };
 }).pipe(Effect.scoped);
 
-const kinds = ["## Stock pi", "## Root agent", "(owner, level 2)", "(leaf, level 2)"];
+const kinds = ["## Stock pi", "## Root agent", "## Agy root", "(owner, level 2)", "(leaf, level 2)"];
 
 test("prompts captures each kind of pi through this checkout's capture extension, with the user's pi and agent folder", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const { root, code, report, borrowedAfter } = yield* captured;
 			const sections = Arr.drop(Str.split(report, "\n## "), 1);
+			const piTitles = ["Stock pi", "Root agent", "Delegate "];
+
+			const piSections = Arr.filter(sections, (section) =>
+				Arr.some(piTitles, (title) => Str.startsWith(title)(section)),
+			);
+
 			const captureOptions = ` -e ${root}/devtools/prompts/capture.ts -p -- `;
 			const rootSection = Arr.findFirst(sections, Str.startsWith("Root agent"));
 			const pinned = `--model ${aliases.code.provider}/${aliases.code.id} `;
@@ -82,7 +88,9 @@ test("prompts captures each kind of pi through this checkout's capture extension
 			expect({
 				code,
 				missingKinds: Arr.filter(kinds, (kind) => !Str.includes(kind)(report)),
-				withoutCapture: Arr.filter(sections, (section) => !Str.includes(captureOptions)(section)),
+				piSections: piSections.length >= 4,
+				withoutCapture: Arr.filter(piSections, (section) => !Str.includes(captureOptions)(section)),
+				agyRootTeachesOw: Str.includes("`ow ls`")(report),
 				unpinned: Arr.filter(
 					["Stock pi", "Root agent"],
 					(kind) => !Option.exists(Arr.findFirst(sections, Str.startsWith(kind)), Str.includes(pinned)),
@@ -93,7 +101,9 @@ test("prompts captures each kind of pi through this checkout's capture extension
 			}).toEqual({
 				code: 0,
 				missingKinds: [],
+				piSections: true,
 				withoutCapture: [],
+				agyRootTeachesOw: true,
 				unpinned: [],
 				packageBins: false,
 				borrowedDuringRun: true,

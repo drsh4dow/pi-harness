@@ -22,7 +22,7 @@ export type SystemPromptPayload = typeof SystemPromptPayload.Type;
 
 const isInstruction = Schema.is(Instruction);
 
-const systemBlocks = (payload: SystemPromptPayload) => {
+export const systemBlocks = (payload: SystemPromptPayload): ReadonlyArray<string> => {
 	if ("system" in payload) {
 		return Arr.map(payload.system, (block) => block.text);
 	}
@@ -37,7 +37,7 @@ const systemBlocks = (payload: SystemPromptPayload) => {
 export interface Capture {
 	readonly title: string;
 	readonly whichPi: string;
-	readonly payload: SystemPromptPayload;
+	readonly blocks: ReadonlyArray<string>;
 }
 
 interface Report {
@@ -48,11 +48,14 @@ interface Report {
 
 const fence = (body: string) => `\`\`\`\`text\n${body}\n\`\`\`\``;
 
-const section = (capture: Capture) => {
-	const blocks = systemBlocks(capture.payload);
-
-	return [`## ${capture.title}`, "", capture.whichPi, "", fence(Arr.join(blocks, "\n\n")), ""];
-};
+const section = (capture: Capture) => [
+	`## ${capture.title}`,
+	"",
+	capture.whichPi,
+	"",
+	fence(Arr.join(capture.blocks, "\n\n")),
+	"",
+];
 
 export const render = (report: Report) => {
 	const lines = [
