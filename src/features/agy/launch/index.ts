@@ -5,11 +5,12 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import {
-	type LeafSession,
+	AgySession,
 	acpLaunch,
+	agySessionInPi,
 	geminiDirOf,
-	leafSessionOf,
 	registerAcp,
+	rootLogOf,
 	syncPlugin,
 	syncSkillMask,
 } from "#src/client/agy/index.ts";
@@ -21,18 +22,50 @@ interface Launcher {
 	readonly env: Readonly<Record<string, string | undefined>>;
 }
 
-export const leafLaunch = Effect.fn("leafLaunch")(
-	function* ({ agentDir, env, session }: Launcher & { readonly session: LeafSession }) {
+interface PiSession {
+	readonly file: Option.Option<string>;
+	readonly id: string;
+}
+
+const agentAndLog = ({
+	session,
+	piSession,
+	cacheHome,
+}: {
+	readonly session: AgySession;
+	readonly piSession: Option.Option<PiSession>;
+	readonly cacheHome: string;
+}) =>
+	AgySession.match(session, {
+		Root: () =>
+			Effect.map(
+				Effect.fromOption(piSession, () => "pi cannot start agy for a root before its session starts"),
+				({ file, id }) => ({
+					agent: "pi-root" as const,
+					logFile: rootLogOf({ sessionFile: file, sessionId: id, cacheHome }),
+				}),
+			),
+		Leaf: ({ agent, logFile }) => Effect.succeed({ agent, logFile }),
+	});
+
+export const agyLaunch = Effect.fn("agyLaunch")(
+	function* ({
+		agentDir,
+		env,
+		session,
+		piSession,
+	}: Launcher & { readonly session: AgySession; readonly piSession: Option.Option<PiSession> }) {
 		const path = yield* Path.Path;
 		const folders = Option.all({ home: variable(env)("HOME"), cacheHome: cacheHomeOf(env) });
 		const { home, cacheHome } = yield* Effect.fromOption(folders, () => "pi cannot start agy: HOME is not set");
+		const { agent, logFile } = yield* agentAndLog({ session, piSession, cacheHome });
 		const geminiDir = geminiDirOf(cacheHome);
 
 		yield* syncPlugin({ geminiDir });
 
 		const skillMask = yield* syncSkillMask({ home, cacheHome });
 
-		return acpLaunch({ session, geminiDir, skillMask, binDir: path.resolve(agentDir, "bin"), env });
+		return acpLaunch({ agent, logFile, geminiDir, skillMask, binDir: path.resolve(agentDir, "bin"), env });
 	},
 	Effect.catchTag("PlatformError", ({ message }) =>
 		Effect.fail(`pi cannot lay out agy's plugin and skill mask: ${message}`),
@@ -40,17 +73,30 @@ export const leafLaunch = Effect.fn("leafLaunch")(
 );
 
 export const agy = (launcher: Launcher) => (pi: ExtensionAPI) => {
-	const session = leafSessionOf(launcher.env);
+	const session = agySessionInPi(launcher.env);
 
 	if (Option.isNone(session)) {
 		return;
 	}
 
 	const host = piHost(NodeServices.layer);
-	const launch = leafLaunch({ ...launcher, session: session.value });
+	const current = { piSession: Option.none<PiSession>() };
+
+	pi.on("session_start", (_event, { sessionManager }) => {
+		current.piSession = Option.some({
+			file: Option.fromUndefinedOr(sessionManager.getSessionFile()),
+			id: sessionManager.getSessionId(),
+		});
+	});
 
 	registerAcp({
 		pi,
-		hook: ({ command }) => host.run(Effect.map(launch, ({ args, env }) => ({ command, args, env }))),
+		hook: ({ command }) =>
+			host.run(
+				Effect.map(
+					agyLaunch({ ...launcher, session: session.value, piSession: current.piSession }),
+					({ args, env }) => ({ command, args, env }),
+				),
+			),
 	});
 };

@@ -4,7 +4,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { LeafAgent } from "./plugin.ts";
+import { type AgyAgent, LeafAgent } from "./plugin.ts";
 
 export { agyBaseModel, agyProvider, registerAcp } from "./acp.ts";
 
@@ -28,10 +28,12 @@ export const PI_OWNED_WORK_AGY_LOG = "PI_OWNED_WORK_AGY_LOG";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-export interface LeafSession {
-	readonly agent: LeafAgent;
-	readonly logFile: string;
-}
+export const AgySession = Schema.TaggedUnion({
+	Root: {},
+	Leaf: { agent: LeafAgent, logFile: Schema.NonEmptyString },
+});
+
+export type AgySession = typeof AgySession.Type;
 
 const decodeLeafEnv = Schema.decodeUnknownOption(
 	Schema.Struct({
@@ -41,27 +43,41 @@ const decodeLeafEnv = Schema.decodeUnknownOption(
 	}),
 );
 
-export const leafSessionOf = (env: Env): Option.Option<LeafSession> =>
-	Option.map(decodeLeafEnv(env), (leaf) => ({
-		agent: leaf[PI_OWNED_WORK_AGY_AGENT],
-		logFile: leaf[PI_OWNED_WORK_AGY_LOG],
-	}));
+const leafOf = (env: Env): Option.Option<AgySession> =>
+	Option.map(decodeLeafEnv(env), (leaf) =>
+		AgySession.cases.Leaf.make({ agent: leaf[PI_OWNED_WORK_AGY_AGENT], logFile: leaf[PI_OWNED_WORK_AGY_LOG] }),
+	);
 
-export const AgySession = Schema.TaggedUnion({
-	Root: {},
-	Leaf: { agent: LeafAgent, logFile: Schema.NonEmptyString },
-});
+const root = AgySession.cases.Root.make({});
 
-export type AgySession = typeof AgySession.Type;
-
-const leafOf = (env: Env) => Option.map(leafSessionOf(env), (leaf) => AgySession.cases.Leaf.make(leaf));
+export const agySessionInPi = (env: Env): Option.Option<AgySession> =>
+	env["PI_OWNED_WORK_LEVEL"] === undefined && env["PI_OWNED_WORK_ROLE"] === undefined
+		? Option.some(root)
+		: leafOf(env);
 
 export const agySessionInAgy = (env: Env): Option.Option<AgySession> =>
-	env["PI_OWNED_WORK_ROLE"] === "root" ? Option.some(AgySession.cases.Root.make({})) : leafOf(env);
+	env["PI_OWNED_WORK_ROLE"] === "root" ? Option.some(root) : leafOf(env);
 
 export const geminiDirOf = (cacheHome: string): string => `${cacheHome}/pi-agent/agy/gemini`;
 
 export const agyLogOf = ({ dir, id }: { readonly dir: string; readonly id: string }): string => `${dir}/${id}.agy.log`;
+
+export const rootLogOf = ({
+	sessionFile,
+	sessionId,
+	cacheHome,
+}: {
+	readonly sessionFile: Option.Option<string>;
+	readonly sessionId: string;
+	readonly cacheHome: string;
+}): string => {
+	const dir = Option.match(sessionFile, {
+		onNone: () => `${cacheHome}/pi-agent/agy/root`,
+		onSome: Str.replace(/\/[^/]*$/u, ""),
+	});
+
+	return agyLogOf({ dir, id: sessionId });
+};
 
 interface AcpLaunch {
 	readonly args: Array<string>;
@@ -74,14 +90,22 @@ const pathWith = (binDir: string, env: Env) => {
 	return path === "" ? binDir : `${binDir}:${path}`;
 };
 
+const roles: Readonly<Record<AgyAgent, "root" | "leaf">> = {
+	"pi-root": "root",
+	"pi-leaf": "leaf",
+	"pi-read-only": "leaf",
+};
+
 export const acpLaunch = ({
-	session,
+	agent,
+	logFile,
 	geminiDir,
 	skillMask,
 	binDir,
 	env,
 }: {
-	readonly session: LeafSession;
+	readonly agent: AgyAgent;
+	readonly logFile: string;
 	readonly geminiDir: string;
 	readonly skillMask: string;
 	readonly binDir: string;
@@ -93,16 +117,17 @@ export const acpLaunch = ({
 		geminiDir,
 		"--dangerously-skip-permissions",
 		"--agent",
-		session.agent,
+		agent,
 		"--add-dir",
 		skillMask,
 		"--log-file",
-		session.logFile,
+		logFile,
 	],
 	env: {
 		...Rec.filterMap(env, (value, key) =>
 			value === undefined || Str.startsWith("ANTIGRAVITY_")(key) ? Result.failVoid : Result.succeed(value),
 		),
+		PI_OWNED_WORK_ROLE: roles[agent],
 		PATH: pathWith(binDir, env),
 	},
 });
