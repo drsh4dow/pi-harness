@@ -52,9 +52,9 @@ const delegateValued = [
 
 const delegateSwitches = ["allowPublish"];
 
-const flagOf = (key: string) => `--${Str.kebabCase(key)}`;
+export const owFlagOf = (key: string) => `--${Str.kebabCase(key)}`;
 
-const keyed = (keys: ReadonlyArray<string>) => new Map(Arr.map(keys, (key) => [flagOf(key), key] as const));
+const keyed = (keys: ReadonlyArray<string>) => new Map(Arr.map(keys, (key) => [owFlagOf(key), key] as const));
 
 interface FlagTable {
 	readonly valued: ReadonlyMap<string, string>;

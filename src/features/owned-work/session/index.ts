@@ -4,4 +4,4 @@ export { delegateGuidelines, ownerGuidelines } from "./params.ts";
 
 export { ownedWorkWith } from "./session.ts";
 
-export { Tools } from "./tools.ts";
+export { rootToolParams, Tools } from "./tools.ts";

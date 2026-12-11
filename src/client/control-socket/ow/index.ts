@@ -12,6 +12,8 @@ import { request } from "#src/client/control-socket/socket.ts";
 import { ControlReply, ControlRequest, PI_OWNED_WORK_SOCK } from "#src/client/control-socket/wire.ts";
 import { Asked, type Call, askedOf, owUsage } from "./argv.ts";
 
+export { owFlagOf } from "./argv.ts";
+
 type Env = Readonly<Record<string, string | undefined>>;
 
 interface Report {
