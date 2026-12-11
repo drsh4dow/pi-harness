@@ -110,6 +110,24 @@ test("the stats line holds the cache hit rate, the cost, and the context use, an
 	expect(render(80)[1]).toBe(padded("0s CH95.0% $0.750 (sub) 29.1%/1.0M (auto)", "claude-opus-5-5 • high", 80));
 });
 
+test("usage an extension records, such as a web search, adds its cost to the stats line", () => {
+	const session = SessionManager.inMemory("/work");
+
+	respond(session, { input: 100, cacheRead: 0, cacheWrite: 0, cost: 0.5 });
+	session.appendUsage("web_search", "exa", "search", {
+		input: 0,
+		output: 0,
+		cacheRead: 0,
+		cacheWrite: 0,
+		totalTokens: 0,
+		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.25, totalFromProvider: true },
+	});
+
+	const render = view({ session, subscription: false, context: undefined, autoCompact: () => false });
+
+	expect(render(60)[1]).toBe(padded("0s $0.750 ?/1.0M", "claude-opus-5-5 • high", 60));
+});
+
 test("a session without cache use or cost on an API key shows only the context use", () => {
 	const session = SessionManager.inMemory("/work");
 
