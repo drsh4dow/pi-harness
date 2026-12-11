@@ -91,6 +91,8 @@ const argvOf = (
 		model.provider,
 		"--model",
 		`${model.provider}/${model.id}`,
+		"--models",
+		`${model.provider}/${model.id}`,
 		...Arr.flatMap(Option.toArray(thinking), (level) => ["--thinking", level]),
 		"--session-id",
 		session.id,
