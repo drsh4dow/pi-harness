@@ -183,6 +183,8 @@ test("every recorded PreToolUse payload is denied when the env names neither an 
 				{ ...rootEnv, PI_OWNED_WORK_ROLE: "Root" },
 				{ PI_OWNED_WORK_ROLE: "root" },
 				{ ...rootEnv, PI_OWNED_WORK_SOCK: "" },
+				{ ...rootEnv, PI_OWNED_WORK_SOCK: "   " },
+				{ ...rootEnv, PI_OWNED_WORK_LEVEL: "2" },
 				{ PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner" },
 				noLog,
 			];

@@ -32,7 +32,7 @@ const allow: HookOutput["PreToolUse"] = { decision: "allow" };
 const deny = (reason: string): HookOutput["PreToolUse"] => ({ decision: "deny", reason });
 
 const notASession =
-	"agy-hook: this agy session is neither a pi harness agy root nor an ACP leaf, since PI_OWNED_WORK_ROLE, PI_OWNED_WORK_AGY_AGENT and PI_OWNED_WORK_AGY_LOG name neither.";
+	"agy-hook: this agy session is neither a pi harness agy root nor an ACP leaf. A root's env has PI_OWNED_WORK_ROLE=root, a PI_OWNED_WORK_SOCK and no PI_OWNED_WORK_LEVEL. A leaf's has PI_OWNED_WORK_ROLE=leaf, PI_OWNED_WORK_AGY_AGENT and PI_OWNED_WORK_AGY_LOG.";
 
 const roleOf = AgySession.match({ Root: () => "root" as const, Leaf: () => "leaf" as const });
 

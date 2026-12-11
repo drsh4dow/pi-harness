@@ -62,6 +62,18 @@ test.each([
 		inAgy: Option.none(),
 	},
 	{
+		name: "an agy stamped root with a blank control socket",
+		env: { ...agyRoot, [PI_OWNED_WORK_SOCK]: "   " },
+		inPi: Option.none(),
+		inAgy: Option.none(),
+	},
+	{
+		name: "an agy stamped root with a level",
+		env: { ...agyRoot, [PI_OWNED_WORK_SOCK]: "/x", PI_OWNED_WORK_LEVEL: "2" },
+		inPi: Option.none(),
+		inAgy: Option.none(),
+	},
+	{
 		name: "a pi with a level and no role",
 		env: { PI_OWNED_WORK_LEVEL: "2" },
 		inPi: Option.none(),
