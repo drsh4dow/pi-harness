@@ -174,8 +174,6 @@ const opened = ({ host, path, ...bridged }: Opening): Effect.Effect<Opened, Cont
 				Effect.andThen(markBound),
 				Effect.andThen(Effect.never),
 				Effect.scoped,
-				Effect.onExit((exit) => Deferred.done(bound, exit)),
-				Effect.ignore,
 			),
 		);
 
