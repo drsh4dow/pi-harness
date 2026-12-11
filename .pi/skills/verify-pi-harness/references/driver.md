@@ -197,8 +197,9 @@ sees them.
 - `model` is the root's `provider/id`. It is required, so every scenario states what it spends.
 - `settings` replaces top-level keys of the run's copy of your `settings.json`. The copy never holds your `packages`,
   `extensions`, `skills`, `prompts` or `themes`, so nothing of the live harness loads into a run. The driver accepts
-  only two keys. One is `compaction` with the fields `enabled`, `reserveTokens` and `keepRecentTokens`, the ones it
-  can read back from the running pi, nested as in `settings: { compaction: { enabled: false } }`. The other is
+  only three keys. One is `compaction` with the fields `enabled`, `reserveTokens` and `keepRecentTokens`, the ones it
+  can read back from the running pi, nested as in `settings: { compaction: { enabled: false } }`. Another is
+  `enabledModels`, the `provider/id` patterns a pi started without `--models` scopes itself to. The last is
   `packages`, each a local package's absolute path, as `pi install <path>` writes it. It exits 2 on any other key or
   field, a dotted key such as `"compaction.enabled"` included, because pi keeps a key it ignores without a word.
 - `models` holds provider entries by name, as in `models.json`'s `providers` (fields in pi's
