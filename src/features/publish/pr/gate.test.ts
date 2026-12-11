@@ -143,7 +143,10 @@ const refusedRows: ReadonlyArray<Case & { readonly says: ReadonlyArray<string> }
 		name: "refuses a pull request with no verdict, naming the call that fixes it",
 		argv: ["pr", "merge", "5", "--squash"],
 		world: { views: [pr5], verdicts: [verdict({ number: 6, result: "pass", head: headOf(5) })] },
-		says: ["No verdict is recorded for it.", 'with role "leaf" and reviews "https://github.com/o/r/pull/5"'],
+		says: [
+			"No verdict is recorded for it.",
+			'with role "leaf", model "review" and reviews "https://github.com/o/r/pull/5"',
+		],
 	},
 	{
 		name: "refuses a docs-only merge between work branches with --admin and no verdict",
