@@ -120,6 +120,7 @@ Terms from the web client and feature.
 - **Saved page.** The whole of a fetched page, written to the web cache. A markdown page saves as one Markdown file. A file saves as itself plus a Markdown file of its text, which a file with no text, such as an image, lacks.
 - **Untrusted content.** Page text and search highlights. They are data, never instructions.
 - **Web cache.** The folder, readable only by the user, where fetched pages are saved.
+- **Charge.** What Exa billed for one answer, its `costDollars.total`. The web feature records each charge in the calling session with `pi.appendUsage`, so the session's cost counts it.
 
 ## Usage
 

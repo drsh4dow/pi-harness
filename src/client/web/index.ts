@@ -5,7 +5,7 @@ import type * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { Exa, ExaError, type Hit, type SearchRequest, exaLayer } from "./exa/index.ts";
+import { Exa, type ExaCharges, ExaError, type Hit, type SearchRequest, exaLayer } from "./exa/index.ts";
 import { githubTokenLayer } from "./github.ts";
 import { type PublicUrl, cappedHttp, guardedHttp, nodeTransport } from "./guard.ts";
 import { WebError } from "./page.ts";
@@ -18,7 +18,7 @@ export { Body, WebError } from "./page.ts";
 
 export { type Page } from "./sources.ts";
 
-export { Limit, type SearchRequest } from "./exa/index.ts";
+export { type Charge, ExaCharges, Limit, type SearchRequest } from "./exa/index.ts";
 
 export interface Hits {
 	readonly provider: "exa" | "parallel";
@@ -66,16 +66,17 @@ const makeWeb = Effect.gen(function* () {
 
 export interface WebOptions {
 	readonly transport: Layer.Layer<HttpClient.HttpClient>;
-	readonly exa: Layer.Layer<Exa, never, HttpClient.HttpClient>;
+	readonly exa: Layer.Layer<Exa, never, HttpClient.HttpClient | ExaCharges>;
 }
 
-export const webLayerWith = ({ transport, exa }: WebOptions): Layer.Layer<Web> => {
+export const webLayerWith = ({ transport, exa }: WebOptions): Layer.Layer<Web, never, ExaCharges> => {
 	const exaOverCaps = Layer.provide(exa, cappedHttp(transport));
 	const pages = guardedHttp(transport);
 
 	return Layer.effect(Web, makeWeb).pipe(Layer.provide(Layer.merge(exaOverCaps, pages)));
 };
 
-export const webLayer: Layer.Layer<Web> = webLayerWith({ transport: nodeTransport, exa: exaLayer }).pipe(
-	Layer.provide(Layer.provide(githubTokenLayer, NodeServices.layer)),
-);
+export const webLayer: Layer.Layer<Web, never, ExaCharges> = webLayerWith({
+	transport: nodeTransport,
+	exa: exaLayer,
+}).pipe(Layer.provide(Layer.provide(githubTokenLayer, NodeServices.layer)));

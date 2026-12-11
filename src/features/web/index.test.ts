@@ -5,6 +5,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Function from "effect/Function";
 import * as Schema from "effect/Schema";
 
 import { fakePiEvents } from "#devtools/testing/index.ts";
@@ -26,6 +27,7 @@ const registered = () => {
 		registerTool: (tool) => {
 			tools.push(tool);
 		},
+		appendUsage: Function.constVoid,
 		on,
 	});
 
