@@ -26,6 +26,7 @@ export interface Root {
 	readonly compact: Effect.Effect<void, ScenarioFailed>;
 	readonly newSession: Effect.Effect<void, ScenarioFailed>;
 	readonly switchSession: (file: string) => Effect.Effect<void, ScenarioFailed>;
+	readonly sessionCost: Effect.Effect<number, ScenarioFailed>;
 	readonly stderr: Effect.Effect<string>;
 }
 
@@ -40,7 +41,8 @@ type Command =
 	| { readonly type: "get_last_assistant_text" }
 	| { readonly type: "compact" }
 	| { readonly type: "new_session" }
-	| { readonly type: "switch_session"; readonly sessionPath: string };
+	| { readonly type: "switch_session"; readonly sessionPath: string }
+	| { readonly type: "get_session_stats" };
 
 const Response = Schema.Struct({
 	type: Schema.Literal("response"),
@@ -253,6 +255,8 @@ const switched = (wire: Wire, command: Command) =>
 		cancelled ? failed(`an extension cancelled ${command.type}`) : Effect.void,
 	);
 
+const SessionStats = Schema.Struct({ cost: Schema.Finite });
+
 const State = Schema.Struct({ sessionId: Schema.String, sessionFile: Schema.String });
 
 export const startRoot = (input: {
@@ -279,6 +283,7 @@ export const startRoot = (input: {
 			compact: Effect.asVoid(asked(wire, { type: "compact" }, Schema.Unknown)),
 			newSession: switched(wire, { type: "new_session" }),
 			switchSession: (file: string) => switched(wire, { type: "switch_session", sessionPath: file }),
+			sessionCost: Effect.map(asked(wire, { type: "get_session_stats" }, SessionStats), ({ cost }) => cost),
 			stderr: wire.stderr,
 			session: { id: state.sessionId, file: state.sessionFile },
 			exited: wire.exited,

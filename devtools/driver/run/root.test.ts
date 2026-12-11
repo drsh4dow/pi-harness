@@ -75,6 +75,7 @@ for await (const line of console) {
 		get_last_assistant_text: { text: process.env.FAKE_NULL_TEXT === undefined ? text : null },
 		new_session: { cancelled: process.env.FAKE_CANCELS === "new_session" },
 		switch_session: { cancelled: process.env.FAKE_CANCELS === "switch_session" },
+		get_session_stats: { tokens: { total: 105 }, cost: 0.25 },
 	}[command.type];
 	const response = { type: "response", id: command.id, command: command.type, success: true, data };
 	if (command.type !== "prompt") {
@@ -196,13 +197,14 @@ test.concurrent("once the root pi exits, every call to it fails at once with its
 					root.compact,
 					root.newSession,
 					root.switchSession("/s.jsonl"),
+					root.sessionCost,
 					root.exited,
 				],
 				Effect.flip,
 			);
 
 			expect(Arr.map(failures, (failure) => failure.message)).toEqual(
-				Arr.replicate(`the root pi exited 3, see ${layout.rootStderr}`, 6),
+				Arr.replicate(`the root pi exited 3, see ${layout.rootStderr}`, 7),
 			);
 		}),
 	));
@@ -235,6 +237,15 @@ test.concurrent("pi reads each command the root sends, as root.in.jsonl logs it,
 				'{"id":"c7","type":"switch_session","sessionPath":"/first.jsonl"}',
 				"",
 			]);
+		}),
+	));
+
+test.concurrent("sessionCost returns the cost of pi's session stats", () =>
+	withRoot({}, (root) =>
+		Effect.gen(function* () {
+			const cost = yield* root.sessionCost;
+
+			expect(cost).toBe(0.25);
 		}),
 	));
 
