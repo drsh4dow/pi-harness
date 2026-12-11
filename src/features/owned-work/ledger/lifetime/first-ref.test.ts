@@ -23,6 +23,7 @@ const outside = Layer.mergeAll(
 		label: () => Effect.void,
 		waitForOutput: () => Effect.succeed(false),
 		read: () => Effect.succeed(""),
+		keys: () => Effect.void,
 		notices: Stream.never,
 	}),
 	Layer.succeed(Host, { wake: () => Effect.void, append: () => Effect.void }),
