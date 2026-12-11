@@ -92,7 +92,7 @@ Each card is one bullet under `## Waiting on you` in the work's `STATE.md`, titl
 
 ### Commands
 
-- The status bar shows what the tab spent at API list prices, helper agents included. Hover it for each one's share.
+- The status bar shows what the tab spent, helper agents included: models at API list prices, Exa at what it billed. Hover it for each one's share.
 - `/fork` and `/clone` copy the session into a new tab, and the original keeps running.
 - `/usage` shows each account's usage, and `/account <name>` moves the session to another account.
 
