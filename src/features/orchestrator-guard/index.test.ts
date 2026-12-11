@@ -9,7 +9,7 @@ import * as Option from "effect/Option";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
 import { PiCli, type StagedBrief, piCliLayer } from "#src/client/pi/index.ts";
-import { orchestratorGuard, publishRefusal, refusalOf } from "./index.ts";
+import { editRefusal, orchestratorGuard, publishRefusal, refusalOf } from "./index.ts";
 
 const home = "/home/u";
 const sessionDir = "/home/u/.pi/agent/sessions/--home-u-repo--";
@@ -139,6 +139,28 @@ test("an in-memory session has no session folder, so the working folder is not l
 
 test("without HOME every write is refused, since ~ cannot be placed", () =>
 	expectRefused({ env: {}, event: write(`${sessionDir}/x.md`) }, { tool: "write", path: `${sessionDir}/x.md` }));
+
+test("the edit refusal takes the session folder it is given, such as agy's brain folder, and has nothing to say on a command", () =>
+	Effect.gen(function* () {
+		const brain = "/home/u/.cache/pi-agent/agy/gemini/antigravity-cli/brain/c1";
+		const at = { cwd: "/home/u/repo", home, sessionFolder: brain };
+
+		const refusals = yield* Effect.all({
+			brain: editRefusal({ ...at, call: write(`${brain}/plan.md`) }),
+			state: editRefusal({ ...at, call: edit("~/.local/state/pi-agent/work/STATE.md") }),
+			repo: editRefusal({ ...at, call: edit("src/a.ts") }),
+			sessions: editRefusal({ ...at, call: write(`${sessionDir}/x.md`) }),
+			command: editRefusal({ ...at, call: { toolName: "bash", input: { command: "rm src/a.ts" } } }),
+		});
+
+		expect(refusals).toEqual({
+			brain: Option.none(),
+			state: Option.none(),
+			repo: Option.some(refusalOf({ tool: "edit", path: "src/a.ts" })),
+			sessions: Option.some(refusalOf({ tool: "write", path: `${sessionDir}/x.md` })),
+			command: Option.none(),
+		});
+	}).pipe(Effect.provide(NodeServices.layer), Effect.runPromise));
 
 const briefs = scratchFolder("orchestrator-guard");
 
