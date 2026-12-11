@@ -8,8 +8,6 @@ import type * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { type Run, Turn, scenario, scripted } from "#devtools/driver/index.ts";
-import { linesOf } from "#src/primitives/text.ts";
-import { type Conversation, conversationOf, toolUses, transcriptOf } from "./acp.fixture.ts";
 import {
 	type Spawn,
 	agyLeft,
@@ -22,7 +20,9 @@ import {
 	treeHash,
 	unitsLeft,
 	unitsOf,
-} from "./agy.fixture.ts";
+} from "#src/features/agy/agy.fixture.ts";
+import { linesOf } from "#src/primitives/text.ts";
+import { type Conversation, conversationOf, toolUses, transcriptOf } from "./acp.fixture.ts";
 import { followEvents, hcEvents } from "./hc-events.fixture.ts";
 import { type Launch, modelsOf, named, only, settledAll } from "./launch.fixture.ts";
 

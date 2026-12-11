@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 
 import type { Run } from "#devtools/driver/index.ts";
 import { terminalNameOf } from "#src/client/terminals/index.ts";
-import { readLines } from "./agy.fixture.ts";
+import { readLines } from "#src/features/agy/agy.fixture.ts";
 
 const eventsFileOf = (run: Run) => `${run.home}/hc-events.jsonl`;
 
