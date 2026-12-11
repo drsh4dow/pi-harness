@@ -105,7 +105,7 @@ export const childExtensions: ReadonlyArray<string> = [
 	`${extensionsFolder}/orchestrator-guard/index.ts`,
 	`${extensionsFolder}/usage-ledger/index.ts`,
 	`${extensionsFolder}/google-ai-ultra/index.ts`,
-	`${extensionsFolder}/agy-leaf/index.ts`,
+	`${extensionsFolder}/agy/index.ts`,
 ];
 
 const stagedOf = (brief: Brief, session: ChildSession): StagedBrief => {

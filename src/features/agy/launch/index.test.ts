@@ -9,9 +9,9 @@ import { scratchFolder, spawned } from "#devtools/testing/index.ts";
 import { PI_OWNED_WORK_AGY_AGENT, PI_OWNED_WORK_AGY_LOG, pluginFiles } from "#src/client/agy/index.ts";
 import { leafLaunch } from "./index.ts";
 
-const scratch = scratchFolder("agy-leaf");
+const scratch = scratchFolder("agy-launch");
 
-const entry = `${import.meta.dirname}/../../../../agent/extensions/agy-leaf/index.ts`;
+const entry = `${import.meta.dirname}/../../../../agent/extensions/agy/index.ts`;
 
 const loadsEntry = `
 import { discoverAndLoadExtensions } from "@earendil-works/pi-coding-agent";
@@ -70,7 +70,7 @@ test.each([
 	{ name: "the root", env: {} },
 	{ name: "an owner", env: { ...agyLeafEnv, PI_OWNED_WORK_ROLE: "owner" } },
 	{ name: "a leaf on another model", env: { PI_OWNED_WORK_ROLE: "leaf" } },
-])("in $name, the agy-leaf extension registers nothing, so /model never offers antigravity", ({ name, env }) =>
+])("in $name, the agy extension registers nothing, so /model never offers antigravity", ({ name, env }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const loaded = yield* loadedUnder(name, env);
@@ -80,7 +80,7 @@ test.each([
 	),
 );
 
-test("in an ACP leaf, the agy-leaf extension registers the antigravity provider and writes nothing until agy starts", () =>
+test("in an ACP leaf, the agy extension registers the antigravity provider and writes nothing until agy starts", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const { providers, cacheWritten } = yield* loadedUnder("acp-leaf", agyLeafEnv);
@@ -98,7 +98,7 @@ test("an ACP leaf's launch writes the pi-harness plugin into the isolated gemini
 			const plugin = `${cache}/pi-agent/agy/gemini/config/plugins/pi-harness`;
 
 			const { args, env } = yield* leafLaunch({
-				agentDir: `${world}/pi/agent/extensions/agy-leaf/../..`,
+				agentDir: `${world}/pi/agent/extensions/agy/../..`,
 				env: { HOME: `${world}/home`, XDG_CACHE_HOME: cache, PATH: "/usr/bin" },
 				session: { agent: "pi-read-only", logFile: "/d/leaf.agy.log" },
 			});

@@ -39,7 +39,7 @@ export const leafLaunch = Effect.fn("leafLaunch")(
 	),
 );
 
-export const agyLeaf = (launcher: Launcher) => (pi: ExtensionAPI) => {
+export const agy = (launcher: Launcher) => (pi: ExtensionAPI) => {
 	const session = leafSessionOf(launcher.env);
 
 	if (Option.isNone(session)) {
