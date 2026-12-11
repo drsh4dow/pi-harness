@@ -30,6 +30,10 @@ export class GhError extends Schema.TaggedError<GhError, { readonly brand: uniqu
 	why: Schema.String,
 }) {}
 
+const transientWhy = /HTTP 50[234]\b|^[A-Z][a-z]+ "https?:\/\/[^"]+": |^error connecting to |[Tt]ime(?:d )?out/mu;
+
+export const isTransient = ({ why }: GhError) => transientWhy.test(why);
+
 export class Gh extends Context.Service<
 	Gh,
 	{

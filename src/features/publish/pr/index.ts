@@ -1,9 +1,17 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
 import * as Str from "effect/String";
 
-import { Gh, type GhError, type PrView, type Review, type ReviewDecision } from "#src/client/github/index.ts";
+import {
+	Gh,
+	type GhError,
+	type PrView,
+	type Review,
+	type ReviewDecision,
+	isTransient,
+} from "#src/client/github/index.ts";
 
 export { mergeGateCli } from "./merge-gate.ts";
 
@@ -43,10 +51,7 @@ export const changes = ({
 const untilChanged = <Services>(
 	round: Effect.Effect<ReadonlyArray<string>, GhError, Services>,
 ): Effect.Effect<Arr.NonEmptyReadonlyArray<string>, GhError, Services> =>
-	round.pipe(
-		Effect.retry({ times: 2 }),
-		Effect.filterOrElse(Arr.isReadonlyArrayNonEmpty, () => untilChanged(round)),
-	);
+	round.pipe(Effect.filterOrElse(Arr.isReadonlyArrayNonEmpty, () => untilChanged(round)));
 
 export const prWait = (
 	prs: Arr.NonEmptyReadonlyArray<string>,
@@ -54,7 +59,10 @@ export const prWait = (
 	Effect.gen(function* () {
 		const gh = yield* Gh;
 
-		const first = yield* Effect.forEach(prs, (pr) => Effect.map(gh.view(pr), (view) => ({ pr, view })), {
+		const read = (pr: string) =>
+			Effect.retry(gh.view(pr), { while: isTransient, times: 60, schedule: Schedule.spaced("60 seconds") });
+
+		const first = yield* Effect.forEach(prs, (pr) => Effect.map(read(pr), (view) => ({ pr, view })), {
 			concurrency: "unbounded",
 		});
 
@@ -69,9 +77,7 @@ export const prWait = (
 		const round = Effect.forEach(
 			first,
 			({ pr, view }) =>
-				Effect.map(gh.view(pr), (after) =>
-					Arr.map(changes({ before: view, after }), (line) => `${view.ref} ${line}`),
-				),
+				Effect.map(read(pr), (after) => Arr.map(changes({ before: view, after }), (line) => `${view.ref} ${line}`)),
 			{ concurrency: "unbounded" },
 		).pipe(Effect.map(Arr.flatten), Effect.delay("60 seconds"));
 

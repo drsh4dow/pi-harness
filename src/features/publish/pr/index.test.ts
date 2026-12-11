@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import type * as Arr from "effect/Array";
+import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -112,7 +112,7 @@ const waited = (prs: Arr.NonEmptyReadonlyArray<string>) =>
 	Effect.gen(function* () {
 		const waiting = yield* Effect.forkChild(outcome(prs));
 
-		yield* TestClock.adjust("1 hour");
+		yield* TestClock.adjust("3 hours");
 
 		return yield* Fiber.join(waiting);
 	});
@@ -124,6 +124,10 @@ const second = Effect.succeed({ ...open, ref: "o/r#2" });
 const secondPushed = Effect.succeed({ ...open, ref: "o/r#2", head: "4b7d113bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" });
 
 const pushed = Effect.succeed({ ...open, head: "4b7d113bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" });
+
+const gatewayTimeout = "HTTP 504: 504 Gateway Timeout (https://api.github.com/graphql)";
+
+const anHourOfOutage = Arr.replicate(failed(gatewayTimeout), 60);
 
 const loopRows = [
 	{
@@ -151,22 +155,34 @@ const loopRows = [
 		expect: { lines: ["o/r#1 state CLOSED"], seconds: 0 },
 	},
 	{
-		name: "rides out two failed rounds",
+		name: "rides out five minutes of GitHub 504s and names the change after them",
 		prs: ["1"],
-		scripts: { "1": [first, failed("down"), failed("down"), pushed] },
-		expect: { lines: ["o/r#1 head 9c1e2a0 -> 4b7d113"], seconds: 180 },
-	},
-	{
-		name: "fails on the third failed round in a row",
-		prs: ["1"],
-		scripts: { "1": [first, failed("down 1"), failed("down 2"), failed("down 3"), pushed] },
-		expect: { failed: "down 3", seconds: 180 },
-	},
-	{
-		name: "counts failed rounds again after a good one",
-		prs: ["1"],
-		scripts: { "1": [first, failed("down"), failed("down"), first, failed("down"), failed("down"), pushed] },
+		scripts: { "1": [first, ...Arr.replicate(failed(gatewayTimeout), 5), pushed] },
 		expect: { lines: ["o/r#1 head 9c1e2a0 -> 4b7d113"], seconds: 360 },
+	},
+	{
+		name: "rides out a GitHub 504 at the first reading",
+		prs: ["1"],
+		scripts: { "1": [failed(gatewayTimeout), first, pushed] },
+		expect: { lines: ["o/r#1 head 9c1e2a0 -> 4b7d113"], seconds: 120 },
+	},
+	{
+		name: "fails at once when a later reading fails for a reason other than GitHub being down",
+		prs: ["1"],
+		scripts: { "1": [first, failed("HTTP 401: Bad credentials (https://api.github.com/graphql)"), pushed] },
+		expect: { failed: "HTTP 401: Bad credentials (https://api.github.com/graphql)", seconds: 60 },
+	},
+	{
+		name: "fails with the last error after an hour of GitHub 504s in a row",
+		prs: ["1"],
+		scripts: { "1": [first, ...anHourOfOutage, failed("HTTP 502: Bad Gateway"), pushed] },
+		expect: { failed: "HTTP 502: Bad Gateway", seconds: 3660 },
+	},
+	{
+		name: "counts GitHub 504s again after a good reading",
+		prs: ["1"],
+		scripts: { "1": [first, ...anHourOfOutage, first, ...anHourOfOutage, pushed] },
+		expect: { lines: ["o/r#1 head 9c1e2a0 -> 4b7d113"], seconds: 7320 },
 	},
 ] as const;
 
