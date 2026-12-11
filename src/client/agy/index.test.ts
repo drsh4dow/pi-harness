@@ -35,17 +35,31 @@ test.each(["pi-leaf", "pi-read-only"] as const)(
 
 const agyVariables = { [PI_OWNED_WORK_AGY_AGENT]: "pi-leaf", [PI_OWNED_WORK_AGY_LOG]: log };
 
+const agyRoot = { PI_OWNED_WORK_ROLE: "root", [PI_OWNED_WORK_SOCK]: "/run/user/1000/pi-ow-42.sock" };
+
 const owner = { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_SLICE: "s" };
 
 test.each([
 	{ name: "the root, which has no level and no role", env: {}, inPi: root, inAgy: Option.none() },
 	{ name: "the root, even with agy's variables", env: agyVariables, inPi: root, inAgy: Option.none() },
-	{ name: "the root agy that pi started", env: { PI_OWNED_WORK_ROLE: "root" }, inPi: Option.none(), inAgy: root },
+	{ name: "the root agy that pi started", env: agyRoot, inPi: Option.none(), inAgy: root },
 	{
 		name: "the root agy that pi started, with a stale leaf's variables",
-		env: { PI_OWNED_WORK_ROLE: "root", ...agyVariables },
+		env: { ...agyRoot, ...agyVariables },
 		inPi: Option.none(),
 		inAgy: root,
+	},
+	{
+		name: "an agy stamped root with no control socket",
+		env: { PI_OWNED_WORK_ROLE: "root" },
+		inPi: Option.none(),
+		inAgy: Option.none(),
+	},
+	{
+		name: "an agy stamped root with an empty control socket",
+		env: { ...agyRoot, [PI_OWNED_WORK_SOCK]: "" },
+		inPi: Option.none(),
+		inAgy: Option.none(),
 	},
 	{
 		name: "a pi with a level and no role",

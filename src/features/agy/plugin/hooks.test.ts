@@ -133,7 +133,9 @@ const sessionOf = (world: World, env: Env) => {
 
 const leafOf = (world: World, env: Env = {}) => sessionOf(world, { ...leafEnvOf(world), ...env });
 
-const rootOf = (world: World, env: Env = {}) => sessionOf(world, { PI_OWNED_WORK_ROLE: "root", ...env });
+const rootEnv = { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: "/run/user/1000/pi-ow-42.sock" };
+
+const rootOf = (world: World, env: Env = {}) => sessionOf(world, { ...rootEnv, ...env });
 
 const editOf = (path: string): ToolCall => ({ name: "edit_file", args: { Path: path, Target: "a", Replacement: "b" } });
 
@@ -178,7 +180,9 @@ test("every recorded PreToolUse payload is denied when the env names neither an 
 				{ PI_OWNED_WORK_ROLE: "leaf" },
 				{ ...leafEnvOf(world), PI_OWNED_WORK_ROLE: "owner" },
 				{ ...leafEnvOf(world), PI_OWNED_WORK_AGY_AGENT: "pi-root" },
-				{ PI_OWNED_WORK_ROLE: "Root" },
+				{ ...rootEnv, PI_OWNED_WORK_ROLE: "Root" },
+				{ PI_OWNED_WORK_ROLE: "root" },
+				{ ...rootEnv, PI_OWNED_WORK_SOCK: "" },
 				{ PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner" },
 				noLog,
 			];

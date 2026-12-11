@@ -57,7 +57,9 @@ export const agySessionInPi = (env: Env): Option.Option<AgySession> =>
 		: leafOf(env);
 
 export const agySessionInAgy = (env: Env): Option.Option<AgySession> =>
-	env["PI_OWNED_WORK_ROLE"] === "root" ? Option.some(root) : leafOf(env);
+	env["PI_OWNED_WORK_ROLE"] === "root" && Str.isNonEmpty(env[PI_OWNED_WORK_SOCK] ?? "")
+		? Option.some(root)
+		: leafOf(env);
 
 export const geminiDirOf = (cacheHome: string): string => `${cacheHome}/pi-agent/agy/gemini`;
 
