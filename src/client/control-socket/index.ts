@@ -1,4 +1,4 @@
-export { ow } from "./ow/index.ts";
+export { ow, owFlagOf } from "./ow/index.ts";
 
 export { ControlSocketError, controlSocketOf, listen, ownProcess, request } from "./socket.ts";
 

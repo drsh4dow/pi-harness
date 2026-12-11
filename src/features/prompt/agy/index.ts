@@ -1,12 +1,15 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
+import type { TObject } from "typebox";
 
 import { PI_OWNED_WORK_BRIEF } from "#src/client/agy/index.ts";
+import { owFlagOf } from "#src/client/control-socket/index.ts";
 import { agentFileText, loadSkills, readBriefFile } from "#src/client/pi/index.ts";
-import { delegateGuidelines, ownerGuidelines } from "#src/features/owned-work/index.ts";
+import { delegateGuidelines, ownerGuidelines, rootToolParams } from "#src/features/owned-work/index.ts";
 import { bullets, preamble } from "#src/features/prompt/compose.ts";
 import { layersOf } from "#src/features/prompt/extension.ts";
 import { skillsSection } from "#src/features/prompt/skills.ts";
@@ -26,11 +29,40 @@ const briefOf = (env: Env) =>
 
 const rootRules = `<rules>\n${bullets([...delegateGuidelines, ...ownerGuidelines])}\n</rules>`;
 
+const flagIn = (key: string) => (key === "command" ? "-- <cmd...>" : owFlagOf(key));
+
+const describedBy = Schema.decodeUnknownOption(Schema.Struct({ description: Schema.String }));
+
+const flagLine = ([key, param]: readonly [string, unknown]) =>
+	Option.map(describedBy(param), ({ description }) => `- \`${flagIn(key)}\`: ${description}`);
+
+const flagLines = (params: TObject, left: ReadonlyArray<string>) => {
+	const shown = Arr.filter(Rec.toEntries(params.properties), ([key]) => !Arr.contains(left, key));
+
+	return Arr.getSomes(Arr.map(shown, flagLine));
+};
+
+const owFlags = Arr.join(
+	[
+		"The flags of `ow delegate`:",
+		...flagLines(rootToolParams.delegate, ["state"]),
+		"",
+		"The flags of `ow watch`:",
+		...flagLines(rootToolParams.watch, []),
+		"",
+		"The flags of `ow serve`:",
+		...flagLines(rootToolParams.serve, []),
+	],
+	"\n",
+);
+
 const toolsBlock = Effect.fn("toolsBlock")(function* (role: "root" | "leaf") {
 	const names = yield* agentFileText(`${import.meta.dirname}/tools.md`);
 	const rolePart = yield* agentFileText(`${import.meta.dirname}/${role}.md`);
+	const flags = role === "root" ? [owFlags] : [];
+	const parts = [Str.trim(names), Str.trim(rolePart), ...flags];
 
-	return `<tools>\n${Str.trim(names)}\n\n${Str.trim(rolePart)}\n</tools>`;
+	return `<tools>\n${Arr.join(parts, "\n\n")}\n</tools>`;
 });
 
 export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({

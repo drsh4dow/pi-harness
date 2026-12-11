@@ -170,6 +170,37 @@ test("an agy root's prompt is SYSTEM.md, the root role, the STATE.md rules, its 
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
+test("an agy root reads the model aliases, the panel and the delegate parameters a pi root reads in its tools, as ow flags", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const prompt = yield* rootPrompt;
+
+			const held = [
+				"- `--model`: `provider/id`, or an alias: `code` (",
+				"; `mechanical` (",
+				"; `review` (",
+				"; `escalate` (",
+				"; `advisory` (",
+				"The panel, for work a skill runs once on each: escalate, code, review.",
+				"- `--goal`: The user's goal in one sentence. Required unless you name `continues`.",
+				"- `--role`: `owner` for a slice",
+				"- `--design`: Who settled an owner's design",
+				"- `--reviews`: Leaves only",
+				"- `--allow-publish`: Lets a leaf commit, push, and create or merge PRs. Refused for an owner.",
+				"- `--deadline`: Seconds. Only for commands that might hang.",
+				"- `--ready`: Output text that means it is up.",
+			];
+
+			const leaf = yield* leafPrompt;
+
+			expect({
+				missing: missingFrom(prompt, held),
+				stateDefault: heldIn(prompt, ["It defaults to yours."]),
+				inLeaf: heldIn(leaf, ["`--model`", "The panel"]),
+			}).toEqual({ missing: [], stateDefault: [], inLeaf: [] });
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
 test("an agy root's tools teach ow in place of pi's owned-work tools, a brief on stdin and --state, and hold no hc stand-in", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
