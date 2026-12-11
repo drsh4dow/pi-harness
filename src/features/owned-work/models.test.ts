@@ -113,14 +113,14 @@ test.each([
 		role: "owner",
 		name: "antigravity/gemini-4-neon",
 		starts:
-			"refused: model antigravity/gemini-4-neon runs on agy, which runs leaves only: name `review` or `google-ai-ultra/gemini-4-neon` for an owner",
+			"refused: model antigravity/gemini-4-neon runs on agy, which runs no owners: name `review` or `google-ai-ultra/gemini-4-neon` for an owner",
 	},
 	{
 		parent: "ultra-a",
 		role: "owner",
 		name: "antigravity/gemini-3-pro",
 		starts:
-			"refused: model antigravity/gemini-3-pro runs on agy, which runs leaves only: name `review` or `google-ai-ultra/gemini-4-neon` for an owner",
+			"refused: model antigravity/gemini-3-pro runs on agy, which runs no owners: name `review` or `google-ai-ultra/gemini-4-neon` for an owner",
 	},
 	{
 		parent: "ultra-a",
@@ -137,7 +137,7 @@ test.each([
 const agyRoot = { parent: "antigravity", parentId: "gemini-4-neon" };
 
 const ownerOnAgy =
-	"refused: model antigravity/gemini-4-neon runs on agy, which runs leaves only: name `review` or `google-ai-ultra/gemini-4-neon` for an owner";
+	"refused: model antigravity/gemini-4-neon runs on agy, which runs no owners: name `review` or `google-ai-ultra/gemini-4-neon` for an owner";
 
 test.each([
 	{ ...agyRoot, role: "owner", name: "code", starts: "ultra-b/claude-opus-5-5" },
