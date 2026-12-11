@@ -157,3 +157,28 @@ export const serveReady = ({ hc, terminal, frame, text }: Reading & { readonly t
 
 	return Effect.timeoutOrElse(ready, { duration: readyTimeout, orElse: () => commandPrinted });
 };
+
+const anyKey = "Press any key to continue...";
+
+const isDeprecationPrompt = (screen: string) =>
+	Str.includes("Move your extensions to the extensions/ directory.")(screen) &&
+	Str.endsWith(anyKey)(Str.trimEnd(screen));
+
+export const dismissDeprecationPrompt = ({ hc, terminal }: Omit<Reading, "frame">): Effect.Effect<void> => {
+	const prompting = Effect.map(hc.read(terminal, 100), isDeprecationPrompt);
+
+	return Effect.gen(function* () {
+		const printing = yield* Effect.forkChild(hc.waitForOutput(terminal, anyKey, Duration.seconds(30)));
+
+		if (yield* prompting) {
+			yield* Fiber.interrupt(printing);
+
+			return true;
+		}
+
+		return (yield* Fiber.join(printing)) && (yield* prompting);
+	}).pipe(
+		Effect.flatMap((prompted) => (prompted ? hc.keys(terminal, ["enter"]) : Effect.void)),
+		Effect.ignore,
+	);
+};
