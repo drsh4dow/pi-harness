@@ -38,11 +38,11 @@ function breakdown(spend) {
   const top = [...spend.delegates].sort((a, b) => b.usd - a.usd);
   const rest = top.slice(SHOWN);
   return [
-    `${money(spend.total)} at API list prices`,
+    `${money(spend.total)} spent`,
     `${spend.sessions === 1 ? "This session" : `${spend.sessions} sessions`}  ${money(spend.own)}`,
     ...top.slice(0, SHOWN).map((d) => `${d.name}  ${money(d.usd)}`),
     ...(rest.length > 0 ? [`${rest.length} more delegates  ${money(sum(rest))}`] : []),
-    "What the API would charge, whatever your plan bills.",
+    "Models at API list prices, Exa at what it billed.",
   ].join("\n");
 }
 
