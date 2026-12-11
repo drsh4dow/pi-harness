@@ -44,7 +44,7 @@ const launchedAndLog = ({
 			Effect.map(
 				Effect.fromOption(piSession, () => "pi cannot start agy for a root before its session starts"),
 				({ file, id }) => ({
-					launched: { agent: "pi-root" as const, controlSocket: controlSocketOf(env, ownProcess()) },
+					launched: { agent: "pi-root" as const, controlSocket: controlSocketOf({ env, owner: ownProcess() }) },
 					logFile: rootLogOf({ sessionFile: file, sessionId: id, cacheHome }),
 				}),
 			),

@@ -2,7 +2,6 @@ import * as NodeSocketServer from "@effect/platform-node/NodeSocketServer";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Function from "effect/Function";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
@@ -27,15 +26,12 @@ interface Owner {
 
 export const ownProcess = (): Owner => ({ pid: process.pid, uid: process.getuid?.() ?? -1 });
 
-export const controlSocketOf: {
-	(owner: Owner): (env: Env) => string;
-	(env: Env, owner: Owner): string;
-} = Function.dual(2, (env: Env, { pid, uid }: Owner): string => {
+export const controlSocketOf = ({ env, owner: { pid, uid } }: { readonly env: Env; readonly owner: Owner }): string => {
 	const runtime = Option.filter(Option.fromUndefinedOr(env["XDG_RUNTIME_DIR"]), Str.isNonEmpty);
 	const dir = Option.getOrElse(runtime, () => `/tmp/pi-ow-${String(uid)}`);
 
 	return `${dir}/pi-ow-${String(pid)}.sock`;
-});
+};
 
 type Pull = Effect.Effect<ReadonlyArray<string>, Socket.SocketError>;
 
