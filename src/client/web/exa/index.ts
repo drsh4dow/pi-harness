@@ -136,7 +136,12 @@ const resilient = (http: HttpClient.HttpClient) =>
 const decodeAnswer = (text: string) =>
 	Schema.decodeEffect(Schema.fromJsonString(Answer))(text).pipe(Effect.mapError(failed));
 
-const make = (key: Option.Option<Redacted.Redacted>) =>
+interface ExaSetup {
+	readonly key: Option.Option<Redacted.Redacted>;
+	readonly base: string;
+}
+
+const make = ({ key, base }: ExaSetup) =>
 	Effect.map(HttpClient.HttpClient, (http) => {
 		const client = resilient(http);
 
@@ -144,7 +149,7 @@ const make = (key: Option.Option<Redacted.Redacted>) =>
 			Option.match(key, {
 				onNone: () => Effect.fail(noKey),
 				onSome: (secret) =>
-					HttpClientRequest.post(`https://api.exa.ai${path}`).pipe(
+					HttpClientRequest.post(`${base}${path}`).pipe(
 						HttpClientRequest.setHeader("x-api-key", Redacted.value(secret)),
 						HttpClientRequest.bodyJsonUnsafe(body),
 						client.execute,
@@ -165,9 +170,21 @@ const make = (key: Option.Option<Redacted.Redacted>) =>
 		});
 	});
 
+const exaBaseUrl = "https://api.exa.ai";
+
+const exaLayerOf = (setup: ExaSetup): Layer.Layer<Exa, never, HttpClient.HttpClient> => Layer.effect(Exa, make(setup));
+
 export const exaLayerWith = (key: Option.Option<Redacted.Redacted>): Layer.Layer<Exa, never, HttpClient.HttpClient> =>
-	key.pipe(make, Layer.effect(Exa));
+	exaLayerOf({ key, base: exaBaseUrl });
+
+const exaConfig = Config.all({
+	key: Config.option(Config.Redacted("EXA_API_KEY")),
+	base: Config.withDefault(Config.String("EXA_BASE_URL"), exaBaseUrl),
+});
 
 export const exaLayer: Layer.Layer<Exa, never, HttpClient.HttpClient> = Layer.unwrap(
-	Config.Redacted("EXA_API_KEY").pipe(Config.option, Effect.orElseSucceed(Option.none), Effect.map(exaLayerWith)),
+	exaConfig.pipe(
+		Effect.orElseSucceed((): ExaSetup => ({ key: Option.none(), base: exaBaseUrl })),
+		Effect.map(exaLayerOf),
+	),
 );

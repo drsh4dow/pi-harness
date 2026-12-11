@@ -7,7 +7,7 @@ import * as Option from "effect/Option";
 
 import { Exa, ExaError, type Hit, type SearchRequest, exaLayer } from "./exa/index.ts";
 import { githubTokenLayer } from "./github.ts";
-import { type PublicUrl, guardedHttp, nodeTransport } from "./guard.ts";
+import { type PublicUrl, cappedHttp, guardedHttp, nodeTransport } from "./guard.ts";
 import { WebError } from "./page.ts";
 import { parallelSearch } from "./parallel.ts";
 import { type Page, readPage } from "./sources.ts";
@@ -70,9 +70,10 @@ export interface WebOptions {
 }
 
 export const webLayerWith = ({ transport, exa }: WebOptions): Layer.Layer<Web> => {
-	const http = guardedHttp(transport);
+	const exaOverCaps = Layer.provide(exa, cappedHttp(transport));
+	const pages = guardedHttp(transport);
 
-	return Layer.effect(Web, makeWeb).pipe(Layer.provide(Layer.provideMerge(exa, http)));
+	return Layer.effect(Web, makeWeb).pipe(Layer.provide(Layer.merge(exaOverCaps, pages)));
 };
 
 export const webLayer: Layer.Layer<Web> = webLayerWith({ transport: nodeTransport, exa: exaLayer }).pipe(
