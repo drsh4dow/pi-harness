@@ -157,6 +157,23 @@ test("a cache-warm call counts, since it calls the model", () =>
 		}),
 	));
 
+test("usage a delegate records, such as a web search, counts in that delegate's spend and not the root's", () =>
+	run(
+		Effect.gen(function* () {
+			const { dir, delegates } = yield* sessionsDir;
+			const { root, child } = { root: open(dir), child: open(delegates) };
+
+			reply(root, 1);
+			startDelegate(root, child, "scout docs");
+			reply(child, 0.5);
+			child.appendUsage("web_search", "exa", "search", usageOf(0.25));
+
+			const label = yield* readerOf(root, delegates).read;
+
+			expect(label).toEqual({ own: 1, delegates: [{ name: "scout docs", usd: 0.75 }] });
+		}),
+	));
+
 test("a tool result that called a model counts", () =>
 	run(
 		Effect.gen(function* () {
