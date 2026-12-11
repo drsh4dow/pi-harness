@@ -15,7 +15,7 @@ import { fakeTransport } from "#devtools/testing/index.ts";
 import { exaLayer } from "./exa/index.ts";
 import { type Hits, Limit, type SearchRequest, Web, webLayerWith } from "./index.ts";
 import { inTurn } from "./transport.fixture.ts";
-import { type Row, checkRow, webFor } from "./web.fixture.ts";
+import { type Row, checkRow, recordedCharges, recordingCharges, webFor } from "./web.fixture.ts";
 
 const hitsView = ({ provider, costUsd, hits }: Hits) =>
 	Arr.join(
@@ -49,7 +49,7 @@ const search = Effect.flatMap(Web, (web) => web.search(bunServe)).pipe(
 	Effect.match({ onFailure: ({ kind, message }) => `${kind}: ${message}`, onSuccess: hitsView }),
 );
 
-const exaHits = () =>
+const exaCosting = (costDollars?: { readonly total: number }) => () =>
 	Response.json({
 		results: [
 			{
@@ -59,8 +59,10 @@ const exaHits = () =>
 				highlights: ["one", "two", "three"],
 			},
 		],
-		costDollars: { total: 0.007 },
+		costDollars,
 	});
+
+const exaHits = exaCosting({ total: 0.007 });
 
 const jsonText = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
@@ -161,13 +163,60 @@ test.each(rows)(
 test("EXA_BASE_URL can point Exa at a loopback address, since the operator set it", () => {
 	const transport = fakeTransport({ "POST http://127.0.0.1:8411/search": exaHits });
 	const env = ConfigProvider.fromUnknown({ EXA_API_KEY: "test-key", EXA_BASE_URL: "http://127.0.0.1:8411" });
-	const web = webLayerWith({ transport, exa: exaLayer }).pipe(Layer.provide(ConfigProvider.layer(env)));
+
+	const web = webLayerWith({ transport, exa: exaLayer }).pipe(
+		Layer.provide([ConfigProvider.layer(env), recordingCharges]),
+	);
 
 	return Effect.runPromise(
 		Effect.gen(function* () {
 			const got = yield* search;
 
 			expect(got).toStartWith("provider exa\ncost 0.007\n- Bun.serve");
+		}).pipe(Effect.provide(web)),
+	);
+});
+
+const chargeRows = [
+	{
+		name: "an Exa search that cost money records that charge once, and still shows its cost",
+		exa: exaCosting({ total: 0.005 }),
+		expect: "provider exa\ncost 0.005\n- Bun.serve",
+		charges: [{ endpoint: "search", usd: 0.005 }],
+	},
+	{
+		name: "an Exa search without a cost records no charge and still answers",
+		exa: exaCosting(),
+		expect: "provider exa\ncost -\n- Bun.serve",
+		charges: [],
+	},
+	{
+		name: "an Exa search that cost nothing records no charge and still answers",
+		exa: exaCosting({ total: 0 }),
+		expect: "provider exa\ncost 0\n- Bun.serve",
+		charges: [],
+	},
+	{
+		name: "a search Parallel answers after Exa fails records no charge",
+		exa: unauthorized,
+		expect: "provider parallel\ncost -\n- HTTP server",
+		charges: [],
+	},
+] as const;
+
+test.each(chargeRows)("$name", (row) => {
+	const routes = { "POST https://api.exa.ai/search": row.exa, "POST https://mcp.parallel.ai/mcp": parallelHits };
+	const web = webFor({ withExaKey: true, routes });
+
+	return Effect.runPromise(
+		Effect.gen(function* () {
+			const got = yield* search;
+			const charges = yield* recordedCharges;
+
+			expect({ got: Str.slice(0, row.expect.length)(got), charges }).toEqual({
+				got: row.expect,
+				charges: row.charges,
+			});
 		}).pipe(Effect.provide(web)),
 	);
 });

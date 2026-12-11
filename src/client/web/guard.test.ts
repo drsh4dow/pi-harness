@@ -18,6 +18,7 @@ import {
 	problemOf,
 	transportWith,
 } from "./guard.ts";
+import { recordingCharges } from "./web.fixture.ts";
 
 const urlRows = [
 	{ url: "https://bun.sh/docs", problem: "-" },
@@ -163,7 +164,7 @@ test("Exa is asked once when its DNS answer is a private address", () => {
 	const { calls, resolve } = resolveFrom([["127.0.0.1"]]);
 	const key = Option.some(Redacted.make("test-key"));
 	const http = cappedHttp(transportWith(resolve));
-	const exa = key.pipe(exaLayerWith, Layer.provide(http));
+	const exa = key.pipe(exaLayerWith, Layer.provide([http, recordingCharges]));
 
 	return Effect.runPromise(
 		Effect.gen(function* () {

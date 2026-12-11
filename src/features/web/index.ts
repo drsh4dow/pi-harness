@@ -7,6 +7,7 @@ import * as Option from "effect/Option";
 import { piHost } from "#src/client/pi/index.ts";
 import { Store, cacheRootOf, noStoreLayer, storeLayer } from "#src/client/web-cache/index.ts";
 import { webLayer } from "#src/client/web/index.ts";
+import { chargesInSession } from "./charges.ts";
 import { webTools } from "./tools.ts";
 
 export const skillPaths = [import.meta.dirname];
@@ -14,7 +15,7 @@ export const skillPaths = [import.meta.dirname];
 export const web =
 	(env: Readonly<Record<string, string | undefined>>) =>
 	(
-		pi: Pick<ExtensionAPI, "registerTool"> & {
+		pi: Pick<ExtensionAPI, "registerTool" | "appendUsage"> & {
 			readonly on: {
 				(event: "session_start", handler: (event: SessionStartEvent) => Promise<void>): void;
 				(event: "resources_discover", handler: () => { readonly skillPaths: Array<string> }): void;
@@ -27,7 +28,7 @@ export const web =
 			onSome: (root) => storeLayer(root).pipe(Layer.provide(NodeServices.layer)),
 		});
 
-		const runtime = webLayer.pipe(Layer.merge(store), piHost);
+		const runtime = webLayer.pipe(Layer.provide(chargesInSession(pi)), Layer.merge(store), piHost);
 
 		for (const tool of webTools(runtime)) {
 			pi.registerTool(tool);

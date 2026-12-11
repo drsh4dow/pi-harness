@@ -8,9 +8,10 @@ import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
 
 import type { Reply } from "#devtools/testing/index.ts";
+import type { Charge } from "./index.ts";
 import { exaContents } from "./sites.ts";
-import { inTurn, plain, prose } from "./transport.fixture.ts";
-import { type ReadRow, readOutcome, readRow, webFor } from "./web.fixture.ts";
+import { inTurn, markdown, plain, prose } from "./transport.fixture.ts";
+import { type ReadRow, readOutcome, readRow, recordedCharges, webFor } from "./web.fixture.ts";
 
 const broken = () => new Response("", { status: 500 });
 
@@ -95,6 +96,65 @@ test.each<ReadRow>([
 		expect: ["via exa"],
 	},
 ])("$name", readRow);
+
+const exaCopyCosting = (text: string) => () =>
+	Response.json({ results: [{ url: "https://docs.example/page", text }], costDollars: { total: 0.002 } });
+
+const contentsCharge: ReadonlyArray<Charge> = [{ endpoint: "contents", usd: 0.002 }];
+
+const thinPage = markdown(`# Thin\n\n${Str.repeat(30)("Thin page. ")}`);
+
+const chargeRows = [
+	{
+		name: "Exa's copy that comes back records its charge",
+		page: broken,
+		exa: exaCopyCosting(prose("Exa")),
+		expect: "via exa",
+		charges: contentsCharge,
+	},
+	{
+		name: "Exa's empty copy records its charge though the read fails",
+		page: broken,
+		exa: exaCopyCosting(""),
+		expect: "exa: nothing there",
+		charges: contentsCharge,
+	},
+	{
+		name: "Exa's bot check records its charge though the direct page comes back",
+		page: thinPage,
+		exa: exaCopyCosting("Just a moment..."),
+		expect: "via direct",
+		charges: contentsCharge,
+	},
+	{
+		name: "Exa's copy shorter than a thin direct page records its charge though the direct page comes back",
+		page: thinPage,
+		exa: exaCopyCosting("Thin."),
+		expect: "via direct",
+		charges: contentsCharge,
+	},
+	{
+		name: "a direct page that comes back records no charge, since Exa is not asked",
+		page: markdown(`# Whole\n\n${prose("Whole")}`),
+		exa: exaCopyCosting(prose("Exa")),
+		expect: "via direct",
+		charges: [],
+	},
+] as const;
+
+test.each(chargeRows)("$name", (row) => {
+	const routes = { "GET https://docs.example/page": row.page, "POST https://api.exa.ai/contents": row.exa };
+	const web = webFor({ withExaKey: true, routes });
+
+	return Effect.runPromise(
+		Effect.gen(function* () {
+			const got = yield* readOutcome("https://docs.example/page");
+			const charges = yield* recordedCharges;
+
+			expect({ shows: Str.includes(row.expect)(got), charges }).toEqual({ shows: true, charges: row.charges });
+		}).pipe(Effect.provide(web)),
+	);
+});
 
 const exaClaimRows = [
 	["https://bun.sh/docs?q=bun", true],
