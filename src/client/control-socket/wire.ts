@@ -1,5 +1,7 @@
 import * as Schema from "effect/Schema";
 
+export const PI_OWNED_WORK_SOCK = "PI_OWNED_WORK_SOCK";
+
 export const ControlTool = Schema.Literals(["delegate", "watch", "serve", "group", "cancel", "wait", "ls"]);
 
 export type ControlTool = typeof ControlTool.Type;

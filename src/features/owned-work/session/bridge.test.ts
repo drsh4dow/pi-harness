@@ -9,16 +9,18 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
+import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
+import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
 import { run, scratchFolder } from "#devtools/testing/index.ts";
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
-import { request } from "#src/client/control-socket/index.ts";
+import { PI_OWNED_WORK_SOCK, ow, request } from "#src/client/control-socket/index.ts";
 import { Gh } from "#src/client/github/index.ts";
 import { piCliLayer, piHost, piSessionsLayer } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
@@ -152,6 +154,7 @@ const bridged = ({ self = root, servicesFor = servicesOf }: Bridging = {}) =>
 		return {
 			...world,
 			path,
+			tools,
 			close,
 			sent,
 			asked: <Details>(asking: Asking, details: Schema.Decoder<Details>) =>
@@ -447,5 +450,57 @@ test("a closed bridge removes its socket, and a request after it reaches no ledg
 				socket: false,
 				live: [],
 			});
+		}),
+	));
+
+const owRuntime = briefSourcesLayer.pipe(Layer.provideMerge(NodeServices.layer), ManagedRuntime.make);
+
+test("ow watch reaches the bridge, which starts the watch in ow's folder and prints its handle", () =>
+	run(
+		Effect.gen(function* () {
+			const bridge = yield* bridged();
+			const worktree = `${scratch}/ow-worktree`;
+			const argv = ["watch", "--name", "unit tests", "--", "sleep", "1"];
+			const asked = ow({ argv, env: { [PI_OWNED_WORK_SOCK]: bridge.path }, cwd: worktree });
+			const report = yield* Effect.promise(() => owRuntime.runPromise(asked));
+
+			expect({ report, folders: Arr.map(bridge.specs, ({ cwd }) => cwd) }).toEqual({
+				report: {
+					stdout:
+						'{"ref":"watch-1","kind":"watch","terminal":"t1","next":"call wait, or end your turn and watch-1 wakes you"}',
+					stderr: "",
+					exitCode: 0,
+				},
+				folders: [worktree],
+			});
+		}),
+	));
+
+test("the delegate tool takes exactly the parameters ow delegate sends", () =>
+	run(
+		Effect.gen(function* () {
+			const { tools } = yield* bridged();
+
+			const names = Option.map(tools.delegate, ({ parameters }) =>
+				Arr.sort(Rec.keys(parameters.properties), Str.Order),
+			);
+
+			expect(names).toEqual(
+				Option.some([
+					"allowPublish",
+					"continues",
+					"cwd",
+					"design",
+					"goal",
+					"group",
+					"instructionsFile",
+					"message",
+					"model",
+					"name",
+					"reviews",
+					"role",
+					"state",
+				]),
+			);
 		}),
 	));
