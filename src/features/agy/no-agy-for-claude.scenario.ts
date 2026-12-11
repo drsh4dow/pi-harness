@@ -47,14 +47,8 @@ const Details = Schema.Struct({
 
 const wakesIn = wakesWith(Details);
 
-const leafEnv = [
-	"PI_OWNED_WORK_ROLE=leaf",
-	"PI_OWNED_WORK_AGY_AGENT=pi-leaf",
-	"PI_OWNED_WORK_AGY_LOG=/nonexistent/control.agy.log",
-];
-
-const antigravityModels = (run: Run, env: ReadonlyArray<string>) =>
-	Effect.map(run.exec(["env", ...env, "pi", "--list-models", "antigravity"]), ({ output }) =>
+const antigravityModels = (run: Run) =>
+	Effect.map(run.exec(["pi", "--list-models", "antigravity"]), ({ output }) =>
 		Arr.filter(Str.split(output, "\n"), Str.startsWith("antigravity ")),
 	);
 
@@ -75,14 +69,13 @@ scenario({
 
 			const spawns = yield* spawnsOf(run);
 			const pluginWritten = yield* fs.exists(`${run.home}/.cache/pi-agent/agy`);
-			const rootModels = yield* antigravityModels(run, []);
+			const rootModels = yield* antigravityModels(run);
 			const rootFile = yield* run.waitFor("the root's session", "10 seconds", ({ root }) => Option.some(root.file));
 			const rootText = yield* fs.readFileString(rootFile);
-			const leafModels = yield* antigravityModels(run, leafEnv);
 			const probed = yield* Effect.andThen(run.exec(["agy", "--version"]), spawnsOf(run));
 
 			yield* run.say(wake);
-			yield* run.say({ rootModels, leafModels });
+			yield* run.say({ rootModels });
 			yield* run.check(
 				wake.outcome.status === "done" && wake.outcome.text === "done",
 				`the Claude leaf settled done with its scripted answer (it settled ${wake.outcome.status} with ${wake.outcome.text ?? "no text"})`,
@@ -99,16 +92,12 @@ scenario({
 				`no pi wrote the agy plugin or skill mask under ${run.home}/.cache/pi-agent/agy`,
 			);
 			yield* run.check(
-				Arr.isReadonlyArrayEmpty(rootModels),
-				`a pi on the root's environment lists no antigravity model (it lists ${Arr.join(rootModels, "; ")})`,
+				Arr.some(rootModels, Str.includes(" gemini-4-neon ")),
+				`a pi on the root's environment lists antigravity/gemini-4-neon, so /model offers it (it lists ${Arr.join(rootModels, "; ")})`,
 			);
 			yield* run.check(
 				!Str.includes("antigravity")(rootText),
 				`the root's session file ${rootFile} never names antigravity`,
-			);
-			yield* run.check(
-				Arr.isReadonlyArrayNonEmpty(leafModels),
-				"the same pi --list-models lists antigravity once the environment names an ACP leaf, so the check above can see it",
 			);
 			yield* run.check(
 				Arr.some(probed, ({ args }) => args === "--version"),

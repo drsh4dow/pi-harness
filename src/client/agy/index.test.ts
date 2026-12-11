@@ -6,45 +6,80 @@ import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
 import {
+	AgySession,
 	PI_OWNED_WORK_AGY_AGENT,
 	PI_OWNED_WORK_AGY_LOG,
 	PI_OWNED_WORK_BRIEF,
 	acpLaunch,
 	agyLogOf,
+	agySessionInAgy,
+	agySessionInPi,
 	geminiDirOf,
-	leafSessionOf,
+	rootLogOf,
 } from "./index.ts";
 
 const log = agyLogOf({ dir: "/state/delegates", id: "d1" });
 
-test.each(["pi-leaf", "pi-read-only"] as const)("a leaf on %s is an ACP leaf with its agent and log file", (agent) => {
-	const env = { PI_OWNED_WORK_ROLE: "leaf", [PI_OWNED_WORK_AGY_AGENT]: agent, [PI_OWNED_WORK_AGY_LOG]: log };
+const root = Option.some(AgySession.cases.Root.make({}));
 
-	expect(leafSessionOf(env)).toEqual(Option.some({ agent, logFile: "/state/delegates/d1.agy.log" }));
-});
+test.each(["pi-leaf", "pi-read-only"] as const)(
+	"a leaf on %s is an ACP leaf with its agent and log file, in pi and in agy",
+	(agent) => {
+		const env = { PI_OWNED_WORK_ROLE: "leaf", [PI_OWNED_WORK_AGY_AGENT]: agent, [PI_OWNED_WORK_AGY_LOG]: log };
+		const leaf = Option.some(AgySession.cases.Leaf.make({ agent, logFile: "/state/delegates/d1.agy.log" }));
+
+		expect([agySessionInPi(env), agySessionInAgy(env)]).toEqual([leaf, leaf]);
+	},
+);
 
 const agyVariables = { [PI_OWNED_WORK_AGY_AGENT]: "pi-leaf", [PI_OWNED_WORK_AGY_LOG]: log };
 
+const owner = { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_SLICE: "s" };
+
 test.each([
-	{ name: "the root, which has no role", env: {} },
-	{ name: "the root, even with agy's variables", env: agyVariables },
-	{ name: "an owner", env: { PI_OWNED_WORK_ROLE: "owner" } },
-	{ name: "an owner with agy's variables", env: { PI_OWNED_WORK_ROLE: "owner", ...agyVariables } },
-	{ name: "a leaf on another model, which has no agy variables", env: { PI_OWNED_WORK_ROLE: "leaf" } },
+	{ name: "the root, which has no level and no role", env: {}, inPi: root, inAgy: Option.none() },
+	{ name: "the root, even with agy's variables", env: agyVariables, inPi: root, inAgy: Option.none() },
+	{ name: "the root agy that pi started", env: { PI_OWNED_WORK_ROLE: "root" }, inPi: Option.none(), inAgy: root },
+	{
+		name: "the root agy that pi started, with a stale leaf's variables",
+		env: { PI_OWNED_WORK_ROLE: "root", ...agyVariables },
+		inPi: Option.none(),
+		inAgy: root,
+	},
+	{
+		name: "a pi with a level and no role",
+		env: { PI_OWNED_WORK_LEVEL: "2" },
+		inPi: Option.none(),
+		inAgy: Option.none(),
+	},
+	{ name: "an owner", env: owner, inPi: Option.none(), inAgy: Option.none() },
+	{
+		name: "an owner with agy's variables",
+		env: { ...owner, ...agyVariables },
+		inPi: Option.none(),
+		inAgy: Option.none(),
+	},
+	{ name: "a leaf on another model", env: { PI_OWNED_WORK_ROLE: "leaf" }, inPi: Option.none(), inAgy: Option.none() },
 	{
 		name: "a leaf without a log file",
 		env: { PI_OWNED_WORK_ROLE: "leaf", [PI_OWNED_WORK_AGY_AGENT]: "pi-leaf" },
+		inPi: Option.none(),
+		inAgy: Option.none(),
 	},
 	{
 		name: "a leaf with an empty log file",
 		env: { PI_OWNED_WORK_ROLE: "leaf", [PI_OWNED_WORK_AGY_AGENT]: "pi-leaf", [PI_OWNED_WORK_AGY_LOG]: "" },
+		inPi: Option.none(),
+		inAgy: Option.none(),
 	},
 	{
-		name: "a leaf on the old root agent",
+		name: "a leaf on the root agent",
 		env: { PI_OWNED_WORK_ROLE: "leaf", [PI_OWNED_WORK_AGY_AGENT]: "pi-root", [PI_OWNED_WORK_AGY_LOG]: log },
+		inPi: Option.none(),
+		inAgy: Option.none(),
 	},
-])("$name is no ACP leaf", ({ env }) => {
-	expect(leafSessionOf(env)).toEqual(Option.none());
+])("$name decodes as its agy session in pi and in agy", ({ env, inPi, inAgy }) => {
+	expect({ inPi: agySessionInPi(env), inAgy: agySessionInAgy(env) }).toEqual({ inPi, inAgy });
 });
 
 const leafEnv = {
@@ -62,17 +97,18 @@ const leafEnv = {
 
 const geminiDir = geminiDirOf("/cache");
 
-const launchOf = (agent: "pi-leaf" | "pi-read-only", env: Readonly<Record<string, string | undefined>>) =>
+const launchOf = (agent: "pi-root" | "pi-leaf" | "pi-read-only", env: Readonly<Record<string, string | undefined>>) =>
 	acpLaunch({
-		session: { agent, logFile: log },
+		agent,
+		logFile: log,
 		geminiDir,
 		skillMask: "/cache/pi-agent/agy/skill-mask",
 		binDir: "/pi/agent/bin",
 		env,
 	});
 
-test.each(["pi-leaf", "pi-read-only"] as const)(
-	"a leaf starts agy acp as %s on the isolated gemini dir without permission prompts, with the skill mask and its log file",
+test.each(["pi-root", "pi-leaf", "pi-read-only"] as const)(
+	"agy acp starts as %s on the isolated gemini dir without permission prompts, with the skill mask and its log file",
 	(agent) => {
 		expect(launchOf(agent, leafEnv).args).toEqual([
 			"acp",
@@ -105,4 +141,20 @@ test("a leaf's agy keeps its role, brief and terminal, drops agy's own variables
 
 test("with no PATH to inherit, a leaf's PATH is the bin folder alone", () => {
 	expect(launchOf("pi-leaf", {}).env["PATH"]).toBe("/pi/agent/bin");
+});
+
+test("a root's agy is stamped PI_OWNED_WORK_ROLE=root, which agy-hook decodes as the root, and keeps no ANTIGRAVITY_ variable", () => {
+	const { env } = launchOf("pi-root", { HOME: "/home/u", PATH: "/usr/bin", ANTIGRAVITY_AGENT: "1" });
+
+	expect({ env, inAgy: agySessionInAgy(env) }).toEqual({
+		env: { HOME: "/home/u", PI_OWNED_WORK_ROLE: "root", PATH: "/pi/agent/bin:/usr/bin" },
+		inAgy: root,
+	});
+});
+
+test("a root's agy log sits beside its pi session file, and an unsaved session's in the agy cache", () => {
+	expect([
+		rootLogOf({ sessionFile: Option.some("/s/--repo--/2026-12-10_r1.jsonl"), sessionId: "r1", cacheHome: "/c" }),
+		rootLogOf({ sessionFile: Option.none(), sessionId: "r2", cacheHome: "/c" }),
+	]).toEqual(["/s/--repo--/r1.agy.log", "/c/pi-agent/agy/root/r2.agy.log"]);
 });

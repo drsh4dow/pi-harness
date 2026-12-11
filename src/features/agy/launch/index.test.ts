@@ -3,11 +3,12 @@ import { expect, test } from "bun:test";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { scratchFolder, spawned } from "#devtools/testing/index.ts";
-import { PI_OWNED_WORK_AGY_AGENT, PI_OWNED_WORK_AGY_LOG, pluginFiles } from "#src/client/agy/index.ts";
-import { leafLaunch } from "./index.ts";
+import { AgySession, PI_OWNED_WORK_AGY_AGENT, PI_OWNED_WORK_AGY_LOG, pluginFiles } from "#src/client/agy/index.ts";
+import { agyLaunch } from "./index.ts";
 
 const scratch = scratchFolder("agy-launch");
 
@@ -67,9 +68,9 @@ const agyLeafEnv = {
 const silent = { errors: [], providers: [], events: [], commands: [], cacheWritten: false };
 
 test.each([
-	{ name: "the root", env: {} },
-	{ name: "an owner", env: { ...agyLeafEnv, PI_OWNED_WORK_ROLE: "owner" } },
-	{ name: "a leaf on another model", env: { PI_OWNED_WORK_ROLE: "leaf" } },
+	{ name: "an owner", env: { ...agyLeafEnv, PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner" } },
+	{ name: "a leaf on another model", env: { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "leaf" } },
+	{ name: "a pi with a level and no role", env: { PI_OWNED_WORK_LEVEL: "2" } },
 ])("in $name, the agy extension registers nothing, so /model never offers antigravity", ({ name, env }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
@@ -80,63 +81,119 @@ test.each([
 	),
 );
 
-test("in an ACP leaf, the agy extension registers the antigravity provider and writes nothing until agy starts", () =>
+test.each([
+	{ name: "the root", env: {} },
+	{ name: "an ACP leaf", env: agyLeafEnv },
+])(
+	"in $name, the agy extension registers the antigravity provider and writes nothing until agy starts",
+	({ name, env }) =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const { providers, cacheWritten } = yield* loadedUnder(name, env);
+
+				expect({ providers, cacheWritten }).toEqual({ providers: ["antigravity"], cacheWritten: false });
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
+);
+
+const leaf = AgySession.cases.Leaf.make({ agent: "pi-read-only", logFile: "/d/leaf.agy.log" });
+
+const root = AgySession.cases.Root.make({});
+
+const rootSession = Option.some({ file: Option.some("/s/--repo--/2026-12-10_r1.jsonl"), id: "r1" });
+
+const launchArgs = ({
+	cache,
+	agent,
+	log,
+}: {
+	readonly cache: string;
+	readonly agent: string;
+	readonly log: string;
+}) => [
+	"acp",
+	"--gemini-dir",
+	`${cache}/pi-agent/agy/gemini`,
+	"--dangerously-skip-permissions",
+	"--agent",
+	agent,
+	"--add-dir",
+	`${cache}/pi-agent/agy/skill-mask`,
+	"--log-file",
+	log,
+];
+
+test.each([
+	{ name: "ACP leaf", session: leaf, agent: "pi-read-only", log: "/d/leaf.agy.log", role: "leaf" },
+	{ name: "root", session: root, agent: "pi-root", log: "/s/--repo--/r1.agy.log", role: "root" },
+])(
+	"an $name's launch writes the pi-harness plugin into the isolated gemini dir and starts agy as $agent on it, the skill mask and the agent's bin",
+	({ name, session, agent, log, role }) =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const fs = yield* FileSystem.FileSystem;
+				const world = `${scratch}/launch-${name}`;
+				const cache = `${world}/cache`;
+				const plugin = `${cache}/pi-agent/agy/gemini/config/plugins/pi-harness`;
+
+				const { args, env } = yield* agyLaunch({
+					agentDir: `${world}/pi/agent/extensions/agy/../..`,
+					env: { HOME: `${world}/home`, XDG_CACHE_HOME: cache, PATH: "/usr/bin" },
+					session,
+					piSession: rootSession,
+				});
+
+				const written = yield* Effect.forEach(pluginFiles, ({ path }) =>
+					Effect.map(fs.readFileString(`${plugin}/${path}`), (content) => ({ path, content })),
+				);
+
+				expect({ args, role: env["PI_OWNED_WORK_ROLE"], path: env["PATH"], written }).toEqual({
+					args: launchArgs({ cache, agent, log }),
+					role,
+					path: `${world}/pi/agent/bin:/usr/bin`,
+					written: [...pluginFiles],
+				});
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
+);
+
+test("a root on an unsaved session logs agy in the agy cache, under its session id", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const { providers, cacheWritten } = yield* loadedUnder("acp-leaf", agyLeafEnv);
+			const world = `${scratch}/launch-unsaved`;
 
-			expect({ providers, cacheWritten }).toEqual({ providers: ["antigravity"], cacheWritten: false });
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-test("an ACP leaf's launch writes the pi-harness plugin into the isolated gemini dir and starts agy on it, the skill mask and the agent's bin", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const world = `${scratch}/launch`;
-			const cache = `${world}/cache`;
-			const plugin = `${cache}/pi-agent/agy/gemini/config/plugins/pi-harness`;
-
-			const { args, env } = yield* leafLaunch({
-				agentDir: `${world}/pi/agent/extensions/agy/../..`,
-				env: { HOME: `${world}/home`, XDG_CACHE_HOME: cache, PATH: "/usr/bin" },
-				session: { agent: "pi-read-only", logFile: "/d/leaf.agy.log" },
+			const { args } = yield* agyLaunch({
+				agentDir: `${world}/agent`,
+				env: { HOME: `${world}/home`, XDG_CACHE_HOME: `${world}/cache` },
+				session: root,
+				piSession: Option.some({ file: Option.none(), id: "r2" }),
 			});
 
-			const written = yield* Effect.forEach(pluginFiles, ({ path }) =>
-				Effect.map(fs.readFileString(`${plugin}/${path}`), (content) => ({ path, content })),
-			);
-
-			expect({ args, path: env["PATH"], written }).toEqual({
-				args: [
-					"acp",
-					"--gemini-dir",
-					`${cache}/pi-agent/agy/gemini`,
-					"--dangerously-skip-permissions",
-					"--agent",
-					"pi-read-only",
-					"--add-dir",
-					`${cache}/pi-agent/agy/skill-mask`,
-					"--log-file",
-					"/d/leaf.agy.log",
-				],
-				path: `${world}/pi/agent/bin:/usr/bin`,
-				written: [...pluginFiles],
-			});
+			expect(args.at(-1)).toBe(`${world}/cache/pi-agent/agy/root/r2.agy.log`);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
-test("an ACP leaf without HOME fails its launch with the cause, so pi shows it instead of starting agy", () =>
+test.each([
+	{
+		name: "an ACP leaf without HOME",
+		env: { PATH: "/usr/bin" },
+		session: leaf,
+		failure: "pi cannot start agy: HOME is not set",
+	},
+	{
+		name: "a root before its session starts",
+		env: { HOME: `${scratch}/home`, XDG_CACHE_HOME: `${scratch}/cache` },
+		session: root,
+		failure: "pi cannot start agy for a root before its session starts",
+	},
+])("$name fails its launch with the cause, so pi shows it instead of starting agy", ({ env, session, failure }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const failure = yield* Effect.flip(
-				leafLaunch({
-					agentDir: `${scratch}/agent`,
-					env: { PATH: "/usr/bin" },
-					session: { agent: "pi-leaf", logFile: "/d/leaf.agy.log" },
-				}),
+			const failed = yield* Effect.flip(
+				agyLaunch({ agentDir: `${scratch}/agent`, env, session, piSession: Option.none() }),
 			);
 
-			expect(failure).toBe("pi cannot start agy: HOME is not set");
+			expect(failed).toBe(failure);
 		}).pipe(Effect.provide(NodeServices.layer)),
-	));
+	),
+);
