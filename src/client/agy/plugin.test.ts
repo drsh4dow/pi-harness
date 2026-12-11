@@ -23,9 +23,10 @@ const manifestFields = Schema.decodeOption(Schema.fromJsonString(Schema.Record(S
 const manifest = (content: string) =>
 	Option.map(manifestFields(content), (fields) => ({ name: fields["name"], fields: Rec.keys(fields) }));
 
-test("the plugin is its manifest, the two leaf agents and the hooks, with nothing copied in", () => {
+test("the plugin is its manifest, the root agent, the two leaf agents and the hooks, with nothing copied in", () => {
 	expect(Arr.map(pluginFiles, ({ path }) => path)).toEqual([
 		"plugin.json",
+		"agents/pi-root.md",
 		"agents/pi-leaf.md",
 		"agents/pi-read-only.md",
 		"hooks.json",
@@ -40,6 +41,20 @@ const agentRows: ReadonlyArray<{
 	readonly holds: string;
 	readonly tools: Arr.NonEmptyReadonlyArray<string>;
 }> = [
+	{
+		name: "pi-root",
+		holds: "the root tools, which add ask_question to the leaf tools and leave out schedule",
+		tools: [
+			"read_file",
+			"write_file",
+			"edit_file",
+			"run_command",
+			"manage_task",
+			"update_steps",
+			"ask_question",
+			"search_web",
+		],
+	},
 	{
 		name: "pi-leaf",
 		holds: "the leaf tools",

@@ -10,22 +10,31 @@ export const LeafAgent = Schema.Literals(["pi-leaf", "pi-read-only"]);
 
 export type LeafAgent = typeof LeafAgent.Type;
 
-const leafTools = [
+type AgyAgent = "pi-root" | LeafAgent;
+
+const rootTools = [
 	"read_file",
 	"write_file",
 	"edit_file",
 	"run_command",
 	"manage_task",
 	"update_steps",
+	"ask_question",
 	"search_web",
 ] as const;
 
 interface Agent {
 	readonly description: string;
-	readonly tools: ReadonlyArray<(typeof leafTools)[number]>;
+	readonly tools: ReadonlyArray<(typeof rootTools)[number]>;
 }
 
-const agents: Readonly<Record<LeafAgent, Agent>> = {
+const leafTools = Arr.filter(rootTools, (tool) => tool !== "ask_question");
+
+const agents: Readonly<Record<AgyAgent, Agent>> = {
+	"pi-root": {
+		description: "The pi harness root agent, which orchestrates the human's work through owned work.",
+		tools: rootTools,
+	},
 	"pi-leaf": {
 		description: "The pi harness leaf agent, which carries out one bounded task.",
 		tools: leafTools,
@@ -42,7 +51,7 @@ interface PluginFile {
 	readonly content: string;
 }
 
-const agentFile = (name: LeafAgent, { description, tools }: Agent): PluginFile => ({
+const agentFile = (name: AgyAgent, { description, tools }: Agent): PluginFile => ({
 	path: `agents/${name}.md`,
 	content: `---
 name: ${name}
@@ -73,7 +82,8 @@ export const pluginFiles: ReadonlyArray<PluginFile> = [
 			name: "pi-harness",
 			displayName: "pi harness",
 			version: "0.1.0",
-			description: "Runs agy as a pi harness leaf: the pi-leaf and pi-read-only agents and their hooks.",
+			description:
+				"Runs agy as a pi harness root or leaf: the pi-root, pi-leaf and pi-read-only agents and their hooks.",
 		}),
 	},
 	...Arr.map(Rec.toEntries(agents), ([name, agent]) => agentFile(name, agent)),
