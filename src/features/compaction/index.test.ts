@@ -77,15 +77,20 @@ test.each(anchorRows)("$name", (row) =>
 	),
 );
 
-test.each(["manual", "threshold", "overflow"] as const)(
-	"a compaction for reason %s of a session on antigravity is cancelled before any model call, since agy keeps its own context",
-	(reason) =>
+const agySessions = Arr.flatMap(["manual", "threshold", "overflow"] as const, (reason) => [
+	{ reason, who: "a root", env: rootEnv },
+	{ reason, who: "an ACP leaf", env: delegateEnv },
+]);
+
+test.each(agySessions)(
+	"a compaction for reason $reason of $who on antigravity is cancelled before any model call, since agy keeps its own context",
+	({ reason, env }) =>
 		run(
 			Effect.gen(function* () {
 				const { prompts, ctx } = answering(reply({ text: "Narrative." }));
 
 				const results = yield* handled({
-					env: delegateEnv,
+					env,
 					event: eventFor({ session: sessionWithTask(), fileOps: readA, reason }),
 					ctx: { ...ctx, model: { ...ctx.model, provider: "antigravity" } },
 				});
