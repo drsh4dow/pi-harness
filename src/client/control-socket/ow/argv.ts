@@ -23,7 +23,7 @@ export type Call = Data.TaggedEnum.Value<Asked, "Call">;
 export const owUsage = `usage: ow <command> [flags]
   ow watch --name <n> [--deadline <s>] -- <cmd...>
   ow serve --name <n> [--ready <text>] -- <cmd...>
-  ow delegate --name <n> --role <owner|leaf> --model <alias|provider/id> [--goal <text>] (--message <text> | --message-file <path|->) [--cwd <dir>] [--reviews <pr>] [--allow-publish] [--instructions-file <path>] [--design <path|yours>] [--state <dir>] [--group <name>]
+  ow delegate --name <n> --role <owner|leaf> --model <alias|provider/id> --goal <text> (--message <text> | --message-file <path|->) [--cwd <dir>] [--reviews <pr>] [--allow-publish] [--instructions-file <path>] [--design <path|yours>] [--state <dir>] [--group <name>]
   ow delegate --continues <ref> [--message <text> | --message-file <path|->] [--group <name>]
   ow group --name <n> <ref>...
   ow cancel <ref>...
