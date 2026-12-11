@@ -132,12 +132,11 @@ interface Start {
 	readonly inheritance: Handover.Inheritance;
 	readonly stamp: number;
 	readonly sliceOf: (agentKey: string) => string;
-	readonly socket: string;
 }
 
 const sessionOf = (pi: SessionPi, start: Start) =>
 	Effect.flatMap(selfFromEnv(start.env), (self) => {
-		const { ctx, env, socket } = start;
+		const { ctx, env } = start;
 		const session: Session = runtimeOf(pi, start, self);
 		const tools = Tools.register(pi, session.host, self, placeOf(self, ctx, env), ctx.sessionManager);
 
@@ -152,7 +151,9 @@ const sessionOf = (pi: SessionPi, start: Start) =>
 				return session;
 			});
 
-		return Bridge.opened({ host: session.host, path: socket, ctx, tools, env }).pipe(
+		const path = controlSocketOf(env, ownProcess());
+
+		return Bridge.opened({ host: session.host, path, ctx, tools, env }).pipe(
 			Effect.map(({ close }): Session => ({ ...session, closeBridge: close })),
 			Effect.catchTag("ControlSocketError", unbridged),
 		);
@@ -236,18 +237,17 @@ interface Load {
 	readonly env: Env;
 	readonly childExtensions: ReadonlyArray<string>;
 	readonly current: Current;
-	readonly socket: string;
 }
 
 const begin =
-	({ pi, env, childExtensions, current, socket }: Load) =>
+	({ pi, env, childExtensions, current }: Load) =>
 	(event: SessionStartEvent, ctx: StartContext) =>
 		Effect.gen(function* () {
 			const stamp = yield* Handover.ledgerStamp;
 			const sliceOf = yield* Handover.rootSlices;
 			const lineage = { stamp, agentKey: Handover.newAgentKey() };
 			const inheritance = Handover.inheritanceOf(lineage)(event.reason, Handover.take());
-			const session = yield* sessionOf(pi, { ctx, env, childExtensions, inheritance, stamp, sliceOf, socket });
+			const session = yield* sessionOf(pi, { ctx, env, childExtensions, inheritance, stamp, sliceOf });
 
 			current.session = Option.some(session);
 			restoreDraft({ event, ctx, env });
@@ -272,50 +272,46 @@ export const end = (current: Current) => (event: SessionShutdownEvent) => {
 	});
 };
 
-const hooksOf =
-	(childExtensions: ReadonlyArray<string>) =>
-	(agentDir: string, processEnv: Env, socket: string) =>
-	(pi: SessionPi) => {
-		const env = withAgentBin(agentDir)(processEnv);
-		const host = sourceStampLayer.pipe(Layer.provideMerge(NodeServices.layer), piHost);
-		const current: Current = { session: Option.none() };
-		const load: Load = { pi, env, childExtensions, current, socket };
+const hooksOf = (childExtensions: ReadonlyArray<string>) => (agentDir: string, processEnv: Env) => (pi: SessionPi) => {
+	const env = withAgentBin(agentDir)(processEnv);
+	const host = sourceStampLayer.pipe(Layer.provideMerge(NodeServices.layer), piHost);
+	const current: Current = { session: Option.none() };
+	const load: Load = { pi, env, childExtensions, current };
 
-		const withLedger = <Reply>(
-			handle: (
-				session: Session,
-			) => (ledger: (typeof Ledger)["Service"]) => Effect.Effect<Reply, never, RuntimeServices>,
-		) =>
-			Option.match(current.session, {
-				onNone: () => Promise.resolve(),
-				onSome: (session) => {
-					const hook = Effect.flatMap(Ledger, handle(session));
+	const withLedger = <Reply>(
+		handle: (
+			session: Session,
+		) => (ledger: (typeof Ledger)["Service"]) => Effect.Effect<Reply, never, RuntimeServices>,
+	) =>
+		Option.match(current.session, {
+			onNone: () => Promise.resolve(),
+			onSome: (session) => {
+				const hook = Effect.flatMap(Ledger, handle(session));
 
-					return host.run(awaitOn(session.host)(hook));
-				},
-			});
-
-		return {
-			sessionStart: (event: SessionStartEvent, ctx: StartContext): Promise<void> =>
-				host.run(begin(load)(event, ctx)),
-			input: ({ text }: InputEvent, ctx: ExtensionContext) => {
-				const session = { dir: ctx.sessionManager.getSessionDir(), id: ctx.sessionManager.getSessionId() };
-
-				return Option.match(unwrapMessage(session)(text), {
-					onNone: () => ({ action: "continue" as const }),
-					onSome: (message) => ({ action: "transform" as const, text: message }),
-				});
+				return host.run(awaitOn(session.host)(hook));
 			},
-			agentStart: () => withLedger(() => (ledger) => ledger.runStarted),
-			beforeSettle: (event: AgentBeforeSettleEvent, ctx: ExtensionContext) =>
-				withLedger((session) => settle(session, event, ctx)),
-			settled: () => withLedger(() => (ledger) => ledger.wentIdle),
-			beforeSwitch: (_event: SessionBeforeSwitchEvent, ctx: ExtensionContext) => withLedger(() => cancelUnless(ctx)),
-			beforeFork: (event: SessionBeforeForkEvent, ctx: ExtensionContext) =>
-				withLedger((session) => forkOrAsk(session, event, ctx)),
-			shutdown: (event: SessionShutdownEvent): Promise<void> => host.run(end(current)(event)),
-		};
+		});
+
+	return {
+		sessionStart: (event: SessionStartEvent, ctx: StartContext): Promise<void> => host.run(begin(load)(event, ctx)),
+		input: ({ text }: InputEvent, ctx: ExtensionContext) => {
+			const session = { dir: ctx.sessionManager.getSessionDir(), id: ctx.sessionManager.getSessionId() };
+
+			return Option.match(unwrapMessage(session)(text), {
+				onNone: () => ({ action: "continue" as const }),
+				onSome: (message) => ({ action: "transform" as const, text: message }),
+			});
+		},
+		agentStart: () => withLedger(() => (ledger) => ledger.runStarted),
+		beforeSettle: (event: AgentBeforeSettleEvent, ctx: ExtensionContext) =>
+			withLedger((session) => settle(session, event, ctx)),
+		settled: () => withLedger(() => (ledger) => ledger.wentIdle),
+		beforeSwitch: (_event: SessionBeforeSwitchEvent, ctx: ExtensionContext) => withLedger(() => cancelUnless(ctx)),
+		beforeFork: (event: SessionBeforeForkEvent, ctx: ExtensionContext) =>
+			withLedger((session) => forkOrAsk(session, event, ctx)),
+		shutdown: (event: SessionShutdownEvent): Promise<void> => host.run(end(current)(event)),
 	};
+};
 
 type Hooks = ReturnType<ReturnType<ReturnType<typeof hooksOf>>>;
 
@@ -333,10 +329,8 @@ interface OwnedWorkPi extends SessionPi {
 }
 
 export const ownedWorkWith =
-	(childExtensions: ReadonlyArray<string>) =>
-	(agentDir: string, processEnv: Env, socket = controlSocketOf(processEnv, ownProcess())) =>
-	(pi: OwnedWorkPi) => {
-		const work = hooksOf(childExtensions)(agentDir, processEnv, socket)(pi);
+	(childExtensions: ReadonlyArray<string>) => (agentDir: string, processEnv: Env) => (pi: OwnedWorkPi) => {
+		const work = hooksOf(childExtensions)(agentDir, processEnv)(pi);
 
 		pi.on("session_start", work.sessionStart);
 		pi.on("input", work.input);

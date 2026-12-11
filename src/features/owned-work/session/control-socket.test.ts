@@ -54,10 +54,10 @@ type Owned = Pick<Hooks, "session_start" | "session_shutdown">;
 
 const pi = { registerTool: Function.constVoid, sendMessage: Function.constVoid, appendEntry: Function.constVoid };
 
-const ownedWorkIn = (dir: string, env: Readonly<Record<string, string>>, socket: string): Owned => {
+const ownedWorkIn = (dir: string, env: Readonly<Record<string, string>>): Owned => {
 	const hooks: Partial<Hooks> = {};
 
-	ownedWorkWith([])(dir, env, socket)({
+	ownedWorkWith([])(dir, env)({
 		...pi,
 		on: <Name extends keyof Hooks>(event: Name, hook: Hooks[Name]) => {
 			hooks[event] = hook;
@@ -83,7 +83,9 @@ const lived = (owned: Owned, ctx: ReturnType<typeof startedIn>, { start, end }: 
 
 const tempDir = Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectoryScoped());
 
-const env = { PATH: Bun.env["PATH"] ?? "/bin" };
+const envIn = (runtime: string) => ({ PATH: Bun.env["PATH"] ?? "/bin", XDG_RUNTIME_DIR: runtime });
+
+const socketIn = (runtime: string) => `${runtime}/pi-ow-${String(process.pid)}.sock`;
 
 const Listed = Schema.Struct({ work: Schema.Array(Schema.Json) });
 
@@ -92,8 +94,8 @@ test("a root's control socket answers ls for its owner alone once each session s
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 			const dir = yield* tempDir;
-			const path = `${dir}/run/pi-ow-42.sock`;
-			const rootWork = ownedWorkIn(dir, env, path);
+			const path = socketIn(`${dir}/run`);
+			const rootWork = ownedWorkIn(dir, envIn(`${dir}/run`));
 			const ls = yield* Schema.encodeEffect(ControlRequest)({ tool: "ls", params: {}, cwd: dir });
 
 			const answered = Effect.gen(function* () {
@@ -132,9 +134,9 @@ test("a delegate's session binds no control socket", () =>
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 			const dir = yield* tempDir;
-			const path = `${dir}/owner.sock`;
+			const path = socketIn(dir);
 			const child = { PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "pi-ow-test" };
-			const owner = ownedWorkIn(dir, { ...env, ...child }, path);
+			const owner = ownedWorkIn(dir, { ...envIn(dir), ...child });
 			const ownerLife = lived(owner, startedIn(dir), { start: "startup", end: "quit" });
 
 			const bound = yield* ownerLife.pipe(Effect.andThen(fs.exists(path)), Effect.scoped);
@@ -164,7 +166,7 @@ test("a root whose control socket does not bind tells the human its path and why
 			const fs = yield* FileSystem.FileSystem;
 			const dir = yield* tempDir;
 			const open = `${dir}/open`;
-			const path = `${open}/root.sock`;
+			const path = socketIn(open);
 			const notices: Array<{ readonly message: string; readonly type: string | undefined }> = [];
 
 			yield* fs.makeDirectory(open);
@@ -176,7 +178,7 @@ test("a root whose control socket does not bind tells the human its path and why
 				notices.push({ message, type });
 			};
 
-			const rootWork = ownedWorkIn(dir, env, path);
+			const rootWork = ownedWorkIn(dir, envIn(open));
 
 			yield* Effect.scoped(lived(rootWork, startedIn(dir, notifying), { start: "startup", end: "quit" }));
 
