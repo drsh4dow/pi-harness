@@ -13,7 +13,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { type VerdictRecord, recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
 import { PiCli, PiSessions } from "#src/client/pi/index.ts";
-import { Hc, type RunSpec, Slices, terminalNameOf } from "#src/client/terminals/index.ts";
+import { Hc, type RunSpec, Slices, type TerminalAddress, terminalNameOf } from "#src/client/terminals/index.ts";
 import { type Self, atLevel, launch, levels, publishEnv } from "#src/features/owned-work/child.ts";
 import { Command, Draft, type LedgerState, type Step, type Verdict } from "#src/features/owned-work/step.ts";
 import {
@@ -35,7 +35,14 @@ import {
 	monotonicNow,
 } from "#src/features/owned-work/work.ts";
 import { continuationOf } from "./continuation/index.ts";
-import { type CommandRequest, framedArgv, serveReady, startTimeNow, watchTail } from "./frame/index.ts";
+import {
+	type CommandRequest,
+	dismissDeprecationPrompt,
+	framedArgv,
+	serveReady,
+	startTimeNow,
+	watchTail,
+} from "./frame/index.ts";
 import { liveDelegates } from "./lifetime/index.ts";
 import { Transitions } from "./transitions.ts";
 import { type Peeked, type Wait, Waiting } from "./waiting/index.ts";
@@ -205,6 +212,15 @@ const awaitReady = (kit: Kit, handle: Handle, request: TimedRequest): Effect.Eff
 	});
 };
 
+const passDeprecationPrompt = (kit: Kit, request: TimedRequest, terminal: TerminalAddress): Effect.Effect<void> =>
+	StartRequest.$is("Delegate")(request)
+		? Effect.flatMap(kit.cli.warnsOnDeprecatedDirs(request.childSession.cwd), (warns) =>
+				warns
+					? dismissDeprecationPrompt({ hc: kit.hc, terminal }).pipe(FiberSet.run(kit.fibers), Effect.asVoid)
+					: Effect.void,
+			)
+		: Effect.void;
+
 const spawn = (kit: Kit, ref: WorkRef, request: TimedRequest): Effect.Effect<Handle, SpawnError> =>
 	Effect.flatMap(specOf(kit, ref, request), (spec) => kit.hc.run(kit.slices.wrap(spec))).pipe(
 		Effect.matchEffect({
@@ -216,7 +232,8 @@ const spawn = (kit: Kit, ref: WorkRef, request: TimedRequest): Effect.Effect<Han
 			onSuccess: (terminal) =>
 				Effect.flatMap(
 					apply(kit, (current) => Transitions.spawned(current, ref, terminal)),
-					(handle) => awaitReady(kit, handle, request),
+					(handle) =>
+						Effect.andThen(passDeprecationPrompt(kit, request, terminal), awaitReady(kit, handle, request)),
 				),
 		}),
 	);
