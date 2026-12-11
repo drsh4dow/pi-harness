@@ -9,13 +9,13 @@ import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
 import { piSessionsLayer } from "#src/client/pi/index.ts";
-import { Hc, Slices, TerminalAddress, TerminalEnd } from "#src/client/terminals/index.ts";
+import { Hc, HcError, Slices, TerminalAddress, TerminalEnd } from "#src/client/terminals/index.ts";
 import { Self } from "#src/features/owned-work/child.ts";
 import { Host, Ledger, commandSpec, ledgerLayer } from "#src/features/owned-work/ledger/ledger.ts";
 import { node, sessionRoot } from "#src/features/owned-work/ledger/world.fixture.ts";
 import { StartRequest, WorkRef } from "#src/features/owned-work/work.ts";
 import { eventually } from "#src/primitives/eventually.ts";
-import { type CommandRequest, watchOutputOf } from "./index.ts";
+import { type CommandRequest, dismissDeprecationPrompt, watchOutputOf } from "./index.ts";
 
 const passEnv = { PATH: Bun.env["PATH"] ?? "/bin" };
 
@@ -239,6 +239,7 @@ const hcRunning = () => {
 				return pane.waits === 1 && Str.includes(pattern)(pane.screen);
 			}),
 		read: () => Effect.sync(() => pane.screen),
+		keys: () => Effect.void,
 		notices: Stream.never,
 	});
 };
@@ -289,5 +290,80 @@ test("a watch's header shows a name with control characters on one line, and its
 			expect(outputOf("watch-6", request, code)(screen)).toBe("one");
 		}),
 	));
+
+const deprecationPrompt = Arr.join(
+	[
+		"Warning: Project tools/ directory contains custom tools. Custom tools have been merged into extensions.",
+		"",
+		"Move your extensions to the extensions/ directory.",
+		"Migration guide: https://example.com/guide",
+		"Documentation: https://example.com/docs",
+		"",
+		"Press any key to continue...",
+	],
+	"\n",
+);
+
+const gone = HcError.make({ method: "terminal.read", kind: "not_found", message: "no terminal t1" });
+
+test.each([
+	{ pane: "shows the prompt already", screens: [deprecationPrompt], printed: "never", enter: true },
+	{
+		pane: "prints the prompt later",
+		screens: ["Warning: new session", deprecationPrompt],
+		printed: "yes",
+		enter: true,
+	},
+	{
+		pane: "prints the prompt, but a human dismissed it before the read",
+		screens: ["", `${deprecationPrompt}\n\n pi v1.9.1`],
+		printed: "yes",
+		enter: false,
+	},
+	{
+		pane: "asks for a key with no migration hint",
+		screens: ["Press any key to continue..."],
+		printed: "yes",
+		enter: false,
+	},
+	{ pane: "never prints the prompt", screens: [""], printed: "no", enter: false },
+	{ pane: "is gone", screens: [], printed: "yes", enter: false },
+] as const)("a delegate's pane that $pane gets enter: $enter", ({ screens, printed, enter }) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const pane = { reads: 0, pressed: Arr.empty<ReadonlyArray<string>>() };
+
+			const hc = Hc.of({
+				run: () => Effect.succeed(TerminalAddress("t1")),
+				open: () => Effect.succeed(TerminalAddress("t2")),
+				labelsOf: () => Effect.succeed({}),
+				follow: Effect.void,
+				kill: () => Effect.void,
+				label: () => Effect.void,
+				waitForOutput: () => (printed === "never" ? Effect.never : Effect.succeed(printed === "yes")),
+				read: () =>
+					Effect.suspend(() => {
+						const screen = Arr.get(screens, pane.reads);
+
+						pane.reads += 1;
+
+						return screen.pipe(
+							Effect.fromOption,
+							Effect.mapError(() => gone),
+						);
+					}),
+				keys: (_terminal, keys) =>
+					Effect.sync(() => {
+						pane.pressed.push(keys);
+					}),
+				notices: Stream.never,
+			});
+
+			yield* dismissDeprecationPrompt({ hc, terminal: TerminalAddress("t1") });
+
+			expect(pane.pressed).toEqual(enter ? [["enter"]] : []);
+		}),
+	),
+);
 
 afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${sessionRoot}`.quiet())));
