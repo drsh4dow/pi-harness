@@ -1,0 +1,174 @@
+import { expect, test } from "bun:test";
+
+import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
+import type { SessionShutdownEvent, SessionStartEvent } from "@earendil-works/pi-coding-agent";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Function from "effect/Function";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+
+import { run } from "#devtools/testing/index.ts";
+import { ControlReply, ControlRequest, request } from "#src/client/control-socket/index.ts";
+import { ownedWorkWith } from "./session.ts";
+
+const luna = getBuiltinModel("openai", "gpt-6-luna");
+
+type Notify = (message: string, type?: "info" | "warning" | "error") => void;
+
+const startedIn = (dir: string, notify: Notify = Function.constVoid) => ({
+	cwd: dir,
+	hasUI: false,
+	ui: { notify, setEditorText: Function.constVoid },
+	model: luna,
+	modelRegistry: {
+		getAll: () => [luna],
+		getApiKeyForProvider: () => Promise.resolve("key"),
+		hasConfiguredAuth: () => true,
+	},
+	sessionManager: {
+		getEntries: () => [],
+		getBranch: () => [],
+		getSessionDir: () => dir,
+		getSessionId: () => "root",
+	},
+	hasPendingMessages: () => false,
+});
+
+type Unused = (event: never, ctx: never) => void;
+
+interface Hooks {
+	session_start: (event: SessionStartEvent, ctx: ReturnType<typeof startedIn>) => Promise<void>;
+	input: Unused;
+	agent_start: Unused;
+	agent_before_settle: Unused;
+	agent_settled: Unused;
+	session_before_switch: Unused;
+	session_before_fork: Unused;
+	session_shutdown: (event: SessionShutdownEvent) => Promise<void>;
+}
+
+type Owned = Pick<Hooks, "session_start" | "session_shutdown">;
+
+const pi = { registerTool: Function.constVoid, sendMessage: Function.constVoid, appendEntry: Function.constVoid };
+
+const ownedWorkIn = (dir: string, env: Readonly<Record<string, string>>, socket: string): Owned => {
+	const hooks: Partial<Hooks> = {};
+
+	ownedWorkWith([])(dir, env, socket)({
+		...pi,
+		on: <Name extends keyof Hooks>(event: Name, hook: Hooks[Name]) => {
+			hooks[event] = hook;
+		},
+	});
+
+	return {
+		session_start: Option.getOrThrow(Option.fromUndefinedOr(hooks.session_start)),
+		session_shutdown: Option.getOrThrow(Option.fromUndefinedOr(hooks.session_shutdown)),
+	};
+};
+
+interface Life {
+	readonly start: SessionStartEvent["reason"];
+	readonly end: SessionShutdownEvent["reason"];
+}
+
+const lived = (owned: Owned, ctx: ReturnType<typeof startedIn>, { start, end }: Life) =>
+	Effect.acquireRelease(
+		Effect.promise(() => owned.session_start({ type: "session_start", reason: start }, ctx)),
+		() => Effect.promise(() => owned.session_shutdown({ type: "session_shutdown", reason: end })),
+	);
+
+const tempDir = Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectoryScoped());
+
+const env = { PATH: Bun.env["PATH"] ?? "/bin" };
+
+const Listed = Schema.Struct({ work: Schema.Array(Schema.Json) });
+
+test("a root's control socket answers ls for its owner alone once each session start resolves, the next start after /reload, /new or /resume binds the same path again, and none is left after each shutdown", () =>
+	run(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const dir = yield* tempDir;
+			const path = `${dir}/run/pi-ow-42.sock`;
+			const rootWork = ownedWorkIn(dir, env, path);
+			const ls = yield* Schema.encodeEffect(ControlRequest)({ tool: "ls", params: {}, cwd: dir });
+
+			const answered = Effect.gen(function* () {
+				const replied = yield* request({ path, line: ls });
+				const { isError, details } = yield* Schema.decodeEffect(ControlReply)(replied);
+				const listed = yield* Schema.decodeUnknownEffect(Listed)(details);
+				const { mode } = yield* fs.stat(path);
+
+				return { isError, work: listed.work, mode: mode.toString(8) };
+			});
+
+			const lives = yield* Effect.forEach(
+				[
+					{ start: "startup", end: "reload" },
+					{ start: "reload", end: "new" },
+					{ start: "new", end: "resume" },
+					{ start: "resume", end: "quit" },
+				] as const,
+				(life) =>
+					Effect.gen(function* () {
+						const rootLife = lived(rootWork, startedIn(dir), life);
+						const seen = yield* rootLife.pipe(Effect.andThen(answered), Effect.scoped);
+
+						return { ...seen, left: yield* fs.exists(path) };
+					}),
+			);
+
+			const bound = { isError: false, work: [], mode: "140600", left: false };
+
+			expect(lives).toEqual([bound, bound, bound, bound]);
+		}),
+	));
+
+test("a delegate's session binds no control socket", () =>
+	run(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const dir = yield* tempDir;
+			const path = `${dir}/owner.sock`;
+			const child = { PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "pi-ow-test" };
+			const owner = ownedWorkIn(dir, { ...env, ...child }, path);
+			const ownerLife = lived(owner, startedIn(dir), { start: "startup", end: "quit" });
+
+			const bound = yield* ownerLife.pipe(Effect.andThen(fs.exists(path)), Effect.scoped);
+
+			expect(bound).toBe(false);
+		}),
+	));
+
+test("a root whose control socket does not bind tells the human its path and why, and its session still starts", () =>
+	run(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const dir = yield* tempDir;
+			const open = `${dir}/open`;
+			const path = `${open}/root.sock`;
+			const notices: Array<{ readonly message: string; readonly type: string | undefined }> = [];
+
+			yield* fs.makeDirectory(open);
+			yield* fs.chmod(open, 0o755);
+
+			const notifying: Notify = (message, type) => {
+				notices.push({ message, type });
+			};
+
+			const rootWork = ownedWorkIn(dir, env, path);
+
+			yield* Effect.scoped(lived(rootWork, startedIn(dir, notifying), { start: "startup", end: "quit" }));
+
+			expect({ notices, bound: yield* fs.exists(path) }).toEqual({
+				notices: [
+					{
+						message: `ow cannot reach this session: its control socket ${path} did not open: other users can reach ${open}, mode 755`,
+						type: "warning",
+					},
+				],
+				bound: false,
+			});
+		}),
+	));

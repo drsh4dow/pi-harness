@@ -137,14 +137,17 @@ test.each([
 	}).pipe(Effect.runPromise),
 );
 
-test("a session that shuts down for a reload is forgotten before its ledger freezes, so no later hook reaches the frozen ledger", () => {
+test("a session that shuts down for a reload is forgotten and closes its bridge before its ledger freezes, so no later hook or ow request reaches the frozen ledger", () => {
 	const current: Current = { session: Option.none() };
 	const sessionKnownAtFreeze: Array<boolean> = [];
+	const bridge = { open: true };
+	const bridgeOpenAtFreeze: Array<boolean> = [];
 
 	const services = Layer.mergeAll(
 		Layer.mock(Ledger)({
 			freeze: Effect.sync(() => {
 				sessionKnownAtFreeze.push(Option.isSome(current.session));
+				bridgeOpenAtFreeze.push(bridge.open);
 
 				return Transitions.initial("root", 4, MonotonicNanos(0n));
 			}),
@@ -167,13 +170,17 @@ test("a session that shuts down for a reload is forgotten before its ledger free
 		relay: { waiter: Option.none() },
 		ownTerminal: Option.none(),
 		passEnv: {},
+		closeBridge: Effect.sync(() => {
+			bridge.open = false;
+		}),
 	});
 
 	return Effect.gen(function* () {
 		yield* end(current)({ type: "session_shutdown", reason: "reload" });
 
-		expect({ sessionKnownAtFreeze, handedOver: Option.isSome(take()) }).toEqual({
+		expect({ sessionKnownAtFreeze, bridgeOpenAtFreeze, handedOver: Option.isSome(take()) }).toEqual({
 			sessionKnownAtFreeze: [false],
+			bridgeOpenAtFreeze: [false],
 			handedOver: true,
 		});
 	}).pipe(Effect.runPromise);
