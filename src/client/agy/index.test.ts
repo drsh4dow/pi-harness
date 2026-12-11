@@ -5,6 +5,7 @@ import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
+import { PI_OWNED_WORK_SOCK } from "#src/client/control-socket/index.ts";
 import {
 	AgySession,
 	PI_OWNED_WORK_AGY_AGENT,
@@ -97,9 +98,15 @@ const leafEnv = {
 
 const geminiDir = geminiDirOf("/cache");
 
-const launchOf = (agent: "pi-root" | "pi-leaf" | "pi-read-only", env: Readonly<Record<string, string | undefined>>) =>
+type Launched = Parameters<typeof acpLaunch>[0]["launched"];
+
+const rootSocket = "/run/user/1000/pi-ow-42.sock";
+
+const rootLaunched: Launched = { agent: "pi-root", controlSocket: rootSocket };
+
+const launchOf = (launched: Launched, env: Readonly<Record<string, string | undefined>>) =>
 	acpLaunch({
-		agent,
+		launched,
 		logFile: log,
 		geminiDir,
 		skillMask: "/cache/pi-agent/agy/skill-mask",
@@ -107,16 +114,16 @@ const launchOf = (agent: "pi-root" | "pi-leaf" | "pi-read-only", env: Readonly<R
 		env,
 	});
 
-test.each(["pi-root", "pi-leaf", "pi-read-only"] as const)(
-	"agy acp starts as %s on the isolated gemini dir without permission prompts, with the skill mask and its log file",
-	(agent) => {
-		expect(launchOf(agent, leafEnv).args).toEqual([
+test.each([rootLaunched, { agent: "pi-leaf" }, { agent: "pi-read-only" }] satisfies ReadonlyArray<Launched>)(
+	"agy acp starts as $agent on the isolated gemini dir without permission prompts, with the skill mask and its log file",
+	(launched) => {
+		expect(launchOf(launched, leafEnv).args).toEqual([
 			"acp",
 			"--gemini-dir",
 			"/cache/pi-agent/agy/gemini",
 			"--dangerously-skip-permissions",
 			"--agent",
-			agent,
+			launched.agent,
 			"--add-dir",
 			"/cache/pi-agent/agy/skill-mask",
 			"--log-file",
@@ -125,12 +132,15 @@ test.each(["pi-root", "pi-leaf", "pi-read-only"] as const)(
 	},
 );
 
-test("a leaf's agy keeps its role, brief and terminal, drops agy's own variables and unset ones, and finds the bin folder first on PATH", () => {
-	const { env } = launchOf("pi-leaf", leafEnv);
+test("a leaf's agy keeps its role, brief and terminal, drops agy's own variables, unset ones and its pi's control socket, and finds the bin folder first on PATH", () => {
+	const { env } = launchOf({ agent: "pi-leaf" }, { ...leafEnv, [PI_OWNED_WORK_SOCK]: rootSocket });
 
 	expect({
 		kept: [env["PI_OWNED_WORK_ROLE"], env[PI_OWNED_WORK_BRIEF], env["HC_TERMINAL_ID"], env["HOME"]],
-		dropped: Arr.filter(Rec.keys(env), (key) => Str.startsWith("ANTIGRAVITY_")(key) || key === "EDITOR"),
+		dropped: Arr.filter(
+			Rec.keys(env),
+			(key) => Str.startsWith("ANTIGRAVITY_")(key) || key === "EDITOR" || key === PI_OWNED_WORK_SOCK,
+		),
 		path: env["PATH"],
 	}).toEqual({
 		kept: ["leaf", "/state/delegates/d1.brief.json", "t5", "/home/u"],
@@ -140,14 +150,26 @@ test("a leaf's agy keeps its role, brief and terminal, drops agy's own variables
 });
 
 test("with no PATH to inherit, a leaf's PATH is the bin folder alone", () => {
-	expect(launchOf("pi-leaf", {}).env["PATH"]).toBe("/pi/agent/bin");
+	expect(launchOf({ agent: "pi-leaf" }, {}).env["PATH"]).toBe("/pi/agent/bin");
 });
 
-test("a root's agy is stamped PI_OWNED_WORK_ROLE=root, which agy-hook decodes as the root, and keeps no ANTIGRAVITY_ variable", () => {
-	const { env } = launchOf("pi-root", { HOME: "/home/u", PATH: "/usr/bin", ANTIGRAVITY_AGENT: "1" });
+test("a root's agy is stamped PI_OWNED_WORK_ROLE=root and its pi's control socket, which agy-hook decodes as the root, and keeps no ANTIGRAVITY_ variable", () => {
+	const inherited = {
+		HOME: "/home/u",
+		PATH: "/usr/bin",
+		ANTIGRAVITY_AGENT: "1",
+		[PI_OWNED_WORK_SOCK]: "/tmp/stale.sock",
+	};
+
+	const { env } = launchOf(rootLaunched, inherited);
 
 	expect({ env, inAgy: agySessionInAgy(env) }).toEqual({
-		env: { HOME: "/home/u", PI_OWNED_WORK_ROLE: "root", PATH: "/pi/agent/bin:/usr/bin" },
+		env: {
+			HOME: "/home/u",
+			PI_OWNED_WORK_ROLE: "root",
+			[PI_OWNED_WORK_SOCK]: rootSocket,
+			PATH: "/pi/agent/bin:/usr/bin",
+		},
 		inAgy: root,
 	});
 });

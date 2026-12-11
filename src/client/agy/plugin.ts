@@ -10,7 +10,7 @@ export const LeafAgent = Schema.Literals(["pi-leaf", "pi-read-only"]);
 
 export type LeafAgent = typeof LeafAgent.Type;
 
-export type AgyAgent = "pi-root" | LeafAgent;
+type AgyAgent = "pi-root" | LeafAgent;
 
 const rootTools = [
 	"read_file",
