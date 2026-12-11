@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import type { Run } from "#devtools/driver/index.ts";
-import { type Spawn, geminiDirOfRun, readLines } from "#src/features/agy/agy.fixture.ts";
+import { type Spawn, geminiDirOfRun, readLines } from "./agy.fixture.ts";
 
 const Request = Schema.Struct({
 	method: Schema.String,
