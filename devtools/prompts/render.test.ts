@@ -3,12 +3,12 @@ import { expect, test } from "bun:test";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { SystemPromptPayload, render } from "./render.ts";
+import { SystemPromptPayload, render, systemBlocks } from "./render.ts";
 
 const reportOf = (payload: SystemPromptPayload) => ({
 	piVersion: "1.0.0",
 	project: "/p",
-	captures: [{ title: "Root agent", whichPi: "The pi you start.", payload }],
+	captures: [{ title: "Root agent", whichPi: "The pi you start.", blocks: systemBlocks(payload) }],
 });
 
 const fenced = "````text\nYou are pi.\n\nFollow the rules.\n````";

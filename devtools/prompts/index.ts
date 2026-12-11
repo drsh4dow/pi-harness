@@ -13,7 +13,8 @@ import * as Str from "effect/String";
 import { harnessEntries, withoutPackageBins } from "#devtools/harness/index.ts";
 import { exitAndOutputOf } from "#src/client/child-process/index.ts";
 import { type StagedLaunch, aliases, inheritedEnv, stagedLaunches } from "#src/features/owned-work/index.ts";
-import { type Capture, SystemPromptPayload, render } from "./render.ts";
+import { agyPromptOf } from "#src/features/prompt/index.ts";
+import { type Capture, SystemPromptPayload, render, systemBlocks } from "./render.ts";
 
 const captureExtension = `${import.meta.dirname}/capture.ts`;
 
@@ -70,7 +71,22 @@ const capture = Effect.fn("capture")(function* (run: Run, cwd: string, workDir: 
 
 	const payload = yield* Effect.flatMap(fs.readFileString(file), decodePayload);
 
-	return { title: run.title, whichPi: run.whichPi, payload } satisfies Capture;
+	return { title: run.title, whichPi: run.whichPi, blocks: systemBlocks(payload) } satisfies Capture;
+});
+
+const agyRootCapture = Effect.fn("agyRootCapture")(function* (agentDir: string, project: string) {
+	const { prompt, problems } = yield* agyPromptOf({ agentDir, cwd: project, env: {}, role: "root" });
+
+	yield* Effect.forEach(problems, ({ file, why }) =>
+		Effect.logWarning(`left out of the agy root's prompt, ${file}: ${why}`),
+	);
+
+	return {
+		title: "Agy root",
+		whichPi:
+			"The root pi on `antigravity/gemini-4-neon`. pi sends agy only the user's prompts, so `agy acp --agent pi-root` gets this prompt from the `SessionStart` hook of `agy-hook`.",
+		blocks: [prompt],
+	} satisfies Capture;
 });
 
 const userAgentDir = getAgentDir();
@@ -162,6 +178,7 @@ const captureAll = Effect.fn("captureAll")(function* (harnessRoot: string, proje
 					[],
 				),
 			),
+			agyRoot: agyRootCapture(agentDir, project),
 			delegates: Effect.forEach(
 				Arr.map(staged, (launch) => delegateRun(launch, harnessEnv)),
 				run,
@@ -175,10 +192,10 @@ const captureAll = Effect.fn("captureAll")(function* (harnessRoot: string, proje
 const reportOf = Effect.fn("reportOf")(function* (harnessRoot: string, project: string) {
 	const fs = yield* FileSystem.FileSystem;
 	const workDir = yield* fs.makeTempDirectoryScoped({ prefix: "pi-prompts-" });
-	const { stock, root, delegates } = yield* captureAll(harnessRoot, project, workDir);
+	const { stock, root, agyRoot, delegates } = yield* captureAll(harnessRoot, project, workDir);
 	const version = yield* spawn(["pi", "--version"], project, userEnv);
 
-	return { piVersion: Str.trim(version.output), project, captures: [stock, root, ...delegates] };
+	return { piVersion: Str.trim(version.output), project, captures: [stock, root, agyRoot, ...delegates] };
 });
 
 const program = Effect.gen(function* () {
