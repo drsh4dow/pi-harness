@@ -11,7 +11,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import { Gh, ghLayer, patchIdOf } from "./index.ts";
+import { Gh, GhError, ghLayer, isTransient, patchIdOf } from "./index.ts";
 
 const diff = (hunk: string, lines: string) =>
 	`diff --git a/f b/f\nindex 1..2 100644\n--- a/f\n+++ b/f\n${hunk}\n${lines}\n`;
@@ -172,3 +172,29 @@ test("a pull request whose diff GitHub refuses as too large gets the patch id of
 			expect(ids).toEqual(expected);
 		}),
 	));
+
+const failures = [
+	{ why: "HTTP 504: 504 Gateway Timeout (https://api.github.com/graphql)", transient: true },
+	{ why: "HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/pulls/7)", transient: true },
+	{ why: "HTTP 503: Service Unavailable (https://api.github.com/graphql)", transient: true },
+	{
+		why: 'Post "https://api.github.com/graphql": proxyconnect tcp: dial tcp 127.0.0.1:9: connect: connection refused',
+		transient: true,
+	},
+	{ why: 'Post "https://api.github.com/graphql": read: connection reset by peer', transient: true },
+	{
+		why: "error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com",
+		transient: true,
+	},
+	{ why: "Something went wrong while executing your query. This may be the result of a timeout.", transient: true },
+	{ why: "HTTP 401: Bad credentials (https://api.github.com/graphql)", transient: false },
+	{
+		why: "GraphQL: Could not resolve to a PullRequest with the number of 503. (repository.pullRequest)",
+		transient: false,
+	},
+	{ why: 'no pull requests found for branch "main"', transient: false },
+];
+
+test.each(failures)("gh failing with $why is transient: $transient", ({ why, transient }) => {
+	expect(GhError.make({ args: ["gh", "pr", "view"], why }).pipe(isTransient)).toBe(transient);
+});
