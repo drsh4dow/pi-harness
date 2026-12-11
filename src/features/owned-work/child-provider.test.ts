@@ -2,13 +2,14 @@ import { afterAll, expect, test } from "bun:test";
 
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
-import { ModelRuntime, resolveCliModel } from "@earendil-works/pi-coding-agent";
+import { ModelRuntime, resolveCliModel, resolveModelScopeWithDiagnostics } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
+import * as Str from "effect/String";
 
 import { scratchFolder, valueAfter } from "#devtools/testing/index.ts";
 import { PiCli, type StagedBrief, piCliLayer } from "#src/client/pi/index.ts";
@@ -55,6 +56,11 @@ const modelFlagsOf = (argv: ReadonlyArray<string>) => ({
 	...Option.match(valueAfter(argv, "--model"), { onNone: () => ({}), onSome: (cliModel) => ({ cliModel }) }),
 });
 
+const rootOnlyEnabledModels = ["antigravity/gemini-4-neon"];
+
+const scopePatternsOf = (argv: ReadonlyArray<string>) =>
+	Option.match(valueAfter(argv, "--models"), { onNone: () => rootOnlyEnabledModels, onSome: Str.split(",") });
+
 const runtimeWith = (logins: ReadonlyArray<string>) =>
 	Effect.map(
 		Effect.promise(() =>
@@ -68,6 +74,7 @@ const runtimeWith = (logins: ReadonlyArray<string>) =>
 			Object.assign(models, {
 				getModels: () => registry,
 				hasConfiguredAuth: (provider: string) => Arr.contains(logins, provider),
+				getAvailable: () => Promise.resolve(Arr.filter(registry, (model) => Arr.contains(logins, model.provider))),
 			}),
 	);
 
@@ -109,7 +116,16 @@ const childResolves = (row: Row) =>
 		const modelRuntime = yield* runtimeWith(row.logins);
 		const { model, error } = resolveCliModel({ ...modelFlagsOf(argv), modelRuntime });
 
-		return { provider: model?.provider, id: model?.id, error };
+		const scope = yield* Effect.promise(() =>
+			resolveModelScopeWithDiagnostics([...scopePatternsOf(argv)], modelRuntime),
+		);
+
+		return {
+			provider: model?.provider,
+			id: model?.id,
+			error,
+			scopeWarnings: Arr.map(scope.diagnostics, ({ message }) => message),
+		};
 	});
 
 const rows: ReadonlyArray<Row> = [
@@ -157,11 +173,12 @@ const rows: ReadonlyArray<Row> = [
 
 const resolvesAsPlaced = (row: Row) =>
 	Effect.map(childResolves(row), (resolved) => {
-		expect(resolved).toEqual({ provider: row.provider, id: row.id, error: undefined });
+		expect(resolved).toEqual({ provider: row.provider, id: row.id, error: undefined, scopeWarnings: [] });
 	});
 
-test.each(rows)("the child pi of a delegate of $from that names $name resolves to provider $provider, id $id", (row) =>
-	runtime.runPromise(resolvesAsPlaced(row)),
+test.each(rows)(
+	"the child pi of a delegate of $from that names $name resolves to provider $provider, id $id, and scopes its models without a warning",
+	(row) => runtime.runPromise(resolvesAsPlaced(row)),
 );
 
 afterAll(() => runtime.dispose());
