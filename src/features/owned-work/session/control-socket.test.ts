@@ -1,12 +1,14 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
 import type { SessionShutdownEvent, SessionStartEvent } from "@earendil-works/pi-coding-agent";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Function from "effect/Function";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 
 import { run } from "#devtools/testing/index.ts";
 import { ControlReply, ControlRequest, request } from "#src/client/control-socket/index.ts";
@@ -141,7 +143,22 @@ test("a delegate's session binds no control socket", () =>
 		}),
 	));
 
-test("a root whose control socket does not bind tells the human its path and why, and its session still starts", () =>
+const printed = Effect.acquireRelease(
+	Effect.sync(() => Arr.map(["log", "error", "warn"] as const, (method) => spyOn(console, method))),
+	(spies) =>
+		Effect.sync(() => {
+			for (const spy of spies) {
+				spy.mockRestore();
+			}
+		}),
+).pipe(
+	Effect.map(
+		(spies) => () =>
+			Arr.flatMap(spies, (spy) => Arr.map(spy.mock.calls, (args) => Arr.join(Arr.map(args, String), " "))),
+	),
+);
+
+test("a root whose control socket does not bind tells the human its path and why once, in a notice, and its session still starts", () =>
 	run(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -153,6 +170,8 @@ test("a root whose control socket does not bind tells the human its path and why
 			yield* fs.makeDirectory(open);
 			yield* fs.chmod(open, 0o755);
 
+			const lines = yield* printed;
+
 			const notifying: Notify = (message, type) => {
 				notices.push({ message, type });
 			};
@@ -161,13 +180,18 @@ test("a root whose control socket does not bind tells the human its path and why
 
 			yield* Effect.scoped(lived(rootWork, startedIn(dir, notifying), { start: "startup", end: "quit" }));
 
-			expect({ notices, bound: yield* fs.exists(path) }).toEqual({
+			expect({
+				notices,
+				printed: Arr.filter(lines(), Str.includes(path)),
+				bound: yield* fs.exists(path),
+			}).toEqual({
 				notices: [
 					{
 						message: `ow cannot reach this session: its control socket ${path} did not open: other users can reach ${open}, mode 755`,
 						type: "warning",
 					},
 				],
+				printed: [],
 				bound: false,
 			});
 		}),
