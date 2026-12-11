@@ -234,14 +234,29 @@ test("outside herdr-core the context label is never sent", () =>
 
 const onAgy: Model = { provider: agyProvider, id: agyBaseModel };
 
-test("on an antigravity model the context label is never published, so the agy hook is its one writer, and the session's end clears it", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const sent = yield* runLoaded({ HC_TERMINAL_SOCKET: `${scratch}/on-agy.sock`, HC_TERMINAL_ID: "t9" }, onAgy);
+const agySessions = [
+	{ who: "a root", socket: "root-on-agy", env: {} },
+	{
+		who: "an ACP leaf",
+		socket: "leaf-on-agy",
+		env: { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_SLICE: "parser" },
+	},
+];
 
-			expect(sent).toEqual([{ terminal: "t9", label: "" }]);
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
+test.each(agySessions)(
+	"on an antigravity model the context label of $who is never published, so the agy hook is its one writer, and the session's end clears it",
+	({ socket, env }) =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const sent = yield* runLoaded(
+					{ ...env, HC_TERMINAL_SOCKET: `${scratch}/${socket}.sock`, HC_TERMINAL_ID: "t9" },
+					onAgy,
+				);
+
+				expect(sent).toEqual([{ terminal: "t9", label: "" }]);
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
+);
 
 test("herdr-app's Skills panel reads the label the loaded feature sends", () =>
 	Effect.runPromise(
