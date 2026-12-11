@@ -93,6 +93,30 @@ const allowsPublish = ({ sessionManager }: Caller) =>
 		Effect.orElseSucceed(() => false),
 	);
 
+export const editRefusal = Effect.fn("editRefusal")(function* ({
+	call,
+	cwd,
+	home,
+	sessionFolder,
+}: {
+	readonly call: ToolUse;
+	readonly cwd: string;
+	readonly home: string | undefined;
+	readonly sessionFolder: string;
+}) {
+	const edit = editOf(call);
+
+	if (Option.isNone(edit)) {
+		return Option.none<string>();
+	}
+
+	const own =
+		home !== undefined &&
+		(yield* Effect.orElseSucceed(isOwnState({ edit: edit.value, cwd, home, sessionFolder }), () => false));
+
+	return own ? Option.none<string>() : Option.some(refusalOf(edit.value));
+});
+
 const refusal = Effect.fn("refusal")(function* ({
 	role,
 	env,
@@ -108,22 +132,12 @@ const refusal = Effect.fn("refusal")(function* ({
 		return publishes(call) && !(yield* allowsPublish(ctx)) ? Option.some(publishRefusal) : Option.none();
 	}
 
-	const edit = editOf(call);
-
-	if (Option.isNone(edit)) {
-		return Option.none();
-	}
-
-	const home = env["HOME"];
-
-	const own =
-		home !== undefined &&
-		(yield* Effect.orElseSucceed(
-			isOwnState({ edit: edit.value, cwd: ctx.cwd, home, sessionFolder: ctx.sessionManager.getSessionDir() }),
-			() => false,
-		));
-
-	return own ? Option.none() : Option.some(refusalOf(edit.value));
+	return yield* editRefusal({
+		call,
+		cwd: ctx.cwd,
+		home: env["HOME"],
+		sessionFolder: ctx.sessionManager.getSessionDir(),
+	});
 });
 
 interface Guarded {
