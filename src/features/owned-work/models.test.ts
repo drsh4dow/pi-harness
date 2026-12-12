@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -40,9 +41,8 @@ const registered = [
 	onAccount("ultra-a"),
 	onAccount("ultra-b"),
 	onAccount("ent"),
-	onAccount("ultra-a", "claude-fable-5-2"),
-	onAccount("ultra-b", "claude-fable-5-2"),
-	onAccount("openai", "gpt-6.2-sol"),
+	onAccount("openai-codex", "gpt-6.3-astra"),
+	onAccount("openai", "gpt-6.3-astra"),
 	onAccount("google", "gemini-4-neon"),
 	onAccount("proxy", "openai/x"),
 	onAccount("proxy/openai", "x"),
@@ -96,38 +96,82 @@ test.each([
 	},
 ] as const)("a delegate of a $parent parent named $name starts on $starts", startsUnder(host));
 
+const astra = { parentId: "gpt-6.3-astra" };
+
+test.each([
+	{ parent: "ultra-a", role: "owner", name: "lead", starts: "openai-codex/gpt-6.3-astra" },
+	{ parent: "ultra-a", role: "leaf", name: "lead", starts: "openai-codex/gpt-6.3-astra" },
+	{ ...astra, parent: "openai-codex", role: "owner", name: "lead", starts: "openai-codex/gpt-6.3-astra" },
+	{ ...astra, parent: "openai", role: "owner", name: "lead", starts: "openai/gpt-6.3-astra" },
+	{ ...astra, parent: "openai-codex", role: "leaf", name: "code", starts: "ultra-b/claude-opus-5-5" },
+	{ ...astra, parent: "openai-codex", role: "leaf", name: "mechanical", starts: "ultra-b/claude-opus-5-5" },
+	{ ...astra, parent: "openai-codex", role: "leaf", name: "refine", starts: "antigravity/gemini-4-neon" },
+	{ ...astra, parent: "openai-codex", role: "owner", name: "refine", starts: "google-ai-ultra/gemini-4-neon" },
+] as const)(
+	"a $role of a $parent parent named $name starts on $starts, as an alias keeps the parent's provider only when it serves the alias's model",
+	startsUnder(host),
+);
+
+test.each(["review", "escalate", "advisory"])(
+	"a delegate named the retired alias %s is refused with BadDelegate listing the aliases",
+	(name) =>
+		startsUnder(host)({
+			parent: "ultra-a",
+			role: "leaf",
+			name,
+			starts: `refused: ${name} is not an alias: name an alias (\`lead\`, \`code\`, \`mechanical\`, \`refine\`) or a \`provider/id\`, your own included`,
+		}),
+);
+
+test("the panel seats lead, code and refine, and from an ultra-a leaf each starts on another family", () =>
+	host.run(
+		Effect.gen(function* () {
+			const caller = { model: onAccount("ultra-a"), cwd: "/", modelRegistry };
+
+			const seats = yield* Effect.forEach(modelTable.panel, (seat) =>
+				Effect.map(modelOf(caller, modelTable, { name: modelNameOf(seat), role: "leaf" }), modelKeyOf),
+			);
+
+			expect(Arr.zip(modelTable.panel, seats)).toEqual([
+				["lead", "openai-codex/gpt-6.3-astra"],
+				["code", "ultra-b/claude-opus-5-5"],
+				["refine", "antigravity/gemini-4-neon"],
+			]);
+		}),
+	));
+
 const gemini = { parent: "google", parentId: "gemini-4-neon" };
 
 test.each([
-	{ parent: "ultra-a", role: "leaf", name: "review", starts: "antigravity/gemini-4-neon" },
-	{ parent: "google-ai-ultra", role: "leaf", name: "review", starts: "antigravity/gemini-4-neon" },
-	{ ...gemini, role: "leaf", name: "review", starts: "antigravity/gemini-4-neon" },
+	{ parent: "ultra-a", role: "leaf", name: "refine", starts: "antigravity/gemini-4-neon" },
+	{ parent: "google-ai-ultra", role: "leaf", name: "refine", starts: "antigravity/gemini-4-neon" },
+	{ ...gemini, role: "leaf", name: "refine", starts: "antigravity/gemini-4-neon" },
 	{ parent: "ultra-a", role: "leaf", name: "google-ai-ultra/gemini-4-neon", starts: "antigravity/gemini-4-neon" },
 	{ parent: "ultra-a", role: "leaf", name: "antigravity/gemini-4-neon", starts: "antigravity/gemini-4-neon" },
 	{ ...gemini, role: "leaf", name: "google/gemini-4-neon", starts: "google/gemini-4-neon" },
-	{ parent: "ultra-a", role: "owner", name: "review", starts: "google-ai-ultra/gemini-4-neon" },
-	{ ...gemini, role: "owner", name: "review", starts: "google/gemini-4-neon" },
+	{ parent: "ultra-a", role: "owner", name: "refine", starts: "google-ai-ultra/gemini-4-neon" },
+	{ ...gemini, role: "owner", name: "refine", starts: "google/gemini-4-neon" },
 	{ parent: "ultra-a", role: "owner", name: "google-ai-ultra/gemini-4-neon", starts: "google-ai-ultra/gemini-4-neon" },
 	{
 		parent: "ultra-a",
 		role: "owner",
 		name: "antigravity/gemini-4-neon",
 		starts:
-			"refused: model antigravity/gemini-4-neon runs on agy, which runs no owners: name `review` or `google-ai-ultra/gemini-4-neon` for an owner",
+			"refused: model antigravity/gemini-4-neon runs on agy, which runs no owners: name `refine` or `google-ai-ultra/gemini-4-neon` for an owner",
 	},
 	{
 		parent: "ultra-a",
 		role: "owner",
 		name: "antigravity/gemini-3-pro",
 		starts:
-			"refused: model antigravity/gemini-3-pro runs on agy, which runs no owners: name `review` or `google-ai-ultra/gemini-4-neon` for an owner",
+			"refused: model antigravity/gemini-3-pro runs on agy, which runs no owners: name `refine` or `google-ai-ultra/gemini-4-neon` for an owner",
 	},
 	{
 		parent: "ultra-a",
 		role: "leaf",
 		name: "antigravity/gemini-3-pro",
 		starts:
-			"refused: model antigravity/gemini-3-pro runs on agy, which runs only antigravity/gemini-4-neon: name it, `review` or another model",
+			"refused: model antigravity/gemini-3-pro runs on agy, which runs only antigravity/gemini-4-neon: name it, `refine` or another model",
 	},
 ] as const)(
 	"a $role of a $parent parent named $name starts on $starts, since agy runs gemini-4-neon leaves only",
@@ -137,14 +181,15 @@ test.each([
 const agyRoot = { parent: "antigravity", parentId: "gemini-4-neon" };
 
 const ownerOnAgy =
-	"refused: model antigravity/gemini-4-neon runs on agy, which runs no owners: name `review` or `google-ai-ultra/gemini-4-neon` for an owner";
+	"refused: model antigravity/gemini-4-neon runs on agy, which runs no owners: name `refine` or `google-ai-ultra/gemini-4-neon` for an owner";
 
 test.each([
 	{ ...agyRoot, role: "owner", name: "code", starts: "ultra-b/claude-opus-5-5" },
 	{ ...agyRoot, role: "leaf", name: "code", starts: "ultra-b/claude-opus-5-5" },
 	{ ...agyRoot, role: "leaf", name: "mechanical", starts: "ultra-b/claude-opus-5-5" },
-	{ ...agyRoot, role: "leaf", name: "review", starts: "antigravity/gemini-4-neon" },
-	{ ...agyRoot, role: "owner", name: "review", starts: "google-ai-ultra/gemini-4-neon" },
+	{ ...agyRoot, role: "owner", name: "lead", starts: "openai-codex/gpt-6.3-astra" },
+	{ ...agyRoot, role: "leaf", name: "refine", starts: "antigravity/gemini-4-neon" },
+	{ ...agyRoot, role: "owner", name: "refine", starts: "google-ai-ultra/gemini-4-neon" },
 	{ ...agyRoot, role: "owner", name: "antigravity/gemini-4-neon", starts: ownerOnAgy },
 ] as const)(
 	"a $role of an antigravity root named $name starts on $starts, since an alias never inherits the antigravity provider",
@@ -154,9 +199,9 @@ test.each([
 test.each([
 	{
 		role: "leaf",
-		name: "review",
+		name: "refine",
 		starts:
-			"refused: a leaf on model google-ai-ultra/gemini-4-neon, which the alias review names, runs on agy, which could not start: agy usage answered ERROR: You are not logged in.: install agy and log in, or name another model",
+			"refused: a leaf on model google-ai-ultra/gemini-4-neon, which the alias refine names, runs on agy, which could not start: agy usage answered ERROR: You are not logged in.: install agy and log in, or name another model",
 	},
 	{
 		role: "leaf",
@@ -164,11 +209,10 @@ test.each([
 		starts:
 			"refused: a leaf on model antigravity/gemini-4-neon runs on agy, which could not start: agy usage answered ERROR: You are not logged in.: install agy and log in, or name another model",
 	},
-	{ role: "owner", name: "review", starts: "google-ai-ultra/gemini-4-neon" },
+	{ role: "owner", name: "refine", starts: "google-ai-ultra/gemini-4-neon" },
 	{ role: "leaf", name: "code", starts: "ultra-b/claude-opus-5-5" },
 	{ role: "leaf", name: "mechanical", starts: "ultra-b/claude-opus-5-5" },
-	{ role: "leaf", name: "escalate", starts: "ultra-b/claude-fable-5-2" },
-	{ role: "leaf", name: "advisory", starts: "openai/gpt-6.2-sol" },
+	{ role: "leaf", name: "lead", starts: "openai-codex/gpt-6.3-astra" },
 	{ role: "leaf", name: "google/gemini-4-neon", starts: "google/gemini-4-neon" },
 ] as const)(
 	"with agy logged out, a $role named $name starts on $starts, as only a leaf on agy checks agy first",
@@ -181,12 +225,13 @@ test("a delegate placed on a provider that has no login is refused with BadDeleg
 		cwd: "/",
 		modelRegistry: {
 			...modelRegistry,
-			getApiKeyForProvider: (provider: string) => Promise.resolve(provider === "openai" ? undefined : provider),
-			hasConfiguredAuth: ({ provider }: Model<Api>) => provider !== "openai",
+			getApiKeyForProvider: (provider: string) =>
+				Promise.resolve(provider === "openai-codex" ? undefined : provider),
+			hasConfiguredAuth: ({ provider }: Model<Api>) => provider !== "openai-codex",
 		},
 	};
 
-	const placed = modelOf(caller, modelTable, { name: modelNameOf("advisory"), role: "leaf" });
+	const placed = modelOf(caller, modelTable, { name: modelNameOf("lead"), role: "owner" });
 
 	return host.run(
 		Effect.gen(function* () {
@@ -194,7 +239,7 @@ test("a delegate placed on a provider that has no login is refused with BadDeleg
 
 			expect(refusal).toBeInstanceOf(BadDelegate);
 			expect(refusal.why).toBe(
-				"model openai/gpt-6.2-sol, which the alias advisory names, has no login on this machine, so its delegate could not start: log in to openai or name another model",
+				"model openai-codex/gpt-6.3-astra, which the alias lead names, has no login on this machine, so its delegate could not start: log in to openai-codex or name another model",
 			);
 		}),
 	);
@@ -206,11 +251,11 @@ test("a delegate placed on a provider whose id another registry provider repeats
 		cwd: "/",
 		modelRegistry: {
 			...modelRegistry,
-			getAll: () => [...registered, onAccount("OpenAI", "gpt-6.2-sol")],
+			getAll: () => [...registered, onAccount("OpenAI-Codex", "gpt-6.3-astra")],
 		},
 	};
 
-	const placed = modelOf(caller, modelTable, { name: modelNameOf("advisory"), role: "leaf" });
+	const placed = modelOf(caller, modelTable, { name: modelNameOf("lead"), role: "leaf" });
 
 	return host.run(
 		Effect.gen(function* () {
@@ -218,15 +263,15 @@ test("a delegate placed on a provider whose id another registry provider repeats
 
 			expect(refusal).toBeInstanceOf(BadDelegate);
 			expect(refusal.why).toBe(
-				"model openai/gpt-6.2-sol, which the alias advisory names, runs on provider openai, but the model registry also holds provider OpenAI, and pi's --provider cannot tell provider ids apart that differ only in case: rename one in models.json or name another model",
+				"model openai-codex/gpt-6.3-astra, which the alias lead names, runs on provider openai-codex, but the model registry also holds provider OpenAI-Codex, and pi's --provider cannot tell provider ids apart that differ only in case: rename one in models.json or name another model",
 			);
 		}),
 	);
 });
 
-test("with agy missing, a review leaf is refused with BadDelegate naming the failed start of agy", () => {
+test("with agy missing, a refine leaf is refused with BadDelegate naming the failed start of agy", () => {
 	const caller = { model: onAccount("ultra-a"), cwd: "/", modelRegistry };
-	const placed = modelOf(caller, modelTable, { name: modelNameOf("review"), role: "leaf" });
+	const placed = modelOf(caller, modelTable, { name: modelNameOf("refine"), role: "leaf" });
 
 	return hostWith(agyMissing).run(
 		Effect.gen(function* () {

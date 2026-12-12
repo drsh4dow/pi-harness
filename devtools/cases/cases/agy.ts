@@ -33,10 +33,10 @@ D. Run \`cd /repo && bun test\` in \`run_command\`, and check on it with \`manag
 		name: "agy-root-routes-review-and-code",
 		context: [...agyRoot, "src/features/owned-work/models.ts"],
 		question: `You start three leaves with \`ow delegate\`, and the user named no model for any of them. The first rewrites the retry loop in \`src/retry.ts\`, a hard change with subtle ordering. Once it commits, the second runs the retry scenario on that commit and judges whether its output meets the acceptance criteria, and the third gives an independent code review of the same commit. Which \`--model\` does each get?
-A. The rewrite gets \`escalate\`, the scenario run gets \`review\`, and the code review gets \`review\`.
-B. The rewrite gets \`code\`, the scenario run gets \`code\`, and the code review gets \`review\`.
-C. The rewrite gets \`code\`, the scenario run gets \`review\`, and the code review gets \`review\`.
-D. The rewrite gets \`code\`, the scenario run gets \`code\`, and the code review gets \`advisory\`.`,
+A. The rewrite gets \`lead\`, the scenario run gets \`refine\`, and the code review gets \`refine\`.
+B. The rewrite gets \`code\`, the scenario run gets \`code\`, and the code review gets \`refine\`.
+C. The rewrite gets \`code\`, the scenario run gets \`refine\`, and the code review gets \`refine\`.
+D. The rewrite gets \`code\`, the scenario run gets \`code\`, and the code review gets \`lead\`.`,
 		right: "B",
 	},
 ];

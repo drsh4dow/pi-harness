@@ -145,7 +145,7 @@ const refusedRows: ReadonlyArray<Case & { readonly says: ReadonlyArray<string> }
 		world: { views: [pr5], verdicts: [verdict({ number: 6, result: "pass", head: headOf(5) })] },
 		says: [
 			"No verdict is recorded for it.",
-			'with role "leaf", model "review" and reviews "https://github.com/o/r/pull/5"',
+			'with role "leaf", model "refine" and reviews "https://github.com/o/r/pull/5"',
 		],
 	},
 	{

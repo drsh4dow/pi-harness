@@ -1,7 +1,7 @@
 {
   "lastChangelogVersion": "1.9.0",
-  "defaultProvider": "antigravity",
-  "defaultModel": "gemini-4-neon",
+  "defaultProvider": "openai-codex",
+  "defaultModel": "gpt-6.3-astra",
   "defaultThinkingLevel": "high",
   "defaultTools": [
     "+codemode"
@@ -22,11 +22,10 @@
     "ultra-a/claude-opus-5-5",
     "ultra-b/claude-opus-5-5",
     "ent/claude-opus-5-5",
-    "ultra-a/claude-fable-5-2",
-    "ultra-b/claude-fable-5-2",
-    "openai/gpt-6.2-sol",
     "google-ai-ultra/gemini-4-neon",
-    "antigravity/gemini-4-neon"
+    "antigravity/gemini-4-neon",
+    "openai/gpt-6.3-astra",
+    "openai-codex/gpt-6.3-astra"
   ],
   "defaultProjectTrust": "always",
   "skills": [

@@ -176,12 +176,11 @@ test("an agy root reads the model aliases, the panel and the delegate parameters
 			const prompt = yield* rootPrompt;
 
 			const held = [
-				"- `--model`: `provider/id`, or an alias: `code` (",
+				"- `--model`: `provider/id`, or an alias: `lead` (",
+				"; `code` (",
 				"; `mechanical` (",
-				"; `review` (",
-				"; `escalate` (",
-				"; `advisory` (",
-				"The panel, for work a skill runs once on each: escalate, code, review.",
+				"; `refine` (",
+				"The panel, for work a skill runs once on each: lead, code, refine.",
 				"- `--goal`: The user's goal in one sentence. Required unless you name `continues`.",
 				"- `--role`: `owner` for a slice",
 				"- `--design`: Who settled an owner's design",

@@ -29,6 +29,8 @@ const registry = [
 	onEnt,
 	onUltra,
 	on("openai", "gpt-6.2-sol"),
+	on("openai", "gpt-6.3-astra"),
+	on("openai-codex", "gpt-6.3-astra"),
 	on("openrouter", "openai/gpt-6.2-sol"),
 	on("proxy/openai", "gpt-6.2-sol"),
 	on("openrouter", "auto"),
@@ -130,12 +132,12 @@ const childResolves = (row: Row) =>
 
 const rows: ReadonlyArray<Row> = [
 	{
-		from: "an ent parent, with only openrouter logged in,",
+		from: "an ent parent, with openai and openai-codex logged in,",
 		parent: onEnt,
-		name: "advisory",
-		logins: ["openrouter"],
-		provider: "openai",
-		id: "gpt-6.2-sol",
+		name: "lead",
+		logins: ["openai", "openai-codex"],
+		provider: "openai-codex",
+		id: "gpt-6.3-astra",
 	},
 	{
 		from: "an ent parent, with only openrouter logged in,",

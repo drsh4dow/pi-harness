@@ -20,7 +20,7 @@ const message = "Say which tools you have.";
 
 const messageFileOf = ({ argv }: StagedLaunch) => Arr.last(argv).pipe(Effect.fromOption, Effect.map(Str.slice(1)));
 
-const acpModels = ["review", "google-ai-ultra/gemini-4-neon", "antigravity/gemini-4-neon"];
+const acpModels = ["refine", "google-ai-ultra/gemini-4-neon", "antigravity/gemini-4-neon"];
 
 const namesAcpLeaf = (text: string) =>
 	Str.includes("\nrole: leaf\n")(text) && Arr.some(acpModels, (model) => Str.includes(`\nmodel: ${model}\n`)(text));
