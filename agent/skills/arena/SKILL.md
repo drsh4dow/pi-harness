@@ -14,7 +14,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
 
 1. State the artifact each candidate is producing.
 2. Derive the rubric, 3-6 concrete gradeable criteria for what success looks like on _this_ task. It is the picker's tool in Phase D. Candidates only see the task.
-3. Pick the runners: one per model in the panel, which the `delegate` tool's `model` parameter lists. Add an `advisory` runner only when asked for a 4-seat run or a tie-break. When a seat cannot run, drop it, keep at least two runners, and say so. Spawn more for multiple design directions, and repeat one model when the work is generation-bound, not judgment-sensitive.
+3. Pick the runners: one per seat of the panel, which the `delegate` tool's `model` parameter lists. Each seat is its own model family. When asked for more families than the panel holds, run one per seat and tell the user the panel holds only those families. When a seat cannot run, drop it, keep at least two runners, and say so. Spawn more for multiple design directions, and repeat one model when the work is generation-bound, not judgment-sensitive.
 4. Give each candidate its own output location (a git worktree where possible, otherwise `/tmp/arena-<slug>/candidate-<n>/`), per principle-separate-before-serializing-shared-state. Start each candidate there, with `cwd` and `role: leaf`.
 
 ## Phase B: Fan out
@@ -25,7 +25,7 @@ If a candidate produces no output, proceed with N-1 and note the dropout.
 
 ## Phase C: Cross-judge
 
-After all Phase B candidates complete, spawn one readonly judge delegate with `instructionsFile: ~/.pi/agent/skills/arena/references/judge.md`, on a panel model other than `escalate` from a vendor other than your own. Fable counts as Claude. With no such model, use `advisory`. When `advisory` cannot run either, skip the judge, pick the base alone in Phase D, and say so. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base.
+After all Phase B candidates complete, spawn one readonly judge delegate with `instructionsFile: ~/.pi/agent/skills/arena/references/judge.md`, on a panel seat from a vendor other than your own. When no such seat can run, skip the judge, pick the base alone in Phase D, and say so. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base.
 
 ## Phase D: Pick a base
 

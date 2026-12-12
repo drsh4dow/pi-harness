@@ -120,7 +120,7 @@ const plant = Effect.fn("plant")(function* (run: Run) {
 	yield* fs.copyFile(`${run.agentDir}/principles/${principle}.md`, `${project}/guide-copy.md`);
 	yield* fs.writeFileString(
 		`${project}/reader.md`,
-		`---\nrole: leaf\nmodel: review\nreadonly: true\n---\n\n${readerRule}\n`,
+		`---\nrole: leaf\nmodel: refine\nreadonly: true\n---\n\n${readerRule}\n`,
 	);
 
 	return project;

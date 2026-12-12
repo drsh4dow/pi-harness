@@ -308,7 +308,7 @@ test(
 
 				expect(fix).toEqual(
 					Option.some(
-						'Fix: start a verifier with the delegate tool, with role "leaf", model "review" and reviews "https://github.com/o/r/pull/7". Merge again after it passes.',
+						'Fix: start a verifier with the delegate tool, with role "leaf", model "refine" and reviews "https://github.com/o/r/pull/7". Merge again after it passes.',
 					),
 				);
 			}).pipe(Effect.provide(NodeServices.layer)),

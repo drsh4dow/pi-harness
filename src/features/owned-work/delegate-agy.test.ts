@@ -19,7 +19,12 @@ const on = (provider: string, id: string): Model<Api> => ({ ...opus, provider, i
 
 const onGoogle = on("google", "gemini-4-neon");
 
-const registry = [on("ultra-a", opus.id), onGoogle, on("google-ai-ultra", "gemini-4-neon")];
+const registry = [
+	on("ultra-a", opus.id),
+	onGoogle,
+	on("google-ai-ultra", "gemini-4-neon"),
+	on("openai-codex", "gpt-6.3-astra"),
+];
 
 type DelegateCall = Parameters<ReturnType<typeof Tools.delegate>["execute"]>[1];
 
@@ -37,6 +42,7 @@ const calledWith = (agy: Parameters<typeof fakeAgy>[0], call: DelegateCall) => {
 				role: brief.role,
 				model: modelKeyOf(brief.model),
 				thinking: Option.getOrUndefined(brief.thinking),
+				readOnly: brief.readOnly,
 			}));
 
 			return { isError, details, started: starts };
@@ -48,6 +54,7 @@ interface Started {
 	readonly role: "owner" | "leaf";
 	readonly model: string;
 	readonly thinking: string | undefined;
+	readonly readOnly: boolean;
 }
 
 const handed = (start: Started) => ({
@@ -58,26 +65,53 @@ const handed = (start: Started) => ({
 
 const fresh = { goal, name: "verifier", message: "Review it." };
 
+const instructionsFolder = `${import.meta.dirname}/../../../agent/instructions`;
+
 test.each([
 	{
-		name: "a review leaf of a parent on google starts on antigravity at the alias's xhigh",
-		call: { ...fresh, role: "leaf", model: "review" },
-		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: "xhigh" },
+		name: "a refine leaf of a parent on google starts on antigravity at the alias's xhigh",
+		call: { ...fresh, role: "leaf", model: "refine" },
+		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: "xhigh", readOnly: false },
+	},
+	{
+		name: "a refine owner of a parent on google starts directly on the parent's google/gemini-4-neon at xhigh",
+		call: { ...fresh, role: "owner", model: "refine", design: "yours" },
+		starts: { role: "owner", model: "google/gemini-4-neon", thinking: "xhigh", readOnly: false },
+	},
+	{
+		name: "a lead owner of a parent on google starts on openai-codex/gpt-6.3-astra at the alias's high",
+		call: { ...fresh, role: "owner", model: "lead", design: "yours" },
+		starts: { role: "owner", model: "openai-codex/gpt-6.3-astra", thinking: "high", readOnly: false },
+	},
+	{
+		name: "the code-reviewer profile on refine starts a read-only leaf on antigravity at the alias's xhigh",
+		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md` },
+		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: "xhigh", readOnly: true },
+	},
+	{
+		name: "the security-auditor profile on refine starts a read-only leaf on antigravity at the alias's xhigh",
+		call: { ...fresh, instructionsFile: `${instructionsFolder}/security-auditor.md` },
+		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: "xhigh", readOnly: true },
+	},
+	{
+		name: "the code-reviewer profile called with model lead starts a read-only leaf on openai-codex/gpt-6.3-astra at high",
+		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md`, model: "lead" },
+		starts: { role: "leaf", model: "openai-codex/gpt-6.3-astra", thinking: "high", readOnly: true },
 	},
 	{
 		name: "a leaf on a spelled google-ai-ultra/gemini-4-neon starts on antigravity at high",
 		call: { ...fresh, role: "leaf", model: "google-ai-ultra/gemini-4-neon" },
-		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: "high" },
+		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: "high", readOnly: false },
 	},
 	{
 		name: "a continued leaf that ran on antigravity starts there again, as a leaf",
 		call: { continues: "delegate-3" },
-		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: undefined },
+		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: undefined, readOnly: false },
 	},
 	{
 		name: "a continued owner that ran on google-ai-ultra/gemini-4-neon stays on it, as an owner",
 		call: { continues: "delegate-4" },
-		starts: { role: "owner", model: "google-ai-ultra/gemini-4-neon", thinking: undefined },
+		starts: { role: "owner", model: "google-ai-ultra/gemini-4-neon", thinking: undefined, readOnly: false },
 	},
 ] as const)("$name", ({ call, starts }) =>
 	Effect.runPromise(

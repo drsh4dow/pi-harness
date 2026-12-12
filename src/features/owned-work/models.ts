@@ -49,7 +49,7 @@ const routeOf = ({ role, model }: Routed): Result.Result<Route, BadDelegate> => 
 	if (runsOnAgy(model) && role === "owner") {
 		return Result.fail(
 			BadDelegate.make({
-				why: `model ${key} runs on agy, which runs no owners: name \`review\` or \`${modelKeyOf(directNeon)}\` for an owner`,
+				why: `model ${key} runs on agy, which runs no owners: name \`refine\` or \`${modelKeyOf(directNeon)}\` for an owner`,
 			}),
 		);
 	}
@@ -57,7 +57,7 @@ const routeOf = ({ role, model }: Routed): Result.Result<Route, BadDelegate> => 
 	if (runsOnAgy(model) && model.id !== agyBaseModel) {
 		return Result.fail(
 			BadDelegate.make({
-				why: `model ${key} runs on agy, which runs only ${modelKeyOf(acpModel)}: name it, \`review\` or another model`,
+				why: `model ${key} runs on agy, which runs only ${modelKeyOf(acpModel)}: name it, \`refine\` or another model`,
 			}),
 		);
 	}
@@ -104,6 +104,12 @@ export interface ModelTable {
 type Aliases = Readonly<Record<string, Alias> & Record<ModelKey, never>>;
 
 export const aliases = {
+	lead: {
+		provider: "openai-codex",
+		id: "gpt-6.3-astra",
+		thinking: "high",
+		use: "an owner, and a panel seat",
+	},
 	code: {
 		provider: "ultra-a",
 		id: "claude-opus-5-5",
@@ -116,27 +122,15 @@ export const aliases = {
 		thinking: "medium",
 		use: "low-effort mechanical work only: mechanical edits, file and chat sweeps such as recall, scouting, and classifiers",
 	},
-	review: {
+	refine: {
 		provider: "google-ai-ultra",
 		id: "gemini-4-neon",
 		thinking: "xhigh",
 		use: "a panel seat, and independent code review, security audit, or second opinion on Anthropic-authored work",
 	},
-	escalate: {
-		provider: "ultra-a",
-		id: "claude-fable-5-2",
-		thinking: "high",
-		use: "a panel seat. Outside a panel only when the user names it for the task or two `code` runs of the same brief failed their check, and say which. Difficulty alone never qualifies",
-	},
-	advisory: {
-		provider: "openai",
-		id: "gpt-6.2-sol",
-		thinking: "high",
-		use: "a lower-weight third-vendor opinion: excluded from default 3-seat panels, used for tie-breaks or when asked for a 4-seat review, or as a fallback cross-judge",
-	},
 } as const satisfies Aliases;
 
-const panel: ReadonlyArray<keyof typeof aliases> = ["escalate", "code", "review"];
+const panel: ReadonlyArray<keyof typeof aliases> = ["lead", "code", "refine"];
 
 export const modelTable: ModelTable = { aliases, panel };
 
