@@ -19,7 +19,7 @@ when: Slowness to measure and fix against a baseline, like a slow query or test 
 
    When an earlier mantra meets the target, stop.
 
-3. Plan the fix from the trace. For a one-way-door shape, `architect` first. Hand implementation to a delegate. Pick each delegate's model alias and role for the job. Review the diff. Capture a post-fix trace.
+3. Hand the profiling and the fix to one leaf on `refine`, briefed with your baseline and step 2's hypotheses. It edits the hot path itself and shows the profile and the output before and after. A one-way-door shape, such as a new storage format, gets `architect` first, and its edit goes to `code`. Review the diff. Capture a post-fix trace.
    Apply **principle-sequence-verifiable-units**, verifying each attempt before trying the next.
 4. Parse and compare the artifacts (JSON to sqlite, diff). "Inconclusive" or wrong-surface is not a pass. Flag it.
 5. Cite the measurement in the PR.

@@ -4,7 +4,7 @@ when: Reviewing a diff, pull request, or change before it merges, whoever wrote 
 
 # Code review and quality
 
-A review decides whether a change is ready to merge and what its author fixes first. Approve a change that leaves the code healthier and meets its criteria, even when you would have written it another way. To review in several lanes at once, use the **swarm** skill. A delegated reviewer runs `~/.pi/agent/instructions/code-reviewer.md`.
+A review decides whether a change is ready to merge and what its author fixes first. Approve a change that leaves the code healthier and meets its criteria, even when you would have written it another way. To review in several lanes at once, use the **swarm** skill. A delegated reviewer is a fresh leaf with `instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"`, whose profile runs on `refine`. When the delegate tool's `model` description picks another alias for the patch's editors, set that alias as `model` in the call. Read the editors from your delegation record or the owner's answer, not from the git author or the account. Give the reviewer the diff, the criteria and the checks, not the author's verdict.
 
 ## Steps
 

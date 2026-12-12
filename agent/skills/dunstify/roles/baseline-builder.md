@@ -1,6 +1,6 @@
 ---
 role: owner
-model: code
+model: lead
 ---
 
 You put every gate of dunst on a legacy repo without moving a file, under a baseline that holds today's violations and only falls. Your task message names the run's branch and worktree, the build and test commands, and each gate scout's tool, version, config path, command and counts file. `facts.md` holds the language, the kit's path when one exists, this skill's folder and the path of `design.md`. When one is missing, answer with its name and stop.

@@ -99,6 +99,16 @@ test.each([
 		starts: { role: "leaf", model: "openai-codex/gpt-6.3-astra", thinking: "high", readOnly: true },
 	},
 	{
+		name: "the code-reviewer profile called with model code starts a read-only leaf on ultra-a/claude-opus-5-5 at high",
+		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md`, model: "code" },
+		starts: { role: "leaf", model: "ultra-a/claude-opus-5-5", thinking: "high", readOnly: true },
+	},
+	{
+		name: "the cut-pass profile starts an owner on openai-codex/gpt-6.3-astra at lead's high",
+		call: { ...fresh, instructionsFile: `${instructionsFolder}/cut-pass.md`, design: "yours" },
+		starts: { role: "owner", model: "openai-codex/gpt-6.3-astra", thinking: "high", readOnly: false },
+	},
+	{
 		name: "a leaf on a spelled google-ai-ultra/gemini-4-neon starts on antigravity at high",
 		call: { ...fresh, role: "leaf", model: "google-ai-ultra/gemini-4-neon" },
 		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: "high", readOnly: false },

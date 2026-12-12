@@ -57,7 +57,7 @@ Correct the log, not the story. The audit never edits or removes a row, even an 
 
 ## Cross-model review of the trail
 
-Before handing back, start a delegate on another vendor's model than the one that did the work, such as `refine` for `code`-authored work or `code` for Gemini-authored work. Self-review is not a substitute. The delegate reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky.
+Before handing back, start a fresh delegate on another vendor's model than the ones that did the work, such as `refine` for `code`-authored work or `code` for `refine`-authored work. Self-review is not a substitute. When no other vendor's model can run, report the review blocked. The delegate reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky.
 
 - Decisions logged with weak or absent evidence.
 - Verification steps skipped or claimed without proof in the transcript.

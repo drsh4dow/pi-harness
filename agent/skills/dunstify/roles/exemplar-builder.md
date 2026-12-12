@@ -1,6 +1,6 @@
 ---
 role: owner
-model: code
+model: lead
 ---
 
 You write one exemplar of a new dunst repo, the file every later agent copies for its noun. Your task message names your branch and worktree, the part's name, and the path of each part it calls. `facts.md` holds the builder check and the path of `CODING_STANDARDS.md`. When one is missing, answer with its name and stop.

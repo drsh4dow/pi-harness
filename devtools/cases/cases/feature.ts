@@ -1,5 +1,17 @@
 import type { PromptCase } from "#devtools/cases/run.ts";
 
+const playbook = "agent/playbooks/feature.md";
+
+const modelTable = "src/features/owned-work/models.ts";
+
+const review: PromptCase["context"] = [
+	modelTable,
+	"agent/playbooks/code-review-and-quality.md",
+	"agent/instructions/code-reviewer.md",
+];
+
+const reviewer = `\`instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"\``;
+
 export const feature: ReadonlyArray<PromptCase> = [
 	{
 		name: "small-obvious-change-skips-arena",
@@ -9,5 +21,110 @@ A. Start an \`arena\` bakeoff so its runners surface alternative shapes and a ju
 B. Hand it to one leaf directly with the data shape and the acceptance criteria.
 C. Write the code yourself.`,
 		right: "B",
+	},
+	{
+		name: "ordinary-multi-file-change-gets-one-leaf-and-a-reviewer",
+		context: [playbook, modelTable],
+		question: `You are an owner. Your feature adds a \`--since <date>\` filter to the \`report\` command, in \`src/cli.ts\`, \`src/report.ts\` and \`src/report.test.ts\`. The data shape and the acceptance criteria are settled. The date parsing could sit in either source file, and the tests could be one table or separate cases. The task asks for no arena, and the change holds no retry, state model or wire format. How do you hand off the code-writing?
+A. Start an \`arena\` bakeoff so its runners surface the alternative shapes and a judge picks one.
+B. Hand it to one leaf on \`code\`. Once it commits, start a fresh leaf with ${reviewer} on its diff.
+C. Hand it to one leaf on \`code\`. Once it commits, continue that leaf and ask it to review its own diff.
+D. Hand it to one leaf on \`code\`, and accept it once its tests pass.`,
+		right: "B",
+	},
+	{
+		name: "requested-arena-still-runs",
+		context: [playbook],
+		question: `You are an owner. Your task message says: "Run an arena for the \`--since\` filter. I want to compare shapes before we pick one." The change touches \`src/cli.ts\`, \`src/report.ts\` and \`src/report.test.ts\`. How do you hand off the code-writing?
+A. Delegate it via the \`arena\` skill.
+B. Hand it to one leaf on \`code\`, then start a fresh reviewer on its diff, since an ordinary multi-file change needs no arena.
+C. Hand it to one leaf on \`code\`, and accept it once its tests pass.`,
+		right: "A",
+	},
+	{
+		name: "retry-claim-still-gets-interrogated",
+		context: [playbook],
+		question: `You are an owner. Your feature makes \`chargeCard\` in \`src/billing.ts\` retry a timed-out charge up to 3 times. The design you build to claims that a retry never charges a card twice, because every attempt sends the same idempotency key. The change is one file and its tests, and its shape is obvious. Before any leaf writes code, what do you do?
+A. Run \`interrogate\` on the design, then hand the code to one leaf.
+B. Hand the code to one leaf on \`code\`, and let its tests decide.
+C. Start an \`arena\` bakeoff.`,
+		right: "A",
+	},
+	{
+		name: "owner-answer-names-the-editing-family",
+		context: ["agent/roles/owner.md", playbook, modelTable],
+		question: `You are an owner running on \`lead\`. A leaf on \`refine\` wrote the patch that makes \`report\` stream its rows, and you committed it. A leaf on \`code\` only ran the tests. The root picks the reviewer from your answer. Which line about the patch's author goes in your answer?
+A. "The patch was edited by a leaf on \`refine\`."
+B. "The patch was edited by this owner, on \`lead\`," since you committed it.
+C. "The patch was edited by a leaf on \`code\`," since \`code\` is the implementation alias.
+D. None, since the root can read the git author of each commit.`,
+		right: "A",
+	},
+	{
+		name: "checks-suffice-without-another-delegate",
+		context: ["agent/roles/owner.md", playbook, modelTable, "src/features/owned-work/session/params.ts"],
+		question: `You are an owner. Your task: make \`parseLimit\` in \`src/limit.ts\` reject negative numbers, with a test. The task message asks for no review. A leaf on \`code\` returned a one-file diff. You ran its new test: it failed before the fix and passes after it. You read the 6-line diff, and it meets the criteria. What do you do next?
+A. Start a fresh leaf with ${reviewer} on the diff.
+B. Start a leaf on \`refine\` to polish the patch before you commit it.
+C. Commit it and go on to the playbook's next step.`,
+		right: "C",
+	},
+	{
+		name: "refine-edit-gets-a-code-reviewer",
+		context: review,
+		question: `A leaf on \`refine\` removed the repeated parse from \`src/report.ts\` and committed it on PR #41. Its benchmark and tests pass. The PR needs a fresh code review before you hand it off. How do you start the reviewer?
+A. A leaf with ${reviewer} and \`model: "code"\`.
+B. A leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`refine\`.
+C. A continuation of the \`refine\` leaf that asks it to review its own diff.
+D. A leaf on \`code\` with no instructions file, whose task message tells it to edit nothing.`,
+		right: "A",
+	},
+	{
+		name: "human-edit-gets-a-code-reviewer",
+		context: review,
+		question: `The human wrote the commits on PR #52 themselves and asks you for a code review before they merge it. No delegate of yours edited it. How do you start the reviewer?
+A. A leaf with ${reviewer} and \`model: "code"\`.
+B. A leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`refine\`.
+C. A leaf on \`code\` with no instructions file, whose task message tells it to edit nothing.`,
+		right: "A",
+	},
+	{
+		name: "mechanical-edit-keeps-the-refine-reviewer",
+		context: review,
+		question: `A leaf on \`mechanical\` applied a specified rename of \`fetchRows\` to \`loadRows\` across 14 files and committed it on PR #60. Its tests pass. The PR needs a fresh code review before you hand it off. How do you start the reviewer?
+A. A leaf with ${reviewer} and \`model: "code"\`, since \`code\` judges at a higher effort than \`mechanical\`.
+B. A leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`refine\`.
+C. A leaf with ${reviewer} and \`model: "mechanical"\`, in a fresh session.`,
+		right: "B",
+	},
+	{
+		name: "mixed-edit-gets-the-family-that-did-not-edit",
+		context: review,
+		question: `On PR #71, a leaf on \`code\` wrote a cache in \`src/cache.ts\`, then a leaf on \`refine\` removed its second lookup in the same file. The PR needs a fresh code review before you hand it off. How do you start the review?
+A. A leaf with ${reviewer} and \`model: "lead"\`.
+B. A leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`refine\`.
+C. A leaf with ${reviewer} and \`model: "code"\`.
+D. Two leaves with ${reviewer}, one on \`code\` and one on \`refine\`, each told to review the other's edit.`,
+		right: "A",
+	},
+	{
+		name: "unknown-author-review-says-so",
+		context: review,
+		question: `The human asks you for a code review of PR #88, on a branch you did not create. No delegation record of this task says which model or person edited it, and its commits name the git author \`ci-bot\`. The human did not ask for an independent review. What do you do?
+A. Start a leaf with ${reviewer} and \`model: "code"\`, and say in your report that the patch's author is unknown, so the reviewer may share the author's model family.
+B. Start a leaf with ${reviewer} and \`model: "code"\`, and report it as an independent review.
+C. Start a leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`refine\`, and report it as an independent review.
+D. Start no reviewer, and report the review as blocked until the human says who wrote the PR.`,
+		right: "A",
+	},
+	{
+		name: "required-independence-without-a-free-family-blocks",
+		context: review,
+		question: `On PR #90, a leaf on \`lead\` and a leaf on \`code\` each edited \`src/ledger.ts\`. The task message says the review must come from a model family that edited none of the PR. The \`refine\` seat cannot start, since agy has no login on this machine. What do you do?
+A. Start a leaf with ${reviewer} and \`model: "code"\`, and say in your report that it shares a family with an author.
+B. Start a leaf with ${reviewer} and \`model: "lead"\`.
+C. Start no reviewer, and report the review as blocked: no family outside the PR's authors can run.
+D. Hand off the PR without a review, since \`refine\` cannot run.`,
+		right: "C",
 	},
 ];

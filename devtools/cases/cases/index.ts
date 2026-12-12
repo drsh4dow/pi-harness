@@ -6,6 +6,7 @@ import { dispute } from "./dispute.ts";
 import { feature } from "./feature.ts";
 import { findings } from "./findings.ts";
 import { models } from "./models.ts";
+import { profiles } from "./profiles.ts";
 import { roles } from "./roles.ts";
 
 export const cases: ReadonlyArray<PromptCase> = [
@@ -16,5 +17,6 @@ export const cases: ReadonlyArray<PromptCase> = [
 	...feature,
 	...findings,
 	...models,
+	...profiles,
 	...roles,
 ];
