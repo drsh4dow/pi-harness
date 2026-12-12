@@ -23,7 +23,7 @@ You need Linux, because helper agents run in systemd user slices, plus [Herdr](h
 bun add -g @earendil-works/pi-coding-agent
 ```
 
-The default root model is Gemini 4 Neon. Install the Antigravity CLI (`agy`) on your `PATH`, or install Antigravity through Zed's ACP registry.
+Install the Antigravity CLI (`agy`) on your `PATH` for Gemini 4 Neon, the default root model. Zed's ACP registry can provide the root agent, but `refine` leaves and Antigravity usage checks still need `agy` on `PATH`.
 
 If you already have a `~/.pi`, move it aside with `mv ~/.pi ~/.pi.bak`. Then:
 
