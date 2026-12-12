@@ -50,7 +50,7 @@ Write the prompt to `$run/prompt.txt`. Run Doctor, then start the root with the 
 "$skill/scripts/headless-root.sh" "$run/agent" "$run/project" "$run/prompt.txt" "$run" 900
 ```
 
-In its closing `exit <code>` line, `0` is a finished run, `124` is the deadline, `2` is a terminal core that never came up. A sixth argument `provider/id` replaces the default model from your `settings.json`. A cheaper root changes the behavior you measure, so use one only for a mechanism check.
+In its closing `exit <code>` line, `0` is a finished run, `124` is the deadline, `2` is a terminal core that never came up. A sixth argument `provider/id` replaces the default model from the checkout's `agent/settings.json`. A cheaper root changes the behavior you measure, so use one only for a mechanism check.
 
 ## Staged runs
 
@@ -129,4 +129,4 @@ systemctl --user list-units --plain --no-legend 'pi-ow-*' | diff "$run/units.bef
 - `headless-root.sh` drops every `~/.pi` folder and `node_modules/.bin` from PATH. Two harness `agent/bin` folders on one PATH make their `gh` wrappers call each other forever.
 - Stop a root with SIGINT. A SIGKILL during an OAuth refresh can empty your real `auth.json`, which the run reaches through a link.
 - The scratch HOME hides nothing. A root runs as you, so it can still read your real home and `~/.pi`, for example with `find /`. Nothing sandboxes it.
-- This skill loads only in a trusted project. Your `settings.json` sets `defaultProjectTrust`, and `make-agent-dir.sh` copies it into every run.
+- This skill loads only in a trusted project. The checkout's `agent/settings.json` sets `defaultProjectTrust`, and `make-agent-dir.sh` copies it into every run.
