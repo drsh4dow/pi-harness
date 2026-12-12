@@ -114,7 +114,7 @@ export const aliases = {
 		provider: "ultra-a",
 		id: "claude-opus-5-5",
 		thinking: "high",
-		use: "implementation, debugging, research, verification and disputes. Review human, `lead` or `refine` edits. If no outside family is known or available, use this fallback and disclose the overlap or unknown origin",
+		use: "implementation, debugging, research, verification and disputes. Review human, `lead` or `refine` edits. When independence is optional and no outside family is known or available, use this fallback and disclose the overlap or unknown origin",
 	},
 	mechanical: {
 		provider: "ultra-a",
@@ -150,8 +150,8 @@ export const modelDescription = (table: ModelTable) => {
 		`\`provider/id\`, or an alias: ${Arr.join(named, "; ")}.`,
 		"It overrides the model an instructions file names, and is required when the file names none.",
 		"Honor explicit user choices. Never downgrade silently.",
-		"Review fresh, outside the editing families. Use the editing leaves in this task's record or owner report, not the owner or account. Aliases for the same model share a family.",
-		"Stop and report blocked if required independence or a required capability is unavailable.",
+		"Review fresh, outside every family that edited, an owner included. Read the editors from this task's record or owner report, not from who committed, directed or holds the account. Aliases for the same model share a family.",
+		"Stop and report blocked if required independence or a required capability is unavailable, even when the user named the model.",
 		`The panel, for work a skill runs once on each: ${Arr.join(table.panel, ", ")}.`,
 	];
 
