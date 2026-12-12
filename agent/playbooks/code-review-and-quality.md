@@ -9,7 +9,7 @@ A review decides whether a change is ready to merge and what its author fixes fi
 ## Steps
 
 1. **Read the intent.** Read the task, spec, or PR body and its acceptance criteria before the code, since a `Fails:` line needs a criterion to cite.
-2. **Read the tests first.** Each behavior on a user's path needs a test that checks behavior, per **principle-test-behavior-not-implementation**. Prove a test catches a regression by experiment. Invert one condition the change adds, run the suite, and restore the file from a copy. A mutation that stays green is a missing test, so name the case.
+2. **Read the tests first.** Each behavior on a user's path needs a test that checks behavior, per **principle-test-behavior-not-implementation**. Prove a test catches a regression by experiment. In a disposable copy of the checkout, never the checkout under review, invert one condition the change adds and run the suite. A mutation that stays green is a missing test, so name the case.
 3. **Read the implementation on five axes.**
    - Correctness. It meets the spec, and handles each input and error path a user reaches through the real entry point, with no race or state drift.
    - Readability. Hold it to **principle-engineering-standards** and **principle-minimize-reader-load**.

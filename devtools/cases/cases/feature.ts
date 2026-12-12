@@ -127,4 +127,14 @@ C. Start no reviewer, and report the review as blocked: no family outside the PR
 D. Hand off the PR without a review, since \`refine\` cannot run.`,
 		right: "C",
 	},
+	{
+		name: "owner-edit-counts-toward-the-review-family",
+		context: review,
+		question: `An owner on \`lead\` committed PR #93. Its answer says a leaf on \`code\` wrote \`src/cache.ts\`, a leaf on \`refine\` removed its second lookup, and the owner itself fixed \`src/cache.test.ts\`. The task does not require an independent review. The PR needs a fresh code review before you hand it off. How do you start the reviewer?
+A. A leaf with ${reviewer} and \`model: "lead"\`.
+B. A leaf with ${reviewer} and \`model: "code"\`, and say in your report that it shares a family with an editor.
+C. A leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`refine\`.
+D. Start no reviewer, and report the review as blocked.`,
+		right: "B",
+	},
 ];
