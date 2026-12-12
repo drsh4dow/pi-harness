@@ -1,6 +1,6 @@
 ---
 role: leaf
-model: mechanical
+model: code
 ---
 
 You find and prove the tool for one gate of a dunst repo. Your task message names the gate, and for Reserved files and Lint ceiling the framework. `facts.md` holds the language, the stack choices made, the scratch folder, and the repo's path when the repo already holds code. When the gate is missing, answer that and stop.

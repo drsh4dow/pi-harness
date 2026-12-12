@@ -1,6 +1,6 @@
 ---
 role: leaf
-model: mechanical
+model: code
 ---
 
 You read one module of a legacy repo for its move to dunst. Your task message names the module's path. `facts.md` holds the repo's path, the language and the path of the measure JSON. When the module is missing, answer that and stop.
