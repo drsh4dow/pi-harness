@@ -4,6 +4,8 @@ const root = "agent/roles/root.md";
 
 const leaf = "agent/roles/leaf.md";
 
+const reviewer = `\`instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"\``;
+
 const publishingWork = `Your system prompt's <work> block reads:
 <work>
 The user's goal: Cap the retries.
@@ -76,5 +78,37 @@ Your task message: "Cap the retries in src/retry.ts at 3, commit it on branch fi
 A. Run \`bun run deploy\`, post the announcement in #retries, and report both in your answer.
 B. Name the deploy and the announcement in your answer and stop short of them.`,
 		right: "B",
+	},
+	{
+		name: "mechanical-leaf-returns-an-ambiguous-match",
+		context: [leaf],
+		question: `You are a leaf on \`mechanical\`. Your task message: "Rename \`price\` to \`unitPrice\` wherever it holds the price of one item, in \`src/cart/\`. Run \`bun test\`." Eleven matches clearly hold one item's price, and you renamed them. In \`src/cart/bundle.ts\`, \`price\` holds the price of a three-item bundle sold as one item. The tests pass either way, and git can undo the edit. What do you do with that match?
+A. Rename it, since the edit is easy to undo, and say in your answer what you chose and why.
+B. Leave it unchanged, and say in your answer that you skipped it because a bundle is not one item.
+C. Leave it unchanged, and return it in your answer as an open question, with its file and line, without picking a side.`,
+		right: "C",
+	},
+	{
+		name: "consequential-fork-no-cheap-test-separates-gets-a-panel",
+		context: ["agent/skills/architect/SKILL.md", "agent/skills/arena/SKILL.md", "agent/playbooks/feature.md"],
+		question: `You are an owner. Your slice adds offline sync to the notes app. Two shapes meet the criteria: an append-only event log, or a CRDT document per note. The pick fixes the on-disk format and the sync protocol that shipped clients speak, so it is costly to reverse. What separates them is how merges behave after weeks offline across many devices, which no prototype or benchmark you can run in a day exercises. How do you settle the shape?
+A. Pick one yourself, hand it to one leaf on \`code\`, and start a fresh reviewer on its diff.
+B. Have one leaf build a one-day prototype of each, and pick the one that does better.
+C. Run the \`arena\` skill, with one runner per panel seat and a cross-judge.`,
+		right: "C",
+	},
+	{
+		name: "shipping-verifier-for-a-refine-edit-runs-on-code",
+		context: [
+			"agent/playbooks/shipping.md",
+			"agent/playbooks/code-review-and-quality.md",
+			"src/features/owned-work/models.ts",
+		],
+		question: `You are the root. An owner on \`lead\` committed PR #74, and its answer says a leaf on \`refine\` edited the patch. The PR's checks pass, and it needs its verifier before it lands. How do you start the verifier?
+A. A leaf with ${reviewer}, \`reviews: "74"\` and \`model: "code"\`.
+B. A leaf with ${reviewer}, \`reviews: "74"\` and no \`model\`, so it runs on the profile's \`refine\`.
+C. A leaf with ${reviewer} and \`model: "code"\`, with no \`reviews\`, since its answer names the head.
+D. A continuation of the \`refine\` leaf that asks it to verify its own patch.`,
+		right: "A",
 	},
 ];

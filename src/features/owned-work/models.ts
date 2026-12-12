@@ -108,25 +108,25 @@ export const aliases = {
 		provider: "openai-codex",
 		id: "gpt-6.3-astra",
 		thinking: "high",
-		use: "an owner, and a panel seat",
+		use: "owners, design, and review of mixed `code` and `refine` edits",
 	},
 	code: {
 		provider: "ultra-a",
 		id: "claude-opus-5-5",
 		thinking: "high",
-		use: "implementation, design, synthesis, prose, research, verification, dispute, cut-pass, and anything that needs taste or judgment",
+		use: "implementation, debugging, research, verification and disputes. Review human, `lead` or `refine` edits. If no outside family is known or available, use this fallback and disclose the overlap or unknown origin",
 	},
 	mechanical: {
 		provider: "ultra-a",
 		id: "claude-opus-5-5",
 		thinking: "medium",
-		use: "low-effort mechanical work only: mechanical edits, file and chat sweeps such as recall, scouting, and classifiers",
+		use: "an exact transformation with a specified check, not just a small change. Check every match and exception. Return ambiguous matches unedited",
 	},
 	refine: {
 		provider: "google-ai-ultra",
 		id: "gemini-4-neon",
 		thinking: "xhigh",
-		use: "a panel seat, and independent code review, security audit, or second opinion on Anthropic-authored work",
+		use: "direct edits: simplify without changing behavior and show what work disappeared, optimize with a profile and matched benchmark, or write copy for a reader and action with stated facts and exclusions. Check every claim. Review `code` or `mechanical` edits",
 	},
 } as const satisfies Aliases;
 
@@ -149,6 +149,9 @@ export const modelDescription = (table: ModelTable) => {
 	const sentences = [
 		`\`provider/id\`, or an alias: ${Arr.join(named, "; ")}.`,
 		"It overrides the model an instructions file names, and is required when the file names none.",
+		"Honor explicit user choices. Never downgrade silently.",
+		"Review fresh, outside the editing families. Use the editing leaves in this task's record or owner report, not the owner or account. Aliases for the same model share a family.",
+		"Stop and report blocked if required independence or a required capability is unavailable.",
 		`The panel, for work a skill runs once on each: ${Arr.join(table.panel, ", ")}.`,
 	];
 

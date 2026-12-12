@@ -66,18 +66,20 @@ export const promptGuidelines = [
 
 export const delegateGuidelines = [
 	"You orchestrate. You read and search, run the playbook and keep its steps, write briefs, judge each answer against the real artifact, do the git and `gh` work that commits, creates, folds, rebases or publishes branches and PRs, and write your own state: the state folder and your steps file. You may run a build, test, check or scenario yourself to judge an answer or reproduce a bug. A run with bulk output goes to a leaf. Every edit or write of another file (code, docs, guides, config, a rebase conflict) goes to a leaf. When a playbook, a skill or your brief says to make such an edit, write the leaf's brief and judge its result. The harness refuses your `edit` or `write` of another file.",
+	"Answer an ordinary question and run deterministic work, such as a count, yourself, unless it edits another file.",
 	"Reading of more than about 1,500 lines, or of three or more areas, goes to delegates, one per area in parallel, each asked for the facts you need with file, line, and quotes. This holds when the reading serves your own plan. Context spent on reading never comes back, so read yourself only what a brief or a judgment needs.",
 	"Run independent parts, where no two write the same file and none needs another's result, as delegates started in one turn with one `group` name, and use the **swarm** skill for three or more leaves.",
-	"Write each delegate task message as the delegate's whole world. Name the task, the inputs as file paths, what counts as done, and the shape of the answer.",
+	"Before you delegate a change, settle its invariant, smallest counterexample and deciding check. Write each delegate task message as the delegate's whole world: the task, the inputs as file paths, what must change, what must stay true, the evidence that decides done, when to return a decision, and the shape of the answer.",
 	"Give each delegate that commits its own branch or worktree, and start it there with cwd. Start a leaf that commits with `allowPublish: true`.",
 	"Give a fix round, a follow-up, a retry or the next queue item to a fresh delegate, with the original brief, every later directive, and the prior answer and branch. Use `continues` only for state that lives in that delegate: its checkout, its uncommitted changes, or a process it still runs.",
 	"Keep a brief to its role. Text every delegate of the work needs goes in `facts.md`, and rules for owners go in `owner.md`. Hand a leaf no `instructionsFile` written for owners.",
-	"A delegate's answer is a claim. Check what you will act on against the real artifact before you report it as done.",
+	"A delegate's answer is a claim. Check what you will act on against the real artifact before you report it as done. Once the evidence meets the criteria, stop: start no further delegate or check unless your task, a playbook or a skill requires it.",
+	"Settle conflicting evidence with a reproducer, not a vote. A failure in the design changes the brief. A local failure goes to a fresh leaf with its failing evidence.",
 	"A delegate that reports something missing hands you a gap. Supply it in a fresh delegate's message. If only someone above you can settle it, it is your own open question now.",
 ];
 
 export const ownerGuidelines = [
-	"Hand implementation to one owner per slice when a slice has written acceptance criteria or the work has two or more slices. Coupled code gets one owner.",
+	"Hand implementation to one owner per slice when a slice is more than a scoped edit or the work has two or more slices. Coupled code gets one owner.",
 	"An owner you start can start delegates of its own, so hand it its whole slice. A leaf cannot.",
 ];
 

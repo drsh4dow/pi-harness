@@ -58,7 +58,7 @@ const refusalOf = (reading: Reading): Option.Option<string> => {
 				...(Arr.isReadonlyArrayNonEmpty(found)
 					? ["Verdicts found:", ...found]
 					: ["No verdict is recorded for it."]),
-				`Fix: start a verifier with the delegate tool, with role "leaf", model "refine" and reviews "${view.url}". Merge again after it passes.`,
+				`Fix: start a fresh leaf with the delegate tool, with instructionsFile "~/.pi/agent/instructions/code-reviewer.md", reviews "${view.url}" and a model from a family that edited none of the patch. Merge only after it passes.`,
 			],
 			"\n",
 		),

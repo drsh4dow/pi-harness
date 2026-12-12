@@ -7,7 +7,7 @@ when: Preparing a production deploy or launch, such as a pre-launch checklist or
 **You prepare the launch and write the GO or NO-GO. The human says go.** A deploy is on the always-pause list in `~/.pi/agent/roles/root.md`, and no grant lifts it.
 
 1. **Clear the standing bar.** Check every item in `~/.pi/agent/references/definition-of-done.md` against a run you can cite.
-2. **Start the specialist reviews.** Start two delegates on the change in one turn under one `group` name, so they run in parallel. One gets `instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"` and the other gets `instructionsFile: "~/.pi/agent/instructions/security-auditor.md"`. Each task message names only the change. Skip them only when the change touches 2 files or fewer, the diff is under 50 lines, and it touches no auth, payments, data access, config or env.
+2. **Start the specialist reviews.** Start two delegates on the change in one turn under one `group` name, so they run in parallel. One gets `instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"` and the other gets `instructionsFile: "~/.pi/agent/instructions/security-auditor.md"`. Set each one's `model` as `playbooks/code-review-and-quality.md` says. Each task message names the change, its criteria and its checks, not the author's verdict. Skip them only when the change touches 2 files or fewer, the diff is under 50 lines, and it touches no auth, payments, data access, config or env.
 3. **Walk the checklists the change reaches.** No persona covers them, so check each item yourself.
    - `~/.pi/agent/references/security-checklist.md` for every launch.
    - `~/.pi/agent/references/performance-checklist.md` when the change touches a hot path, a query or the bundle.
