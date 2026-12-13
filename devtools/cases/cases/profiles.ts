@@ -62,4 +62,14 @@ B. As a leaf on \`code\`.
 C. As an owner on \`lead\`, since its picks constrain the whole repo.`,
 		right: "B",
 	},
+	{
+		name: "wave-cut-pr-gets-a-code-reviewer",
+		context: [cutPass, modelTable, "agent/playbooks/code-review-and-quality.md", "agent/playbooks/opening-a-pr.md"],
+		question: `The wave's cut pass, an owner on \`lead\`, finished on its own branch, and only its \`lead\` leaves edited it. You open its PR, #95, and it needs a fresh code review before you hand it off. What do you do?
+A. Start a leaf with \`instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"\` and \`model: "code"\` on PR #95.
+B. Start a leaf with \`instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"\` and no \`model\`, so it runs on the profile's \`lead\`.
+C. Start a leaf with \`instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"\` and \`model: "architect"\`, since it edited none of the wave.
+D. Move the cuts into the wave's last feature PR, so that PR's reviewer covers them too.`,
+		right: "A",
+	},
 ];
