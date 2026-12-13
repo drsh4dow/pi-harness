@@ -6,6 +6,8 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
+import * as Latch from "effect/Latch";
+import * as Num from "effect/Number";
 import * as Order from "effect/Order";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Rec from "effect/Record";
@@ -231,6 +233,53 @@ const countingAsk =
 	(calls: Ref.Ref<ReadonlyArray<Call>>, reply: (call: Call) => Reply): Ask<never> =>
 	(call) =>
 		calls.pipe(Ref.update(Arr.append(call)), Effect.andThen(reply(call)));
+
+const startedAtOnce = ({
+	calls,
+	until,
+	options,
+}: {
+	readonly calls: number;
+	readonly until: number;
+	readonly options: { readonly concurrency?: number };
+}) =>
+	Effect.gen(function* () {
+		const root = yield* folderWith({ "rules.md": "Rules.\n" });
+		const started = yield* Ref.make(0);
+		const release = yield* Latch.make();
+
+		const ask: Ask<never> = () =>
+			Ref.update(started, Num.increment).pipe(Effect.andThen(Latch.await(release)), Effect.as("B"));
+
+		const fiber = yield* runCases({
+			root,
+			cases: [promptCase(["rules.md"])],
+			sides: [workingTree],
+			policy: { trials: calls, passAt: calls },
+			ask,
+			cache: yield* cacheIn(),
+			...options,
+		}).pipe(Effect.forkChild);
+
+		yield* Ref.get(started).pipe(Effect.map(Num.isGreaterThanOrEqualTo(until)), eventually("5 seconds"));
+
+		const atOnce = yield* Ref.get(started);
+
+		yield* Latch.open(release);
+		yield* Fiber.join(fiber);
+
+		return atOnce;
+	});
+
+test("a run asks at most 40 calls at once by default, or as many as its concurrency", () =>
+	inTest(
+		Effect.gen(function* () {
+			const byDefault = yield* startedAtOnce({ calls: 45, until: 40, options: {} });
+			const six = yield* startedAtOnce({ calls: 10, until: 6, options: { concurrency: 6 } });
+
+			expect([byDefault, six]).toEqual([40, 6]);
+		}),
+	));
 
 test("a reply answers with its first letter, bold or followed by a stop, and an empty reply gives no answer", () =>
 	inTest(

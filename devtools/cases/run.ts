@@ -69,7 +69,6 @@ export const standard: TrialPolicy = { trials: 3, passAt: 3 };
 
 export const strict: TrialPolicy = { trials: 5, passAt: 4 };
 
-const concurrentCalls = 40;
 const callTimeout = "30 seconds";
 const answerFormat = "Answer with one letter only.";
 
@@ -182,6 +181,7 @@ export const runCases = <Requirements>({
 	policy: { trials, passAt },
 	ask,
 	cache,
+	concurrency = 40,
 }: {
 	readonly root: string;
 	readonly cases: ReadonlyArray<PromptCase>;
@@ -189,6 +189,7 @@ export const runCases = <Requirements>({
 	readonly policy: TrialPolicy;
 	readonly ask: Ask<Requirements>;
 	readonly cache: Cache;
+	readonly concurrency?: number;
 }) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
@@ -207,9 +208,7 @@ export const runCases = <Requirements>({
 			),
 		);
 
-		const outcomes = yield* Effect.forEach(Arr.flatten(calls), cachedTrial(ask, cache), {
-			concurrency: concurrentCalls,
-		});
+		const outcomes = yield* Effect.forEach(Arr.flatten(calls), cachedTrial(ask, cache), { concurrency });
 
 		return Arr.zipWith(pairs, Arr.chunksOf(outcomes, trials), ({ promptCase, side }, caseOutcomes): Row => ({
 			promptCase,
