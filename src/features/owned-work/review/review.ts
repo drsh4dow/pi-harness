@@ -60,57 +60,76 @@ export const lastLineVerdict = (text: string): Option.Option<VerdictResult> => {
 	return Option.flatMap(word, (found) => decodeResult(Str.toLowerCase(found)));
 };
 
-const escalationOf = (fails: number, { repo, number, head }: ReviewTarget): Option.Option<string> => {
-	const pr = `${repo}#${String(number)}`;
+const passNotesStop = "Stop here. PASS+NOTES has zero faults and does not start a repair or another review.";
 
-	if (fails === 2) {
+const escalationOf = (
+	result: VerdictResult,
+	rounds: number,
+	{ repo, number, head }: ReviewTarget,
+): Option.Option<string> => {
+	const round = `This is review round ${String(rounds)} of ${repo}#${String(number)}`;
+
+	if (result === "pass+notes") {
 		return Option.some(
-			`This is the second failed review of ${pr}. Run interrogate on head ${head} before a third serial review.`,
+			rounds === 1 ? passNotesStop : `${passNotesStop} ${round}, and a pull request gets two repair rounds.`,
 		);
 	}
 
-	return fails > 2
-		? Option.some(
-				`This is failed review ${String(fails)} of ${pr}. Stop patching: redesign the part that keeps failing, or report the work as blocked with what remains.`,
-			)
-		: Option.none();
+	if (result !== "fail" || rounds === 1) {
+		return Option.none();
+	}
+
+	return Option.some(
+		rounds === 2
+			? `${round}, and it failed. Run interrogate on head ${head} before a third review.`
+			: `${round}, and it failed. Stop patching: redesign the part that keeps failing, or report the work as blocked with what remains.`,
+	);
 };
 
-const isFailOn =
-	({ repo, number }: ReviewTarget) =>
-	(work: Work): boolean =>
-		Option.exists(work.settled, ({ outcome }) =>
-			Outcome.$is("Done")(outcome)
-				? Option.exists(
-						outcome.verdict,
-						({ record }) => record.repo === repo && record.number === number && record.result === "fail",
-					)
-				: false,
-		);
+const verdictOf = (work: Work): Option.Option<Reviewed> =>
+	Option.flatMap(work.settled, ({ outcome }) => (Outcome.$is("Done")(outcome) ? outcome.verdict : Option.none()));
 
-export const failedReviews =
+const isRoundOf =
+	({ repo, number, head }: ReviewTarget) =>
+	({ record }: Reviewed): boolean =>
+		record.repo === repo &&
+		record.number === number &&
+		record.head !== head &&
+		(record.result === "fail" || record.result === "pass+notes");
+
+export const priorReviewRounds =
 	(state: LedgerState) =>
-	({ review }: Brief): number =>
-		review === undefined ? 0 : Arr.filter([...state.work.values()], isFailOn(review)).length;
+	({ review }: Brief): number => {
+		if (review === undefined) {
+			return 0;
+		}
+
+		const verdicts = Arr.getSomes(Arr.map([...state.work.values()], verdictOf));
+		const rounds = Arr.filter(verdicts, isRoundOf(review));
+
+		return Arr.dedupe(Arr.map(rounds, ({ record }) => record.head)).length;
+	};
 
 interface Ended {
 	readonly brief: Brief;
 	readonly childSession: ChildSession;
 	readonly end: TerminalEnd;
 	readonly reply: Option.Option<ChildReply>;
-	readonly priorFails: number;
+	readonly priorRounds: number;
 }
 
 const reviewedOf = (
-	{ brief, childSession, priorFails }: Ended,
+	{ brief, childSession, priorRounds }: Ended,
 	{ text, file }: Pick<Answer, "text" | "file">,
 ): Option.Option<Reviewed> =>
 	Option.map(Option.fromUndefinedOr(brief.review), (target) => {
 		const result = Option.getOrElse(lastLineVerdict(text), (): VerdictResult => "incomplete");
 		const verifier = { name: brief.name, session: childSession.id, model: modelKeyOf(brief.model) };
-		const fails = result === "fail" ? priorFails + 1 : 0;
 
-		return { record: { ...target, result, verifier, answer: file }, escalation: escalationOf(fails, target) };
+		return {
+			record: { ...target, result, verifier, answer: file },
+			escalation: escalationOf(result, priorRounds + 1, target),
+		};
 	});
 
 export const outcomeOf = (ended: Ended): DelegateOutcome => {

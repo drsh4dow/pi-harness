@@ -1,6 +1,8 @@
 import { afterAll, test } from "bun:test";
 
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Str from "effect/String";
 
 import { Act, type Row, runRow } from "./ledger.fixture.ts";
 import { exit, sessionRoot } from "./world.fixture.ts";
@@ -13,11 +15,16 @@ const runs = Hook({ event: "run starts" });
 
 const answerFile = (session: string) => `${sessionRoot}/delegates/${session}.answer.md`;
 
-const interrogate = (head: string) =>
-	`This is the second failed review of o/r#4. Run interrogate on head ${head} before a third serial review.`;
+const interrogate = (pr: string, head: string) =>
+	`This is review round 2 of ${pr}, and it failed. Run interrogate on head ${head} before a third review.`;
 
 const stop =
-	"This is failed review 3 of o/r#4. Stop patching: redesign the part that keeps failing, or report the work as blocked with what remains.";
+	"This is review round 3 of o/r#4, and it failed. Stop patching: redesign the part that keeps failing, or report the work as blocked with what remains.";
+
+const notes = "Stop here. PASS+NOTES has zero faults and does not start a repair or another review.";
+
+const notesAgain = (pr: string) =>
+	`${notes} This is review round 2 of ${pr}, and a pull request gets two repair rounds.`;
 
 interface Woken {
 	readonly ref: string;
@@ -51,6 +58,43 @@ const recordOf = ({ pr, head, result, name, session }: Recorded) => ({
 	result,
 	verifier: { name, session, model: "a/b" },
 	answer: answerFile(session),
+});
+
+interface Review {
+	readonly repo?: string;
+	readonly pr: number;
+	readonly head: string;
+	readonly word: "PASS" | "PASS+NOTES" | "FAIL" | "INCOMPLETE";
+	readonly escalation?: string;
+}
+
+const serial = (name: string, reviews: ReadonlyArray<Review>): Row => ({
+	name,
+	role: "owner",
+	acts: [
+		runs,
+		...Arr.flatMap(reviews, ({ repo = "o/r", pr, head, word }, index) => [
+			Start({
+				kind: "delegate",
+				name: `verifier ${String(index + 1)}`,
+				verifies: { review: { repo, number: pr, head, patchId: "p" } },
+			}),
+			Answer({ terminal: `t${String(index + 1)}`, text: `VERDICT: ${word}`, end: exit(0) }),
+			TurnEnds({ expect: `continue: delegate-${String(index + 1)} done: VERDICT: ${word}` }),
+		]),
+		Delivered({
+			expect: (sessionOf) =>
+				Arr.map(reviews, ({ repo = "o/r", pr, head, word, escalation }, index) =>
+					wake({
+						ref: `delegate-${String(index + 1)}`,
+						name: `verifier ${String(index + 1)}`,
+						session: sessionOf(`t${String(index + 1)}`),
+						text: `VERDICT: ${word}`,
+						verdict: { pr: `${repo}#${String(pr)}`, head, result: Str.toLowerCase(word), escalation },
+					}),
+				),
+		}),
+	],
 });
 
 const rows: ReadonlyArray<Row> = [
@@ -116,77 +160,44 @@ const rows: ReadonlyArray<Row> = [
 			}),
 		],
 	},
-	{
-		name: "the second failed review of one pull request adds the interrogate line, and the third says to stop patching",
-		role: "owner",
-		acts: [
-			runs,
-			Start({ kind: "delegate", name: "verifier 1", verifies: verifying(4, "h4a") }),
-			Answer({ terminal: "t1", text: "VERDICT: FAIL", end: exit(0) }),
-			TurnEnds({ expect: "continue: delegate-1 done: VERDICT: FAIL" }),
-			Start({ kind: "delegate", name: "verifier 2", verifies: verifying(4, "h4b") }),
-			Answer({ terminal: "t2", text: "VERDICT: FAIL", end: exit(0) }),
-			TurnEnds({ expect: "continue: delegate-2 done: VERDICT: FAIL" }),
-			Start({ kind: "delegate", name: "verifier 3", verifies: verifying(4, "h4c") }),
-			Answer({ terminal: "t3", text: "VERDICT: FAIL", end: exit(0) }),
-			TurnEnds({ expect: "continue: delegate-3 done: VERDICT: FAIL" }),
-			Delivered({
-				expect: (sessionOf) => [
-					wake({
-						ref: "delegate-1",
-						name: "verifier 1",
-						session: sessionOf("t1"),
-						text: "VERDICT: FAIL",
-						verdict: { pr: "o/r#4", head: "h4a", result: "fail" },
-					}),
-					wake({
-						ref: "delegate-2",
-						name: "verifier 2",
-						session: sessionOf("t2"),
-						text: "VERDICT: FAIL",
-						verdict: { pr: "o/r#4", head: "h4b", result: "fail", escalation: interrogate("h4b") },
-					}),
-					wake({
-						ref: "delegate-3",
-						name: "verifier 3",
-						session: sessionOf("t3"),
-						text: "VERDICT: FAIL",
-						verdict: { pr: "o/r#4", head: "h4c", result: "fail", escalation: stop },
-					}),
-				],
-			}),
+	serial(
+		"three failed reviews of one pull request: the second adds the interrogate line, the third says to stop patching",
+		[
+			{ pr: 4, head: "h4a", word: "FAIL" },
+			{ pr: 4, head: "h4b", word: "FAIL", escalation: interrogate("o/r#4", "h4b") },
+			{ pr: 4, head: "h4c", word: "FAIL", escalation: stop },
 		],
-	},
-	{
-		name: "failed reviews of two pull requests do not add up",
-		role: "owner",
-		acts: [
-			runs,
-			Start({ kind: "delegate", name: "verifier 1", verifies: verifying(5, "h5") }),
-			Start({ kind: "delegate", name: "verifier 2", verifies: verifying(6, "h6") }),
-			Answer({ terminal: "t1", text: "VERDICT: FAIL", end: exit(0) }),
-			Answer({ terminal: "t2", text: "VERDICT: FAIL", end: exit(0) }),
-			TurnEnds({ expect: "continue: delegate-1 done: VERDICT: FAIL; delegate-2 done: VERDICT: FAIL" }),
-			Delivered({
-				expect: (sessionOf) => [
-					wake({
-						ref: "delegate-1",
-						name: "verifier 1",
-						session: sessionOf("t1"),
-						text: "VERDICT: FAIL",
-						verdict: { pr: "o/r#5", head: "h5", result: "fail" },
-					}),
-					wake({
-						ref: "delegate-2",
-						name: "verifier 2",
-						session: sessionOf("t2"),
-						text: "VERDICT: FAIL",
-						verdict: { pr: "o/r#6", head: "h6", result: "fail" },
-					}),
-				],
-			}),
-		],
-	},
+	),
+	serial("a fail after a pass with notes is the second round", [
+		{ pr: 5, head: "h5a", word: "PASS+NOTES", escalation: notes },
+		{ pr: 5, head: "h5b", word: "FAIL", escalation: interrogate("o/r#5", "h5b") },
+	]),
+	serial("a pass with notes after a fail is the second round and names the repair-round limit", [
+		{ pr: 6, head: "h6a", word: "FAIL" },
+		{ pr: 6, head: "h6b", word: "PASS+NOTES", escalation: notesAgain("o/r#6") },
+	]),
+	serial("a second pass with notes names the repair-round limit", [
+		{ pr: 7, head: "h7a", word: "PASS+NOTES", escalation: notes },
+		{ pr: 7, head: "h7b", word: "PASS+NOTES", escalation: notesAgain("o/r#7") },
+	]),
+	serial("failed reviews at one head make one round", [
+		{ pr: 8, head: "h8a", word: "FAIL" },
+		{ pr: 8, head: "h8a", word: "FAIL" },
+		{ pr: 8, head: "h8b", word: "FAIL", escalation: interrogate("o/r#8", "h8b") },
+		{ pr: 8, head: "h8b", word: "FAIL", escalation: interrogate("o/r#8", "h8b") },
+	]),
+	serial("failed reviews of other repositories and pull requests do not add up", [
+		{ pr: 9, head: "h9a", word: "FAIL" },
+		{ repo: "o/s", pr: 9, head: "h9b", word: "FAIL" },
+		{ pr: 10, head: "h10", word: "FAIL" },
+		{ pr: 9, head: "h9c", word: "FAIL", escalation: interrogate("o/r#9", "h9c") },
+	]),
+	serial("a pass and an incomplete review add no line and no round", [
+		{ pr: 11, head: "h11a", word: "FAIL" },
+		{ pr: 11, head: "h11b", word: "PASS" },
+		{ pr: 11, head: "h11c", word: "INCOMPLETE" },
+		{ pr: 11, head: "h11d", word: "FAIL", escalation: interrogate("o/r#11", "h11d") },
+	]),
 ];
 
 test.each(rows)("$name", (row) => Effect.runPromise(runRow(row)));
