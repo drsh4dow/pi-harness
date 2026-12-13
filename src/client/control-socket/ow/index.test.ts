@@ -244,7 +244,7 @@ test("ow prints an error reply's details and exits 1", () =>
 test("ow exits 1 with its reason when PI_OWNED_WORK_SOCK is unset or empty, or nothing listens there", () =>
 	Effect.gen(function* () {
 		const nowhere = `${scratch}/nowhere.sock`;
-		const unset = "ow: PI_OWNED_WORK_SOCK is unset; ow works only inside a pi root running on antigravity";
+		const unset = "ow: PI_OWNED_WORK_SOCK is unset; ow works only inside a pi root or owner running on antigravity";
 		const noVariable = yield* ow({ argv: ["ls"], env: {}, cwd: scratch });
 		const empty = yield* ow({ argv: ["ls"], env: { PI_OWNED_WORK_SOCK: "" }, cwd: scratch });
 		const unreachable = yield* ow({ argv: ["ls"], env: { PI_OWNED_WORK_SOCK: nowhere }, cwd: scratch });
