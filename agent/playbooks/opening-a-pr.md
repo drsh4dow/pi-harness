@@ -4,7 +4,7 @@ when: Opening a PR, a pull request that puts a branch up for review, invoked at 
 
 ### Opening a PR
 
-Rebase into small, ordered, landable commits. Run `playbooks/code-simplification.md` over the diff before commit and the **no-comments** skill before review. Run the **blast-radius** skill before you open a PR whose diff touches a migration, a schema, a wire format or an exported interface.
+Rebase into small, ordered, landable commits. Hand the `playbooks/code-simplification.md` pass to a `lead` leaf before commit, and run the **no-comments** skill before review. Follow the review order in `playbooks/code-review-and-quality.md`. When `lead` edited after `code`, start a fresh `code` verifier with `reviews: <pr>` on that diff before the PR is ready. Run the **blast-radius** skill before you open a PR whose diff touches a migration, a schema, a wire format or an exported interface.
 
 Title: `type(scope): subject`, naming a real symbol when one carries the change. Body: a one-minute briefing under 40 lines with these `##` headings in order, dropping empty ones: `## Why`, `## What changed`, `## Scope`, `## Tradeoffs` (only rejected alternatives a reviewer would otherwise ask about), `## Blast Radius`, `## Verification`.
 
