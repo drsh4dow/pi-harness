@@ -9,7 +9,7 @@ import { Type } from "typebox";
 import { type Gh, type ReviewTarget, VerdictResult, pin } from "#src/client/github/index.ts";
 import type { ChildReply } from "#src/client/pi/index.ts";
 import type { TerminalEnd } from "#src/client/terminals/index.ts";
-import { modelKeyOf } from "#src/features/owned-work/models.ts";
+import { aliases, modelKeyOf } from "#src/features/owned-work/models.ts";
 import { Draft, type LedgerState } from "#src/features/owned-work/step.ts";
 import {
 	type Answer,
@@ -40,6 +40,16 @@ export const withReview =
 		if (brief.role === "owner") {
 			return Effect.fail(
 				BadDelegate.make({ why: "`reviews` starts a verifier, which is a leaf: name role `leaf`" }),
+			);
+		}
+
+		const { id } = aliases.architect;
+
+		if (brief.model.id === id || Str.endsWith(`/${id}`)(brief.model.id)) {
+			return Effect.fail(
+				BadDelegate.make({
+					why: `\`reviews\` starts a verifier, and ${modelKeyOf(brief.model)} runs ${id}, which never reviews: name \`lead\` or \`code\``,
+				}),
 			);
 		}
 
