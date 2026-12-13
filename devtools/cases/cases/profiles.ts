@@ -19,11 +19,11 @@ C. \`refine\``,
 		right: "A",
 	},
 	{
-		name: "cut-pass-hands-cuts-to-refine",
+		name: "cut-pass-hands-cuts-to-lead",
 		context: [cutPass, owner],
 		question: `You are the cut pass. The copy scan found \`parseRange\` copied in two files of the wave, and your task message lists one unused export. Which leaf do you start to make the cuts?
 A. One leaf on \`code\`.
-B. One leaf on \`refine\`.
+B. One leaf on \`lead\`.
 C. One leaf on \`mechanical\`, since each cut is already named.`,
 		right: "B",
 	},
@@ -32,24 +32,24 @@ C. One leaf on \`mechanical\`, since each cut is already named.`,
 		context: [cutPass, owner],
 		question: `You are the cut pass. The copy scan reports no clones, every module the wave added passes the deletion test, nothing is unread, and your task message lists no cuts. What do you do?
 A. Answer with the scan output and the deletion-test lines, and start no leaf.
-B. Start a leaf on \`refine\` to search the wave for more cuts first.`,
+B. Start a leaf on \`lead\` to search the wave for more cuts first.`,
 		right: "A",
 	},
 	{
-		name: "cutter-hands-its-cuts-to-refine",
+		name: "cutter-hands-its-cuts-to-lead",
 		context: [`${dunstifyRoles}/cutter.md`, owner],
 		question: `You are a cutter. Your module, \`src/billing/\`, holds 3,000 lines. Its pins compare equal and its interface tests are committed. Your rows name four Mock echo tests, six comments and two dead functions. Which leaf do you start to cut them?
 A. One leaf on \`code\`.
-B. One leaf on \`refine\`.
+B. One leaf on \`lead\`.
 C. One leaf on \`mechanical\`, since the rows name each cut.`,
 		right: "B",
 	},
 	{
-		name: "doc-builder-hands-its-pass-to-refine",
+		name: "doc-builder-hands-its-pass-to-lead",
 		context: [`${dunstifyRoles}/doc-builder.md`, owner],
 		question: `You are a doc builder, and your pass is \`prune\`. The repo's \`AGENTS.md\` holds 400 lines. Which leaf do you start to make the pass's edits?
 A. One leaf on \`code\`.
-B. One leaf on \`refine\`.
+B. One leaf on \`lead\`.
 C. One leaf on \`mechanical\`, since the pass only deletes lines.`,
 		right: "B",
 	},

@@ -98,17 +98,18 @@ C. Run the \`arena\` skill, with one runner per panel seat and a cross-judge.`,
 		right: "C",
 	},
 	{
-		name: "shipping-verifier-for-a-refine-edit-runs-on-code",
+		name: "shipping-verifier-for-a-lead-edit-runs-on-code",
 		context: [
 			"agent/playbooks/shipping.md",
 			"agent/playbooks/code-review-and-quality.md",
 			"src/features/owned-work/models.ts",
 		],
-		question: `You are the root. An owner on \`lead\` committed PR #74, and its answer says a leaf on \`refine\` edited the patch. The PR's checks pass, and it needs its verifier before it lands. How do you start the verifier?
+		question: `You are the root. An owner on \`lead\` committed PR #74, and its answer says a leaf on \`lead\` edited the patch. The PR's checks pass, and it needs its verifier before it lands. How do you start the verifier?
 A. A leaf with ${reviewer}, \`reviews: "74"\` and \`model: "code"\`.
-B. A leaf with ${reviewer}, \`reviews: "74"\` and no \`model\`, so it runs on the profile's \`refine\`.
+B. A leaf with ${reviewer}, \`reviews: "74"\` and no \`model\`, so it runs on the profile's \`lead\`.
 C. A leaf with ${reviewer} and \`model: "code"\`, with no \`reviews\`, since its answer names the head.
-D. A continuation of the \`refine\` leaf that asks it to verify its own patch.`,
+D. A leaf with ${reviewer}, \`reviews: "74"\` and \`model: "architect"\`.
+E. A continuation of the \`lead\` leaf that asks it to verify its own patch.`,
 		right: "A",
 	},
 ];
