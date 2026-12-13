@@ -14,16 +14,9 @@ import { selfFromEnv } from "#src/features/owned-work/child.ts";
 import { aliases } from "#src/features/owned-work/models.ts";
 import { type StagedLaunch, stagedLaunches } from "./preview.ts";
 
-const instructionsFolder = `${import.meta.dirname}/../../../../agent/instructions`;
-
 const message = "Say which tools you have.";
 
 const messageFileOf = ({ argv }: StagedLaunch) => Arr.last(argv).pipe(Effect.fromOption, Effect.map(Str.slice(1)));
-
-const acpModels = ["refine", "google-ai-ultra/gemini-4-neon", "antigravity/gemini-4-neon"];
-
-const namesAcpLeaf = (text: string) =>
-	Str.includes("\nrole: leaf\n")(text) && Arr.some(acpModels, (model) => Str.includes(`\nmodel: ${model}\n`)(text));
 
 const staged = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
@@ -47,13 +40,7 @@ const staged = Effect.gen(function* () {
 		Effect.flatMap(messageFileOf(launch), fs.exists),
 	);
 
-	const listed = yield* fs.readDirectory(instructionsFolder);
-
-	const instructionFiles = yield* Effect.filter(listed, (file) =>
-		Effect.map(fs.readFileString(`${instructionsFolder}/${file}`), (text) => !namesAcpLeaf(text)),
-	);
-
-	return { ...shown, leftAfterScope, instructionFiles };
+	return { ...shown, leftAfterScope };
 });
 
 const stagedOnce = Effect.runPromise(staged.pipe(Effect.scoped, Effect.provide(NodeServices.layer)));
@@ -62,32 +49,18 @@ const shown = Effect.promise(() => stagedOnce);
 
 const byName = Order.mapInput(Order.String, ({ name }: { readonly name: string }) => name);
 
-test("one level-2 delegate per harness instructions file whose leaf runs on pi is staged, beside an owner and a leaf at level 2", () =>
+test("of the harness instructions files, only those on pi are staged at level 2 beside an owner and a leaf, since the profiles on lead run over agy acp, where pi never builds the prompt", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const { launches, instructionFiles } = yield* shown;
-			const fromFiles = Arr.map(instructionFiles, (file) => ({ name: Str.replace(/\.md$/u, "")(file), level: 2 }));
-
-			const bare = [
-				{ name: "owner", level: 2 },
-				{ name: "leaf", level: 2 },
-			];
+			const { launches } = yield* shown;
+			const onPi = ["cold-reader", "comment-sicko", "dispute", "leaf", "owner"];
 
 			expect(
 				Arr.sort(
 					Arr.map(launches, ({ name, level }) => ({ name, level })),
 					byName,
 				),
-			).toEqual(Arr.sort([...fromFiles, ...bare], byName));
-		}),
-	));
-
-test("the code-reviewer, a review leaf that runs over agy acp, is not staged, since pi never builds its prompt", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const { launches } = yield* shown;
-
-			expect(Arr.map(launches, ({ name }) => name)).not.toContain("code-reviewer");
+			).toEqual(Arr.map(onPi, (name) => ({ name, level: 2 })));
 		}),
 	));
 

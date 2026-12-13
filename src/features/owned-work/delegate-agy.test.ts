@@ -69,33 +69,33 @@ const instructionsFolder = `${import.meta.dirname}/../../../agent/instructions`;
 
 test.each([
 	{
-		name: "a refine leaf of a parent on google starts on antigravity at the alias's xhigh",
-		call: { ...fresh, role: "leaf", model: "refine" },
+		name: "a lead leaf of a parent on google starts on antigravity at the alias's xhigh",
+		call: { ...fresh, role: "leaf", model: "lead" },
 		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: "xhigh", readOnly: false },
 	},
 	{
-		name: "a refine owner of a parent on google starts directly on the parent's google/gemini-4-neon at xhigh",
-		call: { ...fresh, role: "owner", model: "refine", design: "yours" },
-		starts: { role: "owner", model: "google/gemini-4-neon", thinking: "xhigh", readOnly: false },
+		name: "a lead owner of a parent on google starts on antigravity, over ACP, at the alias's xhigh",
+		call: { ...fresh, role: "owner", model: "lead", design: "yours" },
+		starts: { role: "owner", model: "antigravity/gemini-4-neon", thinking: "xhigh", readOnly: false },
 	},
 	{
-		name: "a lead owner of a parent on google starts on openai-codex/gpt-6.3-astra at the alias's high",
-		call: { ...fresh, role: "owner", model: "lead", design: "yours" },
+		name: "an architect owner of a parent on google starts on openai-codex/gpt-6.3-astra at the alias's high",
+		call: { ...fresh, role: "owner", model: "architect", design: "yours" },
 		starts: { role: "owner", model: "openai-codex/gpt-6.3-astra", thinking: "high", readOnly: false },
 	},
 	{
-		name: "the code-reviewer profile on refine starts a read-only leaf on antigravity at the alias's xhigh",
+		name: "the code-reviewer profile on lead starts a read-only leaf on antigravity at the alias's xhigh",
 		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md` },
 		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: "xhigh", readOnly: true },
 	},
 	{
-		name: "the security-auditor profile on refine starts a read-only leaf on antigravity at the alias's xhigh",
+		name: "the security-auditor profile on lead starts a read-only leaf on antigravity at the alias's xhigh",
 		call: { ...fresh, instructionsFile: `${instructionsFolder}/security-auditor.md` },
 		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: "xhigh", readOnly: true },
 	},
 	{
-		name: "the code-reviewer profile called with model lead starts a read-only leaf on openai-codex/gpt-6.3-astra at high",
-		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md`, model: "lead" },
+		name: "the code-reviewer profile called with model architect starts a read-only leaf on openai-codex/gpt-6.3-astra at high",
+		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md`, model: "architect" },
 		starts: { role: "leaf", model: "openai-codex/gpt-6.3-astra", thinking: "high", readOnly: true },
 	},
 	{
@@ -104,9 +104,9 @@ test.each([
 		starts: { role: "leaf", model: "ultra-a/claude-opus-5-5", thinking: "high", readOnly: true },
 	},
 	{
-		name: "the cut-pass profile starts an owner on openai-codex/gpt-6.3-astra at lead's high",
+		name: "the cut-pass profile starts an owner on antigravity, over ACP, at lead's xhigh",
 		call: { ...fresh, instructionsFile: `${instructionsFolder}/cut-pass.md`, design: "yours" },
-		starts: { role: "owner", model: "openai-codex/gpt-6.3-astra", thinking: "high", readOnly: false },
+		starts: { role: "owner", model: "antigravity/gemini-4-neon", thinking: "xhigh", readOnly: false },
 	},
 	{
 		name: "a leaf on a spelled google-ai-ultra/gemini-4-neon starts on antigravity at high",

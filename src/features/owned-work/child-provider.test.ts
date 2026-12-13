@@ -134,7 +134,7 @@ const rows: ReadonlyArray<Row> = [
 	{
 		from: "an ent parent, with openai and openai-codex logged in,",
 		parent: onEnt,
-		name: "lead",
+		name: "architect",
 		logins: ["openai", "openai-codex"],
 		provider: "openai-codex",
 		id: "gpt-6.3-astra",
