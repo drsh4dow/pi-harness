@@ -4,7 +4,7 @@ when: Sunsetting or removing old code, an API, or a feature, migrating users off
 
 ### Deprecation and migration
 
-**Plan the move straight to the target.** Carry an interim version, an adapter or compatibility code only while a consumer you cannot change in the same wave, or live production data, must keep working during the move.
+**Plan the move straight to the target.** Carry an interim version, an adapter or compatibility code only while a consumer you cannot change in the same wave, or live production data, must keep working during the move. Hand legacy code deletion, behavior-preserving caller cleanup, and deprecation docs to a leaf on `lead`. Hand replacement APIs, routers, migration scripts, and verification to a leaf on `code`. When `lead` edits after `code` on one PR, follow `playbooks/code-review-and-quality.md` for the phase-gated review.
 
 1. **Classify each consumer.** Search the symbol, the endpoint or the table across this repo and every repo that imports it, and read usage logs or metrics where they exist. The count you read is the removal gate in step 5.
 2. **Internal callers move in one wave.** When every caller lives in code you change, follow principle-migrate-callers-then-delete-legacy-apis. Move each caller to the target and delete the old API in the same change. Add no adapter, flag, deprecation notice or interim version.
@@ -15,7 +15,7 @@ when: Sunsetting or removing old code, an API, or a feature, migrating users off
    - When you own the old system, migrate the consumers you can reach yourself.
    - New features go into the replacement only.
 4. **Move live traffic with a strangler.** Run old and new side by side behind a router or a flag. Shift consumers or traffic to the new system in steps, and compare behavior at each step against the old system. An adapter that keeps the old interface for external consumers lives only as long as the old system.
-5. **Remove the old system.** Remove it only once the usage you read in step 1 reads zero. One change deletes its code, tests, docs, config and notices. Done when a search for the old name returns nothing and the repo's check passes.
+5. **Remove the old system.** Remove it only once the usage you read in step 1 reads zero. One leaf on `lead` deletes its code, helpers, tests, docs, config and notices in one change and confirms the remaining tests pass. Done when a search for the old name returns nothing and the repo's check passes.
 
 ### Expand and contract
 
