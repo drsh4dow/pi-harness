@@ -11,7 +11,7 @@ import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
 import { AgySession, agySessionInPi } from "#src/client/agy/index.ts";
-import { PiCli, piCliLayer, readBriefFile } from "#src/client/pi/index.ts";
+import { Design, PiCli, piCliLayer, readBriefFile } from "#src/client/pi/index.ts";
 import { type ChildRole, atLevel, childExtensions, inheritedEnv, launch, selfFromEnv, withAgentBin } from "./child.ts";
 import type { Brief } from "./work.ts";
 
@@ -119,6 +119,23 @@ test("every child extension is an entrypoint pi can load", () => {
 
 const scratch = scratchFolder("owned-work-child");
 
+const ownerOn = (provider: string, name: string): Brief => ({
+	name,
+	role: "owner",
+	message: "Own it.",
+	model: { provider, id: "gemini-4-neon" },
+	thinking: Option.some("xhigh"),
+	readOnly: false,
+	goal: "Cap the retries.",
+	state: Option.none(),
+	facts: Option.none(),
+	destinationFile: Option.none(),
+	sharedDocuments: [],
+	instructions: Option.none(),
+	ownerRules: Option.none(),
+	design: Design.cases.Yours.make({}),
+});
+
 const leafOn = (provider: string, fields: Partial<Extract<Brief, { role: "leaf" }>> = {}): Brief => ({
 	name: "scout",
 	role: "leaf",
@@ -151,8 +168,8 @@ const launchedEnv = (brief: Brief) =>
 		);
 	});
 
-const agyEnv = (name: string, agent: string) => ({
-	PI_OWNED_WORK_ROLE: "leaf",
+const agyEnv = (name: string, agent: string, role = "leaf") => ({
+	PI_OWNED_WORK_ROLE: role,
 	PI_OWNED_WORK_BRIEF: `${scratch}/${name}/child.brief.json`,
 	PI_OWNED_WORK_AGY_AGENT: agent,
 	PI_OWNED_WORK_AGY_LOG: `${scratch}/${name}/child.agy.log`,
@@ -186,6 +203,16 @@ test.each([
 		brief: leafOn("google-ai-ultra", { name: "direct" }),
 		env: { PI_OWNED_WORK_ROLE: "leaf" },
 	},
+	{
+		name: "an owner on antigravity starts as pi-owner, with its staged brief and agy log beside its child session",
+		brief: ownerOn("antigravity", "acp-owner"),
+		env: agyEnv("acp-owner", "pi-owner", "owner"),
+	},
+	{
+		name: "an owner on google-ai-ultra gets no agy variables",
+		brief: ownerOn("google-ai-ultra", "direct-owner"),
+		env: { PI_OWNED_WORK_ROLE: "owner" },
+	},
 ])("$name", ({ brief, env }) =>
 	runtime.runPromise(
 		Effect.gen(function* () {
@@ -208,3 +235,42 @@ test("the brief file an ACP leaf's env names is the brief its launch staged", ()
 			expect({ role: staged.role, goal: staged.goal }).toEqual({ role: "leaf", goal: "Cap the retries." });
 		}),
 	));
+
+const staleOwnedWork = {
+	HOME: "/h",
+	HC_TERMINAL_ID: "t1",
+	HC_TERMINAL_SOCKET: "/run/hc.sock",
+	PI_OWNED_WORK_LEVEL: "2",
+	PI_OWNED_WORK_ROLE: "owner",
+	PI_OWNED_WORK_SLICE: "pi-ow-root",
+	PI_OWNED_WORK_SOCK: "/run/user/1000/pi-ow-42.sock",
+	PI_OWNED_WORK_AGY_AGENT: "pi-owner",
+	PI_OWNED_WORK_AGY_LOG: "/d/owner.agy.log",
+	PI_OWNED_WORK_BRIEF: "/d/owner.brief.json",
+	PI_OWNED_WORK_PUBLISH: "1",
+};
+
+test.each([
+	{
+		name: "an ACP owner's level-2 env, from a parent env with a stale socket, log, brief, agent and grant",
+		brief: ownerOn("antigravity", "stale-owner"),
+		level: 2,
+		env: { HOME: "/h", PI_OWNED_WORK_LEVEL: "2", ...agyEnv("stale-owner", "pi-owner", "owner") },
+	},
+	{
+		name: "a direct leaf's level-3 env, from an ACP owner's env",
+		brief: leafOn("ultra-a", { name: "stale-leaf" }),
+		level: 3,
+		env: { HOME: "/h", PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_ROLE: "leaf" },
+	},
+])("$name keeps none of the inherited terminal or owned-work variables", ({ brief, level, env }) =>
+	runtime.runPromise(
+		Effect.gen(function* () {
+			const pi = yield* PiCli;
+			const childSession = { id: "child", cwd: "/", dir: `${scratch}/${brief.name}` };
+			const spec = yield* launch(pi)({ brief, level, childSession, passEnv: inheritedEnv(staleOwnedWork) });
+
+			expect(spec.env).toEqual(env);
+		}),
+	),
+);
