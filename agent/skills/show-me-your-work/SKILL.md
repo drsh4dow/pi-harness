@@ -57,7 +57,7 @@ Correct the log, not the story. The audit never edits or removes a row, even an 
 
 ## Cross-model review of the trail
 
-Before handing back, start a fresh delegate on `lead` or `code` from another vendor than the ones that did the work. Use `lead` for `code`-authored work and `code` for `lead`-authored work. Self-review is not a substitute. When neither `lead` nor `code` can run from another vendor, report the review blocked. The delegate reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky.
+Before handing back, start a fresh delegate on `lead` or `code` from another vendor than the author. Use `lead` for `code`-authored work and `code` for `lead`-authored work. When both `code` and `lead` contributed, audit each vendor's stretch with the other. Have `lead` audit `code`'s stretch and `code` audit `lead`'s stretch. Self-review is not a substitute. Report a stretch blocked only when no outside vendor on `lead` or `code` can audit it. Each reviewer reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky.
 
 - Decisions logged with weak or absent evidence.
 - Verification steps skipped or claimed without proof in the transcript.
