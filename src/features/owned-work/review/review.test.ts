@@ -51,6 +51,9 @@ const registry = [
 	on("ultra-a", opus.id),
 	on("openai-codex", "gpt-6.3-astra"),
 	on("openrouter", "openai/gpt-6.3-astra"),
+	on("openai-codex", "gpt-6.3-astra:batch"),
+	on("openai-codex", "gpt-6.3-astra-fast"),
+	on("bedrock", "global.openai.gpt-6.3-astra"),
 ];
 
 const agyReady = services.pipe(Layer.merge(fakeAgy("ready")), piHost);
@@ -80,14 +83,32 @@ const leafOn = (model: string, reviews: { readonly reviews?: string }) =>
 		return { isError, details, started: starts };
 	});
 
-test.each(["architect", "openai-codex/gpt-6.3-astra", "openrouter/openai/gpt-6.3-astra"])(
-	"a verifier on %s, which runs Astra, is refused with BadDelegate before anything spawns",
-	(model) =>
+const astraKeys = [
+	"openai-codex/gpt-6.3-astra",
+	"openrouter/openai/gpt-6.3-astra",
+	"openai-codex/gpt-6.3-astra:batch",
+	"openai-codex/gpt-6.3-astra-fast",
+	"bedrock/global.openai.gpt-6.3-astra",
+];
+
+test.each([
+	{ model: "architect", key: "openai-codex/gpt-6.3-astra" },
+	...Arr.map(astraKeys, (key) => ({ model: key, key })),
+])(
+	"a verifier on $model, which runs Astra, is refused with BadDelegate before its pull request is pinned",
+	({ model, key }) =>
 		Effect.runPromise(
 			Effect.gen(function* () {
-				const got = yield* leafOn(model, { reviews: "7" });
+				const got = yield* leafOn(model, { reviews: "404" });
 
-				expect(got).toMatchObject({ isError: true, details: { error: "BadDelegate" }, started: [] });
+				expect(got).toEqual({
+					isError: true,
+					details: {
+						error: "BadDelegate",
+						message: `\`reviews\` starts a verifier, and ${key} runs gpt-6.3-astra, which never reviews: name \`lead\` or \`code\``,
+					},
+					started: [],
+				});
 			}),
 		),
 );

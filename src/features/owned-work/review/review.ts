@@ -45,7 +45,7 @@ export const withReview =
 
 		const { id } = aliases.architect;
 
-		if (brief.model.id === id || Str.endsWith(`/${id}`)(brief.model.id)) {
+		if (Str.includes(id)(Str.toLowerCase(brief.model.id))) {
 			return Effect.fail(
 				BadDelegate.make({
 					why: `\`reviews\` starts a verifier, and ${modelKeyOf(brief.model)} runs ${id}, which never reviews: name \`lead\` or \`code\``,
