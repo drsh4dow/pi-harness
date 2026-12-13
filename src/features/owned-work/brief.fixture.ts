@@ -92,6 +92,7 @@ const settledOn = new Map<string, Pick<Brief, "role" | "model">>([
 	["delegate-2", leafOn("ultra-a", "claude-opus-5-5")],
 	["delegate-3", leafOn("antigravity", "gemini-4-neon")],
 	["delegate-4", { role: "owner", model: { provider: "google-ai-ultra", id: "gemini-4-neon" } }],
+	["delegate-5", { role: "owner", model: { provider: "antigravity", id: "gemini-4-neon" } }],
 ]);
 
 const briefOn = ({ role, model }: Pick<Brief, "role" | "model">, message: string): Brief => {

@@ -114,6 +114,16 @@ test.each([
 		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: "high", readOnly: false },
 	},
 	{
+		name: "an owner on a spelled antigravity/gemini-4-neon starts there, over ACP, at high",
+		call: { ...fresh, role: "owner", model: "antigravity/gemini-4-neon", design: "yours" },
+		starts: { role: "owner", model: "antigravity/gemini-4-neon", thinking: "high", readOnly: false },
+	},
+	{
+		name: "an owner on a spelled google-ai-ultra/gemini-4-neon stays on it, directly, at high",
+		call: { ...fresh, role: "owner", model: "google-ai-ultra/gemini-4-neon", design: "yours" },
+		starts: { role: "owner", model: "google-ai-ultra/gemini-4-neon", thinking: "high", readOnly: false },
+	},
+	{
 		name: "a continued leaf that ran on antigravity starts there again, as a leaf",
 		call: { continues: "delegate-3" },
 		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: undefined, readOnly: false },
@@ -122,6 +132,11 @@ test.each([
 		name: "a continued owner that ran on google-ai-ultra/gemini-4-neon stays on it, as an owner",
 		call: { continues: "delegate-4" },
 		starts: { role: "owner", model: "google-ai-ultra/gemini-4-neon", thinking: undefined, readOnly: false },
+	},
+	{
+		name: "a continued owner that ran on antigravity starts there again, as an owner",
+		call: { continues: "delegate-5" },
+		starts: { role: "owner", model: "antigravity/gemini-4-neon", thinking: undefined, readOnly: false },
 	},
 ] as const)("$name", ({ call, starts }) =>
 	Effect.runPromise(
@@ -133,19 +148,40 @@ test.each([
 	),
 );
 
-test("a continued antigravity leaf checks agy again, and is refused with BadDelegate while agy is logged out", () =>
+const agyLoggedOut = {
+	isError: true,
+	details: {
+		error: "BadDelegate",
+		message:
+			"a delegate on model antigravity/gemini-4-neon runs on agy, which could not start: agy usage answered ERROR: You are not logged in.: install agy and log in, or name another model",
+	},
+	started: [],
+};
+
+test.each([
+	{ name: "a continued antigravity leaf", call: { continues: "delegate-3" } },
+	{ name: "a continued antigravity owner", call: { continues: "delegate-5" } },
+	{
+		name: "a fresh owner on antigravity/gemini-4-neon",
+		call: { ...fresh, role: "owner", model: "antigravity/gemini-4-neon", design: "yours" },
+	},
+] as const)("$name checks agy first, and is refused with BadDelegate while agy is logged out", ({ call }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const got = yield* calledWith("logged out", { continues: "delegate-3" });
+			const got = yield* calledWith("logged out", call);
 
-			expect(got).toEqual({
-				isError: true,
-				details: {
-					error: "BadDelegate",
-					message:
-						"a leaf on model antigravity/gemini-4-neon runs on agy, which could not start: agy usage answered ERROR: You are not logged in.: install agy and log in, or name another model",
-				},
-				started: [],
-			});
+			expect(got).toEqual(agyLoggedOut);
+		}),
+	),
+);
+
+test("a continued owner on google-ai-ultra/gemini-4-neon checks no agy, so it starts while agy is logged out", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const got = yield* calledWith("logged out", { continues: "delegate-4" });
+
+			expect(got).toEqual(
+				handed({ role: "owner", model: "google-ai-ultra/gemini-4-neon", thinking: undefined, readOnly: false }),
+			);
 		}),
 	));

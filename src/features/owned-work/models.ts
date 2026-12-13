@@ -44,20 +44,10 @@ interface Routed {
 }
 
 const routeOf = ({ role, model }: Routed): Result.Result<Route, BadDelegate> => {
-	const key = modelKeyOf(model);
-
-	if (runsOnAgy(model) && role === "owner") {
-		return Result.fail(
-			BadDelegate.make({
-				why: `model ${key} runs on agy, which runs no owners: name \`refine\` or \`${modelKeyOf(directNeon)}\` for an owner`,
-			}),
-		);
-	}
-
 	if (runsOnAgy(model) && model.id !== agyBaseModel) {
 		return Result.fail(
 			BadDelegate.make({
-				why: `model ${key} runs on agy, which runs only ${modelKeyOf(acpModel)}: name it, \`refine\` or another model`,
+				why: `model ${modelKeyOf(model)} runs on agy, which runs only ${modelKeyOf(acpModel)}: name it, \`refine\` or another model`,
 			}),
 		);
 	}
@@ -283,7 +273,7 @@ const directModelOf = Effect.fn("directModelOf")(function* (ctx: ModelCaller, re
 const agyPreflight = ({ named, whyClause }: Resolved) =>
 	Effect.mapError(antigravityUsage, ({ message }) =>
 		BadDelegate.make({
-			why: `a leaf on model ${modelKeyOf(named)}${whyClause} runs on agy, which could not start: ${message}: install agy and log in, or name another model`,
+			why: `a delegate on model ${modelKeyOf(named)}${whyClause} runs on agy, which could not start: ${message}: install agy and log in, or name another model`,
 		}),
 	);
 

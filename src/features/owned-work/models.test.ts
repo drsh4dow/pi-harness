@@ -152,19 +152,13 @@ test.each([
 	{ parent: "ultra-a", role: "owner", name: "refine", starts: "google-ai-ultra/gemini-4-neon" },
 	{ ...gemini, role: "owner", name: "refine", starts: "google/gemini-4-neon" },
 	{ parent: "ultra-a", role: "owner", name: "google-ai-ultra/gemini-4-neon", starts: "google-ai-ultra/gemini-4-neon" },
-	{
-		parent: "ultra-a",
-		role: "owner",
-		name: "antigravity/gemini-4-neon",
-		starts:
-			"refused: model antigravity/gemini-4-neon runs on agy, which runs no owners: name `refine` or `google-ai-ultra/gemini-4-neon` for an owner",
-	},
+	{ parent: "ultra-a", role: "owner", name: "antigravity/gemini-4-neon", starts: "antigravity/gemini-4-neon" },
 	{
 		parent: "ultra-a",
 		role: "owner",
 		name: "antigravity/gemini-3-pro",
 		starts:
-			"refused: model antigravity/gemini-3-pro runs on agy, which runs no owners: name `refine` or `google-ai-ultra/gemini-4-neon` for an owner",
+			"refused: model antigravity/gemini-3-pro runs on agy, which runs only antigravity/gemini-4-neon: name it, `refine` or another model",
 	},
 	{
 		parent: "ultra-a",
@@ -174,14 +168,11 @@ test.each([
 			"refused: model antigravity/gemini-3-pro runs on agy, which runs only antigravity/gemini-4-neon: name it, `refine` or another model",
 	},
 ] as const)(
-	"a $role of a $parent parent named $name starts on $starts, since agy runs gemini-4-neon leaves only",
+	"a $role of a $parent parent named $name starts on $starts, since agy runs only gemini-4-neon, and a spelled google-ai-ultra owner stays direct",
 	startsUnder(host),
 );
 
 const agyRoot = { parent: "antigravity", parentId: "gemini-4-neon" };
-
-const ownerOnAgy =
-	"refused: model antigravity/gemini-4-neon runs on agy, which runs no owners: name `refine` or `google-ai-ultra/gemini-4-neon` for an owner";
 
 test.each([
 	{ ...agyRoot, role: "owner", name: "code", starts: "ultra-b/claude-opus-5-5" },
@@ -190,7 +181,7 @@ test.each([
 	{ ...agyRoot, role: "owner", name: "lead", starts: "openai-codex/gpt-6.3-astra" },
 	{ ...agyRoot, role: "leaf", name: "refine", starts: "antigravity/gemini-4-neon" },
 	{ ...agyRoot, role: "owner", name: "refine", starts: "google-ai-ultra/gemini-4-neon" },
-	{ ...agyRoot, role: "owner", name: "antigravity/gemini-4-neon", starts: ownerOnAgy },
+	{ ...agyRoot, role: "owner", name: "antigravity/gemini-4-neon", starts: "antigravity/gemini-4-neon" },
 ] as const)(
 	"a $role of an antigravity root named $name starts on $starts, since an alias never inherits the antigravity provider",
 	startsUnder(host),
@@ -201,13 +192,13 @@ test.each([
 		role: "leaf",
 		name: "refine",
 		starts:
-			"refused: a leaf on model google-ai-ultra/gemini-4-neon, which the alias refine names, runs on agy, which could not start: agy usage answered ERROR: You are not logged in.: install agy and log in, or name another model",
+			"refused: a delegate on model google-ai-ultra/gemini-4-neon, which the alias refine names, runs on agy, which could not start: agy usage answered ERROR: You are not logged in.: install agy and log in, or name another model",
 	},
 	{
 		role: "leaf",
 		name: "antigravity/gemini-4-neon",
 		starts:
-			"refused: a leaf on model antigravity/gemini-4-neon runs on agy, which could not start: agy usage answered ERROR: You are not logged in.: install agy and log in, or name another model",
+			"refused: a delegate on model antigravity/gemini-4-neon runs on agy, which could not start: agy usage answered ERROR: You are not logged in.: install agy and log in, or name another model",
 	},
 	{ role: "owner", name: "refine", starts: "google-ai-ultra/gemini-4-neon" },
 	{ role: "leaf", name: "code", starts: "ultra-b/claude-opus-5-5" },
@@ -215,7 +206,7 @@ test.each([
 	{ role: "leaf", name: "lead", starts: "openai-codex/gpt-6.3-astra" },
 	{ role: "leaf", name: "google/gemini-4-neon", starts: "google/gemini-4-neon" },
 ] as const)(
-	"with agy logged out, a $role named $name starts on $starts, as only a leaf on agy checks agy first",
+	"with agy logged out, a $role named $name starts on $starts, as only a delegate on agy checks agy first",
 	(row) => startsUnder(hostWith(fakeAgy("logged out")))({ parent: "ultra-a", ...row }),
 );
 

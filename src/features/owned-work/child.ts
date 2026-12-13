@@ -70,7 +70,7 @@ export const selfFromEnv = Effect.fn("selfFromEnv")(function* (env: Readonly<Rec
 
 const startable: Record<Role, ReadonlyArray<ChildRole>> = { root: ["owner", "leaf"], owner: ["leaf"], leaf: [] };
 
-export const childRoles = (self: Self): ReadonlyArray<ChildRole> => startable[self.role];
+export const childRoles = (self: Pick<Self, "role">): ReadonlyArray<ChildRole> => startable[self.role];
 
 export const atLevel = ({ level, role }: { readonly level: number; readonly role: ChildRole }) => ({
 	oomScoreAdj: String(Math.round((1000 * (level - 1)) / levels)),
@@ -151,16 +151,22 @@ export const publishEnv = (allowPublish: boolean) => (allowPublish ? { PI_OWNED_
 
 type PiCliService = (typeof PiCli)["Service"];
 
+const agyAgentOf = (brief: Brief): "pi-owner" | LeafAgent => {
+	if (brief.role === "owner") {
+		return "pi-owner";
+	}
+
+	return brief.readOnly || brief.review !== undefined ? "pi-read-only" : "pi-leaf";
+};
+
 const agyEnv = (brief: Brief, childSession: ChildSession) => {
 	if (!runsOnAgy(brief.model)) {
 		return {};
 	}
 
-	const agent: LeafAgent = brief.readOnly || brief.review !== undefined ? "pi-read-only" : "pi-leaf";
-
 	return {
 		[PI_OWNED_WORK_BRIEF]: stagedBriefPath(childSession),
-		[PI_OWNED_WORK_AGY_AGENT]: agent,
+		[PI_OWNED_WORK_AGY_AGENT]: agyAgentOf(brief),
 		[PI_OWNED_WORK_AGY_LOG]: agyLogOf(childSession),
 	};
 };
