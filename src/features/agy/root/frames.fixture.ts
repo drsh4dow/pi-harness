@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import type { Run } from "#devtools/driver/index.ts";
-import { type Spawn, readLines, spawnsOf } from "#src/features/agy/agy.fixture.ts";
+import { type Spawn, readLines, runFolderOf, spawnsOf } from "#src/features/agy/agy.fixture.ts";
 
 export const sh = Effect.fn("sh")(function* (run: Run, script: string) {
 	const { output } = yield* run.exec(["sh", "-c", script]);
@@ -16,11 +16,6 @@ export const sh = Effect.fn("sh")(function* (run: Run, script: string) {
 const isRootAcp = ({ args }: Spawn) => Str.startsWith("acp ")(args) && Str.includes("--agent pi-root ")(args);
 
 export const rootAcps = (run: Run) => Effect.map(spawnsOf(run), Arr.filter(isRootAcp));
-
-const sockPrefix = "PI_OWNED_WORK_SOCK=";
-
-export const socketOf = ({ env }: Spawn) =>
-	Option.map(Arr.findFirst(env, Str.startsWith(sockPrefix)), Str.slice(sockPrefix.length));
 
 const Frame = Schema.Struct({ method: Schema.String });
 
@@ -55,29 +50,6 @@ export const promptTexts = (spawns: ReadonlyArray<Spawn>) => {
 
 	return Arr.map(Arr.getSomes(Arr.map(sent, (line) => decodePrompt(line))), textOf);
 };
-
-const FailedTool = Schema.Struct({
-	sessionUpdate: Schema.Literal("tool_call_update"),
-	status: Schema.Literal("failed"),
-	name: Schema.String,
-	rawInput: Schema.Record(Schema.String, Schema.Unknown),
-	rawOutput: Schema.String,
-});
-
-const FailedUpdate = Schema.Struct({
-	method: Schema.Literal("session/update"),
-	params: Schema.Struct({ update: FailedTool }),
-});
-
-const decodeFailed = Schema.decodeUnknownOption(Schema.fromJsonString(FailedUpdate));
-
-export const failedTools = (spawns: ReadonlyArray<Spawn>) => {
-	const received = Arr.flatMap(spawns, (spawn) => spawn.received);
-
-	return Arr.map(Arr.getSomes(Arr.map(received, (line) => decodeFailed(line))), ({ params }) => params.update);
-};
-
-const runFolderOf = (run: Run) => Str.slice(0, -"/home".length)(run.home);
 
 const AppendedEntry = Schema.Struct({ type: Schema.String, customType: Schema.optionalKey(Schema.String) });
 

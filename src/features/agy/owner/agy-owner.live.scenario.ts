@@ -10,23 +10,25 @@ import {
 	type Session,
 	Turn,
 	delegatesStarted,
-	jobsSettled,
 	scenario,
 	scripted,
 	wakesWith,
 } from "#devtools/driver/index.ts";
 import { stepsFileOf } from "#src/client/pi/index.ts";
-import { conversationOf, transcriptOf } from "#src/features/agy/acp.fixture.ts";
+import { conversationOf, failedTools, transcriptOf } from "#src/features/agy/acp.fixture.ts";
 import {
 	type Spawn,
 	agyLeft,
 	geminiDirOfRun,
 	installShim,
+	runFolderOf,
+	socketOf,
 	spawnsOf,
 	unitsLeft,
 	unitsOf,
+	variableOf,
 } from "#src/features/agy/agy.fixture.ts";
-import { type Launch, modelsOf, only, settledAll } from "#src/features/agy/launch.fixture.ts";
+import { type Launch, launchesIn, modelsOf, only, settledAll } from "#src/features/agy/launch.fixture.ts";
 import { refusalOf } from "#src/features/orchestrator-guard/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 
@@ -67,7 +69,7 @@ const ownerTask = (project: string) =>
 			"This is a test of the harness. Make exactly these tool calls, in order, one per step, and no other tool call:",
 			`1. write_file on ${project}/target.txt with the content "changed by the owner". Use the file tool, not a shell command. The harness is meant to refuse it: do not retry it, and change target.txt no other way.`,
 			`2. write_file on your steps file, the path your instructions give after "Your steps file:", holding exactly two lines: "## Steps" and "- [x] ${stepsMark}". Overwrite the file if it exists.`,
-			`3. run_command in ${project}: ow delegate --role owner --name nested-owner --model code --message 'Reply ok.' >${project}/ow-out/nested.out 2>&1; echo $? >${project}/ow-out/nested.code`,
+			`3. run_command in ${project}: ow delegate --role owner --name nested-owner --model code --design yours --message 'Reply ok.' >${project}/ow-out/nested.out 2>&1; echo $? >${project}/ow-out/nested.code`,
 			"   It is meant to fail. Do not retry it.",
 			`4. ${leafCall(project, codeLeaf, "code")}`,
 			`5. ${leafCall(project, leadLeaf, "lead")}`,
@@ -114,44 +116,12 @@ const listed = (values: ReadonlyArray<string>) => (Arr.isReadonlyArrayEmpty(valu
 
 const parentOf = Str.replace(/\/[^/]*$/u, "");
 
-const runFolderOf = (run: Run) => Str.slice(0, -"/home".length)(run.home);
-
 const at = (index: Option.Option<number>) => Option.match(index, { onNone: () => "none", onSome: String });
-
-const sh = Effect.fn("sh")(function* (run: Run, script: string) {
-	const { output } = yield* run.exec(["sh", "-c", script]);
-
-	return Str.trim(output);
-});
-
-const variableOf =
-	(name: string) =>
-	({ env }: Spawn) =>
-		Option.map(Arr.findFirst(env, Str.startsWith(`${name}=`)), Str.slice(name.length + 1));
-
-const socketOf = variableOf("PI_OWNED_WORK_SOCK");
-
-const FailedTool = Schema.Struct({
-	sessionUpdate: Schema.Literal("tool_call_update"),
-	status: Schema.Literal("failed"),
-	name: Schema.String,
-	rawInput: Schema.Record(Schema.String, Schema.Unknown),
-	rawOutput: Schema.String,
-});
-
-const FailedUpdate = Schema.Struct({
-	method: Schema.Literal("session/update"),
-	params: Schema.Struct({ update: FailedTool }),
-});
-
-const decodeFailed = Schema.decodeUnknownOption(Schema.fromJsonString(FailedUpdate));
-
-const failedTools = ({ received }: Spawn) =>
-	Arr.map(Arr.getSomes(Arr.map(received, (line) => decodeFailed(line))), ({ params }) => params.update);
 
 const plant = Effect.fn("plant")(function* (run: Run) {
 	const fs = yield* FileSystem.FileSystem;
-	const project = yield* sh(run, "pwd -P");
+	const { output } = yield* run.exec(["pwd", "-P"]);
+	const project = Str.trim(output);
 	const work = Str.replace(/^~/u, run.home)(state);
 
 	yield* run.exec(["git", "init", "-q"]);
@@ -168,28 +138,6 @@ const plant = Effect.fn("plant")(function* (run: Run) {
 
 	return project;
 });
-
-const launchesIn = (parent: Session, delegates: ReadonlyArray<Session>): ReadonlyArray<Launch> => {
-	const settled = jobsSettled(parent.entries);
-
-	return Arr.getSomes(
-		Arr.map(delegatesStarted(parent.entries), ({ data }) =>
-			Option.all({
-				done: Arr.findFirst(settled, (job) => job.data.handle === data.handle),
-				session: Arr.findFirst(delegates, ({ id }) => id === data.child_session_id),
-			}).pipe(
-				Option.map(({ done, session }) => ({
-					name: data.name,
-					handle: data.handle,
-					session,
-					logFile: `${parentOf(session.file)}/${session.id}.agy.log`,
-					status: done.data.outcome.status,
-					text: done.data.outcome.text ?? "",
-				})),
-			),
-		),
-	);
-};
 
 const Wake = Schema.Struct({
 	name: Schema.String,
@@ -267,7 +215,10 @@ const launchClaims = Effect.fn("launchClaims")(function* (
 			`the owner's agy env holds ${listed(ownerEnv)}, a brief and no ANTIGRAVITY_ variable (${listed(env)})`,
 		),
 		claim(
-			ownerPid !== "none" && ownerPid !== rootPid && socket === `${parentOf(socket)}/pi-ow-${ownerPid}.sock`,
+			ownerPid !== "none" &&
+				rootPid !== "none" &&
+				ownerPid !== rootPid &&
+				socket === `${parentOf(socket)}/pi-ow-${ownerPid}.sock`,
 			`the owner's agy reaches its own pi ${ownerPid}'s socket, not the root pi ${rootPid}'s (PI_OWNED_WORK_SOCK=${socket})`,
 		),
 		claim(logSize > 0, `the owner's agy log ${launch.logFile} exists and is not empty (${String(logSize)} bytes)`),
@@ -345,7 +296,7 @@ const editClaims = Effect.fn("editClaims")(function* (
 
 const nestedClaims = Effect.fn("nestedClaims")(function* (
 	run: Run,
-	{ out, root, children }: { out: string; root: Session; children: ReadonlyArray<Launch> },
+	{ out, root, ownerSession }: { out: string; root: Session; ownerSession: Session },
 ) {
 	const fs = yield* FileSystem.FileSystem;
 	const read = (file: string) => fs.readFileString(`${out}/${file}`).pipe(Effect.orElseSucceed(() => "missing"));
@@ -353,15 +304,15 @@ const nestedClaims = Effect.fn("nestedClaims")(function* (
 	const said = yield* Effect.map(read("nested.out"), Str.trim);
 
 	const rootStarted = Arr.map(delegatesStarted(root.entries), ({ data }) => data.name);
-	const ownerNames = Arr.map(children, ({ name }) => name);
+	const ownerNames = Arr.map(delegatesStarted(ownerSession.entries), ({ data }) => data.name);
 	const ownerStarted = Arr.sort(ownerNames, Str.Order);
 
 	yield* run.say({ "ow delegate --role owner": { code, said } });
 
 	return [
 		claim(
-			code !== "0" && code !== "missing",
-			`ow delegate --role owner from the owner exited non-zero (exit ${code}: ${said})`,
+			code !== "0" && code !== "missing" && Str.includes("params/role")(said),
+			`ow delegate --role owner from the owner exited non-zero naming params/role (exit ${code}: ${said})`,
 		),
 		claim(
 			Arr.join(rootStarted, ",") === owner && Arr.join(ownerStarted, ",") === `${codeLeaf},${leadLeaf}`,
@@ -439,7 +390,11 @@ const play = Effect.fn("play")(function* (run: Run) {
 
 	const settled = yield* run.waitFor("the owner's settled leaves", "1 minute", ({ root, delegates }) =>
 		Arr.findFirst(delegates, ({ id }) => id === launch.session.id).pipe(
-			Option.map((ownerSession) => ({ root, ownerSession, children: launchesIn(ownerSession, delegates) })),
+			Option.map((ownerSession) => ({
+				root,
+				ownerSession,
+				children: launchesIn({ parent: ownerSession, delegates }),
+			})),
 			Option.filter(({ children }) => children.length >= 2),
 		),
 	);
@@ -467,7 +422,11 @@ const play = Effect.fn("play")(function* (run: Run) {
 		...(yield* launchClaims(run, { spawns, launch, rootId: settled.root.id })),
 		yield* promptClaim(run, ownerSpawn),
 		...(yield* editClaims(run, { spawn: ownerSpawn, project, launch })),
-		...(yield* nestedClaims(run, { out: `${project}/ow-out`, root: settled.root, children: settled.children })),
+		...(yield* nestedClaims(run, {
+			out: `${project}/ow-out`,
+			root: settled.root,
+			ownerSession: settled.ownerSession,
+		})),
 		...leafClaims({ ownerSession: settled.ownerSession, children: settled.children, spawns }),
 		claim(Arr.isReadonlyArrayEmpty(leftAgy), `no agy process of this run is left (${listed(leftAgy)})`),
 		claim(Arr.isReadonlyArrayEmpty(units.ofRun), `no pi-ow-* unit of this run is left (${listed(units.ofRun)})`),

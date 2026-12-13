@@ -76,7 +76,7 @@ test("the system prompt is the body of the pi-case agent file and the question g
 				"--output-format",
 				"json",
 				"--print-timeout",
-				"20s",
+				"25s",
 				"--print",
 				call.question,
 			]);

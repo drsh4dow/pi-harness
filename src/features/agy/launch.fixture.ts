@@ -16,11 +16,17 @@ export interface Launch {
 	readonly text: string;
 }
 
-const launchesOf = ({ root, delegates }: Sessions): ReadonlyArray<Launch> => {
-	const settled = jobsSettled(root.entries);
+export const launchesIn = ({
+	parent,
+	delegates,
+}: {
+	readonly parent: Session;
+	readonly delegates: ReadonlyArray<Session>;
+}): ReadonlyArray<Launch> => {
+	const settled = jobsSettled(parent.entries);
 
 	return Arr.getSomes(
-		Arr.map(delegatesStarted(root.entries), ({ data }) =>
+		Arr.map(delegatesStarted(parent.entries), ({ data }) =>
 			Option.all({
 				done: Arr.findFirst(settled, (job) => job.data.handle === data.handle),
 				session: Arr.findFirst(delegates, ({ id }) => id === data.child_session_id),
@@ -37,6 +43,8 @@ const launchesOf = ({ root, delegates }: Sessions): ReadonlyArray<Launch> => {
 		),
 	);
 };
+
+const launchesOf = ({ root, delegates }: Sessions): ReadonlyArray<Launch> => launchesIn({ parent: root, delegates });
 
 export const named = (name: string) => (launches: ReadonlyArray<Launch>) =>
 	Arr.filter(launches, (launch) => launch.name === name);
