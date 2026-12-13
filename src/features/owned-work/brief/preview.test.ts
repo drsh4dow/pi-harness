@@ -49,11 +49,11 @@ const shown = Effect.promise(() => stagedOnce);
 
 const byName = Order.mapInput(Order.String, ({ name }: { readonly name: string }) => name);
 
-test("of the harness instructions files, only those on pi are staged at level 2 beside an owner and a leaf, since the profiles on lead run over agy acp, where pi never builds the prompt", () =>
+test("of the harness instructions files, only cold-reader is staged at level 2 beside an owner and a leaf, since the five profiles on lead run over agy acp, where pi never builds the prompt", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const { launches } = yield* shown;
-			const onPi = ["cold-reader", "comment-sicko", "dispute", "leaf", "owner"];
+			const onPi = ["cold-reader", "leaf", "owner"];
 
 			expect(
 				Arr.sort(
