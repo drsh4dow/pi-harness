@@ -14,6 +14,8 @@ const params = "src/features/owned-work/session/params.ts";
 
 const perfIssue = "agent/playbooks/perf-issue.md";
 
+const babysit = "agent/playbooks/babysit.md";
+
 export const models: ReadonlyArray<PromptCase> = [
 	{
 		name: "verification-lane-runs-on-code",
@@ -175,12 +177,22 @@ D. \`code\` for all three, each in a fresh session.`,
 	},
 	{
 		name: "babysit-owner-runs-on-lead",
-		context: ["agent/playbooks/babysit.md", root, modelTable],
+		context: [babysit, root, modelTable],
 		question: `You are the root. PR #84 has two failing CI jobs and three open review threads. You hand it to one owner that runs \`playbooks/babysit.md\` in \`drive\` mode. Which alias does the owner's call name?
 A. \`architect\`, since it designed the PR's shape.
 B. \`code\`, since the fixes are debugging.
 C. \`lead\`.`,
 		right: "C",
+	},
+	{
+		name: "babysit-phase-two-pass-notes-lists-notes-and-stops",
+		context: [babysit, modelTable],
+		question: `You are an owner babysitting PR #88 in \`drive\` mode. CI is green, all review threads are resolved, and a \`lead\` leaf already ran the simplification pass after a reviewed \`code\` diff. The phase-2 \`code\` verifier with \`reviews: "88"\` then returned \`VERDICT: PASS+NOTES\` with one cut and one debt line, and no scheduled cut or simplification pass remains before handoff. What do you do next?
+A. Send the notes to a \`lead\` leaf for another simplification pass, then run a fresh \`code\` verifier with \`reviews: "88"\`.
+B. List the notes in the PR body and stop.
+C. Start a \`code\` leaf to apply the notes, then run a fresh \`lead\` reviewer on its diff.
+D. Drop the notes and stop, since \`PASS+NOTES\` reports no faults.`,
+		right: "B",
 	},
 	{
 		name: "branch-collapse-refactor-goes-to-lead",
