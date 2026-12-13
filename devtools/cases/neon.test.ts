@@ -3,11 +3,14 @@ import { expect, test } from "bun:test";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as Scope from "effect/Scope";
 import * as Str from "effect/String";
 
+import { isAlive } from "#devtools/testing/index.ts";
+import { eventually } from "#src/primitives/eventually.ts";
 import { modelIdentity } from "./claude.ts";
 import { askNeon, neonIdentity } from "./neon.ts";
 import { type Ask, Outcome, type Row, runCases, standard, workingTree } from "./run.ts";
@@ -159,5 +162,39 @@ test("a Neon answer and an Opus answer to the same call sit under different cach
 				["B live", "B live", "B live"],
 				["A cache", "A cache", "A cache"],
 			]);
+		}),
+	));
+
+test("interrupting a call ends a child that ignores SIGTERM and cleans up its temp home", () =>
+	inTest(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const dir = yield* fs.makeTempDirectoryScoped();
+			const pidFile = `${dir}/pid`;
+
+			const agy = yield* fakeAgy(
+				`trap '' TERM\nprintf '%s' "$$" > '${pidFile}.part' && mv '${pidFile}.part' '${pidFile}'\nexec sleep 60`,
+			);
+
+			const running = yield* Effect.forkChild(agy.ask(call));
+
+			yield* eventually(fs.exists(pidFile), "5 seconds");
+
+			const pid = yield* Effect.map(fs.readFileString(pidFile), Number);
+			const { home } = yield* agy.seen;
+
+			yield* Effect.addFinalizer(() =>
+				Effect.sync(() => {
+					if (isAlive(pid)) {
+						process.kill(pid, "SIGKILL");
+					}
+				}),
+			);
+			yield* Fiber.interrupt(running);
+
+			const homeLeft = yield* fs.exists(home);
+
+			expect(isAlive(pid)).toBe(false);
+			expect(homeLeft).toBe(false);
 		}),
 	));
