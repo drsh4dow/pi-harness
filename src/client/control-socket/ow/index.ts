@@ -22,7 +22,7 @@ interface Report {
 	readonly exitCode: 0 | 1 | 2;
 }
 
-const noSocket = `${PI_OWNED_WORK_SOCK} is unset; ow works only inside a pi root running on antigravity`;
+const noSocket = `${PI_OWNED_WORK_SOCK} is unset; ow works only inside a pi root or owner running on antigravity`;
 
 const messageFrom = Effect.fn("messageFrom")(function* (cwd: string, file: string) {
 	if (file === "-") {
