@@ -4,7 +4,20 @@ when: Reviewing a diff, pull request, or change before it merges, whoever wrote 
 
 # Code review and quality
 
-A review decides whether a change is ready to merge and what its author fixes first. Approve a change that leaves the code healthier and meets its criteria, even when you would have written it another way. To review in several lanes at once, use the **swarm** skill. A delegated reviewer is a fresh leaf with `instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"`, whose profile runs on `refine`. When the delegate tool's `model` description picks another alias for the patch's editors, set that alias as `model` in the call. Read the editors from your delegation record or the owner's answer, not from the git author or the account. Give the reviewer the diff, the criteria and the checks, not the author's verdict.
+A review decides whether a change is ready to merge and what its author fixes first. Approve a change that leaves the code healthier and meets its criteria, even when you would have written it another way. To review in several lanes at once, use the **swarm** skill.
+
+## Delegating a review
+
+Start a delegated reviewer as a fresh leaf with `instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"`, whose profile runs on `lead`. Reviewers run on `lead` or `code`, never `architect`. When the `delegate` tool's `model` parameter picks another alias for the diff's editors, pass that alias as `model`. Read the editors from your delegation record or the owner's answer, not from the git author or the account. Give the reviewer the diff, the criteria, and the checks, not the author's verdict.
+
+When `code` and `lead` both edit one PR, gate the review in two phases.
+
+1. **Phase 1.** Start a fresh `lead` reviewer on `code`'s diff without `reviews: <pr>`, so it does not record a verifier verdict. After that diff passes, have a `lead` leaf run the simplification or copy edit.
+2. **Phase 2.** Start a fresh `code` reviewer with `reviews: <pr>` on `lead`'s diff to verify that behavior matches the SHA phase 1 reviewed.
+
+A later implementation edit reopens phase 1 with a fresh `lead` reviewer on the new diff. Split a mixed PR whose `code` diff was not reviewed before `lead` edited, and review each PR on its own. Keep a wave cut PR `lead`-only and review it on `code`.
+
+Stop the review loop on `PASS+NOTES`. Send its notes to a cut pass or a `playbooks/code-simplification.md` pass on `lead`, never to another repair round.
 
 ## Steps
 
