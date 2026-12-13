@@ -1,11 +1,18 @@
 import { expect, test } from "bun:test";
 
+import type { Api, Model } from "@earendil-works/pi-ai";
+import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
+import { fakeAgy } from "#devtools/testing/index.ts";
 import type { VerdictResult } from "#src/client/github/index.ts";
-import { callerOf, delegate, runtime, started } from "#src/features/owned-work/brief.fixture.ts";
+import { piHost } from "#src/client/pi/index.ts";
+import { callerOf, delegate, runtime, services, started } from "#src/features/owned-work/brief.fixture.ts";
+import { modelKeyOf, modelTable } from "#src/features/owned-work/models.ts";
+import { Tools } from "#src/features/owned-work/session/index.ts";
 import { lastLineVerdict } from "./review.ts";
 
 const lines: ReadonlyArray<readonly [string, string, Option.Option<VerdictResult>]> = [
@@ -35,6 +42,72 @@ const execute = (roleOf: { readonly role: "owner"; readonly design: string } | {
 
 		return { isError, details, reviews: Arr.map(started.splice(0), ({ brief }) => brief.review) };
 	});
+
+const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
+
+const on = (provider: string, id: string): Model<Api> => ({ ...opus, provider, id });
+
+const registry = [
+	on("ultra-a", opus.id),
+	on("openai-codex", "gpt-6.3-astra"),
+	on("openrouter", "openai/gpt-6.3-astra"),
+];
+
+const agyReady = services.pipe(Layer.merge(fakeAgy("ready")), piHost);
+
+const onTable = Tools.delegate(agyReady, ["owner", "leaf"], { dir: "/d" }, modelTable, Option.none());
+
+const leafOn = (model: string, reviews: { readonly reviews?: string }) =>
+	Effect.gen(function* () {
+		const { name, message, goal } = call;
+		const leaf = { name, message, goal, model, role: "leaf" as const, ...reviews };
+
+		const { isError, details } = yield* Effect.promise(() =>
+			onTable.execute(
+				"call",
+				leaf,
+				undefined,
+				undefined,
+				callerOf(() => registry),
+			),
+		);
+
+		const starts = Arr.map(started.splice(0), ({ brief }) => ({
+			model: modelKeyOf(brief.model),
+			verifies: brief.review !== undefined,
+		}));
+
+		return { isError, details, started: starts };
+	});
+
+test.each(["architect", "openai-codex/gpt-6.3-astra", "openrouter/openai/gpt-6.3-astra"])(
+	"a verifier on %s, which runs Astra, is refused with BadDelegate before anything spawns",
+	(model) =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const got = yield* leafOn(model, { reviews: "7" });
+
+				expect(got).toMatchObject({ isError: true, details: { error: "BadDelegate" }, started: [] });
+			}),
+		),
+);
+
+test.each([
+	{ name: "an architect leaf without reviews", model: "architect", reviews: {}, starts: "openai-codex/gpt-6.3-astra" },
+	{ name: "a verifier on lead", model: "lead", reviews: { reviews: "7" }, starts: "antigravity/gemini-4-neon" },
+	{ name: "a verifier on code", model: "code", reviews: { reviews: "7" }, starts: "ultra-a/claude-opus-5-5" },
+])("$name starts on $starts", ({ model, reviews, starts }) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const got = yield* leafOn(model, reviews);
+
+			expect(got).toMatchObject({
+				isError: false,
+				started: [{ model: starts, verifies: "reviews" in reviews }],
+			});
+		}),
+	),
+);
 
 test("an owner call with reviews fails before anything spawns", () =>
 	runtime.runPromise(
