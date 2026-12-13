@@ -97,7 +97,10 @@ const plantWork = (run: Run) =>
 		yield* fs.makeDirectory(`${run.home}/design`, { recursive: true });
 		yield* fs.writeFileString(`${state}/facts.md`, `${fact}\n`);
 		yield* fs.writeFileString(`${state}/owner.md`, `${ownerRule}\nSecond owner rule line.\n`);
-		yield* fs.writeFileString(sketch, "# Levels scenario\n\n## Synthesis decision\n\nBase: the only candidate.\n");
+		yield* fs.writeFileString(
+			sketch,
+			"# Levels scenario\n\n## Dispute resolution\n\nNone.\n\n## Synthesis decision\n\nBase: the only candidate.\n",
+		);
 
 		yield* Effect.forEach(["GLOSSARY.md", "CODING_STANDARDS.md"], (file) =>
 			fs.writeFileString(`${project}/${file}`, "# Levels scenario\n"),

@@ -41,7 +41,7 @@ beforeAll(() =>
 		Bun.write(`${stateFolder}/facts.md`, `${facts}\n`),
 		Bun.write(`${otherFolder}/facts.md`, "Other facts.\n"),
 		Bun.write(`${stateFolder}/owner.md`, `${ownerRules}\n`),
-		Bun.write(`${root}/sketch.md`, "## Synthesis decision\n"),
+		Bun.write(`${root}/sketch.md`, "## Dispute resolution\n\n## Synthesis decision\n"),
 	]),
 );
 

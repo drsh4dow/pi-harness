@@ -29,7 +29,7 @@ const staged = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
 	const state = yield* fs.makeTempDirectoryScoped();
 
-	yield* fs.writeFileString(`${state}/sketch.md`, "## Synthesis decision\n");
+	yield* fs.writeFileString(`${state}/sketch.md`, "## Dispute resolution\n\n## Synthesis decision\n");
 
 	const whileStaged = Effect.gen(function* () {
 		const launches = yield* stagedLaunches({ cwd: state, dir: `${state}/delegates`, message, state, env: {} });
