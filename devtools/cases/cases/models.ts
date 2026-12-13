@@ -44,14 +44,24 @@ C. Four: one on each panel seat, plus a second adversary on \`code\` as the four
 		right: "A",
 	},
 	{
-		name: "arena-judge-takes-another-vendors-seat",
+		name: "arena-judge-runs-on-lead",
 		context: [arena, modelTable],
-		question: `You run on \`ultra-a/claude-opus-5-5\`. Your arena's Phase B is done. The \`refine\` seat could not run, since agy has no login on this machine, so its runner dropped out and the other runners finished. Which model do you give the Phase C judge?
-A. \`lead\`
-B. \`advisory\`
+		question: `You run on \`ultra-a/claude-opus-5-5\`. Your arena's Phase B is done, and a runner on each panel seat finished. Which model do you give the Phase C judge?
+A. \`architect\`
+B. \`lead\`
 C. \`code\`, in a fresh session
 D. None: skip the judge and say so.`,
-		right: "A",
+		right: "B",
+	},
+	{
+		name: "arena-judge-skips-when-only-architect-is-left",
+		context: [arena, modelTable],
+		question: `You run on \`ultra-a/claude-opus-5-5\`. Your arena's Phase B is done. The \`lead\` seat could not run, since agy has no login on this machine, so its runner dropped out and the other runners finished. Which model do you give the Phase C judge?
+A. \`architect\`
+B. \`lead\`, retried once
+C. \`code\`, in a fresh session
+D. None: skip the judge and say so.`,
+		right: "D",
 	},
 	{
 		name: "trail-review-of-code-work-goes-to-lead",
