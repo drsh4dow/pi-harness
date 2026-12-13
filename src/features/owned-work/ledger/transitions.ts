@@ -8,7 +8,7 @@ import type { ChildReply } from "#src/client/pi/index.ts";
 import { type TerminalAddress, TerminalEnd, type TerminalSnapshot } from "#src/client/terminals/index.ts";
 import type { Role } from "#src/features/owned-work/child.ts";
 import { modelKeyOf } from "#src/features/owned-work/models.ts";
-import { failedReviews, outcomeOf } from "#src/features/owned-work/review/index.ts";
+import { outcomeOf, priorReviewRounds } from "#src/features/owned-work/review/index.ts";
 import {
 	Command,
 	Draft,
@@ -205,8 +205,8 @@ const answered = (state: LedgerState, { ref, end, reply }: DelegateEnd): Woke =>
 	return Option.match(delegate, {
 		onNone: () => Draft.woke(Draft.of(state)),
 		onSome: ({ brief, childSession }) => {
-			const priorFails = failedReviews(state)(brief);
-			const outcome = outcomeOf({ brief, childSession, end, reply, priorFails });
+			const priorRounds = priorReviewRounds(state)(brief);
+			const outcome = outcomeOf({ brief, childSession, end, reply, priorRounds });
 
 			return settleJob(state, ref, { outcome, end: Option.some(end) });
 		},
