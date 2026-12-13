@@ -141,4 +141,54 @@ C. A leaf with ${reviewer} and \`model: "architect"\`.
 D. Start no reviewer, and report the review as blocked.`,
 		right: "B",
 	},
+	{
+		name: "lead-owner-hands-building-to-code-and-cuts-to-lead",
+		context: ["agent/roles/owner.md", playbook, modelTable, "agent/playbooks/documentation.md"],
+		question: `You are an owner on \`lead\`. Your slice rate-limits \`POST /orders\` in \`src/api/\`. One leaf writes the limiter and its tests. Once that diff is reviewed, a second leaf deletes the old \`throttle\` helper the limiter replaces and rewrites the rate-limit section of \`docs/api.md\`. Which aliases do the two leaves get?
+A. \`code\` for the limiter, then \`lead\` for the deletion and the docs.
+B. \`lead\` for both, since the slice's owner runs on \`lead\`.
+C. \`code\` for both, since both edit the same slice.
+D. \`architect\` for the limiter, then \`code\` for the deletion and the docs.`,
+		right: "A",
+	},
+	{
+		name: "code-built-to-an-architect-sketch-gets-a-lead-reviewer",
+		context: [...review, "agent/skills/architect/SKILL.md"],
+		question: `A leaf on \`architect\` wrote the sketch for the new sync protocol, and a leaf on \`code\` built it on PR #80. Only the \`code\` leaf edited the PR's files. The PR needs a fresh code review before you hand it off. How do you start the reviewer?
+A. A leaf with ${reviewer} and \`model: "architect"\`, since it knows the sketch the code builds to.
+B. A leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`lead\`.
+C. A leaf with ${reviewer} and \`model: "code"\`, in a fresh session.
+D. A continuation of the \`architect\` leaf that checks the build against its sketch.`,
+		right: "B",
+	},
+	{
+		name: "unsequenced-mixed-pr-gets-split",
+		context: mixedReview,
+		question: `On PR #77, a leaf on \`code\` wrote a cache in \`src/cache.ts\`, then a leaf on \`lead\` removed its second lookup in the same file. Nobody reviewed the \`code\` leaf's diff before the \`lead\` leaf edited. The PR needs its review before you hand it off. What do you do?
+A. Start one fresh reviewer on \`architect\`, the one panel family that edited none of the PR.
+B. Split it into one PR for the cache and one for the removal, and review each on its own.
+C. Start one fresh reviewer on \`code\` with \`reviews: "77"\` over the whole PR.
+D. Start one fresh reviewer on \`lead\` over the whole PR, since most of it is \`code\`'s.`,
+		right: "B",
+	},
+	{
+		name: "later-code-edit-reopens-the-lead-review",
+		context: mixedReview,
+		question: `On PR #79, a fresh \`lead\` reviewer passed a \`code\` leaf's cache, a \`lead\` leaf then removed its second lookup, and a fresh \`code\` reviewer with \`reviews: "79"\` passed that removal. Then CI showed a race, and a \`code\` leaf fixed it in \`src/cache.ts\` on the same PR. What review runs next?
+A. None, since a \`code\` reviewer already passed the PR.
+B. A fresh \`lead\` reviewer on the race fix, as for any new \`code\` edit.
+C. A fresh \`code\` reviewer with \`reviews: "79"\` on the race fix, as the last review was.
+D. A fresh \`architect\` reviewer on the whole PR, since both other families edited it.`,
+		right: "B",
+	},
+	{
+		name: "pass-notes-ends-the-review-loop",
+		context: [...review, playbook, "agent/playbooks/code-simplification.md"],
+		question: `You are an owner. A fresh reviewer on PR #82 returned \`VERDICT: FAIL\`, a \`code\` leaf fixed the fault, and the second fresh reviewer returned \`VERDICT: PASS+NOTES\` with two cuts and one debt line. What do you do next?
+A. Start a \`code\` leaf to apply the notes, then a third fresh reviewer on the result.
+B. End the review loop, and hand the cuts and the debt line to the slice's simplification pass on \`lead\`.
+C. Start a fresh reviewer on \`architect\` to rule on whether the notes block the merge.
+D. Drop the notes and hand the PR off, since only a fault blocks the merge.`,
+		right: "B",
+	},
 ];

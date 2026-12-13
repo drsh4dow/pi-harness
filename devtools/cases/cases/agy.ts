@@ -39,4 +39,13 @@ C. The rewrite gets \`code\`, the scenario run gets \`architect\`, and the code 
 D. The rewrite gets \`code\`, the scenario run gets \`code\`, and the code review gets \`code\` in a fresh session.`,
 		right: "B",
 	},
+	{
+		name: "agy-root-starts-a-lead-owner",
+		context: [...agyRoot, "src/features/owned-work/models.ts"],
+		question: `You start one owner with \`ow delegate --role owner\` for a backend slice: add pagination to \`GET /orders\` in \`src/api/\`, with its tests. The user named no model for it. Which \`--model\` does the call pass?
+A. \`--model code\`, since the slice is implementation.
+B. \`--model lead\`
+C. \`--model architect\`, since an owner plans the slice.`,
+		right: "B",
+	},
 ];

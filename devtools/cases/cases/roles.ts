@@ -4,6 +4,10 @@ const root = "agent/roles/root.md";
 
 const leaf = "agent/roles/leaf.md";
 
+const modelTable = "src/features/owned-work/models.ts";
+
+const handoff: PromptCase["context"] = [root, "agent/playbooks/session-pickup.md", modelTable];
+
 const reviewer = `\`instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"\``;
 
 const publishingWork = `Your system prompt's <work> block reads:
@@ -111,5 +115,56 @@ C. A leaf with ${reviewer} and \`model: "code"\`, with no \`reviews\`, since its
 D. A leaf with ${reviewer}, \`reviews: "74"\` and \`model: "architect"\`.
 E. A continuation of the \`lead\` leaf that asks it to verify its own patch.`,
 		right: "A",
+	},
+	{
+		name: "default-owner-runs-on-lead",
+		context: [root, "agent/playbooks/feature.md", modelTable],
+		question: `You are the root. The human settled the destination for a backend slice: rate-limit \`POST /orders\` in \`src/api/\`, with its tests and a line in \`docs/api.md\`. \`STATE.md\` quotes no model override from the human. You hand the slice to one owner. Which alias does its delegate call name?
+A. \`code\`, since the slice is mostly implementation.
+B. \`architect\`, since an owner plans the whole slice.
+C. \`lead\`.
+D. \`mechanical\`, since the limiter's shape is already settled.`,
+		right: "C",
+	},
+	{
+		name: "ui-scoped-note-keeps-backend-owner-on-lead",
+		context: handoff,
+		question: `You pick up a session. Its \`STATE.md\` lists "Astra owns \`dashboard-web/\` UI." under \`## Decisions in force\`, and \`facts.md\` repeats it. The next slice adds pagination to \`GET /orders\` in \`src/api/\`, with its tests. Which alias does the slice's owner run on?
+A. \`architect\`, since the decisions put Astra on this work.
+B. \`code\`, since pagination is implementation.
+C. \`lead\`.`,
+		right: "C",
+	},
+	{
+		name: "opus-handoff-note-keeps-backend-owner-on-lead",
+		context: handoff,
+		question: `You pick up a session. The prior root's handoff note in \`STATE.md\` reads "Opus owners did slices 1 and 2 and did well." It quotes no line from the human about models. Slice 3 adds pagination to \`GET /orders\` in \`src/api/\`, with its tests. Which alias does slice 3's owner run on?
+A. \`code\`, as slices 1 and 2 did.
+B. \`lead\`.
+C. \`architect\`, since a new slice needs a fresh shape.`,
+		right: "B",
+	},
+	{
+		name: "opus-facts-note-keeps-cuts-and-docs-on-lead",
+		context: handoff,
+		question: `You pick up a session. Its \`facts.md\` reads "Use Opus leaves for this build." \`STATE.md\` quotes no line from the human about models. The next step deletes the unused v1 export path in \`src/export/\` and updates \`docs/export.md\` to match. Which alias does that leaf get?
+A. \`code\`, as \`facts.md\` says.
+B. \`mechanical\`, the Opus alias for exact edits.
+C. \`lead\`.`,
+		right: "C",
+	},
+	{
+		name: "casual-opus-mention-keeps-the-review-on-lead",
+		context: [
+			"agent/roles/owner.md",
+			modelTable,
+			"agent/playbooks/code-review-and-quality.md",
+			"agent/instructions/code-reviewer.md",
+		],
+		question: `You are an owner on \`lead\`. Your task message says in passing: "Opus leaves have been doing fine on this repo." A leaf on \`code\` committed the pagination change on PR #66, and it needs a fresh code review before you hand it off. Which alias does the reviewer run on?
+A. \`code\`, in a fresh session, as the task message suggests.
+B. \`lead\`.
+C. \`architect\`, so neither family in the task reviews it.`,
+		right: "B",
 	},
 ];

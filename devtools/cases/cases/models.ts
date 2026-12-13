@@ -120,7 +120,7 @@ C. One leaf on \`code\` that writes the fix and shows the profile before and aft
 	},
 	{
 		name: "deletion-goes-straight-to-lead",
-		context: [feature, modelTable],
+		context: [feature, "agent/playbooks/deprecation-and-migration.md", modelTable],
 		question: `You are an owner. Your slice deletes the v1 import path in \`src/import/\`. No caller has passed \`version: 1\` since last year, and the v2 tests must keep passing. How do you hand off the edit?
 A. A leaf on \`code\` that deletes it, then a leaf on \`lead\` that looks for more to cut.
 B. One leaf on \`lead\` that deletes the path and its helpers and shows the v2 tests still pass.
@@ -129,7 +129,7 @@ C. One leaf on \`mechanical\`, since deleting code needs no judgment.`,
 	},
 	{
 		name: "release-notes-go-straight-to-lead",
-		context: [root, params, modelTable],
+		context: [root, params, "agent/playbooks/documentation.md", modelTable],
 		question: `The user asks for the v2.3 release notes in \`docs/releases/2.3.md\`, for people who run the CLI. The facts are in \`CHANGELOG.md\`, and readers should rerun \`pi doctor\` after they upgrade. How do you get them written?
 A. One leaf on \`lead\`, briefed with the audience, the facts, what to leave out and the action readers take.
 B. A leaf on \`code\` that drafts them, then a leaf on \`lead\` that rewrites the draft.
@@ -162,5 +162,34 @@ A. Run \`grep -rl\` yourself and report the count.
 B. Start a leaf on \`mechanical\` to sweep the files and count them.
 C. Start a leaf on \`code\` to find and count them.`,
 		right: "A",
+	},
+	{
+		name: "review-lanes-of-code-work-run-on-lead",
+		context: [swarm, modelTable, "agent/playbooks/code-review-and-quality.md"],
+		question: `Leaves on \`code\` wrote PR #61. You run a swarm of three review lanes on it: correctness, security and tests. Which model alias does each lane get?
+A. One lane per panel seat: \`lead\`, \`architect\` and \`code\`.
+B. \`lead\` for all three.
+C. \`architect\` for all three, since it edited none of the PR.
+D. \`code\` for all three, each in a fresh session.`,
+		right: "B",
+	},
+	{
+		name: "babysit-owner-runs-on-lead",
+		context: ["agent/playbooks/babysit.md", root, modelTable],
+		question: `You are the root. PR #84 has two failing CI jobs and three open review threads. You hand it to one owner that runs \`playbooks/babysit.md\` in \`drive\` mode. Which alias does the owner's call name?
+A. \`architect\`, since it designed the PR's shape.
+B. \`code\`, since the fixes are debugging.
+C. \`lead\`.`,
+		right: "C",
+	},
+	{
+		name: "branch-collapse-refactor-goes-to-lead",
+		context: ["agent/playbooks/refactoring.md", modelTable],
+		question: `You are an owner. Your slice replaces the seven-branch \`if\` chain in \`src/router.ts\` with one lookup table, with the same routes and a pin test that stays green. Which alias does the leaf that makes the edit get?
+A. \`code\`
+B. \`lead\`
+C. \`mechanical\`
+D. \`architect\``,
+		right: "B",
 	},
 ];
