@@ -66,9 +66,9 @@ const roleDescription = (roles: ReadonlyArray<ChildRole>) =>
 
 const words = (description: string) => Type.Optional(Type.String({ pattern: String.raw`\S`, description }));
 
-const sketchHeading = "## Synthesis decision";
+const sketchHeadings = ["## Synthesis decision", "## Dispute resolution"];
 
-export const designChoice = `the path of a sketch file that holds \`${sketchHeading}\`, which the owner builds to, or \`yours\`, which leaves the shape to the owner`;
+export const designChoice = `the path of a sketch file that holds the heading lines \`${Arr.join(sketchHeadings, "` and `")}\`, which the owner builds to, or \`yours\`, which leaves the shape to the owner`;
 
 const designParam = Type.String({
 	pattern: String.raw`\S`,
@@ -190,9 +190,14 @@ const designOf = Effect.fn("designOf")(function* (cwd: string, named: string) {
 		BadDelegate.make({ why: `cannot read design sketch ${named}: ${why}` }),
 	);
 
-	return /^## Synthesis decision\s*$/mu.test(text)
+	const lines = Arr.map(Str.split(text, "\n"), Str.trimEnd);
+	const missing = Arr.findFirst(sketchHeadings, (heading) => !Arr.contains(lines, heading));
+
+	return Option.isNone(missing)
 		? Design.cases.Sketch.make({ path })
-		: yield* BadDelegate.make({ why: `design sketch ${named} holds no \`${sketchHeading}\`: name ${designChoice}` });
+		: yield* BadDelegate.make({
+				why: `design sketch ${named} holds no \`${missing.value}\` line: name ${designChoice}`,
+			});
 });
 
 interface RoleChoice {

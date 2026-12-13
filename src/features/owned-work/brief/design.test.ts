@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, test } from "bun:test";
 
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Rec from "effect/Record";
 
 import { Design } from "#src/client/pi/index.ts";
 import { type BriefRow, handed, refused, runBriefRow } from "#src/features/owned-work/brief.fixture.ts";
@@ -8,15 +10,17 @@ import { designChoice } from "./brief.ts";
 
 const folder = `${Bun.env["TMPDIR"] ?? "/tmp"}/owned-work-design-test-${String(process.pid)}`;
 
-beforeAll(() =>
-	Promise.all([
-		Bun.write(`${folder}/sketch.md`, "# Retry cap\n\n## Synthesis decision\n\nBase: one.\n"),
-		Bun.write(
-			`${folder}/draft.md`,
-			"# Retry cap\n\nNo decision yet. A later ## Synthesis decision heading goes here.\n",
-		),
-	]),
-);
+const sketches = {
+	"sketch.md": "# Retry cap\n\n## Dispute resolution\n\nNone.\n\n## Synthesis decision\n\nBase: one.\n",
+	"crlf.md": "# Retry cap\r\n\r\n## Dispute resolution\r\n\r\nNone.\r\n\r\n## Synthesis decision\r\n",
+	"undecided.md": "# Retry cap\n\n## Dispute resolution\n\nNone.\n",
+	"undisputed.md": "# Retry cap\n\n## Synthesis decision\n\nBase: one.\n",
+	"draft.md": "# Retry cap\n\nNo decision yet.\n",
+	"prose.md":
+		"# Retry cap\n\nA later ## Synthesis decision heading goes here, after a ## Dispute resolution heading.\n",
+};
+
+beforeAll(() => Promise.all(Arr.map(Rec.toEntries(sketches), ([file, text]) => Bun.write(`${folder}/${file}`, text))));
 
 afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${folder}`.quiet())));
 
@@ -38,10 +42,28 @@ const designRows: ReadonlyArray<BriefRow> = [
 		expect: refused(`cannot read design sketch ${folder}/missing.md: NotFound`),
 	},
 	{
-		name: "a design sketch without a synthesis decision is a tool error",
-		call: { name: "m", message: "m", role: "owner", model: "quick", design: `${folder}/draft.md` },
-		expect: refused(`design sketch ${folder}/draft.md holds no \`## Synthesis decision\`: name ${designChoice}`),
+		name: "an owner handed a sketch with CRLF line ends builds to it",
+		call: { name: "m", message: "m", role: "owner", model: "quick", design: `${folder}/crlf.md` },
+		expect: handed({ role: "owner", design: Design.cases.Sketch.make({ path: `${folder}/crlf.md` }) }),
 	},
+	{
+		name: "an owner whose design is yours needs no sketch file",
+		call: { name: "m", message: "m", role: "owner", model: "quick", design: "yours" },
+		expect: handed({ role: "owner", design: Design.cases.Yours.make({}) }),
+	},
+	...Arr.map(
+		[
+			{ file: "undecided.md", heading: "## Synthesis decision", lacks: "its synthesis decision" },
+			{ file: "undisputed.md", heading: "## Dispute resolution", lacks: "its dispute resolution" },
+			{ file: "draft.md", heading: "## Synthesis decision", lacks: "both headings" },
+			{ file: "prose.md", heading: "## Synthesis decision", lacks: "both heading lines, naming them only in prose" },
+		],
+		({ file, heading, lacks }): BriefRow => ({
+			name: `a design sketch that lacks ${lacks} is a tool error naming the first missing heading`,
+			call: { name: "m", message: "m", role: "owner", model: "quick", design: `${folder}/${file}` },
+			expect: refused(`design sketch ${folder}/${file} holds no \`${heading}\` line: name ${designChoice}`),
+		}),
+	),
 	{
 		name: "a leaf call that names a design is a tool error",
 		call: { name: "m", message: "m", role: "leaf", model: "quick", design: "yours" },
