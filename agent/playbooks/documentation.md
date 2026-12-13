@@ -6,6 +6,8 @@ when: Updating docs after an API or feature change, or recording why a design we
 
 **The code holds the what. The commit message holds the why.**
 
+Hand reader copy and docs straight to one leaf on `lead`, briefed with the audience, checked facts, what to leave out, and the action readers take. Hand implementation, tests, and independent verification to `code`. When `lead` edits docs after `code` on one PR, follow `playbooks/code-review-and-quality.md` for the phase-gated review.
+
 1. **Write the why in the commit message.** The title says what changed. The body says why when the diff cannot show it, such as an alternative you turned down, a measurement, a failure seen in a real run, or a dependency's behavior. The **why** skill reads these commits back later.
 2. **Keep the why out of the code.** Write no code comment, doc comments included. The comment gate's message names where a why goes, and the **no-comments** skill routes a comment that remains.
 3. **Document a public API where the repo keeps its contracts**, such as an OpenAPI spec, a docs site or the README. The types carry the signature.
