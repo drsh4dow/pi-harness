@@ -94,6 +94,16 @@ test.each([
 		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: "xhigh", readOnly: true },
 	},
 	{
+		name: "the dispute profile on lead starts a read-only leaf on antigravity at the alias's xhigh",
+		call: { ...fresh, instructionsFile: `${instructionsFolder}/dispute.md` },
+		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: "xhigh", readOnly: true },
+	},
+	{
+		name: "the comment-sicko profile on lead starts a leaf on antigravity at the alias's xhigh",
+		call: { ...fresh, instructionsFile: `${instructionsFolder}/comment-sicko.md` },
+		starts: { role: "leaf", model: "antigravity/gemini-4-neon", thinking: "xhigh", readOnly: false },
+	},
+	{
 		name: "the code-reviewer profile called with model architect starts a read-only leaf on openai-codex/gpt-6.3-astra at high",
 		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md`, model: "architect" },
 		starts: { role: "leaf", model: "openai-codex/gpt-6.3-astra", thinking: "high", readOnly: true },

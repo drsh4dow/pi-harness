@@ -1,5 +1,5 @@
 ---
-model: code
+model: lead
 readonly: true
 role: leaf
 ---
