@@ -36,6 +36,24 @@ export const conversationOf = ({ sent, received }: Spawn): Conversation => {
 	};
 };
 
+const FailedTool = Schema.Struct({
+	sessionUpdate: Schema.Literal("tool_call_update"),
+	status: Schema.Literal("failed"),
+	name: Schema.String,
+	rawInput: Schema.Record(Schema.String, Schema.Unknown),
+	rawOutput: Schema.String,
+});
+
+const FailedUpdate = Schema.Struct({
+	method: Schema.Literal("session/update"),
+	params: Schema.Struct({ update: FailedTool }),
+});
+
+const decodeFailed = Schema.decodeUnknownOption(Schema.fromJsonString(FailedUpdate));
+
+export const failedTools = ({ received }: Spawn) =>
+	Arr.map(Arr.getSomes(Arr.map(received, (line) => decodeFailed(line))), ({ params }) => params.update);
+
 const ToolCall = Schema.Struct({ name: Schema.String, args: Schema.Record(Schema.String, Schema.Unknown) });
 
 const Row = Schema.Struct({

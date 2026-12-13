@@ -6,10 +6,10 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { type Run, scenario } from "#devtools/driver/index.ts";
-import { conversationOf, transcriptOf } from "#src/features/agy/acp.fixture.ts";
-import { type Spawn, geminiDirOfRun, installShim, spawnsOf } from "#src/features/agy/agy.fixture.ts";
+import { conversationOf, failedTools, transcriptOf } from "#src/features/agy/acp.fixture.ts";
+import { type Spawn, geminiDirOfRun, installShim, socketOf, spawnsOf } from "#src/features/agy/agy.fixture.ts";
 import { refusalOf } from "#src/features/orchestrator-guard/index.ts";
-import { failedTools, promptTexts, sentCount, sh, socketOf } from "./frames.fixture.ts";
+import { promptTexts, sentCount, sh } from "./frames.fixture.ts";
 
 const quoteStart = "Work starts in the folder";
 
@@ -112,7 +112,7 @@ const hookClaims = Effect.fn("hookClaims")(function* (
 	{ spawn, readme }: { readonly spawn: Spawn; readonly readme: string },
 ) {
 	const fs = yield* FileSystem.FileSystem;
-	const failed = failedTools([spawn]);
+	const failed = failedTools(spawn);
 	const after = yield* fs.readFileString(readme);
 
 	const commits = Arr.filter(

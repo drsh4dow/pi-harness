@@ -14,7 +14,7 @@ import type { Ask } from "./run.ts";
 
 export const neonIdentity = "agy print/pi-case-v1/gemini-4-neon-low";
 
-const Printed = Schema.fromJsonString(Schema.Struct({ status: Schema.String, response: Schema.String }));
+const Printed = Schema.fromJsonString(Schema.Struct({ status: Schema.Literal("SUCCESS"), response: Schema.String }));
 
 const agentFileOf = (systemPrompt: string) =>
 	Arr.join(
@@ -58,7 +58,7 @@ export const askNeon = Effect.fn("askNeon")(function* ({ command = "agy" }: { re
 				"--output-format",
 				"json",
 				"--print-timeout",
-				"20s",
+				"25s",
 				"--print",
 				question,
 			];
@@ -78,10 +78,6 @@ export const askNeon = Effect.fn("askNeon")(function* ({ command = "agy" }: { re
 			const printed = yield* Schema.decodeEffect(Printed)(stdout).pipe(
 				Effect.mapError(() => ({ message: Str.trim(stdout) })),
 			);
-
-			if (printed.status !== "SUCCESS") {
-				return yield* Effect.fail({ message: Str.trim(stdout) });
-			}
 
 			return Str.trim(printed.response);
 		}).pipe(Effect.scoped);

@@ -1,13 +1,14 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import type { Run } from "#devtools/driver/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 import { linesOf } from "#src/primitives/text.ts";
 
-const runFolderOf = (run: Run) => Str.slice(0, -"/home".length)(run.home);
+export const runFolderOf = (run: Run) => Str.slice(0, -"/home".length)(run.home);
 
 export const geminiDirOfRun = (run: Run) => `${run.home}/.cache/pi-agent/agy/gemini`;
 
@@ -76,6 +77,13 @@ export const spawnsOf = Effect.fn("spawnsOf")(function* (run: Run) {
 
 	return yield* Effect.forEach(lines, (line) => spawnOf(run, line));
 });
+
+export const variableOf =
+	(name: string) =>
+	({ env }: Spawn) =>
+		Option.map(Arr.findFirst(env, Str.startsWith(`${name}=`)), Str.slice(name.length + 1));
+
+export const socketOf = variableOf("PI_OWNED_WORK_SOCK");
 
 export const startedIn = (terminals: ReadonlyArray<string>) => (spawn: Spawn) =>
 	Arr.some(terminals, (terminal) => Arr.contains(spawn.env, `HC_TERMINAL_ID=${terminal}`));
