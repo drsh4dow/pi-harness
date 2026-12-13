@@ -13,10 +13,17 @@ test("no files and no --all selects the cases on files changed since main, or si
 			const based = yield* requestOf(["--base", "HEAD~1", "--fresh", "--strict"]);
 
 			expect([plain, based]).toEqual([
-				{ policy: standard, fresh: false, sides: [workingTree], selection: { kind: "changed", base: "main" } },
+				{
+					policy: standard,
+					fresh: false,
+					models: ["opus"],
+					sides: [workingTree],
+					selection: { kind: "changed", base: "main" },
+				},
 				{
 					policy: strict,
 					fresh: true,
+					models: ["opus"],
 					sides: [{ kind: "ref", ref: "HEAD~1" }, workingTree],
 					selection: { kind: "changed", base: "HEAD~1" },
 				},
@@ -35,6 +42,30 @@ test("named files select by file, and --all selects every case", () =>
 				[{ kind: "ref", ref: "main" }, workingTree],
 				{ kind: "all" },
 			]);
+		}),
+	));
+
+test("--model picks opus, neon or both, and opus alone by default", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const requests = yield* Effect.forEach(
+				[[], ["--model", "opus"], ["--model", "neon", "a.md"], ["a.md", "--model", "both"]],
+				requestOf,
+			);
+
+			expect(Arr.map(requests, ({ models }) => models)).toEqual([["opus"], ["opus"], ["neon"], ["opus", "neon"]]);
+		}),
+	));
+
+test("--model with no value, an unknown value, or given twice is a usage error", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const errors = yield* Effect.forEach(
+				[["--model"], ["--model", "astra"], ["--model", "--all"], ["--model", "opus", "--model", "neon"]],
+				(argv) => Effect.flip(requestOf(argv)),
+			);
+
+			expect(Arr.map(errors, ({ _tag }) => _tag)).toEqual(["UsageError", "UsageError", "UsageError", "UsageError"]);
 		}),
 	));
 

@@ -1,16 +1,29 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { UsageError } from "#devtools/harness/index.ts";
 import { type Selection, type Side, type TrialPolicy, standard, strict, workingTree } from "./run.ts";
 
-const usage = "usage: bun run cases [--strict] [--fresh] [--base <git-ref>] [--all | <prompt-file>...]";
+const usage =
+	"usage: bun run cases [--strict] [--fresh] [--model opus|neon|both] [--base <git-ref>] [--all | <prompt-file>...]";
+
+type Model = "opus" | "neon";
+
+const modelsOf = {
+	opus: ["opus"],
+	neon: ["neon"],
+	both: ["opus", "neon"],
+} as const satisfies Record<string, ReadonlyArray<Model>>;
+
+const decodeModelChoice = Schema.decodeUnknownOption(Schema.Literals(["opus", "neon", "both"]));
 
 interface Request {
 	readonly policy: TrialPolicy;
 	readonly fresh: boolean;
+	readonly models: ReadonlyArray<Model>;
 	readonly sides: ReadonlyArray<Side>;
 	readonly selection: Selection;
 }
@@ -22,6 +35,7 @@ type Flag = (typeof flags)[number];
 interface Parsed {
 	readonly flags: ReadonlyArray<Flag>;
 	readonly base: Option.Option<string>;
+	readonly models: Option.Option<ReadonlyArray<Model>>;
 	readonly files: ReadonlyArray<string>;
 }
 
@@ -44,6 +58,19 @@ const parsedOf = (args: ReadonlyArray<string>, parsed: Parsed): Effect.Effect<Pa
 			: parsedOf(after, { ...parsed, base: Option.some(ref) });
 	}
 
+	if (arg === "--model") {
+		const [value, ...after] = rest;
+
+		if (Option.isSome(parsed.models)) {
+			return misused("--model is given twice");
+		}
+
+		return Option.match(decodeModelChoice(value), {
+			onNone: () => misused("--model takes opus, neon or both"),
+			onSome: (choice) => parsedOf(after, { ...parsed, models: Option.some(modelsOf[choice]) }),
+		});
+	}
+
 	if (isFlag(arg)) {
 		return parsedOf(rest, { ...parsed, flags: Arr.append(parsed.flags, arg) });
 	}
@@ -64,12 +91,13 @@ const selectionOf = ({ flags: given, base, files }: Parsed): Effect.Effect<Selec
 };
 
 export const requestOf = Effect.fn("requestOf")(function* (argv: ReadonlyArray<string>) {
-	const parsed = yield* parsedOf(argv, { flags: [], base: Option.none(), files: [] });
+	const parsed = yield* parsedOf(argv, { flags: [], base: Option.none(), models: Option.none(), files: [] });
 	const selection = yield* selectionOf(parsed);
 
 	return {
 		policy: Arr.contains(parsed.flags, "--strict") ? strict : standard,
 		fresh: Arr.contains(parsed.flags, "--fresh"),
+		models: Option.getOrElse(parsed.models, (): ReadonlyArray<Model> => ["opus"]),
 		sides: Option.match(parsed.base, {
 			onNone: (): ReadonlyArray<Side> => [workingTree],
 			onSome: (ref): ReadonlyArray<Side> => [{ kind: "ref", ref }, workingTree],
