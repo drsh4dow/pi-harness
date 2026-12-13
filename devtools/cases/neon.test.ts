@@ -101,6 +101,17 @@ test("a JSON error payload with no stderr fails with the payload, on a non-zero 
 		}),
 	));
 
+test("a zero exit with plain text on stdout fails with that text, trimmed", () =>
+	inTest(
+		Effect.gen(function* () {
+			const agy = yield* fakeAgy(String.raw`printf '  Please log in to continue.\n'`);
+
+			const failure = yield* Effect.flip(agy.ask(call));
+
+			expect(failure).toEqual({ message: "Please log in to continue." });
+		}),
+	));
+
 test("a non-zero exit fails with its stderr", () =>
 	inTest(
 		Effect.gen(function* () {

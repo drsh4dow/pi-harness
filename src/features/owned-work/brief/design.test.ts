@@ -16,6 +16,7 @@ const sketches = {
 	"undecided.md": "# Retry cap\n\n## Dispute resolution\n\nNone.\n",
 	"undisputed.md": "# Retry cap\n\n## Synthesis decision\n\nBase: one.\n",
 	"draft.md": "# Retry cap\n\nNo decision yet.\n",
+	"indented.md": "# Retry cap\n\n## Dispute resolution\n\nNone.\n\n  ## Synthesis decision\n\nBase: one.\n",
 	"prose.md":
 		"# Retry cap\n\nA later ## Synthesis decision heading goes here, after a ## Dispute resolution heading.\n",
 };
@@ -56,6 +57,7 @@ const designRows: ReadonlyArray<BriefRow> = [
 			{ file: "undecided.md", heading: "## Synthesis decision", lacks: "its synthesis decision" },
 			{ file: "undisputed.md", heading: "## Dispute resolution", lacks: "its dispute resolution" },
 			{ file: "draft.md", heading: "## Synthesis decision", lacks: "both headings" },
+			{ file: "indented.md", heading: "## Synthesis decision", lacks: "an unindented synthesis decision" },
 			{ file: "prose.md", heading: "## Synthesis decision", lacks: "both heading lines, naming them only in prose" },
 		],
 		({ file, heading, lacks }): BriefRow => ({

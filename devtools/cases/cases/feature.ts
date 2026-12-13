@@ -191,4 +191,24 @@ C. Start a fresh reviewer on \`architect\` to rule on whether the notes block th
 D. Drop the notes and hand the PR off, since only a fault blocks the merge.`,
 		right: "B",
 	},
+	{
+		name: "phase-two-pass-notes-goes-in-the-pr-body",
+		context: ["agent/playbooks/code-review-and-quality.md", "agent/playbooks/code-simplification.md"],
+		question: `You are an owner. On PR #84, a \`lead\` leaf ran the simplification pass after a reviewed \`code\` diff. The phase-2 \`code\` verifier with \`reviews: "84"\` then returned \`VERDICT: PASS+NOTES\` with one cut and one debt line. No other cut pass is scheduled before you hand the PR off. What do you do next?
+A. Start a \`lead\` leaf to apply the notes, then a fresh \`code\` verifier with \`reviews: "84"\` on its diff.
+B. List the cut and the debt line in the PR body, and hand the PR off.
+C. Start a \`code\` leaf to apply the notes, then a fresh \`lead\` reviewer on its diff.
+D. Drop the notes and hand the PR off, since \`PASS+NOTES\` holds no fault.`,
+		right: "B",
+	},
+	{
+		name: "phase-two-verifier-runs-after-the-pr-opens",
+		context: ["agent/playbooks/opening-a-pr.md", "agent/playbooks/code-review-and-quality.md"],
+		question: `You are an owner. A \`code\` leaf built the cache on branch \`feat/cache\`, a fresh \`lead\` reviewer passed its diff, and a \`lead\` leaf then ran the simplification pass. No PR exists yet. When does the phase-2 \`code\` verifier with \`reviews: <pr>\` run?
+A. Before you open the PR, so the PR opens ready with its verdict in hand.
+B. Right after you open the PR, since \`reviews\` names an open PR.
+C. After you open the PR with \`--draft\`, and before you mark it ready.
+D. Never, since the \`lead\` reviewer already passed the \`code\` diff.`,
+		right: "B",
+	},
 ];
