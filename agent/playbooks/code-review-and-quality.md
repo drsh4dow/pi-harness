@@ -12,12 +12,12 @@ Start a delegated reviewer as a fresh leaf with `instructionsFile: "~/.pi/agent/
 
 When `code` and `lead` both edit one PR, gate the review in two phases.
 
-1. **Phase 1.** Start a fresh `lead` reviewer on `code`'s diff without `reviews: <pr>`, so it does not record a verifier verdict. After that diff passes, have a `lead` leaf run the simplification or copy edit.
+1. **Phase 1.** Start a fresh `lead` reviewer on `code`'s diff without `reviews: <pr>`, so it does not record a verifier verdict. When a second phase-1 review of one PR returns `FAIL`, run the **interrogate** skill. After that diff passes, have a `lead` leaf run the simplification or copy edit.
 2. **Phase 2.** Start a fresh `code` reviewer with `reviews: <pr>` on `lead`'s diff to verify that behavior matches the SHA phase 1 reviewed.
 
 A later implementation edit reopens phase 1 with a fresh `lead` reviewer on the new diff. Split a mixed PR whose `code` diff was not reviewed before `lead` edited, and review each PR on its own. Keep a wave cut PR `lead`-only and review it on `code`.
 
-Stop the review loop on `PASS+NOTES`. Send its notes to a cut pass or a `playbooks/code-simplification.md` pass on `lead`, never to another repair round.
+Stop the review loop on `PASS+NOTES`. Send its notes to the next scheduled cut pass or `playbooks/code-simplification.md` pass on `lead`, never to another repair round. When no pass remains before handoff, list the notes in the PR body and stop.
 
 ## Steps
 
