@@ -41,6 +41,12 @@ const agyRoot = { PI_OWNED_WORK_ROLE: "root", [PI_OWNED_WORK_SOCK]: "/run/user/1
 
 const owner = { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_SLICE: "s" };
 
+const acpOwner = { ...owner, [PI_OWNED_WORK_AGY_AGENT]: "pi-owner", [PI_OWNED_WORK_AGY_LOG]: log };
+
+const ownerSession = Option.some(AgySession.cases.Owner.make({ logFile: "/state/delegates/d1.agy.log" }));
+
+const ownerSocket = { [PI_OWNED_WORK_SOCK]: "/run/user/1000/pi-ow-43.sock" };
+
 test.each([
 	{ name: "the root, which has no level and no role", env: {}, inPi: root, inAgy: Option.none() },
 	{ name: "the root, even with agy's variables", env: agyVariables, inPi: root, inAgy: Option.none() },
@@ -91,6 +97,43 @@ test.each([
 	{
 		name: "an owner with agy's variables",
 		env: { ...owner, ...agyVariables },
+		inPi: Option.none(),
+		inAgy: Option.none(),
+	},
+	{ name: "an ACP owner's pi", env: acpOwner, inPi: ownerSession, inAgy: Option.none() },
+	{
+		name: "an ACP owner's agy, stamped with its pi's control socket",
+		env: { ...acpOwner, ...ownerSocket },
+		inPi: ownerSession,
+		inAgy: ownerSession,
+	},
+	{
+		name: "an ACP owner with a blank control socket",
+		env: { ...acpOwner, [PI_OWNED_WORK_SOCK]: "  " },
+		inPi: ownerSession,
+		inAgy: Option.none(),
+	},
+	{
+		name: "an ACP owner with an empty level",
+		env: { ...acpOwner, ...ownerSocket, PI_OWNED_WORK_LEVEL: "" },
+		inPi: Option.none(),
+		inAgy: Option.none(),
+	},
+	{
+		name: "an ACP owner with no level, which pi takes as the root",
+		env: { ...acpOwner, ...ownerSocket, PI_OWNED_WORK_LEVEL: undefined },
+		inPi: root,
+		inAgy: Option.none(),
+	},
+	{
+		name: "an ACP owner without a log file",
+		env: { ...acpOwner, ...ownerSocket, [PI_OWNED_WORK_AGY_LOG]: "" },
+		inPi: Option.none(),
+		inAgy: Option.none(),
+	},
+	{
+		name: "a leaf on the owner agent",
+		env: { ...leafLevel, ...ownerSocket, [PI_OWNED_WORK_AGY_AGENT]: "pi-owner", [PI_OWNED_WORK_AGY_LOG]: log },
 		inPi: Option.none(),
 		inAgy: Option.none(),
 	},
@@ -148,7 +191,14 @@ const launchOf = (launched: Launched, env: Readonly<Record<string, string | unde
 		env,
 	});
 
-test.each([rootLaunched, { agent: "pi-leaf" }, { agent: "pi-read-only" }] satisfies ReadonlyArray<Launched>)(
+const ownerLaunched: Launched = { agent: "pi-owner", controlSocket: ownerSocket[PI_OWNED_WORK_SOCK] };
+
+test.each([
+	rootLaunched,
+	ownerLaunched,
+	{ agent: "pi-leaf" },
+	{ agent: "pi-read-only" },
+] satisfies ReadonlyArray<Launched>)(
 	"agy acp starts as $agent on the isolated gemini dir without permission prompts, with the skill mask and its log file",
 	(launched) => {
 		expect(launchOf(launched, leafEnv).args).toEqual([
@@ -205,6 +255,31 @@ test("a root's agy is stamped PI_OWNED_WORK_ROLE=root and its pi's control socke
 			PATH: "/pi/agent/bin:/usr/bin",
 		},
 		inAgy: root,
+	});
+});
+
+test("an ACP owner's agy is stamped PI_OWNED_WORK_ROLE=owner and its own pi's control socket in place of an inherited one, keeps its level, agent, log and brief, and decodes as the owner in agy", () => {
+	const inherited = {
+		...acpOwner,
+		HOME: "/home/u",
+		PATH: "/usr/bin",
+		ANTIGRAVITY_CONVERSATION_ID: "c1",
+		[PI_OWNED_WORK_BRIEF]: "/state/delegates/d1.brief.json",
+		[PI_OWNED_WORK_SOCK]: rootSocket,
+	};
+
+	const { env } = launchOf(ownerLaunched, inherited);
+
+	expect({ env, inAgy: agySessionInAgy(env) }).toEqual({
+		env: {
+			...acpOwner,
+			HOME: "/home/u",
+			[PI_OWNED_WORK_BRIEF]: "/state/delegates/d1.brief.json",
+			PI_OWNED_WORK_ROLE: "owner",
+			...ownerSocket,
+			PATH: "/pi/agent/bin:/usr/bin",
+		},
+		inAgy: ownerSession,
 	});
 });
 

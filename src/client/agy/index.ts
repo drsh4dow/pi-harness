@@ -31,6 +31,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 export const AgySession = Schema.TaggedUnion({
 	Root: {},
+	Owner: { logFile: Schema.NonEmptyString },
 	Leaf: { agent: LeafAgent, logFile: Schema.NonEmptyString },
 });
 
@@ -49,17 +50,37 @@ const leafOf = (env: Env): Option.Option<AgySession> =>
 		AgySession.cases.Leaf.make({ agent: leaf[PI_OWNED_WORK_AGY_AGENT], logFile: leaf[PI_OWNED_WORK_AGY_LOG] }),
 	);
 
+const decodeOwnerEnv = Schema.decodeUnknownOption(
+	Schema.Struct({
+		PI_OWNED_WORK_LEVEL: Schema.NonEmptyString,
+		PI_OWNED_WORK_ROLE: Schema.Literal("owner"),
+		[PI_OWNED_WORK_AGY_AGENT]: Schema.Literal("pi-owner"),
+		[PI_OWNED_WORK_AGY_LOG]: Schema.NonEmptyString,
+	}),
+);
+
+const ownerOf = (env: Env): Option.Option<AgySession> =>
+	Option.map(decodeOwnerEnv(env), (owner) => AgySession.cases.Owner.make({ logFile: owner[PI_OWNED_WORK_AGY_LOG] }));
+
 const root = AgySession.cases.Root.make({});
 
 const hasNoLevel = (env: Env) => env["PI_OWNED_WORK_LEVEL"] === undefined;
 
 export const agySessionInPi = (env: Env): Option.Option<AgySession> =>
-	hasNoLevel(env) ? Option.some(root) : leafOf(env);
+	hasNoLevel(env) ? Option.some(root) : Option.orElse(ownerOf(env), () => leafOf(env));
 
 const hasControlSocket = (env: Env) => Str.isNonEmpty(Str.trim(env[PI_OWNED_WORK_SOCK] ?? ""));
 
+const orchestratorInAgy = (env: Env): Option.Option<AgySession> => {
+	if (!hasControlSocket(env)) {
+		return Option.none();
+	}
+
+	return hasNoLevel(env) && env["PI_OWNED_WORK_ROLE"] === "root" ? Option.some(root) : ownerOf(env);
+};
+
 export const agySessionInAgy = (env: Env): Option.Option<AgySession> =>
-	hasNoLevel(env) && env["PI_OWNED_WORK_ROLE"] === "root" && hasControlSocket(env) ? Option.some(root) : leafOf(env);
+	Option.orElse(orchestratorInAgy(env), () => leafOf(env));
 
 export const geminiDirOf = (cacheHome: string): string => `${cacheHome}/pi-agent/agy/gemini`;
 
@@ -93,11 +114,15 @@ const pathWith = (binDir: string, env: Env) => {
 	return path === "" ? binDir : `${binDir}:${path}`;
 };
 
-type Launched = { readonly agent: "pi-root"; readonly controlSocket: string } | { readonly agent: LeafAgent };
+type Launched =
+	| { readonly agent: "pi-root" | "pi-owner"; readonly controlSocket: string }
+	| { readonly agent: LeafAgent };
+
+const orchestratorRole = { "pi-root": "root", "pi-owner": "owner" } as const;
 
 const roleEnvOf = (launched: Launched): Readonly<Record<string, string>> =>
-	launched.agent === "pi-root"
-		? { PI_OWNED_WORK_ROLE: "root", [PI_OWNED_WORK_SOCK]: launched.controlSocket }
+	launched.agent === "pi-root" || launched.agent === "pi-owner"
+		? { PI_OWNED_WORK_ROLE: orchestratorRole[launched.agent], [PI_OWNED_WORK_SOCK]: launched.controlSocket }
 		: { PI_OWNED_WORK_ROLE: "leaf" };
 
 const notPassedOn = (key: string) => Str.startsWith("ANTIGRAVITY_")(key) || key === PI_OWNED_WORK_SOCK;

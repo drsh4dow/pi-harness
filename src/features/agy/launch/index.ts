@@ -48,6 +48,11 @@ const launchedAndLog = ({
 					logFile: rootLogOf({ sessionFile: file, sessionId: id, cacheHome }),
 				}),
 			),
+		Owner: ({ logFile }) =>
+			Effect.succeed({
+				launched: { agent: "pi-owner" as const, controlSocket: controlSocketOf({ env, owner: ownProcess() }) },
+				logFile,
+			}),
 		Leaf: ({ agent, logFile }) => Effect.succeed({ launched: { agent }, logFile }),
 	});
 

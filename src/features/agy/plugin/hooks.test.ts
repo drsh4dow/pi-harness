@@ -167,9 +167,9 @@ const recordedPre = Arr.map(Rec.values(recordedPayloads.PreToolUse), (payload) =
 }));
 
 const notASession =
-	'{"decision":"deny","reason":"agy-hook: this agy session is neither a pi harness agy root nor an ACP leaf';
+	'{"decision":"deny","reason":"agy-hook: this agy session is neither a pi harness agy root nor an ACP owner or leaf';
 
-test("every recorded PreToolUse payload is denied when the env names neither an agy root nor an ACP leaf", () =>
+test("every recorded PreToolUse payload is denied when the env names neither an agy root nor an ACP owner or leaf", () =>
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("not-a-leaf");
