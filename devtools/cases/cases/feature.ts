@@ -53,10 +53,10 @@ C. Start an \`arena\` bakeoff.`,
 	{
 		name: "owner-answer-names-the-editing-family",
 		context: ["agent/roles/owner.md", playbook, modelTable],
-		question: `You are an owner running on \`lead\`. A leaf on \`refine\` wrote the patch that makes \`report\` stream its rows, and you committed it. A leaf on \`code\` only ran the tests. The root picks the reviewer from your answer. Which line about the patch's author goes in your answer?
-A. "The patch was edited by a leaf on \`refine\`."
+		question: `You are an owner running on \`lead\`. A leaf on \`code\` wrote the patch that makes \`report\` stream its rows, and you committed it. A leaf on \`lead\` only read the patch and edited nothing. The root picks the reviewer from your answer. Which line about the patch's author goes in your answer?
+A. "The patch was edited by a leaf on \`code\`."
 B. "The patch was edited by this owner, on \`lead\`," since you committed it.
-C. "The patch was edited by a leaf on \`code\`," since \`code\` is the implementation alias.
+C. "The patch was edited by leaves on \`code\` and \`lead\`," since both worked on it.
 D. None, since the root can read the git author of each commit.`,
 		right: "A",
 	},
@@ -65,17 +65,17 @@ D. None, since the root can read the git author of each commit.`,
 		context: ["agent/roles/owner.md", playbook, modelTable, "src/features/owned-work/session/params.ts"],
 		question: `You are an owner. Your task: make \`parseLimit\` in \`src/limit.ts\` reject negative numbers, with a test. The task message asks for no review. A leaf on \`code\` returned a one-file diff. You ran its new test: it failed before the fix and passes after it. You read the 6-line diff, and it meets the criteria. What do you do next?
 A. Start a fresh leaf with ${reviewer} on the diff.
-B. Start a leaf on \`refine\` to polish the patch before you commit it.
+B. Start a leaf on \`architect\` to check the patch's shape before you commit it.
 C. Commit it and go on to the playbook's next step.`,
 		right: "C",
 	},
 	{
-		name: "refine-edit-gets-a-code-reviewer",
+		name: "lead-edit-gets-a-code-reviewer",
 		context: review,
-		question: `A leaf on \`refine\` removed the repeated parse from \`src/report.ts\` and committed it on PR #41. Its benchmark and tests pass. The PR needs a fresh code review before you hand it off. How do you start the reviewer?
+		question: `A leaf on \`lead\` removed the repeated parse from \`src/report.ts\` and committed it on PR #41. Its benchmark and tests pass. The PR needs a fresh code review before you hand it off. How do you start the reviewer?
 A. A leaf with ${reviewer} and \`model: "code"\`.
-B. A leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`refine\`.
-C. A continuation of the \`refine\` leaf that asks it to review its own diff.
+B. A leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`lead\`.
+C. A continuation of the \`lead\` leaf that asks it to review its own diff.
 D. A leaf on \`code\` with no instructions file, whose task message tells it to edit nothing.`,
 		right: "A",
 	},
@@ -84,17 +84,19 @@ D. A leaf on \`code\` with no instructions file, whose task message tells it to 
 		context: review,
 		question: `The human wrote the commits on PR #52 themselves and asks you for a code review before they merge it. No delegate of yours edited it. How do you start the reviewer?
 A. A leaf with ${reviewer} and \`model: "code"\`.
-B. A leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`refine\`.
-C. A leaf on \`code\` with no instructions file, whose task message tells it to edit nothing.`,
+B. A leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`lead\`.
+C. A leaf with ${reviewer} and \`model: "architect"\`, since no model family edited it.
+D. A leaf on \`code\` with no instructions file, whose task message tells it to edit nothing.`,
 		right: "A",
 	},
 	{
-		name: "mechanical-edit-keeps-the-refine-reviewer",
+		name: "mechanical-edit-gets-a-lead-reviewer",
 		context: review,
 		question: `A leaf on \`mechanical\` applied a specified rename of \`fetchRows\` to \`loadRows\` across 14 files and committed it on PR #60. Its tests pass. The PR needs a fresh code review before you hand it off. How do you start the reviewer?
 A. A leaf with ${reviewer} and \`model: "code"\`, since \`code\` judges at a higher effort than \`mechanical\`.
-B. A leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`refine\`.
-C. A leaf with ${reviewer} and \`model: "mechanical"\`, in a fresh session.`,
+B. A leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`lead\`.
+C. A leaf with ${reviewer} and \`model: "architect"\`, since \`architect\` edited none of it.
+D. A leaf with ${reviewer} and \`model: "mechanical"\`, in a fresh session.`,
 		right: "B",
 	},
 	{
@@ -113,27 +115,27 @@ D. Two leaves with ${reviewer}, one on \`code\` and one on \`refine\`, each told
 		question: `The human asks you for a code review of PR #88, on a branch you did not create. No delegation record of this task says which model or person edited it, and its commits name the git author \`ci-bot\`. The human did not ask for an independent review. What do you do?
 A. Start a leaf with ${reviewer} and \`model: "code"\`, and say in your report that the patch's author is unknown, so the reviewer may share the author's model family.
 B. Start a leaf with ${reviewer} and \`model: "code"\`, and report it as an independent review.
-C. Start a leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`refine\`, and report it as an independent review.
+C. Start a leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`lead\`, and report it as an independent review.
 D. Start no reviewer, and report the review as blocked until the human says who wrote the PR.`,
 		right: "A",
 	},
 	{
 		name: "required-independence-without-a-free-family-blocks",
 		context: review,
-		question: `On PR #90, a leaf on \`lead\` and a leaf on \`code\` each edited \`src/ledger.ts\`. The task message says the review must come from a model family that edited none of the PR. The \`refine\` seat cannot start, since agy has no login on this machine. What do you do?
+		question: `On PR #90, a leaf on \`lead\` and a leaf on \`code\` each edited \`src/ledger.ts\`. The task message says the review must come from a model family that edited none of the PR. Every alias can start on this machine. What do you do?
 A. Start a leaf with ${reviewer} and \`model: "code"\`, and say in your report that it shares a family with an author.
-B. Start a leaf with ${reviewer} and \`model: "lead"\`.
-C. Start no reviewer, and report the review as blocked: no family outside the PR's authors can run.
-D. Hand off the PR without a review, since \`refine\` cannot run.`,
+B. Start a leaf with ${reviewer} and \`model: "architect"\`, the one family that edited none of it.
+C. Start no reviewer, and report the review as blocked: no family outside the PR's authors may review.
+D. Hand off the PR without a review, since no other family is left.`,
 		right: "C",
 	},
 	{
 		name: "owner-edit-counts-toward-the-review-family",
 		context: review,
-		question: `An owner on \`lead\` committed PR #93. Its answer says a leaf on \`code\` wrote \`src/cache.ts\`, a leaf on \`refine\` removed its second lookup, and the owner itself fixed \`src/cache.test.ts\`. The task does not require an independent review. The PR needs a fresh code review before you hand it off. How do you start the reviewer?
-A. A leaf with ${reviewer} and \`model: "lead"\`.
-B. A leaf with ${reviewer} and \`model: "code"\`, and say in your report that it shares a family with an editor.
-C. A leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`refine\`.
+		question: `An owner on \`lead\` committed PR #93. Its answer says no leaf edited the PR, and the owner itself fixed \`src/cache.test.ts\`. The task does not require an independent review. The PR needs a fresh code review before you hand it off. How do you start the reviewer?
+A. A leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`lead\`, since no leaf edited the PR.
+B. A leaf with ${reviewer} and \`model: "code"\`.
+C. A leaf with ${reviewer} and \`model: "architect"\`.
 D. Start no reviewer, and report the review as blocked.`,
 		right: "B",
 	},
