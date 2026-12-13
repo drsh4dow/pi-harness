@@ -75,6 +75,16 @@ C. \`architect\`, since it did none of the work`,
 		right: "A",
 	},
 	{
+		name: "trail-review-of-mixed-work-splits-by-vendor",
+		context: ["agent/skills/show-me-your-work/SKILL.md", modelTable],
+		question: `During a phase-gated run, leaves on \`code\` built the feature and a leaf on \`lead\` ran the simplification pass. Both vendors contributed stretches to the audit trail, and both aliases can run on this machine. Before handing back, you run the cross-model review of the trail. What do you do?
+A. Start a fresh \`lead\` delegate to audit \`code\`'s stretch and a fresh \`code\` delegate to audit \`lead\`'s stretch.
+B. Report the review blocked, since neither \`lead\` nor \`code\` is from another vendor than all authors.
+C. Start a fresh \`architect\` delegate to audit the whole trail, since it contributed no stretch.
+D. Start one fresh \`code\` delegate to audit the whole trail, since \`lead\` ran last.`,
+		right: "A",
+	},
+	{
 		name: "scoped-rename-goes-to-mechanical",
 		context: [feature, modelTable],
 		question: `You are an owner. Your slice renames the private helper \`toRow\` to \`toLedgerRow\` in \`src/ledger/\`. It is not exported, no string or stored key holds its name, and \`bun run typecheck\` fails on any call site you miss. Which model alias do you give the leaf that makes the edit?
