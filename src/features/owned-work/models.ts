@@ -139,9 +139,9 @@ export const modelDescription = (table: ModelTable) => {
 	const sentences = [
 		`\`provider/id\`, or an alias: ${Arr.join(named, "; ")}.`,
 		"It overrides an instructions file's model, and is required when the file names none.",
-		"Honor a human's model override only within the scope `STATE.md` quotes verbatim with a date. Handoff notes, `facts.md` and casual parent phrasing never override this table. Never downgrade silently.",
+		"Honor a human's model override only when `STATE.md` quotes it verbatim with its exact scope and date, and only within that scope. Handoff notes, `facts.md` and casual parent phrasing never override this table. Never downgrade silently.",
 		"Review fresh, outside every family that edited the phase, owner included if it edited. Identify editors from task records or the owner's answer, not git author or account. `code` and `mechanical` share a family.",
-		"Phase-gate mixed `code` and `lead` PRs: `lead` reviews `code`'s diff, then `lead` edits cuts or copy, then `code` verifies with `reviews`. Keep wave cut PRs `lead`-only with a `code` review. Split unsequenced mixed PRs.",
+		"Phase-gate mixed `code` and `lead` PRs: `lead` reviews `code`'s diff, then `lead` simplifies or edits copy, then `code` verifies with `reviews`. Keep wave cut PRs `lead`-only with a `code` review. Split unsequenced mixed PRs.",
 		"Report blocked when required independence or capability is unavailable, even if the user named the model. When editors are unknown and independence is optional, use `code` and disclose overlap risk.",
 		`The panel, for work a skill runs once on each: ${Arr.join(table.panel, ", ")}.`,
 	];
