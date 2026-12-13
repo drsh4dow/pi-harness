@@ -1,5 +1,5 @@
 ---
-model: refine
+model: lead
 readonly: true
 role: leaf
 ---

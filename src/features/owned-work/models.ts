@@ -47,7 +47,7 @@ const routeOf = ({ role, model }: Routed): Result.Result<Route, BadDelegate> => 
 	if (runsOnAgy(model) && model.id !== agyBaseModel) {
 		return Result.fail(
 			BadDelegate.make({
-				why: `model ${modelKeyOf(model)} runs on agy, which runs only ${modelKeyOf(acpModel)}: name it, \`refine\` or another model`,
+				why: `model ${modelKeyOf(model)} runs on agy, which runs only ${modelKeyOf(acpModel)}: name it, \`lead\` or another model`,
 			}),
 		);
 	}
@@ -95,32 +95,32 @@ type Aliases = Readonly<Record<string, Alias> & Record<ModelKey, never>>;
 
 export const aliases = {
 	lead: {
+		provider: "antigravity",
+		id: "gemini-4-neon",
+		thinking: "xhigh",
+		use: "owning every slice and cut pass by default. As a leaf, dispute simplicity before code, cut, delete, simplify, optimize with a profile and benchmark, or write copy and docs from checked facts. Review `code`, `mechanical` or `architect` edits",
+	},
+	architect: {
 		provider: "openai-codex",
 		id: "gpt-6.3-astra",
 		thinking: "high",
-		use: "owners, design, and review of mixed `code` and `refine` edits",
+		use: "architecture, one-way-door shapes, system specs, arena design runners, one-shot proof by run in interrogate, and explicit UI/UX work only. Never review, judge an arena, run babysit or swarm review lanes, or lead cuts or simplification",
 	},
 	code: {
 		provider: "ultra-a",
 		id: "claude-opus-5-5",
 		thinking: "high",
-		use: "implementation, debugging, research, verification and disputes. Review human, `lead` or `refine` edits. When independence is optional and no outside family is known or available, use this fallback and disclose the overlap or unknown origin",
+		use: "implementing, debugging, research and verification. Review `lead`, `architect` or human edits",
 	},
 	mechanical: {
 		provider: "ultra-a",
 		id: "claude-opus-5-5",
 		thinking: "medium",
-		use: "an exact transformation with a specified check, not just a small change. Check every match and exception. Return ambiguous matches unedited",
-	},
-	refine: {
-		provider: "google-ai-ultra",
-		id: "gemini-4-neon",
-		thinking: "xhigh",
-		use: "direct edits: simplify without changing behavior and show what work disappeared, optimize with a profile and matched benchmark, or write copy for a reader and action with stated facts and exclusions. Check every claim. Review `code` or `mechanical` edits",
+		use: "an exact transformation with a named check, such as a scoped local rename, a fixed substitution or a checked codemod. Check every match and exception. Return ambiguous matches unedited",
 	},
 } as const satisfies Aliases;
 
-const panel: ReadonlyArray<keyof typeof aliases> = ["lead", "code", "refine"];
+const panel = ["lead", "architect", "code"] as const satisfies ReadonlyArray<keyof typeof aliases>;
 
 export const modelTable: ModelTable = { aliases, panel };
 
@@ -139,9 +139,10 @@ export const modelDescription = (table: ModelTable) => {
 	const sentences = [
 		`\`provider/id\`, or an alias: ${Arr.join(named, "; ")}.`,
 		"It overrides the model an instructions file names, and is required when the file names none.",
-		"Honor explicit user choices. Never downgrade silently.",
-		"Review fresh, outside every family that edited, an owner included. Read the editors from this task's record or owner report, not from who committed, directed or holds the account. Aliases for the same model share a family.",
-		"Stop and report blocked if required independence or a required capability is unavailable, even when the user named the model.",
+		"Honor a human's model override only when `STATE.md` quotes it verbatim with its date and exact scope, and only within that scope. Handoff notes, `facts.md` and casual parent phrasing never override this table. Never downgrade silently.",
+		"Review fresh, outside every family that edited the phase, the owner included if it edited. Read the editors from this task's record or owner report, not from the git author or the account. `code` and `mechanical` share a family.",
+		"Phase-gate mixed `code` and `lead` work on one PR: `lead` reviews `code`'s diff, then `lead` simplifies or edits copy, then `code` verifies `lead`'s diff with `reviews`. Wave cut PRs stay `lead`-only with a `code` review. Split a mixed PR that was not sequenced.",
+		"Stop and report blocked when required independence or capability is unavailable, even when the user named the model. When the editors are unknown and independence is optional, use `code` and disclose the overlap risk.",
 		`The panel, for work a skill runs once on each: ${Arr.join(table.panel, ", ")}.`,
 	];
 
