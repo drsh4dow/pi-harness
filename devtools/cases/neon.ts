@@ -71,7 +71,7 @@ export const askNeon = Effect.fn("askNeon")(function* ({ command = "agy" }: { re
 			};
 
 			const stdout = yield* stdoutOf({
-				command: ChildProcess.make(command, args, { cwd, env, stdin: Stream.empty }),
+				command: ChildProcess.make(command, args, { cwd, env, stdin: Stream.empty, forceKillAfter: "2 seconds" }),
 				failed,
 			});
 
