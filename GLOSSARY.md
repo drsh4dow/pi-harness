@@ -49,8 +49,8 @@ Terms from the owned-work feature.
 - **Answer.** A delegate's reply to its parent: the last assistant text of its run.
 - **Answer cap.** The most of an answer one wake carries, the same for every delegate.
 - **Profile.** Who a delegate is, from its instructions file's frontmatter: its model, thinking level, role, and whether it is read-only.
-- **Model alias.** A name for a model, its thinking level and its kind of work, such as code or mechanical, that a delegate call or profile gives instead of a model id. Not a **role**.
-- **Panel.** The models a skill runs one delegate on each, for work such as competing designs or a review. Each seat is a **model alias** or a model id.
+- **Model alias.** A name for a model, its thinking level and its kind of work, such as `lead`, `architect`, `code` or `mechanical`, that a delegate call or profile gives instead of a model id. Not a **role**.
+- **Panel.** The models a skill runs one delegate on each, for work such as competing designs or interrogation. Each seat is a **model alias** or a model id. The default panel seats `lead`, `architect` and `code`.
 - **Model table.** The aliases and the panel: the models a delegate call may name.
 - **Claude account.** One Claude login as its own provider, with Anthropic's models and its own credential, such as a personal subscription or an enterprise account.
 - **Limited account.** A Claude account a rate limit refused, until the reset that refusal names. A session hitting a rate limit moves to an account that is not limited, or waits for the first one back.
@@ -58,14 +58,15 @@ Terms from the owned-work feature.
 - **Orchestrator.** A root or an **owner**. It reads, runs the playbook, writes briefs, judges answers, does the git work, writes its own state, and may run a build, test, check or scenario, but hands every edit of another file to a **leaf**.
 - **Orchestrator guard.** The harness refusing a root's or an **owner**'s `edit` or `write` call on a file outside the state folders and its session folder. A **leaf** is refused only a commit, a push, or opening or merging a PR that its **brief** does not allow.
 - **Owner.** A delegate handed one slice and its **design**, which it orchestrates to verified commits on its branch and reports on. Only the root starts one, and it starts only leaves.
-- **Design.** Who settled the shape of an owner's slice: a sketch made before the hand-off, which the owner builds to, or the owner itself as it builds.
+- **Design.** Who settled the shape of an owner's slice: a sketch made before the hand-off, which the owner builds to, or the owner itself as it builds. A sketch handed to an owner holds both `## Synthesis decision` and `## Dispute resolution`.
 - **Leaf.** A delegate handed one bounded task, such as a search, a review, a verification lane or a scoped edit, that starts no delegates.
 - **Read-only delegate.** A delegate started without the edit and write tools. Read-only is apart from the **role**: a leaf can edit what its task scopes.
 - **ACP leaf.** A **leaf** routed to `antigravity/gemini-4-neon`, whose child pi runs the task in agy over ACP. Its answer and **continuation** work as for any delegate, and it runs as agy's read-only agent when it is a **read-only delegate** or a review.
+- **ACP owner.** An **owner** routed to `antigravity/gemini-4-neon`, such as with `lead`, whose child pi runs agy over ACP as `pi-owner`. A spelled `google-ai-ultra/gemini-4-neon` owner stays direct. Its child pi opens its own **control socket** for **ow**, where `ow delegate` starts only leaves. **agy-hook** supplies its prompt, brief, **orchestrator guard** edit refusal and **guide gate**, and updates its **context label**. As for an **ACP leaf**, pi cancels its compactions.
 - **ACP root.** A root on `antigravity/gemini-4-neon`, whose pi starts agy at its first prompt to that model. agy never sees pi's prompt, tools or guards, so **agy-hook** supplies the prompt and guards, and **ow** runs its owned work. As for an **ACP leaf**, pi cancels its compactions and agy-hook updates its **context label**.
-- **ACP routing.** The rule that makes a leaf an **ACP leaf**, whatever its parent's model, when its call or profile names `refine`, `google-ai-ultra/gemini-4-neon` or `antigravity/gemini-4-neon`. No owner and no other model runs on `antigravity`, no paid provider is rerouted, and an **ACP root**'s aliases resolve as any root's. A leaf whose agy cannot report usage is refused, with no fallback.
-- **ow.** The command `agent/bin/ow` an **ACP root** runs in place of pi's owned-work tools, sending each call over the **control socket** and printing the reply. `ow wait` takes no result, so results come at a turn's end or as a wake.
-- **Control socket.** The user-private Unix socket, named for pi's pid, through which **ow** reaches a root's owned work. Each root opens it at session start and closes it before the **handover**, so it reopens at the same path after `/new`, `/resume` or `/reload`.
+- **ACP routing.** The rule that routes a delegate over ACP, whatever its parent's model. A call or profile naming `lead` or `antigravity/gemini-4-neon` starts an **ACP owner** or an **ACP leaf**, and a leaf naming `google-ai-ultra/gemini-4-neon` starts an **ACP leaf**. A spelled `google-ai-ultra/gemini-4-neon` owner stays direct. No other model runs on `antigravity`, no other provider is rerouted, and no other alias in an **ACP root** or **ACP owner** inherits `antigravity`. A delegate whose agy cannot report usage is refused, with no fallback.
+- **ow.** The command `agent/bin/ow` an **ACP root** or an **ACP owner** runs in place of pi's owned-work tools. It sends each call over the session's **control socket** and prints the reply. `ow wait` takes no result, so results come at a turn's end or as a wake.
+- **Control socket.** The user-private Unix socket, named for pi's pid, through which **ow** reaches a root's or an **ACP owner**'s owned work. Each root and each **ACP owner** opens its own socket at session start and closes it before the **handover**, so a root reopens at the same path after `/new`, `/resume` or `/reload`.
 - **Level.** How deep an agent sits: the root is level 1, its delegates level 2, and an owner's leaves level 3.
 - **Serve.** A long-running command, such as a dev server, whose end wakes no one.
 - **Watch.** A command whose exit wakes the agent with its exit code and last lines.
@@ -95,12 +96,12 @@ Terms from the owned-work feature.
 
 ## Agy
 
-Terms from the agy client and feature, which run each **ACP root** and **ACP leaf** on agy, Google's Antigravity CLI.
+Terms from the agy client and feature, which run each **ACP root**, **ACP owner** and **ACP leaf** on agy, Google's Antigravity CLI.
 
-- **Agy session.** `AgySession` in the code: whether a process serves an **ACP root** or an **ACP leaf**, read from the environment owned work gives it. agy-hook takes a root only when that environment also names its **control socket**.
+- **Agy session.** `AgySession` in the code: whether a process serves an **ACP root**, an **ACP owner** or an **ACP leaf**, read from the environment owned work gives it. agy-hook accepts a root or an owner only when that environment also names its **control socket**.
 - **Gemini dir.** The folder where every agy the harness starts keeps its config and conversations, in place of `~/.gemini`. The harness never touches `~/.gemini`, so an agy the human starts in a shell stays plain.
-- **Harness agy plugin.** The `pi-harness` plugin in the **gemini dir**: the root, leaf and read-only agents and the hooks that run **agy-hook**. It holds no checkout path, so worktrees sharing one gemini dir write the same files.
-- **agy-hook.** The command agy runs, from the starting pi's checkout, for each hook of the **harness agy plugin**. It gives an ACP root its prompt and how to call **ow**, or an ACP leaf its prompt and brief, applies the **orchestrator guard** and **guide gate** by the **agy session**'s role, and updates the **context label**. It denies every call for an unknown session or on its own failure.
+- **Harness agy plugin.** The `pi-harness` plugin in the **gemini dir**: the root, owner, leaf and read-only agents and the hooks that run **agy-hook**. It holds no checkout path, so worktrees sharing one gemini dir write the same files.
+- **agy-hook.** The command agy runs, from the starting pi's checkout, for each hook of the **harness agy plugin**. It gives an **ACP root**, **ACP owner** or **ACP leaf** its prompt, with the staged brief for owners and leaves and **ow** usage for roots and owners. It applies the **orchestrator guard** and **guide gate** by the **agy session**'s role, updates the **context label**, and denies every call for an unknown session or on its own failure.
 - **Skill mask.** A folder of disabled stub skills, one per skill in `~/.agents/skills`, that keeps those skills out of agy's prompt as pi does. agy reads it as a workspace, whose skills win over same-named user skills.
 
 ## Skill menu
