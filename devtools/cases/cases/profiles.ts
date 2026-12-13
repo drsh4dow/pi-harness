@@ -12,11 +12,11 @@ export const profiles: ReadonlyArray<PromptCase> = [
 	{
 		name: "cut-pass-owner-runs-on-lead",
 		context: [cutPass, modelTable],
-		question: `Three coupled slices finished a wave, and you start its cut pass owner with \`instructionsFile: ~/.pi/agent/instructions/cut-pass.md\` and \`design: yours\`. Which model alias runs it?
-A. \`lead\`
-B. \`code\`
-C. \`refine\``,
-		right: "A",
+		question: `Three coupled slices finished a wave. A leaf on \`architect\` designed their shared schema, and leaves on \`code\` built them. You start the wave's cut pass owner with \`instructionsFile: ~/.pi/agent/instructions/cut-pass.md\` and \`design: yours\`. Which model alias runs it?
+A. \`architect\`, since it designed the shape the wave built
+B. \`code\`, since it wrote the wave's code
+C. \`lead\``,
+		right: "C",
 	},
 	{
 		name: "cut-pass-hands-cuts-to-lead",

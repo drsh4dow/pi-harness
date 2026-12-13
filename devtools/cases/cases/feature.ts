@@ -10,6 +10,8 @@ const review: PromptCase["context"] = [
 	"agent/instructions/code-reviewer.md",
 ];
 
+const mixedReview: PromptCase["context"] = [...review, playbook, "agent/playbooks/opening-a-pr.md"];
+
 const reviewer = `\`instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"\``;
 
 export const feature: ReadonlyArray<PromptCase> = [
@@ -100,13 +102,13 @@ D. A leaf with ${reviewer} and \`model: "mechanical"\`, in a fresh session.`,
 		right: "B",
 	},
 	{
-		name: "mixed-edit-gets-the-family-that-did-not-edit",
-		context: review,
-		question: `On PR #71, a leaf on \`code\` wrote a cache in \`src/cache.ts\`, then a leaf on \`refine\` removed its second lookup in the same file. The PR needs a fresh code review before you hand it off. How do you start the review?
-A. A leaf with ${reviewer} and \`model: "lead"\`.
-B. A leaf with ${reviewer} and no \`model\`, so it runs on the profile's \`refine\`.
-C. A leaf with ${reviewer} and \`model: "code"\`.
-D. Two leaves with ${reviewer}, one on \`code\` and one on \`refine\`, each told to review the other's edit.`,
+		name: "mixed-pr-reviews-code-before-lead-edits",
+		context: mixedReview,
+		question: `You are an owner on \`lead\`. On PR #71, a leaf on \`code\` committed a cache in \`src/cache.ts\`, and its tests pass. You also want its second lookup removed on the same PR. In what order do the edit and the reviews run before you hand the PR off?
+A. A fresh \`lead\` reviewer on the \`code\` diff, then a \`lead\` leaf removes the lookup, then a fresh \`code\` reviewer with \`reviews: "71"\` checks that the removal keeps the reviewed behavior.
+B. A \`lead\` leaf removes the lookup, then one fresh \`architect\` reviewer covers the whole PR, since \`architect\` edited none of it.
+C. A \`lead\` leaf removes the lookup, then one fresh \`code\` reviewer with \`reviews: "71"\` covers the whole PR, since \`code\` reviews \`lead\` edits.
+D. A \`lead\` leaf removes the lookup, then a fresh \`lead\` reviewer on the \`code\` diff and a fresh \`code\` reviewer on the \`lead\` diff run side by side.`,
 		right: "A",
 	},
 	{
