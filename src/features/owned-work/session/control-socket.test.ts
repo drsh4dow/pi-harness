@@ -129,19 +129,49 @@ test("a root's control socket answers ls for its owner alone once each session s
 		}),
 	));
 
-test("a delegate's session binds no control socket", () =>
+const child = { PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "pi-ow-test" };
+
+const acpOwner = { ...child, PI_OWNED_WORK_AGY_AGENT: "pi-owner", PI_OWNED_WORK_AGY_LOG: "/d/o1.agy.log" };
+
+const acpLeaf = { ...acpOwner, PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_AGY_AGENT: "pi-leaf" };
+
+test.each([
+	{ name: "an owner on another model", env: child },
+	{ name: "an ACP leaf", env: acpLeaf },
+])("$name's session binds no control socket", ({ env }) =>
 	run(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 			const dir = yield* tempDir;
 			const path = socketIn(dir);
-			const child = { PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "pi-ow-test" };
-			const owner = ownedWorkIn(dir, { ...envIn(dir), ...child });
+			const owner = ownedWorkIn(dir, { ...envIn(dir), ...env });
 			const ownerLife = lived(owner, startedIn(dir), { start: "startup", end: "quit" });
 
 			const bound = yield* ownerLife.pipe(Effect.andThen(fs.exists(path)), Effect.scoped);
 
 			expect(bound).toBe(false);
+		}),
+	),
+);
+
+test("an ACP owner's session binds the control socket of its own pi, not the one its env inherited, answers ls, and leaves none after shutdown", () =>
+	run(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const dir = yield* tempDir;
+			const path = socketIn(dir);
+			const inherited = `${dir}/root.sock`;
+			const owner = ownedWorkIn(dir, { ...envIn(dir), ...acpOwner, PI_OWNED_WORK_SOCK: inherited });
+			const ls = yield* Schema.encodeEffect(ControlRequest)({ tool: "ls", params: {}, cwd: dir });
+			const answered = Effect.flatMap(request({ path, line: ls }), Schema.decodeEffect(ControlReply));
+			const ownerLife = lived(owner, startedIn(dir), { start: "startup", end: "quit" });
+			const { isError } = yield* ownerLife.pipe(Effect.andThen(answered), Effect.scoped);
+
+			expect({ isError, inherited: yield* fs.exists(inherited), left: yield* fs.exists(path) }).toEqual({
+				isError: false,
+				inherited: false,
+				left: false,
+			});
 		}),
 	));
 

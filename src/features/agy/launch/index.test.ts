@@ -66,10 +66,21 @@ const agyLeafEnv = {
 	[PI_OWNED_WORK_AGY_LOG]: "/d/leaf.agy.log",
 };
 
+const agyOwnerEnv = {
+	PI_OWNED_WORK_LEVEL: "2",
+	PI_OWNED_WORK_ROLE: "owner",
+	[PI_OWNED_WORK_AGY_AGENT]: "pi-owner",
+	[PI_OWNED_WORK_AGY_LOG]: "/d/owner.agy.log",
+};
+
 const silent = { errors: [], providers: [], events: [], commands: [], cacheWritten: false };
 
 test.each([
-	{ name: "an owner", env: { ...agyLeafEnv, PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner" } },
+	{ name: "an owner on another model", env: { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner" } },
+	{
+		name: "an owner on the leaf agent",
+		env: { ...agyLeafEnv, PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner" },
+	},
 	{ name: "a leaf on another model", env: { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "leaf" } },
 	{ name: "a pi with a level and no role", env: { PI_OWNED_WORK_LEVEL: "2" } },
 ])("in $name, the agy extension registers nothing, so /model never offers antigravity", ({ name, env }) =>
@@ -84,6 +95,7 @@ test.each([
 
 test.each([
 	{ name: "the root", env: {} },
+	{ name: "an ACP owner", env: agyOwnerEnv },
 	{ name: "an ACP leaf", env: agyLeafEnv },
 ])(
 	"in $name, the agy extension registers the antigravity provider and writes nothing until agy starts",
@@ -100,6 +112,8 @@ test.each([
 const leaf = AgySession.cases.Leaf.make({ agent: "pi-read-only", logFile: "/d/leaf.agy.log" });
 
 const root = AgySession.cases.Root.make({});
+
+const owner = AgySession.cases.Owner.make({ logFile: "/d/owner.agy.log" });
 
 const rootSession = Option.some({ file: Option.some("/s/--repo--/2026-12-10_r1.jsonl"), id: "r1" });
 
@@ -124,13 +138,14 @@ const launchArgs = ({
 	log,
 ];
 
-const rootSocket = `/run/user/1000/pi-ow-${String(process.pid)}.sock`;
+const piSocket = `/run/user/1000/pi-ow-${String(process.pid)}.sock`;
 
 test.each([
 	{ name: "ACP leaf", session: leaf, agent: "pi-read-only", log: "/d/leaf.agy.log", role: "leaf", socket: undefined },
-	{ name: "root", session: root, agent: "pi-root", log: "/s/--repo--/r1.agy.log", role: "root", socket: rootSocket },
+	{ name: "root", session: root, agent: "pi-root", log: "/s/--repo--/r1.agy.log", role: "root", socket: piSocket },
+	{ name: "ACP owner", session: owner, agent: "pi-owner", log: "/d/owner.agy.log", role: "owner", socket: piSocket },
 ])(
-	"an $name's launch writes the pi-harness plugin into the isolated gemini dir and starts agy as $agent on it, the skill mask, the agent's bin and, for a root, the control socket of its pi",
+	"an $name's launch writes the pi-harness plugin into the isolated gemini dir and starts agy as $agent on it, the skill mask, the agent's bin and, for a root or an owner, the control socket of its own pi",
 	({ name, session, agent, log, role, socket }) =>
 		Effect.runPromise(
 			Effect.gen(function* () {

@@ -21,6 +21,7 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
+import { AgySession, agySessionInPi } from "#src/client/agy/index.ts";
 import { type ControlSocketError, controlSocketOf, ownProcess } from "#src/client/control-socket/index.ts";
 import {
 	type PiCli,
@@ -140,7 +141,9 @@ const sessionOf = (pi: SessionPi, start: Start) =>
 		const session: Session = runtimeOf(pi, start, self);
 		const tools = Tools.register(pi, session.host, self, placeOf(self, ctx, env), ctx.sessionManager);
 
-		if (!Self.$is("Root")(self)) {
+		const runsOw = Self.$is("Root")(self) || Option.exists(agySessionInPi(env), AgySession.guards.Owner);
+
+		if (!runsOw) {
 			return Effect.succeed(session);
 		}
 

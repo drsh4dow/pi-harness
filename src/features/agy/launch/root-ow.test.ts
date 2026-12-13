@@ -48,7 +48,7 @@ interface Handlers {
 	session_shutdown: (event: SessionShutdownEvent) => Promise<void>;
 }
 
-const rootPiIn = (dir: string, env: Readonly<Record<string, string>>) => {
+const piIn = (dir: string, env: Readonly<Record<string, string>>) => {
 	const { on, handlerOf } = fakePiEvents<Handlers>();
 
 	ownedWork(env)({
@@ -64,33 +64,49 @@ const rootPiIn = (dir: string, env: Readonly<Record<string, string>>) => {
 	);
 };
 
-test("ow ls, run as agy runs it with the env of its root's launch, gets its pi's bridge's reply", () =>
-	run(
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const dir = yield* fs.makeTempDirectoryScoped();
-			const runtime = `${dir}/run`;
+const acpOwner = (dir: string) => ({
+	PI_OWNED_WORK_LEVEL: "2",
+	PI_OWNED_WORK_ROLE: "owner",
+	PI_OWNED_WORK_SLICE: "pi-ow-test",
+	PI_OWNED_WORK_AGY_AGENT: "pi-owner",
+	PI_OWNED_WORK_AGY_LOG: `${dir}/o1.agy.log`,
+	PI_OWNED_WORK_SOCK: `${dir}/stale-root.sock`,
+});
 
-			yield* fs.makeDirectory(runtime, { mode: 0o700 });
+test.each([
+	{ name: "root", session: AgySession.cases.Root.make({}), roleEnv: (_dir: string) => ({}) },
+	{ name: "ACP owner", session: AgySession.cases.Owner.make({ logFile: "/d/o1.agy.log" }), roleEnv: acpOwner },
+])(
+	"ow ls, run as agy runs it with the env of its $name's launch, gets its own pi's bridge's reply",
+	({ session, roleEnv }) =>
+		run(
+			Effect.gen(function* () {
+				const fs = yield* FileSystem.FileSystem;
+				const dir = yield* fs.makeTempDirectoryScoped();
+				const runtime = `${dir}/run`;
 
-			const piEnv = {
-				HOME: `${dir}/home`,
-				XDG_CACHE_HOME: `${dir}/cache`,
-				XDG_RUNTIME_DIR: runtime,
-				PATH: Bun.env["PATH"] ?? "/bin",
-			};
+				yield* fs.makeDirectory(runtime, { mode: 0o700 });
 
-			const { env } = yield* agyLaunch({
-				agentDir,
-				env: piEnv,
-				session: AgySession.cases.Root.make({}),
-				piSession: Option.some({ file: Option.none(), id: "r1" }),
-			});
+				const piEnv = {
+					HOME: `${dir}/home`,
+					XDG_CACHE_HOME: `${dir}/cache`,
+					XDG_RUNTIME_DIR: runtime,
+					PATH: Bun.env["PATH"] ?? "/bin",
+					...roleEnv(dir),
+				};
 
-			yield* rootPiIn(dir, piEnv);
+				const { env } = yield* agyLaunch({
+					agentDir,
+					env: piEnv,
+					session,
+					piSession: Option.some({ file: Option.none(), id: "r1" }),
+				});
 
-			const { code, stdout, stderr } = yield* spawned({ command: ["sh", "-c", "ow ls"], env, cwd: dir });
+				yield* piIn(dir, piEnv);
 
-			expect({ code, stdout, stderr }).toEqual({ code: 0, stdout: '{"work":[]}\n', stderr: "" });
-		}),
-	));
+				const { code, stdout, stderr } = yield* spawned({ command: ["sh", "-c", "ow ls"], env, cwd: dir });
+
+				expect({ code, stdout, stderr }).toEqual({ code: 0, stdout: '{"work":[]}\n', stderr: "" });
+			}),
+		),
+);
