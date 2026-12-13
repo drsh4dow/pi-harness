@@ -310,13 +310,11 @@ export type Registered = ReturnType<typeof register>;
 
 export type ToolServices = Gh | BriefSources | ClaudeUsage | SourceStamp;
 
-const rootRoles = childRoles(Self.Root({ role: "root", level: 1 }));
-
-export const rootToolParams = {
-	delegate: delegateParams({ table: modelTable, roles: rootRoles, inheritsGoal: false }),
+export const toolParamsFor = (role: "root" | "owner") => ({
+	delegate: delegateParams({ table: modelTable, roles: childRoles({ role }), inheritsGoal: role === "owner" }),
 	watch: WatchParams,
 	serve: ServeParams,
-};
+});
 
 export const Tools = {
 	register,

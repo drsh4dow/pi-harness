@@ -32,9 +32,9 @@ const shellWords = (line: string) =>
 		({ groups }) => groups?.["quoted"] ?? groups?.["word"] ?? "",
 	);
 
-const exampleArgv = Effect.gen(function* () {
+const exampleArgv = Effect.fn("exampleArgv")(function* (file: string) {
 	const fs = yield* FileSystem.FileSystem;
-	const text = yield* fs.readFileString(`${import.meta.dirname}/root.md`);
+	const text = yield* fs.readFileString(`${import.meta.dirname}/${file}`);
 
 	const line = Str.match(/```sh\n(?<line>ow delegate [^\n]*)\n/u)(text).pipe(
 		Option.flatMapNullishOr(({ groups }) => groups?.["line"]),
@@ -46,9 +46,9 @@ const exampleArgv = Effect.gen(function* () {
 	return Arr.takeWhile(words, (word) => !Str.startsWith("<<")(word));
 });
 
-const sentBy = (argv: ReadonlyArray<string>) =>
+const sentBy = (argv: ReadonlyArray<string>, socket: string) =>
 	Effect.gen(function* () {
-		const path = `${scratch}/socket/pi.sock`;
+		const path = `${scratch}/${socket}/pi.sock`;
 		const sent: Array<typeof ControlRequest.Type> = [];
 
 		yield* listen({
@@ -69,28 +69,35 @@ const sentBy = (argv: ReadonlyArray<string>) =>
 		return { exitCode, sent };
 	});
 
-test("the root prompt's ow delegate example sends a delegate call that names the goal a root must give", () =>
+test.each([
+	{
+		name: "root prompt's",
+		file: "root.md",
+		gives: "the goal and state folder a root must give",
+		params: {
+			name: "<n>",
+			role: "leaf",
+			model: "<alias>",
+			goal: "<the user's goal in one sentence>",
+			state: "<state folder>",
+		},
+	},
+	{
+		name: "owner prompt's",
+		file: "owner.md",
+		gives: "a leaf on code, leaving the goal and state folder to the owner's own",
+		params: { role: "leaf", name: "<n>", model: "code" },
+	},
+])("the $name ow delegate example sends a delegate call that names $gives", ({ file, params }) =>
 	runtime.runPromise(
 		Effect.gen(function* () {
-			const argv = yield* exampleArgv;
-			const outcome = yield* Effect.scoped(sentBy(argv));
+			const argv = yield* exampleArgv(file);
+			const outcome = yield* Effect.scoped(sentBy(argv, file));
 
 			expect(outcome).toEqual({
 				exitCode: 0,
-				sent: [
-					{
-						tool: "delegate",
-						params: {
-							name: "<n>",
-							role: "leaf",
-							model: "<alias>",
-							goal: "<the user's goal in one sentence>",
-							state: "<state folder>",
-							message: brief,
-						},
-						cwd: scratch,
-					},
-				],
+				sent: [{ tool: "delegate", params: { ...params, message: brief }, cwd: scratch }],
 			});
 		}),
-	));
+	),
+);

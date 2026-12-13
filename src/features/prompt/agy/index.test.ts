@@ -8,6 +8,7 @@ import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
+import { type Role, lastLevelGuideline, ownerGuidelines } from "#src/features/owned-work/index.ts";
 import { stateFileRules } from "#src/features/state-folder/index.ts";
 import { agyPromptOf } from "./index.ts";
 
@@ -15,6 +16,7 @@ const dir = scratchFolder("agy-prompt-test");
 const agentDir = `${dir}/agent`;
 const cwd = `${dir}/project`;
 const briefFile = `${dir}/sessions/leaf-1.brief.json`;
+const ownerBriefFile = `${dir}/sessions/owner-1.brief.json`;
 
 const skill = (name: string, audience: string) =>
 	`---\nname: ${name}\ndescription: Use for ${name}.\n${audience}---\nBody.`;
@@ -35,16 +37,20 @@ const files = {
 	"project/.pi/skills/verify-app/SKILL.md": skill("verify-app", "for: [leaf]\n"),
 	"sessions/leaf-1.brief.json":
 		'{"role":"leaf","goal":"Cap the retries.","facts":"Build with make.","instructions":"Review one diff."}',
+	"sessions/owner-1.brief.json":
+		'{"role":"owner","goal":"Cap the retries.","state":"/state/work","facts":"Build with make.","ownerRules":"Push only to work branches.","design":{"_tag":"Yours"},"stepsFile":"/sessions/owner-1.steps.md"}',
 };
 
 beforeAll(() => Promise.all(Arr.map(Rec.toEntries(files), ([file, text]) => Bun.write(`${dir}/${file}`, text))));
 
-const promptFor = (role: "root" | "leaf", env: Readonly<Record<string, string>>) =>
+const promptFor = (role: Role, env: Readonly<Record<string, string>>) =>
 	Effect.map(agyPromptOf({ agentDir, cwd, env, role }), ({ prompt }) => prompt);
 
 const leafPrompt = promptFor("leaf", { PI_OWNED_WORK_BRIEF: briefFile });
 
 const rootPrompt = promptFor("root", {});
+
+const ownerPrompt = promptFor("owner", { PI_OWNED_WORK_BRIEF: ownerBriefFile });
 
 const missingFrom = (prompt: string, texts: ReadonlyArray<string>) =>
 	Arr.filter(texts, (text) => !Str.includes(text)(prompt));
@@ -131,7 +137,8 @@ test.each([
 		env: { PI_OWNED_WORK_BRIEF: `${dir}/sessions/gone.brief.json` },
 		failure: "BriefUnreadable",
 	},
-])("with $name, the agy prompt fails with $failure", ({ env, failure }) =>
+	{ name: "an owner's brief file", env: { PI_OWNED_WORK_BRIEF: ownerBriefFile }, failure: "BriefRoleMismatch" },
+])("with $name, the agy leaf prompt fails with $failure", ({ env, failure }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const error = yield* Effect.flip(promptFor("leaf", env));
@@ -235,5 +242,77 @@ test("an agy root's tools teach ow in place of pi's owned-work tools, a brief on
 				missing: [],
 				held: [],
 			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test.each([
+	{ name: "no brief file named", env: {}, failure: "SchemaError" },
+	{ name: "a leaf's brief file", env: { PI_OWNED_WORK_BRIEF: briefFile }, failure: "BriefRoleMismatch" },
+])("with $name, the agy owner prompt fails with $failure", ({ env, failure }) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const error = yield* Effect.flip(promptFor("owner", env));
+
+			expect(error._tag).toBe(failure);
+		}).pipe(Effect.provide(NodeServices.layer)),
+	),
+);
+
+test("an agy owner's prompt is SYSTEM.md, the owner role, its brief, its guides, the last-level orchestration rules, the tools with leaf-only ow, then its skills, in that order", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const prompt = yield* ownerPrompt;
+
+			const marks = [
+				"You operate inside the harness.",
+				"You are an owner.",
+				"The user's goal: Cap the retries.",
+				"Your steps file: /sessions/owner-1.steps.md.",
+				"<project-facts>\nBuild with make.\n</project-facts>",
+				"Push only to work branches.",
+				"<guides>",
+				"- ask-the-operator: Stuck on a choice only the operator can make.",
+				"<rules>\n- You orchestrate.",
+				`- ${lastLevelGuideline}\n</rules>`,
+				"<tools>",
+				"- `bash` is `run_command`",
+				"ow delegate --role leaf --name <n> --model code --message-file - <<'EOF'",
+				"- `--goal`: The user's goal in one sentence. It defaults to your own goal.",
+				"- `--state`: The work's state folder. It defaults to yours.",
+				"- `--role`: `leaf` for",
+			];
+
+			const positions = Arr.getSomes(Arr.map(marks, (mark) => Str.indexOf(mark)(prompt)));
+
+			expect({ missing: missingFrom(prompt, marks), positions }).toEqual({
+				missing: [],
+				positions: Arr.sort(positions, Order.Number),
+			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
+test("an agy owner's prompt holds no root-only text: no STATE.md rules, codemode, owner starts, design flag, or question tool", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const prompt = yield* ownerPrompt;
+
+			const rootOnly = [
+				"You are the root",
+				"You are a leaf",
+				"<state-file-rules>",
+				"<codemode>",
+				"tools.bash",
+				...ownerGuidelines,
+				"--role owner",
+				"<owner|leaf>",
+				"--design",
+				"ask_question",
+				"align",
+				"domain-modeling",
+				"review-lane",
+				"hc run",
+			];
+
+			expect(heldIn(prompt, rootOnly)).toEqual([]);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
