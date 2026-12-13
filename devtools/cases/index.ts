@@ -13,7 +13,8 @@ import { runMain, stopped } from "#devtools/harness/index.ts";
 import { requestOf } from "./args.ts";
 import { cases } from "./cases/index.ts";
 import { askClaude, modelIdentity } from "./claude.ts";
-import { Outcome, type Row, type Selection, type Side, casesFor, exitCodeOf, runCases } from "./run.ts";
+import { askNeon, neonIdentity } from "./neon.ts";
+import { type Ask, Outcome, type Row, type Selection, type Side, casesFor, exitCodeOf, runCases } from "./run.ts";
 
 const root = Str.replace(/\/devtools\/cases$/u, "")(import.meta.dirname);
 
@@ -64,7 +65,7 @@ const program = Effect.gen(function* () {
 	const path = yield* Path.Path;
 	const started = yield* Clock.currentTimeMillis;
 
-	const { policy, fresh, sides, selection: given } = yield* requestOf(Arr.drop(process.argv, 2));
+	const { policy, fresh, models, sides, selection: given } = yield* requestOf(Arr.drop(process.argv, 2));
 
 	const selection: Selection =
 		given.kind === "files"
@@ -80,22 +81,42 @@ const program = Effect.gen(function* () {
 	}
 
 	const dir = yield* cacheDir;
-	const ask = yield* askClaude({});
 
-	const rows = yield* runCases({
-		root,
-		cases: chosen,
-		sides,
-		policy,
+	const runOn = <Requirements>({
 		ask,
-		cache: { dir, model: modelIdentity, reads: !fresh },
-	});
+		concurrency,
+		model,
+	}: {
+		readonly ask: Ask<Requirements>;
+		readonly concurrency: number;
+		readonly model: string;
+	}) => runCases({ root, cases: chosen, sides, policy, ask, concurrency, cache: { dir, model, reads: !fresh } });
 
-	const finished = yield* Clock.currentTimeMillis;
+	const runs = {
+		opus: Effect.flatMap(askClaude({}), (ask) => runOn({ ask, concurrency: 40, model: modelIdentity })),
+		neon: Effect.flatMap(askNeon({}), (ask) => runOn({ ask, concurrency: 6, model: neonIdentity })),
+	};
 
-	yield* Console.log(reportOf(rows, finished - started));
+	const reports = yield* Effect.forEach(
+		models,
+		(model) =>
+			Effect.gen(function* () {
+				const rows = yield* runs[model];
+				const finished = yield* Clock.currentTimeMillis;
 
-	return exitCodeOf(rows);
+				return { model, rows, report: reportOf(rows, finished - started) };
+			}),
+		{ concurrency: "unbounded" },
+	);
+
+	yield* Console.log(
+		Arr.join(
+			Arr.map(reports, ({ model, report }) => `== ${model} ==\n${report}`),
+			"\n\n",
+		),
+	);
+
+	return exitCodeOf(Arr.flatMap(reports, ({ rows }) => rows));
 });
 
 runMain({
@@ -104,7 +125,8 @@ runMain({
 			UsageError: stopped,
 			GitError: ({ args, why }) => stopped({ message: `${Arr.join(args, " ")}: ${why}` }),
 			PlatformError: stopped,
-			ConfigError: () => stopped({ message: "bun run cases has nowhere to cache: set HOME or XDG_CACHE_HOME" }),
+			ConfigError: () =>
+				stopped({ message: "bun run cases needs HOME or XDG_CACHE_HOME to cache in, and PATH to run agy" }),
 		}),
 	),
 	failure: 2,
