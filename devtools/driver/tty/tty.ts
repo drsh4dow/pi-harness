@@ -1,7 +1,7 @@
 import type * as Cause from "effect/Cause";
-import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -71,7 +71,6 @@ export const openTty = Effect.fn("openTty")(function* (request: {
 	const fs = yield* FileSystem.FileSystem;
 	const chunks = yield* Queue.unbounded<Uint8Array, Cause.Done>();
 	const plain = yield* SubscriptionRef.make("");
-	const drained = yield* Deferred.make<boolean>();
 
 	const [command] = request.argv;
 
@@ -102,7 +101,25 @@ export const openTty = Effect.fn("openTty")(function* (request: {
 	}
 
 	const exited = Effect.promise(() => proc.exited);
-	const settled = Effect.tap(exited, () => Deferred.await(drained).pipe(Effect.timeout("2 seconds"), Effect.ignore));
+
+	const reader = yield* Stream.fromQueue(chunks).pipe(
+		Stream.tap((chunk) => fs.writeFile(`${request.folder}/pty.raw.log`, chunk, { flag: "a" })),
+		Stream.decodeText,
+		Stream.mapAccum(
+			() => "",
+			(carried, chunk) => {
+				const { plain: text, rest } = plainOf({ carried, chunk });
+
+				return [rest, [text]];
+			},
+		),
+		Stream.tap((text) => fs.writeFileString(`${request.folder}/pty.plain.log`, text, { flag: "a" })),
+		Stream.runForEach((text) => SubscriptionRef.update(plain, (buffer) => buffer + text)),
+		Effect.mapError((error) => failed(`could not record the terminal output: ${error.message}`)),
+		Effect.forkScoped,
+	);
+
+	const settled = Effect.tap(exited, () => Fiber.await(reader).pipe(Effect.timeout("2 seconds"), Effect.ignore));
 
 	const signal = (name: NodeJS.Signals) =>
 		Effect.sync(() => {
@@ -121,24 +138,6 @@ export const openTty = Effect.fn("openTty")(function* (request: {
 
 	yield* Effect.addFinalizer(() => close);
 
-	yield* Stream.fromQueue(chunks).pipe(
-		Stream.tap((chunk) => fs.writeFile(`${request.folder}/pty.raw.log`, chunk, { flag: "a" })),
-		Stream.decodeText,
-		Stream.mapAccum(
-			() => "",
-			(carried, chunk) => {
-				const { plain: text, rest } = plainOf({ carried, chunk });
-
-				return [rest, [text]];
-			},
-		),
-		Stream.tap((text) => fs.writeFileString(`${request.folder}/pty.plain.log`, text, { flag: "a" })),
-		Stream.runForEach((text) => SubscriptionRef.update(plain, (buffer) => buffer + text)),
-		Effect.orDie,
-		Effect.ensuring(Deferred.succeed(drained, true)),
-		Effect.forkScoped,
-	);
-
 	const write = (text: string) =>
 		Effect.sync(() => {
 			terminal.write(text);
@@ -146,7 +145,9 @@ export const openTty = Effect.fn("openTty")(function* (request: {
 
 	const waitFor: Tty["waitFor"] = (what, within, match) => {
 		const ended = Effect.gen(function* () {
-			const code = yield* settled;
+			yield* Fiber.join(reader);
+
+			const code = yield* exited;
 			const buffer = yield* SubscriptionRef.get(plain);
 
 			if (match(buffer)) {
