@@ -34,6 +34,7 @@ export interface World extends Pacing, HcWorld {
 	readonly pending: Array<Fiber.Fiber<string>>;
 	readonly waits: Array<{ readonly reply: Fiber.Fiber<string>; readonly stop: Latch.Latch }>;
 	readonly scope: Scope.Closeable;
+	readonly removals: Latch.Latch;
 	readonly delivered: Array<Settled>;
 	readonly owed: Array<string>;
 	readonly groups: Map<string, ReadonlyArray<string>>;
@@ -156,7 +157,7 @@ export const node = Layer.provideMerge(piCliLayer(["/entrypoint.ts"]), NodeServi
 type Outside = Omit<World, "ledger" | "fs" | "reload">;
 
 const blankWorld = (
-	seed: Pick<Outside, "notices" | "listening" | "gate" | "scope" | "clock" | "inFlight">,
+	seed: Pick<Outside, "notices" | "listening" | "gate" | "scope" | "removals" | "clock" | "inFlight">,
 ): Outside => ({
 	...seed,
 	spawns: [],
@@ -219,6 +220,13 @@ const loadOf =
 			return { ledger: Context.get(context, Ledger), cli: Context.get(context, PiCli), scope: own };
 		});
 
+const removesWhenOpen =
+	(removals: Latch.Latch) =>
+	(fs: FileSystem.FileSystem): FileSystem.FileSystem => ({
+		...fs,
+		remove: (path, options) => Effect.andThen(removals.await, fs.remove(path, options)),
+	});
+
 export const worldOf = (pacing: Pacing) => (role: Role) =>
 	Effect.gen(function* () {
 		const scope = yield* Scope.make();
@@ -228,6 +236,7 @@ export const worldOf = (pacing: Pacing) => (role: Role) =>
 			listening: yield* Latch.make(),
 			gate: yield* Semaphore.make(0),
 			scope,
+			removals: yield* Latch.make(true),
 			...pacing,
 		});
 
@@ -237,7 +246,11 @@ export const worldOf = (pacing: Pacing) => (role: Role) =>
 		const kept = Context.add(
 			built,
 			FileSystem.FileSystem,
-			built.pipe(Context.get(FileSystem.FileSystem), countingFiles(pacing.inFlight)),
+			built.pipe(
+				Context.get(FileSystem.FileSystem),
+				countingFiles(pacing.inFlight),
+				removesWhenOpen(world.removals),
+			),
 		);
 
 		const load = loadOf(selfOf(role), kept, scope);
