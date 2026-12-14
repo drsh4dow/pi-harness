@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
+import { run as runTest } from "#devtools/testing/index.ts";
 import { BriefSources } from "#src/client/brief-sources/index.ts";
 import { PiCli, PiSessions, piHost } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
@@ -52,7 +53,7 @@ test("a hook still waiting when the session shuts down ends with no reply, and a
 	));
 
 const places = [
-	{ name: "a saved session keeps delegates beside it", sessionDir: "/s", dir: /^\/s\/delegates$/u },
+	{ name: "a saved session keeps delegates beside it", sessionDir: "/s/", dir: /^\/s\/delegates$/u },
 	{
 		name: "a --no-session run keeps delegates in a temp folder named at random",
 		sessionDir: "",
@@ -60,13 +61,35 @@ const places = [
 	},
 ] as const;
 
-test.each(places)("$name", ({ sessionDir, dir }) => {
-	expect(delegatesDirOf({ sessionDir, tmpDir: "/t" })).toMatch(dir);
-});
+test.each(places)("$name", ({ sessionDir, dir }) =>
+	runTest(
+		Effect.gen(function* () {
+			const folder = yield* delegatesDirOf({ sessionDir, tmpDir: "/t/" });
 
-test("two --no-session runs never share a delegates folder", () => {
-	expect(delegatesDirOf({ sessionDir: "", tmpDir: "/t" })).not.toBe(delegatesDirOf({ sessionDir: "", tmpDir: "/t" }));
-});
+			expect(folder).toMatch(dir);
+		}),
+	),
+);
+
+test("relative session folders resolve before a worker changes directory", () =>
+	runTest(
+		Effect.gen(function* () {
+			const folder = yield* delegatesDirOf({ sessionDir: "./sessions", tmpDir: "/t" });
+
+			expect(folder).toBe(`${process.cwd()}/sessions/delegates`);
+		}),
+	));
+
+test("two --no-session runs never share a delegates folder", () =>
+	runTest(
+		Effect.gen(function* () {
+			const temp = delegatesDirOf({ sessionDir: "", tmpDir: "/t/" });
+			const first = yield* temp;
+			const second = yield* temp;
+
+			expect(first).not.toBe(second);
+		}),
+	));
 
 const leaving = ({
 	running,

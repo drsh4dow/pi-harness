@@ -19,6 +19,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Str from "effect/String";
 
 import { AgySession, agySessionInPi } from "#src/client/agy/index.ts";
@@ -135,9 +136,11 @@ const runtimeOf = (pi: SessionPi, { ctx, env, childExtensions, inheritance, stam
 };
 
 export const delegatesDirOf = ({ sessionDir, tmpDir }: { readonly sessionDir: string; readonly tmpDir: string }) =>
-	sessionDir === "" ? `${tmpDir}/pi-delegates-${uuidv7()}` : `${sessionDir}/delegates`;
+	Effect.map(Path.Path, (path) =>
+		sessionDir === "" ? path.resolve(tmpDir, `pi-delegates-${uuidv7()}`) : path.resolve(sessionDir, "delegates"),
+	);
 
-const placeOf = (self: Self, ctx: StartContext, env: Env) => {
+const directoryOf = (self: Self, ctx: StartContext, env: Env) => {
 	const sessionDir = ctx.sessionManager.getSessionDir();
 
 	const tmpDir = Option.fromUndefinedOr(env["TMPDIR"]).pipe(
@@ -145,7 +148,7 @@ const placeOf = (self: Self, ctx: StartContext, env: Env) => {
 		Option.getOrElse(() => "/tmp"),
 	);
 
-	return { dir: Self.$is("Root")(self) ? delegatesDirOf({ sessionDir, tmpDir }) : sessionDir };
+	return Self.$is("Root")(self) ? delegatesDirOf({ sessionDir, tmpDir }) : Effect.succeed(sessionDir);
 };
 
 interface Start {
@@ -170,7 +173,8 @@ const sessionOf = (pi: SessionPi, start: Start) =>
 
 		const readOnly = Self.$is("Delegate")(self) && (yield* readStagedBrief(ownSession)).readOnly;
 		const session: Session = runtimeOf(pi, start, self);
-		const tools = Tools.register(pi, session.host, self, placeOf(self, ctx, env), readOnly);
+		const dir = yield* directoryOf(self, ctx, env);
+		const tools = Tools.register(pi, session.host, self, { dir }, readOnly);
 
 		const runsOw = Self.$is("Root")(self) || Option.exists(agySessionInPi(env), AgySession.guards.Worker);
 
