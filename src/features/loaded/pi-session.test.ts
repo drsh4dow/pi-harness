@@ -76,7 +76,8 @@ test("in pi on node, the prompt and loaded extensions load, and the request hold
 			expect(stderr).not.toMatch(/Extension error|Bun is not defined|left out of the prompt/u);
 			expect(code).toBe(0);
 			expect(body).toContain("You're my engineering partner.");
-			expect(body).toMatch(/<available_skills[^>]*>[\s\S]*\bunslop\b[\s\S]*<\/available_skills>/u);
+			expect(body).not.toContain("- unslop:");
+			expect(body).toMatch(/<available_skills[^>]*>[\s\S]*\bcouncil\b[\s\S]*<\/available_skills>/u);
 			expect(
 				Arr.filter(["<principles", "<playbooks", "<guides", "<state-file-rules>"], (tag) =>
 					Str.includes(tag)(body),
