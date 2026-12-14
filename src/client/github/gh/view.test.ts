@@ -3,19 +3,28 @@ import { expect, test } from "bun:test";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import * as Str from "effect/String";
 
 import { type Checks, type PrView, viewOf } from "./view.ts";
 
-const reviewed = `{"headRefOid":"9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","reviewDecision":"CHANGES_REQUESTED","state":"OPEN","url":"https://github.com/o/r/pull/7","reviews":[{"id":"PRR_x","author":{"login":"review-bot"},"authorAssociation":"NONE","body":"...","submittedAt":"2026-11-14T12:07:09Z","includesCommitData":true,"state":"CHANGES_REQUESTED"},{"id":"PRR_y","author":{"login":"drsh4dow"},"submittedAt":"","state":"PENDING"}],"statusCheckRollup":[{"__typename":"CheckRun","completedAt":"2026-11-14T12:20:58Z","conclusion":"NEUTRAL","detailsUrl":"https://example.invalid","name":"lint","startedAt":"2026-11-14T12:20:58Z","status":"COMPLETED","workflowName":""}]}`;
+const reviewed = `{"baseRefName":"main","headRefOid":"9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","reviewDecision":"CHANGES_REQUESTED","state":"OPEN","url":"https://github.com/o/r/pull/7","reviews":[{"id":"PRR_x","author":{"login":"review-bot"},"authorAssociation":"NONE","body":"...","submittedAt":"2026-11-14T12:07:09Z","includesCommitData":true,"state":"CHANGES_REQUESTED"},{"id":"PRR_y","author":{"login":"drsh4dow"},"submittedAt":"","state":"PENDING"}],"statusCheckRollup":[{"__typename":"CheckRun","completedAt":"2026-11-14T12:20:58Z","conclusion":"NEUTRAL","detailsUrl":"https://example.invalid","name":"lint","startedAt":"2026-11-14T12:20:58Z","status":"COMPLETED","workflowName":""}]}`;
 
 interface Bare {
 	readonly rollup?: ReadonlyArray<string>;
 	readonly state?: string;
 	readonly url?: string;
+	readonly base?: string;
+	readonly head?: string;
 }
 
-const bare = ({ rollup = [], state = "OPEN", url = "https://github.com/drsh4dow/pi-gate-scratch/pull/1" }: Bare) =>
-	`{"headRefOid":"02732a55f571c4f41c80be807b0e5f1bc21dc669","reviewDecision":"","reviews":[],"statusCheckRollup":[${Arr.join(rollup, ",")}],"state":"${state}","url":"${url}"}`;
+const bare = ({
+	rollup = [],
+	state = "OPEN",
+	url = "https://github.com/drsh4dow/pi-gate-scratch/pull/1",
+	base = "main",
+	head = "02732a55f571c4f41c80be807b0e5f1bc21dc669",
+}: Bare) =>
+	`{"baseRefName":"${base}","headRefOid":"${head}","reviewDecision":"","reviews":[],"statusCheckRollup":[${Arr.join(rollup, ",")}],"state":"${state}","url":"${url}"}`;
 
 test("a reviewed pull request reads with its ref, decision and submitted reviews only", () => {
 	const expected: PrView = {
@@ -23,6 +32,7 @@ test("a reviewed pull request reads with its ref, decision and submitted reviews
 		number: 7,
 		ref: "o/r#7",
 		url: "https://github.com/o/r/pull/7",
+		base: "main",
 		head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		reviewDecision: Option.some("CHANGES_REQUESTED"),
 		reviews: [{ author: "review-bot", state: "CHANGES_REQUESTED", submittedAt: "2026-11-14T12:07:09Z" }],
@@ -73,6 +83,17 @@ const rollups: ReadonlyArray<{
 	{ name: "an errored status", rollup: [context("ERROR")], expect: "fail" },
 	{ name: "a pending status", rollup: [passed, context("PENDING")], expect: "pending" },
 	{ name: "an expected status", rollup: [context("EXPECTED")], expect: "pending" },
+	{ name: "a waiting run", rollup: [run("WAITING", "")], expect: "pending" },
+	{ name: "a requested run", rollup: [run("REQUESTED", "")], expect: "pending" },
+	{ name: "a pending run", rollup: [run("PENDING", "")], expect: "pending" },
+	{ name: "a stale run", rollup: [passed, run("COMPLETED", "STALE")], expect: "fail" },
+	{ name: "a completed run with no conclusion", rollup: [passed, run("COMPLETED", "")], expect: "fail" },
+	{ name: "a completed run with an unknown conclusion", rollup: [run("COMPLETED", "MAYBE")], expect: "fail" },
+	{ name: "a run with an unknown status", rollup: [run("PAUSED", "")], expect: "fail" },
+	{ name: "a run with an unknown status and a success", rollup: [run("PAUSED", "SUCCESS")], expect: "fail" },
+	{ name: "a queued run that failed", rollup: [run("QUEUED", "FAILURE")], expect: "fail" },
+	{ name: "a status with an unknown state", rollup: [context("MAYBE")], expect: "fail" },
+	{ name: "a status with an empty state", rollup: [passed, context("")], expect: "fail" },
 ];
 
 test.each(rollups)("$name read as checks $expect", (row) => {
@@ -85,6 +106,11 @@ const unreadable = [
 	{ name: "text that is not JSON", stdout: "Could not resolve" },
 	{ name: "an unknown state", stdout: bare({ state: "DRAFT" }) },
 	{ name: "a url that is not a pull request's", stdout: bare({ url: "https://github.com/o/r" }) },
+	{ name: "an empty head", stdout: bare({ head: "" }) },
+	{ name: "a blank head", stdout: bare({ head: " " }) },
+	{ name: "an empty base", stdout: bare({ base: "" }) },
+	{ name: "a blank base", stdout: bare({ base: String.raw`\t` }) },
+	{ name: "no base", stdout: Str.replace('"baseRefName":"main",', "")(bare({})) },
 ];
 
 test.each(unreadable)("$name does not read", (row) => {

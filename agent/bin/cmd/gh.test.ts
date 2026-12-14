@@ -4,12 +4,12 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import { patchIdOf, recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
+import { listen } from "#src/client/control-socket/index.ts";
+import { recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
 import { publishRefusal } from "#src/features/publish/index.ts";
 
 const scratch = scratchFolder("gh-wrapper-test");
@@ -137,25 +137,24 @@ test.each(rows)(
 
 const head = "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
-const view = `{"url":"https://github.com/o/r/pull/7","headRefOid":"${head}","reviewDecision":"","reviews":[],"statusCheckRollup":[],"state":"OPEN"}`;
-
-const diff = "diff --git a/f b/f\nindex 1..2 100644\n--- a/f\n+++ b/f\n@@ -1 +1 @@\n-a\n+b\n";
+const view = `{"url":"https://github.com/o/r/pull/7","baseRefName":"main","headRefOid":"${head}","reviewDecision":"","reviews":[],"statusCheckRollup":[],"state":"OPEN"}`;
 
 const fakeGh = `#!/bin/sh
 case "$1 $2" in
 "pr view") printf '%s' '${view}' ;;
-"pr diff") printf '${diff}' ;;
 *) printf REAL; printf '[%s]' "$@" ;;
 esac
 `;
 
 const passIn = (home: string) =>
-	Effect.gen(function* () {
-		const patchId = yield* patchIdOf(diff);
-		const verifier = { name: "verify 7", session: "s1", model: "m" };
-		const record = { repo: "o/r", number: 7, head, patchId, result: "pass" as const, verifier, answer: "/a.md" };
-
-		yield* recordVerdict(verdictsFolder(home))(record);
+	recordVerdict(verdictsFolder(home))({
+		repo: "o/r",
+		number: 7,
+		head,
+		patchId: "6499691",
+		result: "pass",
+		verifier: { name: "verify 7", session: "s1", model: "m" },
+		answer: "/a.md",
 	});
 
 const gatedWorld = (root: string, verdict: boolean) =>
@@ -183,14 +182,16 @@ interface GatedRow {
 	readonly expect: { readonly code: number; readonly out: string; readonly firstLine: string };
 }
 
-const gatedRun = ({ verdict, args, env }: GatedRow) =>
+const gatedRun = ({ verdict, args, env = {} }: GatedRow) =>
 	Effect.gen(function* () {
 		const root = yield* freshRoot;
 
 		yield* gatedWorld(root, verdict);
 
+		const rooted = Rec.map(env, Str.replaceAll("<root>", root));
+
 		const run = Bun.spawn([`${root}/bin/gh`, ...args], {
-			env: { ...env, PATH: `${root}/bin:${root}/real:${root}/tools`, HOME: `${root}/home` },
+			env: { ...rooted, PATH: `${root}/bin:${root}/real:${root}/tools`, HOME: `${root}/home` },
 			stderr: "pipe",
 		});
 
@@ -208,7 +209,7 @@ const passed = (out: string) => ({ code: 0, out, firstLine: "" });
 
 const handedOn = (args: ReadonlyArray<string>) => passed(`REAL[${Arr.join(args, "][")}]`);
 
-const pinnedMerge = passed(`REAL[pr][merge][7][--squash][--match-head-commit][${head}]`);
+const pinnedMerge = passed(`REAL[pr][merge][https://github.com/o/r/pull/7][--squash][--match-head-commit][${head}]`);
 
 const prCreate = ["pr", "create", "--fill"];
 
@@ -312,9 +313,11 @@ const partialRows: ReadonlyArray<GatedRow> = Arr.map(
 	}),
 );
 
+const unboundRoot = { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: "<root>/run/pi.sock" };
+
 const primaries = [
 	{ primary: "a human shell", env: {} },
-	{ primary: "an ACP root", env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: "/tmp/s.sock" } },
+	{ primary: "a root whose pi does not answer", env: unboundRoot },
 ];
 
 const primaryRows: ReadonlyArray<GatedRow> = Arr.flatMap(primaries, ({ primary, env }) => [
@@ -332,27 +335,19 @@ const primaryRows: ReadonlyArray<GatedRow> = Arr.flatMap(primaries, ({ primary, 
 		args,
 		expect: handedOn(args),
 	})),
-	{
-		name: `refuses ${primary} a merge with no verdict before the real gh merges`,
-		verdict: false,
-		env,
-		args: prMerge,
-		expect: { code: 1, out: "", firstLine: "merge gate: merge refused." },
-	},
-	{
-		name: `hands ${primary}'s merge with a pass at its head to the real gh, pinned to that head`,
-		verdict: true,
-		env,
-		args: prMerge,
-		expect: pinnedMerge,
-	},
-	{
-		name: `hands ${primary}'s merge with a boolean -m and a pass at its head to the real gh, pinned to that head`,
-		verdict: true,
-		env,
-		args: ["pr", "merge", "-m", "7"],
-		expect: passed(`REAL[pr][merge][-m][7][--match-head-commit][${head}]`),
-	},
+	...Arr.map(
+		[
+			{ args: ["pr", "merge", "7", "--auto", "--squash"], firstLine: "merge gate: a deferred merge is refused." },
+			{ args: ["pr", "merge", "7", "--admin", "--squash"], firstLine: "merge gate: an --admin merge is refused." },
+		],
+		({ args, firstLine }) => ({
+			name: `refuses ${primary} \`gh ${Arr.join(args, " ")}\` with a pass at its head`,
+			verdict: true,
+			env,
+			args,
+			expect: { code: 1, out: "", firstLine },
+		}),
+	),
 	...Arr.map([stackMerge, extensionStackMerge], (args) => ({
 		name: `refuses ${primary} \`gh ${Arr.join(args, " ")}\` with a pass at its head, since it cannot pin each head`,
 		verdict: true,
@@ -371,6 +366,32 @@ const gatedRows: ReadonlyArray<GatedRow> = [
 	...workerRows,
 	...partialRows,
 	...primaryRows,
+	{
+		name: "hands a human shell's ready merge with no verdict to the real gh, at its URL and pinned to its head",
+		verdict: false,
+		args: prMerge,
+		expect: pinnedMerge,
+	},
+	{
+		name: "hands a human shell's merge with a boolean -m to the real gh as --merge, at its URL and pinned to its head",
+		verdict: false,
+		args: ["pr", "merge", "-m", "7"],
+		expect: passed(`REAL[pr][merge][https://github.com/o/r/pull/7][--merge][--match-head-commit][${head}]`),
+	},
+	{
+		name: "refuses a root whose pi does not answer a merge with a pass at its head, and never falls back to a human shell's merge",
+		verdict: true,
+		env: unboundRoot,
+		args: prMerge,
+		expect: { code: 1, out: "", firstLine: "merge gate: merge refused." },
+	},
+	{
+		name: "refuses a root a merge with no merge method before it reads anything",
+		verdict: true,
+		env: unboundRoot,
+		args: ["pr", "merge", "7"],
+		expect: { code: 1, out: "", firstLine: "merge gate: merge refused." },
+	},
 	{
 		name: "refuses a leaf pr create with its flags before and between its words",
 		verdict: false,
@@ -413,36 +434,34 @@ test.each(gatedRows)(
 	{ timeout: 20_000 },
 );
 
-const fixLine = Effect.gen(function* () {
-	const root = yield* freshRoot;
-
-	yield* gatedWorld(root, false);
-
-	const run = Bun.spawn([`${root}/bin/gh`, "pr", "merge", "7", "--squash"], {
-		env: { PATH: `${root}/bin:${root}/real:${root}/tools`, HOME: `${root}/home` },
-		stderr: "pipe",
-	});
-
-	const err = yield* Effect.promise(() => new Response(run.stderr).text());
-
-	yield* Effect.promise(() => run.exited);
-
-	return Arr.last(Str.split(Str.trim(err), "\n"));
-});
-
 test(
-	"the merge gate's fix names the delegate tool",
+	"the gh wrapper hands a root's merge with no verdict on disk to the real gh once its pi's human confirms it, at its URL and pinned to its head",
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
-				const fix = yield* fixLine;
+				const root = yield* freshRoot;
+				const socket = `${root}/run/pi.sock`;
+				const confirmed = '{"kind":"confirm-merge","decision":"confirmed"}';
 
-				expect(fix).toEqual(
-					Option.some(
-						'Fix: start a fresh leaf with the delegate tool, with instructionsFile "~/.pi/agent/instructions/code-reviewer.md", reviews "https://github.com/o/r/pull/7" and a model from a family that edited none of the patch. Merge only after it passes.',
-					),
-				);
-			}).pipe(Effect.provide(NodeServices.layer)),
+				yield* gatedWorld(root, false);
+				yield* listen({ path: socket, handle: () => Effect.succeed(confirmed) });
+
+				const merge = Bun.spawn([`${root}/bin/gh`, ...prMerge], {
+					env: {
+						PATH: `${root}/bin:${root}/real:${root}/tools`,
+						HOME: `${root}/home`,
+						PI_OWNED_WORK_ROLE: "root",
+						PI_OWNED_WORK_SOCK: socket,
+					},
+					stderr: "pipe",
+				});
+
+				const out = yield* Effect.promise(() => new Response(merge.stdout).text());
+				const err = yield* Effect.promise(() => new Response(merge.stderr).text());
+				const code = yield* Effect.promise(() => merge.exited);
+
+				expect({ code, out, firstLine: Str.split(Str.trim(err), "\n")[0] ?? "" }).toEqual(pinnedMerge);
+			}).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 		),
 	{ timeout: 20_000 },
 );

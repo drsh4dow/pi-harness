@@ -216,13 +216,6 @@ const cases: ReadonlyArray<Case> = [
 		path: "agent/bin/entry.ts",
 		text: "export const home = process.env;\n",
 	},
-	{
-		count: 1,
-		finding: banOf("sleep").message,
-		name: "merge-gate.live.scenario.ts may wait with Effect.sleep and still not with Bun.sleep",
-		path: "src/features/publish/pr/merge-gate.live.scenario.ts",
-		text: blocks(["Effect.sleep;", "Bun.sleep;"]),
-	},
 ];
 
 const Finding = Schema.Struct({
