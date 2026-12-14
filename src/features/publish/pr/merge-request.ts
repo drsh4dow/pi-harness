@@ -154,6 +154,8 @@ const apiMergeOf = (argv: ReadonlyArray<string>): Option.Option<MergeRequest> =>
 		: Option.none();
 };
 
+const publishingStackCommands: ReadonlySet<string | undefined> = new Set(["push", "submit", "sync", "merge"]);
+
 export const publishesPr = (argv: ReadonlyArray<string>) => {
 	const [command, sub] = parsed(argv).positionals;
 
@@ -162,7 +164,7 @@ export const publishesPr = (argv: ReadonlyArray<string>) => {
 	}
 
 	if (command === "stack") {
-		return sub === "push" || sub === "merge";
+		return publishingStackCommands.has(sub);
 	}
 
 	return command === "api" && Option.isSome(apiMergeOf(argv));

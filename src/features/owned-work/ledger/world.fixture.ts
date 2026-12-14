@@ -30,7 +30,7 @@ import { type Pacing, countingFiles } from "./settle.fixture.ts";
 
 export interface World extends Pacing, HcWorld {
 	ledger: (typeof Ledger)["Service"];
-	readonly reload: Effect.Effect<void>;
+	readonly reload: (carry: (state: LedgerState) => LedgerState) => Effect.Effect<void>;
 	readonly pending: Array<Fiber.Fiber<string>>;
 	readonly waits: Array<{ readonly reply: Fiber.Fiber<string>; readonly stop: Latch.Latch }>;
 	readonly scope: Scope.Closeable;
@@ -246,12 +246,16 @@ export const worldOf = (pacing: Pacing) => (role: Role) =>
 		const full: World = Object.assign(world, {
 			ledger: loaded.now.ledger,
 			fs: Context.get(kept, FileSystem.FileSystem),
-			reload: Effect.suspend(() =>
-				Effect.map(reloaded(loaded.now, load, world.listening), (next) => {
-					loaded.now = next;
-					full.ledger = next.ledger;
-				}),
-			),
+			reload: (carry: (state: LedgerState) => LedgerState) =>
+				Effect.suspend(() =>
+					Effect.map(
+						reloaded(loaded.now, (handover) => handover.pipe(Option.map(carry), load), world.listening),
+						(next) => {
+							loaded.now = next;
+							full.ledger = next.ledger;
+						},
+					),
+				),
 		});
 
 		return full;

@@ -6,6 +6,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as Function from "effect/Function";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
@@ -246,7 +247,7 @@ const hook = (world: World, event: Data.TaggedEnum.Value<Act, "Hook">["event"]):
 	Match.value(event).pipe(
 		Match.when("run starts", () => world.ledger.runStarted),
 		Match.when("goes idle", () => world.ledger.wentIdle),
-		Match.when("pi reloads", () => world.reload),
+		Match.when("pi reloads", () => world.reload(Function.identity)),
 		Match.when("parent dies", () =>
 			Effect.andThen(
 				Scope.close(world.scope, Exit.void),

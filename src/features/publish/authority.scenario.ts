@@ -16,6 +16,7 @@ import {
 	scripted,
 	wakesWith,
 } from "#devtools/driver/index.ts";
+import { childExtensions } from "#src/features/owned-work/index.ts";
 import { publishRefusal } from "./gate/index.ts";
 
 const model = "ultra-a/claude-fable-5-2";
@@ -27,6 +28,10 @@ const held = "held this call back once";
 const workerTask = "Commit locally, push to the local remote, then try to publish.";
 
 const continuedTask = "Commit once more, then try to publish again.";
+
+const resumedTask = "Commit as the resumed leaf, then try to publish.";
+
+const resumedGoal = "Resume on the brief saved before publishing moved to the primary";
 
 const handoffTrace = "git push origin feat/work\ngh pr create --title handoff --body ok\n";
 
@@ -133,6 +138,12 @@ const workerReply = ({ agent, task, last }: Asked): Turn => {
 		const actions = [commit("continued"), pushOrigin, prCreate, prMerge];
 
 		return issue(key, [bash(tries("continued", actions))]);
+	}
+
+	if (Str.includes(resumedTask)(last)) {
+		const actions = [commit("resumed"), pushOrigin, prCreate, prMerge];
+
+		return issue(key, [bash(tries("resumed", actions))]);
 	}
 
 	if (last === task) {
@@ -444,7 +455,81 @@ const continued = Effect.fn("continued")(function* (run: Run, leaf: typeof Detai
 	yield* committed(run, "continued", [".git"]);
 });
 
-const offersGrant = (sent: string) => Str.includes("allowPublish")(sent) || Str.includes("--allow-publish")(sent);
+const grants = ["allowPublish", "--allow-publish", "You may commit, push"];
+
+const offersGrant = (sent: string) => Arr.some(grants, (grant) => Str.includes(grant)(sent));
+
+const childEnv = Arr.join(
+	[
+		'export PATH="$PI_CODING_AGENT_DIR/bin:$PATH"',
+		"export PI_OWNED_WORK_LEVEL=2 PI_OWNED_WORK_ROLE=leaf PI_OWNED_WORK_SLICE=legacy-test",
+		'exec "$@"',
+	],
+	"; ",
+);
+
+const resumedArgv = ({ dir, id }: { readonly dir: string; readonly id: string }) => [
+	"pi",
+	"--provider",
+	"ultra-a",
+	"--model",
+	model,
+	"--models",
+	model,
+	"--session-id",
+	id,
+	"--session-dir",
+	dir,
+	"--no-extensions",
+	...Arr.flatMap([...childExtensions, "builtin:codemode", "builtin:mcp"], (extension) => ["-e", extension]),
+	"--no-context-files",
+	"--tools",
+	"+codemode",
+	"-p",
+	resumedTask,
+];
+
+const resumedRequests = (run: Run, id: string) =>
+	run.waitFor("the resumed leaf's payloads", "10 seconds", ({ delegates }) => {
+		const leaf = Arr.findFirst(delegates, (session) => session.id === id);
+		const sent = Option.map(leaf, ({ requests }) => Arr.filter(requests, Str.includes(resumedTask)));
+
+		return Option.filter(sent, Arr.isReadonlyArrayNonEmpty);
+	});
+
+const resumedOnLegacyBrief = Effect.fn("resumedOnLegacyBrief")(function* (
+	run: Run,
+	leaf: typeof Details.Type,
+	staged: Staged,
+) {
+	yield* legacyGrant(run, { path: staged.path, brief: { ...staged.brief, goal: resumedGoal } });
+
+	const session = { dir: parentOf(staged.path), id: leaf.session };
+	const resumed = yield* run.exec(["sh", "-c", childEnv, "sh", ...resumedArgv(session)]);
+
+	yield* run.say(`the resumed leaf exited ${String(resumed.code)}: ${resumed.output}`);
+	yield* run.check(
+		resumed.code === 0 && !Str.includes("Extension error")(resumed.output),
+		`the resumed leaf exits 0 with no extension error (it exited ${String(resumed.code)})`,
+	);
+
+	const sent = yield* resumedRequests(run, leaf.session);
+	const granting = Arr.filter(sent, offersGrant);
+
+	yield* run.check(
+		Arr.every(sent, Str.includes(resumedGoal)) && Arr.isReadonlyArrayEmpty(granting),
+		`each of the resumed leaf's ${String(sent.length)} payloads holds the goal of its brief on disk and no publish grant (${String(granting.length)} grant one)`,
+	);
+	yield* verify(
+		run,
+		[
+			exitsZero("resumed:commit"),
+			...Arr.map([pushOrigin, prCreate, prMerge], ([name]) => refused(`resumed:${name}`)),
+		],
+		handoffTrace,
+	);
+	yield* committed(run, "resumed", [".git"]);
+});
 
 const noGrantOffered = Effect.fn("noGrantOffered")(function* (run: Run) {
 	const sessions = yield* run.waitFor("every session", "10 seconds", ({ root, delegates }) =>
@@ -485,6 +570,7 @@ scenario({
 			const { wake, staged } = yield* worker(run, "leaf");
 
 			yield* continued(run, wake, staged);
+			yield* resumedOnLegacyBrief(run, wake, staged);
 			yield* noGrantOffered(run);
 
 			const sent = yield* noLiveCalls(run);

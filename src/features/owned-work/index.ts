@@ -10,6 +10,10 @@ export { entryKind } from "./recorded.ts";
 
 export { aliases } from "./models.ts";
 
+export { commandSpec } from "./ledger/index.ts";
+
+export { StartRequest, WorkRef } from "./work.ts";
+
 export { delegateGuidelines, lastLevelGuideline, ownerGuidelines, toolParamsFor } from "./session/index.ts";
 
 export const pathWithAgentBin = (env: Readonly<Record<string, string | undefined>>) =>

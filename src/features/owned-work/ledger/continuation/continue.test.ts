@@ -10,6 +10,8 @@ import { callerOf, continued, delegate, runtime, started } from "#src/features/o
 import type { DelegateParams } from "#src/features/owned-work/brief/index.ts";
 import { Act, type Row, runRow } from "#src/features/owned-work/ledger/ledger.fixture.ts";
 import { exit, killed, sessionRoot } from "#src/features/owned-work/ledger/world.fixture.ts";
+import type { LedgerState } from "#src/features/owned-work/step.ts";
+import { Work, type WorkRef } from "#src/features/owned-work/work.ts";
 
 const { Hook, Start, Answer, End, Launched, AgyLaunched, TurnEnds, Delivered, SpawnLevels, Pause, Drive } = Act;
 
@@ -36,11 +38,24 @@ const publishEnvOf = (terminal: string) =>
 				const env = world.specs.get(terminal)?.env ?? {};
 
 				expect({
-					launched: Rec.has(env, "PI_OWNED_WORK_ROLE"),
+					role: env["PI_OWNED_WORK_ROLE"],
 					granted: Rec.has(env, "PI_OWNED_WORK_PUBLISH"),
-				}).toEqual({ launched: true, granted: false });
+				}).toEqual({ role: "leaf", granted: false });
 			}),
 	});
+
+const legacyGrant = { allowPublish: true };
+
+const withLegacyGrant = (work: Work): Work =>
+	Work.$is("Delegate")(work) ? { ...work, brief: { ...work.brief, ...legacyGrant } } : work;
+
+const carriedWithLegacyGrants = Drive({
+	run: (world) =>
+		world.reload((state): LedgerState => ({
+			...state,
+			work: new Map(Arr.map([...state.work], ([ref, work]): [WorkRef, Work] => [ref, withLegacyGrant(work)])),
+		})),
+});
 
 const rows: ReadonlyArray<Row> = [
 	{
@@ -162,6 +177,25 @@ const rows: ReadonlyArray<Row> = [
 			Answer({ terminal: "t1", text: "committed", end: exit(0) }),
 			TurnEnds({ expect: "continue: delegate-1 done: committed" }),
 			stagesLegacyBrief("t1"),
+			Start({ kind: "delegate", continues: "delegate-1", message: "Push it too." }),
+			Launched({
+				terminal: "t2",
+				expect: (sessionIdOf) => ({ session: sessionIdOf("t1"), brief, message: "Push it too." }),
+			}),
+			publishEnvOf("t2"),
+			End({ terminal: "t2", end: killed(9) }),
+			TurnEnds({ expect: "continue: delegate-2 failed: oom" }),
+		],
+	},
+	{
+		name: "a settled leaf that a reload carries with a brief that still says allowPublish continues with a staged brief that has no publish grant, as a leaf with no PI_OWNED_WORK_PUBLISH",
+		role: "root",
+		acts: [
+			runs,
+			Start({ kind: "delegate", name: "committer" }),
+			Answer({ terminal: "t1", text: "committed", end: exit(0) }),
+			TurnEnds({ expect: "continue: delegate-1 done: committed" }),
+			carriedWithLegacyGrants,
 			Start({ kind: "delegate", continues: "delegate-1", message: "Push it too." }),
 			Launched({
 				terminal: "t2",

@@ -134,6 +134,9 @@ const publishRows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonl
 	{ argv: ["pr", "merge", "5", "--squash"], publishes: true },
 	{ argv: ["pr", "merge", "5", "--disable-auto"], publishes: true },
 	{ argv: ["stack", "push"], publishes: true },
+	{ argv: ["stack", "submit"], publishes: true },
+	{ argv: ["stack", "sync"], publishes: true },
+	{ argv: ["-R", "o/r", "stack", "submit", "--draft"], publishes: true },
 	{ argv: ["stack", "merge", "7", "--yes"], publishes: true },
 	{ argv: ["api", "-X", "PUT", "repos/o/r/pulls/5/merge"], publishes: true },
 	{
@@ -149,6 +152,8 @@ const publishRows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonl
 	{ argv: ["pr", "view", "merge-fix"], publishes: false },
 	{ argv: ["issue", "create", "--title", "t"], publishes: false },
 	{ argv: ["stack", "view"], publishes: false },
+	{ argv: ["stack", "status"], publishes: false },
+	{ argv: ["stack", "list"], publishes: false },
 	{ argv: ["api", "repos/o/r/pulls/5"], publishes: false },
 	{ argv: ["api", "graphql", "-f", "query={ viewer { login } }"], publishes: false },
 ];
