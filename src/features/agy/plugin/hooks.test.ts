@@ -12,6 +12,7 @@ import { fakeHc, labelRequests, scratchFolder } from "#devtools/testing/index.ts
 import { type HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "#src/client/agy/index.ts";
 import { stageAgyContext } from "#src/client/pi/index.ts";
 import { ContextLabel, type Loaded } from "#src/features/loaded/index.ts";
+import { agySkillEnv } from "#src/features/prompt/index.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
 import { agyHook } from "./index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
@@ -362,7 +363,8 @@ test("SessionStart injects an agy root's prompt, with SYSTEM.md, no role block, 
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("start-root");
-			const answer = yield* rootOf(world).start;
+			const skills = yield* agySkillEnv(`${world.root}/work`, []);
+			const answer = yield* rootOf(world, skills).start;
 			const { injectSteps = [] } = yield* decodeStart(answer);
 
 			const prompt = Arr.join(
@@ -377,6 +379,19 @@ test("SessionStart injects an agy root's prompt, with SYSTEM.md, no role block, 
 				delegates: Str.includes("ow delegate")(prompt),
 				role: Str.includes("<role>")(prompt),
 			}).toEqual({ steps: 1, system: true, ow: true, delegates: true, role: false });
+		}),
+	));
+
+test("SessionStart injects nothing for an agy root when resolved skills are missing or for another cwd", () =>
+	runTest(
+		Effect.gen(function* () {
+			const world = yield* worldOf("start-root-mismatch");
+			const wrongCwd = yield* agySkillEnv(`${world.root}/other`, []);
+
+			const missing = yield* rootOf(world).start;
+			const mismatched = yield* rootOf(world, wrongCwd).start;
+
+			expect({ missing, mismatched }).toEqual({ missing: "{}", mismatched: "{}" });
 		}),
 	));
 

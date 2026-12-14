@@ -72,12 +72,24 @@ const capture = Effect.fn("capture")(function* (run: Run, cwd: string, workDir: 
 	return { title: run.title, whichPi: run.whichPi, blocks: systemBlocks(payload) } satisfies Capture;
 });
 
-const agyRootCapture = Effect.fn("agyRootCapture")(function* (agentDir: string, project: string) {
-	const { prompt, problems } = yield* agyPromptOf({ agentDir, cwd: project, env: {}, role: "root" });
+const agyRootCapture = Effect.fn("agyRootCapture")(function* (agentDir: string, project: string, skillsFile: string) {
+	const fs = yield* FileSystem.FileSystem;
+	const written = yield* fs.exists(skillsFile);
 
-	yield* Effect.forEach(problems, ({ file, why }) =>
-		Effect.logWarning(`left out of the agy root's prompt, ${file}: ${why}`),
-	);
+	if (!written) {
+		return yield* CaptureFailed.make({
+			message: `agy-root: root exited without capturing skills at ${skillsFile}`,
+		});
+	}
+
+	const skills = yield* fs.readFileString(skillsFile);
+
+	const prompt = yield* agyPromptOf({
+		agentDir,
+		cwd: project,
+		env: { PI_AGY_PRIMARY_SKILLS: skills },
+		role: "root",
+	});
 
 	return {
 		title: "Agy root",
@@ -150,7 +162,27 @@ const captureAll = Effect.fn("captureAll")(function* (harnessRoot: string, proje
 
 	const run = (each: Run) => capture(each, project, workDir);
 
-	return yield* Effect.all(
+	const rootWithAgy = Effect.gen(function* () {
+		const skillsFile = `${workDir}/root.skills.json`;
+
+		const root = yield* run(
+			piRun(
+				{
+					key: "root",
+					title: "Root agent",
+					whichPi: "The pi you start and talk to.",
+					env: { ...userEnv, ...harnessEnv, PI_PROMPTS_SKILLS: skillsFile },
+				},
+				[],
+			),
+		);
+
+		const agyRoot = yield* agyRootCapture(agentDir, project, skillsFile);
+
+		return { root, agyRoot };
+	});
+
+	const { stock, primary, delegates } = yield* Effect.all(
 		{
 			stock: run(
 				piRun(
@@ -164,18 +196,7 @@ const captureAll = Effect.fn("captureAll")(function* (harnessRoot: string, proje
 					["-e", `${agentDir}/extensions/claude-accounts/index.ts`],
 				),
 			),
-			root: run(
-				piRun(
-					{
-						key: "root",
-						title: "Root agent",
-						whichPi: "The pi you start and talk to.",
-						env: { ...userEnv, ...harnessEnv },
-					},
-					[],
-				),
-			),
-			agyRoot: agyRootCapture(agentDir, project),
+			primary: rootWithAgy,
 			delegates: Effect.forEach(
 				Arr.map(staged, (launch) => delegateRun(launch, harnessEnv)),
 				run,
@@ -184,6 +205,8 @@ const captureAll = Effect.fn("captureAll")(function* (harnessRoot: string, proje
 		},
 		{ concurrency: "unbounded" },
 	);
+
+	return { stock, ...primary, delegates };
 });
 
 const reportOf = Effect.fn("reportOf")(function* (harnessRoot: string, project: string) {
@@ -199,7 +222,7 @@ const program = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
 	const path = yield* Path.Path;
 	const harnessRoot = path.resolve(import.meta.dirname, "../..");
-	const project = path.resolve(process.argv[2] ?? harnessRoot);
+	const project = yield* fs.realPath(path.resolve(process.argv[2] ?? harnessRoot));
 	const report = yield* reportOf(harnessRoot, project);
 	const out = `${harnessRoot}/system-prompts.md`;
 
