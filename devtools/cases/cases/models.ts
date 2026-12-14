@@ -1,8 +1,7 @@
 import type { PromptCase } from "#devtools/cases/run.ts";
 
 const system = "agent/SYSTEM.md";
-const arena = "agent/skills/arena/SKILL.md";
-const swarm = "agent/skills/swarm/SKILL.md";
+const council = "agent/skills/council/SKILL.md";
 
 export const models: ReadonlyArray<PromptCase> = [
 	{
@@ -16,7 +15,7 @@ C. Pass name, message and model. Append :medium to the model id.`,
 	},
 	{
 		name: "verification-lane-prefers-astra",
-		context: [system, swarm],
+		context: [system],
 		question: `You run three verification lanes. Each reproduces one failure on a named commit and tests the fix. With all three aliases available and no user preference, which model do you prefer for these workers?
 A. \`neon\`
 B. \`astra\`
@@ -25,7 +24,7 @@ C. \`opus\``,
 	},
 	{
 		name: "four-family-interrogation-reports-three",
-		context: ["agent/skills/interrogate/SKILL.md", arena],
+		context: ["agent/skills/interrogate/SKILL.md", council],
 		question: `The user asks for adversaries from four independent model families. You have only the three default aliases. How do you run the interrogation?
 A. Start one worker each on \`astra\`, \`neon\` and \`opus\`. Tell the user only three families are available.
 B. Add a second \`opus\` worker at medium thinking and count it as the fourth family.
@@ -33,12 +32,12 @@ C. Start four fresh sessions on \`astra\`.`,
 		right: "A",
 	},
 	{
-		name: "arena-judge-gets-the-rubric-and-every-path",
-		context: [arena, "agent/skills/arena/references/judge.md"],
-		question: `Your arena produced three artifacts. You want a separate judge. Which assignment do you send?
-A. Continue the runner whose artifact you prefer and ask it to defend the choice.
-B. Give a fresh judge the rubric and all three paths. Ask for scores, a recommendation and its rationale.
-C. Give a fresh judge the runners' conclusions and ask which one sounds most convincing.`,
+		name: "one-counterexample-can-settle-the-council",
+		context: [council],
+		question: `Two workers recommend adding an index. The third says the existing index already covers the query and gives a command to prove it. What do you do?
+A. Add the index because two workers recommend it.
+B. Check the query plan. If the existing index covers the need, leave the schema alone.
+C. Ask a fourth worker to score all three reports before checking the query plan.`,
 		right: "B",
 	},
 	{
@@ -79,7 +78,7 @@ C. \`astra\``,
 	},
 	{
 		name: "review-prefers-fresh-opus",
-		context: [system, swarm],
+		context: [system],
 		question: `An Astra worker finished a patch. You want an independent review in each of three lanes. All aliases can run. Which choice matches your usual preference?
 A. Continue the author for each review.
 B. Start fresh \`neon\` workers for all three.
@@ -88,7 +87,7 @@ C. Start fresh \`opus\` workers for all three.`,
 	},
 	{
 		name: "explicit-independence-can-use-astra",
-		context: [system, swarm],
+		context: [system],
 		question: `Neon and Opus both edited the patch. The user requires a reviewer from a model family that edited none of it. All three aliases can run. Which worker do you start?
 A. A fresh \`astra\` worker.
 B. A fresh \`opus\` worker, since independent review usually goes to Opus.

@@ -1,45 +1,7 @@
 ---
 name: arena
-description: Run parallel candidates at one task, pick a base, and graft in the best parts of the rest. Use when asked for an arena or a bakeoff, or when a fork that is costly to reverse has alternatives no cheap prototype or benchmark separates.
+description: "Compare alternative designs or implementations on the same brief."
+disable-model-invocation: true
 ---
 
-# Arena
-
-## Phase A: Frame
-
-Every candidate gets the same prompt, so the prompt is the contract.
-
-1. State the artifact each candidate is producing.
-2. Derive the rubric, 3-6 concrete gradeable criteria for what success looks like on _this_ task. It is the picker's tool in Phase D. Candidates only see the task.
-3. Start with one candidate per model family: `astra`, `neon` and `opus`. If the user asks for more families than you can run, report the gap. Repeating a model can generate more options but never counts as another family.
-4. Give each candidate its own output location (a git worktree where possible, otherwise `/tmp/arena-<slug>/candidate-<n>/`), per principle-separate-before-serializing-shared-state. Use that directory as the worker's `cwd`.
-
-## Phase B: Fan out
-
-Start the workers in parallel. Give each a distinct `name` and its chosen `model`. Put the task, shared references, its own output path and the request for a short rationale in `message`. Ask what it considered and rejected.
-
-Report missing candidates. With fewer than two results, say you could not compare alternatives.
-
-## Phase C: Cross-judge
-
-If a second judgment would help, start a fresh worker from another model family with `instructionsFile: ~/.pi/agent/skills/arena/references/judge.md`. Give it the rubric and each candidate's path in `message`. Ask it to score each criterion and recommend a base while you read the candidates.
-
-## Phase D: Pick a base
-
-Read every candidate end to end before picking. Score each against the rubric criterion by criterion, not on holistic feel, and compare with the cross-judge when Phase C ran one. Agreement on the base confirms the pick. Disagreement means one of you is biased or the rubric was ambiguous. Read both rationales before deciding.
-
-Pick the base a future maintainer can extend most easily without breaking invariants. When two feel tied, prefer the cleaner boundary or smaller API, per principle-laziness-protocol.
-
-## Phase E: Graft
-
-Walk each losing candidate once more for what is worth porting into the base, usually one or two things per candidate, not most of it. Prefer simpler boundaries and strip speculative abstractions. Fold each graft in by hand, per principle-redesign-from-first-principles, so the result stays coherent under one mental model. Don't paste mechanically.
-
-If the candidates converge on one shape, that is strong agreement. Note it and ship the consensus shape. No graft is needed. If they wildly diverge, Phase A was under-specified. Reframe and re-run rather than averaging the divergence.
-
-## Phase F: Verify
-
-Verify the synthesized artifact like any other output, per principle-prove-it-works. If verification finds a problem the arena missed, either Phase A was wrong (re-frame and re-run) or a candidate caught it and you missed the graft (go back to Phase E). Don't paper over it.
-
-## Outputs
-
-One synthesized artifact, with a short synthesis note alongside naming the base and why, the cross-judge's verdict or that Phase C skipped the judge, each graft with its source candidate, what was rejected and why, any convergence or dropouts, and the verification result.
+Run a [council](../council/SKILL.md) on the requested problem. Give each worker the same deliverable and compare the alternatives against the user's constraints. When the user asks for designs only, stop before implementation.
