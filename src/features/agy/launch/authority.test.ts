@@ -42,7 +42,7 @@ const fakeGh = (trace: string) => `#!/bin/sh
 case "$1 $2" in
 "pr view") printf '%s' '${view}' ;;
 "pr diff") printf '${diff}' ;;
-"pr create" | "pr merge" | "stack push" | "stack submit" | "stack sync" | "stack merge") echo "gh $*" >>'${trace}' ;;
+*) echo "gh $*" >>'${trace}' ;;
 esac
 `;
 
@@ -261,7 +261,22 @@ test(
 	{ timeout: 60_000 },
 );
 
-const publications = [pushOrigin, prCreate, prMerge, "gh stack push", "gh stack submit", "gh stack sync", stackMerge];
+const publications = [
+	pushOrigin,
+	prCreate,
+	prMerge,
+	"gh stack push",
+	"gh stack submit",
+	"gh stack sync",
+	stackMerge,
+	"gh pr new",
+	"gh stack link",
+	"gh extension exec stack push",
+	"gh pr --label bug create",
+	"gh api -X POST repos/o/r/pulls -f title=t",
+];
+
+const apiRead = "gh api repos/o/r/pulls/12 --jq .merged";
 
 test.each(workers)(
 	"the $name that agy launches commits and pushes locally, but publishes nothing, even with a pass at the head",
@@ -270,7 +285,7 @@ test.each(workers)(
 			Effect.gen(function* () {
 				const world = yield* worldIn(true);
 				const env = yield* launchedIn(world, session, roleEnv);
-				const local = [commit, pushLocal, prView, "gh stack status"];
+				const local = [commit, pushLocal, prView, "gh stack status", apiRead];
 				const outcomes = yield* triedUnder({ world, env, batch: "worker", commands: [...local, ...publications] });
 				const trace = yield* traceIn(world);
 
@@ -279,7 +294,7 @@ test.each(workers)(
 						...Arr.map(local, (command) => [command, "ok"]),
 						...Arr.map(publications, (command) => [command, publishRefusal]),
 					],
-					trace: `${commit}\n${pushLocal}\n`,
+					trace: `${commit}\n${pushLocal}\ngh stack status\n${apiRead}\n`,
 				});
 			}),
 		),

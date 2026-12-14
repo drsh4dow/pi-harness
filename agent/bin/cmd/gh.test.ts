@@ -222,9 +222,47 @@ const stackSync = ["stack", "sync"];
 
 const stackMerge = ["stack", "merge", "7", "--yes", "--squash"];
 
+const extensionStackMerge = ["extension", "exec", "stack", "merge", "12"];
+
+const apiPrCreate = ["api", "-X", "POST", "repos/o/r/pulls"];
+
+const publications = [
+	prCreate,
+	prMerge,
+	stackPush,
+	stackSubmit,
+	stackSync,
+	stackMerge,
+	["stack", "link"],
+	["stack", "unstack"],
+	["stack", "delete"],
+	["pr", "new"],
+	extensionStackMerge,
+	["ext", "exec", "stack", "merge"],
+	["extension", "exec", "stack", "push"],
+	["ext", "exec", "stack", "submit"],
+	["stack", "--remote", "origin", "push"],
+	["stack", "--remote", "origin", "submit"],
+	["stack", "--remote", "origin", "sync"],
+	["pr", "--label", "bug", "create"],
+	["pr", "-a", "@me", "create"],
+	["pr", "-r", "alice", "create"],
+	["pr", "-m", "v1", "create"],
+	["pr", "merge", "-m", "7"],
+	["pr", "-m", "7", "merge"],
+	apiPrCreate,
+	["api", "repos/o/r/pulls", "-f", "title=t"],
+	["api", "graphql", "-f", "query=mutation { createPullRequest(input: {}) { pullRequest { number } } }"],
+	["api", "-X", "POST", "repos/o/r/git/refs"],
+];
+
 const stackReads = [
 	["stack", "status"],
 	["stack", "list"],
+	["stack", "view"],
+	["api", "repos/o/r/pulls"],
+	["api", "repos/o/r/pulls/12", "--jq", ".merged"],
+	["api", "-X", "GET", "repos/o/r/pulls", "-f", "state=open"],
 ];
 
 const watchOrServe = { ...leaf, PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_SLICE: "s" };
@@ -236,7 +274,7 @@ const workers = [
 ];
 
 const workerRows: ReadonlyArray<GatedRow> = Arr.flatMap(workers, ({ worker, env }) => [
-	...Arr.map([prCreate, prMerge, stackPush, stackSubmit, stackSync, stackMerge], (args) => ({
+	...Arr.map(publications, (args) => ({
 		name: `refuses ${worker} \`gh ${Arr.join(args, " ")}\` with a pass at its head`,
 		verdict: true,
 		env,
@@ -287,7 +325,7 @@ const primaryRows: ReadonlyArray<GatedRow> = Arr.flatMap(primaries, ({ primary, 
 		args: prCreate,
 		expect: passed("REAL[pr][create][--fill]"),
 	},
-	...Arr.map([stackPush, stackSubmit, stackSync], (args) => ({
+	...Arr.map([stackPush, stackSubmit, stackSync, ["pr", "new"], apiPrCreate], (args) => ({
 		name: `hands ${primary}'s \`gh ${Arr.join(args, " ")}\` to the real gh`,
 		verdict: false,
 		env,
@@ -309,17 +347,24 @@ const primaryRows: ReadonlyArray<GatedRow> = Arr.flatMap(primaries, ({ primary, 
 		expect: pinnedMerge,
 	},
 	{
-		name: `refuses ${primary} a stack merge with a pass at its head, since it cannot pin each head`,
+		name: `hands ${primary}'s merge with a boolean -m and a pass at its head to the real gh, pinned to that head`,
 		verdict: true,
 		env,
-		args: stackMerge,
+		args: ["pr", "merge", "-m", "7"],
+		expect: passed(`REAL[pr][merge][-m][7][--match-head-commit][${head}]`),
+	},
+	...Arr.map([stackMerge, extensionStackMerge], (args) => ({
+		name: `refuses ${primary} \`gh ${Arr.join(args, " ")}\` with a pass at its head, since it cannot pin each head`,
+		verdict: true,
+		env,
+		args,
 		expect: {
 			code: 1,
 			out: "",
 			firstLine:
 				"merge gate: `gh stack merge` is refused because it cannot pin each pull request to a verified head.",
 		},
-	},
+	})),
 ]);
 
 const gatedRows: ReadonlyArray<GatedRow> = [

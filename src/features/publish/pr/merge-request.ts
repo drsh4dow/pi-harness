@@ -10,9 +10,10 @@ export type MergeRequest = Data.TaggedEnum<{
 
 export const MergeRequest = Data.taggedEnum<MergeRequest>();
 
-const valueFlags = new Set([
-	"-R",
-	"--repo",
+const globalValueFlags: ReadonlySet<string> = new Set(["-R", "--repo"]);
+
+const prMergeValueFlags: ReadonlySet<string> = new Set([
+	...globalValueFlags,
 	"-b",
 	"--body",
 	"-F",
@@ -23,12 +24,79 @@ const valueFlags = new Set([
 	"--author-email",
 	"--match-head-commit",
 	"--merge-method",
+]);
+
+const prCreateValueFlags: ReadonlySet<string> = new Set([
+	...globalValueFlags,
 	"-B",
 	"--base",
 	"-H",
 	"--head",
+	"-t",
 	"--title",
+	"-b",
+	"--body",
+	"-F",
+	"--body-file",
+	"-a",
+	"--assignee",
+	"-l",
+	"--label",
+	"-m",
+	"--milestone",
+	"-p",
+	"--project",
+	"-r",
+	"--reviewer",
+	"-T",
+	"--template",
+	"--recover",
+	"--attach",
 ]);
+
+const stackValueFlags: ReadonlySet<string> = new Set([
+	...globalValueFlags,
+	"--remote",
+	"--base",
+	"-b",
+	"--branch",
+	"-m",
+	"--message",
+	"--attach",
+	"--merge-method",
+]);
+
+const apiValueFlags: ReadonlySet<string> = new Set([
+	"-X",
+	"--method",
+	"-f",
+	"--raw-field",
+	"-F",
+	"--field",
+	"-H",
+	"--header",
+	"--input",
+	"-q",
+	"--jq",
+	"--hostname",
+	"-t",
+	"--template",
+	"--cache",
+	"-p",
+	"--preview",
+]);
+
+const valueFlagsOf = (command: string | undefined): ReadonlyArray<ReadonlySet<string>> => {
+	if (command === "pr") {
+		return [prMergeValueFlags, prCreateValueFlags];
+	}
+
+	if (command === "stack") {
+		return [stackValueFlags];
+	}
+
+	return command === "api" ? [apiValueFlags] : [globalValueFlags];
+};
 
 type Flag = readonly [name: string, value: string];
 
@@ -37,7 +105,11 @@ interface Parsed {
 	readonly flags: ReadonlyArray<Flag>;
 }
 
-const flagOf = (token: string, rest: ReadonlyArray<string>): readonly [Flag, ReadonlyArray<string>] => {
+const flagOf = (
+	token: string,
+	rest: ReadonlyArray<string>,
+	valueFlags: ReadonlySet<string>,
+): readonly [Flag, ReadonlyArray<string>] => {
 	const equals = Str.indexOf("=")(token);
 
 	if (Str.startsWith("--")(token) && Option.isSome(equals)) {
@@ -53,7 +125,7 @@ const flagOf = (token: string, rest: ReadonlyArray<string>): readonly [Flag, Rea
 	return valueFlags.has(token) ? [[token, rest[0] ?? ""], Arr.drop(rest, 1)] : [[token, "true"], rest];
 };
 
-const parsed = (argv: ReadonlyArray<string>): Parsed => {
+const parsed = (argv: ReadonlyArray<string>, valueFlags: ReadonlySet<string>): Parsed => {
 	const [token, ...rest] = argv;
 
 	if (token === undefined) {
@@ -61,18 +133,57 @@ const parsed = (argv: ReadonlyArray<string>): Parsed => {
 	}
 
 	if (!Str.startsWith("-")(token)) {
-		const after = parsed(rest);
+		const after = parsed(rest, valueFlags);
 
 		return { ...after, positionals: [token, ...after.positionals] };
 	}
 
-	const [flag, left] = flagOf(token, rest);
-	const after = parsed(left);
+	const [flag, left] = flagOf(token, rest, valueFlags);
+	const after = parsed(left, valueFlags);
 
 	return { ...after, flags: [flag, ...after.flags] };
 };
 
+const cobraWords = (argv: ReadonlyArray<string>): ReadonlyArray<string> => {
+	const [token, ...rest] = argv;
+
+	if (token === undefined || token === "--") {
+		return [];
+	}
+
+	if (!Str.startsWith("-")(token)) {
+		return [token, ...cobraWords(rest)];
+	}
+
+	const takesNext = !Str.includes("=")(token) && (Str.startsWith("--")(token) || token.length === 2);
+
+	return cobraWords(takesNext ? Arr.drop(rest, 1) : rest);
+};
+
+const unwrapped = (words: ReadonlyArray<string>) =>
+	(words[0] === "extension" || words[0] === "ext") && words[1] === "exec" ? Arr.drop(words, 2) : words;
+
+const wordsOf = (argv: ReadonlyArray<string>): ReadonlyArray<ReadonlyArray<string>> => {
+	const [command] = unwrapped(parsed(argv, globalValueFlags).positionals);
+
+	return Arr.map(
+		[...Arr.map(valueFlagsOf(command), (flags) => parsed(argv, flags).positionals), cobraWords(argv)],
+		unwrapped,
+	);
+};
+
+const withoutFirst = (words: ReadonlyArray<string>, word: string) =>
+	Option.match(
+		Arr.findFirstIndex(words, (each) => each === word),
+		{ onNone: () => words, onSome: (at) => Arr.remove(words, at) },
+	);
+
 type Values = (...names: ReadonlyArray<string>) => ReadonlyArray<string>;
+
+const valuesOf =
+	(flags: ReadonlyArray<Flag>): Values =>
+	(...names) =>
+		Arr.flatMap(flags, ([name, value]) => (names.includes(name) ? [value] : []));
 
 const falseValues = new Set(["false", "0", "f", "F", "FALSE", "False"]);
 
@@ -154,32 +265,77 @@ const apiMergeOf = (argv: ReadonlyArray<string>): Option.Option<MergeRequest> =>
 		: Option.none();
 };
 
-const publishingStackCommands: ReadonlySet<string | undefined> = new Set(["push", "submit", "sync", "merge"]);
+const withoutQuery = Str.replace(/[?#].*$/u, "");
 
-export const publishesPr = (argv: ReadonlyArray<string>) => {
-	const [command, sub] = parsed(argv).positionals;
+const withoutHost = Str.replace(/^(?:https?:\/\/[^/]+)?\/*/iu, "");
 
-	if (command === "pr") {
-		return sub === "create" || sub === "merge";
+const endpointOf = (target: string) => withoutHost(withoutQuery(target));
+
+const prOrRefEndpoint = /^(?:repos\/[^/]+\/[^/]+|repositories\/[^/]+)\/(?:pulls|git\/refs(?:\/.*)?)\/?$/iu;
+
+const methodOf = (values: Values) => {
+	const named = Arr.last(values("-X", "--method"));
+
+	if (Option.isSome(named)) {
+		return Str.toLowerCase(named.value);
 	}
 
-	if (command === "stack") {
-		return publishingStackCommands.has(sub);
-	}
-
-	return command === "api" && Option.isSome(apiMergeOf(argv));
+	return Arr.isReadonlyArrayNonEmpty(values("-f", "--raw-field", "-F", "--field", "--input")) ? "post" : "get";
 };
 
-export const mergeRequestOf = (argv: ReadonlyArray<string>): Option.Option<MergeRequest> => {
-	const { positionals, flags } = parsed(argv);
-	const [command, sub = "", target] = positionals;
-	const values: Values = (...names) => Arr.flatMap(flags, ([name, value]) => (names.includes(name) ? [value] : []));
-
-	if (sub === "merge" && command === "pr") {
-		return prMergeOf(target, values);
+const apiWritesPrOrRef = (argv: ReadonlyArray<string>) => {
+	if (Arr.some(argv, Str.includes("createPullRequest"))) {
+		return true;
 	}
 
-	if (sub === "merge" && command === "stack") {
+	const { positionals, flags } = parsed(argv, apiValueFlags);
+	const [endpoint = ""] = withoutFirst(unwrapped(positionals), "api");
+
+	return methodOf(valuesOf(flags)) !== "get" && prOrRefEndpoint.test(endpointOf(endpoint));
+};
+
+const publishingPrCommands: ReadonlySet<string | undefined> = new Set(["create", "new", "merge"]);
+
+const publishingStackCommands: ReadonlySet<string | undefined> = new Set([
+	"link",
+	"merge",
+	"push",
+	"submit",
+	"sync",
+	"unstack",
+	"delete",
+]);
+
+const publishes = ([command, sub]: ReadonlyArray<string>) =>
+	(command === "pr" && publishingPrCommands.has(sub)) || (command === "stack" && publishingStackCommands.has(sub));
+
+const callsApi = (words: ReadonlyArray<ReadonlyArray<string>>) => Arr.some(words, ([command]) => command === "api");
+
+export const publishesPr = (argv: ReadonlyArray<string>) => {
+	const words = wordsOf(argv);
+
+	if (Arr.some(words, publishes)) {
+		return true;
+	}
+
+	return callsApi(words) && (Option.isSome(apiMergeOf(argv)) || apiWritesPrOrRef(argv));
+};
+
+const names =
+	(command: string, sub: string) =>
+	([first, second]: ReadonlyArray<string>) =>
+		first === command && second === sub;
+
+export const mergeRequestOf = (argv: ReadonlyArray<string>): Option.Option<MergeRequest> => {
+	const words = wordsOf(argv);
+
+	if (Arr.some(words, names("pr", "merge"))) {
+		const { positionals, flags } = parsed(withoutFirst(withoutFirst(argv, "pr"), "merge"), prMergeValueFlags);
+
+		return prMergeOf(positionals[0], valuesOf(flags));
+	}
+
+	if (Arr.some(words, names("stack", "merge"))) {
 		return Option.some(
 			refuse([
 				"merge gate: `gh stack merge` is refused because it cannot pin each pull request to a verified head.",
@@ -188,5 +344,5 @@ export const mergeRequestOf = (argv: ReadonlyArray<string>): Option.Option<Merge
 		);
 	}
 
-	return command === "api" ? apiMergeOf(argv) : Option.none();
+	return callsApi(words) ? apiMergeOf(argv) : Option.none();
 };

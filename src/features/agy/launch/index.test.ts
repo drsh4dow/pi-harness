@@ -61,6 +61,7 @@ const loadedUnder = (name: string, env: Readonly<Record<string, string>>) =>
 	});
 
 const agyLeafEnv = {
+	PI_OWNED_WORK_LEVEL: "2",
 	PI_OWNED_WORK_ROLE: "leaf",
 	[PI_OWNED_WORK_AGY_AGENT]: "pi-leaf",
 	[PI_OWNED_WORK_AGY_LOG]: "/d/leaf.agy.log",

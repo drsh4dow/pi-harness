@@ -3,6 +3,6 @@ self=$(readlink -f "$0")
 marker=merge-gate.ts
 . "${self%/*}/cmd/find-real.sh"
 case "$*" in
-*[Mm][Ee][Rr][Gg][Ee]* | *[Cc][Rr][Ee][Aa][Tt][Ee]* | *[Pp][Uu][Ss][Hh]* | *[Ss][Tt][Aa][Cc][Kk]*) exec bun "${self%/*}/cmd/merge-gate.ts" "$candidate" "$@" ;;
+*[Mm][Ee][Rr][Gg][Ee]* | *[Cc][Rr][Ee][Aa][Tt][Ee]* | *[Nn][Ee][Ww]* | *[Ss][Tt][Aa][Cc][Kk]* | *[Aa][Pp][Ii]*) exec bun "${self%/*}/cmd/merge-gate.ts" "$candidate" "$@" ;;
 esac
 exec "$candidate" "$@"

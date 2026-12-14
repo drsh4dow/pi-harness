@@ -7,6 +7,22 @@ export const variable = (env: Readonly<Record<string, string | undefined>>) => (
 
 export const withoutTrailingSlash = Str.replace(/\/+$/u, "");
 
+export const resolvePath =
+	(base: string) =>
+	(target: string): string => {
+		const joined = Str.startsWith("/")(target) ? target : `${base}/${target}`;
+
+		const parts = Arr.reduce(Str.split(joined, "/"), Arr.empty<string>(), (kept, part) => {
+			if (part === "" || part === ".") {
+				return kept;
+			}
+
+			return part === ".." ? Arr.dropRight(kept, 1) : [...kept, part];
+		});
+
+		return `/${Arr.join(parts, "/")}`;
+	};
+
 export const pathWithFirst = (folder: string) => (path: string | undefined) => {
 	const first = withoutTrailingSlash(folder);
 	const rest = path === undefined || path === "" ? [] : Str.split(path, ":");

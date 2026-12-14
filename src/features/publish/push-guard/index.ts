@@ -15,18 +15,64 @@ type GitServices = Effect.Services<ReturnType<typeof git>>;
 
 type Ask = (args: ReadonlyArray<string>) => Effect.Effect<Option.Option<string>, never, GitServices>;
 
+type Setting = readonly [key: string, value: string];
+
 const settingsOf = (listed: string) =>
-	Arr.map(Arr.filter(Str.split(listed, "\0"), Str.isNonEmpty), (entry): readonly [string, string] => {
+	Arr.map(Arr.filter(Str.split(listed, "\0"), Str.isNonEmpty), (entry): Setting => {
 		const [key, ...value] = Str.split(entry, "\n");
 
 		return [key, Arr.join(value, "\n")];
 	});
 
+const remoteKey = /^remote\.(?<name>.+)\.(?:url|pushurl)$/u;
+
+const defaultRemoteOf = (settings: ReadonlyArray<Setting>) => {
+	const names = Arr.flatMap(settings, ([key]) => {
+		const name = remoteKey.exec(key)?.groups?.["name"];
+
+		return name === undefined ? [] : [name];
+	});
+
+	const [sole, ...others] = Arr.dedupe(names);
+
+	return sole !== undefined && others.length === 0 ? sole : "origin";
+};
+
+type Rewrite = readonly [prefix: string, base: string];
+
+const rewritesOf = (settings: ReadonlyArray<Setting>, key: RegExp) =>
+	Arr.flatMap(settings, ([name, prefix]): ReadonlyArray<Rewrite> => {
+		const base = key.exec(name)?.groups?.["base"];
+
+		return base === undefined || prefix === "" ? [] : [[prefix, base]];
+	});
+
+const longestRewrite = (rewrites: ReadonlyArray<Rewrite>, url: string) =>
+	Arr.reduce(
+		Arr.filter(rewrites, ([prefix]) => Str.startsWith(prefix)(url)),
+		Option.none<Rewrite>(),
+		(longest, rewrite) =>
+			Option.exists(longest, ([prefix]) => prefix.length >= rewrite[0].length) ? longest : Option.some(rewrite),
+	);
+
+const rewrittenFor = (settings: ReadonlyArray<Setting>) => (url: string) => {
+	const pushRewrite = longestRewrite(rewritesOf(settings, /^url\.(?<base>.+)\.pushinsteadof$/u), url);
+
+	const rewrite = Option.orElse(pushRewrite, () =>
+		longestRewrite(rewritesOf(settings, /^url\.(?<base>.+)\.insteadof$/u), url),
+	);
+
+	return Option.match(rewrite, {
+		onNone: () => url,
+		onSome: ([prefix, base]) => `${base}${Str.slice(prefix.length)(url)}`,
+	});
+};
+
 const repositoryOf = (plan: PushPlan, ask: Ask) =>
 	Effect.gen(function* () {
-		const head = yield* ask(["symbolic-ref", "--quiet", "--short", "HEAD"]);
+		const head = yield* ask(["symbolic-ref", "--quiet", "HEAD"]);
 		const listed = yield* ask(["config", "--list", "-z"]);
-		const current = Option.map(head, Str.trim);
+		const current = Option.map(head, (ref) => Str.replace(/^refs\/heads\//u, "")(Str.trim(ref)));
 
 		const settings = listed.pipe(
 			Option.getOrElse(() => ""),
@@ -37,11 +83,12 @@ const repositoryOf = (plan: PushPlan, ask: Ask) =>
 		const last = (key: string) => Arr.last(all(key));
 		const ofBranch = (key: string) => Option.flatMap(current, (branch) => last(`branch.${branch}.${key}`));
 		const named = [plan.remote, ofBranch("pushremote"), last("remote.pushdefault"), ofBranch("remote")];
-		const remote = Option.getOrElse(Option.firstSomeOf(named), () => "origin");
+		const remote = Option.getOrElse(Option.firstSomeOf(named), () => defaultRemoteOf(settings));
 		const urls = yield* ask(["remote", "get-url", "--push", "--all", remote]);
+		const unresolved = plan.remote.pipe(Option.toArray, Arr.map(rewrittenFor(settings)));
 
 		return {
-			urls: Option.match(urls, { onNone: () => [remote], onSome: linesOf }),
+			urls: Option.match(urls, { onNone: () => unresolved, onSome: linesOf }),
 			current,
 			upstream: ofBranch("merge"),
 			configured: Arr.map(all(`remote.${remote}.push`), destinationOf),
