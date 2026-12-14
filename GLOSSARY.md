@@ -56,7 +56,7 @@ Terms from the owned-work feature.
 - **Limited account.** A Claude account a rate limit refused, until the reset that refusal names. A session hitting a rate limit moves to an account that is not limited, or waits for the first one back.
 - **Role.** What an agent is for: root, owner or leaf. The root is the pi at the human's terminal, and a delegate's parent names its role. A prompt file names the roles it fits.
 - **Orchestrator.** A root or an **owner**. It reads, runs the playbook, writes briefs, judges answers, does the git work, writes its own state, and may run a build, test, check or scenario, but hands every edit of another file to a **leaf**.
-- **Orchestrator guard.** The harness refusing a root's or an **owner**'s `edit` or `write` call on a file outside the state folders and its session folder. A **leaf** is refused only a commit, a push, or opening or merging a PR that its **brief** does not allow.
+- **Orchestrator guard.** The harness refusing a root's or an **owner**'s `edit` or `write` call on a file outside the state folders and its session folder.
 - **Owner.** A delegate handed one slice and its **design**, which it orchestrates to verified commits on its branch and reports on. Only the root starts one, and it starts only leaves.
 - **Design.** Who settled the shape of an owner's slice: a sketch made before the hand-off, which the owner builds to, or the owner itself as it builds. A sketch handed to an owner holds both `## Synthesis decision` and `## Dispute resolution`.
 - **Leaf.** A delegate handed one bounded task, such as a search, a review, a verification lane or a scoped edit, that starts no delegates.

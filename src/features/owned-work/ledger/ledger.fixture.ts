@@ -70,13 +70,10 @@ const briefOf = (world: World, act: Data.TaggedEnum.Value<Act, "Start">) => {
 	const none = Option.none();
 	const unset = { thinking: none, state: none, facts: none, destinationFile: none, sharedDocuments: [] };
 
-	const publishing = act.allowPublish === undefined ? {} : { allowPublish: act.allowPublish };
-
 	return {
 		...fixed,
 		...unset,
 		...act.verifies,
-		...publishing,
 		message,
 		instructions: Option.some({ file: "/r.md", text }),
 	};

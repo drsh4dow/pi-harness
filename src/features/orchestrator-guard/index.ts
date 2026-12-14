@@ -7,17 +7,19 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { piHost, readStagedBrief } from "#src/client/pi/index.ts";
+import { piHost } from "#src/client/pi/index.ts";
 import { type Role, selfFromEnv } from "#src/features/owned-work/index.ts";
-import { type ToolUse, publishes } from "./publish.ts";
-
-export { publishes } from "./publish.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
 interface Caller {
 	readonly cwd: string;
-	readonly sessionManager: Pick<ExtensionContext["sessionManager"], "getSessionDir" | "getSessionId">;
+	readonly sessionManager: Pick<ExtensionContext["sessionManager"], "getSessionDir">;
+}
+
+interface ToolUse {
+	readonly toolName: string;
+	readonly input: unknown;
 }
 
 interface Edit {
@@ -84,15 +86,6 @@ const isOwnState = Effect.fn("isOwnState")(function* ({
 export const refusalOf = ({ tool, path }: Edit) =>
 	`The harness refused this ${tool} of ${path}. A root or an owner edits only its own state: ~/.local/state/pi-agent/ and its session folder. Any other edit is hands-on work for a leaf. Hand it over with the \`delegate\` tool, role leaf, in a brief that names the file and the change, then judge its result.`;
 
-export const publishRefusal =
-	"The harness refused this command. Your brief does not allow committing or publishing, so you run no `git commit`, `git push`, `gh pr create` or `gh pr merge`. Name the needed action in your answer instead, and your parent takes it.";
-
-const allowsPublish = ({ sessionManager }: Caller) =>
-	readStagedBrief({ dir: sessionManager.getSessionDir(), id: sessionManager.getSessionId() }).pipe(
-		Effect.map((staged) => staged.role === "leaf" && staged.allowPublish === true),
-		Effect.orElseSucceed(() => false),
-	);
-
 export const editRefusal = Effect.fn("editRefusal")(function* ({
 	call,
 	cwd,
@@ -129,7 +122,7 @@ const refusal = Effect.fn("refusal")(function* ({
 	readonly call: ToolUse;
 }) {
 	if (role === "leaf") {
-		return publishes(call) && !(yield* allowsPublish(ctx)) ? Option.some(publishRefusal) : Option.none();
+		return Option.none<string>();
 	}
 
 	return yield* editRefusal({

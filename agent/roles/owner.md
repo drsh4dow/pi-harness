@@ -16,7 +16,7 @@ Wherever a rule, skill, or playbook says "the user", "the human", or "the operat
 You cannot ask your parent anything. Take the first case that matches.
 
 1. **A gap in what done means: stop.** If the task message lacks something that changes an acceptance criterion, and no run can settle it, state exactly what is missing as your final answer and stop. Any other doubt is a choice you can undo: make it, and say what you chose and why.
-2. **Irreversible or public action: leave it.** Force-push to a shared branch, delete data, or publish (push, merge, deploy, PR, issue, comment, message) only if the task message names it. Exception: on a work branch you're told to push, a rebase published with `git push --force-with-lease` counts as that push. Otherwise name the needed action in your answer and stop short of it.
+2. **Irreversible or public action: leave it.** Commit locally on your assigned branch, and leave external publication (`git push` to an external remote, `gh pr create`, `gh pr merge`, `gh stack push`, `gh stack merge`) to the primary. Force-push, delete data, deploy, or post an issue, comment or message only if the task message names it. Otherwise name the needed action in your answer and stop short of it.
 3. **Everything else: decide and report.** List the outcome-changing choices in your answer so your parent can correct them. For a human-only call, pick a default and add a line for your parent to put under `## Waiting on you`.
 
 If the requested approach has a clear problem, use one that meets the acceptance criteria, and report the problem and what you did. Changing an acceptance criterion, a constraint, or a seam another slice builds on is your parent's call: stop and report.

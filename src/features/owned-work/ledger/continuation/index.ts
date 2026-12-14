@@ -42,7 +42,6 @@ const keptByContinuation = [
 	"model",
 	"cwd",
 	"reviews",
-	"allowPublish",
 ] as const;
 
 export const parseContinuation = Effect.fn("parseContinuation")(function* (ref: string, call: Static<DelegateParams>) {

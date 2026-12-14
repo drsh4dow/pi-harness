@@ -3,6 +3,7 @@ import { afterAll, expect, test } from "bun:test";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Rec from "effect/Record";
 import type { Static } from "typebox";
 
 import { callerOf, continued, delegate, runtime, started } from "#src/features/owned-work/brief.fixture.ts";
@@ -10,14 +11,36 @@ import type { DelegateParams } from "#src/features/owned-work/brief/index.ts";
 import { Act, type Row, runRow } from "#src/features/owned-work/ledger/ledger.fixture.ts";
 import { exit, killed, sessionRoot } from "#src/features/owned-work/ledger/world.fixture.ts";
 
-const { Hook, Start, Answer, End, Launched, AgyLaunched, TurnEnds, Delivered, SpawnLevels, Pause } = Act;
+const { Hook, Start, Answer, End, Launched, AgyLaunched, TurnEnds, Delivered, SpawnLevels, Pause, Drive } = Act;
 
 const runs = Hook({ event: "run starts" });
 
 const brief = '{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[],"instructions":"Review."}';
 
-const publishingBrief =
+const legacyBrief =
 	'{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[],"instructions":"Review.","allowPublish":true}';
+
+const stagesLegacyBrief = (terminal: string) =>
+	Drive({
+		run: (world) => {
+			const { id, dir } = world.sessions.get(terminal) ?? { id: "none", dir: "none" };
+
+			return Effect.orDie(world.fs.writeFileString(`${dir}/${id}.brief.json`, legacyBrief));
+		},
+	});
+
+const publishEnvOf = (terminal: string) =>
+	Drive({
+		run: (world) =>
+			Effect.sync(() => {
+				const env = world.specs.get(terminal)?.env ?? {};
+
+				expect({
+					launched: Rec.has(env, "PI_OWNED_WORK_ROLE"),
+					granted: Rec.has(env, "PI_OWNED_WORK_PUBLISH"),
+				}).toEqual({ launched: true, granted: false });
+			}),
+	});
 
 const rows: ReadonlyArray<Row> = [
 	{
@@ -131,22 +154,20 @@ const rows: ReadonlyArray<Row> = [
 		],
 	},
 	{
-		name: "a leaf whose brief allows publishing keeps allowPublish in the brief its continuation stages",
+		name: "a settled leaf whose staged brief on disk still says allowPublish continues with a brief that has no publish grant, and no PI_OWNED_WORK_PUBLISH",
 		role: "root",
 		acts: [
 			runs,
-			Start({ kind: "delegate", name: "committer", allowPublish: true }),
-			Launched({
-				terminal: "t1",
-				expect: (sessionIdOf) => ({ session: sessionIdOf("t1"), brief: publishingBrief, message: "Review it." }),
-			}),
+			Start({ kind: "delegate", name: "committer" }),
 			Answer({ terminal: "t1", text: "committed", end: exit(0) }),
 			TurnEnds({ expect: "continue: delegate-1 done: committed" }),
+			stagesLegacyBrief("t1"),
 			Start({ kind: "delegate", continues: "delegate-1", message: "Push it too." }),
 			Launched({
 				terminal: "t2",
-				expect: (sessionIdOf) => ({ session: sessionIdOf("t1"), brief: publishingBrief, message: "Push it too." }),
+				expect: (sessionIdOf) => ({ session: sessionIdOf("t1"), brief, message: "Push it too." }),
 			}),
+			publishEnvOf("t2"),
 			End({ terminal: "t2", end: killed(9) }),
 			TurnEnds({ expect: "continue: delegate-2 failed: oom" }),
 		],
@@ -242,12 +263,11 @@ test("a continuation that names a field of the brief it keeps is a tool error th
 				goal: "Other goal.",
 				model: "deep",
 				reviews: "7",
-				allowPublish: true,
 			}),
 			(outcome) => {
 				expect(outcome).toEqual(
 					refusedWith(
-						"a continuation keeps the brief it started with: leave out `name`, `goal`, `model`, `reviews`, `allowPublish`",
+						"a continuation keeps the brief it started with: leave out `name`, `goal`, `model`, `reviews`",
 					),
 				);
 			},

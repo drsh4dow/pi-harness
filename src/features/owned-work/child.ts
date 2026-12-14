@@ -14,7 +14,7 @@ import {
 } from "#src/client/agy/index.ts";
 import { type ChildPi, type PiCli, type StagedBrief, stagedBriefPath, stepsFileOf } from "#src/client/pi/index.ts";
 import { type RunSpec, terminalNameOf } from "#src/client/terminals/index.ts";
-import { pathWithFirst } from "#src/primitives/env.ts";
+import { pathWithFirst, withoutTrailingSlash } from "#src/primitives/env.ts";
 import { runsOnAgy } from "./models.ts";
 import type { Brief, ChildSession } from "./work.ts";
 
@@ -83,7 +83,7 @@ export const inheritedEnv = (env: Readonly<Record<string, string | undefined>>):
 
 export const withAgentBin = (agentDir: string) => (env: Readonly<Record<string, string | undefined>>) => ({
 	...env,
-	PATH: pathWithFirst(`${agentDir}/bin`)(env["PATH"]),
+	PATH: pathWithFirst(`${withoutTrailingSlash(agentDir)}/bin`)(env["PATH"]),
 });
 
 const extensionsFolder = `${import.meta.dirname}/../../../agent/extensions`;
@@ -124,8 +124,7 @@ const stagedOf = (brief: Brief, session: ChildSession): StagedBrief => {
 		};
 	}
 
-	const plain = { role: "leaf" as const, ...common };
-	const leaf = brief.allowPublish === true ? { ...plain, allowPublish: true } : plain;
+	const leaf = { role: "leaf" as const, ...common };
 
 	if (brief.review === undefined) {
 		return leaf;
@@ -142,8 +141,6 @@ export interface LaunchRequest {
 	readonly childSession: ChildSession;
 	readonly passEnv: Readonly<Record<string, string>>;
 }
-
-const publishEnv = (allowPublish: boolean) => (allowPublish ? { PI_OWNED_WORK_PUBLISH: "1" } : {});
 
 type PiCliService = (typeof PiCli)["Service"];
 
@@ -175,6 +172,6 @@ export const launch = (cli: PiCliService) => (request: LaunchRequest) => {
 	return Effect.map(cli.launch(child), (argv): Pick<RunSpec, "name" | "argv" | "env"> => ({
 		name: terminalNameOf(brief.name),
 		argv: ["choom", "-n", oomScoreAdj, "--", ...argv],
-		env: { ...request.passEnv, ...env, ...publishEnv(brief.allowPublish === true), ...agyEnv(brief, childSession) },
+		env: { ...request.passEnv, ...env, ...agyEnv(brief, childSession) },
 	}));
 };

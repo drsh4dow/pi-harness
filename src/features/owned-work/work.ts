@@ -41,13 +41,11 @@ export type Brief =
 			readonly ownerRules: Option.Option<string>;
 			readonly design: Design;
 			readonly review?: never;
-			readonly allowPublish?: never;
 	  })
 	| (BriefCommon & {
 			readonly role: "leaf";
 			readonly ownerRules?: never;
 			readonly review?: ReviewTarget;
-			readonly allowPublish?: boolean;
 	  });
 
 export type FailReason = Data.TaggedEnum<{

@@ -192,18 +192,20 @@ test("an agy root reads the model aliases, the panel and the delegate parameters
 				"- `--role`: `owner` for a slice",
 				"- `--design`: Who settled an owner's design",
 				"- `--reviews`: Leaves only",
-				"- `--allow-publish`: Lets a leaf commit, push, and create or merge PRs. Refused for an owner.",
 				"- `--deadline`: Seconds. Only for commands that might hang.",
 				"- `--ready`: Output text that means it is up.",
 			];
 
 			const leaf = yield* leafPrompt;
+			const owner = yield* ownerPrompt;
+			const grants = ["allow-publish", "allowPublish"];
 
 			expect({
 				missing: missingFrom(prompt, held),
 				stateDefault: heldIn(prompt, ["It defaults to yours."]),
 				inLeaf: heldIn(leaf, ["`--model`", "The panel"]),
-			}).toEqual({ missing: [], stateDefault: [], inLeaf: [] });
+				grants: [heldIn(prompt, grants), heldIn(owner, grants)],
+			}).toEqual({ missing: [], stateDefault: [], inLeaf: [], grants: [[], []] });
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 

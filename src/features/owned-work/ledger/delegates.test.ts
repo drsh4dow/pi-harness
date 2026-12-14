@@ -154,16 +154,15 @@ interface Launched {
 	readonly level: number;
 	readonly thinking: Option.Option<string>;
 	readonly readOnly: boolean;
-	readonly allowPublish?: true;
 }
 
-const delegateLaunch = ({ role, level, thinking, readOnly, allowPublish }: Launched) =>
+const delegateLaunch = ({ role, level, thinking, readOnly }: Launched) =>
 	Effect.flatMap(PiCli, (pi) =>
 		launch(pi)({
 			brief:
 				role === "owner"
 					? { ...brief, role, thinking, readOnly, ownerRules: Option.none(), design: Design.cases.Yours.make({}) }
-					: { ...brief, role, thinking, readOnly, allowPublish: allowPublish === true },
+					: { ...brief, role, thinking, readOnly },
 			level,
 			childSession: { id: "launched", cwd: sessionRoot, dir: `${sessionRoot}/delegates` },
 			passEnv: parentEnv,
@@ -221,15 +220,15 @@ const launchRows = [
 		},
 	},
 	{
-		name: "a leaf whose brief allows publishing starts with PI_OWNED_WORK_PUBLISH set, for the git and gh shims on its PATH",
-		spec: delegateLaunch({ role: "leaf", level: 2, thinking: Option.none(), readOnly: false, allowPublish: true }),
+		name: "a writable leaf at level 2 starts with its level and role and no PI_OWNED_WORK_PUBLISH",
+		spec: delegateLaunch({ role: "leaf", level: 2, thinking: Option.none(), readOnly: false }),
 		expect: {
 			name: "review-the-retry-cap-again",
 			argv: ["choom", "-n", "333", "--"],
 			tools: ["+codemode"],
 			excluded: [],
 			thinking: [],
-			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_PUBLISH: "1" },
+			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "leaf" },
 		},
 	},
 	{

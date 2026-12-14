@@ -14,7 +14,7 @@ import * as Struct from "effect/Struct";
 import type { Static } from "typebox";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import { Design, PiCli, type StagedBrief, piCliLayer, readStagedBrief } from "#src/client/pi/index.ts";
+import { Design, PiCli, piCliLayer, readStagedBrief } from "#src/client/pi/index.ts";
 import { callerOf, delegate, host, runtime, started, table } from "#src/features/owned-work/brief.fixture.ts";
 import { launch } from "#src/features/owned-work/child.ts";
 import { Tools } from "#src/features/owned-work/session/index.ts";
@@ -220,44 +220,22 @@ test("a verifier's staged brief names the pull request and the head its parent p
 const stagedFor = (call: Static<DelegateParams>, id: string) =>
 	startedBy(delegate, call).pipe(Effect.flatMap(stagedAs(id, 2)), Effect.flatMap(readStagedBrief));
 
-const publishOf = (brief: StagedBrief) => ({
-	role: brief.role,
-	allowPublish: brief.role === "leaf" ? Option.fromUndefinedOr(brief.allowPublish) : Option.none(),
-});
-
-test("a leaf started with allowPublish stages it, and one started without it stages none", () =>
+test("the delegate tool offers no allowPublish, and a leaf whose call still sends it stages no publish grant", () =>
 	staging.runPromise(
 		Effect.gen(function* () {
-			const publishing = yield* stagedFor({ ...leafCall, goal, allowPublish: true }, "publishing");
-			const plain = yield* stagedFor({ ...leafCall, goal }, "plain");
+			const legacyCall: Static<DelegateParams> & { readonly allowPublish: boolean } = {
+				...leafCall,
+				goal,
+				allowPublish: true,
+			};
 
-			expect(Arr.map([publishing, plain], publishOf)).toEqual([
-				{ role: "leaf", allowPublish: Option.some(true) },
-				{ role: "leaf", allowPublish: Option.none() },
-			]);
-		}),
-	));
+			const legacy = yield* stagedFor(legacyCall, "legacy");
 
-test("an owner call that names allowPublish is a tool error, and starts nothing", () =>
-	runtime.runPromise(
-		Effect.gen(function* () {
-			const { isError, details } = yield* Effect.promise(() =>
-				delegate.execute(
-					"call",
-					{ ...leafCall, role: "owner", design: "yours", goal, allowPublish: true },
-					undefined,
-					undefined,
-					callerOf(),
-				),
-			);
-
-			const { message } = yield* Schema.decodeUnknownEffect(Refusal)(details);
-
-			expect({ isError, started: started.splice(0), names: Str.includes("`allowPublish`")(message) }).toEqual({
-				isError: true,
-				started: [],
-				names: true,
-			});
+			expect({
+				offered: "allowPublish" in delegate.parameters.properties,
+				staged: "allowPublish" in legacy,
+				role: legacy.role,
+			}).toEqual({ offered: false, staged: false, role: "leaf" });
 		}),
 	));
 

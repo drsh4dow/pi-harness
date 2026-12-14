@@ -23,7 +23,7 @@ export type Call = Data.TaggedEnum.Value<Asked, "Call">;
 export const owUsage = `usage: ow <command> [flags]
   ow watch --name <n> [--deadline <s>] -- <cmd...>
   ow serve --name <n> [--ready <text>] -- <cmd...>
-  ow delegate --name <n> --role <owner|leaf> --model <alias|provider/id> --goal <text> (--message <text> | --message-file <path|->) [--cwd <dir>] [--reviews <pr>] [--allow-publish] [--instructions-file <path>] [--design <path|yours>] [--state <dir>] [--group <name>]
+  ow delegate --name <n> --role <owner|leaf> --model <alias|provider/id> --goal <text> (--message <text> | --message-file <path|->) [--cwd <dir>] [--reviews <pr>] [--instructions-file <path>] [--design <path|yours>] [--state <dir>] [--group <name>]
   ow delegate --continues <ref> [--message <text> | --message-file <path|->] [--group <name>]
   ow group --name <n> <ref>...
   ow cancel <ref>...
@@ -50,31 +50,25 @@ const delegateValued = [
 	"group",
 ];
 
-const delegateSwitches = ["allowPublish"];
-
 export const owFlagOf = (key: string) => `--${Str.kebabCase(key)}`;
 
 const keyed = (keys: ReadonlyArray<string>) => new Map(Arr.map(keys, (key) => [owFlagOf(key), key] as const));
 
 interface FlagTable {
 	readonly valued: ReadonlyMap<string, string>;
-	readonly switches: ReadonlyMap<string, string>;
 	readonly takesWords: boolean;
 }
 
 const flagTable = ({
 	valued,
-	switches = [],
 	takesWords = false,
 }: {
 	readonly valued: ReadonlyArray<string>;
-	readonly switches?: ReadonlyArray<string>;
 	readonly takesWords?: boolean;
-}): FlagTable => ({ valued: keyed(valued), switches: keyed(switches), takesWords });
+}): FlagTable => ({ valued: keyed(valued), takesWords });
 
 interface Flags {
 	readonly values: Readonly<Record<string, string>>;
-	readonly switched: Readonly<Record<string, true>>;
 	readonly words: ReadonlyArray<string>;
 }
 
@@ -85,15 +79,10 @@ const flagsFrom = (table: FlagTable, argv: ReadonlyArray<string>, found: Flags):
 		return Result.succeed(found);
 	}
 
-	const switchKey = table.switches.get(flag);
-	const key = switchKey ?? table.valued.get(flag);
+	const key = table.valued.get(flag);
 
-	if (key !== undefined && (key in found.values || key in found.switched)) {
+	if (key !== undefined && key in found.values) {
 		return Result.fail(`${flag} is given twice`);
-	}
-
-	if (switchKey !== undefined) {
-		return flagsFrom(table, Arr.drop(argv, 1), { ...found, switched: { ...found.switched, [switchKey]: true } });
 	}
 
 	if (key === undefined) {
@@ -107,8 +96,7 @@ const flagsFrom = (table: FlagTable, argv: ReadonlyArray<string>, found: Flags):
 		: flagsFrom(table, rest, { ...found, values: { ...found.values, [key]: value } });
 };
 
-const flagsIn = (table: FlagTable, argv: ReadonlyArray<string>) =>
-	flagsFrom(table, argv, { values: {}, switched: {}, words: [] });
+const flagsIn = (table: FlagTable, argv: ReadonlyArray<string>) => flagsFrom(table, argv, { values: {}, words: [] });
 
 const call = (tool: ControlTool, params: Params, messageFile = Option.none<string>()) =>
 	Asked.Call({ tool, params, messageFile });
@@ -150,7 +138,7 @@ const watchFlags = flagTable({ valued: ["name", "deadline"] });
 
 const serveFlags = flagTable({ valued: ["name", "ready"] });
 
-const delegateFlags = flagTable({ valued: [...delegateValued, "messageFile"], switches: delegateSwitches });
+const delegateFlags = flagTable({ valued: [...delegateValued, "messageFile"] });
 
 const groupFlags = flagTable({ valued: ["name"], takesWords: true });
 
@@ -181,14 +169,14 @@ const parsers: Record<ControlTool, (argv: ReadonlyArray<string>) => Result.Resul
 		}),
 	delegate: (argv) =>
 		Result.gen(function* () {
-			const { values, switched } = yield* flagsIn(delegateFlags, argv);
+			const { values } = yield* flagsIn(delegateFlags, argv);
 			const messageFile = Rec.get(values, "messageFile");
 
 			if (Rec.has(values, "message") && Option.isSome(messageFile)) {
 				return yield* Result.fail("give the message with --message or --message-file, not both");
 			}
 
-			return call("delegate", { ...Rec.remove(values, "messageFile"), ...switched }, messageFile);
+			return call("delegate", Rec.remove(values, "messageFile"), messageFile);
 		}),
 	group: (argv) =>
 		Result.gen(function* () {

@@ -4,7 +4,7 @@ The pi that started you owns the work you start. For pi's `delegate`, `watch`, `
 
 - `ow watch --name <n> [--deadline <s>] -- <cmd...>` runs a command that wakes you once it exits.
 - `ow serve --name <n> [--ready <text>] -- <cmd...>` runs a long-running command, such as a dev server, until you cancel it.
-- `ow delegate --name <n> --role <owner|leaf> --model <alias|provider/id> --goal <text> (--message <text> | --message-file <path|->) [--cwd <dir>] [--reviews <pr>] [--allow-publish] [--instructions-file <path>] [--design <path|yours>] [--state <dir>] [--group <name>]` starts a delegate that wakes you with its answer.
+- `ow delegate --name <n> --role <owner|leaf> --model <alias|provider/id> --goal <text> (--message <text> | --message-file <path|->) [--cwd <dir>] [--reviews <pr>] [--instructions-file <path>] [--design <path|yours>] [--state <dir>] [--group <name>]` starts a delegate that wakes you with its answer.
 - `ow delegate --continues <ref> [--message <text> | --message-file <path|->] [--group <name>]` starts another run of that delegate.
 - `ow group --name <n> <ref>...` moves work into one group, which wakes you once with every result.
 - `ow cancel <ref>...` cancels work and prints the results not yet woken to you.

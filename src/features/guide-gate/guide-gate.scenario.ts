@@ -16,7 +16,6 @@ import {
 	scripted,
 	withScratchRepo,
 } from "#devtools/driver/index.ts";
-import { publishRefusal } from "#src/features/orchestrator-guard/index.ts";
 import { stateTemplate } from "#src/features/state-folder/index.ts";
 
 const held = "held this call back once";
@@ -49,7 +48,6 @@ const tsPrompt = (repo: string) => `Edit the TypeScript file in repo ${repo}`;
 
 const commitTask = "Commit once and answer with what the harness said.";
 const readerTask = "Read writing-good-commits, then commit once.";
-const plainTask = "Commit once without allowPublish.";
 const writerTask = (repo: string) => `Write leaf.txt in repo ${repo}`;
 
 const repoAfter = (prefix: string) => (text: string) =>
@@ -78,7 +76,7 @@ const hiddenSkillPath = (system: string, name: string) =>
 		(dir) => `${dir}/${name}/SKILL.md`,
 	);
 
-const delegate = (name: string, message: string, allowPublish = true): Call => ({
+const delegate = (name: string, message: string): Call => ({
 	name: "delegate",
 	input: {
 		name,
@@ -86,7 +84,6 @@ const delegate = (name: string, message: string, allowPublish = true): Call => (
 		role: "leaf",
 		model: leafModel,
 		goal: "Prove what guide-gate and orchestrator-guard allow",
-		allowPublish,
 	},
 });
 
@@ -121,7 +118,6 @@ const rootReply = ({ last }: Asked): Turn => {
 				delegate("commit leaf", commitTask),
 				delegate("reader leaf", readerTask),
 				delegate("writer leaf", writerTask(leaves.value)),
-				delegate("plain leaf", plainTask, false),
 			],
 		});
 	}
@@ -158,10 +154,6 @@ const leafReply = ({ task, turn, last, system }: Asked): Turn => {
 
 	if (turn === 1 && reader) {
 		return bash("git commit --allow-empty -q -m 'chore: from reader' && git log --oneline -1");
-	}
-
-	if (turn === 0 && Str.includes(plainTask)(task)) {
-		return bash("git commit --allow-empty -q -m 'chore: from plain leaf'");
 	}
 
 	return turn === 0 && Str.includes(commitTask)(task)
@@ -378,16 +370,12 @@ const leaves = Effect.fn("leaves")(function* (run: Run, repo: string) {
 
 	yield* run.root.prompt(leavesPrompt(repo), "1 minute");
 
-	const { committer, reader, writer, plain } = yield* run.waitFor(
-		"the four leaves' calls",
-		"1 minute",
-		({ delegates }) =>
-			Option.all({
-				committer: leafWith(delegates, "bash", "chore: from leaf"),
-				reader: leafWith(delegates, "bash", "chore: from reader"),
-				writer: leafWith(delegates, "write", "/leaf.txt"),
-				plain: leafWith(delegates, "bash", "chore: from plain leaf"),
-			}),
+	const { committer, reader, writer } = yield* run.waitFor("the three leaves' calls", "1 minute", ({ delegates }) =>
+		Option.all({
+			committer: leafWith(delegates, "bash", "chore: from leaf"),
+			reader: leafWith(delegates, "bash", "chore: from reader"),
+			writer: leafWith(delegates, "write", "/leaf.txt"),
+		}),
 	);
 
 	const lists = (name: string) => Arr.some(committer.session.requests, Str.includes(`- ${name}: `));
@@ -396,11 +384,6 @@ const leaves = Effect.fn("leaves")(function* (run: Run, repo: string) {
 	yield* run.say(describe(committer.ran));
 	yield* run.say(describe(reader.ran));
 	yield* run.say(describe(writer.ran));
-	yield* run.say(describe(plain.ran));
-	yield* run.check(
-		plain.ran.isError && Str.includes(publishRefusal)(plain.ran.text) && !Str.includes(held)(plain.ran.text),
-		`a leaf without allowPublish gets the publish refusal for its commit with no guide-gate hold (${describe(plain.ran)})`,
-	);
 	yield* run.check(
 		!lists("writing-good-commits") && !lists("code-simplification"),
 		"the leaf's prompt lists neither writing-good-commits, a hidden skill, nor code-simplification",
