@@ -4,14 +4,13 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
-import { MergeRequest, mergeRequestOf } from "./merge-request.ts";
+import { MergeRequest, mergeRequestOf, publishesPr } from "./merge-request.ts";
 
 const summary = (argv: ReadonlyArray<string>) =>
 	Option.match(mergeRequestOf(argv), {
 		onNone: () => "passes through",
 		onSome: MergeRequest.$match({
 			Merge: ({ pr }) => `merge ${pr}`,
-			StackMerge: ({ ceiling }) => `stack merge up to ${ceiling}`,
 			Refuse: ({ why }) => `refuse: ${Arr.headNonEmpty(Str.split(why, "\n"))}`,
 		}),
 	});
@@ -40,11 +39,18 @@ const rows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonly expec
 	{ argv: ["pr", "merge", "5", "--auto", "--squash"], expect: "refuse: merge gate: a deferred merge is refused." },
 	{ argv: ["pr", "merge", "5", "--auto=false", "--squash"], expect: "merge 5" },
 	{ argv: ["pr", "merge", "5", "--disable-auto"], expect: "passes through" },
-	{ argv: ["stack", "merge", "7", "--yes", "--squash"], expect: "stack merge up to 7" },
-	{
-		argv: ["stack", "merge", "--yes"],
-		expect: "refuse: merge gate: name the ceiling by number, as in `gh stack merge <number> --yes --squash`.",
-	},
+	...Arr.map(
+		[
+			["stack", "merge", "7", "--yes", "--squash"],
+			["stack", "merge", "--yes"],
+			["-R", "o/r", "stack", "merge"],
+		],
+		(argv) => ({
+			argv,
+			expect:
+				"refuse: merge gate: `gh stack merge` is refused because it cannot pin each pull request to a verified head.",
+		}),
+	),
 	...Arr.map(
 		[
 			["api", "-X", "PUT", "repos/o/r/pulls/5/merge"],
@@ -116,9 +122,40 @@ test.each(["0", "f", "F", "FALSE", "False"])(
 test("a deferred merge's refusal names a merge in the repository the call named", () => {
 	const why = Option.match(mergeRequestOf(["pr", "merge", "5", "-R", "o/r", "--auto", "--squash"]), {
 		onNone: () => "",
-		onSome: MergeRequest.$match({ Merge: () => "", StackMerge: () => "", Refuse: (refusal) => refusal.why }),
+		onSome: MergeRequest.$match({ Merge: () => "", Refuse: (refusal) => refusal.why }),
 	});
 
 	expect(why).toContain("`gh pr checks 5 -R o/r --watch`");
 	expect(why).toContain("`gh pr merge 5 -R o/r --squash`");
 });
+
+const publishRows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonly publishes: boolean }> = [
+	{ argv: ["pr", "create", "--fill"], publishes: true },
+	{ argv: ["pr", "merge", "5", "--squash"], publishes: true },
+	{ argv: ["pr", "merge", "5", "--disable-auto"], publishes: true },
+	{ argv: ["stack", "push"], publishes: true },
+	{ argv: ["stack", "merge", "7", "--yes"], publishes: true },
+	{ argv: ["api", "-X", "PUT", "repos/o/r/pulls/5/merge"], publishes: true },
+	{
+		argv: ["api", "graphql", "-f", "query=mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }"],
+		publishes: true,
+	},
+	{ argv: ["-R", "o/r", "pr", "--base", "main", "create", "--title", "t"], publishes: true },
+	{ argv: ["pr", "-B", "main", "-H", "topic", "create"], publishes: true },
+	{ argv: ["pr", "--head=topic", "create"], publishes: true },
+	{ argv: ["pr", "--title", "t", "create"], publishes: true },
+	{ argv: ["pr", "view", "5"], publishes: false },
+	{ argv: ["pr", "checks", "5", "--watch"], publishes: false },
+	{ argv: ["pr", "view", "merge-fix"], publishes: false },
+	{ argv: ["issue", "create", "--title", "t"], publishes: false },
+	{ argv: ["stack", "view"], publishes: false },
+	{ argv: ["api", "repos/o/r/pulls/5"], publishes: false },
+	{ argv: ["api", "graphql", "-f", "query={ viewer { login } }"], publishes: false },
+];
+
+test.each(Arr.map(publishRows, (row) => ({ ...row, command: Arr.join(row.argv, " ") })))(
+	"gh $command publishes: $publishes",
+	(row) => {
+		expect(publishesPr(row.argv)).toBe(row.publishes);
+	},
+);

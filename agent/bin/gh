@@ -3,11 +3,6 @@ self=$(readlink -f "$0")
 marker=merge-gate.ts
 . "${self%/*}/cmd/find-real.sh"
 case "$*" in
-*[Mm][Ee][Rr][Gg][Ee]*) exec bun "${self%/*}/cmd/merge-gate.ts" "$candidate" "$@" ;;
+*[Mm][Ee][Rr][Gg][Ee]* | *[Cc][Rr][Ee][Aa][Tt][Ee]* | *[Pp][Uu][Ss][Hh]*) exec bun "${self%/*}/cmd/merge-gate.ts" "$candidate" "$@" ;;
 esac
-if [ "$PI_OWNED_WORK_ROLE" = leaf ] && [ "$PI_OWNED_WORK_PUBLISH" != 1 ]; then
-	case "$*" in
-	*[Cc][Rr][Ee][Aa][Tt][Ee]*) exec bun "${self%/*}/cmd/merge-gate.ts" "$candidate" "$@" ;;
-	esac
-fi
 exec "$candidate" "$@"

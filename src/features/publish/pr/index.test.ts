@@ -94,7 +94,7 @@ const scripted = (scripts: Readonly<Record<string, ReadonlyArray<Reading>>>) => 
 			return script[Math.min(read, script.length - 1)] ?? failed(`no script for ${pr}`);
 		});
 
-	return Layer.succeed(Gh, Gh.of({ view, patchId: () => Effect.succeed("6499691"), stackOf: failed }));
+	return Layer.succeed(Gh, Gh.of({ view, patchId: () => Effect.succeed("6499691") }));
 };
 
 const outcome = (prs: Arr.NonEmptyReadonlyArray<string>) =>

@@ -1,11 +1,9 @@
-import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
 
 import {
 	type LeafAgent,
@@ -16,6 +14,7 @@ import {
 } from "#src/client/agy/index.ts";
 import { type ChildPi, type PiCli, type StagedBrief, stagedBriefPath, stepsFileOf } from "#src/client/pi/index.ts";
 import { type RunSpec, terminalNameOf } from "#src/client/terminals/index.ts";
+import { pathWithFirst } from "#src/primitives/env.ts";
 import { runsOnAgy } from "./models.ts";
 import type { Brief, ChildSession } from "./work.ts";
 
@@ -82,13 +81,10 @@ export const inheritedEnv = (env: Readonly<Record<string, string | undefined>>):
 		value === undefined || /^HC_TERMINAL_|^PI_OWNED_WORK_/u.test(key) ? Result.failVoid : Result.succeed(value),
 	);
 
-export const withAgentBin = (agentDir: string) => (env: Readonly<Record<string, string | undefined>>) => {
-	const bin = `${agentDir}/bin`;
-	const path = env["PATH"] ?? "";
-	const rest = path === "" ? [] : Arr.filter(Str.split(path, ":"), (folder) => folder !== bin);
-
-	return { ...env, PATH: Arr.join([bin, ...rest], ":") };
-};
+export const withAgentBin = (agentDir: string) => (env: Readonly<Record<string, string | undefined>>) => ({
+	...env,
+	PATH: pathWithFirst(`${agentDir}/bin`)(env["PATH"]),
+});
 
 const extensionsFolder = `${import.meta.dirname}/../../../agent/extensions`;
 
@@ -147,7 +143,7 @@ export interface LaunchRequest {
 	readonly passEnv: Readonly<Record<string, string>>;
 }
 
-export const publishEnv = (allowPublish: boolean) => (allowPublish ? { PI_OWNED_WORK_PUBLISH: "1" } : {});
+const publishEnv = (allowPublish: boolean) => (allowPublish ? { PI_OWNED_WORK_PUBLISH: "1" } : {});
 
 type PiCliService = (typeof PiCli)["Service"];
 

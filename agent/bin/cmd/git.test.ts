@@ -136,11 +136,64 @@ const refusedMain = { code: 1, out: "", firstLine: "push guard: refused a push t
 
 const leaf = { PI_OWNED_WORK_ROLE: "leaf" };
 
+const owner = { PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "s" };
+
+const command = { PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_SLICE: "s" };
+
+const acpRoot = { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: "/tmp/s.sock" };
+
 const refusedLeaf = { code: 1, out: "", firstLine: publishRefusal };
+
+const localPath = `<root>/bin:<root>/tools:<root>/bun:${Str.replace(/\/[^/]*$/u, "")(realGit)}`;
+
+const landed = { code: 0, out: "", firstLine: "To ../remote.git" };
+
+const commit = ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "second"];
+
+const workerRows: ReadonlyArray<Row> = Arr.flatMap(
+	[
+		{ worker: "an owner", env: owner },
+		{ worker: "a leaf with a stale publish grant", env: { ...leaf, PI_OWNED_WORK_PUBLISH: "1" } },
+		{ worker: "a watch or serve", env: command },
+	],
+	({ worker, env }) => [
+		{
+			name: `refuses ${worker} a push of a work branch to a remote on another host`,
+			on: "work",
+			env,
+			args: ["push", "-u", "origin", "work"],
+			expect: refusedLeaf,
+		},
+		{
+			name: `lands ${worker}'s push of a work branch to a local path remote`,
+			on: "work",
+			path: localPath,
+			env,
+			args: ["push", "scratch", "work"],
+			expect: landed,
+		},
+	],
+);
+
+const malformedRows: ReadonlyArray<Row> = Arr.map(
+	[
+		{ markers: "an empty role", env: { PI_OWNED_WORK_ROLE: "" } },
+		{ markers: "a level alone", env: { PI_OWNED_WORK_LEVEL: "2" } },
+		{ markers: "a root role with a level", env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_LEVEL: "2" } },
+		{ markers: "a publish grant alone", env: { PI_OWNED_WORK_PUBLISH: "1" } },
+	],
+	({ markers, env }) => ({
+		name: `refuses a push under ${markers}`,
+		on: "work",
+		env,
+		args: ["push", "-u", "origin", "work"],
+		expect: refusedLeaf,
+	}),
+);
 
 const rows: ReadonlyArray<Row> = [
 	{
-		name: "refuses a push of a work branch to a leaf whose brief does not allow publishing",
+		name: "refuses a leaf a push of a work branch to a remote on another host",
 		on: "work",
 		env: leaf,
 		args: ["push", "-u", "origin", "work"],
@@ -155,36 +208,33 @@ const rows: ReadonlyArray<Row> = [
 		expect: refusedLeaf,
 	},
 	{
-		name: "lands a push of a work branch to a local path remote for a leaf whose brief does not allow publishing",
+		name: "lands a leaf's push of a work branch to a local path remote",
 		on: "work",
-		path: `<root>/bin:<root>/tools:<root>/bun:${Str.replace(/\/[^/]*$/u, "")(realGit)}`,
+		path: localPath,
 		env: leaf,
 		args: ["push", "scratch", "work"],
-		expect: { code: 0, out: "", firstLine: "To ../remote.git" },
+		expect: landed,
 	},
+	...workerRows,
+	...malformedRows,
+	{ name: "lets a leaf commit", on: "work", env: leaf, args: commit, expect: { code: 0, out: "", firstLine: "" } },
+	{ name: "lets an owner commit", on: "work", env: owner, args: commit, expect: { code: 0, out: "", firstLine: "" } },
 	{
-		name: "hands a push to the real git for a leaf whose brief allows publishing",
+		name: "hands an ACP root's push of a work branch to the real git",
 		on: "work",
-		env: { ...leaf, PI_OWNED_WORK_PUBLISH: "1" },
+		env: acpRoot,
 		args: ["push", "-u", "origin", "work"],
 		expect: { code: 0, out: "REAL[push][-u][origin][work]", firstLine: "" },
 	},
 	{
-		name: "hands an owner's push to the real git",
+		name: "refuses an ACP root's push to main",
 		on: "work",
-		env: { PI_OWNED_WORK_ROLE: "owner" },
-		args: ["push", "-u", "origin", "work"],
-		expect: { code: 0, out: "REAL[push][-u][origin][work]", firstLine: "" },
+		env: acpRoot,
+		args: ["push", "origin", "HEAD:main"],
+		expect: refusedMain,
 	},
 	{
-		name: "lets a leaf whose brief does not allow publishing commit",
-		on: "work",
-		env: leaf,
-		args: ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "second"],
-		expect: { code: 0, out: "", firstLine: "" },
-	},
-	{
-		name: "refuses HEAD:main to a remote on another host",
+		name: "refuses a human shell's HEAD:main to a remote on another host",
 		on: "work",
 		args: ["push", "origin", "HEAD:main"],
 		expect: refusedMain,
@@ -222,7 +272,7 @@ const rows: ReadonlyArray<Row> = [
 		expect: { code: 0, out: "REAL[push][scratch][main]", firstLine: "" },
 	},
 	{
-		name: "hands a push of a work branch to the real git unchanged",
+		name: "hands a human shell's push of a work branch to the real git unchanged",
 		on: "work",
 		args: ["push", "-u", "origin", "work"],
 		expect: { code: 0, out: "REAL[push][-u][origin][work]", firstLine: "" },

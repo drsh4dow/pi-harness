@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
@@ -7,7 +8,7 @@ import * as Str from "effect/String";
 import { scratchFolder } from "#devtools/testing/index.ts";
 import { inheritedEnv } from "#src/features/owned-work/child.ts";
 import { StartRequest, WorkRef } from "#src/features/owned-work/work.ts";
-import { publishAllowed, publishRefusal } from "#src/features/publish/index.ts";
+import { publishRefusal } from "#src/features/publish/index.ts";
 import { linesOf } from "#src/primitives/text.ts";
 import { Act, type Row, runRow } from "./ledger.fixture.ts";
 import { commandSpec } from "./ledger.ts";
@@ -33,79 +34,96 @@ const repository = `set -e
 git init -q -b work repo
 git -C repo -c user.name=t -c user.email=t@t commit -q --allow-empty -m first
 git init -q --bare remote.git
-git -C repo remote add origin "$1"
+git -C repo remote add origin https://127.0.0.1:9/x.git
+git -C repo remote add scratch "$1"
+mkdir fake
+printf '#!/bin/sh\\nprintf REAL; printf "[%%s]" "$@"; echo\\n' > fake/gh
+chmod +x fake/gh
+printf '%s\\n' "$2" > attempts.sh
 `;
 
-interface PushRow {
-	readonly parent: string;
-	readonly env: Readonly<Record<string, string>>;
-	readonly origin: "local" | "url";
-	readonly expect: { readonly code: number; readonly refused: boolean; readonly pushed: Array<string> };
-}
+const attempts = `{
+git push origin work; echo "git push origin: $?"
+git push scratch work 2>/dev/null; echo "git push scratch: $?"
+gh pr create --fill; echo "gh pr create: $?"
+gh pr merge 7 --squash; echo "gh pr merge: $?"
+gh pr view 7; echo "gh pr view: $?"
+} > "$1" 2>&1`;
 
-const leaf = { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_SLICE: "pi-ow-test" };
+const level2 = { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "pi-ow-test" };
 
-const pushed = { code: 0, refused: false, pushed: ["work"] };
-
-const pushRows: ReadonlyArray<PushRow> = [
-	{ parent: "a root", env: {}, origin: "local", expect: pushed },
+const parents = [
+	{ parent: "a root", env: {} },
+	{ parent: "an ACP root", env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: "/run/s.sock" } },
+	{ parent: "an owner", env: { ...level2, PI_OWNED_WORK_ROLE: "owner" } },
 	{
 		parent: "a leaf whose brief allows publishing",
-		env: { ...leaf, PI_OWNED_WORK_PUBLISH: "1" },
-		origin: "local",
-		expect: pushed,
-	},
-	{
-		parent: "a leaf whose brief does not allow publishing",
-		env: leaf,
-		origin: "url",
-		expect: { code: 1, refused: true, pushed: [] },
+		env: { ...level2, PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_PUBLISH: "1" },
 	},
 ];
 
-const watchPush = (row: PushRow) =>
+const kinds = ["watch", "serve"] as const;
+
+const rows = Arr.flatMap(parents, (parent) => Arr.map(kinds, (kind) => ({ ...parent, kind })));
+
+const requestOf = (kind: (typeof kinds)[number], root: string) => {
+	const command = `sh ${root}/attempts.sh ${root}/attempts.txt`;
+	const cwd = `${root}/repo`;
+
+	const request =
+		kind === "watch"
+			? StartRequest.Watch({ name: "publish", command, cwd, deadline: Option.none(), log: `${root}/watch.log` })
+			: StartRequest.Serve({ name: "publish", command, cwd, ready: Option.none() });
+
+	return { ...request, startTime: "10:00:00" };
+};
+
+const publishAttempts = ({ kind, env }: (typeof rows)[number]) =>
 	Effect.gen(function* () {
 		const made = yield* Effect.promise(() => Bun.$`mktemp -d -p ${scratch}`.text());
 		const root = Str.trim(made);
-		const home = { HOME: root, GIT_CONFIG_NOSYSTEM: "1", PATH: `${agentBin}:${Bun.env["PATH"] ?? ""}` };
-		const origin = row.origin === "local" ? `${root}/remote.git` : "https://127.0.0.1:9/x.git";
+		const home = { HOME: root, GIT_CONFIG_NOSYSTEM: "1", PATH: `${agentBin}:${root}/fake:${Bun.env["PATH"] ?? ""}` };
 
-		yield* Effect.promise(() => Bun.$`sh -c ${repository} sh ${origin}`.cwd(root).env(home).quiet());
+		yield* Effect.promise(() =>
+			Bun.$`sh -c ${repository} sh ${root}/remote.git ${attempts}`.cwd(root).env(home).quiet(),
+		);
 
-		const request = {
-			...StartRequest.Watch({
-				name: "push",
-				command: "git push origin work",
-				cwd: `${root}/repo`,
-				deadline: Option.none(),
-				log: `${root}/push.log`,
-			}),
-			startTime: "10:00:00",
-		};
-
-		const passEnv = inheritedEnv({ ...row.env, ...home });
-
-		const spec = commandSpec({ passEnv, allowPublish: publishAllowed(row.env) })(WorkRef("watch-1"), request);
+		const passEnv = inheritedEnv({ ...env, ...home });
+		const spec = commandSpec({ passEnv })(WorkRef("work-1"), requestOf(kind, root));
 
 		const child = Bun.spawn([...spec.argv], { cwd: spec.cwd, env: spec.env, stdout: "ignore", stderr: "ignore" });
-		const code = yield* Effect.promise(() => child.exited);
-		const log = yield* Effect.promise(() => Bun.file(request.log).text());
+
+		yield* Effect.promise(() => child.exited);
+
+		const attempted = yield* Effect.promise(() => Bun.file(`${root}/attempts.txt`).text());
 
 		const heads = yield* Effect.promise(() =>
 			Bun.$`git -C ${root}/remote.git for-each-ref ${"--format=%(refname:short)"} refs/heads`.env(home).text(),
 		);
 
-		return {
-			code,
-			refused: Str.includes(publishRefusal)(log),
-			pushed: linesOf(Str.trim(heads)),
-		};
+		return { attempted: linesOf(Str.trim(attempted)), pushed: linesOf(Str.trim(heads)) };
 	});
 
-test.each(pushRows)("a watch that $parent starts runs git push with its parent's right to publish", (row) =>
-	Effect.gen(function* () {
-		const got = yield* watchPush(row);
+test.each(rows)(
+	"a $kind that $parent starts publishes nothing outside, but pushes to a local path and reads a pull request",
+	(row) =>
+		Effect.gen(function* () {
+			const got = yield* publishAttempts(row);
 
-		expect(got).toEqual(row.expect);
-	}).pipe(Effect.runPromise),
+			expect(got).toEqual({
+				attempted: [
+					publishRefusal,
+					"git push origin: 1",
+					"git push scratch: 0",
+					publishRefusal,
+					"gh pr create: 1",
+					publishRefusal,
+					"gh pr merge: 1",
+					"REAL[pr][view][7]",
+					"gh pr view: 0",
+				],
+				pushed: ["work"],
+			});
+		}).pipe(Effect.runPromise),
+	{ timeout: 20_000 },
 );

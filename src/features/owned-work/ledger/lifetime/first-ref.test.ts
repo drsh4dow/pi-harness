@@ -39,7 +39,6 @@ test("a ledger's first work takes the first ref it is given, so refs go on past 
 			const ledger = ledgerLayer({
 				self,
 				passEnv: {},
-				allowPublish: true,
 				firstRef: 8,
 				handover: Option.none(),
 			});

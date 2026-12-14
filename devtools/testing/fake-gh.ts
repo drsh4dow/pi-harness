@@ -26,7 +26,6 @@ export const fakeGh = Layer.succeed(
 					})
 				: noPullRequest(pr),
 		patchId: (pr) => (pr === "7" ? Effect.succeed(pinned.patchId) : noPullRequest(pr)),
-		stackOf: noPullRequest,
 	}),
 );
 

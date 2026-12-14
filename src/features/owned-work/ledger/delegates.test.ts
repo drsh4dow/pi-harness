@@ -245,15 +245,15 @@ const launchRows = [
 		},
 	},
 	{
-		name: "a serve or watch runs as a leaf at the last level, so a pi it starts has no delegate tool, and is named by its name",
-		spec: Effect.succeed(commandSpec({ passEnv: parentEnv, allowPublish: true })(WorkRef("serve-1"), piServe)),
+		name: "a serve or watch runs as a leaf at the last level with no publish grant, so a pi it starts has no delegate tool, and is named by its name",
+		spec: Effect.succeed(commandSpec({ passEnv: parentEnv })(WorkRef("serve-1"), piServe)),
 		expect: {
 			name: "say-hi",
 			argv: ["choom", "-n", "667", "--"],
 			tools: [],
 			excluded: [],
 			thinking: [],
-			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_PUBLISH: "1" },
+			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_ROLE: "leaf" },
 		},
 	},
 ];

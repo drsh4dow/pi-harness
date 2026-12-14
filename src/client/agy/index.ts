@@ -5,6 +5,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { PI_OWNED_WORK_SOCK } from "#src/client/control-socket/index.ts";
+import { pathWithFirst } from "#src/primitives/env.ts";
 import { LeafAgent } from "./plugin.ts";
 
 export { agyBaseModel, agyProvider, registerAcp } from "./acp.ts";
@@ -108,12 +109,6 @@ interface AcpLaunch {
 	readonly env: Readonly<Record<string, string>>;
 }
 
-const pathWith = (binDir: string, env: Env) => {
-	const path = env["PATH"] ?? "";
-
-	return path === "" ? binDir : `${binDir}:${path}`;
-};
-
 type Launched =
 	| { readonly agent: "pi-root" | "pi-owner"; readonly controlSocket: string }
 	| { readonly agent: LeafAgent };
@@ -159,6 +154,6 @@ export const acpLaunch = ({
 			value === undefined || notPassedOn(key) ? Result.failVoid : Result.succeed(value),
 		),
 		...roleEnvOf(launched),
-		PATH: pathWith(binDir, env),
+		PATH: pathWithFirst(binDir)(env["PATH"]),
 	},
 });

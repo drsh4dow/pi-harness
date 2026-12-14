@@ -83,7 +83,6 @@ const servicesOf = ({ specs, woken, notices }: Outside) => {
 	const ledger = ledgerLayer({
 		self: root,
 		passEnv: { HOME: scratch, PATH: Bun.env["PATH"] ?? "/bin" },
-		allowPublish: false,
 		firstRef: 1,
 		handover: Option.none(),
 	});

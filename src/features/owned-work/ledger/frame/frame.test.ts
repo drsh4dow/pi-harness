@@ -47,7 +47,7 @@ const spawned = (argv: ReadonlyArray<string>, env: Record<string, string>) =>
 	);
 
 const started = (spawnAs: ReadonlyArray<string>, ref: string, request: CommandRequest) => {
-	const { argv, env } = commandSpec({ passEnv, allowPublish: true })(WorkRef(ref), request);
+	const { argv, env } = commandSpec({ passEnv })(WorkRef(ref), request);
 
 	return spawned([...spawnAs, ...argv], env);
 };
@@ -254,7 +254,7 @@ const readyAfter = (command: string, ready: string, name = "dev server") =>
 	Effect.gen(function* () {
 		const request = StartRequest.Serve({ name, command, cwd: "/", ready: Option.some(ready) });
 		const self = Self.Root({ role: "root", level: 1 });
-		const ledger = ledgerLayer({ self, passEnv, allowPublish: true, firstRef: 1, handover: Option.none() });
+		const ledger = ledgerLayer({ self, passEnv, firstRef: 1, handover: Option.none() });
 		const layer = Layer.provide(ledger, Layer.merge(hcRunning(), outside));
 		const context = yield* Layer.build(layer);
 		const handle = yield* Context.get(context, Ledger).start(request);
