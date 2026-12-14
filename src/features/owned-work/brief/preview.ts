@@ -114,6 +114,7 @@ export const stagedLaunches = Effect.fn("stagedLaunches")(function* ({ cwd, dir,
 				brief,
 				level,
 				childSession: { cwd, dir: `${dir}/${brief.name}`, id: uuidv7() },
+				ref: "delegate-1",
 				passEnv: inheritedEnv(env),
 			});
 

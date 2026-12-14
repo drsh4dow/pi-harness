@@ -6,18 +6,17 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import type { TObject } from "typebox";
 
-import { PI_OWNED_WORK_BRIEF } from "#src/client/agy/index.ts";
 import { owFlagOf } from "#src/client/control-socket/index.ts";
-import { agentFileText, loadSkills, readBriefFile } from "#src/client/pi/index.ts";
+import { PI_OWNED_WORK_BRIEF, agentFileText, loadSkills, readBriefFile } from "#src/client/pi/index.ts";
 import {
-	Role,
+	type Role,
 	delegateGuidelines,
 	lastLevelGuideline,
 	ownerGuidelines,
 	toolParamsFor,
 } from "#src/features/owned-work/index.ts";
 import { bullets, preamble } from "#src/features/prompt/compose.ts";
-import { layersOf } from "#src/features/prompt/extension.ts";
+import { BriefRoleMismatch, layersOf } from "#src/features/prompt/extension.ts";
 import { skillsSection } from "#src/features/prompt/skills.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
 
@@ -26,11 +25,6 @@ const codemodeBlock = /\n*<codemode>[\s\S]*?<\/codemode>/u;
 const decodeBriefEnv = Schema.decodeUnknownEffect(Schema.Struct({ [PI_OWNED_WORK_BRIEF]: Schema.NonEmptyString }));
 
 type Env = Readonly<Record<string, string | undefined>>;
-
-class BriefRoleMismatch extends Schema.TaggedError<BriefRoleMismatch, { readonly brand: unique symbol }>()(
-	"BriefRoleMismatch",
-	{ file: Schema.String, role: Role, briefRole: Role },
-) {}
 
 const briefOf = Effect.fn("briefOf")(function* (env: Env, role: "owner" | "leaf") {
 	const vars = yield* decodeBriefEnv(env);

@@ -107,6 +107,7 @@ const childResolves = (row: Row) =>
 
 		const argv = yield* pi.launch({
 			session: { id: "child", cwd: "/", dir: staging },
+			ref: "delegate-1",
 			name: "scout",
 			message: "Review it.",
 			model: placed,

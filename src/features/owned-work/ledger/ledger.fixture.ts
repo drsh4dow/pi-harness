@@ -16,6 +16,7 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Str from "effect/String";
 
+import { PI_OWNED_WORK_BRIEF } from "#src/client/pi/index.ts";
 import { HcNotice, TerminalAddress, type TerminalEnd } from "#src/client/terminals/index.ts";
 import { Verdict } from "#src/features/owned-work/step.ts";
 import {
@@ -268,20 +269,22 @@ const answerFiles = (world: World) =>
 		(file) => world.fs.readFileString(file),
 	);
 
-const staged = (world: World, terminal: string) => {
-	const { id, dir } = world.sessions.get(terminal) ?? { id: "none", dir: "none" };
-	const read = (suffix: string) => world.fs.readFileString(`${dir}/${id}.${suffix}`);
+const staged = (world: World, terminal: string) =>
+	Effect.gen(function* () {
+		const spec = yield* Effect.fromNullishOr(world.specs.get(terminal));
+		const briefFile = yield* Effect.fromNullishOr(spec.env[PI_OWNED_WORK_BRIEF]);
+		const messageArg = yield* Effect.fromOption(Arr.findLast(spec.argv, Str.startsWith("@")));
 
-	return Effect.map(Effect.all([read("brief.json"), read("message")]), ([brief, message]) => ({
-		session: id,
-		brief,
-		message,
-	}));
-};
+		return {
+			session: sessionOf(world)(terminal),
+			brief: yield* world.fs.readFileString(briefFile),
+			message: yield* world.fs.readFileString(Str.slice(1)(messageArg)),
+		};
+	});
 
 const agyEnvOf = (world: World, terminal: string) =>
 	Effect.map(Effect.fromNullishOr(world.specs.get(terminal)), ({ env }) =>
-		Rec.filter(env, (_value, key) => Str.startsWith("PI_OWNED_WORK_AGY_")(key) || key === "PI_OWNED_WORK_BRIEF"),
+		Rec.filter(env, (_value, key) => Str.startsWith("PI_OWNED_WORK_AGY_")(key) || key === PI_OWNED_WORK_BRIEF),
 	);
 
 const perform = (world: World, act: Act): Effect.Effect<void> =>

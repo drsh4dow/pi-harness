@@ -93,7 +93,14 @@ const rows: ReadonlyArray<Row> = [
 			delegate,
 			delegate,
 			Leftovers({
-				expect: ["t1.brief.json", "t1.message", "t2.brief.json", "t2.message", "t3.brief.json", "t3.message"],
+				expect: [
+					"t1.delegate-1.brief.json",
+					"t1.delegate-1.message",
+					"t2.delegate-2.brief.json",
+					"t2.delegate-2.message",
+					"t3.delegate-3.brief.json",
+					"t3.delegate-3.message",
+				],
 			}),
 			Act.Slices({ expect: ["delegate-1", "delegate-2", "delegate-3"] }),
 			Answer({ terminal: "t1", text: "a", end: exit(0) }),
@@ -165,6 +172,7 @@ const delegateLaunch = ({ role, level, thinking, readOnly }: Launched) =>
 					: { ...brief, role, thinking, readOnly },
 			level,
 			childSession: { id: "launched", cwd: sessionRoot, dir: `${sessionRoot}/delegates` },
+			ref: "delegate-1",
 			passEnv: parentEnv,
 		}),
 	);
@@ -204,7 +212,12 @@ const launchRows = [
 			tools: ["+codemode"],
 			excluded: [],
 			thinking: ["high"],
-			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner" },
+			env: {
+				PATH: "/bin",
+				PI_OWNED_WORK_BRIEF: `${sessionRoot}/delegates/launched.delegate-1.brief.json`,
+				PI_OWNED_WORK_LEVEL: "2",
+				PI_OWNED_WORK_ROLE: "owner",
+			},
 		},
 	},
 	{
@@ -216,7 +229,12 @@ const launchRows = [
 			tools: ["+codemode"],
 			excluded: ["edit,write"],
 			thinking: [],
-			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "4", PI_OWNED_WORK_ROLE: "leaf" },
+			env: {
+				PATH: "/bin",
+				PI_OWNED_WORK_BRIEF: `${sessionRoot}/delegates/launched.delegate-1.brief.json`,
+				PI_OWNED_WORK_LEVEL: "4",
+				PI_OWNED_WORK_ROLE: "leaf",
+			},
 		},
 	},
 	{
@@ -228,7 +246,12 @@ const launchRows = [
 			tools: ["+codemode"],
 			excluded: [],
 			thinking: [],
-			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "leaf" },
+			env: {
+				PATH: "/bin",
+				PI_OWNED_WORK_BRIEF: `${sessionRoot}/delegates/launched.delegate-1.brief.json`,
+				PI_OWNED_WORK_LEVEL: "2",
+				PI_OWNED_WORK_ROLE: "leaf",
+			},
 		},
 	},
 	{
@@ -240,7 +263,12 @@ const launchRows = [
 			tools: ["+codemode"],
 			excluded: [],
 			thinking: [],
-			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_ROLE: "owner" },
+			env: {
+				PATH: "/bin",
+				PI_OWNED_WORK_BRIEF: `${sessionRoot}/delegates/launched.delegate-1.brief.json`,
+				PI_OWNED_WORK_LEVEL: "3",
+				PI_OWNED_WORK_ROLE: "owner",
+			},
 		},
 	},
 	{

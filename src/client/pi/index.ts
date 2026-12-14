@@ -5,11 +5,13 @@ export {
 	Design,
 	makeSessionFolder,
 	PiCli,
+	PI_OWNED_WORK_BRIEF,
 	piCliLayer,
 	readBriefFile,
 	readStagedBrief,
 	type StagedBrief,
 	stagedBriefPath,
+	type StagedTarget,
 	unwrapMessage,
 } from "./cli/index.ts";
 

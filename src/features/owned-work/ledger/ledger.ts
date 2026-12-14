@@ -120,7 +120,7 @@ const specOf = ({ options, cli }: Kit, ref: WorkRef, request: TimedRequest): Eff
 
 	return Match.valueTags(request, {
 		Delegate: ({ brief, childSession }) =>
-			launch(cli)({ brief, level: options.self.level + 1, childSession, passEnv: options.passEnv }).pipe(
+			launch(cli)({ brief, level: options.self.level + 1, childSession, ref, passEnv: options.passEnv }).pipe(
 				Effect.map((spawn) => ({ ref, cwd: childSession.cwd, labels, ...spawn })),
 			),
 		Serve: (serve) => Effect.succeed({ ...commandSpec(options)(ref, serve), labels }),
@@ -163,7 +163,7 @@ const run = (kit: Kit, command: Command): Effect.Effect<unknown> =>
 		},
 		Disarm: ({ ref }) => FiberMap.remove(kit.deadlines, ref),
 		Wake: ({ results }) => kit.host.wake(results),
-		Unstage: ({ session }) => kit.cli.unstage(session),
+		Unstage: ({ dir, id, ref }) => kit.cli.unstage({ dir, id, ref }),
 		RecordVerdict: ({ record }) => recordOf(kit, record),
 	});
 

@@ -2,15 +2,17 @@ import type { BeforeAgentStartEvent, ExtensionAPI, ExtensionContext, Skill } fro
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 import {
+	PI_OWNED_WORK_BRIEF,
 	type StagedBrief,
 	agentFileText,
 	piHost,
 	readStagedBrief,
 	agentDir as userAgentDir,
 } from "#src/client/pi/index.ts";
-import { type Role, Self, selfFromEnv } from "#src/features/owned-work/index.ts";
+import { Role, Self, selfFromEnv } from "#src/features/owned-work/index.ts";
 import { stateFileRules } from "#src/features/state-folder/index.ts";
 import { compose } from "./compose.ts";
 import { type Kind, entryIndex, loadEntries } from "./kinds.ts";
@@ -51,18 +53,36 @@ export const layersOf = Effect.fn("layersOf")(function* ({ agentDir, role, brief
 	};
 });
 
-const briefOf = (self: Self, ctx: ExtensionContext) =>
-	Self.$is("Root")(self)
-		? Effect.succeedNone
-		: Effect.asSome(
-				readStagedBrief({ dir: ctx.sessionManager.getSessionDir(), id: ctx.sessionManager.getSessionId() }),
-			);
-
 type Env = Readonly<Record<string, string | undefined>>;
+
+export class BriefRoleMismatch extends Schema.TaggedError<BriefRoleMismatch, { readonly brand: unique symbol }>()(
+	"BriefRoleMismatch",
+	{ file: Schema.String, role: Role, briefRole: Role },
+) {}
+
+const briefOf = Effect.fn("briefOf")(function* (self: Self, env: Env, ctx: ExtensionContext) {
+	if (Self.$is("Root")(self)) {
+		return Option.none<StagedBrief>();
+	}
+
+	const session = { dir: ctx.sessionManager.getSessionDir(), id: ctx.sessionManager.getSessionId() };
+	const file = env[PI_OWNED_WORK_BRIEF];
+	const brief = yield* readStagedBrief(session, file);
+
+	if (brief.role !== self.role) {
+		return yield* BriefRoleMismatch.make({
+			file: file ?? PI_OWNED_WORK_BRIEF,
+			role: self.role,
+			briefRole: brief.role,
+		});
+	}
+
+	return Option.some(brief);
+});
 
 const run = Effect.fn("prompt")(function* (env: Env, event: BeforeAgentStartEvent, ctx: ExtensionContext) {
 	const self = yield* selfFromEnv(env);
-	const brief = yield* briefOf(self, ctx);
+	const brief = yield* briefOf(self, env, ctx);
 
 	const { layers, problems } = yield* layersOf({
 		agentDir: userAgentDir(),

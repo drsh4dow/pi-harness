@@ -31,7 +31,7 @@ const stagesLegacyBrief = (terminal: string) =>
 		run: (world) => {
 			const { id, dir } = world.sessions.get(terminal) ?? { id: "none", dir: "none" };
 
-			return Effect.orDie(world.fs.writeFileString(`${dir}/${id}.brief.json`, legacyBrief));
+			return Effect.orDie(world.fs.writeFileString(`${dir}/${id}.delegate-1.brief.json`, legacyBrief));
 		},
 	});
 
@@ -221,7 +221,7 @@ const rows: ReadonlyArray<Row> = [
 			AgyLaunched({
 				terminal: "t2",
 				expect: (sessionIdOf) => ({
-					PI_OWNED_WORK_BRIEF: `${sessionRoot}/delegates/${sessionIdOf("t1")}.brief.json`,
+					PI_OWNED_WORK_BRIEF: `${sessionRoot}/delegates/${sessionIdOf("t1")}.delegate-2.brief.json`,
 					PI_OWNED_WORK_AGY_AGENT: "pi-leaf",
 					PI_OWNED_WORK_AGY_LOG: `${sessionRoot}/delegates/${sessionIdOf("t1")}.agy.log`,
 				}),

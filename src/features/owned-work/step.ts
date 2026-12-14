@@ -53,7 +53,7 @@ export type Command = Data.TaggedEnum<{
 	Disarm: { readonly ref: WorkRef };
 	Wake: { readonly results: ReadonlyArray<Settled> };
 	Append: { readonly entry: WorkEntry };
-	Unstage: { readonly session: ChildSession };
+	Unstage: { readonly dir: string; readonly id: string; readonly ref: WorkRef };
 	RecordVerdict: { readonly record: VerdictRecord };
 }>;
 
@@ -181,6 +181,11 @@ const finish = <Reply>(draft: Draft, reply: Reply): Step<Reply> => {
 
 const woke = (draft: Draft): Woke => stepOf(draft, wake(draft));
 
+const unstaged = (work: Work): Array<Command> =>
+	Work.$is("Delegate")(work)
+		? [Command.Unstage({ dir: work.childSession.dir, id: work.childSession.id, ref: work.ref })]
+		: [];
+
 const recordEnd = (draft: Draft, work: Work, { outcome, end }: Ending): void => {
 	const durationMs = Number((draft.now - work.startedAt) / 1_000_000n);
 	const entry = WorkEntry.JobSettled({ handle: work.ref, outcome, log: logOf(work), end, durationMs });
@@ -197,9 +202,7 @@ const recordEnd = (draft: Draft, work: Work, { outcome, end }: Ending): void => 
 		draft.commands.push(Command.StopSlice({ ref: work.ref }), Command.Disarm({ ref: work.ref }));
 	}
 
-	if (Work.$is("Delegate")(work)) {
-		draft.commands.push(Command.Unstage({ session: work.childSession }));
-	}
+	draft.commands.push(...unstaged(work));
 };
 
 const holderOf = (draft: Draft, work: Work): Option.Option<Group> =>
@@ -288,6 +291,7 @@ export const Draft = {
 	exitCode,
 	isCleanExit,
 	isLive,
+	unstaged,
 	isServe,
 	isGroup,
 	kindOf,

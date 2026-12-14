@@ -24,6 +24,7 @@ import * as Str from "effect/String";
 import { AgySession, agySessionInPi } from "#src/client/agy/index.ts";
 import { type ControlSocketError, controlSocketOf, ownProcess } from "#src/client/control-socket/index.ts";
 import {
+	PI_OWNED_WORK_BRIEF,
 	type PiCli,
 	type PiHost,
 	type PiSessions,
@@ -157,7 +158,14 @@ const sessionOf = (pi: SessionPi, start: Start) =>
 	Effect.flatMap(selfFromEnv(start.env), (self) => {
 		const { ctx, env } = start;
 		const session: Session = runtimeOf(pi, start, self);
-		const tools = Tools.register(pi, session.host, self, placeOf(self, ctx, env), ctx.sessionManager);
+
+		const ownSession = {
+			dir: ctx.sessionManager.getSessionDir(),
+			id: ctx.sessionManager.getSessionId(),
+			briefPath: env[PI_OWNED_WORK_BRIEF],
+		};
+
+		const tools = Tools.register(pi, session.host, self, placeOf(self, ctx, env), ownSession);
 
 		const runsOw = Self.$is("Root")(self) || Option.exists(agySessionInPi(env), AgySession.guards.Owner);
 
@@ -298,7 +306,7 @@ export const end = (current: Current) => (event: SessionShutdownEvent) => {
 };
 
 const hooksOf = (childExtensions: ReadonlyArray<string>) => (agentDir: string, processEnv: Env) => (pi: SessionPi) => {
-	const env = withAgentBin(agentDir)(processEnv);
+	const env: Env = withAgentBin(agentDir)(processEnv);
 	const host = sourceStampLayer.pipe(Layer.provideMerge(NodeServices.layer), piHost);
 	const current: Current = { session: Option.none() };
 	const load: Load = { pi, env, childExtensions, current };
@@ -326,9 +334,13 @@ const hooksOf = (childExtensions: ReadonlyArray<string>) => (agentDir: string, p
 	return {
 		sessionStart: (event: SessionStartEvent, ctx: StartContext): Promise<void> => host.run(begin(load)(event, ctx)),
 		input: ({ text }: InputEvent, ctx: ExtensionContext) => {
-			const session = { dir: ctx.sessionManager.getSessionDir(), id: ctx.sessionManager.getSessionId() };
+			const staging = {
+				dir: ctx.sessionManager.getSessionDir(),
+				id: ctx.sessionManager.getSessionId(),
+				briefPath: env[PI_OWNED_WORK_BRIEF],
+			};
 
-			return Option.match(unwrapMessage(session)(text), {
+			return Option.match(unwrapMessage(staging)(text), {
 				onNone: () => ({ action: "continue" as const }),
 				onSome: (message) => ({ action: "transform" as const, text: message }),
 			});

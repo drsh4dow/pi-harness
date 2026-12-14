@@ -124,7 +124,7 @@ const bridged = ({ self = root, servicesFor = servicesOf }: Bridging = {}) =>
 		};
 
 		const host = piHost(servicesFor(world));
-		const session = { getSessionDir: () => scratch, getSessionId: () => "root" };
+		const session = { dir: scratch, id: "root", briefPath: undefined };
 		const tools = Tools.register({ registerTool: Function.constVoid }, host, self, { dir: scratch }, session);
 
 		const ctx = {
