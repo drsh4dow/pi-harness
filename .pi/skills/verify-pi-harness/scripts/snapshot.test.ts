@@ -8,6 +8,7 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	renameSync,
 	rmSync,
 	symlinkSync,
@@ -33,7 +34,7 @@ const git = (dir: string, ...args: string[]) =>
 	run("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args]);
 
 const world = () => {
-	const root = mkdtempSync(join(tmpdir(), "snapshot-"));
+	const root = realpathSync(mkdtempSync(join(tmpdir(), "snapshot-")));
 	folders.push(root);
 	const checkout = join(root, "checkout");
 	for (const path of ["agent/skills/dunstify", "agent/skills/codebase-design"]) {

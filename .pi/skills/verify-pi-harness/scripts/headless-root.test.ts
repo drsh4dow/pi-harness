@@ -6,6 +6,7 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	renameSync,
 	rmSync,
 	symlinkSync,
@@ -19,7 +20,7 @@ const script = join(import.meta.dir, "headless-root.sh");
 const folders: string[] = [];
 
 const world = () => {
-	const root = mkdtempSync(join(tmpdir(), "headless-root-"));
+	const root = realpathSync(mkdtempSync(join(tmpdir(), "headless-root-")));
 	folders.push(root);
 	const agent = join(root, "agent");
 	mkdirSync(agent);
