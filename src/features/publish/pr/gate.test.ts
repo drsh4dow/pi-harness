@@ -8,14 +8,7 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import {
-	Gh,
-	GhError,
-	type PrView,
-	type StackMember,
-	type VerdictRecord,
-	recordVerdict,
-} from "#src/client/github/index.ts";
+import { Gh, GhError, type PrView, type VerdictRecord, recordVerdict } from "#src/client/github/index.ts";
 import { Authorization, gate } from "./gate.ts";
 import { mergeRequestOf } from "./merge-request.ts";
 
@@ -52,12 +45,11 @@ const verdict = ({ number, result, head = headOf(number), patchId = `patch-${Str
 interface World {
 	readonly views: ReadonlyArray<PrView>;
 	readonly verdicts: ReadonlyArray<VerdictRecord>;
-	readonly stack?: ReadonlyArray<StackMember>;
 }
 
 const failed = (args: ReadonlyArray<string>) => Effect.fail(GhError.make({ args: ["gh", ...args], why: "HTTP 404" }));
 
-const ghOf = ({ views, stack }: World) => {
+const ghOf = ({ views }: World) => {
 	const find = (pr: string) => Arr.findFirst(views, (view) => String(view.number) === pr);
 
 	return Layer.succeed(
@@ -65,8 +57,6 @@ const ghOf = ({ views, stack }: World) => {
 		Gh.of({
 			view: (pr) => Option.match(find(pr), { onNone: () => failed(["pr", "view", pr]), onSome: Effect.succeed }),
 			patchId: (pr) => Effect.succeed(`patch-${pr}`),
-			stackOf: (ceiling) =>
-				stack === undefined ? failed(["api", `repos/{owner}/{repo}/stacks/${ceiling}`]) : Effect.succeed(stack),
 		}),
 	);
 };
@@ -91,20 +81,6 @@ const allowedRows: ReadonlyArray<Case & { readonly headPinArgs: ReadonlyArray<st
 		argv: ["pr", "merge", "5", "--squash"],
 		world: { views: [pr5], verdicts: [verdict({ number: 5, result: "pass+notes", head: oldHead })] },
 		headPinArgs: ["--match-head-commit", pr5.head],
-	},
-	{
-		name: "lets a stack merge through when every open pull request up to the ceiling has a pass",
-		argv: ["stack", "merge", "7", "--yes", "--squash"],
-		world: {
-			views: [viewOf(6), viewOf(7), viewOf(8)],
-			verdicts: [verdict({ number: 7, result: "pass" })],
-			stack: [
-				{ number: "6", state: "merged" },
-				{ number: "7", state: "open" },
-				{ number: "8", state: "open" },
-			],
-		},
-		headPinArgs: [],
 	},
 ];
 
@@ -161,36 +137,10 @@ const refusedRows: ReadonlyArray<Case & { readonly says: ReadonlyArray<string> }
 		says: ["Wait for the checks with `gh pr checks 5 --watch`"],
 	},
 	{
-		name: "refuses a stack merge whose ceiling has a pass and a lower pull request none, naming the lower one",
+		name: "refuses a stack merge even when the pull request it names has a pass at its head",
 		argv: ["stack", "merge", "7", "--yes", "--squash"],
-		world: {
-			views: [viewOf(6), viewOf(7)],
-			verdicts: [verdict({ number: 7, result: "pass" })],
-			stack: [
-				{ number: "6", state: "open" },
-				{ number: "7", state: "open" },
-			],
-		},
-		says: ["It lands o/r#6, o/r#7.", "o/r#6 has no pass at its head 6666666"],
-	},
-	{
-		name: "checks every pull request of a stack merged by its stack number",
-		argv: ["stack", "merge", "9", "--yes"],
-		world: {
-			views: [viewOf(6), viewOf(7)],
-			verdicts: [verdict({ number: 6, result: "pass" })],
-			stack: [
-				{ number: "6", state: "open" },
-				{ number: "7", state: "open" },
-			],
-		},
-		says: ["It lands o/r#6, o/r#7.", "o/r#7 has no pass"],
-	},
-	{
-		name: "refuses a stack merge it cannot enumerate",
-		argv: ["stack", "merge", "7", "--yes"],
 		world: { views: [viewOf(7)], verdicts: [verdict({ number: 7, result: "pass" })] },
-		says: ["could not read what it lands", "stacks/7 failed: HTTP 404"],
+		says: ["merge gate: `gh stack merge` is refused", "`gh pr merge <number> --squash`"],
 	},
 	{
 		name: "refuses a merge when it cannot read the pull request",

@@ -7,7 +7,6 @@ import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Redacted from "effect/Redacted";
-import type * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
@@ -19,11 +18,6 @@ import { fields, viewOf } from "./view.ts";
 import type { PrView } from "./view.ts";
 
 export type { PrView, Review, ReviewDecision } from "./view.ts";
-
-export interface StackMember {
-	readonly number: string;
-	readonly state: string;
-}
 
 export class GhError extends Schema.TaggedError<GhError, { readonly brand: unique symbol }>()("GhError", {
 	args: Schema.Array(Schema.String),
@@ -39,7 +33,6 @@ export class Gh extends Context.Service<
 	{
 		readonly view: (pr: string) => Effect.Effect<PrView, GhError>;
 		readonly patchId: (pr: string) => Effect.Effect<string, GhError>;
-		readonly stackOf: (ceiling: string) => Effect.Effect<ReadonlyArray<StackMember>, GhError>;
 	}
 >()("pi-harness/client/github/gh/Gh") {}
 
@@ -58,25 +51,6 @@ export const patchIdOf = (diff: string) =>
 			onSuccess: (line) => Arr.headNonEmpty(Str.split(Str.trim(line), " ")),
 		}),
 		Effect.filterOrFail(Str.isNonEmpty, () => GhError.make({ args: ["git", "patch-id"], why: "the diff is empty" })),
-	);
-
-const Stack = Schema.Struct({
-	pull_requests: Schema.Array(Schema.Struct({ number: Schema.Finite, state: Schema.String })),
-});
-
-const decodeStack = Schema.decodeUnknownResult(Schema.fromJsonString(Stack));
-
-const decodeStacks = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Array(Stack)));
-
-const membersOf = ({ pull_requests }: typeof Stack.Type): ReadonlyArray<StackMember> =>
-	Arr.map(pull_requests, ({ number, state }) => ({ number: String(number), state }));
-
-const json = <Value>(args: ReadonlyArray<string>, decode: (stdout: string) => Result.Result<Value, Error>) =>
-	Effect.flatMap(gh(args), (stdout) =>
-		decode(stdout).pipe(
-			Effect.fromResult,
-			Effect.mapError(({ message }) => GhError.make({ args: ["gh", ...args], why: message })),
-		),
 	);
 
 const view = (pr: string) =>
@@ -125,16 +99,6 @@ const patchId = (pr: string) =>
 		Effect.flatMap(patchIdOf),
 	);
 
-const stackOf = (ceiling: string) => {
-	const stacks = "repos/{owner}/{repo}/stacks";
-	const byNumber = json(["api", `${stacks}/${ceiling}`], decodeStack);
-
-	return json(["api", `${stacks}?pull_request=${ceiling}`], decodeStacks).pipe(
-		Effect.flatMap((found) => Option.match(Arr.head(found), { onNone: () => byNumber, onSome: Effect.succeed })),
-		Effect.map(membersOf),
-	);
-};
-
 type Services = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem;
 
 export const ghLayer: Layer.Layer<Gh, never, Services> = Effect.context<Services>().pipe(
@@ -142,7 +106,6 @@ export const ghLayer: Layer.Layer<Gh, never, Services> = Effect.context<Services
 		Gh.of({
 			view: (pr) => Effect.provide(view(pr), context),
 			patchId: (pr) => Effect.provide(patchId(pr), context),
-			stackOf: (ceiling) => Effect.provide(stackOf(ceiling), context),
 		}),
 	),
 	Layer.effect(Gh),

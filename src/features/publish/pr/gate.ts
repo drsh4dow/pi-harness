@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
-import { Gh, type PrView, type StackMember, type VerdictRecord, verdictsOf } from "#src/client/github/index.ts";
+import { Gh, type PrView, type VerdictRecord, verdictsOf } from "#src/client/github/index.ts";
 import { MergeRequest } from "./merge-request.ts";
 
 export type Authorization = Data.TaggedEnum<{
@@ -65,20 +65,6 @@ const refusalOf = (reading: Reading): Option.Option<string> => {
 	);
 };
 
-interface Decision {
-	readonly header: string;
-	readonly readings: ReadonlyArray<Reading>;
-	readonly headPinArgs: ReadonlyArray<string>;
-}
-
-const decide = ({ header, readings, headPinArgs }: Decision): Authorization => {
-	const refusals = Arr.getSomes(Arr.map(readings, refusalOf));
-
-	return Arr.isReadonlyArrayNonEmpty(refusals)
-		? Authorization.Refuse({ why: Arr.join([header, ...refusals], "\n") })
-		: Authorization.Allow({ headPinArgs });
-};
-
 const readingOf = (root: string) => (pr: string) =>
 	Effect.gen(function* () {
 		const gh = yield* Gh;
@@ -90,38 +76,11 @@ const readingOf = (root: string) => (pr: string) =>
 		return reading;
 	});
 
-const landedBy = (members: ReadonlyArray<StackMember>, ceiling: string) => {
-	const landing = Option.match(
-		Arr.findFirstIndex(members, ({ number }) => number === ceiling),
-		{ onNone: () => members, onSome: (index) => Arr.take(members, index + 1) },
-	);
-
-	return Arr.flatMap(landing, ({ number, state }) => (state === "open" ? [number] : []));
-};
-
-const stackMerge = (root: string, ceiling: string) =>
-	Effect.gen(function* () {
-		const gh = yield* Gh;
-		const members = yield* gh.stackOf(ceiling);
-
-		const readings = yield* Effect.forEach(landedBy(members, ceiling), readingOf(root), {
-			concurrency: "unbounded",
-		});
-
-		const refs = Arr.join(
-			Arr.map(readings, ({ view }) => view.ref),
-			", ",
-		);
-
-		return decide({ header: `merge gate: stack merge refused. It lands ${refs}.`, readings, headPinArgs: [] });
-	});
-
 const merge = (root: string, pr: string) =>
 	Effect.map(readingOf(root)(pr), (reading) =>
-		decide({
-			header: "merge gate: merge refused.",
-			readings: [reading],
-			headPinArgs: ["--match-head-commit", reading.view.head],
+		Option.match(refusalOf(reading), {
+			onNone: () => Authorization.Allow({ headPinArgs: ["--match-head-commit", reading.view.head] }),
+			onSome: (refusal) => Authorization.Refuse({ why: `merge gate: merge refused.\n${refusal}` }),
 		}),
 	);
 
@@ -133,7 +92,6 @@ export const gate =
 		MergeRequest.$match(request, {
 			Refuse: ({ why }) => Effect.succeed(Authorization.Refuse({ why })),
 			Merge: ({ pr }) => merge(root, pr),
-			StackMerge: ({ ceiling }) => stackMerge(root, ceiling),
 		}).pipe(
 			Effect.catchTag("GhError", ({ args, why }) =>
 				Effect.succeed(

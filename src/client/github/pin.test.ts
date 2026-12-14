@@ -24,10 +24,7 @@ test("a pin whose head moves while it reads the diff refuses, naming both heads"
 	const reads = [open, moved];
 	const view = () => Effect.sync(() => reads.shift() ?? moved);
 
-	const layer = Layer.succeed(
-		Gh,
-		Gh.of({ view, patchId: () => Effect.succeed("6499691"), stackOf: () => Effect.succeed([]) }),
-	);
+	const layer = Layer.succeed(Gh, Gh.of({ view, patchId: () => Effect.succeed("6499691") }));
 
 	const check = Effect.gen(function* () {
 		const { why } = yield* Effect.flip(pin("1"));

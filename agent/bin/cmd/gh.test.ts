@@ -202,70 +202,138 @@ const gatedRun = ({ verdict, args, env }: GatedRow) =>
 
 const leaf = { PI_OWNED_WORK_ROLE: "leaf" };
 
-const refusedLeaf = { code: 1, out: "", firstLine: publishRefusal };
+const refusedWorker = { code: 1, out: "", firstLine: publishRefusal };
 
-const pinnedMerge = { code: 0, out: `REAL[pr][merge][7][--squash][--match-head-commit][${head}]`, firstLine: "" };
+const passed = (out: string) => ({ code: 0, out, firstLine: "" });
 
-const gatedRows: ReadonlyArray<GatedRow> = [
-	{
-		name: "refuses pr create to a leaf whose brief does not allow publishing",
+const pinnedMerge = passed(`REAL[pr][merge][7][--squash][--match-head-commit][${head}]`);
+
+const prCreate = ["pr", "create", "--fill"];
+
+const prMerge = ["pr", "merge", "7", "--squash"];
+
+const stackPush = ["stack", "push"];
+
+const stackMerge = ["stack", "merge", "7", "--yes", "--squash"];
+
+const watchOrServe = { ...leaf, PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_SLICE: "s" };
+
+const workers = [
+	{ worker: "an owner", env: { PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "s" } },
+	{ worker: "a leaf with a stale publish grant", env: { ...leaf, PI_OWNED_WORK_PUBLISH: "1" } },
+	{ worker: "a watch or serve", env: watchOrServe },
+];
+
+const workerRows: ReadonlyArray<GatedRow> = Arr.flatMap(workers, ({ worker, env }) =>
+	Arr.map([prCreate, prMerge, stackPush, stackMerge], (args) => ({
+		name: `refuses ${worker} \`gh ${Arr.join(args, " ")}\` with a pass at its head`,
+		verdict: true,
+		env,
+		args,
+		expect: refusedWorker,
+	})),
+);
+
+const partialRows: ReadonlyArray<GatedRow> = Arr.map(
+	[
+		{ markers: "an empty role", env: { PI_OWNED_WORK_ROLE: "" } },
+		{ markers: "an unknown role", env: { PI_OWNED_WORK_ROLE: "unknown" } },
+		{ markers: "a root role without a socket", env: { PI_OWNED_WORK_ROLE: "root" } },
+		{ markers: "a socket without a role", env: { PI_OWNED_WORK_SOCK: "/tmp/s.sock" } },
+		{ markers: "a level alone", env: { PI_OWNED_WORK_LEVEL: "2" } },
+		{ markers: "a publish grant alone", env: { PI_OWNED_WORK_PUBLISH: "1" } },
+		{
+			markers: "an ACP root's markers with a level",
+			env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: "/tmp/s.sock", PI_OWNED_WORK_LEVEL: "2" },
+		},
+	],
+	({ markers, env }) => ({
+		name: `refuses pr create under ${markers}`,
 		verdict: false,
-		env: leaf,
-		args: ["-R", "o/r", "pr", "create", "--fill"],
-		expect: refusedLeaf,
+		env,
+		args: prCreate,
+		expect: refusedWorker,
+	}),
+);
+
+const primaries = [
+	{ primary: "a human shell", env: {} },
+	{ primary: "an ACP root", env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: "/tmp/s.sock" } },
+];
+
+const primaryRows: ReadonlyArray<GatedRow> = Arr.flatMap(primaries, ({ primary, env }) => [
+	{
+		name: `hands ${primary}'s pr create to the real gh`,
+		verdict: false,
+		env,
+		args: prCreate,
+		expect: passed("REAL[pr][create][--fill]"),
 	},
 	{
-		name: "refuses a merge with a pass at its head to a leaf whose brief does not allow publishing",
+		name: `hands ${primary}'s stack push to the real gh`,
+		verdict: false,
+		env,
+		args: stackPush,
+		expect: passed("REAL[stack][push]"),
+	},
+	{
+		name: `refuses ${primary} a merge with no verdict before the real gh merges`,
+		verdict: false,
+		env,
+		args: prMerge,
+		expect: { code: 1, out: "", firstLine: "merge gate: merge refused." },
+	},
+	{
+		name: `hands ${primary}'s merge with a pass at its head to the real gh, pinned to that head`,
 		verdict: true,
+		env,
+		args: prMerge,
+		expect: pinnedMerge,
+	},
+	{
+		name: `refuses ${primary} a stack merge with a pass at its head, since it cannot pin each head`,
+		verdict: true,
+		env,
+		args: stackMerge,
+		expect: {
+			code: 1,
+			out: "",
+			firstLine:
+				"merge gate: `gh stack merge` is refused because it cannot pin each pull request to a verified head.",
+		},
+	},
+]);
+
+const gatedRows: ReadonlyArray<GatedRow> = [
+	...workerRows,
+	...partialRows,
+	...primaryRows,
+	{
+		name: "refuses a leaf pr create with its flags before and between its words",
+		verdict: false,
 		env: leaf,
-		args: ["pr", "merge", "7", "--squash"],
-		expect: refusedLeaf,
+		args: ["-R", "o/r", "pr", "--base", "main", "create", "--title", "t"],
+		expect: refusedWorker,
+	},
+	{
+		name: "hands a watch or serve's pr view to the real gh",
+		verdict: false,
+		env: watchOrServe,
+		args: ["pr", "view", "7", "--json", "state"],
+		expect: passed(view),
 	},
 	{
 		name: "hands a leaf's issue create to the real gh unchanged",
 		verdict: false,
 		env: leaf,
 		args: ["issue", "create", "--title", "t"],
-		expect: { code: 0, out: "REAL[issue][create][--title][t]", firstLine: "" },
-	},
-	{
-		name: "hands pr create to the real gh for a leaf whose brief allows publishing",
-		verdict: false,
-		env: { ...leaf, PI_OWNED_WORK_PUBLISH: "1" },
-		args: ["pr", "create", "--fill"],
-		expect: { code: 0, out: "REAL[pr][create][--fill]", firstLine: "" },
-	},
-	{
-		name: "hands a merge with a pass at its head to the real gh for a leaf whose brief allows publishing",
-		verdict: true,
-		env: { ...leaf, PI_OWNED_WORK_PUBLISH: "1" },
-		args: ["pr", "merge", "7", "--squash"],
-		expect: pinnedMerge,
-	},
-	{
-		name: "hands an owner's pr create to the real gh",
-		verdict: false,
-		env: { PI_OWNED_WORK_ROLE: "owner" },
-		args: ["pr", "create", "--fill"],
-		expect: { code: 0, out: "REAL[pr][create][--fill]", firstLine: "" },
-	},
-	{
-		name: "refuses a merge with no verdict before the real gh merges",
-		verdict: false,
-		args: ["pr", "merge", "7", "--squash"],
-		expect: { code: 1, out: "", firstLine: "merge gate: merge refused." },
-	},
-	{
-		name: "hands a merge with a pass at its head to the real gh, pinned to that head",
-		verdict: true,
-		args: ["pr", "merge", "7", "--squash"],
-		expect: pinnedMerge,
+		expect: passed("REAL[issue][create][--title][t]"),
 	},
 	{
 		name: "hands a call that only names a merge to the real gh unchanged",
 		verdict: false,
 		args: ["issue", "view", "merge-1"],
-		expect: { code: 0, out: "REAL[issue][view][merge-1]", firstLine: "" },
+		expect: passed("REAL[issue][view][merge-1]"),
 	},
 ];
 

@@ -7,11 +7,12 @@ The `gh` wrapper in `agent/bin/gh` refuses a merge unless the verdict ledger hol
 - `gate-refuse` refuses `gh pr merge <n>` with no pass at the head and names the fix.
 - `gate-pass` runs the real `gh pr merge` with `--match-head-commit <head>` once a pass exists.
 - `gate-auto` refuses `gh pr merge --auto` and the `gh api` merge and auto-merge calls.
+- `gate-stack` refuses every `gh stack merge`, which cannot pin each pull request to its head.
 - `gate-through` passes every call that is not a merge, `gh issue list` included.
 
 ## How to get to it (user POV)
 
-- An agent runs `gh pr merge <n>`, `gh stack merge <n>` or a `gh api` call that merges, with the harness `agent/bin` first on PATH.
+- An agent runs `gh pr merge <n>`, `gh stack merge` or a `gh api` call that merges, with the harness `agent/bin` first on PATH.
 - A verifier delegate's pass lands in `~/.local/state/pi-agent/verdicts/<repo>/<n>/<head>.<session>.json` when the root wakes on it.
 
 ## Driving it with the driver

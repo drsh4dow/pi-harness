@@ -233,6 +233,13 @@ test("a leaf's agy keeps its role, brief and terminal, drops agy's own variables
 	});
 });
 
+test.each(["/fake/sbin:/fake/bin:/pi/agent/bin", "/fake/sbin:/pi/agent/bin/:/fake/bin"])(
+	"a PATH of %s that holds the bin folder behind system folders gets it first, once",
+	(path) => {
+		expect(launchOf({ agent: "pi-leaf" }, { PATH: path }).env["PATH"]).toBe("/pi/agent/bin:/fake/sbin:/fake/bin");
+	},
+);
+
 test("with no PATH to inherit, a leaf's PATH is the bin folder alone", () => {
 	expect(launchOf({ agent: "pi-leaf" }, {}).env["PATH"]).toBe("/pi/agent/bin");
 });

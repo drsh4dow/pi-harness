@@ -5,7 +5,6 @@ import * as Str from "effect/String";
 
 export type MergeRequest = Data.TaggedEnum<{
 	Merge: { readonly pr: string };
-	StackMerge: { readonly ceiling: string };
 	Refuse: { readonly why: string };
 }>;
 
@@ -24,6 +23,11 @@ const valueFlags = new Set([
 	"--author-email",
 	"--match-head-commit",
 	"--merge-method",
+	"-B",
+	"--base",
+	"-H",
+	"--head",
+	"--title",
 ]);
 
 type Flag = readonly [name: string, value: string];
@@ -132,14 +136,6 @@ const prMergeOf = (target: string | undefined, values: Values): Option.Option<Me
 	);
 };
 
-const stackMergeOf = (target: string | undefined): MergeRequest =>
-	target !== undefined && /^\d+$/u.test(target)
-		? MergeRequest.StackMerge({ ceiling: target })
-		: refuse([
-				"merge gate: name the ceiling by number, as in `gh stack merge <number> --yes --squash`.",
-				"The gate checks every pull request up to the one you name.",
-			]);
-
 const restMerge = /pulls\/[^/]+\/merge/u;
 
 const apiMergeOf = (argv: ReadonlyArray<string>): Option.Option<MergeRequest> => {
@@ -161,7 +157,15 @@ const apiMergeOf = (argv: ReadonlyArray<string>): Option.Option<MergeRequest> =>
 export const publishesPr = (argv: ReadonlyArray<string>) => {
 	const [command, sub] = parsed(argv).positionals;
 
-	return command === "pr" && (sub === "create" || sub === "merge");
+	if (command === "pr") {
+		return sub === "create" || sub === "merge";
+	}
+
+	if (command === "stack") {
+		return sub === "push" || sub === "merge";
+	}
+
+	return command === "api" && Option.isSome(apiMergeOf(argv));
 };
 
 export const mergeRequestOf = (argv: ReadonlyArray<string>): Option.Option<MergeRequest> => {
@@ -174,7 +178,12 @@ export const mergeRequestOf = (argv: ReadonlyArray<string>): Option.Option<Merge
 	}
 
 	if (sub === "merge" && command === "stack") {
-		return Option.some(stackMergeOf(target));
+		return Option.some(
+			refuse([
+				"merge gate: `gh stack merge` is refused because it cannot pin each pull request to a verified head.",
+				"Merge one pull request at a time with `gh pr merge <number> --squash`.",
+			]),
+		);
 	}
 
 	return command === "api" ? apiMergeOf(argv) : Option.none();

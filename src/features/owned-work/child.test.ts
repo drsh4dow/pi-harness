@@ -26,7 +26,18 @@ const binRows = [
 		path: "/usr/bin:/a/agent/bin:/bin",
 		expect: "/a/agent/bin:/usr/bin:/bin",
 	},
+	{
+		name: "a PATH that holds the agent's bin folder behind system folders gets it first, once",
+		path: "/fake/sbin:/fake/bin:/a/agent/bin",
+		expect: "/a/agent/bin:/fake/sbin:/fake/bin",
+	},
+	{
+		name: "a PATH that holds the agent's bin folder with a trailing slash behind system folders gets it first, once",
+		path: "/fake/sbin:/fake/bin:/a/agent/bin/",
+		expect: "/a/agent/bin:/fake/sbin:/fake/bin",
+	},
 	{ name: "no PATH becomes the agent's bin folder alone", path: undefined, expect: "/a/agent/bin" },
+	{ name: "an empty PATH becomes the agent's bin folder alone", path: "", expect: "/a/agent/bin" },
 ];
 
 test.each(binRows)("$name", (row) => {
