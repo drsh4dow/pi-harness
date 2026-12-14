@@ -50,7 +50,7 @@ Write the prompt to `$run/prompt.txt`. Run Doctor, then start the root with the 
 "$skill/scripts/headless-root.sh" "$run/agent" "$run/project" "$run/prompt.txt" "$run" 900
 ```
 
-In its closing `exit <code>` line, `0` is a finished run and `124` is the deadline. The script exits 2 before `pi` starts when the terminal core never came up or the run folder's `home/.pi/agent` is another agent folder. A sixth argument `provider/id` replaces the default model from the checkout's `agent/settings.json`. A cheaper root changes the behavior you measure, so use one only for a mechanism check.
+In its closing `exit <code>` line, `0` is a finished run and `124` is the deadline. The script exits 2 before `pi` starts when the terminal core never came up or `link-agent.sh` refuses the run folder. A sixth argument `provider/id` replaces the default model from the checkout's `agent/settings.json`. A cheaper root changes the behavior you measure, so use one only for a mechanism check.
 
 ## Staged runs
 
@@ -64,7 +64,7 @@ bun "$skill/scripts/snapshot.ts" check "$skill/evals/dunstify.json" <snapshot-di
 ```
 
 - Save once the stage's done line holds and `main` is committed, since `save` refuses a dirty project. It also refuses a snapshot folder that exists, naming it. Pass `--replace` to replace one, and `save` writes the new snapshot beside it, then renames it into place. The state folder's last two segments, `<project>/<work>`, are where a seeded root finds it, so the resume prompt names `~/.local/state/pi-agent/<project>/<work>/`.
-- `seed-root.sh` takes the place of the Launch block's `git init` lines and the `headless-root.sh` call, in a fresh run folder. It checks the key against the checkout the agent folder runs and exits 3 on a stale snapshot, naming each changed file. It exits 2 before it changes the run folder, `--dry-run` included, when the run folder's `home/.pi/agent` is another agent folder. Then it clones the bundle to `$run/project` on `main` with no remote, copies `state/` to `$run/home/.local/state/pi-agent/<project>/<work>/` and runs `headless-root.sh` with `prompt.txt`. `--dry-run` stops before `pi`.
+- `seed-root.sh` takes the place of the Launch block's `git init` lines and the `headless-root.sh` call, in a fresh run folder. It checks the key against the checkout the agent folder runs and exits 3 on a stale snapshot, naming each changed file. It exits 2 before it changes the run folder, `--dry-run` included, when the agent folder has no `skills/` or `link-agent.sh` refuses the run folder. Then it clones the bundle to `$run/project` on `main` with no remote, copies `state/` to `$run/home/.local/state/pi-agent/<project>/<work>/` and runs `headless-root.sh` with `prompt.txt`. `--dry-run` stops before `pi`.
 - A snapshot stale only through files the steps before its boundary never read keeps its run: `snapshot.ts rekey <manifest> <stage> <snapshot-dir> --repo <checkout>` prints the changed files and stores the new key. Any other stale snapshot is rebuilt from a run seeded at the stage before it.
 
 ## Doctor
@@ -119,7 +119,8 @@ systemctl --user list-units --plain --no-legend 'pi-ow-*' | diff "$run/units.bef
 - `scripts/pin-checkout.sh` is the only way to make a run's checkout.
 - `scripts/make-agent-dir.sh` builds the run's agent folder from that checkout.
 - `scripts/doctor.sh` runs before every headless root.
-- `scripts/headless-root.sh` runs one root with every `PI_*` and `HC_*` variable of the caller unset. It links the scratch HOME's `.pi/agent` to the agent folder, so a `~/.pi/agent` path reaches the same files as `PI_CODING_AGENT_DIR`. Every run shares one bun install cache, `~/.cache/pi-verify-pi-harness/bun-install`.
+- `scripts/link-agent.sh` makes the run folder's `home/.pi/agent` reach the agent folder, so a `~/.pi/agent` path in a root reaches the same files as `PI_CODING_AGENT_DIR`. It keeps a link or a placed agent folder that already reaches it. It replaces nothing and exits 2 when the agent folder is not a folder, or when `home/.pi/agent` or `home/.pi` holds anything else. `seed-root.sh` and `headless-root.sh` run it first.
+- `scripts/headless-root.sh` runs one root with every `PI_*` and `HC_*` variable of the caller unset. Every run shares one bun install cache, `~/.cache/pi-verify-pi-harness/bun-install`.
 - `scripts/seed-root.sh` starts a root from a snapshot, as Staged runs says.
 - `scripts/snapshot.ts` saves, checks and rekeys a snapshot.
 - `scripts/snapshot-key.ts` prints a stage's key and the hash of each file it covers.

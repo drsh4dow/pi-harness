@@ -11,17 +11,14 @@ deadline=$4
 model=${5:-}
 skill=$(dirname "$(dirname "$(realpath "$0")")")
 repo=$(git -C "$skill" rev-parse --show-toplevel)
+[ -d "$agent/skills" ] || { echo "$agent has no skills folder, so it is no agent folder to seed." >&2; exit 2; }
 checkout=$(dirname "$(dirname "$(realpath "$agent/skills")")")
 manifest=$(jq -r .manifest "$snap/key.json")
 
 bun "$skill/scripts/snapshot.ts" check "$repo/$manifest" "$snap" --repo "$checkout" || exit 3
 [ ! -e "$run/exit.txt" ] || { echo "$run already holds a finished run. Seed a new run folder." >&2; exit 2; }
-link=$run/home/.pi/agent
-if [ -e "$link" ] || [ -L "$link" ]; then
-	[ "$(realpath -q "$link")" = "$agent" ] || { echo "$link is not $agent. Start a fresh run folder." >&2; exit 2; }
-fi
+"$skill/scripts/link-agent.sh" "$agent" "$run"
 
-mkdir -p "$run/home"
 rm -rf "$run/project"
 git clone -q -b main "$snap/project.bundle" "$run/project"
 git -C "$run/project" remote remove origin
