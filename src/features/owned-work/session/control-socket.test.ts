@@ -197,7 +197,16 @@ test.each([
 					if (socket) {
 						const reply = yield* Effect.flatMap(request({ path, line: ls }), Schema.decodeEffect(ControlReply));
 
+						const line = yield* Schema.encodeEffect(ControlRequest)({
+							tool: "select_work",
+							params: { folder: "project/work", mode: "start" },
+							cwd: dir,
+						});
+
+						const selection = yield* Effect.flatMap(request({ path, line }), Schema.decodeEffect(ControlReply));
+
 						expect(reply.isError).toBe(false);
+						expect(selection).toMatchObject({ isError: true, details: { error: "NotPrimary" } });
 					}
 				}),
 			);

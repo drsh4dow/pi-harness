@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
+import { SessionManager } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
@@ -18,7 +19,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
-import { run, scratchFolder } from "#devtools/testing/index.ts";
+import { labelRequests, run, scratchFolder } from "#devtools/testing/index.ts";
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { PI_OWNED_WORK_SOCK, ow, request } from "#src/client/control-socket/index.ts";
 import { piCliLayer, piHost, piSessionsLayer } from "#src/client/pi/index.ts";
@@ -28,6 +29,7 @@ import { Hc, HcNotice, type RunSpec, Slices, TerminalAddress, TerminalEnd } from
 import { Self } from "#src/features/owned-work/child.ts";
 import { Host, Ledger, ledgerLayer } from "#src/features/owned-work/ledger/index.ts";
 import type { Settled } from "#src/features/owned-work/work.ts";
+import { entryKind, lastFolder, selectWork } from "#src/features/state-folder/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 import { Bridge } from "./bridge.ts";
 import { Tools } from "./tools.ts";
@@ -109,9 +111,10 @@ interface Bridging {
 	readonly self?: Self;
 	readonly readOnly?: boolean;
 	readonly servicesFor?: typeof servicesOf;
+	readonly socket?: string;
 }
 
-const bridged = ({ self = root, readOnly = false, servicesFor = servicesOf }: Bridging = {}) =>
+const bridged = ({ self = root, readOnly = false, servicesFor = servicesOf, socket }: Bridging = {}) =>
 	Effect.gen(function* () {
 		const path = freshPath();
 
@@ -141,7 +144,11 @@ const bridged = ({ self = root, readOnly = false, servicesFor = servicesOf }: Br
 			},
 		};
 
-		const opening = { host, path, ctx, tools, env: {}, confirm: Option.none(), selection: Option.none() };
+		const session = SessionManager.inMemory();
+		const env = { HOME: scratch, HC_TERMINAL_ID: "t1", HC_TERMINAL_SOCKET: socket };
+		const pi = { appendEntry: session.appendCustomEntry.bind(session) };
+		const selection = socket === undefined ? Option.none() : Option.some(selectWork({ host, pi, session, env }));
+		const opening = { host, path, ctx, tools, env: {}, confirm: Option.none(), selection };
 
 		const { close } = yield* Effect.acquireRelease(Bridge.opened(opening), () =>
 			Effect.promise(() => host.dispose()),
@@ -152,6 +159,7 @@ const bridged = ({ self = root, readOnly = false, servicesFor = servicesOf }: Br
 
 		return {
 			...world,
+			session,
 			path,
 			tools,
 			close,
@@ -162,6 +170,66 @@ const bridged = ({ self = root, readOnly = false, servicesFor = servicesOf }: Br
 				Effect.promise(() => host.run(Effect.flatMap(Ledger, use))),
 		};
 	});
+
+test("two socket selections publish in branch order even when the first label needs a retry", () =>
+	run(
+		Effect.gen(function* () {
+			const socket = `${scratch}/hc.sock`;
+			const requests: Array<string> = [];
+
+			const server = Bun.listen({
+				unix: socket,
+				socket: {
+					data: (client, chunk) => {
+						requests.push(chunk.toString());
+
+						if (requests.length === 1) {
+							client.end();
+						} else if (requests.length === 4) {
+							client.write('{"error":{"message":"label rejected"}}\n');
+						} else {
+							client.write('{"result":{"address":"t1"}}\n');
+						}
+					},
+				},
+			});
+
+			yield* Effect.addFinalizer(() =>
+				Effect.sync(() => {
+					server.stop(true);
+				}),
+			);
+
+			const bridge = yield* bridged({ socket });
+
+			const choose = (folder: string) =>
+				bridge.asked({ tool: "select_work", params: { folder, mode: "start" } }, Schema.Json);
+
+			const first = yield* Effect.forkChild(choose("project/a"));
+
+			yield* eventually(
+				Effect.sync(() => requests.length > 0),
+				"2 seconds",
+			);
+			const second = yield* choose("project/b");
+			const alpha = `${scratch}/.local/state/pi-agent/project/a`;
+			const beta = `${scratch}/.local/state/pi-agent/project/b`;
+
+			expect((yield* Fiber.join(first)).isError).toBeFalse();
+			expect(second.isError).toBeFalse();
+			expect(lastFolder(bridge.session.getBranch())).toEqual(Option.some(beta));
+
+			const labels = yield* labelRequests(requests);
+
+			expect(Arr.map(labels, ({ params }) => params.labels[entryKind])).toEqual([alpha, alpha, beta]);
+
+			const rejected = yield* choose("project/b");
+
+			expect(rejected.isError).toBeFalse();
+			expect(rejected.details).toHaveProperty("warning");
+			expect(bridge.session.getBranch()).toHaveLength(2);
+		}),
+	));
 
 const watch = { name: "unit tests", command: "sleep 1" };
 
