@@ -23,6 +23,7 @@ export interface PrView {
 	readonly number: number;
 	readonly ref: string;
 	readonly url: string;
+	readonly base: string;
 	readonly head: string;
 	readonly reviewDecision: Option.Option<ReviewDecision>;
 	readonly reviews: ReadonlyArray<Review>;
@@ -48,9 +49,12 @@ const prUrl = /^https:\/\/[^/]+\/(?<repo>[^/]+\/[^/]+)\/pull\/(?<number>\d+)$/u;
 
 const PrUrl = Schema.String.pipe(Schema.check(Schema.isPattern(prUrl)));
 
+const NonBlank = Schema.String.pipe(Schema.check(Schema.isPattern(/\S/u)));
+
 const Wire = Schema.Struct({
 	url: PrUrl,
-	headRefOid: Schema.String,
+	baseRefName: NonBlank,
+	headRefOid: NonBlank,
 	reviewDecision: Schema.Literals(["APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED", ""]),
 	reviews: Schema.Array(WireReview),
 	statusCheckRollup: Schema.Array(Schema.Union([CheckRun, StatusContext])),
@@ -63,26 +67,28 @@ type Check = (typeof Wire.Type)["statusCheckRollup"][number];
 
 type Bucket = Exclude<Checks, "none">;
 
-const failedRun = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"]);
+const passedRun = new Set(["SUCCESS", "NEUTRAL", "SKIPPED"]);
 
-const failedContext = new Set(["FAILURE", "ERROR"]);
+const pendingRun = new Set(["QUEUED", "IN_PROGRESS", "WAITING", "PENDING", "REQUESTED"]);
+
+const failedRun = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"]);
 
 const pendingContext = new Set(["PENDING", "EXPECTED"]);
 
 const runBucket = ({ status, conclusion }: typeof CheckRun.Type): Bucket => {
-	if (failedRun.has(conclusion)) {
-		return "fail";
+	if (status === "COMPLETED" && passedRun.has(conclusion)) {
+		return "pass";
 	}
 
-	return status === "COMPLETED" ? "pass" : "pending";
+	return pendingRun.has(status) && !failedRun.has(conclusion) ? "pending" : "fail";
 };
 
 const contextBucket = ({ state }: typeof StatusContext.Type): Bucket => {
-	if (failedContext.has(state)) {
-		return "fail";
+	if (state === "SUCCESS") {
+		return "pass";
 	}
 
-	return pendingContext.has(state) ? "pending" : "pass";
+	return pendingContext.has(state) ? "pending" : "fail";
 };
 
 const bucketOf = Match.type<Check>().pipe(
@@ -117,6 +123,7 @@ export const viewOf = (stdout: string): Result.Result<PrView, string> =>
 				number: Number(number),
 				ref: `${repo}#${number}`,
 				url: wire.url,
+				base: wire.baseRefName,
 				head: wire.headRefOid,
 				reviewDecision: wire.reviewDecision === "" ? Option.none() : Option.some(wire.reviewDecision),
 				reviews: Arr.flatMap(wire.reviews, ({ author, state, submittedAt }) =>

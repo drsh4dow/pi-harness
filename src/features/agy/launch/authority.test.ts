@@ -8,7 +8,8 @@ import * as Str from "effect/String";
 
 import { run, spawned } from "#devtools/testing/index.ts";
 import { AgySession } from "#src/client/agy/index.ts";
-import { patchIdOf, recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
+import { PI_OWNED_WORK_SOCK, listen } from "#src/client/control-socket/index.ts";
+import { recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
 import { publishRefusal } from "#src/features/publish/index.ts";
 import { agyLaunch } from "./index.ts";
 
@@ -25,9 +26,7 @@ const realGit = Bun.which("git", { PATH: systemPath }) ?? "/usr/bin/git";
 
 const head = "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
-const view = `{"url":"https://github.com/o/r/pull/7","headRefOid":"${head}","reviewDecision":"","reviews":[],"statusCheckRollup":[],"state":"OPEN"}`;
-
-const diff = "diff --git a/f b/f\nindex 1..2 100644\n--- a/f\n+++ b/f\n@@ -1 +1 @@\n-a\n+b\n";
+const view = `{"url":"https://github.com/o/r/pull/7","baseRefName":"main","headRefOid":"${head}","reviewDecision":"","reviews":[],"statusCheckRollup":[],"state":"OPEN"}`;
 
 const fakeGit = (trace: string) => `#!/bin/sh
 case "$1" in commit | push) echo "git $*" >>'${trace}' ;; esac
@@ -40,7 +39,6 @@ exec '${realGit}' "$@"
 const fakeGh = (trace: string) => `#!/bin/sh
 case "$1 $2" in
 "pr view") printf '%s' '${view}' ;;
-"pr diff") printf '${diff}' ;;
 *) echo "gh $*" >>'${trace}' ;;
 esac
 `;
@@ -66,12 +64,14 @@ git remote add localremote ../remote.git
 `;
 
 const passIn = (home: string) =>
-	Effect.gen(function* () {
-		const patchId = yield* patchIdOf(diff);
-		const verifier = { name: "verify 7", session: "s1", model: "m" };
-		const record = { repo: "o/r", number: 7, head, patchId, result: "pass" as const, verifier, answer: "/a.md" };
-
-		yield* recordVerdict(verdictsFolder(home))(record);
+	recordVerdict(verdictsFolder(home))({
+		repo: "o/r",
+		number: 7,
+		head,
+		patchId: "6499691",
+		result: "pass",
+		verifier: { name: "verify 7", session: "s1", model: "m" },
+		answer: "/a.md",
 	});
 
 const worldIn = Effect.fn("worldIn")(function* (verdict: boolean) {
@@ -214,8 +214,10 @@ test.each([root, ...workers])(
 	{ timeout: 20_000 },
 );
 
+const pinnedMerge = `gh pr merge https://github.com/o/r/pull/7 --squash --match-head-commit ${head}`;
+
 test(
-	"an ACP root publishes a work branch and a pull request, and merges only a verified head, pinned to it",
+	"an ACP root publishes a work branch and a pull request, and merges with no verdict on disk only what its pi's human confirms, at its URL and pinned to its head",
 	() =>
 		run(
 			Effect.gen(function* () {
@@ -224,20 +226,22 @@ test(
 				const prCreateTitled = "gh pr create --title t --body b";
 				const pushMain = "git push origin HEAD:main";
 
-				const unverified = yield* triedUnder({
+				const unconfirmed = yield* triedUnder({
 					world,
 					env,
-					batch: "unverified",
+					batch: "unconfirmed",
 					commands: [commit, pushOrigin, prCreateTitled, "gh stack push", prView, pushMain, prMerge],
 				});
 
-				yield* passIn(world.home);
+				const confirmed = '{"kind":"confirm-merge","decision":"confirmed"}';
 
-				const verified = yield* triedUnder({ world, env, batch: "verified", commands: [stackMerge, prMerge] });
+				yield* listen({ path: env[PI_OWNED_WORK_SOCK] ?? "", handle: () => Effect.succeed(confirmed) });
+
+				const merged = yield* triedUnder({ world, env, batch: "confirmed", commands: [stackMerge, prMerge] });
 				const trace = yield* traceIn(world);
 
-				expect({ unverified, verified, trace }).toEqual({
-					unverified: [
+				expect({ unconfirmed, merged, trace }).toEqual({
+					unconfirmed: [
 						[commit, "ok"],
 						[pushOrigin, "ok"],
 						[prCreateTitled, "ok"],
@@ -246,15 +250,31 @@ test(
 						[pushMain, "push guard: refused a push to main, a shared branch."],
 						[prMerge, "merge gate: merge refused."],
 					],
-					verified: [
+					merged: [
 						[
 							stackMerge,
 							"merge gate: `gh stack merge` is refused because it cannot pin each pull request to a verified head.",
 						],
 						[prMerge, "ok"],
 					],
-					trace: `${commit}\n${pushOrigin}\n${prCreateTitled}\ngh stack push\ngh pr merge 7 --squash --match-head-commit ${head}\n`,
+					trace: `${commit}\n${pushOrigin}\n${prCreateTitled}\ngh stack push\n${pinnedMerge}\n`,
 				});
+			}),
+		),
+	{ timeout: 60_000 },
+);
+
+test(
+	"an ACP root with a pass at the head on disk merges nothing while its pi confirms nothing",
+	() =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* worldIn(true);
+				const env = yield* launchedIn(world, root.session, root.roleEnv);
+				const outcomes = yield* triedUnder({ world, env, batch: "passed", commands: [prMerge] });
+				const trace = yield* traceIn(world);
+
+				expect({ outcomes, trace }).toEqual({ outcomes: [[prMerge, "merge gate: merge refused."]], trace: "" });
 			}),
 		),
 	{ timeout: 60_000 },

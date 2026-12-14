@@ -36,9 +36,9 @@ export class Gh extends Context.Service<
 	}
 >()("pi-harness/client/github/gh/Gh") {}
 
-const gh = (args: ReadonlyArray<string>) =>
+const gh = (binary: string) => (args: ReadonlyArray<string>) =>
 	stdoutOf({
-		command: ChildProcess.make("gh", args, { stdin: Stream.empty }),
+		command: ChildProcess.make(binary, args, { stdin: Stream.empty }),
 		failed: (why) => GhError.make({ args: ["gh", ...args], why }),
 	});
 
@@ -53,29 +53,30 @@ export const patchIdOf = (diff: string) =>
 		Effect.filterOrFail(Str.isNonEmpty, () => GhError.make({ args: ["git", "patch-id"], why: "the diff is empty" })),
 	);
 
-const view = (pr: string) =>
-	Effect.flatMap(gh(["pr", "view", pr, "--json", fields]), (stdout) =>
+const view = (binary: string) => (pr: string) =>
+	Effect.flatMap(gh(binary)(["pr", "view", pr, "--json", fields]), (stdout) =>
 		viewOf(stdout).pipe(
 			Effect.fromResult,
 			Effect.mapError((why) => GhError.make({ args: ["gh", "pr", "view", pr], why })),
 		),
 	);
 
-const mergeBaseAndHeadOf = (pr: string) =>
+const mergeBaseAndHeadOf = (binary: string) => (pr: string) =>
 	Effect.gen(function* () {
-		const { repo, url, head } = yield* view(pr);
-		const base = yield* Effect.map(gh(["pr", "view", pr, "--json", "baseRefOid", "--jq", ".baseRefOid"]), Str.trim);
+		const run = gh(binary);
+		const { repo, url, head } = yield* view(binary)(pr);
+		const base = yield* Effect.map(run(["pr", "view", pr, "--json", "baseRefOid", "--jq", ".baseRefOid"]), Str.trim);
 		const compare = `repos/${repo}/compare/${base}...${head}`;
-		const mergeBase = yield* Effect.map(gh(["api", compare, "--jq", ".merge_base_commit.sha"]), Str.trim);
+		const mergeBase = yield* Effect.map(run(["api", compare, "--jq", ".merge_base_commit.sha"]), Str.trim);
 
 		return { remote: Str.replace(/\/pull\/\d+$/u, ".git")(url), mergeBase, head };
 	});
 
 const auth = ["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"];
 
-const fetchedDiff = (pr: string) =>
+const fetchedDiff = (binary: string) => (pr: string) =>
 	Effect.gen(function* () {
-		const { remote, mergeBase, head } = yield* mergeBaseAndHeadOf(pr);
+		const { remote, mergeBase, head } = yield* mergeBaseAndHeadOf(binary)(pr);
 
 		const dir = yield* Effect.flatMap(FileSystem.FileSystem, (fs) =>
 			Effect.mapError(fs.makeTempDirectoryScoped(), ({ message }) =>
@@ -93,23 +94,26 @@ const fetchedDiff = (pr: string) =>
 
 const tooLarge = ({ why }: GhError) => Str.includes("PullRequest.diff too_large")(why);
 
-const patchId = (pr: string) =>
-	gh(["pr", "diff", pr]).pipe(
-		Effect.catchIf(tooLarge, () => fetchedDiff(pr)),
+const patchId = (binary: string) => (pr: string) =>
+	gh(binary)(["pr", "diff", pr]).pipe(
+		Effect.catchIf(tooLarge, () => fetchedDiff(binary)(pr)),
 		Effect.flatMap(patchIdOf),
 	);
 
 type Services = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem;
 
-export const ghLayer: Layer.Layer<Gh, never, Services> = Effect.context<Services>().pipe(
-	Effect.map((context) =>
-		Gh.of({
-			view: (pr) => Effect.provide(view(pr), context),
-			patchId: (pr) => Effect.provide(patchId(pr), context),
-		}),
-	),
-	Layer.effect(Gh),
-);
+export const ghLayerFor = (binary: string): Layer.Layer<Gh, never, Services> =>
+	Effect.context<Services>().pipe(
+		Effect.map((context) =>
+			Gh.of({
+				view: (pr) => Effect.provide(view(binary)(pr), context),
+				patchId: (pr) => Effect.provide(patchId(binary)(pr), context),
+			}),
+		),
+		Layer.effect(Gh),
+	);
+
+export const ghLayer = ghLayerFor("gh");
 
 const tokenOf = (out: string) => Option.liftPredicate(Str.trim(out), Str.isNonEmpty).pipe(Option.map(Redacted.make));
 

@@ -10,7 +10,7 @@ const summary = (argv: ReadonlyArray<string>) =>
 	Option.match(mergeRequestOf(argv), {
 		onNone: () => "passes through",
 		onSome: MergeRequest.$match({
-			Merge: ({ pr }) => `merge ${pr}`,
+			Merge: ({ plan }) => `merge ${plan.selector}`,
 			Refuse: ({ why }) => `refuse: ${Arr.headNonEmpty(Str.split(why, "\n"))}`,
 		}),
 	});
@@ -23,7 +23,10 @@ const rows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonly expec
 	{ argv: ["-R", "o/r", "pr", "merge", "5", "--squash"], expect: `merge ${scratchPr}` },
 	{ argv: ["pr", "merge", "--repo=o/r", "5"], expect: `merge ${scratchPr}` },
 	{ argv: ["pr", "merge", "-R", "ghe.example/o/r", "5"], expect: "merge https://ghe.example/o/r/pull/5" },
-	{ argv: ["pr", "merge", "-b", "merge it", "5", "--admin"], expect: "merge 5" },
+	{
+		argv: ["pr", "merge", "-b", "merge it", "5", "--admin"],
+		expect: "refuse: merge gate: an --admin merge is refused.",
+	},
 	{ argv: ["pr", "merge", scratchPr, "--squash"], expect: `merge ${scratchPr}` },
 	{ argv: ["pr", "merge", "-Ro/r", "5"], expect: `merge ${scratchPr}` },
 	{

@@ -1,191 +1,294 @@
 import { expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
-import { Gh, GhError, type PrView, type VerdictRecord, recordVerdict } from "#src/client/github/index.ts";
+import { run } from "#devtools/testing/index.ts";
+import {
+	type ConfirmMergeReply,
+	type ConfirmMergeTarget,
+	ControlSocketError,
+} from "#src/client/control-socket/index.ts";
+import { Gh, GhError, type PrView, type ReviewDecision } from "#src/client/github/index.ts";
 import { Authorization, gate } from "./gate.ts";
 import { mergeRequestOf } from "./merge-request.ts";
 
-const scratch = scratchFolder("merge-gate-test");
-
-const headOf = (number: number) => Str.repeat(40)(String(number));
+const head = Str.repeat(40)("5");
 
 const oldHead = Str.repeat(40)("b");
 
-const viewOf = (number: number): PrView => ({
+const pr5: PrView = {
 	repo: "o/r",
-	number,
-	ref: `o/r#${String(number)}`,
-	url: `https://github.com/o/r/pull/${String(number)}`,
-	head: headOf(number),
+	number: 5,
+	ref: "o/r#5",
+	url: "https://github.com/o/r/pull/5",
+	base: "main",
+	head,
 	reviewDecision: Option.none(),
 	reviews: [],
-	checks: "pass",
+	checks: "none",
 	state: "OPEN",
-});
-
-type VerdictAt = Pick<VerdictRecord, "number" | "result"> & Partial<Pick<VerdictRecord, "head" | "patchId">>;
-
-const verdict = ({ number, result, head = headOf(number), patchId = `patch-${String(number)}` }: VerdictAt) => ({
-	repo: "o/r",
-	number,
-	head,
-	patchId,
-	result,
-	verifier: { name: `verify ${String(number)}`, session: `session-${result}-${Str.slice(0, 4)(head)}`, model: "m" },
-	answer: "/answers/1.md",
-});
-
-interface World {
-	readonly views: ReadonlyArray<PrView>;
-	readonly verdicts: ReadonlyArray<VerdictRecord>;
-}
-
-const failed = (args: ReadonlyArray<string>) => Effect.fail(GhError.make({ args: ["gh", ...args], why: "HTTP 404" }));
-
-const ghOf = ({ views }: World) => {
-	const find = (pr: string) => Arr.findFirst(views, (view) => String(view.number) === pr);
-
-	return Layer.succeed(
-		Gh,
-		Gh.of({
-			view: (pr) => Option.match(find(pr), { onNone: () => failed(["pr", "view", pr]), onSome: Effect.succeed }),
-			patchId: (pr) => Effect.succeed(`patch-${pr}`),
-		}),
-	);
 };
 
-const pr5 = viewOf(5);
+type Answer = Effect.Effect<ConfirmMergeReply, ControlSocketError>;
 
-interface Case {
-	readonly name: string;
+const confirmed: Answer = Effect.succeed({ kind: "confirm-merge", decision: "confirmed" });
+
+const denied: Answer = Effect.succeed({ kind: "confirm-merge", decision: "denied", why: "the human typed 6" });
+
+const unreachable: Answer = Effect.fail(ControlSocketError.make({ path: "/run/pi.sock", why: "connect ENOENT" }));
+
+interface World {
+	readonly actor: "standalone" | "primary";
 	readonly argv: ReadonlyArray<string>;
-	readonly world: World;
+	readonly views: ReadonlyArray<PrView>;
+	readonly answer?: Answer;
 }
 
-const allowedRows: ReadonlyArray<Case & { readonly headPinArgs: ReadonlyArray<string> }> = [
+const gated = ({ actor, argv, views, answer = confirmed }: World) =>
+	Effect.gen(function* () {
+		const reads: Array<string> = [];
+		const asked: Array<ConfirmMergeTarget> = [];
+
+		const fakeGh = Gh.of({
+			view: (pr) => {
+				const view = views[reads.length];
+
+				reads.push(pr);
+
+				return view === undefined
+					? Effect.fail(GhError.make({ args: ["gh", "pr", "view", pr], why: "HTTP 404" }))
+					: Effect.succeed(view);
+			},
+			patchId: () => Effect.succeed("patch-5"),
+		});
+
+		const confirm = (target: ConfirmMergeTarget) => {
+			asked.push(target);
+
+			return answer;
+		};
+
+		const request = Option.getOrThrow(mergeRequestOf(argv));
+		const authorization = yield* gate({ actor, confirm })(request).pipe(Effect.provideService(Gh, fakeGh));
+
+		const why = Authorization.$match(authorization, { Allow: () => "", Refuse: (refusal) => refusal.why });
+
+		return { authorization, why, reads, asked };
+	});
+
+const squash5 = ["pr", "merge", "5", "--squash"];
+
+const pinned = (...options: ReadonlyArray<string>) =>
+	Authorization.Allow({ args: ["pr", "merge", pr5.url, ...options, "--match-head-commit", head] });
+
+const unready: ReadonlyArray<{ readonly name: string; readonly view: PrView; readonly says: string }> = [
+	{ name: "a closed pull request", view: { ...pr5, state: "CLOSED" }, says: "o/r#5 is CLOSED, not open." },
+	{ name: "a merged pull request", view: { ...pr5, state: "MERGED" }, says: "o/r#5 is MERGED, not open." },
+	{ name: "pending checks", view: { ...pr5, checks: "pending" }, says: "o/r#5 has checks that still run." },
+	{ name: "failed checks", view: { ...pr5, checks: "fail" }, says: "o/r#5 has checks that failed." },
 	{
-		name: "lets a merge through on a pass at the head, pinned to it",
-		argv: ["pr", "merge", "5", "--squash"],
-		world: { views: [pr5], verdicts: [verdict({ number: 5, result: "pass" })] },
-		headPinArgs: ["--match-head-commit", pr5.head],
+		name: "changes requested on GitHub",
+		view: { ...pr5, reviewDecision: Option.some("CHANGES_REQUESTED") },
+		says: "o/r#5 has changes requested on GitHub.",
 	},
 	{
-		name: "carries a pass with notes from an older head with the same patch",
-		argv: ["pr", "merge", "5", "--squash"],
-		world: { views: [pr5], verdicts: [verdict({ number: 5, result: "pass+notes", head: oldHead })] },
-		headPinArgs: ["--match-head-commit", pr5.head],
+		name: "a missing required approval",
+		view: { ...pr5, reviewDecision: Option.some("REVIEW_REQUIRED") },
+		says: "o/r#5 still needs the approving review its branch requires.",
 	},
 ];
 
-const refusedRows: ReadonlyArray<Case & { readonly says: ReadonlyArray<string> }> = [
+test.each(unready)("a standalone merge of $name is refused after one read", ({ view, says }) =>
+	run(
+		Effect.gen(function* () {
+			const { why, reads } = yield* gated({ actor: "standalone", argv: squash5, views: [view] });
+
+			expect({ firstLine: Str.split(why, "\n")[0], says: Str.includes(says)(why), reads }).toEqual({
+				firstLine: "merge gate: merge refused.",
+				says: true,
+				reads: ["5"],
+			});
+		}),
+	),
+);
+
+test.each(unready)("a primary merge of $name is refused before any human is asked", ({ view }) =>
+	run(
+		Effect.gen(function* () {
+			const { authorization, reads, asked } = yield* gated({
+				actor: "primary",
+				argv: squash5,
+				views: [view],
+			});
+
+			expect({ refused: Authorization.$is("Refuse")(authorization), reads, asked }).toEqual({
+				refused: true,
+				reads: ["5"],
+				asked: [],
+			});
+		}),
+	),
+);
+
+test.each([
+	{ name: "with no checks or required reviews", view: pr5 },
 	{
-		name: "refuses a pass at an older head whose patch differs",
-		argv: ["pr", "merge", "5", "--squash"],
-		world: {
-			views: [pr5],
-			verdicts: [verdict({ number: 5, result: "pass", head: oldHead, patchId: "patch-with-a-space" })],
-		},
-		says: ["o/r#5 has no pass at its head 5555555", "- pass by verify 5 at bbbbbbb, another patch."],
+		name: "with passing checks and an approval",
+		view: { ...pr5, checks: "pass", reviewDecision: Option.some<ReviewDecision>("APPROVED") },
 	},
+] as const)(
+	"a standalone merge of a ready pull request $name lands at its URL pinned to its head, after one read and no human",
+	({ view }) =>
+		run(
+			Effect.gen(function* () {
+				const { authorization, reads, asked } = yield* gated({ actor: "standalone", argv: squash5, views: [view] });
+
+				expect({ authorization, reads, asked }).toEqual({
+					authorization: pinned("--squash"),
+					reads: ["5"],
+					asked: [],
+				});
+			}),
+		),
+);
+
+test("a merge pinned to another head than the pull request's is refused", () =>
+	run(
+		Effect.gen(function* () {
+			const argv = [...squash5, "--match-head-commit", oldHead];
+			const { why } = yield* gated({ actor: "standalone", argv, views: [pr5] });
+
+			expect(why).toContain(`o/r#5 has head ${head}, not the --match-head-commit given.`);
+		}),
+	));
+
+test("a merge pinned to the pull request's head lands with that pin once", () =>
+	run(
+		Effect.gen(function* () {
+			const argv = ["pr", "merge", "5", "-d", "--match-head-commit", head, "--squash"];
+			const { authorization } = yield* gated({ actor: "standalone", argv, views: [pr5] });
+
+			expect(authorization).toEqual(pinned("--squash", "--delete-branch"));
+		}),
+	));
+
+test("a primary merge that names no merge method is refused before it reads or asks anything", () =>
+	run(
+		Effect.gen(function* () {
+			const { why, reads, asked } = yield* gated({
+				actor: "primary",
+				argv: ["pr", "merge", "5"],
+				views: [pr5],
+			});
+
+			expect({ says: Str.includes("Name the merge method")(why), reads, asked }).toEqual({
+				says: true,
+				reads: [],
+				asked: [],
+			});
+		}),
+	));
+
+test("a primary merge the human confirms, with no verdict anywhere, reads the pull request twice and lands once at the URL and head the human saw", () =>
+	run(
+		Effect.gen(function* () {
+			const argv = ["pr", "merge", "5", "-R", "o/r", "--rebase", "-t", "subject"];
+
+			const { authorization, reads, asked } = yield* gated({
+				actor: "primary",
+				argv,
+				views: [pr5, pr5],
+			});
+
+			expect({ authorization, reads, asked }).toEqual({
+				authorization: pinned("--rebase", "--subject", "subject"),
+				reads: [pr5.url, pr5.url],
+				asked: [{ repo: "o/r", url: pr5.url, number: 5, base: "main", head, method: "rebase" }],
+			});
+		}),
+	));
+
+test.each([
+	{ name: "a human who does not confirm", answer: denied, says: "The human did not confirm it: the human typed 6" },
 	{
-		name: "refuses a fail at the head",
-		argv: ["pr", "merge", "5", "--squash"],
-		world: { views: [pr5], verdicts: [verdict({ number: 5, result: "fail" })] },
-		says: ["Verdicts found:", "- fail by verify 5 at 5555555, this head."],
+		name: "a primary the gate cannot reach",
+		answer: unreachable,
+		says: "The gate could not ask the primary at /run/pi.sock to confirm the merge: connect ENOENT",
 	},
+])("a primary merge refused by $name reads nothing more and lands nothing", ({ answer, says }) =>
+	run(
+		Effect.gen(function* () {
+			const { authorization, why, reads } = yield* gated({
+				actor: "primary",
+				argv: squash5,
+				views: [pr5, pr5],
+				answer,
+			});
+
+			expect({ refused: Authorization.$is("Refuse")(authorization), says: Str.includes(says)(why), reads }).toEqual({
+				refused: true,
+				says: true,
+				reads: ["5"],
+			});
+		}),
+	),
+);
+
+test.each([
 	{
-		name: "refuses an incomplete verdict at the head",
-		argv: ["pr", "merge", "5", "--squash"],
-		world: { views: [pr5], verdicts: [verdict({ number: 5, result: "incomplete" })] },
-		says: ["- incomplete by verify 5 at 5555555, this head."],
+		name: "another repository",
+		second: { ...pr5, repo: "x/y", url: "https://github.com/x/y/pull/5" },
+		says: "pull request",
 	},
-	{
-		name: "refuses changes requested on GitHub over a pass at the head",
-		argv: ["pr", "merge", "5", "--squash"],
-		world: {
-			views: [{ ...pr5, reviewDecision: Option.some("CHANGES_REQUESTED") }],
-			verdicts: [verdict({ number: 5, result: "pass" })],
-		},
-		says: ["o/r#5 has changes requested on GitHub."],
-	},
-	{
-		name: "refuses a pull request with no verdict, naming the call that fixes it",
-		argv: ["pr", "merge", "5", "--squash"],
-		world: { views: [pr5], verdicts: [verdict({ number: 6, result: "pass", head: headOf(5) })] },
-		says: [
-			"No verdict is recorded for it.",
-			'instructionsFile "~/.pi/agent/instructions/code-reviewer.md", reviews "https://github.com/o/r/pull/5" and a model from a family that edited none of the patch. Merge only after it passes.',
-		],
-	},
-	{
-		name: "refuses a docs-only merge between work branches with --admin and no verdict",
-		argv: ["pr", "merge", "5", "--admin", "--delete-branch"],
-		world: { views: [pr5], verdicts: [] },
-		says: ["No verdict is recorded for it."],
-	},
-	{
-		name: "refuses --auto on a pull request with a pass at its head",
-		argv: ["pr", "merge", "5", "--auto", "--squash"],
-		world: { views: [pr5], verdicts: [verdict({ number: 5, result: "pass" })] },
-		says: ["Wait for the checks with `gh pr checks 5 --watch`"],
-	},
-	{
-		name: "refuses a stack merge even when the pull request it names has a pass at its head",
-		argv: ["stack", "merge", "7", "--yes", "--squash"],
-		world: { views: [viewOf(7)], verdicts: [verdict({ number: 7, result: "pass" })] },
-		says: ["merge gate: `gh stack merge` is refused", "`gh pr merge <number> --squash`"],
-	},
-	{
-		name: "refuses a merge when it cannot read the pull request",
-		argv: ["pr", "merge", "8", "--squash"],
-		world: { views: [pr5], verdicts: [] },
-		says: ["gh pr view 8 failed: HTTP 404"],
-	},
-];
+	{ name: "another base", second: { ...pr5, base: "release" }, says: "base main -> release" },
+	{ name: "another head", second: { ...pr5, head: oldHead }, says: `head ${head} -> ${oldHead}` },
+	{ name: "failed checks", second: { ...pr5, checks: "fail" }, says: "o/r#5 has checks that failed." },
+	{ name: "a merged state", second: { ...pr5, state: "MERGED" }, says: "o/r#5 is MERGED, not open." },
+] as const)(
+	"a primary merge whose pull request reads with $name after the human confirms is refused",
+	({ second, says }) =>
+		run(
+			Effect.gen(function* () {
+				const { authorization, why, reads } = yield* gated({
+					actor: "primary",
+					argv: squash5,
+					views: [pr5, second],
+				});
 
-const whyOf = Authorization.$match({ Allow: () => "allowed", Refuse: ({ why }) => why });
+				expect({
+					refused: Authorization.$is("Refuse")(authorization),
+					says: Str.includes(says)(why),
+					reads,
+				}).toEqual({
+					refused: true,
+					says: true,
+					reads: ["5", "5"],
+				});
+			}),
+		),
+);
 
-test.each(allowedRows)("the merge gate $name", (row) => {
-	const root = `${scratch}/${row.name}`;
+test("a merge whose pull request the gate cannot read is refused, naming the failed read", () =>
+	run(
+		Effect.gen(function* () {
+			const { why } = yield* gated({ actor: "standalone", argv: ["pr", "merge", "8", "--squash"], views: [] });
 
-	const check = Effect.gen(function* () {
-		yield* Effect.forEach(row.world.verdicts, recordVerdict(root));
+			expect(why).toContain("gh pr view 8 failed: HTTP 404");
+		}),
+	));
 
-		const request = Option.getOrThrow(mergeRequestOf(row.argv));
-		const authorization = yield* gate(root)(request);
+test.each([
+	{ argv: ["pr", "merge", "5", "--auto", "--squash"], says: "Wait for the checks with `gh pr checks 5 --watch`" },
+	{ argv: ["stack", "merge", "5", "--yes", "--squash"], says: "merge gate: `gh stack merge` is refused" },
+	{ argv: ["pr", "merge", "5", "--admin", "--squash"], says: "merge gate: an --admin merge is refused." },
+])("the primary's $argv is refused before any read", ({ argv, says }) =>
+	run(
+		Effect.gen(function* () {
+			const { why, reads, asked } = yield* gated({ actor: "primary", argv, views: [pr5, pr5] });
 
-		expect(authorization).toEqual(Authorization.Allow({ headPinArgs: row.headPinArgs }));
-	});
-
-	const world = Layer.merge(ghOf(row.world), NodeServices.layer);
-
-	return check.pipe(Effect.provide(world), Effect.runPromise);
-});
-
-test.each(refusedRows)("the merge gate $name", (row) => {
-	const root = `${scratch}/${row.name}`;
-
-	const check = Effect.gen(function* () {
-		yield* Effect.forEach(row.world.verdicts, recordVerdict(root));
-
-		const request = Option.getOrThrow(mergeRequestOf(row.argv));
-		const authorization = yield* gate(root)(request);
-
-		const why = whyOf(authorization);
-
-		for (const line of row.says) {
-			expect(why).toContain(line);
-		}
-	});
-
-	const world = Layer.merge(ghOf(row.world), NodeServices.layer);
-
-	return check.pipe(Effect.provide(world), Effect.runPromise);
-});
+			expect({ says: Str.includes(says)(why), reads, asked }).toEqual({ says: true, reads: [], asked: [] });
+		}),
+	),
+);

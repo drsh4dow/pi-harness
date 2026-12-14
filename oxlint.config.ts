@@ -132,12 +132,6 @@ const approvedExemptions: readonly Exemption[] = [
 		settings: { "eslint/max-params": ["error", { max: 5 }] },
 		reason: "design.md Item 4: pi's tool and completion handlers take five arguments, until 2027-03-08",
 	},
-	{
-		files: ["src/features/publish/pr/merge-gate.live.scenario.ts"],
-		allowedProperties: ["Effect.sleep"],
-		reason:
-			"design.md Item 4: the scenario keeps its fixed 20 s wait before the first pr-wait reading, until 2027-03-08",
-	},
 ];
 
 export const collisions: Reasons = {
