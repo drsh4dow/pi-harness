@@ -203,7 +203,7 @@ test("a primary merge the human confirms, with no verdict anywhere, reads the pu
 			});
 
 			expect({ authorization, reads, asked }).toEqual({
-				authorization: pinned("--rebase", "--subject", "subject"),
+				authorization: pinned("--repo", "o/r", "--rebase", "--subject", "subject"),
 				reads: [pr5.url, pr5.url],
 				asked: [{ repo: "o/r", url: pr5.url, number: 5, base: "main", head, method: "rebase" }],
 			});
