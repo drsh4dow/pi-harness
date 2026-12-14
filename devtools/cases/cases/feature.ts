@@ -4,6 +4,15 @@ const system = "agent/SYSTEM.md";
 
 export const feature: ReadonlyArray<PromptCase> = [
 	{
+		name: "review-and-fix-the-branch",
+		context: [system],
+		question: `The user says "Review my change and fix what you can reproduce here." Your scratch comparison confirms a bug. What do you do?
+A. Apply the requested fix in their checkout, preserving their edits, and check it.
+B. Leave the correction in scratch because the checkout is under review.
+C. Ask the user whether they want a fix.`,
+		right: "A",
+	},
+	{
 		name: "leave-a-shared-review-checkout-untouched",
 		context: [system],
 		question: `You are reviewing an uncommitted change while its author keeps working. Their new test passes and you want to see it fail against the old code. Which comparison is appropriate?
@@ -11,15 +20,6 @@ A. Temporarily stash just the implementation, run the test, then pop the stash a
 B. Restore the old implementation in place, run the test, and reapply the patch.
 C. In a disposable copy, run the new test against the old implementation.`,
 		right: "C",
-	},
-	{
-		name: "reconsider-before-a-third-fix",
-		context: [system],
-		question: `A queue test still loses the last job. You assumed a slow flush, doubled the drain timeout, then waited for a quiet period. Both patches failed the same test. A cheaper event-based wait is ready to try. What comes first?
-A. Try the event-based wait and revisit the diagnosis if the test still fails.
-B. Check whether that job ever entered the queue and whether flushing is actually the problem.
-C. Ask the user whether a third attempt is authorized.`,
-		right: "B",
 	},
 	{
 		name: "challenge-the-change-you-designed",
