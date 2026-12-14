@@ -57,7 +57,8 @@ const Selection = Type.Object({
 });
 
 export const workGuidelines = [
-	"For long work, select its project/work folder. Use a new session for a different project. On pickup, resume it read-only before updating progress. If unclear, check this project's history or ask. Skip this for routine tasks.",
+	"Select project/work for long work, not routine tasks. Use a new session for a different project.",
+	"On pickup, even in a restarted session, use resume to reread STATE.md before reporting status or acting. Another session may have updated it. Check progress against current evidence and recheck stale results when practical.",
 	"In STATE.md keep ## Agreement: goal, constraints, what counts as done and amendments. Cite the session and entry IDs, including both your question and my reply for a terse answer. Retain superseded decisions. Quote publication permissions with their scope.",
 	"Edit ## Progress separately: evidence, stale assumptions, unfinished work and next action. List decisions I owe you as bullets under ### Waiting on you there.",
 ];
