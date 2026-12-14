@@ -1,6 +1,6 @@
 # Merge gate
 
-The `gh` wrapper in `agent/bin/gh` enforces the merge gate and primary-only publishing. For a primary or a human shell, it refuses a pull request merge unless the verdict ledger holds a pass at the PR's current head or a pass whose patch-id matches. It also refuses `gh stack merge` and deferred `--auto` merges. For a delegate, a watch, or a serve, it refuses every external publishing call (`gh pr create`, `gh pr new`, `gh pr merge`, publishing `gh stack` commands, and `gh api` writes to PRs or refs) even when a pass exists. Each refusal prints its reason to stderr and exits 1. Every other `gh` call reaches the real `gh` unchanged.
+The `gh` wrapper in `agent/bin/gh` enforces the merge gate and primary-only publishing. For a primary or a human shell, it refuses a pull request merge unless the verdict ledger holds a pass at the PR's current head or a pass whose patch-id matches. It also refuses `gh stack merge`, deferred `--auto` merges, and `gh api` merge or auto-merge calls. For a delegate, a watch, or a serve, it refuses every external publishing call (`gh pr create`, `gh pr new`, `gh pr merge`, publishing `gh stack` commands, and `gh api` writes to PRs or refs) even when a pass exists. Each refusal prints its reason to stderr and exits 1. The wrapper adds `--match-head-commit <head>` to an allowed merge. Other allowed `gh` calls reach the real `gh` unchanged.
 
 ## Sub-features
 
@@ -9,7 +9,7 @@ The `gh` wrapper in `agent/bin/gh` enforces the merge gate and primary-only publ
 - `gate-auto` refuses `gh pr merge --auto` and the `gh api` merge and auto-merge calls.
 - `gate-stack` refuses every `gh stack merge`, which cannot pin each pull request to its head.
 - `gate-worker` refuses external publishing `gh` calls from a delegate, a watch, or a serve, even when a pass exists.
-- `gate-through` passes non-publishing calls, such as `gh pr view` and `gh issue list`, to the real `gh` unchanged.
+- `gate-through` passes calls such as `gh pr view`, `gh issue list`, and `gh api` GraphQL reads with inline queries and values to the real `gh` unchanged. For all roles, the wrapper refuses `gh api` GraphQL `--input` and any `-F` or `--field` typed field that reads a file or stdin with `=@`. That refusal includes variables on read-only queries.
 
 ## How to get to it (user POV)
 
