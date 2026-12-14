@@ -107,7 +107,7 @@ const stockAgentDir = Effect.fn("stockAgentDir")(function* (harnessRoot: string,
 
 const whichPiOf = ({ role }: StagedLaunch) =>
 	role === "leaf"
-		? "A child pi the `delegate` tool started as a leaf, on one bounded task. It has no `delegate` tool and no playbooks."
+		? "A child pi the `delegate` tool started as a leaf, on one bounded task. It has no `delegate` tool."
 		: "A child pi the `delegate` tool started as an owner, on one slice. Its `delegate` tool starts leaves only.";
 
 const borrowUserState = Effect.fn("borrowUserState")(function* (agentDir: string) {

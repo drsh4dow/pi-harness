@@ -4,7 +4,6 @@ import {
 	type SessionBeforeCompactEvent,
 	type SessionBeforeCompactResult,
 	type SessionEntry,
-	type SlashCommandInfo,
 	convertToLlm,
 	serializeConversation,
 } from "@earendil-works/pi-coding-agent";
@@ -17,10 +16,8 @@ import * as Option from "effect/Option";
 import { agyProvider } from "#src/client/agy/index.ts";
 import { piHost, stepsFileOf } from "#src/client/pi/index.ts";
 import { StateFolder, stateFolderLayer } from "#src/client/state-folder/index.ts";
-import { guideFiles, readGuides } from "#src/features/loaded/index.ts";
 import { selfFromEnv } from "#src/features/owned-work/index.ts";
 import { lastFolder } from "#src/features/state-folder/index.ts";
-import { guidesToRestore, noGuides } from "./guides.ts";
 import {
 	Anchor,
 	Narrative,
@@ -89,22 +86,6 @@ const anchorOf = Effect.fn("anchorOf")(
 			Effect.logWarning("the compaction summary carries no anchor, reading it failed", cause),
 			Option.none<Anchor>(),
 		),
-	),
-);
-
-const guidesFor = Effect.fn("guidesFor")(
-	function* (commands: ReadonlyArray<SlashCommandInfo>, event: SessionBeforeCompactEvent) {
-		const paths = yield* guideFiles(commands);
-		const files = yield* readGuides(paths);
-
-		return guidesToRestore({
-			files,
-			branch: event.branchEntries,
-			firstKeptEntryId: event.preparation.firstKeptEntryId,
-		});
-	},
-	Effect.catchCause((cause) =>
-		Effect.as(Effect.logWarning("the compaction summary restores no guides, reading them failed", cause), noGuides),
 	),
 );
 
@@ -206,19 +187,16 @@ const narrativeCall = Effect.fn("narrativeCall")(
 
 const compact = Effect.fn("compact")(function* ({
 	env,
-	commands,
 	event,
 	ctx,
 }: {
 	readonly env: Env;
-	readonly commands: ReadonlyArray<SlashCommandInfo>;
 	readonly event: SessionBeforeCompactEvent;
 	readonly ctx: Caller;
 }) {
 	const { preparation, branchEntries } = event;
 	const prior = priorOf({ branch: branchEntries, previousSummary: preparation.previousSummary });
 	const anchor = yield* anchorOf(env, ctx, branchEntries);
-	const guides = yield* guidesFor(commands, event);
 	const { reply, usage } = yield* narrativeCall({ event, ctx, prior, anchor });
 	const narrative = narrativeFrom({ reply, prior: prior.narrative });
 
@@ -229,7 +207,6 @@ const compact = Effect.fn("compact")(function* ({
 	const parts: Parts = {
 		narrative,
 		anchor,
-		guides,
 		files: filesOf({ prior: prior.files, fileOps: preparation.fileOps }),
 	};
 
@@ -251,7 +228,6 @@ export const compaction =
 			event: "session_before_compact",
 			handler: (event: SessionBeforeCompactEvent, ctx: Caller) => Promise<SessionBeforeCompactResult>,
 		) => void;
-		readonly getCommands: () => ReadonlyArray<SlashCommandInfo>;
 	}) => {
 		const host = stateFolderLayer.pipe(Layer.provideMerge(NodeServices.layer), piHost);
 
@@ -260,6 +236,6 @@ export const compaction =
 				return Promise.resolve({ cancel: true });
 			}
 
-			return host.run<Compacted, never>(compact({ env, commands: pi.getCommands(), event, ctx }));
+			return host.run<Compacted, never>(compact({ env, event, ctx }));
 		});
 	};

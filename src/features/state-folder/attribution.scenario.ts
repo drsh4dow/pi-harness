@@ -11,6 +11,21 @@ import { stateTemplate } from "#src/features/state-folder/index.ts";
 
 const prompt = "Write the batch in";
 const report = "changed on disk, so the call went through, but the file breaks its rules";
+const capFolder = "~/.local/state/pi-agent/attribution/cap";
+const capPrompt = "Write an oversized STATE.md with a heredoc.";
+const countPrompt = "Count the bytes of the oversized STATE.md.";
+
+const heredoc = Arr.join(
+	[
+		`mkdir -p ${capFolder} && cat > ${capFolder}/STATE.md <<EOF`,
+		"# State",
+		"",
+		Str.trimEnd(stateTemplate),
+		String.raw`$(head -c 25000 /dev/zero | tr '\0' x)`,
+		"EOF",
+	],
+	"\n",
+);
 
 const batch = (folder: string): ReadonlyArray<Call> => [
 	{ name: "write", input: { path: `${folder}/STATE.md`, content: "# batch\n" } },
@@ -22,14 +37,23 @@ const batch = (folder: string): ReadonlyArray<Call> => [
 const folderIn = (task: string) =>
 	Option.fromNullishOr(new RegExp(`${prompt} (?<folder>/\\S+)`, "u").exec(task)?.groups?.["folder"]);
 
+const bash = (command: string) => Turn.Tools({ calls: [{ name: "bash", input: { command } }] });
+
 const model = scripted({
-	reply: ({ task, turn }) =>
-		turn === 0
-			? Option.match(folderIn(task), {
-					onNone: () => Turn.Text({ text: "no folder in the prompt" }),
-					onSome: (folder) => Turn.Tools({ calls: batch(folder) }),
-				})
-			: Turn.Text({ text: "done" }),
+	reply: ({ last }) => {
+		if (Str.includes(capPrompt)(last)) {
+			return bash(heredoc);
+		}
+
+		if (Str.includes(countPrompt)(last)) {
+			return bash(`wc -c ${capFolder}/STATE.md`);
+		}
+
+		return Option.match(folderIn(last), {
+			onNone: () => Turn.Text({ text: "done" }),
+			onSome: (folder) => Turn.Tools({ calls: batch(folder) }),
+		});
+	},
 });
 
 const ToolUse = Schema.Struct({
@@ -105,6 +129,42 @@ const judged = Effect.fn("judged")(function* (run: Run, ran: ReadonlyArray<Ran>)
 	}
 });
 
+const ranWith = (entries: ReadonlyArray<SessionEntry>, marker: string) =>
+	Arr.findFirst(ranIn(entries), ({ call }) => Str.includes(marker)(call));
+
+const described = ({ call, isError, text }: Ran) => ({
+	call: Str.slice(0, 300)(call),
+	isError,
+	text: Str.slice(0, 600)(text),
+});
+
+const oversizedState = Effect.fn("oversizedState")(function* (run: Run) {
+	const fs = yield* FileSystem.FileSystem;
+
+	yield* run.root.prompt(capPrompt, "1 minute");
+
+	const write = yield* run.waitFor("the heredoc's result", "10 seconds", ({ root }) => ranWith(root.entries, "<<EOF"));
+	const info = yield* fs.stat(`${run.home}/.local/state/pi-agent/attribution/cap/STATE.md`);
+	const bytes = Number(info.size);
+
+	yield* run.say(described(write));
+	yield* run.check(bytes > 24_000, `the heredoc wrote STATE.md past the cap (it is ${String(bytes)} bytes)`);
+	yield* run.check(
+		write.isError && Str.includes("24,000")(write.text) && Str.includes("decisions.tsv")(write.text),
+		`the heredoc's result is an error naming 24,000 and decisions.tsv (isError ${String(write.isError)})`,
+	);
+
+	yield* run.root.prompt(countPrompt, "1 minute");
+
+	const read = yield* run.waitFor("the count's result", "10 seconds", ({ root }) => ranWith(root.entries, "wc -c"));
+
+	yield* run.say(described(read));
+	yield* run.check(
+		!read.isError && Str.includes(String(bytes))(read.text),
+		`reading the oversized STATE.md comes back as it was, with its ${String(bytes)} bytes (isError ${String(read.isError)})`,
+	);
+});
+
 scenario({
 	env: process.env,
 	model: "ultra-a/claude-fable-5-2",
@@ -125,5 +185,6 @@ scenario({
 			});
 
 			yield* judged(run, ran);
+			yield* oversizedState(run);
 		}),
 });

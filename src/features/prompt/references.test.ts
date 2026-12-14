@@ -10,14 +10,11 @@ import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { guideEvents } from "#src/features/guide-gate/index.ts";
-
 const harness = Bun.fileURLToPath(new URL("../../..", import.meta.url));
 
 const promptFolders = [
 	"agent/roles",
 	"agent/principles",
-	"agent/playbooks",
 	"agent/skills",
 	"agent/instructions",
 	"agent/references",
@@ -25,19 +22,11 @@ const promptFolders = [
 	"src/features/web",
 ];
 
-const looseFiles = [
-	"agent/SYSTEM.md",
-	"src/features/prompt/guides.md",
-	"AGENTS.md",
-	"CODING_STANDARDS.md",
-	"GLOSSARY.md",
-];
+const looseFiles = ["agent/SYSTEM.md", "AGENTS.md", "CODING_STANDARDS.md", "GLOSSARY.md"];
 
 const skillFolders = ["agent/skills", "src/features/web"];
 
 const untrackedRuntimePaths = ["agent/sessions/"];
-
-const gated = new Set(Arr.flatMap(guideEvents, ({ guides, blocks }) => (blocks ? guides : [])));
 
 type Reference = { readonly at: string } & (
 	| { readonly kind: "skill"; readonly name: string; readonly form: "mention" | "command" | "bareName" }
@@ -227,7 +216,7 @@ const skillProblems = (skills: ReadonlyMap<string, Skill>, audience: Audience, {
 		return form === "bareName" ? [] : [`${at}: no skill ${name}`];
 	}
 
-	return audience === "model" && form !== "command" && skill.hidden && !gated.has(name)
+	return audience === "model" && form !== "command" && skill.hidden
 		? [`${at}: routes to ${name}, which the model never sees`]
 		: [];
 };
@@ -286,26 +275,26 @@ const brokenReferences = Effect.fn("brokenReferences")(function* (root: string) 
 
 const fixture = `${import.meta.dirname}/references-fixture/`;
 
-test("a missing skill, principle, path, section or ADR is a hit, and so is a visible route to a hidden skill the guide gate does not fire", () =>
+test("a missing skill, principle, path, section or ADR is a hit, and so is a visible route to a hidden skill", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const found = yield* brokenReferences(fixture);
 
 			expect(found).toEqual([
-				"agent/playbooks/plan.md:1: routes to hidden, which the model never sees",
-				"agent/playbooks/plan.md:1: no file agent/principles/gone.md",
-				"agent/playbooks/plan.md:2: no file features/x.md",
-				"agent/playbooks/plan.md:3: agent/playbooks/kept.md has no section Stacks",
-				"agent/playbooks/plan.md:3: agent/playbooks/kept.md has no section Siz",
-				"agent/playbooks/plan.md:4: no skill install-thing",
-				"agent/playbooks/plan.md:5: no ADR 9999",
-				"agent/playbooks/plan.md:5: no ADR 9998",
+				"agent/instructions/plan.md:1: routes to hidden, which the model never sees",
+				"agent/instructions/plan.md:1: no file agent/principles/gone.md",
+				"agent/instructions/plan.md:2: no file features/x.md",
+				"agent/instructions/plan.md:3: agent/playbooks/kept.md has no section Stacks",
+				"agent/instructions/plan.md:3: agent/playbooks/kept.md has no section Siz",
+				"agent/instructions/plan.md:4: no skill install-thing",
+				"agent/instructions/plan.md:5: no ADR 9999",
+				"agent/instructions/plan.md:5: no ADR 9998",
 				"agent/skills/hidden/SKILL.md:6: no skill gone",
 			]);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
-test("every skill, principle, path, section and ADR a prompt file cites exists, and no visible file routes to a hidden skill the guide gate does not fire", () =>
+test("every skill, principle, path, section and ADR a prompt file cites exists, and no visible file routes to a hidden skill", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const found = yield* brokenReferences(harness);

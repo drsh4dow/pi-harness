@@ -25,7 +25,7 @@ const linked = [
 	"bin",
 ];
 
-const extensions = ["prompt", "loaded", "guide-gate"];
+const extensions = ["prompt", "loaded"];
 
 const reply = Arr.join(
 	Arr.map(
@@ -46,7 +46,7 @@ const path = Arr.join(
 	":",
 );
 
-test("in pi on node, the prompt, loaded and guide-gate extensions load and the guides reach the request", () =>
+test("in pi on node, the prompt and loaded extensions load, and the request holds SYSTEM.md and the skills list but no guides", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -85,7 +85,12 @@ test("in pi on node, the prompt, loaded and guide-gate extensions load and the g
 
 			expect(stderr).not.toMatch(/Extension error|Bun is not defined|left out of the prompt/u);
 			expect(code).toBe(0);
-			expect(body).toContain("bug-fix");
-			expect(body).toContain("fix-root-causes");
+			expect(body).toContain("You're my engineering partner.");
+			expect(body).toMatch(/<available_skills[^>]*>[\s\S]*\bunslop\b[\s\S]*<\/available_skills>/u);
+			expect(
+				Arr.filter(["<principles", "<playbooks", "<guides", "<state-file-rules>"], (tag) =>
+					Str.includes(tag)(body),
+				),
+			).toEqual([]);
 		}).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 	));

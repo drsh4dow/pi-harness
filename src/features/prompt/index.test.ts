@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { scratchFolder, spawned } from "#devtools/testing/index.ts";
+import { Design, type StagedBrief } from "#src/client/pi/index.ts";
 import type { Role } from "#src/features/owned-work/index.ts";
 import { compose } from "./compose.ts";
 import { layersOf } from "./index.ts";
@@ -17,12 +18,10 @@ import { layersOf } from "./index.ts";
 const agentDir = scratchFolder("prompt-layers-test");
 
 const files = {
-	"roles/root.md": "<role>\nroot\n</role>",
 	"roles/owner.md": "<role>\nowner\n</role>",
 	"roles/leaf.md": "<role>\nleaf\n</role>",
 	"principles/fix-root-causes.md": "---\nwhen: Debugging.\n---\nBody.",
 	"playbooks/feature.md": "---\nwhen: Building.\n---\nBody.",
-	"playbooks/review-lane.md": "---\nwhen: Reviewing one lane.\nfor: [leaf]\n---\nBody.",
 	"sessions/self.delegate-1.brief.json": '{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[]}',
 	"sessions/other.delegate-1.brief.json": '{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[]}',
 	"sessions/self.delegate-2.brief.json":
@@ -31,40 +30,53 @@ const files = {
 
 beforeAll(() => Promise.all(Arr.map(Rec.toEntries(files), ([file, text]) => Bun.write(`${agentDir}/${file}`, text))));
 
-const principles = Option.some(
-	`<principles dir="${agentDir}/principles">\n- fix-root-causes: Debugging.\n</principles>`,
-);
+const leafBrief: StagedBrief = {
+	role: "leaf",
+	goal: "Cap the retries.",
+	state: Option.none(),
+	facts: Option.none(),
+	destinationFile: Option.none(),
+	sharedDocuments: [],
+	instructions: Option.none(),
+};
 
-const playbooksFor = (line: string) => Option.some(`<playbooks dir="${agentDir}/playbooks">\n${line}\n</playbooks>`);
+const ownerBrief: StagedBrief = {
+	role: "owner",
+	goal: "Cap the retries.",
+	state: Option.none(),
+	facts: Option.none(),
+	destinationFile: Option.none(),
+	sharedDocuments: [],
+	ownerRules: Option.none(),
+	design: Design.cases.Yours.make({}),
+	stepsFile: "/sessions/owner.steps.md",
+	instructions: Option.none(),
+};
 
-const rows: ReadonlyArray<{ role: Role; playbooks: Option.Option<string> }> = [
-	{ role: "root", playbooks: playbooksFor("- feature: Building.") },
-	{ role: "owner", playbooks: playbooksFor("- feature: Building.") },
-	{ role: "leaf", playbooks: playbooksFor("- review-lane: Reviewing one lane.") },
-];
+const briefs: Record<Role, Option.Option<StagedBrief>> = {
+	root: Option.none(),
+	owner: Option.some(ownerBrief),
+	leaf: Option.some(leafBrief),
+};
 
-test.each(rows)("a $role reads its own role file, every principle, and only the playbooks that fit it", (row) =>
+const layersFor = (role: Role, dir = agentDir) => layersOf({ agentDir: dir, role, brief: briefs[role], loaded: [] });
+
+test.each([
+	{ role: "root", roleFile: Option.none() },
+	{ role: "owner", roleFile: Option.some("<role>\nowner\n</role>") },
+	{ role: "leaf", roleFile: Option.some("<role>\nleaf\n</role>") },
+] as const)("a $role reads the role file its staged brief names, and the root reads none", ({ role, roleFile }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const { layers, problems } = yield* layersOf({ agentDir, role: row.role, brief: Option.none(), loaded: [] });
+			const { layers, problems } = yield* layersFor(role);
 
-			expect({
-				roleFile: layers.roleFile,
-				principlesIndex: layers.principlesIndex,
-				playbooksIndex: layers.playbooksIndex,
-				problems,
-			}).toEqual({
-				roleFile: `<role>\n${row.role}\n</role>`,
-				principlesIndex: principles,
-				playbooksIndex: row.playbooks,
-				problems: [],
-			});
+			expect({ roleFile: layers.roleFile, problems }).toEqual({ roleFile, problems: [] });
 		}).pipe(Effect.provide(NodeServices.layer)),
 	),
 );
 
 const promptOf = (role: Role) =>
-	Effect.map(layersOf({ agentDir, role, brief: Option.none(), loaded: [] }), ({ layers }) => {
+	Effect.map(layersFor(role), ({ layers }) => {
 		const systemPromptOptions: NormalizedBuildSystemPromptOptions = {
 			selectedTools: [],
 			hiddenTools: [],
@@ -89,50 +101,33 @@ const promptOf = (role: Role) =>
 		return systemPromptOptions.customPrompt ?? "";
 	});
 
-const stateFileRules = /<state-file-rules>\n(?<rules>[\s\S]*)\n<\/state-file-rules>/u;
+test.each(["root", "owner", "leaf"] as const)(
+	"the %s's prompt holds no state-file rules, guides, principles or playbooks",
+	(role) =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const prompt = yield* promptOf(role);
 
-test("the root's prompt holds the STATE.md rules: the six sections in order, the bold lead, and the line for nothing waiting", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const prompt = yield* promptOf("root");
-			const rules = stateFileRules.exec(prompt)?.groups?.["rules"] ?? "";
-			const headings = Arr.filter(Str.split("\n")(rules), Str.startsWith("## "));
+				const retired = [
+					"<state-file-rules>",
+					"<guides>",
+					"<principles",
+					"<playbooks",
+					"fix-root-causes",
+					"feature",
+				];
 
-			expect(headings).toEqual([
-				"## Destination",
-				"## Standing instructions",
-				"## Waiting on you",
-				"## Decisions in force",
-				"## Steps",
-				"## Status",
-			]);
-			expect(rules).toContain("- **<what the human must do>.**");
-			expect(rules).toContain(
-				"With nothing waiting, write `Nothing waits on you.` as a plain line under ## Waiting on you.",
-			);
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-test.each(["owner", "leaf"] as const)("the %s, which never writes STATE.md, gets none of its rules", (role) =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const prompt = yield* promptOf(role);
-
-			expect(prompt).toContain(`<role>\n${role}\n</role>`);
-			expect(prompt).not.toContain("state-file-rules");
-			expect(prompt).not.toContain("## Waiting on you");
-			expect(prompt).not.toContain("With nothing waiting");
-		}).pipe(Effect.provide(NodeServices.layer)),
-	),
+				expect(Arr.filter(retired, (text) => Str.includes(text)(prompt))).toEqual([]);
+			}).pipe(Effect.provide(NodeServices.layer)),
+		),
 );
 
 test("an edit to a role file lands in the next layers", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const dir = `${agentDir}/edited`;
-			const roleFile = `${dir}/roles/root.md`;
-			const sources = { agentDir: dir, role: "root", brief: Option.none(), loaded: [] } as const;
-			const roleLayer = Effect.map(layersOf(sources), ({ layers }) => layers.roleFile);
+			const roleFile = `${dir}/roles/owner.md`;
+			const roleLayer = Effect.map(layersFor("owner", dir), ({ layers }) => layers.roleFile);
 
 			yield* Effect.promise(() => Bun.write(roleFile, "<role>\nbefore\n</role>"));
 			const before = yield* roleLayer;
@@ -140,7 +135,10 @@ test("an edit to a role file lands in the next layers", () =>
 			yield* Effect.promise(() => Bun.write(roleFile, "<role>\nafter\n</role>"));
 			const after = yield* roleLayer;
 
-			expect([before, after]).toEqual(["<role>\nbefore\n</role>", "<role>\nafter\n</role>"]);
+			expect([before, after]).toEqual([
+				Option.some("<role>\nbefore\n</role>"),
+				Option.some("<role>\nafter\n</role>"),
+			]);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 

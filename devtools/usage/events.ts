@@ -141,7 +141,7 @@ export const firedBy = (each: Call): ReadonlyArray<GuideEvent> => {
 	return Arr.filter(guideEvents, ({ trigger }) => fires(trigger, each, paths));
 };
 
-export const startedLeafGroup = ({ role, group, continues }: DelegateCall) =>
+const startedLeafGroup = ({ role, group, continues }: DelegateCall) =>
 	role === "leaf" && !continues && group !== undefined && group !== "" ? Option.some(group) : Option.none<string>();
 
 export const firedByDelegates = (calls: ReadonlyArray<DelegateCall>): ReadonlyArray<GuideEvent> => {

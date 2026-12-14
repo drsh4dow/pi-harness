@@ -5,6 +5,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
+import { unescaped } from "#src/primitives/text.ts";
 import {
 	type Call,
 	type DelegateCall as GateDelegateCall,
@@ -15,8 +16,7 @@ import {
 	firedBy,
 	firedByDelegates,
 	stringArg,
-} from "#src/features/guide-gate/index.ts";
-import { unescaped } from "#src/primitives/text.ts";
+} from "./events.ts";
 import type { GuideOnDisk, Library } from "./guides.ts";
 import { type Offer, type Role, noOffer, offerOf } from "./offer.ts";
 

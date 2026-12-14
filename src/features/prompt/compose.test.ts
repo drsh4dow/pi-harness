@@ -10,7 +10,7 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { Design } from "#src/client/pi/index.ts";
-import { type Layers, briefBlocks, compose, playbooksWorkflow } from "./compose.ts";
+import { type Layers, briefBlocks, compose } from "./compose.ts";
 
 const options = (overrides: Partial<NormalizedBuildSystemPromptOptions>): NormalizedBuildSystemPromptOptions => ({
 	customPrompt: "you are a coding agent.\n",
@@ -28,12 +28,8 @@ const options = (overrides: Partial<NormalizedBuildSystemPromptOptions>): Normal
 });
 
 const root: Layers = {
-	roleFile: "<role>\nroot\n</role>",
-	stateFileRules: Option.none(),
-	guides: "Read guides.\n",
+	roleFile: Option.none(),
 	brief: Option.none(),
-	principlesIndex: Option.none(),
-	playbooksIndex: Option.none(),
 	skillsForRole: [],
 };
 
@@ -49,21 +45,19 @@ const composed = (given: NormalizedBuildSystemPromptOptions, layers: Layers) => 
 	return given;
 };
 
-const guideBlocks = "<guides>\nRead guides.\n</guides>";
-
 const preambleRows: ReadonlyArray<{ name: string; shared: string; layers: Layers; expect: string }> = [
 	{
-		name: "the root reads SYSTEM.md, then its role file",
+		name: "the root reads SYSTEM.md alone",
 		shared: "you are a coding agent.\n",
 		layers: root,
-		expect: `you are a coding agent.\n\n<role>\nroot\n</role>\n\n${guideBlocks}`,
+		expect: "you are a coding agent.",
 	},
 	{
-		name: "an owner reads SYSTEM.md, its role file, its goal, state folder and the sketch to build to, project facts, owner rules and instructions, the guides and principles index, then the playbooks workflow and index",
+		name: "an owner reads SYSTEM.md, its role file, its goal, state folder, the sketch to build to and its steps file, then project facts, owner rules and instructions",
 		shared: "you are a coding agent.",
 		layers: {
 			...root,
-			roleFile: "<role>\nowner\n</role>\n",
+			roleFile: Option.some("<role>\nowner\n</role>\n"),
 			brief: Option.some({
 				role: "owner",
 				goal: "Cap the retries.\n",
@@ -76,18 +70,16 @@ const preambleRows: ReadonlyArray<{ name: string; shared: string; layers: Layers
 				stepsFile: "/sessions/owner.steps.md",
 				instructions: Option.some("Review one diff.\n"),
 			}),
-			principlesIndex: Option.some("<principles>\n…\n</principles>"),
-			playbooksIndex: Option.some("<playbooks>\n…\n</playbooks>"),
-			skillsForRole: [],
 		},
-		expect: `you are a coding agent.\n\n<role>\nowner\n</role>\n\n<work>\nThe user's goal: Cap the retries.\nThe work's state folder: /state/work\nBuild to the sketch /state/work/sketch.md. Where the code shows a smaller shape that meets the same acceptance criteria, build that, and say in your answer what the sketch got wrong.\nYour steps file: /sessions/owner.steps.md. Keep \`## Steps\` there and nothing else.\n</work>\n\n<project-facts>\nBuild with make.\n</project-facts>\n\n<owner-rules>\nPush only to work branches.\n</owner-rules>\n\n<instructions>\nReview one diff.\n</instructions>\n\n${guideBlocks}\n\n<principles>\n…\n</principles>\n\n${playbooksWorkflow}\n\n<playbooks>\n…\n</playbooks>`,
+		expect:
+			"you are a coding agent.\n\n<role>\nowner\n</role>\n\n<work>\nThe user's goal: Cap the retries.\nThe work's state folder: /state/work\nBuild to the sketch /state/work/sketch.md. Where the code shows a smaller shape that meets the same acceptance criteria, build that, and say in your answer what the sketch got wrong.\nYour steps file: /sessions/owner.steps.md.\n</work>\n\n<project-facts>\nBuild with make.\n</project-facts>\n\n<owner-rules>\nPush only to work branches.\n</owner-rules>\n\n<instructions>\nReview one diff.\n</instructions>",
 	},
 	{
 		name: "a leaf with project facts and no state folder reads its goal and the facts",
 		shared: "you are a coding agent.",
 		layers: {
 			...root,
-			roleFile: "<role>\nleaf\n</role>",
+			roleFile: Option.some("<role>\nleaf\n</role>"),
 			brief: Option.some({
 				role: "leaf",
 				goal: "Cap the retries.",
@@ -97,18 +89,16 @@ const preambleRows: ReadonlyArray<{ name: string; shared: string; layers: Layers
 				sharedDocuments: [],
 				instructions: Option.none(),
 			}),
-			principlesIndex: Option.some("<principles>\n…\n</principles>"),
-			playbooksIndex: Option.none(),
-			skillsForRole: [],
 		},
-		expect: `you are a coding agent.\n\n<role>\nleaf\n</role>\n\n<work>\nThe user's goal: Cap the retries.\n</work>\n\n<project-facts>\nBuild with make.\n</project-facts>\n\n${guideBlocks}\n\n<principles>\n…\n</principles>`,
+		expect:
+			"you are a coding agent.\n\n<role>\nleaf\n</role>\n\n<work>\nThe user's goal: Cap the retries.\n</work>\n\n<project-facts>\nBuild with make.\n</project-facts>",
 	},
 	{
 		name: "a verifier reads the pull request and head it reviews, and the verdict line its answer ends with",
 		shared: "",
 		layers: {
 			...root,
-			roleFile: "<role>\nleaf\n</role>",
+			roleFile: Option.some("<role>\nleaf\n</role>"),
 			brief: Option.some({
 				role: "leaf",
 				goal: "Cap the retries.",
@@ -121,19 +111,13 @@ const preambleRows: ReadonlyArray<{ name: string; shared: string; layers: Layers
 			}),
 		},
 		expect:
-			"<role>\nleaf\n</role>\n\n<work>\nThe user's goal: Cap the retries.\n</work>\n\n<review>\nYou verify pull request o/r#7 at head 9c1e2a0. Review that commit. End your answer with one of these as its last line: `VERDICT: PASS`, `VERDICT: PASS+NOTES`, `VERDICT: FAIL`, or `VERDICT: INCOMPLETE` when you could not finish. Your parent's ledger records it for that head, and an answer without it records incomplete.\n</review>\n\n<guides>\nRead guides.\n</guides>",
+			"<role>\nleaf\n</role>\n\n<work>\nThe user's goal: Cap the retries.\n</work>\n\n<review>\nYou verify pull request o/r#7 at head 9c1e2a0. Review that commit. End your answer with one of these as its last line: `VERDICT: PASS`, `VERDICT: PASS+NOTES`, `VERDICT: FAIL`, or `VERDICT: INCOMPLETE` when you could not finish. Your parent's ledger records it for that head, and an answer without it records incomplete.\n</review>",
 	},
 	{
-		name: "the root reads its state-file rules right after its role file",
-		shared: "you are a coding agent.",
-		layers: { ...root, stateFileRules: Option.some("Keep STATE.md short.\n") },
-		expect: `you are a coding agent.\n\n<role>\nroot\n</role>\n\n<state-file-rules>\nKeep STATE.md short.\n</state-file-rules>\n\n${guideBlocks}`,
-	},
-	{
-		name: "with no SYSTEM.md the role layer still comes first",
+		name: "with no SYSTEM.md the role layer comes first",
 		shared: "",
-		layers: root,
-		expect: `<role>\nroot\n</role>\n\n${guideBlocks}`,
+		layers: { ...root, roleFile: Option.some("<role>\nleaf\n</role>") },
+		expect: "<role>\nleaf\n</role>",
 	},
 ];
 
@@ -141,15 +125,7 @@ test.each(preambleRows)("$name", (row) => {
 	expect(composed(options({ customPrompt: row.shared }), row.layers).customPrompt).toBe(row.expect);
 });
 
-test("an agent with playbooks keeps using a playbook's steps section that already exists", () => {
-	const layers = { ...root, playbooksIndex: Option.some("<playbooks>\n…\n</playbooks>") };
-
-	expect(composed(options({}), layers).customPrompt).toContain(
-		"When `### <playbook name>` already exists, keep using it.",
-	);
-});
-
-test("an owner handed its own design reads that it settles the shape, with architect for a one-way door or when its task asks", () => {
+test("an owner handed its own design reads that it settles the shape", () => {
 	const brief = {
 		role: "owner",
 		goal: "Cap the retries.",
@@ -164,7 +140,7 @@ test("an owner handed its own design reads that it settles the shape, with archi
 	} as const;
 
 	expect(briefBlocks(brief)).toBe(
-		"<work>\nThe user's goal: Cap the retries.\nYour design is yours to settle as you build. Run the `architect` skill first for a one-way-door shape (a schema, a wire format, or an interface another slice builds on) or when your task asks for it.\nYour steps file: /sessions/owner.steps.md. Keep `## Steps` there and nothing else.\n</work>",
+		"<work>\nThe user's goal: Cap the retries.\nYour design is yours to settle as you build.\nYour steps file: /sessions/owner.steps.md.\n</work>",
 	);
 });
 
@@ -245,7 +221,7 @@ test("the skills section lists each skill the model may invoke as one line under
 
 	const section = composed(options({}), { ...root, skillsForRole: skills }).sections["skills"];
 
-	expect(section).toStartWith("Skills are workflows, not suggestions.");
+	expect(section).toStartWith("Use a listed skill when it fits the task, or when the user asks for it.");
 
 	expect(section).toEndWith(
 		'\n\n<available_skills dir="/skills">\n- grilling: Grill the user\'s plan.\n- tdd: Red, then green.\n</available_skills>\n<available_skills dir="/web">\n- agent-browser: Drive a real browser.\n</available_skills>',

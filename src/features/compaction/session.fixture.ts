@@ -6,7 +6,6 @@ import {
 	type SessionBeforeCompactEvent,
 	type SessionEntry,
 	SessionManager,
-	type SlashCommandInfo,
 	serializeConversation,
 } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
@@ -147,27 +146,19 @@ export const eventFor = ({
 	};
 };
 
-const skillCommand = (path: string): SlashCommandInfo => ({
-	name: `skill:${path}`,
-	source: "skill",
-	sourceInfo: { path, source: "local", scope: "user", origin: "top-level" },
-});
-
 interface Compacting {
 	readonly env: Readonly<Record<string, string>>;
 	readonly event: SessionBeforeCompactEvent;
 	readonly ctx: Ctx;
-	readonly skills?: ReadonlyArray<string>;
 }
 
-export const handled = ({ env, event, ctx, skills = [] }: Compacting) => {
+export const handled = ({ env, event, ctx }: Compacting) => {
 	const handlers: Array<Handler> = [];
 
 	compaction(env)({
 		on: (_name, handler) => {
 			handlers.push(handler);
 		},
-		getCommands: () => Arr.map(skills, skillCommand),
 	});
 
 	const caller: Caller = Object.assign(ctx, { sessionManager: testSession });

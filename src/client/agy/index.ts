@@ -12,8 +12,6 @@ import { LeafAgent } from "./plugin.ts";
 
 export { agyBaseModel, agyProvider, registerAcp } from "./acp.ts";
 
-export { claimHeld, type Conversation, heldEvents } from "./held.ts";
-
 export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "./hook.ts";
 
 export { LeafAgent, pluginFiles, syncPlugin } from "./plugin.ts";

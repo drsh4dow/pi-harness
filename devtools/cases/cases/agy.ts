@@ -1,7 +1,6 @@
 import type { PromptCase } from "#devtools/cases/run.ts";
 
 const agyRoot: PromptCase["context"] = [
-	"agent/roles/root.md",
 	"src/features/owned-work/session/params.ts",
 	"src/features/prompt/agy/tools.md",
 	"src/features/prompt/agy/root.md",

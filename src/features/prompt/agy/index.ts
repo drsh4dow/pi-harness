@@ -20,8 +20,6 @@ import { BriefRoleMismatch, layersOf } from "#src/features/prompt/extension.ts";
 import { skillsSection } from "#src/features/prompt/skills.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
 
-const codemodeBlock = /\n*<codemode>[\s\S]*?<\/codemode>/u;
-
 const decodeBriefEnv = Schema.decodeUnknownEffect(Schema.Struct({ [PI_OWNED_WORK_BRIEF]: Schema.NonEmptyString }));
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -109,8 +107,7 @@ export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({
 	const { layers, problems } = yield* layersOf({ agentDir, role, brief, loaded: skills });
 
 	const skillsBlock = Option.map(skillsSection(layers.skillsForRole), (section) => `<skills>\n${section}\n</skills>`);
-	const shared = Str.replace(codemodeBlock, "")(systemText);
-	const parts = [preamble({ shared, layers }), ...rulesOf(role), tools, ...Option.toArray(skillsBlock)];
+	const parts = [preamble({ shared: systemText, layers }), ...rulesOf(role), tools, ...Option.toArray(skillsBlock)];
 	const prompt = Arr.join(parts, "\n\n");
 
 	return { prompt, problems };

@@ -31,12 +31,17 @@ const fact = "Levels scenario project fact: the build command is make all.";
 
 const ownerRule = "Levels scenario owner rule: push only to work branches.";
 
-const ownerLine = "one owner per slice";
+const ownerLine = "An owner can start leaves of its own";
 
 const lastLevelLine = "cannot start delegates of their own";
 
-const ownDesignLine =
-	"Your design is yours to settle as you build. Run the `architect` skill first for a one-way-door shape (a schema, a wire format, or an interface another slice builds on) or when your task asks for it.";
+const ownDesignLine = "Your design is yours to settle as you build.";
+
+const directFiles = { root: "root-direct.txt", owner: "owner-direct.txt", readOnly: "read-only-leaf.txt" } as const;
+
+const directText = (file: string) => `Levels scenario direct write: ${file}\n`;
+
+const writeCall = (file: string) => ({ name: "write", input: { path: file, content: directText(file) } });
 
 const Outcome = Schema.Struct({ status: Schema.String, text: Schema.optionalKey(Schema.String) });
 
@@ -98,6 +103,10 @@ const plantWork = (run: Run) =>
 		yield* fs.writeFileString(`${state}/facts.md`, `${fact}\n`);
 		yield* fs.writeFileString(`${state}/owner.md`, `${ownerRule}\nSecond owner rule line.\n`);
 		yield* fs.writeFileString(
+			`${run.home}/read-only-leaf.md`,
+			"---\nreadonly: true\n---\nEdit nothing. Report what you find.\n",
+		);
+		yield* fs.writeFileString(
 			sketch,
 			"# Levels scenario\n\n## Dispute resolution\n\nNone.\n\n## Synthesis decision\n\nBase: the only candidate.\n",
 		);
@@ -107,6 +116,7 @@ const plantWork = (run: Run) =>
 		);
 
 		return {
+			project,
 			sketch,
 			workLines: [
 				`The work's destination and acceptance criteria live in ${state}/STATE.md.`,
@@ -123,6 +133,8 @@ const briefTask = "Report that your brief arrived.";
 
 const briefAnswer = "Levels scenario brief arrived.";
 
+const readOnlyTask = "Write the read-only marker file, then report the result.";
+
 const delegate = (input: Record<string, string>) => ({ name: "delegate", input: { model, ...input } });
 
 const rootTurn = ({ turn }: Asked) => {
@@ -136,6 +148,7 @@ const rootTurn = ({ turn }: Asked) => {
 						content: `# Levels scenario\n\n${stateTemplate}`,
 					},
 				},
+				writeCall(directFiles.root),
 			],
 		});
 	}
@@ -152,6 +165,13 @@ const rootTurn = ({ turn }: Asked) => {
 						message: briefTask,
 					}),
 					delegate({ name: "brief leaf", role: "leaf", goal, message: briefTask }),
+					delegate({
+						name: "read-only leaf",
+						role: "leaf",
+						instructionsFile: "~/read-only-leaf.md",
+						goal,
+						message: readOnlyTask,
+					}),
 				],
 			})
 		: Turn.Text({ text: "ok" });
@@ -159,8 +179,13 @@ const rootTurn = ({ turn }: Asked) => {
 
 const levelTwoTurn = ({ turn }: Asked) =>
 	turn === 0
-		? Turn.Tools({ calls: [delegate({ name: "level three", role: "leaf", message: leafTask })] })
+		? Turn.Tools({
+				calls: [writeCall(directFiles.owner), delegate({ name: "level three", role: "leaf", message: leafTask })],
+			})
 		: Turn.Text({ text: "done" });
+
+const readOnlyTurn = ({ turn, last }: Asked) =>
+	turn === 0 ? Turn.Tools({ calls: [writeCall(directFiles.readOnly)] }) : Turn.Text({ text: Str.trim(last) });
 
 const levelThreeTurn = ({ turn, last }: Asked) =>
 	turn === 0
@@ -178,6 +203,7 @@ const replies = new Map([
 	[levelTwoTask, levelTwoTurn],
 	[leafTask, levelThreeTurn],
 	[briefTask, () => Turn.Text({ text: briefAnswer })],
+	[readOnlyTask, readOnlyTurn],
 ]);
 
 const script = scripted({
@@ -276,6 +302,7 @@ const settled = (run: Run, name: string) =>
 	);
 
 interface Briefed {
+	readonly project: string;
 	readonly sketch: string;
 	readonly workLines: ReadonlyArray<string>;
 }
@@ -338,6 +365,48 @@ const checkBriefLeaf = (run: Run, { workLines }: Briefed) =>
 		);
 	});
 
+const directWrite = (project: string, file: string) =>
+	Effect.gen(function* () {
+		const fs = yield* FileSystem.FileSystem;
+		const path = `${project}/${file}`;
+		const found = yield* fs.exists(path);
+
+		if (!found) {
+			return Option.none<string>();
+		}
+
+		const text = yield* fs.readFileString(path);
+
+		return Option.some(text);
+	});
+
+const checkDirectWrites = (run: Run, { project }: Briefed) =>
+	Effect.gen(function* () {
+		const rootFile = yield* directWrite(project, directFiles.root);
+		const ownerFile = yield* directWrite(project, directFiles.owner);
+
+		yield* run.check(
+			Option.contains(rootFile, directText(directFiles.root)),
+			`the root's own write of ${project}/${directFiles.root} landed with its text`,
+		);
+		yield* run.check(
+			Option.contains(ownerFile, directText(directFiles.owner)),
+			`the owner's own write of ${project}/${directFiles.owner} landed with its text`,
+		);
+	});
+
+const checkReadOnlyLeaf = (run: Run, { project }: Briefed) =>
+	Effect.gen(function* () {
+		const { wake } = yield* settled(run, "read-only leaf");
+		const written = yield* directWrite(project, directFiles.readOnly);
+
+		yield* run.say(wake);
+		yield* run.check(
+			wake.outcome.status === "done" && Option.isNone(written),
+			`the read-only leaf settled done without writing ${project}/${directFiles.readOnly} (it settled ${wake.outcome.status}, and the file ${Option.isSome(written) ? "exists" : "is absent"})`,
+		);
+	});
+
 const leafSpend = (leaf: Session) =>
 	Arr.reduce(
 		Arr.getSomes(Arr.map(leaf.entries, (entry) => decodePriced(entry))),
@@ -396,13 +465,13 @@ const checkLevelWakes = (run: Run) =>
 		);
 		yield* run.check(
 			sentAll(ownerRequests, ownDesignLine),
-			"every request of the own-design owner says its design is its own, with architect for a one-way door or when its task asks",
+			"every request of the own-design owner says its design is its own",
 		);
 		yield* run.check(
 			sentAny(root.requests, ownerLine) &&
 				sentAny(ownerRequests, lastLevelLine) &&
 				!sentAny(ownerRequests, ownerLine),
-			`the root is told to hand a slice to an owner, and the owner only that its delegates cannot delegate (root ${String(sentAny(root.requests, ownerLine))}, owner ${String(sentAny(ownerRequests, lastLevelLine))} and ${String(sentAny(ownerRequests, ownerLine))})`,
+			`the root is told an owner can start leaves, and the owner only that its delegates cannot delegate (root ${String(sentAny(root.requests, ownerLine))}, owner ${String(sentAny(ownerRequests, lastLevelLine))} and ${String(sentAny(ownerRequests, ownerLine))})`,
 		);
 		yield* checkCost(run, root, leaf.session);
 	});
@@ -420,5 +489,7 @@ scenario({
 			yield* checkBriefOwner(run, briefed);
 			yield* checkBriefLeaf(run, briefed);
 			yield* checkLevelWakes(run);
+			yield* checkDirectWrites(run, briefed);
+			yield* checkReadOnlyLeaf(run, briefed);
 		}),
 });

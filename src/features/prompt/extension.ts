@@ -13,17 +13,8 @@ import {
 	agentDir as userAgentDir,
 } from "#src/client/pi/index.ts";
 import { Role, Self, selfFromEnv } from "#src/features/owned-work/index.ts";
-import { stateFileRules } from "#src/features/state-folder/index.ts";
 import { compose } from "./compose.ts";
-import { type Kind, entryIndex, loadEntries } from "./kinds.ts";
 import { skillsFor } from "./skills.ts";
-
-const indexOf = Effect.fn("indexOf")(function* (kind: Kind, agentDir: string, role: Role) {
-	const dir = `${agentDir}/${kind}`;
-	const { entries, problems } = yield* loadEntries(kind, dir);
-
-	return { index: entryIndex({ kind, role, dir, entries }), problems };
-});
 
 interface LayerSources {
 	readonly agentDir: string;
@@ -33,24 +24,14 @@ interface LayerSources {
 }
 
 export const layersOf = Effect.fn("layersOf")(function* ({ agentDir, role, brief, loaded }: LayerSources) {
-	const roleText = yield* agentFileText(`${agentDir}/roles/${role}.md`);
-	const guides = yield* agentFileText(`${import.meta.dirname}/guides.md`);
-	const principles = yield* indexOf("principles", agentDir, role);
-	const playbooks = yield* indexOf("playbooks", agentDir, role);
+	const roleFile = yield* brief.pipe(
+		Option.map((staged) => agentFileText(`${agentDir}/roles/${staged.role}.md`)),
+		Effect.transposeOption,
+	);
+
 	const skills = yield* skillsFor({ role, skills: loaded });
 
-	return {
-		layers: {
-			roleFile: roleText,
-			stateFileRules: role === "root" ? Option.some(stateFileRules) : Option.none(),
-			guides,
-			brief,
-			principlesIndex: principles.index,
-			playbooksIndex: playbooks.index,
-			skillsForRole: skills.skills,
-		},
-		problems: [...principles.problems, ...playbooks.problems, ...skills.problems],
-	};
+	return { layers: { roleFile, brief, skillsForRole: skills.skills }, problems: skills.problems };
 });
 
 type Env = Readonly<Record<string, string | undefined>>;

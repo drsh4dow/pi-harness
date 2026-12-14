@@ -35,7 +35,7 @@ interface Publisher {
 	published: string;
 }
 
-export const guideFiles = Effect.fn("guideFiles")(function* (commands: ReadonlyArray<SlashCommandInfo>) {
+const guideFiles = Effect.fn("guideFiles")(function* (commands: ReadonlyArray<SlashCommandInfo>) {
 	const principles = yield* guideFilesIn("principle", `${agentDir()}/principles`);
 	const playbooks = yield* guideFilesIn("playbook", `${agentDir()}/playbooks`);
 

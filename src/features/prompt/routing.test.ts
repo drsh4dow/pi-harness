@@ -10,7 +10,6 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import { loadEntries } from "./kinds.ts";
 import { collisions, corpusOf, rank, routingFailures } from "./routing.fixture.ts";
 
 const SkillFrontmatter = Schema.Struct({
@@ -31,7 +30,7 @@ const ownerOf = ({ owner }: typeof Negative.Type): ReadonlyArray<string> => (own
 
 const triggerFile = `${import.meta.dirname}/triggers.json`;
 
-const agentDir = `${import.meta.dirname}/../../../agent`;
+const agentSkillsDir = `${import.meta.dirname}/../../../agent/skills`;
 
 const webSkillsDir = `${import.meta.dirname}/../web`;
 
@@ -54,11 +53,10 @@ const modelSkills = Effect.fn("modelSkills")(function* (skillsDir: string) {
 	return Arr.flatten(found);
 });
 
-const modelTriggers = Effect.fn("modelTriggers")(function* (dir: string, ...skillDirs: ReadonlyArray<string>) {
-	const skills = yield* Effect.forEach([`${dir}/skills`, ...skillDirs], modelSkills);
-	const { entries } = yield* loadEntries("playbooks", `${dir}/playbooks`);
+const modelTriggers = Effect.fn("modelTriggers")(function* (...skillDirs: ReadonlyArray<string>) {
+	const skills = yield* Effect.forEach(skillDirs, modelSkills);
 
-	return [...Arr.flatten(skills), ...Arr.map(entries, ({ name, when }) => ({ name, description: when }))];
+	return Arr.flatten(skills);
 });
 
 test("a prompt ranks the skill whose name and description share its words first", () => {
@@ -100,11 +98,11 @@ test("a trigger fails when its skill falls outside its top K, 3 unless set, or s
 	]);
 });
 
-test("every trigger prompt routes to its own skill or playbook over every other one the model sees", () =>
+test("every trigger prompt routes to its own skill over every other one the model sees", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
-			const skills = yield* modelTriggers(agentDir, webSkillsDir);
+			const skills = yield* modelTriggers(agentSkillsDir, webSkillsDir);
 			const triggers = yield* Effect.flatMap(fs.readFileString(triggerFile), Schema.decodeEffect(Triggers));
 			const names = Arr.map(skills, ({ name }) => name);
 
@@ -119,7 +117,7 @@ test("every trigger prompt routes to its own skill or playbook over every other 
 
 const scratch = scratchFolder("routing-test");
 
-test("a playbook whose trigger reads like a skill's description, or that shares a skill's name, collides with it", () =>
+test("a skill whose description reads like another's, or that shares another's name, collides with it", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -127,12 +125,15 @@ test("a playbook whose trigger reads like a skill's description, or that shares 
 
 			const files = [
 				["skills/flaky-tests/SKILL.md", `---\nname: flaky-tests\ndescription: ${flaky}\n---\nBody.`],
+				["web/flaky-hunt/SKILL.md", `---\nname: flaky-hunt\ndescription: ${flaky}\n---\nBody.`],
 				[
 					"skills/release-notes/SKILL.md",
 					"---\nname: release-notes\ndescription: Write release notes.\n---\nBody.",
 				],
-				["playbooks/flaky-hunt.md", `---\nwhen: ${flaky}\n---\nBody.`],
-				["playbooks/release-notes.md", "---\nwhen: Cut a version and tag it.\n---\nBody."],
+				[
+					"web/release-notes/SKILL.md",
+					"---\nname: release-notes\ndescription: Cut a version and tag it.\n---\nBody.",
+				],
 			] as const;
 
 			yield* Effect.forEach(files, ([file, text]) =>
@@ -142,17 +143,17 @@ test("a playbook whose trigger reads like a skill's description, or that shares 
 				),
 			);
 
-			const triggers = yield* modelTriggers(scratch);
+			const triggers = yield* modelTriggers(`${scratch}/skills`, `${scratch}/web`);
 			const found = Arr.map(collisions(triggers), Str.replace(/ are \S+ alike$/u, " are alike"));
 
 			expect(found).toEqual(["two entries are named release-notes", "flaky-tests and flaky-hunt are alike"]);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
-test("no two skill descriptions or playbook triggers the model sees read alike", () =>
+test("no two skill descriptions the model sees read alike", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const triggers = yield* modelTriggers(agentDir, webSkillsDir);
+			const triggers = yield* modelTriggers(agentSkillsDir, webSkillsDir);
 
 			expect(collisions(triggers)).toEqual([]);
 		}).pipe(Effect.provide(NodeServices.layer)),
