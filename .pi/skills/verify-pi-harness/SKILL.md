@@ -50,7 +50,7 @@ Write the prompt to `$run/prompt.txt`. Run Doctor, then start the root with the 
 "$skill/scripts/headless-root.sh" "$run/agent" "$run/project" "$run/prompt.txt" "$run" 900
 ```
 
-In its closing `exit <code>` line, `0` is a finished run, `124` is the deadline, `2` is a terminal core that never came up. A sixth argument `provider/id` replaces the default model from the checkout's `agent/settings.json`. A cheaper root changes the behavior you measure, so use one only for a mechanism check.
+In its closing `exit <code>` line, `0` is a finished run and `124` is the deadline. The script exits 2 before `pi` starts when the terminal core never came up or the run folder's `home/.pi/agent` is another agent folder. A sixth argument `provider/id` replaces the default model from the checkout's `agent/settings.json`. A cheaper root changes the behavior you measure, so use one only for a mechanism check.
 
 ## Staged runs
 
@@ -119,7 +119,7 @@ systemctl --user list-units --plain --no-legend 'pi-ow-*' | diff "$run/units.bef
 - `scripts/pin-checkout.sh` is the only way to make a run's checkout.
 - `scripts/make-agent-dir.sh` builds the run's agent folder from that checkout.
 - `scripts/doctor.sh` runs before every headless root.
-- `scripts/headless-root.sh` runs one root with every `PI_*` and `HC_*` variable of the caller unset. Every run shares one bun install cache, `~/.cache/pi-verify-pi-harness/bun-install`.
+- `scripts/headless-root.sh` runs one root with every `PI_*` and `HC_*` variable of the caller unset. It links the scratch HOME's `.pi/agent` to the agent folder, so a `~/.pi/agent` path reaches the same files as `PI_CODING_AGENT_DIR`. Every run shares one bun install cache, `~/.cache/pi-verify-pi-harness/bun-install`.
 - `scripts/seed-root.sh` starts a root from a snapshot, as Staged runs says.
 - `scripts/snapshot.ts` saves, checks and rekeys a snapshot.
 - `scripts/snapshot-key.ts` prints a stage's key and the hash of each file it covers.
