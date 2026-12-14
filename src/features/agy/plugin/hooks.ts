@@ -64,10 +64,6 @@ const guideFilesOf = ({ agentDir, cwd }: { readonly agentDir: string; readonly c
 	);
 
 const checked = ({ agentDir, env }: Call<"PreToolUse">, call: PiCall): HookOutput["PreToolUse"] => {
-	if (call.toolName !== "bash") {
-		return allow;
-	}
-
 	const wrapped = wrapChecks({ bin: `${agentDir}/bin/check`, env })(call.input.command);
 
 	return wrapped === call.input.command ? allow : { decision: "allow", overwrite: { CommandLine: wrapped } };

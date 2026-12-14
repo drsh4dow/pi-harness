@@ -2,4 +2,4 @@ export { agyPromptOf } from "./agy/index.ts";
 
 export { briefBlocks } from "./compose.ts";
 
-export { layersOf, prompt } from "./extension.ts";
+export { prompt } from "./extension.ts";

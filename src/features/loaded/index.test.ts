@@ -9,16 +9,8 @@ import * as Schema from "effect/Schema";
 
 import { readResult, scratchFolder, spawned } from "#devtools/testing/index.ts";
 import { agyBaseModel, agyProvider } from "#src/client/agy/index.ts";
-import {
-	ContextLabel,
-	type Loaded,
-	contextLabelOf,
-	guideFilesIn,
-	inContext,
-	labelKey,
-	loadGuides,
-	loadedFrom,
-} from "./index.ts";
+import { inContext } from "./context.ts";
+import { ContextLabel, type Loaded, contextLabelOf, guideFilesIn, labelKey, loadGuides, loadedFrom } from "./index.ts";
 
 const scratch = scratchFolder("loaded");
 

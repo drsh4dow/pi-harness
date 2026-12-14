@@ -13,7 +13,7 @@ import { scratchFolder, spawned } from "#devtools/testing/index.ts";
 import { Design, type StagedBrief } from "#src/client/pi/index.ts";
 import type { Role } from "#src/features/owned-work/index.ts";
 import { compose } from "./compose.ts";
-import { layersOf } from "./index.ts";
+import { layersOf } from "./extension.ts";
 
 const agentDir = scratchFolder("prompt-layers-test");
 
@@ -59,7 +59,7 @@ const briefs: Record<Role, Option.Option<StagedBrief>> = {
 	leaf: Option.some(leafBrief),
 };
 
-const layersFor = (role: Role, dir = agentDir) => layersOf({ agentDir: dir, role, brief: briefs[role], loaded: [] });
+const layersFor = (role: Role, dir = agentDir) => layersOf({ agentDir: dir, brief: briefs[role], loaded: [] });
 
 test.each([
 	{ role: "root", roleFile: Option.none() },

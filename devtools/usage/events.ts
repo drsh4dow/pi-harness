@@ -1,5 +1,4 @@
 import type { ToolCall } from "@earendil-works/pi-ai";
-import type { ToolCallEvent } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -14,7 +13,6 @@ export interface GuideEvent {
 	readonly name: string;
 	readonly guides: ReadonlyArray<string>;
 	readonly trigger: Trigger;
-	readonly blocks: boolean;
 }
 
 export interface Call {
@@ -29,7 +27,7 @@ export interface DelegateCall {
 	readonly continues: boolean;
 }
 
-type Args = ToolCallEvent["input"] | ToolCall["arguments"];
+type Args = ToolCall["arguments"];
 
 const call = (pattern: RegExp): Trigger => ({ kind: "call", pattern });
 const edit = (pattern: RegExp): Trigger => ({ kind: "edit", pattern });
@@ -42,42 +40,36 @@ export const guideEvents: ReadonlyArray<GuideEvent> = [
 		name: "git commit",
 		guides: ["writing-good-commits", "code-simplification"],
 		trigger: call(/git (?:-C \S+ )?commit\b/u),
-		blocks: true,
 	},
 	{
 		name: "create a PR",
 		guides: ["opening-a-pr", "no-comments"],
 		trigger: call(/gh pr create\b/u),
-		blocks: true,
 	},
 	{
 		name: "create a ticket",
 		guides: ["writing-good-tickets"],
 		trigger: call(/gh issue create\b|(?:create|save)_issue\b/u),
-		blocks: false,
 	},
 	{
 		name: "edit a migration or schema",
 		guides: ["blast-radius"],
 		trigger: edit(/\/migrations?\/|\.sql$|schema\.(?:ts|prisma)$/u),
-		blocks: true,
 	},
 	{
 		name: "edit .ts",
 		guides: ["typescript-best-practices", "type-system-discipline", "model-the-domain"],
 		trigger: edit(/\.tsx?$/u),
-		blocks: true,
 	},
-	{ name: "edit a test", guides: ["test-behavior-not-implementation"], trigger: edit(testFile), blocks: true },
-	{ name: "edit GLOSSARY", guides: ["domain-modeling"], trigger: edit(/GLOSSARY[^/]*\.md$/u), blocks: false },
-	{ name: "group of 3+ leaves", guides: ["swarm"], trigger: { kind: "group", size: 3 }, blocks: true },
+	{ name: "edit a test", guides: ["test-behavior-not-implementation"], trigger: edit(testFile) },
+	{ name: "edit GLOSSARY", guides: ["domain-modeling"], trigger: edit(/GLOSSARY[^/]*\.md$/u) },
+	{ name: "group of 3+ leaves", guides: ["swarm"], trigger: { kind: "group", size: 3 } },
 	{
 		name: "local media in a PR or issue",
 		guides: ["dumpfile"],
 		trigger: call(
 			/gh (?:pr|issue) (?:create|comment|edit)\b[\s\S]*?(?:!\[[^\]]*\]\(|<(?:img|video)\b[^>]*?\bsrc=\\*["']?)(?!https?:|\/\/)[^\s"'()<>\\]+\.(?:png|gif|jpe?g|webp|mp4|webm|mov)\b/iu,
 		),
-		blocks: true,
 	},
 ];
 

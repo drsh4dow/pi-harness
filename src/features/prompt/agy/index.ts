@@ -104,7 +104,7 @@ export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({
 	const tools = yield* toolsBlock(role);
 	const { skills } = loadSkills({ cwd, agentDir, skillPaths: webSkillPaths, includeDefaults: true });
 
-	const { layers, problems } = yield* layersOf({ agentDir, role, brief, loaded: skills });
+	const { layers, problems } = yield* layersOf({ agentDir, brief, loaded: skills });
 
 	const skillsBlock = Option.map(skillsSection(layers.skillsForRole), (section) => `<skills>\n${section}\n</skills>`);
 	const parts = [preamble({ shared: systemText, layers }), ...rulesOf(role), tools, ...Option.toArray(skillsBlock)];
