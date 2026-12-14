@@ -190,7 +190,7 @@ test("a seeded root reaches its agent folder through ~/.pi/agent, also when the 
 	expect(readdirSync(placed)).toEqual(["skills"]);
 });
 
-test("a seeded run folder whose ~/.pi/agent holds something else, or an agent folder with no skills, is refused before anything is seeded or started, also on a dry run", () => {
+test("a seeded run folder whose ~/.pi or ~/.pi/agent holds something else, or an agent folder with no skills, is refused before anything is seeded or started, also on a dry run", () => {
 	const w = world();
 	save(w);
 	const runDir = join(w.root, "run");
@@ -203,43 +203,40 @@ test("a seeded run folder whose ~/.pi/agent holds something else, or an agent fo
 	const dotPi = join(runDir, "home", ".pi");
 	const link = join(dotPi, "agent");
 	const other = join(w.root, "other");
-	mkdirSync(other);
 	const noSkills = join(w.checkout, "devtools");
+	mkdirSync(other);
 	mkdirSync(noSkills);
-	const cases: [named: string, agent: string, place: () => void][] = [
-		[link, w.agent, () => symlinkSync(other, link)],
-		[link, w.agent, () => symlinkSync(join(w.root, "missing"), link)],
-		[
-			link,
-			w.agent,
-			() => {
-				mkdirSync(link);
-				writeFileSync(join(link, "kept"), "kept\n");
-			},
-		],
-		[
-			link,
-			w.agent,
-			() => {
-				rmSync(dotPi, { recursive: true });
-				writeFileSync(dotPi, "kept\n");
-			},
-		],
-		[noSkills, noSkills, () => {}],
-	];
-
-	for (const [named, agent, place] of cases) {
-		rmSync(dotPi, { recursive: true, force: true });
-		mkdirSync(dotPi);
-		place();
+	const expectRefused = (named: string, agent = w.agent) => {
 		const before = snapshotBytes(runDir);
+		const beforeEntries = readdirSync(runDir, { recursive: true });
 		for (const start of [seed, launch]) {
 			const refused = start(w, runDir, agent);
 			expect(refused.status).toBe(2);
 			expect(refused.output).toContain(named);
 			expect(snapshotBytes(runDir)).toEqual(before);
+			expect(readdirSync(runDir, { recursive: true })).toEqual(beforeEntries);
 		}
-	}
+	};
+
+	expectRefused(noSkills, noSkills);
+
+	mkdirSync(dotPi);
+	symlinkSync(other, link);
+	expectRefused(link);
+
+	rmSync(link);
+	symlinkSync(join(w.root, "missing"), link);
+	expectRefused(link);
+
+	rmSync(link);
+	mkdirSync(link);
+	writeFileSync(join(link, "kept"), "kept\n");
+	expectRefused(link);
+
+	rmSync(dotPi, { recursive: true });
+	writeFileSync(dotPi, "kept\n");
+	expectRefused(link);
+
 	expect(existsSync(w.started)).toBe(false);
 	expect(readdirSync(other)).toEqual([]);
 });
