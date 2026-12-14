@@ -11,6 +11,6 @@ export {
 	type ReviewDecision,
 } from "./gh/index.ts";
 
-export { recordVerdict, VerdictRecord, VerdictResult, verdictsFolder, verdictsOf } from "./verdicts/index.ts";
+export { recordVerdict, VerdictRecord, VerdictResult, verdictsFolder } from "./verdicts/index.ts";
 
 export { pin, type ReviewTarget } from "./pin.ts";

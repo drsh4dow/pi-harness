@@ -4,7 +4,7 @@ import { type PublishActor, publishActorOf, publishAllowed } from "./index.ts";
 
 const sock = { PI_OWNED_WORK_SOCK: "/run/user/1000/pi-ow-42.sock" };
 
-const acpRoot = { PI_OWNED_WORK_ROLE: "root", ...sock };
+const primaryRoot = { PI_OWNED_WORK_ROLE: "root", ...sock };
 
 const level2 = { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "pi-ow-1" };
 
@@ -14,10 +14,10 @@ const rows: ReadonlyArray<{
 	readonly actor: PublishActor;
 }> = [
 	{ name: "a human shell", env: { HOME: "/h", PATH: "/usr/bin" }, actor: "standalone" },
-	{ name: "a direct pi root", env: { HOME: "/h", PI_OWNED_WORK_ROLE: undefined }, actor: "standalone" },
+	{ name: "an unmarked outside shell", env: { HOME: "/h", PI_OWNED_WORK_ROLE: undefined }, actor: "standalone" },
 	{ name: "a forked root tab", env: { PI_OWNED_WORK_DRAFT: "draft text" }, actor: "standalone" },
-	{ name: "an ACP root", env: acpRoot, actor: "primary" },
-	{ name: "an ACP root with a draft", env: { ...acpRoot, PI_OWNED_WORK_DRAFT: "d" }, actor: "primary" },
+	{ name: "a primary root", env: primaryRoot, actor: "primary" },
+	{ name: "a primary root with a draft", env: { ...primaryRoot, PI_OWNED_WORK_DRAFT: "d" }, actor: "primary" },
 	{ name: "a direct owner", env: { ...level2, PI_OWNED_WORK_ROLE: "owner" }, actor: "worker" },
 	{ name: "an ACP owner", env: { ...level2, PI_OWNED_WORK_ROLE: "owner", ...sock }, actor: "worker" },
 	{ name: "a direct leaf", env: { ...level2, PI_OWNED_WORK_ROLE: "leaf" }, actor: "worker" },
@@ -58,8 +58,8 @@ const rows: ReadonlyArray<{
 	{ name: "a publish grant alone", env: { PI_OWNED_WORK_PUBLISH: "1" }, actor: "worker" },
 	{ name: "an unknown owned-work variable", env: { PI_OWNED_WORK_NEW: "x" }, actor: "worker" },
 	{
-		name: "an ACP root with a level",
-		env: { ...acpRoot, PI_OWNED_WORK_LEVEL: "2" },
+		name: "a primary root with a level",
+		env: { ...primaryRoot, PI_OWNED_WORK_LEVEL: "2" },
 		actor: "worker",
 	},
 	{
