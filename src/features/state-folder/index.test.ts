@@ -61,6 +61,28 @@ test("start selects without writing; opening a legacy record twice reads the lat
 		}),
 	));
 
+test("a nested legacy record can be selected without following links at any depth", () =>
+	run(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const session = SessionManager.inMemory();
+			const choose = selection(session);
+			const work = folder("group/topic/work");
+			const record = "## Destination\nResume this project.";
+
+			yield* fs.makeDirectory(work, { recursive: true });
+			yield* fs.writeFileString(`${work}/STATE.md`, record);
+			yield* fs.symlink(folder("group/topic"), folder("group/link"));
+
+			const resumed = yield* choose(".pi/group/topic/work", "resume");
+			const linked = yield* choose(".pi/group/link/work", "resume");
+
+			expect(resumed.details).toEqual({ session: session.getSessionId(), folder: work, record });
+			expect(linked.isError).toBeTrue();
+			expect(lastFolder(session.getBranch())).toEqual(Option.some(work));
+		}),
+	));
+
 test("missing, unreadable and out-of-scope records leave the original selection alone", () =>
 	run(
 		Effect.gen(function* () {
@@ -81,6 +103,8 @@ test("missing, unreadable and out-of-scope records leave the original selection 
 				"../escape",
 				"a/..",
 				".pi/./work",
+				".pi/other/../work",
+				".pi/other//work",
 				"/root",
 				".pi/link",
 				".pi/other",
