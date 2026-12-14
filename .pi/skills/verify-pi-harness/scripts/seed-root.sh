@@ -16,6 +16,10 @@ manifest=$(jq -r .manifest "$snap/key.json")
 
 bun "$skill/scripts/snapshot.ts" check "$repo/$manifest" "$snap" --repo "$checkout" || exit 3
 [ ! -e "$run/exit.txt" ] || { echo "$run already holds a finished run. Seed a new run folder." >&2; exit 2; }
+link=$run/home/.pi/agent
+if [ -e "$link" ] || [ -L "$link" ]; then
+	[ "$(realpath -q "$link")" = "$agent" ] || { echo "$link is not $agent. Start a fresh run folder." >&2; exit 2; }
+fi
 
 mkdir -p "$run/home"
 rm -rf "$run/project"
