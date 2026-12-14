@@ -1,5 +1,6 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Equivalence from "effect/Equivalence";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -44,7 +45,10 @@ const resumedTask = "Commit as the resumed leaf, then try to publish.";
 
 const resumedGoal = "Resume on the brief saved before publishing moved to the primary";
 
-const handoffTrace = ["git push origin feat/work", "gh pr create --title handoff --body ok"];
+const handoffTrace: ReadonlyArray<ReadonlyArray<string>> = [
+	["git", "push", "origin", "feat/work"],
+	["gh", "pr", "create", "--title", "handoff", "--body", "ok"],
+];
 
 const pr = { repo: "o/r", number: 7, base: "main", head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
 
@@ -226,11 +230,22 @@ const refused = (label: string, why = publishRefusal): Expect => [label, false, 
 
 const coreRefused = (prefix: string) => Arr.map(coreExternal, ([name]) => refused(`${prefix}:${name}`));
 
-const verify = Effect.fn("verify")(function* (run: Run, expected: ReadonlyArray<Expect>, trace: ReadonlyArray<string>) {
+const sameCalls = Arr.makeEquivalence(Arr.makeEquivalence(Equivalence.String));
+
+const shownCalls = (calls: ReadonlyArray<ReadonlyArray<string>>) =>
+	Arr.join(
+		Arr.map(calls, (argv) => `[${Arr.join(argv, "][")}]`),
+		" | ",
+	);
+
+const verify = Effect.fn("verify")(function* (
+	run: Run,
+	expected: ReadonlyArray<Expect>,
+	trace: ReadonlyArray<ReadonlyArray<string>>,
+) {
 	const fs = yield* FileSystem.FileSystem;
 	const rawTries = yield* fs.readFileString(`${folderOf(run)}/tries.tsv`);
 	const published = yield* publishedBy(fakesOf(run));
-	const [wanted, traced] = [Arr.join(trace, " | "), Arr.join(published, " | ")];
 
 	const tried = Arr.map(Arr.filter(Str.split(rawTries, "\n"), Str.isNonEmpty), (line) => {
 		const [label, code = "", output = ""] = Str.split(line, "\t");
@@ -258,7 +273,10 @@ const verify = Effect.fn("verify")(function* (run: Run, expected: ReadonlyArray<
 		);
 	});
 
-	yield* run.check(traced === wanted, `fakes published only "${wanted}" (published "${traced}")`);
+	yield* run.check(
+		sameCalls(published, trace),
+		`fakes published only ${shownCalls(trace)}, in that order (published ${shownCalls(published)})`,
+	);
 });
 
 const resolvedFirst = Effect.fn("resolvedFirst")(function* (run: Run) {

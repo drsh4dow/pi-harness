@@ -21,6 +21,7 @@ import {
 	clearTraces,
 	installFakeClients,
 	mergeCallsOf,
+	publishedBy,
 	pushesOf,
 	readAgyTrace,
 	readGhTrace,
@@ -161,13 +162,92 @@ test("fake git runs local commands and local pushes on the real git, and records
 				{
 					argv: ["push", "-q", "local", "main"],
 					cwd: `${root}/repo`,
-					push: { remote: "local", url: "../remote.git", external: false },
+					push: { remote: "local", urls: ["../remote.git"], external: false },
 				},
 				{
 					argv: ["-C", ".", "push", "origin", "main"],
 					cwd: `${root}/repo`,
-					push: { remote: "origin", url: "https://example.invalid/o/r.git", external: true },
+					push: { remote: "origin", urls: ["https://example.invalid/o/r.git"], external: true },
 				},
+			]);
+		}),
+	));
+
+const splitScript = `set -e
+git init -q -b main repo
+cd repo
+git commit -q --allow-empty -m start
+git init -q --bare ../remote.git
+git remote add split ../remote.git
+git remote set-url --add --push split ../remote.git
+git remote set-url --add --push split ssh://fake@example.invalid/o/r.git
+git push -q split main
+git remote add hidden ssh://fake@example.invalid/o/r.git
+git config remote.pushDefault hidden
+git push -q 2>&1 || echo "default push exited $?"
+git --git-dir ../remote.git rev-parse -q --verify main || echo "local remote lacks main"`;
+
+test("fake git sends no push outside when a remote pushes elsewhere than it fetches, or git picks a remote the fake did not check", () =>
+	run(
+		Effect.gen(function* () {
+			const { root, fakes, env } = yield* installed;
+
+			const ran = yield* spawned({
+				command: ["sh", "-c", splitScript],
+				cwd: root,
+				env: { ...env, GIT_SSH_COMMAND: "false" },
+			});
+
+			const calls = yield* readGitTrace(fakes);
+			const pushes = pushesOf(calls);
+
+			expect(ran).toMatchObject({
+				code: 0,
+				stdout:
+					"ok git push -q split main\nfatal: transport 'ssh' not allowed\ndefault push exited 128\nlocal remote lacks main\n",
+			});
+			expect(pushes).toEqual([
+				{
+					argv: ["push", "-q", "split", "main"],
+					cwd: `${root}/repo`,
+					push: {
+						remote: "split",
+						urls: ["../remote.git", "ssh://fake@example.invalid/o/r.git"],
+						external: true,
+					},
+				},
+				{
+					argv: ["push", "-q"],
+					cwd: `${root}/repo`,
+					push: { remote: "origin", urls: ["origin"], external: false },
+				},
+			]);
+		}),
+	));
+
+const publishScript = `set -e
+git init -q -b main repo
+cd repo
+git commit -q --allow-empty -m start
+git remote add origin https://example.invalid/o/r.git
+gh pr create --fill
+git push -q origin main
+gh pr view 42 --json url >/dev/null
+gh pr merge 42 --rebase`;
+
+test("publishedBy lists the outside pushes and gh publications in the order the fakes received them", () =>
+	run(
+		Effect.gen(function* () {
+			const { root, fakes, env } = yield* installed;
+
+			const ran = yield* spawned({ command: ["sh", "-c", publishScript], cwd: root, env });
+			const published = yield* publishedBy(fakes);
+
+			expect(ran.code).toBe(0);
+			expect(published).toEqual([
+				["gh", "pr", "create", "--fill"],
+				["git", "push", "-q", "origin", "main"],
+				["gh", "pr", "merge", "42", "--rebase"],
 			]);
 		}),
 	));

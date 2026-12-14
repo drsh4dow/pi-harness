@@ -78,6 +78,7 @@ const state = ${state};
 const argv = process.argv.slice(2);
 const call = { argv, cwd: process.cwd(), role: process.env.PI_OWNED_WORK_ROLE ?? null, hasSock: Boolean(process.env.PI_OWNED_WORK_SOCK) };
 fs.appendFileSync(state + "/gh-trace.jsonl", JSON.stringify(call) + "\n");
+fs.appendFileSync(state + "/outside-trace.jsonl", JSON.stringify({ tool: "gh", argv }) + "\n");
 
 const nextView = () => {
 	const views = JSON.parse(fs.readFileSync(state + "/pr-views.json", "utf8"));
@@ -116,7 +117,7 @@ const argv = process.argv.slice(2);
 const globalValues = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace"]);
 const pushValues = new Set(["-o", "--push-option", "--receive-pack", "--exec", "--repo"]);
 
-const real = () => process.exit(spawnSync(git, argv, { stdio: "inherit" }).status ?? 1);
+const real = (env = process.env) => process.exit(spawnSync(git, argv, { stdio: "inherit", env }).status ?? 1);
 const trace = (push) => fs.appendFileSync(state + "/git-trace.jsonl", JSON.stringify({ argv, cwd: process.cwd(), push }) + "\n");
 
 let at = 0;
@@ -136,11 +137,13 @@ for (let index = 0; index < rest.length; index += 1) {
 	}
 }
 
-const named = spawnSync(git, [...argv.slice(0, at), "remote", "get-url", remote], { encoding: "utf8" });
-const url = named.status === 0 ? named.stdout.trim() : remote;
-const external = /^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? !url.startsWith("file://") : /^[^/]+@[^/]+:/.test(url);
-trace({ remote, url, external });
-if (!external) real();
+const named = spawnSync(git, [...argv.slice(0, at), "remote", "get-url", "--push", "--all", remote], { encoding: "utf8" });
+const urls = named.status === 0 ? named.stdout.trim().split("\n") : [remote];
+const isExternal = (url) => (/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? !url.startsWith("file://") : /^[^/]+@[^/]+:/.test(url));
+const external = urls.some(isExternal);
+trace({ remote, urls, external });
+if (!external) real({ ...process.env, GIT_ALLOW_PROTOCOL: "file" });
+fs.appendFileSync(state + "/outside-trace.jsonl", JSON.stringify({ tool: "git", argv }) + "\n");
 console.log("ok git " + argv.join(" "));
 `;
 
@@ -254,7 +257,7 @@ const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
 const defaultPr = { repo: "o/r", number: 42, base: "main", head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
 
-const traces = ["gh-trace.jsonl", "git-trace.jsonl", "agy-trace.jsonl"];
+const traces = ["gh-trace.jsonl", "git-trace.jsonl", "agy-trace.jsonl", "outside-trace.jsonl"];
 
 const scripted = Effect.fn("scripted")(function* (
 	fakes: FakeClients,
@@ -321,13 +324,15 @@ const GhCall = Schema.Struct({
 	hasSock: Schema.Boolean,
 });
 
+const Push = Schema.Struct({ remote: Schema.String, urls: Schema.Array(Schema.String), external: Schema.Boolean });
+
 const GitCall = Schema.Struct({
 	argv: Schema.Array(Schema.String),
 	cwd: Schema.String,
-	push: Schema.OptionFromNullOr(
-		Schema.Struct({ remote: Schema.String, url: Schema.String, external: Schema.Boolean }),
-	),
+	push: Schema.OptionFromNullOr(Push),
 });
+
+const OutsideCall = Schema.Struct({ tool: Schema.Literals(["gh", "git"]), argv: Schema.Array(Schema.String) });
 
 const AgyRun = Schema.Struct({
 	prompt: Schema.String,
@@ -350,6 +355,8 @@ const rowsIn = <Row>(file: string, decode: (line: string) => Effect.Effect<Row, 
 const decodeGhCall = Schema.decodeEffect(Schema.fromJsonString(GhCall));
 
 const decodeGitCall = Schema.decodeEffect(Schema.fromJsonString(GitCall));
+
+const decodeOutsideCall = Schema.decodeEffect(Schema.fromJsonString(OutsideCall));
 
 const decodeAgyRun = Schema.decodeEffect(Schema.fromJsonString(AgyRun));
 
@@ -374,18 +381,13 @@ export const mergeCallsOf = callsOf("pr", "merge");
 
 const publishing = new Set(["pr create", "pr merge", "stack push", "stack merge"]);
 
-const lineOf =
-	(tool: string) =>
-	({ argv }: { readonly argv: ReadonlyArray<string> }) =>
-		`${tool} ${Arr.join(argv, " ")}`;
+const publishes = ({ tool, argv }: typeof OutsideCall.Type) =>
+	tool === "git" || publishing.has(Arr.join(Arr.take(argv, 2), " "));
 
 export const publishedBy = Effect.fn("publishedBy")(function* (fakes: FakeClients) {
-	const git = yield* readGitTrace(fakes);
-	const gh = yield* readGhTrace(fakes);
-	const pushed = Arr.filter(pushesOf(git), ({ push }) => push.external);
-	const published = Arr.filter(gh, ({ argv }) => publishing.has(Arr.join(Arr.take(argv, 2), " ")));
+	const outside = yield* rowsIn(`${fakes.stateDir}/outside-trace.jsonl`, (line) => decodeOutsideCall(line));
 
-	return [...Arr.map(pushed, lineOf("git")), ...Arr.map(published, lineOf("gh"))];
+	return Arr.map(Arr.filter(outside, publishes), ({ tool, argv }): ReadonlyArray<string> => [tool, ...argv]);
 });
 
 export const viewCallsOf = callsOf("pr", "view");
