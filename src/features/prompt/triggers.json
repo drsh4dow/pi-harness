@@ -1,19 +1,4 @@
 {
-	"automate-me": {
-		"positive": [
-			{
-				"prompt": "Capture how I work into a mode skill"
-			},
-			{
-				"prompt": "Refresh my sh4dow-mode skill from my recent sessions"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Reflect on this session and turn the lessons into skill edits"
-			}
-		]
-	},
 	"blast-radius": {
 		"positive": [
 			{
@@ -111,21 +96,6 @@
 			}
 		]
 	},
-	"figure-it-out": {
-		"positive": [
-			{
-				"prompt": "I'm going to sleep, figure it out yourself and implement the fixes"
-			},
-			{
-				"prompt": "Migrate every call site of the old logger across the monorepo",
-				"topK": 3
-			},
-			{
-				"prompt": "Run this whole project over the coming weeks with many stacked PRs"
-			}
-		],
-		"negative": []
-	},
 	"grilling": {
 		"positive": [
 			{
@@ -218,8 +188,8 @@
 		],
 		"negative": [
 			{
-				"prompt": "Run this whole project, it will take weeks",
-				"owner": "figure-it-out"
+				"prompt": "Catch me up on what changed in this session",
+				"owner": "ketchup"
 			}
 		]
 	},

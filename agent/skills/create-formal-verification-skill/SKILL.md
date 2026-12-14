@@ -1,11 +1,11 @@
 ---
 name: create-formal-verification-skill
-description: "Asked to model-check or prove a property, or concurrency, retries, state machines, parsers or unsafe code need more than tests: generate a project skill that formally verifies them."
+description: "Create a project skill to model-check a parser or protocol, or prove a property."
 ---
 
 # Create a formal verification skill
 
-A test checks the cases that someone thought to write. Formal verification checks every case in a stated scope: every order of steps in a model, every input up to a bound, or every input. This skill finds the part of the repo where that matters most, verifies one property of it, and leaves a project-local skill that lets the next agent check a change against that property. Write that skill for an agent who reads it cold, mid-change, and has never seen your work. The user must be able to trust the result and act on it without learning the verification language.
+A test checks the cases that someone thought to write. Formal verification checks every case in a stated scope: every order of steps in a model, every input up to a bound, or every input. Verify one property where that matters most. Only generate a project-local skill when the user asks for one. For a one-off proof, skip skill generation and hand off the result and reproduction steps. The user must be able to trust the result and act on it without learning the verification language.
 
 ## Choose the target from the code
 
@@ -29,9 +29,9 @@ Pick the tool that answers the question at the lowest cost: a model checker, a p
 
 ## Generate the verify skill
 
-Write a project-local skill with frontmatter that names the area and says when to use it. Without frontmatter, the skill never registers. From the skill alone, the next agent must be able to tell whether a change touches the verified code, run the check, tell a real bug from a modeling error, and update the verification when a change is intended. Put the coverage record and the sync commit in the skill, and tell the next agent to move the sync commit forward only after it confirms that the verification describes the code at the new commit. Use this repo's real commands, paths, and nouns, and leave no placeholders.
+Write a project-local skill under `.pi/skills/` for an agent who has never seen your work. Include frontmatter that names the area and says when to use it. Without frontmatter, the skill never registers. From the skill alone, the next agent must be able to tell whether a change touches the verified code, run the check, tell a real bug from a modeling error, and update the verification when a change is intended. Put the coverage record and the sync commit in the skill, and tell the next agent to move the sync commit forward only after it confirms that the verification describes the code at the new commit. Use this repo's real commands, paths, and nouns, and leave no placeholders.
 
-If the check is a TLA+ model, tell the next agent to read every result with the **statechart** skill. It shows each invariant violation the checker finds as its shortest path in plain words. When the check passes, the **statechart** skill draws a chart of how the system moves between states. Refer to the **statechart** skill by name. Its commands, options, and file paths change between releases and machines, so copy none of them into the generated skill or its scripts.
+For TLA+, explain how to read the checker output directly. `/skill:statechart` can also show the shortest path to a violation or draw the state graph. Keep the project check runnable without a personal skill or its machine-specific paths.
 
 ## Prove it before you hand off
 
@@ -39,4 +39,4 @@ Follow the generated skill once, as the next agent would, on a scratch change th
 
 ## Hand off
 
-Tell the user what you verified, which tool you used and why, the bounds, what the check found in plain words, how to run it, and what it does not cover. Suggest a second target only if you found a close one. Point the user at the **maintain-formal-verification-skill** skill for bringing the verification back in line after changes that did not recheck it.
+Tell the user what you verified, which tool you used and why, the bounds, what the check found in plain words, how to run it, and what it does not cover. Suggest a second target only if you found a close one. If you generated a skill, mention `/skill:maintain-formal-verification-skill` for later checks against changed code.

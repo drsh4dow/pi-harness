@@ -1,6 +1,6 @@
 ---
 name: council
-description: "Compare competing designs from independent models, challenge a failing premise or run an adversarial review."
+description: "Compare competing designs or challenge a premise with independent adversarial checks."
 ---
 
 # Council

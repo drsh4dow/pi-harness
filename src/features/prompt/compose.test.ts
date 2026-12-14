@@ -93,7 +93,8 @@ test("the skills section lists each skill the model may invoke as one line under
 
 	const section = composed({ skills }).sections["skills"];
 
-	expect(section).toStartWith("Use a listed skill when it fits the task, or when the user asks for it.");
+	expect(section).toContain("Skills are optional unless requested.");
+	expect(section).toContain("`/skill:<name>` or `/skills:<name>`");
 
 	expect(section).toEndWith(
 		'\n\n<available_skills dir="/skills">\n- grilling: Grill the user\'s plan.\n- tdd: Red, then green.\n</available_skills>\n<available_skills dir="/web">\n- agent-browser: Drive a real browser.\n</available_skills>',

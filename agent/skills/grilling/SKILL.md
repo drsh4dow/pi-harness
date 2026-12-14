@@ -1,6 +1,6 @@
 ---
 name: grilling
-description: The user says 'grill' or 'interview me', or wants a plan, decision, or idea of theirs questioned relentlessly until you both agree on it.
+description: "Grill or interview the user until you agree on a plan."
 ---
 
 Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.

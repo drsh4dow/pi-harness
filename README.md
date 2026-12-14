@@ -7,12 +7,13 @@ pi-harness is a config folder for the [pi](https://github.com/earendil-works/pi)
 > [!WARNING]
 > This repo is my personal agent setup, tested only on Linux. I do not guarantee compatibility with other systems or non-breaking changes.
 
-![A finished run in Herdr. On the left, the agent's report names the steps it skipped and the rules that changed its decisions. On the right, the Trace panel shows every step of its workflow, checked or skipped with a reason.](docs/media/hero.png)
+![A finished run in Herdr. On the left, the agent's report. On the right, the Trace panel with the work's progress.](docs/media/hero.png)
 
 - **Direct work.** Astra is the default primary. Workers share its engineering preferences and get their own assignment and project instructions, not the parent's chat.
 - **Independent judgment.** Use `astra` for general engineering, `neon` for deletion and optimization, or `opus` for a fresh review. Choose thinking separately.
 - **Publication.** Workers commit locally. The primary can open a PR. Merging through pi requires you to confirm the exact PR number in the active terminal.
-- **Long projects.** Keep decisions, progress and open questions outside the repo. Follow them in Herdr's Trace and Actions panels.
+- **Long projects.** The primary keeps what you agreed and where the work stands in a state folder outside the repo. Follow it in Herdr's Trace and Actions panels.
+- **Optional skills.** Skills are tools, not required steps. Name one with `/skill:<name>`, or ask for council when a design deserves independent views.
 
 ## Install
 
@@ -47,7 +48,7 @@ Herdr doesn't reload a linked panel when its files change. After a `git pull` th
 Add rate limiting to POST /links. Sharpen the premise and propose a plan.
 ```
 
-The agent restates your goal, suggests what an expert would add, and lists the calls that are yours, each with its pick. Answer by number: `1. agree. 2. drop it.`
+The agent can challenge the premise, and it brings you the product choices that are yours, each with its recommendation.
 
 ### Let it run
 
@@ -60,14 +61,14 @@ The agent restates your goal, suggests what an expert would add, and lists the c
 ### Review through pull requests
 
 ```text
-Open a PR against main and babysit it.
+Open a PR against main and see it through.
 ```
 
-"Babysit" means it fixes failing CI, merge conflicts and review comments until the PR is ready. If you ask for a merge, confirm the PR number in pi. The wrapper checks readiness again and pins the merge to the reviewed head.
+The primary opens a focused PR and monitors it, addressing failing CI, merge conflicts and review comments until the PR is ready. If you ask for a merge, confirm the PR number in pi. The wrapper checks readiness again and pins the merge to the reviewed head.
 
 ### Hand off to a fresh session
 
-Say "pause so a fresh session can resume". The agent writes a resume note into `STATE.md` in the work's state folder. In the new session, say "Continue the work described in `<path>`."
+For long work, the primary selects a state folder under `~/.local/state/pi-agent/<project>/<work>/` with `select_work`, or `ow select_work` on an ACP root. Its `STATE.md` keeps `## Agreement`, what you settled and amended, apart from `## Progress`, where the work stands. In a new session, say "Continue the work in `<project>/<work>`." The primary selects it again in resume mode and rereads `STATE.md` before it reports or acts.
 
 ### Make it explain itself
 
@@ -79,17 +80,17 @@ Say "pause so a fresh session can resume". The agent writes a resume note into `
 
 ![The Agents list nests two helper agents under the main one. The Skills panel lists what each one read.](docs/media/skills.png)
 
-Each helper agent, dev server and test run gets its own terminal, listed under the agent that started it. Click one to watch it work. The Skills panel shows which workflows and rules each agent loaded, in the order it read them.
+Each helper agent, dev server and test run gets its own terminal, listed under the agent that started it. Click one to watch it work. The Skills panel shows which skills each agent loaded, in the order it read them. Sessions from before the guide retirement also show the principles and playbooks they loaded.
 
-### The checklist and the decision trail
+### Progress and the decision trail
 
-The Trace panel, in the screenshot at the top, lists the steps of each workflow the agent follows. It marks the current step, checks each one off, and shows why a step was skipped. Below the steps, each decision the agent made shows its reason and its evidence.
+The Trace panel, in the screenshot at the top, shows `## Progress` from the work's `STATE.md`. When the work keeps a `decisions.tsv`, each decision shows below with its reason and evidence.
 
 ### What waits on you
 
 ![The Actions panel shows one card: the call, the agent's pick, what it changes, and what you could say instead.](docs/media/actions.png)
 
-Each card is one bullet under `## Waiting on you` in the work's `STATE.md`, titled with its bold lead. The badge on the Actions button counts the cards.
+Each card is one bullet under `### Waiting on you` in the `## Progress` section of the work's `STATE.md`, titled with its bold lead or its first line. The badge on the Actions button counts the cards.
 
 ### Commands
 
@@ -99,18 +100,17 @@ Each card is one bullet under `## Waiting on you` in the work's `STATE.md`, titl
 
 ## Ask for anything
 
-| Say                                                           | What happens                                                                  |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| "Fix this bug: splitCents(100, 3) loses a cent"               | Reproduces it, finds the cause, and adds a test that fails before the fix     |
-| "Add CSV export to the invoices page"                         | Designs the change, hands the build to helper agents, and verifies it         |
-| "How does the retry queue work?"                              | Answers from the code with citations, and changes nothing                     |
-| "Why does checkout retry three times?"                        | Answers from git history and the other evidence it can reach                  |
-| "Review PR #123"                                              | Ranks each finding from Critical to Nit                                       |
-| "Interrogate PR #123"                                         | Agents on several models try to break it, and only findings they prove remain |
-| "Try both layouts and pick one"                               | Builds a throwaway sketch of each and lets the result decide                  |
-| "/skill:grill-with-docs I want to add team billing"           | Interviews you, and updates the glossary as terms settle                      |
-| "Build tickets #43 to #47. I'm going to bed, run until done." | Drives the tickets to pull requests without stopping                          |
-| "Catch me up"                                                 | What changed since your last message, and every call that waits on you        |
+| Say                                                           | What happens                                                                |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| "Fix this bug: splitCents(100, 3) loses a cent"               | Fixes it and runs a check that tells the broken behavior from the fixed one |
+| "Add CSV export to the invoices page"                         | Builds it, and splits it among workers only when that helps                 |
+| "How does the retry queue work?"                              | Answers from the code, and changes nothing                                  |
+| "Why does checkout retry three times?"                        | Answers from git history and the other evidence it can reach                |
+| "Review PR #123"                                              | Reports what it finds, or that it found nothing                             |
+| "/skill:council Should export be CSV or a report link?"       | Fresh astra, neon and opus workers answer alone, then the primary decides   |
+| "/skill:grill-with-docs I want to add team billing"           | Interviews you, and updates the glossary as terms settle                    |
+| "Build tickets #43 to #47. I'm going to bed, run until done." | Drives the tickets to pull requests, and merges none without you            |
+| "Catch me up"                                                 | What changed since your last message, and every call that waits on you      |
 
 For a small change, just say it: "rename `fetchUser` to `loadUser`".
 
@@ -125,7 +125,7 @@ pi-harness took over the pi-setup repo with a new history. pi-setup's last commi
 
 ## Inside the repo
 
-- `agent/skills/` holds personal workflows and tools.
+- `agent/skills/` holds optional skills.
 - `agent/SYSTEM.md` supplies shared instructions. `agent/instructions/` holds optional worker profiles.
 - `agent/extensions/`, `agent/bin/` and `src/` hold the TypeScript extensions and commands.
 - `herdr/mods/` holds the Herdr panels, and `herdr/layouts/` the layout that places them.

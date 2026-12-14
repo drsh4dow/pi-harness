@@ -6,7 +6,9 @@ disable-model-invocation: true
 
 # Ketchup video
 
-Follow [the **ketchup** skill](../ketchup/SKILL.md), but show what happened in a short subtitled video instead of its summary and visuals. Its window starts at the last message the user wrote before they invoked the **ketchup-video** skill, not before any earlier **ketchup** skill. Writing and rendering the video, outside the repo, is the one exception to its read-only rule. The reply is ketchup's opening sentence, the embedded video, one line naming any work left that you can do yourself, and the action items. When the video shows a call's options, call each option by the name the video gives it. If the render fails, say so in one line and give only the calls.
+Catch the user up in a short subtitled video. Start at the last message they wrote before this request, not at a notification, worker result or earlier catch-up. Check current status. Keep the turn read-only except for writing and rendering the video outside the repo.
+
+Open with what waits on the user or say nothing does. Embed the video, name any work you can still do in one line, then list every outstanding call only the user can make, even older ones. Give the options, your pick, evidence, risk and relevant links so they can decide from the reply alone. See [ketchup](../ketchup/SKILL.md) for the text format. When the video shows a call's options, call each option by the name the video gives it. If the render fails, say so in one line and give only the calls.
 
 ## Slides
 

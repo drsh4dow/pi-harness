@@ -1,6 +1,6 @@
 ---
 name: to-spec
-description: "Write a settled destination as a spec, with its acceptance criteria, for work that spans sessions, or asked for a spec or a PRD: synthesis of what was already settled, no interview."
+description: "Write settled decisions as a spec or PRD with acceptance criteria."
 ---
 
 This skill takes the current conversation context and codebase understanding and produces a spec. Do NOT interview the user; just synthesize what you already know.
@@ -9,11 +9,11 @@ Use the issue tracker and triage labels configured in `AGENTS.md` or `CLAUDE.md`
 
 ## Process
 
-1. Explore the repo with the **how** and **why** skills if you have not already. Use the project's domain glossary vocabulary throughout the spec, and respect the prior decisions **why** surfaces.
+1. Check current behavior in the code and past decisions in commits and PR discussions. Use the project glossary where available.
 
 2. Sketch out the seams at which you're going to test the feature. Existing seams should be preferred to new ones. Use the highest seam possible. If new seams are needed, propose them at the highest point you can. The fewer seams across the codebase, the better - the ideal number is one.
 
-3. Write the spec using the template below, and keep it in the work's state folder. The primary publishes it to the project issue tracker with the `ready-for-agent` triage label. Workers return the spec's path.
+3. Write the spec using the template below, and keep it in the work's state folder. When authorized, the primary publishes it to the project issue tracker with the `ready-for-agent` triage label. Workers return the spec's path.
 
 <spec-template>
 

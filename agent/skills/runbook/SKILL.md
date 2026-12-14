@@ -1,6 +1,6 @@
 ---
 name: runbook
-description: "Writing or checking a runbook: steps a person or agent runs by hand against production, such as a one-off data fix, that a reviewer passes before anyone runs it."
+description: "Write or check a manual production procedure."
 ---
 
 # Runbook

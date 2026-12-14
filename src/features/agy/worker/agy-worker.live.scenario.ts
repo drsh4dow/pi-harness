@@ -44,7 +44,7 @@ const control = "claude control";
 
 const answers = { [writer]: "WRITER-DONE", [reader]: "READER-DONE", [control]: "CONTROL-DONE" };
 
-const principle = "prove-it-works";
+const skill = "council";
 
 const writerTask = Arr.join(
 	[
@@ -111,7 +111,7 @@ const plant = Effect.fn("plant")(function* (run: Run) {
 	yield* fs.makeDirectory(work, { recursive: true });
 	yield* fs.writeFileString(`${work}/facts.md`, `${privateNote}\n`);
 	yield* fs.writeFileString(`${project}/AGENTS.md`, `${projectRule}\n`);
-	yield* fs.copyFile(`${run.agentDir}/principles/${principle}.md`, `${project}/guide-copy.md`);
+	yield* fs.copyFile(`${run.agentDir}/skills/${skill}/SKILL.md`, `${project}/guide-copy.md`);
 	yield* fs.writeFileString(`${project}/reader.md`, `---\nmodel: neon\nreadonly: true\n---\n\n${readerRule}\n`);
 
 	return project;
@@ -266,8 +266,8 @@ const labelClaims = Effect.fn("labelClaims")(function* (
 			`the ACP reader ran no tool and got no pi.context label, so loaded wrote none for antigravity (${String(readerTools)} tool calls, ${String(labelsOf(reader).length)} labels)`,
 		),
 		claim(
-			Arr.some(set(writer), ({ value }) => Str.includes(`"name":"${principle}"`)(value)),
-			`agy-hook's PostToolUse set pi.context on the writer's terminal, naming the ${principle} it read (${String(set(writer).length)} set)`,
+			Arr.some(set(writer), ({ value }) => Str.includes(`"name":"${skill}"`)(value)),
+			`agy-hook's PostToolUse set pi.context on the writer's terminal, naming the ${skill} it read (${String(set(writer).length)} set)`,
 		),
 	];
 });

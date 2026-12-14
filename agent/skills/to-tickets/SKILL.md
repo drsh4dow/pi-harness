@@ -1,6 +1,6 @@
 ---
 name: to-tickets
-description: Break a spec or a plan into tracer-bullet tickets, one independently verifiable slice each, with their blocking edges, and publish them to the tracker.
+description: "Slice a spec into tracer-bullet tickets with blocking edges."
 ---
 
 # To Tickets
@@ -17,7 +17,7 @@ Work from whatever is already in the conversation context. If the user passes a 
 
 ### 2. Explore the codebase (optional)
 
-If you have not already explored the codebase, use the **how** and **why** skills to understand how it works and why. Ticket titles and descriptions should use the project's domain glossary vocabulary and respect the prior decisions **why** surfaces.
+Check the code for current behavior and commits and PR discussions for prior decisions. Use the project glossary where available.
 
 Look for opportunities to prefactor the code to make the implementation easier. "Make the change easy, then make the easy change."
 
@@ -31,7 +31,7 @@ Draft the **tracer bullet** ticket, plus only the tickets whose acceptance crite
 - A completed slice is demoable or verifiable on its own
 - Each slice is sized to fit in a single fresh context window
 - Any prefactoring should be done first
-- A ticket whose acceptance criterion rests on a fact nobody has observed gets a spike first, per `playbooks/prototype.md`, and no ticket blocks on it until the spike has shown the fact
+- A ticket whose acceptance criterion rests on a fact nobody has observed gets a spike first. Block no ticket on it until the spike demonstrates the fact
 
 </vertical-slice-rules>
 
@@ -51,14 +51,14 @@ The granularity and the blocking edges are the approach, so they are yours to se
 
 ### 5. Publish the tickets to the configured tracker
 
-Write each ticket's title and body with the **writing-good-tickets** skill. A snippet a prototype produced may stay in the body when it states a decision more precisely than prose, trimmed to the decision and marked as from the prototype.
+Give each ticket a concrete title, the user problem and observable acceptance checks. Follow the tracker template. See [writing good tickets](../writing-good-tickets/SKILL.md) for examples and a body checker. A snippet a prototype produced may stay in the body when it states a decision more precisely than prose, trimmed to the decision and marked as from the prototype.
 
-Workers return the drafts and their blocking edges. The primary publishes the tickets. **How** depends on the repo's tracker; the tickets are the same either way, only the shape of the blocking edges changes:
+Workers return the drafts and their blocking edges. The primary publishes the tickets when authorized. **How** depends on the repo's tracker; the tickets are the same either way, only the shape of the blocking edges changes:
 
 - For **local files**, write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered in dependency order (blockers first) after the highest `<NN>` already in that folder, from `01` in an empty one, with the title as its `# <NN>: <title>` line above the body. Its `## Context` section opens with a `Blocked by <NN>: <title> (imports <artifact>)` line per blocker, and a ticket with none starts immediately. One ticket per new file, never a single combined file.
 - For **a real issue tracker (GitHub, Linear, …)**, publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking relationship where it has one, and open its `## Context` section with a `Blocked by #<n> (imports <artifact>)` line per blocker either way. If the source was an existing issue, make each ticket its sub-issue. Apply the `ready-for-agent` triage label unless instructed otherwise; the tickets are agent-grabbable by construction.
 
-Under a ticket template with no `## Context` section, the `Blocked by` lines go where the **writing-good-tickets** skill puts what fits no section.
+If the template has no `## Context` section, put `Blocked by` lines in its agent notes or add a final `# Notes for agents` section.
 
 Work the **frontier**: any ticket whose blockers are all done. For a purely linear chain that means top to bottom.
 

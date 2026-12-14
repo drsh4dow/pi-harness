@@ -1,6 +1,6 @@
 ---
 name: agent-browser
-description: A page needs a login, a form, clicks or its JavaScript, or web_fetch says it needs a browser.
+description: "Interact with a browser, forms and JavaScript pages."
 allowed-tools: Bash(agent-browser:*)
 ---
 

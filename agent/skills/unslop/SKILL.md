@@ -1,13 +1,14 @@
 ---
 name: unslop
-description: "Writing any prose, your reply to the user included: cut AI tells."
+description: Rewrite text to remove AI tells while preserving meaning and tone.
+disable-model-invocation: true
 ---
 
 # Unslop
 
 Edit text to remove AI patterns. Scan for the patterns below, then rewrite. Preserve meaning and match the intended tone.
 
-Rule numbers are stable ids that other skills cite. A removed rule leaves a gap.
+Rule numbers are stable ids. A removed rule leaves a gap.
 
 3. No trailing "-ing" phrases that add no fact ("highlighting...", "ensuring...").
 5. No vague attributions ("experts believe"). Name the source or delete.

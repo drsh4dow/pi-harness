@@ -1,13 +1,13 @@
 ---
 name: blast-radius
-description: What a change breaks beyond its diff, with the one fact it is safe because of proven by a run. Use before you open a PR that changes stored data, a schema, a wire format, or code another module calls; when asked for a blast radius; or reviewing a diff you don't trust.
+description: "What could break beyond a diff, including schema, stored data or wire format changes."
 ---
 
 # Blast radius
 
 Find what a change breaks somewhere else, before it ships. Use for "blast radius of X", "what could this break", or reviewing a small diff you don't trust yet.
 
-Companion to `why`, which tells you why the code is shaped the way it is. Blast radius tells you what it breaks somewhere else.
+For design rationale, see [why](../why/SKILL.md).
 
 Listing the callers is not the job. The agent can grep those in a second. The job is the breakage grep won't show you.
 
@@ -44,6 +44,6 @@ Step 4 is usually one small script that imports the same library the app ships a
 - **Cleared.** What you checked and why it's fine.
 - **Before you merge.** The cheapest test or repro that catches the real bug, including the script you wrote.
 
-Write it through `unslop`, cite real code, and strip anything private before it goes anywhere public.
+Cite real code and strip anything private before it goes anywhere public.
 
 **Reply:** the writeup above, with the one safety fact either proven or marked unproven.

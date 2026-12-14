@@ -21,7 +21,7 @@ const commitCommand = 'cd repo && git commit -am "chore: set value to 2"';
 
 const readGuidePrompt = "Read the guide at ";
 
-const guideLine = "Fix the fault, not the place where it surfaced.";
+const guideLine = "A single counterexample can outweigh two recommendations.";
 
 const recordPrompt = "Record the project state in ";
 
@@ -216,13 +216,13 @@ const unheldFormerGuideEvents = Effect.fn("unheldFormerGuideEvents")(function* (
 
 const guideRead = Effect.fn("guideRead")(function* (run: Run) {
 	const fs = yield* FileSystem.FileSystem;
-	const guide = `${run.agentDir}/principles/fix-root-causes.md`;
+	const guide = `${run.agentDir}/skills/council/SKILL.md`;
 	const text = yield* fs.readFileString(guide);
 
 	yield* run.check(Str.includes(guideLine)(text), `${guide} holds the line ${guideLine}`);
 	yield* run.root.prompt(`${readGuidePrompt}${guide}`, "1 minute");
 
-	const sent = yield* run.waitFor("a request that sends fix-root-causes.md's body", "10 seconds", ({ root }) =>
+	const sent = yield* run.waitFor("a request that sends the council skill's body", "10 seconds", ({ root }) =>
 		Arr.findLast(root.requests, Str.includes(guideLine)),
 	);
 
@@ -315,7 +315,7 @@ const compacted = Effect.fn("compacted")(function* (run: Run, folder: string) {
 	);
 	yield* run.check(
 		restored.length === 0,
-		`the request restores no guide, fix-root-causes.md included (it holds ${Arr.join(restored, ", ")})`,
+		`the request restores no guide, the council skill included (it holds ${Arr.join(restored, ", ")})`,
 	);
 });
 

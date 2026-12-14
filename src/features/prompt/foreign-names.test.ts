@@ -32,7 +32,7 @@ test("a line that names Cursor's Task tool, a pstack skill or a .cursor path is 
 	expect(Arr.map(hitsIn("f.md", text), Str.slice(0, 7))).toEqual(["f.md:1:", "f.md:3:", "f.md:4:"]);
 });
 
-const promptFolders = ["agent/skills", "agent/instructions", "agent/references", "agent/playbooks", "features"];
+const promptFolders = ["agent/skills", "agent/instructions", "agent/references", "features"];
 
 const isPromptFile = (file: string) => Str.endsWith(".md")(file) && !Str.includes("node_modules")(file);
 
@@ -58,25 +58,25 @@ const hitsUnder = Effect.fn("hitsUnder")(function* (root: string) {
 
 const scratch = scratchFolder("foreign-names-test");
 
-test("a playbook and a reference file in its subfolder are scanned", () =>
+test("a reference and a file in its subfolder are scanned", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 
-			yield* fs.makeDirectory(`${scratch}/agent/playbooks/bug-fix`, { recursive: true });
-			yield* fs.writeFileString(`${scratch}/agent/playbooks/bug-fix.md`, "Spawn a `Task` per angle.");
-			yield* fs.writeFileString(`${scratch}/agent/playbooks/bug-fix/notes.md`, "Ask with AskQuestion.");
+			yield* fs.makeDirectory(`${scratch}/agent/references/example`, { recursive: true });
+			yield* fs.writeFileString(`${scratch}/agent/references/example.md`, "Spawn a `Task` per angle.");
+			yield* fs.writeFileString(`${scratch}/agent/references/example/notes.md`, "Ask with AskQuestion.");
 
 			const hits = yield* hitsUnder(`${scratch}/`);
 
 			expect(Arr.map(hits, Str.replace(/: .*$/u, ""))).toEqual([
-				"agent/playbooks/bug-fix.md:1",
-				"agent/playbooks/bug-fix/notes.md:1",
+				"agent/references/example.md:1",
+				"agent/references/example/notes.md:1",
 			]);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
-test("no skill, instructions file, reference or playbook names a tool, path or skill of another harness", () =>
+test("no skill, instructions file, or reference names a tool, path or skill of another harness", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const hits = yield* hitsUnder(harness);

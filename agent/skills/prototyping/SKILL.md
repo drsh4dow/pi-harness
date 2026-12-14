@@ -1,6 +1,6 @@
 ---
 name: prototyping
-description: Build a throwaway prototype to try a UI layout or see how a logic or state model behaves.
+description: "Try a throwaway UI layout or logic and state model prototype."
 ---
 
 # Prototype

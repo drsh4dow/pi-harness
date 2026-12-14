@@ -1,6 +1,6 @@
 ---
 name: writing-good-tickets
-description: Filing or updating an issue or ticket, its title, body and checks.
+description: "File or update a bug ticket or issue."
 disable-model-invocation: false
 ---
 
@@ -8,7 +8,7 @@ disable-model-invocation: false
 
 A ticket hands one problem to someone who was not in the conversation, a developer or an agent, who takes it to one PR. It answers, in order: what goes wrong today and for whom, what shows it, how anyone will know it is fixed, and what to read before starting. The closing PR proves each `## Done when` item with a witness.
 
-Edit the prose with the **unslop** skill: read its `SKILL.md` in full and apply it. Follow the repository's tracker conventions, starting from its issue tracker record, `docs/agents/issue-tracker.md`, when it has one.
+Workers return the title, body file path and evidence. Only the primary may publish or change tracker entries, with the user's authorization. Follow the repository's tracker conventions, starting from its issue tracker record, `docs/agents/issue-tracker.md`, when it has one.
 
 ## Template
 
@@ -84,7 +84,7 @@ Optional, and never binding: the implementer owns the how. Give it when you hold
 
 - The cause you suspect, marked `Hypothesis` with what you saw that points to it.
 - A possible approach and the alternative you would rule out, with the reason.
-- A visual picked per the [show-me](../show-me/SKILL.md) skill when it shows the idea faster than prose.
+- A visual when it shows the idea faster than prose. See [show-me](../show-me/SKILL.md) for examples.
 
 Name behavior and symbols, not file paths. Finding where a symbol lives is one search.
 
@@ -159,7 +159,7 @@ Size each ticket as a vertical slice. It cuts a narrow path through every layer 
 ## Before you file
 
 - Search the tracker for the same symptom, error text, area, and cause. For a bug, an open ticket that shares the cause is a duplicate even when its symptom differs. Add any evidence it lacks and file nothing, whether the match is confident or possible. When only a closed ticket shares the cause, file a new one and relate the closed one. For planned work, add new evidence to a confident duplicate instead of filing, and for a possible match, file it, then comment on the match with a link and say why it is not a duplicate.
-- For complex agent-facing workflow instructions inside a ticket, use the **writing-for-agents** skill.
+- For complex instructions, tell the agent when each step is complete.
 
 ## Check the body
 
@@ -175,4 +175,4 @@ Write the body to a file and run the three gates.
 
 3. **Facts.** The implementer read finds gaps, not false facts. Settle each claim you marked inferred with the read that decides it, such as one query or one `curl`, or carry its label word for word into every copy of the claim, including each comment that records a decision. When the user's answer to a compliance or health-data question reads two ways, restate it to them and get a yes before you write it as a fact.
 
-If you are a worker, return the title and body file path to the primary. The primary publishes the same file through the tracker, then reads the ticket back and compares what the tracker stored with the title and the body file. On GitHub, publish with `gh issue create --body-file` or `gh issue edit --body-file`, read back with `gh issue view <n> --json title,body`, and diff the body with `gh issue view <n> --json body --jq .body | diff <body-file> -`. On Linear, publish with `save_issue`, passing `template` and the filled `description`, because a non-empty description replaces the template body. Fix each difference at its cause, such as a shell expansion or a template the tracker applied, republish, and read it back once more. Report any difference that remains.
+When publishing, the primary sends the same file through the tracker, then reads the ticket back and compares what the tracker stored with the title and the body file. On GitHub, publish with `gh issue create --body-file` or `gh issue edit --body-file`, read back with `gh issue view <n> --json title,body`, and diff the body with `gh issue view <n> --json body --jq .body | diff <body-file> -`. On Linear, publish with `save_issue`, passing `template` and the filled `description`, because a non-empty description replaces the template body. Fix each difference at its cause, such as a shell expansion or a template the tracker applied, republish, and read it back once more. Report any difference that remains.

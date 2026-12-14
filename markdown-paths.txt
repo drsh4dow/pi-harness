@@ -4,8 +4,6 @@ CODING_STANDARDS.md
 GLOSSARY.md
 agent/SYSTEM.md
 agent/instructions/*.md
-agent/playbooks/*.md
-agent/principles/*.md
 agent/prompts/*.md
 agent/references/*.md
 agent/skills/*
@@ -16,4 +14,3 @@ src/features/prompt/agy/*.md
 src/features/prompt/references-fixture/*
 devtools/oxlint/anti-slop/*
 herdr/mods/ow-work/fixtures/*.md
-docs/upstream/pstack-differences.md

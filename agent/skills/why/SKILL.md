@@ -1,6 +1,6 @@
 ---
 name: why
-description: "A cited read from git history and evidence sources. Asked why something works this way or why a choice was made: design rationale, regressions, postmortems, data-backed thresholds, not runtime behavior."
+description: "Trace the rationale for a decision through history and evidence."
 ---
 
 # Why

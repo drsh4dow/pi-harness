@@ -209,7 +209,7 @@ Use these when the user has no opinion. Write each number with its reason in `CO
 Start at level 1 and move up only when the level below stops holding:
 
 1. Written only. `CONSTRAINTS.md` exists and agents read it.
-2. Scripted. A `check` script runs the fast checks from the agent's post-edit hook and from CI. Most projects stop here.
+2. Scripted. A `check` script runs the fast checks locally and in CI. Use a post-edit hook if the project has one. Most projects stop here.
 3. Tool-backed. A dedicated runner handles diff scoping, budgets, measured values and the guard checks. Move here past about thirty lines of check-running shell, starting from [references/floor-guard.md](references/floor-guard.md) for the guard checks.
 
 A first run can enforce the floor alone, since the floor guard reads only the diff and needs no installs. Add numbered dimensions as each tool lands. Machine-wide security tools such as gitleaks and osv-scanner can run in CI only. Declare that in the `Runs at` column.
@@ -227,4 +227,4 @@ A first run can enforce the floor alone, since the floor guard reads only the di
 - [ ] A trial run on the current branch produces no failures the user disagrees with
 - [ ] Each enforced command passed the violation, control and scanner error runs from Step 4
 
-`playbooks/security-and-hardening.md` lists what the security dimension should cover.
+See the [security checklist](../../references/security-checklist.md) for what the security dimension should cover.

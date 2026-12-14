@@ -1,22 +1,22 @@
 # Skill mechanics
 
-The skill-specific branch of [`writing-for-agents`](SKILL.md): what changes when the document is a skill (frontmatter, the invocation choice, and router skills). Everything else about writing it is the universal reference in `SKILL.md`.
+The skill-specific branch of [writing-for-agents](SKILL.md): frontmatter, invocation and router skills.
 
 ## Invocation
 
-Two choices, trading the two loads:
+Give `SKILL.md` a `name` and `description` in the frontmatter. Choose who needs to find the skill:
 
-- A **model-invoked** skill keeps a `description`, so the agent can fire it autonomously, and other skills can reach it. You can still type its name: model-invocation always _includes_ user reach; a description only ever adds agent discovery, never removes the human's. The description is the skill's top-level context pointer, forced to stay loaded at all times: permanent context load in exchange for discoverability. A model-invoked skill whose content is all reference is also one home for shared reference: another skill can invoke it, so reference needed by several skills lives in one place. Mechanics: omit `disable-model-invocation`, and write a model-facing description carrying the trigger branches (the pointer-writing rules in `SKILL.md` apply in full).
-- A **user-invoked** skill strips the description from the agent's reach: only the human typing its name can invoke it, and no other skill can. Zero context load, but it spends cognitive load: you are the index that must remember it exists. Mechanics: set `disable-model-invocation: true`; the `description` becomes human-facing: a one-line summary, trigger lists stripped.
+- **Model and user.** Omit `disable-model-invocation` when an agent should discover the skill from a task. Write a description that names the distinct cases it helps with. A description costs context whenever the host lists it.
+- **User on request.** Set `disable-model-invocation: true` for a command the user chooses. Write a one-line summary for the human. The user has to know when to reach for it.
 
-Pick model-invocation only when the agent must reach the skill on its own, or another skill must. If it only ever fires by hand, make it user-invoked and pay no context load.
+Pi accepts an explicit `/skill:<name>` or `/skills:<name>` request even when the skill isn't in the model's list. `user-invocable: false` hides a command from the slash menu, a separate choice from model discovery.
 
-Shared reference that two user-invoked skills both need can live in neither: with no descriptions, neither can fire the other. Push it to a plain file outside the skill system: external reference any skill can point at.
+Keep project-specific skills in the project. A link to a related skill offers more detail, not another required workflow. When two commands need the same reference, link to a plain file both can reach.
 
 ## Splitting by invocation
 
-The invocation cut of splitting (the sequence cut lives in `SKILL.md`): split off a model-invoked skill when you have a distinct leading word that should trigger it on its own (a trigger word you actually use in your prompts), or another skill must reach it. You pay context load for the new always-loaded description, so that independent reach has to be worth it.
+Split off a skill when the user needs an independent command or a distinct leading word should bring it to the agent's attention on its own. If only one branch needs the material, a reference inside the original skill can cost less attention.
 
 ## Router skills
 
-When user-invoked skills multiply past what you can remember, that piled-up cognitive load is cured by a **router skill**: one user-invoked skill that names the others and when to reach for each, so the human has one skill to remember instead of many. It can only hint, never fire them: user-invoked skills have no description, so nothing but the human can reach them.
+When user commands multiply past what the human can remember, a router skill can list the choices and what each does. Give the user one name to remember and let them choose the command.

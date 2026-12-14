@@ -17,13 +17,11 @@ Terms from the prompt feature, which builds every agent's system prompt.
 - **Shared layer.** The first part of every agent's system prompt, the same for all: how to operate inside this harness.
 - **Instructions.** Directions for one worker, such as how to review a change, from the body of the instructions file its parent names.
 - **Project context.** The applicable instructions and skills of the project in the agent's working directory.
-- **Principle.** A hard rule that steers how an agent thinks, read when its **trigger** matches.
 - **Skills section.** The system prompt's list of the skills an agent may invoke, under the skills rule, replacing pi's own list.
 - **Tool context.** The tool and extension guidelines from pi's default prompt, kept in the harness's prompt.
-- **Playbook.** The workflow for one kind of work, such as a bug fix or opening a PR, read when its **trigger** matches. Several can shape one session.
 - **Self-contained skill.** A skill published on skills.sh that runs in any agent from its own folder alone, never reaching into the harness.
-- **Reference file.** A file a playbook points at, such as a script or a checklist. It is not a playbook, and the prompt never lists it.
-- **Trigger.** The line the model matches a task against: a skill's description, or a principle's or a playbook's when.
+- **Reference file.** A file a skill or an instructions file points at, such as a script or a checklist. The prompt never lists it.
+- **Trigger.** The line the model matches a task against: a skill's description. A match makes a skill available, never required.
 - **Prompt case.** A question with one right answer, put to a model in repeated bare calls under a prompt text to show which way that text steers. Not a **probe**, which reads a Claude account's rate limits.
 
 ## Owned work
@@ -146,12 +144,12 @@ Terms from the claude-accounts feature, which makes each **Claude account** a pi
 
 Terms from the loaded feature and herdr-app's Skills panel.
 
-- **Guide.** A skill, a principle or a playbook: a file of instructions an agent reads into its context when its trigger matches.
-- **Guide name.** A principle's or a playbook's file name without `.md`. Only a file directly in its folder has one. The files in its subfolders are **reference files**.
+- **Guide.** A file of instructions an agent read into its context: a skill, or in a session from before their retirement, a principle or a playbook. The loaded feature records guides for observability. A record never starts a workflow.
+- **Guide name.** A retired principle's or playbook's file name without `.md`, as older records name it.
 - **In context.** A guide is in context when enough of its body lines that no other guide shares appear in text the model sees now: **full** when nearly all appear, and **partial** otherwise.
 - **Context label.** The hc label on an agent's own terminal that lists the guides in its context.
 - **Marker.** A guide and one line of its body whose presence in a session shows the guide reached it.
-- **Guide event.** A moment, such as a commit or an edit of a `.ts` file, that the guides it names are written for.
+- **Guide event.** A moment, such as a commit or an edit of a `.ts` file, that older usage records pair with the guides written for it.
 
 ## Compaction
 
@@ -198,18 +196,17 @@ Terms for the work the human hands the agent.
 - **Destination.** What the end product should be, in the human's words "the shared understanding we settle in a discussion about the end product". It is settled once its **acceptance criteria** can be written without guessing a product call.
 - **Acceptance criteria.** A task's own checks, settled with the human: behaviors the agent can run or observe that show the destination is reached.
   _Avoid_: DoD
-- **Definition of Done.** The standing project bar every change meets: tests pass, no regressions, behavior verified at runtime, docs updated. It adds to a task's acceptance criteria rather than replacing them.
 - **Approach.** How the work reaches the destination. The agent owns it, and it "is more malleable", because "things has to be adapted given the discoveries of unknowns".
 - **Spec.** The document holding the destination, its acceptance criteria and constraints, for work that spans sessions. It leaves the approach to the builder.
-- **Grant.** The human's words, such as "run until done", that let the agent work without stopping for the rest of the session.
+- **Grant.** The human's words, such as "run until done", that let the agent work without stopping for the rest of the session. Permission to keep working never covers a merge, a deployment or a destructive action.
 - **Shared documents.** The two documents a project can provide: the glossary for what a word means, and the coding standards for the mechanical rules. The **why** skill covers why the code is the way it is.
 - **Handoff PR.** A PR against trunk that the human reviews, one per independent slice of the work and one for the slices coupled in code. Not a handoff note, which one session writes for the next.
 - **Shared branch.** In the human's words, "a branch that is used by multiple people, for example staging or prod", or main. The agent's work reaches one only through PRs.
 - **Trunk.** The shared branch a PR targets. Not always main: a PR against staging has staging as its trunk.
 - **Work branch.** A branch that is not shared, which the agent may create, rebase, stack, and merge PRs between.
-- **State folder.** The folder outside the repo that the primary selects for long-running work. It holds the state file and any decision trail.
-- **State file.** A work's `STATE.md`. The agreement records what the human and primary settled and what changed. Progress records where the work stands now.
-- **Steps.** The checklist of the playbooks an agent runs: one line per step, plus its own items. The first open line is the current step.
+- **State folder.** The folder outside the repo, `~/.local/state/pi-agent/<project>/<work>/`, that the primary selects for long-running work with `select_work`, or `ow select_work` on an **ACP root**. Workers cannot select one. It holds the state file and any decision trail. Ordinary tasks need none.
+- **State file.** A work's `STATE.md`. Its `## Agreement` records what the human and primary settled and what changed. Its `## Progress` records where the work stands now.
+- **Steps.** A checklist under `## Steps` in an older state file, which the Trace panel still shows. The first open line is the current step.
   _Avoid_: todo list
 - **Runbook.** Steps a person or agent runs by hand against production, such as a one-off data fix, each with its expected output, run only as the version a reviewer passed.
 - **State label.** The hc label on the primary's terminal that names the state folder selected on the current session branch.
@@ -225,9 +222,8 @@ Terms for the work the human hands the agent.
 - **One-way door.** A shape that is costly to undo once other work builds on it: a schema, a wire format, or an interface another slice builds on.
 - **Non-goal.** Something a ticket says its closing PR leaves out.
 - **Dispute.** One fresh reader's challenge to a plan or brief before anyone builds on it: what should not exist, what it costs the people who live with it, and the simplest thing that reaches the goal. Not a review, which checks work against its brief.
-- **Repair round.** A fix pushed after a PR's full review, and the check that judges it.
 - **Decision trail.** The record of each decision the agent made, with its why, evidence, and result.
-- **Waiting item.** Something the work needs from the human that no agent can do, listed in the state file with what the human must do.
+- **Waiting item.** Something the work needs from the human that no agent can do, listed under `### Waiting on you` in the state file's `## Progress` with what the human must do.
 
 ## Driver
 

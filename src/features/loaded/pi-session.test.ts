@@ -13,17 +13,7 @@ const repo = `${import.meta.dirname}/../../..`;
 
 const pi = `${repo}/node_modules/.bin/pi`;
 
-const linked = [
-	"playbooks",
-	"principles",
-	"skills",
-	"roles",
-	"prompts",
-	"instructions",
-	"references",
-	"SYSTEM.md",
-	"bin",
-];
+const linked = ["skills", "prompts", "instructions", "references", "SYSTEM.md", "bin"];
 
 const extensions = ["prompt", "loaded"];
 

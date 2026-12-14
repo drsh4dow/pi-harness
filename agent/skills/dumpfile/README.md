@@ -18,9 +18,11 @@ This directory holds the client only. The Worker, the bucket, the setup wizard, 
    The token is a secret, so the file stays out of the pi harness repository. The client rejects a config file that group or other users can read; fix that with `chmod 600`. The `DUMPFILE_API_URL`, `DUMPFILE_R2_ACCOUNT_ID`, and `DUMPFILE_TOKEN` environment variables override the file, and `DUMPFILE_CONFIG_FILE` selects another file.
 
 3. Optionally put the command on `PATH`: `ln -s ~/.pi/agent/skills/dumpfile/cli/bin/dumpfile ~/.local/bin/dumpfile`.
-4. Check it: `cli/bin/dumpfile --help`, then upload a file that is safe to publish.
+4. Check it locally with `cli/bin/dumpfile --help`.
 
 ## Upload
+
+Every upload is public, including a test upload. Workers return the local path. Only the primary may upload, with explicit human authorization to publish this file on Dumpfile. Inspect it first. Never publish credentials, raw sessions or private user data. Without permission, keep it local.
 
 ```sh
 cli/bin/dumpfile upload ./artifacts/checkout.png
@@ -31,15 +33,13 @@ The plain command writes progress to stderr and one verified URL to stdout. JSON
 
 PNG, JPEG, GIF, WebP, AVIF, MP4, WebM, QuickTime, MP3, M4A, Ogg, WAV, FLAC, PDF, and plain text render inline. Every other extension uploads as `application/octet-stream` with `Content-Disposition: attachment`. The single-`PUT` limit is 5 GiB.
 
-Inspect evidence for credentials and personal data before publishing it.
-
 ## Retention
 
 Uploads are public and immutable, with a 30-day object-age retention policy once it is provisioned on the bucket. R2 normally deletes eligible objects within another 24 hours, but deletion can take longer. A successful upload does not prove the policy exists: checking it needs Wrangler credentials and the retention tool in the infrastructure repository. Applying retention to existing uploads deletes every object older than 30 days, so it needs the account owner's explicit approval first.
 
 ## Cache-header mismatch
 
-New uploads carry `Cache-Control: no-store`, and the client verifies it after upload. When the upload succeeds but verification fails on that header, this client and the deployed Worker disagree on the contract. Do not retry: each attempt leaves another public object. Copy `src/cli.ts` and `src/contract.ts` again from the infrastructure repository, or redeploy the Worker from there, then run the tests.
+New uploads carry `Cache-Control: no-store`, and the client verifies it after upload. When the upload succeeds but verification fails on that header, this client and the deployed Worker disagree on the contract. Do not retry: each attempt leaves another public object. Refresh `cli/src/cli.ts` and `cli/src/contract.ts` from the infrastructure repository and run the tests. If the Worker needs a redeploy, that requires separate authorization.
 
 ## Tests
 

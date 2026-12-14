@@ -1,12 +1,12 @@
 # Security checklist
 
-The item list for `playbooks/security-and-hardening.md` and the `security-auditor` persona. Walk each section the change reaches, and mark an item not applicable rather than skip it.
+Use the sections relevant to the change under review.
 
 ## Secrets
 
 - Secrets come from the environment. `.env.example` holds placeholders, and `.env`, `.env.local`, `.env.*.local`, `*.pem` and `*.key` are gitignored.
 - Before committing, run `git diff --cached -i -G'password|secret|api_key|token' --name-only`. It prints file names only, so a matched value never reaches terminal output or tool logs.
-- A secret that reached a remote is compromised. Rotate it first. A history purge rewrites shared history, so it waits for the authorization your role requires.
+- A secret that reached a remote is compromised. Arrange immediate rotation with the owner. Get explicit authorization before rewriting shared history.
 
 ## Authentication and sessions
 
@@ -38,7 +38,8 @@ The item list for `playbooks/security-and-hardening.md` and the `security-audito
 
 ## Destructive path operations
 
-- A delete, move, or overwrite whose target comes from data passes the destructive-path rule in `playbooks/security-and-hardening.md`.
+- For deletes, moves and overwrites, resolve symlinks and require a strict descendant of an allowed root. Verify ownership against trusted state before teardown. Refuse missing or conflicting evidence. Do not fall back to a broader path.
+- On a shared volume, prevent path swaps during the operation. Use directory handles and no-follow operations or hold the hierarchy fixed.
 
 ## Headers, responses, and logs
 
@@ -54,11 +55,13 @@ The item list for `playbooks/security-and-hardening.md` and the `security-audito
 - Each personal-data store has a retention limit and a deletion path that reaches backups, caches, search indexes, and analytics copies.
 - Export, correction, and deletion requests work where the jurisdiction requires them.
 - Sending PII to an analytics, ad, or LLM vendor needs consent and a data-processing agreement.
-- A privacy incident starts the breach-notification clock. Run its postmortem with `playbooks/bug-fix.md`.
+- A privacy incident starts the breach-notification clock. Record the timeline and alert the incident owner.
 
 ## Package-manager commands
 
-Supply-chain steps live in `playbooks/security-and-hardening.md`. These commands and defaults were verified at one point in time, so check the pinned client's docs before relying on a line. For an unlisted manager or version, read its docs and never borrow another manager's commands.
+Confirm the workspace boundary, lockfile and pinned package manager agree with CI. Review new dependencies, provenance and install scripts before execution. Install frozen, audit the lockfile and assess the reachability of findings. Never apply forced fixes automatically.
+
+Check the pinned client's docs before relying on a command. For an unlisted manager or version, read its docs and never borrow another manager's commands.
 
 - **npm.** `npm ci` installs frozen, `npm audit` audits, `npm audit signatures` checks provenance.
 - **pnpm.** `pnpm install --frozen-lockfile`, `pnpm audit`, `pnpm audit signatures`.

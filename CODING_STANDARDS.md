@@ -17,7 +17,7 @@ pi runs extensions in its Node process and the `agent/bin/` commands run under b
 - **Dev tools.** `devtools/<name>/` holds the scenario driver, the gates and reports, with the harness helpers in `devtools/harness/` and the shared test helpers and fakes, such as `scratchFolder`, `spawned` and `fakeHc`, in `devtools/testing/`. A standalone dev tool runs with `bun devtools/<name>/index.ts` and needs no `package.json` script unless asked. The shell scripts that `package.json` runs, such as `devtools/test.sh`, sit directly in `devtools/`. Imports `#devtools/<other>/index.ts` and the edge files of `src/`.
 - **Test code.** `*.test.ts`, `*.fixture.ts` and `*.scenario.ts` files sit beside their subject. `devtools/driver/run-all.ts` finds each `*.scenario.ts` under `src/` with `Bun.Glob`, and runs a `*.live.scenario.ts` one only with `--live`.
 
-`herdr/`, and the `scripts/`, `templates/` and `cli/` folders shipped inside skills and playbooks, are outside the map.
+`herdr/`, and the `scripts/`, `templates/` and `cli/` folders shipped inside skills, are outside the map.
 
 ## Placement order
 
@@ -119,11 +119,11 @@ A new gate gets a fixture test beside those of its kind in `devtools/gates/`, wh
 
 Markdown and everything that reaches the system prompt is code. Delete dead prose.
 
-- **The harness itself follows pi's docs.** Before you change an extension, `SYSTEM.md`, an instructions file or a principle, read `node_modules/@earendil-works/pi-coding-agent/README.md` and its `docs/` and `examples/`.
-- **Prompt changes get a look at the result.** After changing `SYSTEM.md`, a principle, an extension's prompt guidelines or a file in `agent/instructions/`, capture the prompts as `.pi/skills/verify-pi-harness/features/prompts.md` describes.
+- **The harness itself follows pi's docs.** Before you change an extension, `SYSTEM.md` or an instructions file, read `node_modules/@earendil-works/pi-coding-agent/README.md` and its `docs/` and `examples/`.
+- **Prompt changes get a look at the result.** After changing `SYSTEM.md`, a skill's description, an extension's prompt guidelines or a file in `agent/instructions/`, capture the prompts as `.pi/skills/verify-pi-harness/features/prompts.md` describes.
 - **A prompt change starts with its prompt case.** Before you word a change to a prompt file, write the prompt case it must pass in its area's file in `devtools/cases/cases/`, such as `workers.ts`, and see it fail. Word the change until `bun run cases --model both --base main <prompt-file>` shows that case pass on Opus and Neon and its controls, the core cases on that file, unchanged. A run that selects 0 cases succeeds. Keep the case in the core only if it guards a behavior no code enforces: publishing, the delegation boundary, autonomy, model routing, check cadence, assert or parse, or task scope. Remove any other case before merge. A cut is proven the other way. The cases that hold its file answer the same with the sentence and without it.
 - **A prompt file states its rules without naming an outside style guide.** Naming Tiger Style made agents apply rules this repo does not hold.
-- **A prompt file names a model by its alias.** A skill, playbook or instructions file names an alias from `src/features/owned-work/models.ts`, never a model id.
+- **A prompt file names a model by its alias.** A skill or instructions file names an alias from `src/features/owned-work/models.ts`, never a model id.
 - **A read-only profile says so in words too.** `readonly: true` removes `edit`, `write` and `delegate`, but bash can still write, so its instructions tell the delegate to edit nothing.
 
 ### Vendored code, patches and Herdr
