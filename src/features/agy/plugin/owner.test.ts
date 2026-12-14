@@ -10,6 +10,7 @@ import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
 import { HookOutput, type PreToolUseInput } from "#src/client/agy/index.ts";
+import { stageAgyContext } from "#src/client/pi/index.ts";
 import { agyHook } from "./index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
 
@@ -59,6 +60,13 @@ const ownerIn = Effect.fn("ownerIn")(function* (name: string) {
 		cwd: `${root}/work`,
 		transcriptPath: `${root}/brain/.system_generated/logs/transcript_full.jsonl`,
 	};
+
+	yield* stageAgyContext(env.PI_OWNED_WORK_BRIEF, {
+		cwd: at.cwd,
+		shared: agentFiles["SYSTEM.md"],
+		contextFiles: [],
+		appendSystemPrompt: "",
+	});
 
 	const answer = (payload: Parameters<typeof encode>[0], ownerEnv: Readonly<Record<string, string>> = env) =>
 		Effect.flatMap(encode(payload), (stdin) => agyHook({ stdin, env: ownerEnv, agentDir }));

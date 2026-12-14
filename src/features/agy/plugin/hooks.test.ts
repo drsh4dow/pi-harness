@@ -10,6 +10,7 @@ import * as Str from "effect/String";
 
 import { fakeHc, labelRequests, scratchFolder } from "#devtools/testing/index.ts";
 import { type HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "#src/client/agy/index.ts";
+import { stageAgyContext } from "#src/client/pi/index.ts";
 import { ContextLabel, type Loaded } from "#src/features/loaded/index.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
 import { agyHook } from "./index.ts";
@@ -280,6 +281,14 @@ test("SessionStart injects the leaf prompt with its role file, its brief and agy
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("start");
+
+			yield* stageAgyContext(world.brief, {
+				cwd: `${world.root}/work`,
+				shared: agentFiles["SYSTEM.md"],
+				contextFiles: [],
+				appendSystemPrompt: "",
+			});
+
 			const answer = yield* leafOf(world).start;
 			const { injectSteps = [] } = yield* decodeStart(answer);
 

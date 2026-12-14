@@ -89,7 +89,7 @@ Terms from the owned-work feature.
 - **Work label.** An hc label on owned work's terminals that picks a row's icon and group in Herdr's agents list.
 - **Slice.** The systemd user slice a delegate, serve or watch runs in, nested below its parent's.
 - **Child session.** A delegate's own pi session, kept apart from the sessions the human resumes.
-- **Staged files.** A delegate's task message and **brief** for one start, written beside its child session under the session id and the start's **ref**, for it to read.
+- **Staged files.** A delegate's task message and **brief** for one start, written beside its child session under the session id and the start's **ref**. For an **ACP owner** or **ACP leaf**, the child pi also stages the system instructions, project context and skills it resolved for its working directory. **agy-hook** reads them only for that directory.
 - **Source stamp.** A hash of the source files that lay out a stored value, such as the owned-work ledger, so a reload can tell whether the code that wrote it changed. An unreadable file's stamp never matches.
 - **Subscribed at.** When, by the monotonic clock, the hc subscription behind a list of terminals began. A live spawn missing from that list counts as lost only if the ledger learned of it before then.
 

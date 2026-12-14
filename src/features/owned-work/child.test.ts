@@ -12,7 +12,7 @@ import * as Str from "effect/String";
 
 import { scratchFolder, spawned } from "#devtools/testing/index.ts";
 import { AgySession, agySessionInPi } from "#src/client/agy/index.ts";
-import { Design, PiCli, piCliLayer, readBriefFile } from "#src/client/pi/index.ts";
+import { Design, PiCli, piCliLayer, readBriefFile, stageAgyContext } from "#src/client/pi/index.ts";
 import { agyPromptOf } from "#src/features/prompt/index.ts";
 import { type ChildRole, atLevel, childExtensions, inheritedEnv, launch, selfFromEnv, withAgentBin } from "./child.ts";
 import { agentFolderEnv } from "./index.ts";
@@ -490,12 +490,15 @@ test("each launch of one ACP leaf session hands agy-hook its own brief, and unst
 			const first = leafOn("antigravity", { name: "relaunched" });
 			const second = { ...first, goal: "Cap the retries at three." };
 
-			yield* Effect.promise(() => Bun.write(`${agentDir}/SYSTEM.md`, "Shared."));
+			const context = { cwd: "/", shared: "Shared.", contextFiles: [], appendSystemPrompt: "" };
+
 			yield* Effect.promise(() => Bun.write(`${agentDir}/roles/leaf.md`, "<role>\nleaf\n</role>"));
 
 			const firstSpec = yield* launchChild({ brief: first, ref: "delegate-1" });
 			const secondSpec = yield* launchChild({ brief: second, ref: "delegate-2" });
 
+			yield* stageAgyContext(briefOf("relaunched", "delegate-1"), context);
+			yield* stageAgyContext(briefOf("relaunched", "delegate-2"), context);
 			yield* pi.unstage({ dir: childSession.dir, id: childSession.id, ref: "delegate-1" });
 
 			const firstPrompt = yield* Effect.flip(agyLeafPrompt(firstSpec.env));
