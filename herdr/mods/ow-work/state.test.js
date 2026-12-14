@@ -77,6 +77,14 @@ test("Trace skips nested examples but keeps real steps at the same indentation",
   expect(stepStates(text)).toEqual([[null, ["open", "text", "done", "open"]]]);
 });
 
+test.each(["- - -", "* * *"])("a thematic break (%s) does not start a list around an indented sample", (rule) => {
+  const text = `## Progress\n${rule}\n\n    ~~~md\n  - [ ] Real.\n- [ ] Next.`;
+
+  const { total, groups } = steps(text);
+  expect(total).toBe(2);
+  expect(groups[0].items.find((item) => item.current)?.text).toBe("Real");
+});
+
 test("a list example can use less indentation than its opening fence", () => {
   const text = "## Progress\n- Example:\n\n    ```md\n  - [ ] Fake.\n    ```\n- [ ] Real.";
 
