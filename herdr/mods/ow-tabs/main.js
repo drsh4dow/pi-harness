@@ -66,16 +66,15 @@ export default class Tabs extends View {
 
   countActions(cx) {
     const folder = this.folder;
+    if (!folder || this.reading) return;
+    const request = {};
+    this.reading = request;
     cx.spawn(async (cx) => {
-      // A failed read keeps the last count: the badge never drops to nothing because the file could not be read.
-      let text = null;
-      try {
-        text = folder ? await readTextFile(`${folder}/STATE.md`) : null;
-      } catch {
-        return;
-      }
+      const text = await readTextFile(`${folder}/STATE.md`).catch(() => null);
+      if (this.reading !== request) return;
+      this.reading = null;
       const count = text ? waitingCount(text) : 0;
-      if (folder !== this.folder || count === this.actions) return;
+      if (count === this.actions) return;
       this.actions = count;
       cx.notify();
     });
@@ -86,6 +85,8 @@ export default class Tabs extends View {
     const folder = stateFolder();
     if (folder !== this.folder) {
       this.folder = folder;
+      this.actions = 0;
+      this.reading = null;
       this.countActions(cx);
     }
     const space = spaces().find(p => p.active);

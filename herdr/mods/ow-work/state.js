@@ -1,36 +1,44 @@
 const plain = (text) => text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1");
 
 function lines(text) {
-  let fence = null, section = null;
-  return text.split("\n").map((line) => {
+  let fence = null, section = null, waiting = false;
+  return text.split(/\r?\n/).map((line) => {
     const match = line.match(/^\s*(`{3,}|~{3,})\s*(.*)$/);
     const fenced = fence !== null || match !== null;
     if (fence === null && match) fence = match[1];
     else if (fence !== null && match && match[2] === "" && match[1].startsWith(fence)) fence = null;
-    if (!fenced && line.startsWith("## ")) section = line.trimEnd();
-    return { line, fenced, section };
+    const heading = !fenced && line.match(/^(#{1,6})(?:\s|$)/);
+    if (heading) {
+      const name = line.trimEnd();
+      if (heading[1].length <= 2) section = name;
+      waiting = name === "## Waiting on you" || (section === "## Progress" && name === "### Waiting on you");
+    }
+    return { line, fenced, section, heading, waiting };
   });
 }
-
-const inSection = (text, name) => lines(text).filter((l) => l.section === name).slice(1);
 
 export function waiting(text) {
   const items = [];
   let item = null;
-  for (const { line, fenced } of inSection(text, "## Waiting on you")) {
-    const lead = fenced ? null : line.match(/^- \*\*(.+?)\*\*\s*(.*)$/);
-    if (lead) { item = { title: plain(lead[1]).replace(/\.$/, ""), body: [lead[2]] }; items.push(item); continue; }
-    if (!fenced && line.startsWith("- ")) { item = null; continue; }
-    item?.body.push(line);
+  for (const { line, fenced, section, heading, waiting } of lines(text)) {
+    if (!waiting || heading) { item = null; continue; }
+    const bullet = !fenced && line.match(/^[-*+]\s+(\S.*)$/);
+    if (!bullet) { item?.body.push(line); continue; }
+    if (section !== "## Progress" && !/^- \*\*.+?\*\*/.test(line)) { item = null; continue; }
+    const lead = bullet[1].match(/^\*\*(.+?)\*\*\s*(.*)$/);
+    item = { title: plain(lead?.[1] ?? bullet[1]).replace(/\.$/, ""), body: [lead?.[2] ?? ""] };
+    items.push(item);
   }
   return items.map((i) => ({ title: i.title, body: i.body.join("\n").trim() }));
 }
 
 export function steps(text) {
   const groups = [];
-  let group = null;
-  for (const { line } of inSection(text, "## Steps")) {
-    if (!line.trim()) continue;
+  let group = null, title = "Todo";
+  for (const { line, fenced, section, waiting } of lines(text)) {
+    if (section !== "## Steps" && section !== "## Progress") continue;
+    if (fenced || waiting || !line.trim() || line.trimEnd() === section) continue;
+    if (section === "## Progress") title = "Progress";
     const heading = line.match(/^###\s+(.*)$/);
     if (heading) { group = { name: plain(heading[1]), items: [] }; groups.push(group); continue; }
     if (!group) { group = { name: null, items: [] }; groups.push(group); }
@@ -43,7 +51,7 @@ export function steps(text) {
   const items = groups.flatMap((g) => g.items).filter((i) => i.state !== "text");
   const current = items.find((i) => i.state === "open");
   if (current) current.current = true;
-  return { groups, total: items.length, resolved: items.filter((i) => i.state !== "open").length };
+  return { title, groups, total: items.length, resolved: items.filter((i) => i.state !== "open").length };
 }
 
 export function trail(text) {
