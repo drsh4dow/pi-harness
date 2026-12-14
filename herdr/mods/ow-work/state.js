@@ -2,15 +2,24 @@ const plain = (text) => text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/`([^`]+)`/
 
 function lines(text) {
   let fence = null, section = null, waiting = false;
+  const listIndents = [];
   return text.split(/\r?\n/).map((line) => {
-    if (fence && line.trim() && !line.startsWith(fence.indent)) fence = null;
-    const match = line.match(/^([ \t]*)(`{3,}|~{3,})\s*(.*)$/);
+    const content = line.trimStart();
+    const depth = line.length - content.length;
+    if (fence && content && depth < fence.indent) fence = null;
+    if (!fence && content) {
+      while (listIndents.length && depth < listIndents.at(-1)) listIndents.pop();
+      const bullet = content.match(/^(?:[-*+]|\d+[.)])[ \t]+/);
+      if (bullet) listIndents.push(depth + bullet[0].length);
+    }
+    const match = content.match(/^(`{3,}|~{3,})\s*(.*)$/);
     const fenced = fence !== null || match !== null;
     if (!fence && match) {
-      const indent = /^ {0,3}$/.test(match[1]) ? "" : match[1];
-      fence = { indent, marker: match[2] };
-    } else if (fence && match && !match[3] && match[2].startsWith(fence.marker)) {
-      if (/^ {0,3}$/.test(match[1].slice(fence.indent.length))) fence = null;
+      const parent = depth >= 4 ? listIndents.at(-1) ?? 0 : 0;
+      const indent = /^ {0,3}$/.test(line.slice(parent, depth)) ? parent : depth;
+      fence = { indent, marker: match[1] };
+    } else if (fence && match && !match[2] && match[1].startsWith(fence.marker)) {
+      if (/^ {0,3}$/.test(line.slice(fence.indent, depth))) fence = null;
     }
     const heading = !fenced && line.match(/^(#{1,6})(?:\s|$)/);
     if (heading) {

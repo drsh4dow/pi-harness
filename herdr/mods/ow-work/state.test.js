@@ -77,6 +77,13 @@ test("Trace skips nested examples but keeps real steps at the same indentation",
   expect(stepStates(text)).toEqual([[null, ["open", "text", "done", "open"]]]);
 });
 
+test("a list example can use less indentation than its opening fence", () => {
+  const text = "## Progress\n- Example:\n\n    ```md\n  - [ ] Fake.\n    ```\n- [ ] Real.";
+
+  expect(steps(text).total).toBe(1);
+  expect(steps(text).groups[0].items.at(-1)).toMatchObject({ text: "Real", current: true });
+});
+
 test("fenced checkboxes and headings cannot add legacy steps or end an action", () => {
   const text = "## Waiting on you\n~~~md\n## Steps\n- **Example.**\n~~~\n- **Reply.**\n## Steps\n```\n- [ ] Example.\n```\n";
   expect(waitingCount(text)).toBe(1);
