@@ -68,7 +68,9 @@ once instead of reaching what listens on the host's loopback.
 A run whose driver in the service dies outright, by `kill -9` of that process or `systemctl --user stop` of its unit,
 leaves no process, but two things on disk: the run folder, with the link `home/.pi/agent/auth.json` to your
 `auth.json`, and the run's runtime folder `$TMPDIR/pi-driver/pi-driver-<pid>-<tag>`, which holds a dead socket and a
-link to your `systemd/`. Both are safe to delete: removing a link leaves what it points to as it is.
+link to your `systemd/`. Both are safe to delete: removing a link leaves what it points to as it is. Use a private
+`TMPDIR` of at most 15 characters, such as one from `mktemp -d /var/tmp/pXXXX`, or the terminal core's socket path
+exceeds Linux's 107-byte limit.
 
 Every pi of the run starts through the run's `pi` wrapper, which refuses to start in any working folder outside the
 run folder, so every working folder pi names holds the run's id. After every run, the driver exits 2 naming each
@@ -95,7 +97,7 @@ scenario that did not pass prints its log's path. It exits 0 when every scenario
 matches no scenario included.
 
 `run-all.ts` finds scenarios under `src/` by file name with `Bun.Glob`, so there is no list to edit. A
-`*.live.scenario.ts` file is live: it needs a real model, as compaction and the merge gate do, so it runs only with
+`*.live.scenario.ts` file is live: it needs a real model, as compaction does, so it runs only with
 `--live`, which a name needs too. Every other `*.scenario.ts` file is fast: it talks to a local scripted model and
 spends no model calls.
 
@@ -166,6 +168,8 @@ as `compaction`.
   `providers` replaces the run's `models` entries of those names, so each pi can talk to its own mock endpoints. It
   shares the run's HOME and terminal core. It returns a `Root` plus its `project` folder and `session`, and prints no
   progress.
+- `run.spawnTui(request)` starts a TUI pi in a PTY under `<run>/pis/<name>`, in a scope, and returns a `TuiRoot`. It
+  writes `pty.raw.log` and `pty.plain.log`. `devtools/driver/tty/tty.ts` defines `TuiRequest`, `TuiKey`, and `TuiRoot`.
 - `play` may also use Effect's `FileSystem` and `Path`. It gets no process spawner, so `run.exec` is the only way to
   start a command.
 
