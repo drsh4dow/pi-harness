@@ -7,6 +7,8 @@ import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { lastFolder } from "#src/features/state-folder/index.ts";
+
 export const Details = Schema.Struct({
 	narrative: Schema.String,
 	readFiles: Schema.Array(Schema.String),
@@ -104,6 +106,13 @@ export const priorOf = ({
 	readonly branch: ReadonlyArray<SessionEntry>;
 	readonly previousSummary: string | undefined;
 }): Prior => {
+	const previous = Arr.findLastIndex(branch, (entry) => entry.type === "compaction");
+	const before = Option.flatMap(previous, (index) => lastFolder(Arr.take(branch, index)));
+
+	if (Option.isSome(before) && !Option.contains(lastFolder(branch), before.value)) {
+		return { narrative: Option.none(), files: { readFiles: [], modifiedFiles: [] } };
+	}
+
 	const ours = Arr.getSomes(Arr.map(branch, (entry) => decodeHarnessCompaction(entry)));
 
 	return Option.match(Arr.last(ours), {

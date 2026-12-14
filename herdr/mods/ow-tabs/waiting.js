@@ -10,7 +10,7 @@ export function waitingCount(text) {
     if (heading) {
       const name = line.trimEnd();
       if (heading[1].length <= 2) section = name;
-      waiting = name === "## Waiting on you" || (section === "## Progress" && name === "### Waiting on you");
+      waiting = section === "## Waiting on you" || (section === "## Progress" && name === "### Waiting on you");
     }
     if (!waiting) continue;
     const bullet = section === "## Progress" ? /^[-*+]\s+\S/ : /^- \*\*.+?\*\*/;

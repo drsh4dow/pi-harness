@@ -14,7 +14,7 @@ export const validFolder = (home: string) => (folder: string) => {
 	return (
 		Str.startsWith("/")(home) &&
 		Str.startsWith(prefix)(folder) &&
-		/^[\w.-]+\/[\w.-]+$/u.test(relative) &&
+		/^[^/\p{Cc}]+\/[^/\p{Cc}]+$/u.test(relative) &&
 		!/(?:^|\/)\.{1,2}(?:\/|$)/u.test(relative)
 	);
 };
@@ -69,6 +69,12 @@ export const readState = Effect.fn("readState")(
 
 		if (Str.isEmpty(Str.trim(text))) {
 			return yield* Effect.fail(`${path} is empty`);
+		}
+
+		if (/^## Progress\s*$/mu.test(text) && !/^## (?:Agreement|Destination)\s*$/mu.test(text)) {
+			return yield* Effect.fail(
+				`${path} has progress but no agreement. Recover the agreement from the original exchange.`,
+			);
 		}
 
 		return Option.some(text);

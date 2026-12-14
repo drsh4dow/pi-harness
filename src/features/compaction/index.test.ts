@@ -75,6 +75,35 @@ test.each(anchorRows)("$name", (row) =>
 	),
 );
 
+test("a failed summary after switching work cannot restore the previous work's narrative", () =>
+	run(
+		Effect.gen(function* () {
+			const session = sessionWithTask();
+			const env = { ...rootEnv, HOME: scratch };
+			const fs = yield* FileSystem.FileSystem;
+
+			session.appendCustomEntry(entryKind, { folder: `${project}/first` });
+
+			const first = yield* compact({
+				env,
+				event: eventFor({ session, fileOps: readA }),
+				ctx: answering(reply({ text: "ALPHA_ONLY" })).ctx,
+			});
+
+			record({ session, entry: first });
+			yield* fs.makeDirectory(`${project}/second`, { recursive: true });
+			yield* fs.writeFileString(`${project}/second/STATE.md`, "## Agreement\nUse CSV.");
+			session.appendCustomEntry(entryKind, { folder: `${project}/second` });
+
+			const { prompts, ctx } = answering(reply({ text: "", stopReason: "error" }));
+			const second = yield* compact({ env, event: eventFor({ session, fileOps: ops({}) }), ctx });
+
+			expect(Arr.join(prompts, "")).not.toContain("ALPHA_ONLY");
+			expect(second.summary).not.toContain("ALPHA_ONLY");
+			expect(second.summary).toContain("Use CSV.");
+		}),
+	));
+
 test("the task carries the parent's answers in order, without deleted text, wakes or retained input", () =>
 	run(
 		Effect.gen(function* () {

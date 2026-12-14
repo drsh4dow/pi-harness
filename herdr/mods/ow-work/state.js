@@ -11,7 +11,7 @@ function lines(text) {
     if (heading) {
       const name = line.trimEnd();
       if (heading[1].length <= 2) section = name;
-      waiting = name === "## Waiting on you" || (section === "## Progress" && name === "### Waiting on you");
+      waiting = section === "## Waiting on you" || (section === "## Progress" && name === "### Waiting on you");
     }
     return { line, fenced, section, heading, waiting };
   });
@@ -39,7 +39,7 @@ export function steps(text) {
     if (section !== "## Steps" && section !== "## Progress") continue;
     if (fenced || waiting || !line.trim() || line.trimEnd() === section) continue;
     if (section === "## Progress") title = "Progress";
-    const heading = line.match(/^###\s+(.*)$/);
+    const heading = line.match(/^#{3,6}\s+(.*)$/);
     if (heading) { group = { name: plain(heading[1]), items: [] }; groups.push(group); continue; }
     if (!group) { group = { name: null, items: [] }; groups.push(group); }
     const item = line.match(/^\s*[-*]\s+\[([ xX-])\]\s+(?:(\d+)\.\s+)?(.*)$/);
