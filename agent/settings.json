@@ -1,7 +1,7 @@
 {
   "lastChangelogVersion": "1.9.0",
-  "defaultProvider": "antigravity",
-  "defaultModel": "gemini-4-neon",
+  "defaultProvider": "openai-codex",
+  "defaultModel": "gpt-6.3-astra",
   "defaultThinkingLevel": "high",
   "defaultTools": [
     "+codemode"
