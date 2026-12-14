@@ -1,6 +1,6 @@
 ---
 name: domain-modeling
-description: Discussing codebase terminology, or editing a GLOSSARY.md.
+description: "Settle terminology or edit a project glossary."
 user-invocable: false
 ---
 
@@ -58,4 +58,4 @@ When a term is resolved, update `GLOSSARY.md` right there. Don't batch these up:
 
 ### Decisions go in commits
 
-When a decision settles, record its why in the body of the commit that makes it, so the **why** skill can recover it later.
+When a decision settles, record its why in the body of the commit that makes it, so a later reader can recover it from history.

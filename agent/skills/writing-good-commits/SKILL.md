@@ -8,11 +8,9 @@ disable-model-invocation: true
 
 A reader meets a commit months later in `git log`, `git blame`, or `git bisect`, with the diff and no PR or chat. The subject names the change. The body holds only the why the code cannot carry.
 
-Edit the prose with the **unslop** skill. Read its `SKILL.md` in full and apply it.
-
 ## Size
 
-- Put one logical change in each commit, unless a project demands a slow gate before every commit, where **principle-sequence-verifiable-units** makes the whole work one commit. Two changes in one file are two commits.
+- Put one logical change in each commit. Two changes in one file are two commits. If the project runs a slow gate before every commit, group the work into one verifiable commit.
 - A fix that follows a review is a new commit on top.
 - Move or rename code in its own commit, with no edits mixed in.
 
@@ -27,7 +25,7 @@ Use `type(scope): subject`, at most 72 characters.
 
 ## Body
 
-Most commits are a subject alone. Write a body only for the why the diff cannot show, which the **why** skill reads back later: an architecture choice and the alternatives you rejected, or a fact from outside the repository that forced the change or shaped it, such as a failure seen in a real run that no test reproduces, a measured number, a dependency's behavior, or a constraint someone set. State it in at most three sentences after a blank line, wrapped at 72 columns. Cite another commit as `abc1234 ("subject")`.
+Most commits are a subject alone. Write a body only for the why the diff cannot show: an architecture choice and the alternatives you rejected, or a fact from outside the repository that forced the change or shaped it, such as a failure seen in a real run that no test reproduces, a measured number, a dependency's behavior, or a constraint someone set. State it in at most three sentences after a blank line, wrapped at 72 columns. Cite another commit as `abc1234 ("subject")`.
 
 ## Trailers
 

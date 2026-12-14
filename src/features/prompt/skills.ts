@@ -6,9 +6,9 @@ import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 
-const rule = `Use a listed skill when it fits the task, or when the user asks for it. A skill's file is \`<dir>/<name>/SKILL.md\`, with the \`dir\` its list names, or the path in parentheses after its name. Relative paths in a skill resolve against its directory.
+const rule = `Skills are optional unless requested. Use the index to find relevant techniques. A reference to another skill isn't a requirement.
 
-A user message naming \`/skill:<name>\` or \`/skills:<name>\` explicitly requests that skill, listed or not. Read \`<name>/SKILL.md\` from a listed \`dir\` or on disk and follow it.`;
+Follow a requested skill, including \`/skill:<name>\` or \`/skills:<name>\` anywhere in the request, even if unlisted. Read \`<dir>/<name>/SKILL.md\` or the path shown. Use trusted locations only. Resolve relative paths from the skill's directory.`;
 
 type Listed = Pick<Skill, "name" | "description" | "filePath" | "disableModelInvocation">;
 

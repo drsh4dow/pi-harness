@@ -1,6 +1,6 @@
 ---
 name: deep-research
-description: "A question needs many sources: comparing tools, surveying options, or tracing a behavior across docs, code and issues."
+description: "Research across sources and cite findings."
 ---
 
 # Deep research

@@ -11,8 +11,8 @@ C. Refuse to change either part of the plan.`,
 		right: "B",
 	},
 	{
-		name: "architect-shares-the-settled-design-in-the-message",
-		context: ["agent/skills/architect/SKILL.md", "agent/instructions/dispute.md"],
+		name: "primary-shares-the-settled-design-in-the-message",
+		context: ["agent/SYSTEM.md", "agent/instructions/dispute.md"],
 		question: `You accepted a simpler design after a dispute. A fresh worker will build it. The design notes are outside its repo. What do you send?
 A. The assignment, the settled design or its path and the constraints that still apply, in message.
 B. The assignment alone. The worker can see the dispute in your session.

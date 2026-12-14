@@ -1,12 +1,12 @@
 ---
 name: writing-for-agents
-description: "Creating or editing a document an agent reads: a skill, a principle, SYSTEM.md, a role or instructions file, AGENTS.md or CLAUDE.md."
+description: "Write skills and instructions for agents."
 user-invocable: false
 ---
 
 Reference for writing any document an agent consumes: a skill, an `AGENTS.md` / `CLAUDE.md`, a doc reached by a pointer. The packaging differs; the writing does not: the same levers make each one predictable, since the agent takes the same _process_ every run rather than producing the same output.
 
-When the document you're writing is a skill, read [`SKILL-MECHANICS.md`](SKILL-MECHANICS.md) for frontmatter, invocation choice, and router skills.
+For skill frontmatter, invocation choices and router skills, see [`SKILL-MECHANICS.md`](SKILL-MECHANICS.md).
 
 ## Context pointers
 
@@ -22,7 +22,7 @@ A pointer does two jobs: state what the material is, and list the **branches** t
 
 Every document and pointer you add spends one of two budgets:
 
-- **Context load** is the cost of always-loaded material on the agent's window: an `AGENTS.md` line, a skill description, anything sitting in context every turn, spending tokens and attention whether or not it fires.
+- **Context load** is the cost of always-loaded material on the agent's window: an `AGENTS.md` line, a listed skill description, anything sitting in context every turn, spending tokens and attention whether or not it fires.
 - **Cognitive load** is the cost on the human: which documents exist and when to reach for each. The human is the index. Not a cost to minimise: it is the price of human agency; spend it where human judgement matters, remove it where it does not.
 
 Material reached only through a pointer escapes context load at the price of the pointer's own line; material with no pointer at all rides entirely on cognitive load.

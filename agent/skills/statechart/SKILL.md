@@ -1,6 +1,6 @@
 ---
 name: statechart
-description: Check a TLA+ model of a flow, protocol or service and draw it as a Mermaid statechart with the shortest path to each state that breaks a rule, or chart a Lean 4 proof's lemmas and proof tree with each unproven gap. Use when asked for a statechart, to show a bug as a path through states, or to explain or audit a Lean 4 proof.
+description: "Draw a statechart from TLA+ or inspect a Lean proof."
 ---
 
 # Statechart
@@ -105,4 +105,4 @@ Give the operator each chart, its Mermaid text, and the command to regenerate th
 
 When a TLA+ model describes code, replay each bug path against the real code as a test or live repro, one step per action. If a bug does not occur, treat the model as wrong until you prove otherwise.
 
-When the model checks code that will change again, run the **create-formal-verification-skill** skill, so the project keeps the model and the check reruns.
+If the user wants to keep the model and rerun the check, `/skill:create-formal-verification-skill` can package it for this project.

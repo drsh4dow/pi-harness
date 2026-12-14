@@ -30,7 +30,7 @@ test("the catalog lists reframe and sharpen but leaves explicit-only skills out"
 		expect(shown).toContain(`- ${name}:`);
 	}
 
-	for (const name of ["correct", "ketchup-video", "reflect"]) {
+	for (const name of ["arena", "interrogate", "swarm", "unslop", "technical-writing", "ketchup-video", "reflect"]) {
 		expect(names).toContain(name);
 		expect(shown).not.toContain(`- ${name}:`);
 	}

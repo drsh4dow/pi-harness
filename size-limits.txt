@@ -1,5 +1,4 @@
 GLOSSARY.md 8000 the single-context domain glossary AGENTS.md names, design.md Item 6, until 2027-03-08
-docs/upstream/pstack-differences.md 7500 the upstream pstack sync ledger, design.md Item 6, until 2027-03-08
 devtools/oxlint/anti-slop/vendor/eslint-stylistic/padding-line-between-statements.ts 6647 vendored anti-slop copy that changes only through its upstream install script, until 2027-03-08
 agent/skills/dunstify/templates/typescript/tools/oxlint/anti-slop/vendor/eslint-stylistic/padding-line-between-statements.ts 6647 vendored anti-slop copy the dunstify kit ships, until 2027-03-08
 agent/skills/statechart/scripts/lean/Extract.lean 14598 shipped skill script outside the code map, until 2027-03-08

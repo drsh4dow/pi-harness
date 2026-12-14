@@ -1,11 +1,13 @@
 ---
 name: create-verification-skill
-description: "Drove a UI, CLI or service by hand because the project has no `verify-*` skill, or asked for a verification skill: generate one that drives the app the way a user does."
+description: "Turn manual CLI, app or service checks into a verification skill on request."
 ---
 
 # Create a verification skill
 
-Every serious project needs a scripted way to drive the real app and prove behavior: launch it, exercise a feature the way a user would, and capture evidence. This skill generates that as a project-local skill (`.pi/skills/verify-<app>/`) tailored to the repo. You write the generator's output for the next agent, not for a human: it will be read cold, mid-task, by an agent that has never seen the app.
+Create a project-local skill (`.pi/skills/verify-<app>/`) only when the user asks for one. A manual verification run alone calls for reporting the result and evidence, not writing a skill.
+
+The generated skill launches the real app, exercises a feature the way a user would and captures evidence. You write the generator's output for the next agent, not for a human: it will be read cold, mid-task, by an agent that has never seen the app.
 
 ## 1. Interview the repo, not the user
 
@@ -40,4 +42,4 @@ Run its own instructions end to end once: launch, doctor, drive ONE mapped featu
 
 ## 5. Offer the maintenance loop
 
-Point the user at the **maintain-verification-skill** skill for keeping the map honest as the app changes. Suggest a cadence only if they ask.
+Point the user at `/skill:maintain-verification-skill` for keeping the map honest as the app changes. Suggest a cadence only if they ask.

@@ -1,6 +1,6 @@
 ---
 name: codebase-design
-description: "Dunst's layout and deep-module words. Deciding where new or moved code goes, designing a module's interface or seam, or another skill needs these words."
+description: "Dunst layout, deep modules and interface design."
 user-invocable: false
 ---
 
@@ -81,7 +81,7 @@ An exception, such as a file over the cap or a rule off for one file, is narrow 
 
 ## Why lives in code
 
-Say each reason with a name, a type, an assertion, a test or an issue. A decision or a fact from outside the repo goes in the commit body. Leave an existing comment in place until `/skill:no-comments` moves its reason to one of those homes and deletes it.
+Say each reason with a name, a type, an assertion, a test or an issue. A decision or a fact from outside the repo goes in the commit body. Before deleting a comment, move any reason the next reader still needs to one of those homes.
 
 ## Deep modules
 

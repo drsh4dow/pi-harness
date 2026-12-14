@@ -1,6 +1,6 @@
 ---
 name: web-docs
-description: About to rely on a library API whose behavior may differ by version, or a library question needs its docs, types or changelog at the version this project uses.
+description: "Check library docs, types and changes at a specific version."
 ---
 
 # Docs at the right version

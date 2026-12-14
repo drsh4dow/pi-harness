@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: "Fixing a bug with an obvious cheap local check, or asked for TDD or a regression test: one that fails before the fix and passes after it."
+description: "Write a regression test that fails before the bug fix."
 ---
 
 # TDD Bug Fix
