@@ -1,4 +1,4 @@
-export { agentFileText, markdownIn, skillFilesIn } from "./agent-files/index.ts";
+export { agentFileText, markdownIn, type MarkdownFile, skillFilesIn } from "./agent-files/index.ts";
 
 export {
 	checkSelection,

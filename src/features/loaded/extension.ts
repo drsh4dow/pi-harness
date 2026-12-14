@@ -6,10 +6,10 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { agyProvider } from "#src/client/agy/index.ts";
-import { agentDir, piHost } from "#src/client/pi/index.ts";
+import { piHost } from "#src/client/pi/index.ts";
 import { labelTerminal, ownTerminal } from "#src/client/terminals/index.ts";
 import { type Index, inContext } from "./context.ts";
-import { type GuideFile, guideFilesIn, loadGuides } from "./guides.ts";
+import { skillIndex } from "./guides.ts";
 import { type ContextLabel, contextLabelOf, labelKey, labelText, publishContext } from "./label.ts";
 
 const skillPrefix = "skill:";
@@ -17,8 +17,7 @@ const skillPrefix = "skill:";
 const skillFiles = (commands: ReadonlyArray<SlashCommandInfo>) =>
 	Arr.map(
 		Arr.filter(commands, (command) => command.source === "skill"),
-		(command): GuideFile => ({
-			kind: "skill",
+		(command) => ({
 			name: Str.startsWith(skillPrefix)(command.name) ? Str.slice(skillPrefix.length)(command.name) : command.name,
 			path: command.sourceInfo.path,
 		}),
@@ -34,20 +33,6 @@ interface Publisher {
 	index: Option.Option<Index>;
 	published: string;
 }
-
-const guideFiles = Effect.fn("guideFiles")(function* (commands: ReadonlyArray<SlashCommandInfo>) {
-	const principles = yield* guideFilesIn("principle", `${agentDir()}/principles`);
-	const playbooks = yield* guideFilesIn("playbook", `${agentDir()}/playbooks`);
-
-	return [...skillFiles(commands), ...principles, ...playbooks];
-});
-
-const load = Effect.fn("load")(function* (publisher: Publisher, commands: ReadonlyArray<SlashCommandInfo>) {
-	const files = yield* guideFiles(commands);
-	const index = yield* loadGuides(files);
-
-	publisher.index = Option.some(index);
-});
 
 const refresh = Effect.fn("refresh")(function* (publisher: Publisher, ctx: ExtensionContext) {
 	if (ctx.model?.provider === agyProvider) {
@@ -85,11 +70,15 @@ export const loaded = (pi: Pick<ExtensionAPI, "on" | "getCommands">) => {
 	const run = <Failure>(effect: Effect.Effect<void, Failure, NodeServices.NodeServices>) =>
 		host.run(Effect.ignore(effect, { log: "Warn" }));
 
-	const reload = (ctx: ExtensionContext) => {
-		const loadThenRefresh = Effect.andThen(load(publisher, pi.getCommands()), refresh(publisher, ctx));
+	const reload = (ctx: ExtensionContext) =>
+		run(
+			Effect.gen(function* () {
+				const index = yield* skillIndex(skillFiles(pi.getCommands()));
+				publisher.index = Option.some(index);
 
-		return run(loadThenRefresh);
-	};
+				yield* refresh(publisher, ctx);
+			}),
+		);
 
 	pi.on("session_start", (_event, ctx) => reload(ctx));
 	pi.on("turn_end", (_event, ctx) => run(refresh(publisher, ctx)));

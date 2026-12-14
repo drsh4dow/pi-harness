@@ -55,23 +55,26 @@ export default class Skills extends View {
     const count = (kind) => new Set(loaded.filter((g) => g.kind === kind).map((g) => g.path)).size;
     const available = agents[0]?.context.available;
     // Icon and numbers only, so the header fits a narrow panel; the icons match the kinds on the rows, and the tooltip names them.
-    const stat = (kind, label) => {
+    const stats = Object.keys(ICON).flatMap((kind) => {
+      const n = count(kind);
       const total = available?.[kind];
-      return h_flex().id(`stat-${kind}`).flex_none().gap(4).items_center()
-        .tooltip(total !== undefined ? `${count(kind)} of ${total} ${label} in context` : `${count(kind)} ${label} in context`)
+      if (kind !== "skill" && !n && !total) return [];
+      const showTotal = total !== undefined && total >= n;
+      return [h_flex().id(`stat-${kind}`).flex_none().gap(4).items_center()
+        .tooltip(`${n}${showTotal ? ` of ${total}` : ""} ${kind}s in context`)
         .child(svg(ICON[kind]).size(12).text_color(kindColor(t, kind)))
-        .child(div().text_color(t.foreground).child(String(count(kind))))
-        .when(total !== undefined, (el) => el.child(div().text_color(t.dim).child(`/ ${total}`)));
-    };
+        .child(div().text_color(t.foreground).child(String(n)))
+        .when(showTotal, (el) => el.child(div().text_color(t.dim).child(`/ ${total}`)))];
+    });
     return h_flex().h(42).flex_none().px(14).gap(12).items_center().border_b(1).border_color(t.border)
       .child(div().font_semibold().child("Skills"))
       .child(div().flex_1())
-      .child(h_flex().gap(10).text_size(11).child(stat("skill", "skills")).child(stat("principle", "principles")).child(stat("playbook", "playbooks")));
+      .child(h_flex().gap(10).text_size(11).children(stats));
   }
 
   empty(t, title, body) {
     return v_flex().flex_1().items_center().justify_center().gap(6).p(24)
-      .child(h_flex().gap(6).text_color(t.dim).child(svg(ICON.skill).size(16)).child(svg(ICON.principle).size(16)).child(svg(ICON.playbook).size(16)))
+      .child(svg(ICON.skill).size(16).text_color(t.dim))
       .child(div().text_color(t.muted).font_semibold().child(title))
       .child(div().text_size(12).text_color(t.dim).text_center().max_w(240).child(body));
   }
@@ -115,9 +118,9 @@ export default class Skills extends View {
     this.track(root?.address ?? null, agents, cx);
     const loaded = agents.some((a) => a.context.loaded.length > 0) || this.leaving.size > 0;
     const body = agents.length === 0
-      ? this.empty(t, "No pi agent here", "Focus a pi terminal to see the skills, principles and playbooks in its context.")
+      ? this.empty(t, "No pi agent here", "Focus a pi terminal to see the skills in its context.")
       : !loaded
-        ? this.empty(t, "Nothing in context", `${plural(agents.length, "agent")} running. Skills, principles and playbooks show here as they are read.`)
+        ? this.empty(t, "Nothing in context", `${plural(agents.length, "agent")} running. Skills show here as they are read.`)
         : v_flex().id("skills-list").flex_1().min_h(0).overflow_y_scrollbar().p(10).gap(14)
           .children(this.timeline(t, agents));
     return v_flex().id("skills").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border)

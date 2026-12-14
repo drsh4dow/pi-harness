@@ -1,6 +1,6 @@
 export { type GuideKind, Loaded, loadedFrom } from "./context.ts";
 
-export { type GuideFile, guideFilesIn, loadGuides, readGuides } from "./guides.ts";
+export { type GuideFile, guideFilesIn, readGuides, skillIndex } from "./guides.ts";
 
 export { loaded } from "./extension.ts";
 

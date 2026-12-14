@@ -36,16 +36,8 @@ const bodyOf = (name: string) =>
 		"\n",
 	);
 
-const guides = {
-	"principles/type-system-discipline.md": `---\nwhen: Writing typed code.\n---\n\n${bodyOf("type-system-discipline")}\n`,
-	"principles/model-the-domain.md": `---\nwhen: Naming a data shape.\n---\n\n${bodyOf("model-the-domain")}\n`,
-	"skills/typescript-best-practices/SKILL.md": `---\nname: typescript-best-practices\ndescription: Editing a .ts file.\n---\n\n${bodyOf("typescript-best-practices")}\n`,
-	"skills/writing-good-commits/SKILL.md": `---\nname: writing-good-commits\ndescription: Committing.\n---\n\n${bodyOf("writing-good-commits")}\n`,
-	"playbooks/code-simplification.md": `---\nwhen: Before a commit.\n---\n\n${bodyOf("code-simplification")}\n`,
-};
-
 const agentFiles = {
-	...guides,
+	"skills/tdd/SKILL.md": `---\nname: tdd\ndescription: Fixing a bug.\n---\n\n${bodyOf("tdd")}\n`,
 	"SYSTEM.md": "You operate inside the harness.\n",
 };
 
@@ -407,7 +399,7 @@ test("SessionStart injects nothing when the brief file is missing", () =>
 
 const decodeContext = Schema.decodeEffect(Schema.fromJsonString(ContextLabel));
 
-test("PostToolUse labels the terminal with the guides in context, web skills included, the tool result included, and only on success", () =>
+test("PostToolUse labels user, project and web skills from the transcript and successful tool results, ignoring old guides", () =>
 	runTest(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -415,17 +407,26 @@ test("PostToolUse labels the terminal with the guides in context, web skills inc
 			const socket = `${scratch}/post.sock`;
 			const lines = yield* fakeHc({ socket, reply: '{"result":{"address":"t1"}}' });
 			const session = workerOf(world, { HC_TERMINAL_ID: "t1", HC_TERMINAL_SOCKET: socket });
-			const guide = `${world.agentDir}/principles/model-the-domain.md`;
-			const read = { name: "read_file", args: { Path: guide } };
-			const guideRead = numbered(guides["principles/model-the-domain.md"]);
+			const project = `${world.root}/work/.pi/skills/verify/SKILL.md`;
+			const prior = bodyOf("verify");
+			const transcript = yield* encode({ type: "USER_INPUT", content: prior });
+
+			yield* writeFile(project, prior);
+			yield* writeFile(world.transcript, transcript);
+			yield* writeFile(`${world.agentDir}/principles/retired.md`, bodyOf("retired"));
+			yield* writeFile(`${world.agentDir}/playbooks/verify.md`, prior);
+
+			const skill = `${world.agentDir}/skills/tdd/SKILL.md`;
+			const read = { name: "read_file", args: { Path: skill } };
+			const skillRead = numbered(agentFiles["skills/tdd/SKILL.md"]);
 			const webFolder = yield* Effect.fromOption(Arr.head(webSkillPaths));
 			const webSkill = `${webFolder}/web-docs/SKILL.md`;
 			const webSkillText = yield* fs.readFileString(webSkill);
 			const webSkillRead = numbered(webSkillText);
 
 			const answers = yield* Effect.all([
-				session.post(commandOf("echo hello"), "hello"),
-				session.post(read, guideRead),
+				session.post(commandOf("echo hello"), bodyOf("retired")),
+				session.post(read, skillRead),
 				session.failed(read, "no such file"),
 				session.post({ name: "read_file", args: { Path: webSkill } }, webSkillRead),
 			]);
@@ -438,23 +439,17 @@ test("PostToolUse labels the terminal with the guides in context, web skills inc
 				(text) => decodeContext(text),
 			);
 
-			const available = { skill: 5, principle: 2, playbook: 1 };
-
-			const loaded: Loaded = {
-				kind: "principle",
-				name: "model-the-domain",
-				path: guide,
-				state: "full",
-				by: "agent",
-			};
+			const available = { skill: 5, principle: 0, playbook: 0 };
+			const user: Loaded = { kind: "skill", name: "verify", path: project, state: "full", by: "person" };
+			const loaded: Loaded = { kind: "skill", name: "tdd", path: skill, state: "full", by: "agent" };
 
 			const webLoaded: Loaded = { kind: "skill", name: "web-docs", path: webSkill, state: "full", by: "agent" };
 
 			expect({ answers, targets }).toEqual({ answers: ["{}", "{}", "{}", "{}"], targets: ["terminal.label t1"] });
 			expect(contexts).toEqual([
-				{ loaded: [], available },
-				{ loaded: [loaded], available },
-				{ loaded: [webLoaded], available },
+				{ loaded: [user], available },
+				{ loaded: [user, loaded], available },
+				{ loaded: [user, webLoaded], available },
 			]);
 		}).pipe(Effect.scoped),
 	));
@@ -463,7 +458,7 @@ test("PostToolUse answers without a label when the session has no hc terminal or
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("post-no-hc");
-			const read = { name: "read_file", args: { Path: `${world.agentDir}/principles/model-the-domain.md` } };
+			const read = { name: "read_file", args: { Path: `${world.agentDir}/skills/tdd/SKILL.md` } };
 
 			const answers = yield* Effect.all([
 				workerOf(world).post(read, "text"),

@@ -13,8 +13,9 @@ import {
 	transcriptTexts,
 	withoutLineNumbers,
 } from "#src/client/agy/index.ts";
+import { skillFilesIn } from "#src/client/pi/index.ts";
 import { wrapChecks } from "#src/features/checks/index.ts";
-import { contextLabelOf, guideFilesIn, loadGuides, loadedFrom, publishContext } from "#src/features/loaded/index.ts";
+import { contextLabelOf, loadedFrom, publishContext, skillIndex } from "#src/features/loaded/index.ts";
 import { agyPromptOf } from "#src/features/prompt/index.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
 import { variable } from "#src/primitives/env.ts";
@@ -43,21 +44,6 @@ export const sessionStart: Handlers<HookServices>["SessionStart"] = ({ input, en
 		return { injectSteps: [{ systemMessage: { systemMessage: prompt } }] };
 	}).pipe(Effect.orDie);
 
-const guideFilesOf = ({ agentDir, cwd }: { readonly agentDir: string; readonly cwd: string }) =>
-	Effect.map(
-		Effect.all(
-			[
-				guideFilesIn("principle", `${agentDir}/principles`),
-				guideFilesIn("playbook", `${agentDir}/playbooks`),
-				guideFilesIn("skill", `${agentDir}/skills`),
-				guideFilesIn("skill", `${cwd}/.pi/skills`),
-				...Arr.map(webSkillPaths, (folder) => guideFilesIn("skill", folder)),
-			],
-			{ concurrency: "unbounded" },
-		),
-		Arr.flatten,
-	);
-
 const checked = ({ agentDir, env }: Call<"PreToolUse">, call: PiCall): HookOutput["PreToolUse"] => {
 	const wrapped = wrapChecks({ bin: `${agentDir}/bin/check`, env })(call.input.command);
 
@@ -81,8 +67,9 @@ export const preToolUse: Handlers<HookServices>["PreToolUse"] = (event) =>
 	}).pipe(Effect.orDie);
 
 const contextLabel = Effect.fn("contextLabel")(function* (event: Call<"PostToolUse">) {
-	const files = yield* guideFilesOf({ agentDir: event.agentDir, cwd: event.input.cwd });
-	const index = yield* loadGuides(files);
+	const folders = [`${event.agentDir}/skills`, `${event.input.cwd}/.pi/skills`, ...webSkillPaths];
+	const files = yield* Effect.forEach(folders, skillFilesIn, { concurrency: "unbounded" });
+	const index = yield* skillIndex(Arr.flatten(files));
 	const transcript = yield* transcriptTexts(event.input.transcriptPath);
 
 	const loaded = loadedFrom({

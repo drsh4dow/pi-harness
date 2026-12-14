@@ -6,7 +6,7 @@ import * as Function from "effect/Function";
 import * as Str from "effect/String";
 
 import { assistantReply, readResult } from "#devtools/testing/index.ts";
-import { type Seen, guidesOf, inContext, indexOf, loadedFrom } from "./context.ts";
+import { type Seen, inContext, indexOf, loadedFrom } from "./context.ts";
 
 const body = (name: string) =>
 	Arr.makeBy(10, (line) => `Line ${String(line)} of the ${name} guide, long enough to mark it.`);
@@ -14,16 +14,12 @@ const body = (name: string) =>
 const file = (name: string, lines: ReadonlyArray<string>) =>
 	`---\nname: ${name}\n---\n\n# ${name}\n\n${Arr.join(lines, "\n")}\n`;
 
-const tdd = { kind: "skill" as const, name: "tdd", path: "/skills/tdd/SKILL.md", text: file("tdd", body("tdd")) };
+const skill = (name: string) => ({ name, path: `/skills/${name}/SKILL.md`, text: file(name, body(name)) });
 
-const lever = {
-	kind: "principle" as const,
-	name: "build-the-lever",
-	path: "/principles/build-the-lever.md",
-	text: file("build-the-lever", body("lever")),
-};
+const tdd = skill("tdd");
+const lever = skill("build-the-lever");
 
-const index = () => indexOf(guidesOf([tdd, lever]));
+const index = () => indexOf([tdd, lever]);
 
 const ask = (session: SessionManager, text: string) =>
 	session.appendMessage({ role: "user", content: text, timestamp: 0 });
@@ -47,7 +43,7 @@ test("a guide read whole is in context, loaded by the agent", () => {
 
 test("a ranged read is partial until the rest arrives", () => {
 	const session = SessionManager.inMemory();
-	const lines = body("lever");
+	const lines = body(lever.name);
 	toolResult(session, Arr.join(Arr.take(lines, 4), "\n"));
 
 	expect(loaded(session)).toEqual([{ name: "build-the-lever", state: "partial", by: "agent" }]);
@@ -79,7 +75,7 @@ test("lines two guides share mark neither", () => {
 	const session = SessionManager.inMemory();
 	toolResult(session, one.text);
 
-	const sharing = indexOf(guidesOf([one, two]));
+	const sharing = indexOf([one, two]);
 
 	expect(inContext({ index: sharing, entries: session.buildSessionProjection().entries })).toEqual([]);
 });
@@ -137,7 +133,6 @@ test("a guide with quotes and tabs, returned inside a script's JSON, still loads
 	const lines = Arr.makeBy(10, (line) => `Line ${String(line)} says "run it"\tand is long enough to mark it.`);
 
 	const quoted = {
-		kind: "skill" as const,
 		name: "quoted",
 		path: "/skills/quoted/SKILL.md",
 		text: file("quoted", lines),
@@ -152,7 +147,7 @@ test("a guide with quotes and tabs, returned inside a script's JSON, still loads
 
 	const session = SessionManager.inMemory();
 	toolResult(session, `{"path":"${quoted.path}","content":"${escaped}"}`);
-	const alone = indexOf(guidesOf([quoted]));
+	const alone = indexOf([quoted]);
 
 	expect(inContext({ index: alone, entries: session.buildSessionProjection().entries })).toEqual([
 		{ kind: "skill", name: "quoted", path: quoted.path, state: "full", by: "agent" },
@@ -177,7 +172,7 @@ const loadedFromTexts = (seen: ReadonlyArray<Seen>) =>
 	Arr.map(loadedFrom({ index: index(), seen }), ({ name, state, by }) => ({ name, state, by }));
 
 test("texts seen outside a pi session load guides by the same rules: whole, partial, quoted, and by whom", () => {
-	const lines = body("lever");
+	const lines = body(lever.name);
 	const firstLines = Arr.join(Arr.take(lines, 4), "\n");
 	const restLines = Arr.join(Arr.drop(lines, 4), "\n");
 	const quoted = Arr.join(Arr.take(lines, 2), "\n");
