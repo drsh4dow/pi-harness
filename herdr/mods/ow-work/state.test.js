@@ -63,6 +63,14 @@ test("ungrouped Progress content after a grouped legacy Steps section gets its o
   expect(stepStates(text)).toEqual([["Feature", ["done"]], [null, ["open", "text"]], ["Next", ["open"]]]);
 });
 
+test("an indented code sample cannot hide later progress or actions", () => {
+  const text = "    ```\n\n## Progress\n- [ ] Next.\n### Waiting on you\n- **Reply.**\n";
+
+  expect(stepStates(text)).toEqual([[null, ["open"]]]);
+  expect(waiting(text)).toEqual([{ title: "Reply", body: "" }]);
+  expect(waitingCount(text)).toBe(1);
+});
+
 test("fenced checkboxes and headings cannot add legacy steps or end an action", () => {
   const text = "## Waiting on you\n~~~md\n## Steps\n- **Example.**\n~~~\n- **Reply.**\n## Steps\n```\n- [ ] Example.\n```\n";
   expect(waitingCount(text)).toBe(1);

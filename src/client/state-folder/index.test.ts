@@ -32,12 +32,17 @@ test("progress needs an Agreement or legacy Destination heading outside fenced e
 	run(
 		Effect.gen(function* () {
 			const example = "## Progress\nRecord shape:\n```md\n## Agreement\nGoal.\n```\n";
-			const tilde = "## Progress\n~~~\n## Destination\n~~~\n";
+			const tilde = "## Progress\n   ~~~\n## Destination\n   ~~~\n";
+			const indented = "    ```\n\n## Progress\nNext.\n";
 			const agreement = "## Agreement\nGoal.\n## Progress\n```md\n## Notes\n```\n";
 			const legacy = "## Destination\nGoal.\n## Progress\nNext.\n";
 			const fencedProgress = "## Notes\n```\n## Progress\n```\n";
 
-			const failures = [yield* refusal("example", example), yield* refusal("tilde", tilde)];
+			const failures = [
+				yield* refusal("example", example),
+				yield* refusal("tilde", tilde),
+				yield* refusal("indented", indented),
+			];
 
 			const records = [
 				yield* read("agreement", agreement),
@@ -45,7 +50,7 @@ test("progress needs an Agreement or legacy Destination heading outside fenced e
 				yield* read("fenced-progress", fencedProgress),
 			];
 
-			expect(Arr.map(failures, Str.includes("has progress but no agreement"))).toEqual([true, true]);
+			expect(Arr.map(failures, Str.includes("has progress but no agreement"))).toEqual([true, true, true]);
 			expect(records).toEqual([agreement, legacy, fencedProgress]);
 		}),
 	));
