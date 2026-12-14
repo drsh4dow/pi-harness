@@ -84,8 +84,8 @@ const snapshotBytes = (snapshot: string) =>
 const check = (w: ReturnType<typeof world>) =>
 	run("bun", [snapshotScript, "check", manifest, w.snapshot, "--repo", w.checkout], w.env);
 
-const seed = (w: ReturnType<typeof world>, runDir: string) =>
-	run("sh", [seedScript, "--dry-run", w.snapshot, w.agent, runDir, "60"], w.env);
+const seed = (w: ReturnType<typeof world>, runDir: string, agent = w.agent) =>
+	run("sh", [seedScript, "--dry-run", w.snapshot, agent, runDir, "60"], w.env);
 
 const launch = (w: ReturnType<typeof world>, runDir: string, agent = w.agent) =>
 	run("sh", [seedScript, w.snapshot, agent, runDir, "60"], w.env);
@@ -190,7 +190,7 @@ test("a seeded root reaches its agent folder through ~/.pi/agent, also when the 
 	expect(readdirSync(placed)).toEqual(["skills"]);
 });
 
-test("a seeded run folder whose ~/.pi/agent holds another agent folder is refused before anything is seeded or started, also on a dry run", () => {
+test("a seeded run folder whose ~/.pi/agent holds something else, or an agent folder with no skills, is refused before anything is seeded or started, also on a dry run", () => {
 	const w = world();
 	save(w);
 	const runDir = join(w.root, "run");
@@ -200,19 +200,43 @@ test("a seeded run folder whose ~/.pi/agent holds another agent folder is refuse
 	writeFileSync(join(runDir, "project", "mine.txt"), "mine\n");
 	writeFileSync(join(state, "STATE.md"), "mine\n");
 	writeFileSync(join(runDir, "prompt.txt"), "mine\n");
-	const before = snapshotBytes(runDir);
-	const link = join(runDir, "home", ".pi", "agent");
-	mkdirSync(dirname(link));
+	const dotPi = join(runDir, "home", ".pi");
+	const link = join(dotPi, "agent");
 	const other = join(w.root, "other");
 	mkdirSync(other);
+	const noSkills = join(w.checkout, "devtools");
+	mkdirSync(noSkills);
+	const cases: [named: string, agent: string, place: () => void][] = [
+		[link, w.agent, () => symlinkSync(other, link)],
+		[link, w.agent, () => symlinkSync(join(w.root, "missing"), link)],
+		[
+			link,
+			w.agent,
+			() => {
+				mkdirSync(link);
+				writeFileSync(join(link, "kept"), "kept\n");
+			},
+		],
+		[
+			link,
+			w.agent,
+			() => {
+				rmSync(dotPi, { recursive: true });
+				writeFileSync(dotPi, "kept\n");
+			},
+		],
+		[noSkills, noSkills, () => {}],
+	];
 
-	for (const target of [other, join(w.root, "missing")]) {
-		rmSync(link, { force: true });
-		symlinkSync(target, link);
+	for (const [named, agent, place] of cases) {
+		rmSync(dotPi, { recursive: true, force: true });
+		mkdirSync(dotPi);
+		place();
+		const before = snapshotBytes(runDir);
 		for (const start of [seed, launch]) {
-			const refused = start(w, runDir);
+			const refused = start(w, runDir, agent);
 			expect(refused.status).toBe(2);
-			expect(refused.output).toContain(link);
+			expect(refused.output).toContain(named);
 			expect(snapshotBytes(runDir)).toEqual(before);
 		}
 	}
