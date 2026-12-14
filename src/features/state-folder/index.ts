@@ -10,10 +10,12 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import { type Static, Type } from "typebox";
 
 import { type PiHost, piHost, toolResult } from "#src/client/pi/index.ts";
@@ -35,16 +37,31 @@ const decodeEntry = Schema.decodeUnknownOption(
 export const lastFolder = (branch: ReadonlyArray<SessionEntry>) =>
 	Arr.findLast(branch, (entry) => decodeEntry(entry)).pipe(Option.map(({ data }) => data.folder));
 
+declare global {
+	var piStateLabelLock: Semaphore.Semaphore | undefined;
+}
+
+globalThis.piStateLabelLock ??= Semaphore.makeUnsafe(1);
+
+const inOrder = Semaphore.withPermit(globalThis.piStateLabelLock);
+
 const publish = (env: Env, folder: string) =>
 	Effect.gen(function* () {
 		const terminal = yield* ownTerminal;
 
-		if (Option.isSome(terminal)) {
-			yield* labelTerminal({ terminal: terminal.value, labels: { [entryKind]: folder } });
+		if (Option.isNone(terminal) || terminal.value === "") {
+			return true;
 		}
+
+		return yield* labelTerminal({ terminal: terminal.value, labels: { [entryKind]: folder } });
 	}).pipe(
 		Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(env)),
-		Effect.catchCause((cause) => Effect.logWarning(cause)),
+		Effect.timeout("1 second"),
+		Effect.catchCause((cause) => {
+			const message = `Herdr state label update failed: ${String(Cause.squash(cause))}`;
+
+			return Effect.as(Effect.logWarning(message), false);
+		}),
 	);
 
 type Session = Pick<ExtensionContext["sessionManager"], "getBranch" | "getSessionId">;
@@ -84,14 +101,16 @@ const select = Effect.fn("select")(function* ({ env, pi, session }: SelectionCon
 		pi.appendEntry(entryKind, { folder });
 	}
 
-	yield* publish(env, folder);
-
+	const published = yield* publish(env, folder);
 	const current = session.getSessionId();
 	const record = Option.getOrNull(text);
+	const selected = `Selected in session: ${current}\n${folder}/STATE.md\n${record ?? "New work. Write the agreement and progress here."}`;
+	const details = { folder, session: current, record };
+	const warning = "Herdr may still show the previous work. Select the same folder again to retry the label update.";
 
 	return toolResult({
-		text: `Selected in session: ${current}\n${folder}/STATE.md\n${record ?? "New work. Write the agreement and progress here."}`,
-		json: { folder, session: current, record },
+		text: published ? selected : `${warning}\n${selected}`,
+		json: published ? details : { ...details, warning },
 		isError: false,
 	});
 });
@@ -109,6 +128,7 @@ export const selectWork = (
 		execute: (_id, input, signal) =>
 			context.host.run(
 				select(context, input).pipe(
+					inOrder,
 					Effect.orElseSucceed((message) =>
 						toolResult({ text: message, json: { error: message }, isError: true }),
 					),
@@ -132,16 +152,19 @@ interface Pi {
 export const stateFolder = (env: Env) => (pi: Pi) => {
 	const host = piHost(NodeServices.layer);
 
-	const restore = ({ sessionManager }: Branch) => {
-		const selected = lastFolder(sessionManager.getBranch()).pipe(
-			Option.filter(validFolder(env["HOME"] ?? "")),
-			Option.getOrElse(() => ""),
-		);
+	const restore = (ctx?: Branch) =>
+		host.run(
+			Effect.suspend(() => {
+				const selected = lastFolder(ctx?.sessionManager.getBranch() ?? []).pipe(
+					Option.filter(validFolder(env["HOME"] ?? "")),
+					Option.getOrElse(() => ""),
+				);
 
-		return host.run(publish(env, selected));
-	};
+				return publish(env, selected);
+			}).pipe(inOrder, Effect.asVoid),
+		);
 
 	pi.on("session_start", (_event, ctx) => restore(ctx));
 	pi.on("session_tree", (_event, ctx) => restore(ctx));
-	pi.on("session_shutdown", () => host.run(publish(env, "")));
+	pi.on("session_shutdown", () => restore());
 };

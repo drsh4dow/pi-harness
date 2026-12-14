@@ -146,8 +146,8 @@ const start = (socket: string, own: typeof Labels.Type, params: RunParams) =>
 const change = (socket: string, method: string, params: Schema.JsonObject & { readonly terminal: TerminalAddress }) =>
 	call(socket)(method, params, Address).pipe(
 		Effect.retry(safely),
-		Effect.catchIf(notFound, () => Effect.void),
-		Effect.ignore({ log: "Warn" }),
+		Effect.tapError((error) => (notFound(error) ? Effect.void : Effect.logWarning(error))),
+		Effect.isSuccess,
 	);
 
 const read = (socket: string) => (terminal: TerminalAddress, history: number) =>
@@ -265,8 +265,8 @@ export const hcLayer = (options: HcOptions): Layer.Layer<Hc> =>
 				labelsOf: (terminal) =>
 					call(socket)("terminal.get", { terminal }, Labelled).pipe(Effect.retry(safely), Effect.map(labelsIn)),
 				follow: Effect.asVoid(subscription),
-				kill: (terminal) => change(socket, "terminal.kill", { terminal }),
-				label: (terminal, labels) => change(socket, "terminal.label", { terminal, labels }),
+				kill: (terminal) => Effect.asVoid(change(socket, "terminal.kill", { terminal })),
+				label: (terminal, labels) => Effect.asVoid(change(socket, "terminal.label", { terminal, labels })),
 				waitForOutput: waitForOutput(socket),
 				read: read(socket),
 				keys: keys(socket),
