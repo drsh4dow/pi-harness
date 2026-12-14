@@ -1,5 +1,6 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Equivalence from "effect/Equivalence";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
@@ -23,7 +24,13 @@ export const merge42 = "gh pr merge 42 --rebase";
 
 export const url42 = "https://github.com/o/r/pull/42";
 
-export const pinned = `pr merge ${url42} --rebase --match-head-commit ${firstHead}`;
+const pinnedArgv = ["pr", "merge", url42, "--rebase", "--match-head-commit", firstHead];
+
+export const pinned = Arr.join(pinnedArgv, " ");
+
+const sameArgv = Arr.makeEquivalence(Equivalence.String);
+
+export const isPinnedMerge = ({ argv }: { readonly argv: ReadonlyArray<string> }) => sameArgv(argv, pinnedArgv);
 
 export const dialog42 = [
 	"Confirm gh pr merge (rebase) for o/r#42",
@@ -93,7 +100,8 @@ export const counted = <Value, Failure, Services>({ run, name, expected, act }: 
 		const ghAfter = yield* readGhTrace(fakes);
 		const gitAfter = yield* readGitTrace(fakes);
 		const gh = Arr.drop(ghAfter, ghBefore.length);
-		const merged = Arr.map(mergeCallsOf(gh), ({ argv }) => Arr.join(argv, " "));
+		const merges = mergeCallsOf(gh);
+		const merged = Arr.map(merges, ({ argv }) => `[${Arr.join(argv, "][")}]`);
 		const views = viewCallsOf(gh).length;
 		const otherGh = gh.length - views - merged.length;
 		const pushes = pushesOf(Arr.drop(gitAfter, gitBefore.length)).length;
@@ -103,7 +111,7 @@ export const counted = <Value, Failure, Services>({ run, name, expected, act }: 
 		tally.push(rowOf(name, seen));
 		yield* run.say({ case: name, ...seen, merged });
 		yield* run.check(
-			callsText(seen) === callsText(wanted) && Arr.every(merged, (merge) => merge === pinned),
+			callsText(seen) === callsText(wanted) && Arr.every(merges, isPinnedMerge),
 			`${name}: ${callsText(wanted)} (saw ${callsText(seen)}: [${Arr.join(merged, "; ")}])`,
 		);
 

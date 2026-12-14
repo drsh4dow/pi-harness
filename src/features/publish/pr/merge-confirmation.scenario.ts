@@ -22,6 +22,7 @@ import {
 	counted,
 	dialog42,
 	fakesOf,
+	isPinnedMerge,
 	merge42,
 	pinned,
 	pr42,
@@ -254,6 +255,12 @@ const native = Effect.fn("native")(function* (run: Run) {
 		);
 	});
 
+	const pendingAfter = replied(tui, "b4-ready-then-pending", exactly);
+
+	yield* setPrViews({ fakes, views: [FakePrViewSpec.open(pr42), FakePrViewSpec.pending(pr42)] });
+	yield* counted({ run, name: "b4-ready-then-pending after 42", expected: { views: 2 }, act: pendingAfter });
+	yield* refusedWith(run, "b4-ready-then-pending", "o/r#42 has checks that still run.");
+
 	yield* setPrViews({ fakes, views: [FakePrViewSpec.noChecks(pr42)] });
 	yield* exact(run, tui, { id: "b4-nochecks" });
 	yield* setPrViews({ fakes, views: [FakePrViewSpec.approved(pr42)] });
@@ -439,14 +446,15 @@ const negativeControls = Effect.fn("negativeControls")(function* (run: Run) {
 
 const allCalls = Effect.fn("allCalls")(function* (run: Run) {
 	const calls = yield* readGhTrace(fakesOf(run));
-	const merges = Arr.map(mergeCallsOf(calls), ({ argv }) => Arr.join(argv, " "));
+	const merges = mergeCallsOf(calls);
 	const views = viewCallsOf(calls).length;
 	const others = Arr.filter(calls, ({ argv }) => argv[1] !== "view" && argv[1] !== "merge");
+	const allMerges = Arr.map(merges, ({ argv }) => `[${Arr.join(argv, "][")}]`);
 
 	yield* printTally(run);
-	yield* run.say({ ghCalls: calls.length, prView: views, allMerges: merges });
+	yield* run.say({ ghCalls: calls.length, prView: views, allMerges });
 	yield* run.check(
-		merges.length === 4 && Arr.every(merges, (merge) => merge === pinned),
+		merges.length === 4 && Arr.every(merges, isPinnedMerge),
 		`the run sent four pinned merges, b2-exact, b4-nochecks, b4-failverdict and b2-agy (it sent ${String(merges.length)})`,
 	);
 	yield* run.check(
