@@ -148,8 +148,14 @@ const session = (run: Run) => run.waitFor("the primary's session", "10 seconds",
 
 const resume = Effect.fn("resume")(function* (run: Run, work: typeof folder | typeof missing, expected: string) {
 	const result = yield* call(run.root, `Resume ${work}.`, select("resume", work));
-	const { entries } = yield* session(run);
+	const { entries, id } = yield* session(run);
 	const last = Arr.last(results(entries));
+	const request = Arr.last(model.asked());
+
+	yield* run.check(
+		Option.exists(request, ({ system }) => Str.includes(`Current session: ${id}`)(system)),
+		`the system prompt identifies ${id} independently of the record`,
+	);
 
 	yield* run.check(
 		Arr.some(model.asked(), ({ tools }) => Arr.contains(tools, "select_work")),
@@ -177,6 +183,12 @@ const compact = Effect.fn("compact")(function* (run: Run, record: string) {
 		yield* run.root.prompt(prompt);
 
 		const next = Arr.last(model.asked());
+		const { id } = yield* session(run);
+
+		yield* run.check(
+			Option.exists(next, ({ system }) => Str.includes(`Current session: ${id}`)(system)),
+			`compaction preserves current session identity ${id}`,
+		);
 
 		yield* run.check(
 			Option.exists(next, ({ task, last }) => last === prompt && Str.includes(record)(task)),

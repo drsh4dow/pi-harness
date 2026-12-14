@@ -37,27 +37,27 @@ test("start selects without writing; opening a legacy record twice reads the lat
 			const fs = yield* FileSystem.FileSystem;
 			const session = SessionManager.inMemory();
 			const choose = selection(session);
-			const path = `${folder("work")}/STATE.md`;
+			const path = `${folder("c++")}/STATE.md`;
 
-			const started = yield* choose(".pi/work", "start");
+			const started = yield* choose(".pi/c++", "start");
 			const created = yield* fs.exists(path);
 
 			expect(started.isError).toBeFalse();
 			expect(created).toBeFalse();
 
-			yield* fs.makeDirectory(folder("work"), { recursive: true });
+			yield* fs.makeDirectory(folder("c++"), { recursive: true });
 
 			for (const record of ["## Destination\nKeep this\n", "## Agreement\nKeep this too\n"]) {
 				yield* fs.writeFileString(path, record);
-				const reply = yield* choose(".pi/work", "resume");
+				const reply = yield* choose(".pi/c++", "resume");
 				const disk = yield* fs.readFileString(path);
 
-				expect(reply.details).toEqual({ session: session.getSessionId(), folder: folder("work"), record });
+				expect(reply.details).toEqual({ session: session.getSessionId(), folder: folder("c++"), record });
 				expect(disk).toBe(record);
 			}
 
 			expect(session.getBranch()).toHaveLength(1);
-			expect(lastFolder(session.getBranch())).toEqual(Option.some(folder("work")));
+			expect(lastFolder(session.getBranch())).toEqual(Option.some(folder("c++")));
 		}),
 	));
 
@@ -72,10 +72,21 @@ test("missing, unreadable and out-of-scope records leave the original selection 
 			yield* fs.makeDirectory(folder("large"), { recursive: true });
 			yield* fs.writeFileString(`${folder("large")}/STATE.md`, Str.repeat(12_001)("é"));
 			yield* fs.symlink(home, folder("link"));
+			yield* fs.makeDirectory(folder("incomplete"));
+			yield* fs.writeFileString(`${folder("incomplete")}/STATE.md`, "## Progress\nAn obsolete plan.");
 			yield* fs.makeDirectory(folder("other"));
 			yield* fs.symlink(`${folder("large")}/STATE.md`, `${folder("other")}/STATE.md`);
 
-			for (const name of ["../escape", "a/..", ".pi/./work", "/root", ".pi/link", ".pi/other", ".pi/large"]) {
+			for (const name of [
+				"../escape",
+				"a/..",
+				".pi/./work",
+				"/root",
+				".pi/link",
+				".pi/other",
+				".pi/incomplete",
+				".pi/large",
+			]) {
 				expect((yield* choose(name, "start")).isError).toBeTrue();
 			}
 

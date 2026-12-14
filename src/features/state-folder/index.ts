@@ -57,8 +57,9 @@ const Selection = Type.Object({
 });
 
 export const workGuidelines = [
-	"For long work, select its project/work folder. On pickup, resume it read-only before updating progress. If unclear, check this project's history or ask. Skip this for routine tasks.",
-	"In STATE.md keep ## Agreement (goal, constraints, what counts as done, questions and answers with session and entry IDs). Keep superseded decisions and cite what changed them. Edit ## Progress separately: evidence, stale assumptions, unfinished work and next action. List decisions I owe you as bullets under ### Waiting on you there.",
+	"For long work, select its project/work folder. Use a new session for a different project. On pickup, resume it read-only before updating progress. If unclear, check this project's history or ask. Skip this for routine tasks.",
+	"In STATE.md keep ## Agreement: goal, constraints, what counts as done and amendments. Cite the session and entry IDs, including both your question and my reply for a terse answer. Retain superseded decisions. Quote publication permissions with their scope.",
+	"Edit ## Progress separately: evidence, stale assumptions, unfinished work and next action. List decisions I owe you as bullets under ### Waiting on you there.",
 ];
 
 interface SelectionContext {
@@ -88,7 +89,7 @@ const select = Effect.fn("select")(function* ({ env, pi, session }: SelectionCon
 	const record = Option.getOrNull(text);
 
 	return toolResult({
-		text: `Current session: ${current}\n${folder}/STATE.md\n${record ?? "New work. Write the agreement and progress here."}`,
+		text: `Selected in session: ${current}\n${folder}/STATE.md\n${record ?? "New work. Write the agreement and progress here."}`,
 		json: { folder, session: current, record },
 		isError: false,
 	});
@@ -101,7 +102,7 @@ export const selectWork = (
 		name: "select_work",
 		label: "Select work",
 		description: "Select long-running work for this session branch and read its STATE.md for compaction and Herdr.",
-		promptGuidelines: workGuidelines,
+		promptGuidelines: [`Current session: ${context.session.getSessionId()}`, ...workGuidelines],
 		executionMode: "sequential",
 		parameters: Selection,
 		execute: (_id, input, signal) =>

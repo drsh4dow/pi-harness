@@ -233,6 +233,13 @@ const checkBoundaries = (run: Run) =>
 		const requests = script.asked();
 		const sent = (task: string) => Arr.filter(requests, (request) => request.task === task);
 		const limited = [...sent(levelThreeTask), ...sent(readOnlyTask)];
+		const workers = [...sent(levelTwoTask), ...limited];
+
+		yield* run.check(
+			Arr.some(sent(start), (request) => hasTool(request, "select_work")) &&
+				Arr.every(workers, (request) => !hasTool(request, "select_work")),
+			"only the primary can select work",
+		);
 
 		yield* run.check(
 			Arr.isReadonlyArrayNonEmpty(sent(readOnlyTask)) &&

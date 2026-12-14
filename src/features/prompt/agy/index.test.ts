@@ -124,6 +124,7 @@ test.each(cases)(
 				expect(Str.includes("write_file")(prompt)).toBe(editable);
 				expect(Str.includes("edit_file")(prompt)).toBe(editable);
 				expect(Str.includes("ow delegate")(prompt)).toBe(delegate);
+				expect(Str.includes("ow select_work")(prompt)).toBe(env === root);
 				expect(Str.includes("<rules>")(prompt)).toBe(delegate);
 				expect(Str.includes("--model")(prompt)).toBe(delegate);
 				expect(prompt).not.toMatch(

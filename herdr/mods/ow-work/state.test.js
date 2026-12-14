@@ -28,6 +28,13 @@ test.each([
   }).toEqual({ ...want, badge: want.titles.length });
 });
 
+test("legacy waiting items may sit under subheadings", () => {
+  const text = "## Waiting on you\n### Blockers\n- **Sign off.**\n### Later\n- **Pick a date.**\n## Steps\n- **Not a decision.**";
+
+  expect(waitingCount(text)).toBe(2);
+  expect(waiting(text).map((item) => item.title)).toEqual(["Sign off", "Pick a date"]);
+});
+
 test("Progress separates waiting items from checkboxes and stops each item at the next heading", () => {
   const text = `## Progress
 - [x] Read the CSV.
@@ -47,6 +54,7 @@ test("Progress separates waiting items from checkboxes and stops each item at th
   ]);
   expect(waitingCount(text)).toBe(2);
   expect(steps(text)).toMatchObject({ resolved: 1, total: 2 });
+  expect(stepStates(text)).toEqual([[null, ["done"]], ["Notes", ["text", "open"]]]);
 });
 
 test("fenced checkboxes and headings cannot add legacy steps or end an action", () => {
