@@ -38,6 +38,7 @@ const headlessRoot = (w: ReturnType<typeof world>, agent = w.agent) => {
 };
 
 const reply = (w: ReturnType<typeof world>) => readFileSync(join(w.run, "reply.txt"), "utf8");
+const entries = (dir: string) => (existsSync(dir) ? readdirSync(dir, { recursive: true }) : null);
 
 afterEach(() => {
 	for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
@@ -51,34 +52,37 @@ test("a root reaches its agent folder through ~/.pi/agent as through PI_CODING_A
 	expect(reply(w)).toBe(`${w.agent}\n${w.agent}\n`);
 });
 
-test("a run folder whose ~/.pi/agent holds something else, or a missing agent folder, is refused before anything starts, and the run folder stays as it was", () => {
+test("a run folder whose ~/.pi or ~/.pi/agent holds something else, or a missing agent folder, is refused before anything starts, and the run folder stays as it was", () => {
 	const w = world();
-	const link = join(w.run, "home", ".pi", "agent");
+	const dotPi = join(w.run, "home", ".pi");
+	const link = join(dotPi, "agent");
 	const other = join(w.root, "other");
 	const missing = join(w.root, "missing");
 	mkdirSync(other);
-	const cases: [named: string, agent: string, place: () => void][] = [
-		[link, w.agent, () => symlinkSync(other, link)],
-		[
-			link,
-			w.agent,
-			() => {
-				mkdirSync(link);
-				writeFileSync(join(link, "kept"), "");
-			},
-		],
-		[missing, missing, () => {}],
-	];
-	for (const [named, agent, place] of cases) {
-		rmSync(w.run, { recursive: true, force: true });
-		mkdirSync(dirname(link), { recursive: true });
-		place();
-		const before = readdirSync(w.run, { recursive: true });
+	const expectRefused = (named: string, agent = w.agent) => {
+		const before = entries(w.run);
 		const done = headlessRoot(w, agent);
 		expect(done.status).toBe(2);
 		expect(done.output).toContain(named);
-		expect(readdirSync(w.run, { recursive: true })).toEqual(before);
-	}
+		expect(entries(w.run)).toEqual(before);
+	};
+
+	expectRefused(missing, missing);
+
+	mkdirSync(dotPi, { recursive: true });
+	symlinkSync(other, link);
+	expectRefused(link);
+
+	rmSync(link);
+	mkdirSync(link);
+	writeFileSync(join(link, "kept"), "");
+	expectRefused(link);
+
+	rmSync(dotPi, { recursive: true });
+	writeFileSync(dotPi, "kept");
+	expectRefused(link);
+	expect(readFileSync(dotPi, "utf8")).toBe("kept");
+
 	expect(existsSync(w.started)).toBe(false);
 	expect(readdirSync(other)).toEqual([]);
 });
@@ -86,7 +90,7 @@ test("a run folder whose ~/.pi/agent holds something else, or a missing agent fo
 test("an agent folder placed at the run folder's ~/.pi/agent is used as it is", () => {
 	const w = world();
 	const placed = join(w.run, "home", ".pi", "agent");
-	mkdirSync(join(w.run, "home", ".pi"), { recursive: true });
+	mkdirSync(dirname(placed), { recursive: true });
 	renameSync(w.agent, placed);
 	expect(headlessRoot(w, placed).output).toContain("exit 0");
 	expect(reply(w)).toBe(`${placed}\n${placed}\n`);
