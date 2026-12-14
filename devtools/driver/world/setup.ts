@@ -42,9 +42,11 @@ export const modelsOf = (input: {
 	return Rec.union(theirs, { providers }, replaced);
 };
 
+type Env = Readonly<Record<string, string>>;
+
 export interface Setup {
 	readonly offline?: boolean;
-	readonly rootEnv?: Readonly<Record<string, string>>;
+	readonly rootEnv?: Env | ((run: { readonly folder: string; readonly env: Env }) => Env);
 	readonly settings?: Schema.JsonObject;
 	readonly models?: Readonly<Record<string, Schema.JsonObject>>;
 	readonly files?: (run: { readonly home: string; readonly project: string }) => Files;

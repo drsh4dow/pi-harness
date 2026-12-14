@@ -3,6 +3,7 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
@@ -249,7 +250,9 @@ export const openWorld = (input: {
 		}
 
 		const { humanHome, env: isolated } = yield* envOf(layout, input.own);
-		const env = { ...isolated, ...input.setup.rootEnv };
+		const { rootEnv = {} } = input.setup;
+		const own = Predicate.isFunction(rootEnv) ? rootEnv({ folder: layout.folder, env: isolated }) : rootEnv;
+		const env = { ...isolated, ...own };
 
 		yield* Effect.forEach([layout.agent, layout.bin, layout.probe, layout.project, layout.sessions], (folder) =>
 			fs.makeDirectory(folder, { recursive: true }),
