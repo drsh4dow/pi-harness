@@ -34,11 +34,14 @@ test("terminal output reads as its plain text, however the stream splits it into
 
 const env = { PATH: Bun.env["PATH"] ?? "", TERM: "xterm-256color" };
 
+const openIn = (folder: string, script: string) =>
+	openTty({ argv: ["sh", "-c", script], cwd: folder, env, cols: 80, rows: 24, folder });
+
 const opened = (script: string) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const folder = yield* fs.makeTempDirectoryScoped();
-		const tty = yield* openTty({ argv: ["sh", "-c", script], cwd: folder, env, cols: 80, rows: 24, folder });
+		const tty = yield* openIn(folder, script);
 
 		return { fs, folder, tty };
 	});
@@ -118,6 +121,35 @@ test("waitFor fails as soon as the program exits without showing what it waits f
 		}),
 	));
 
+test("waitFor reports a failure to record the output, not a missing match", () =>
+	run(
+		Effect.gen(function* () {
+			const { tty } = yield* opened("mkdir pty.raw.log; echo done");
+
+			const failure = yield* Effect.flip(tty.waitFor("done", "10 seconds", Str.includes("done")));
+
+			expect(failure.message).toMatch(/^could not record the terminal output: .*\/pty\.raw\.log/u);
+		}),
+	));
+
+test("waitFor waits out the caller's deadline for output still being recorded after the program exits", () =>
+	run(
+		Effect.gen(function* () {
+			const { fs, folder, tty } = yield* opened("mkfifo pty.raw.log; echo done");
+
+			yield* tty.exited;
+
+			const failure = yield* Effect.flip(tty.waitFor("done", "3 seconds", Str.includes("done")));
+
+			yield* fs.open(`${folder}/pty.raw.log`, { flag: "r+" });
+
+			const screen = yield* tty.waitFor("done", "10 seconds", Str.includes("done"));
+
+			expect(failure.message).toMatch(/^timed out after 3 s waiting for done; /u);
+			expect(screen).toBe("done\n");
+		}),
+	));
+
 const pidOf = (screen: string) => Number(/pid (?<pid>\d+)/u.exec(screen)?.groups?.["pid"]);
 
 const started = (script: string) =>
@@ -153,6 +185,31 @@ test(
 		),
 	{ timeout: 20_000 },
 );
+
+test("closing the scope records what the program prints as it stops", () =>
+	run(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const folder = yield* fs.makeTempDirectoryScoped();
+
+			yield* Effect.scoped(
+				Effect.gen(function* () {
+					const tty = yield* openIn(
+						folder,
+						"trap 'echo stopping; exit 3' TERM; echo ready; while :; do read -r line; done",
+					);
+
+					yield* tty.waitFor("ready", "10 seconds", Str.includes("ready"));
+				}),
+			);
+
+			const logs = yield* Effect.forEach([`${folder}/pty.plain.log`, `${folder}/pty.raw.log`], (file) =>
+				fs.readFileString(file),
+			);
+
+			expect(Arr.map(logs, Str.includes("stopping"))).toEqual([true, true]);
+		}),
+	));
 
 const fakePi = `#!/bin/sh
 printf 'cwd=%s\\nagent=%s\\nterm=%s mark=%s\\nargs=%s\\n' "$PWD" "$PI_CODING_AGENT_DIR" "$TERM" "$MARK" "$*"
