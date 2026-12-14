@@ -1,16 +1,14 @@
 import { expect, test } from "bun:test";
 
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 
-import { readResult, scratchFolder, spawned } from "#devtools/testing/index.ts";
+import { scratchFolder, spawned } from "#devtools/testing/index.ts";
 import { agyBaseModel, agyProvider } from "#src/client/agy/index.ts";
-import { inContext } from "./context.ts";
-import { ContextLabel, type Loaded, contextLabelOf, guideFilesIn, labelKey, loadGuides, loadedFrom } from "./index.ts";
+import { ContextLabel, type Loaded, labelKey } from "./index.ts";
 
 const scratch = scratchFolder("loaded");
 
@@ -19,69 +17,6 @@ const lines = (name: string) =>
 		Arr.makeBy(10, (line) => `Line ${String(line)} of the ${name} file, long enough to mark it.`),
 		"\n",
 	);
-
-const playbook = `---\nwhen: Fixing a bug.\n---\n\n# Bug fix\n\n${lines("bug-fix")}\n`;
-const notes = lines("notes");
-
-const playbooksFolder = Effect.gen(function* () {
-	const fs = yield* FileSystem.FileSystem;
-	const dir = `${scratch}/playbooks`;
-
-	yield* fs.makeDirectory(`${dir}/bug-fix`, { recursive: true });
-	yield* fs.writeFileString(`${dir}/bug-fix.md`, playbook);
-	yield* fs.writeFileString(`${dir}/bug-fix/notes.md`, notes);
-
-	return dir;
-});
-
-const sessionReading = (texts: ReadonlyArray<string>) => {
-	const session = SessionManager.inMemory();
-
-	for (const text of texts) {
-		session.appendMessage(readResult(text));
-	}
-
-	return session;
-};
-
-test("a playbook read whole is in context as a playbook, and a reference file in its subfolder is no guide", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const dir = yield* playbooksFolder;
-			const playbooks = yield* guideFilesIn("playbook", dir);
-			const principles = yield* guideFilesIn("principle", `${scratch}/principles`);
-			const index = yield* loadGuides([...principles, ...playbooks]);
-			const { entries } = sessionReading([playbook, notes]).buildSessionProjection();
-			const loaded = inContext({ index, entries });
-
-			expect(Arr.map(loaded, ({ kind, name, state }) => ({ kind, name, state }))).toEqual([
-				{ kind: "playbook", name: "bug-fix", state: "full" },
-			]);
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-test("a skills folder lists each skill as a guide, and texts that hold one put it in the context label", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const dir = `${scratch}/listed-skills`;
-			const skill = `---\nname: tdd\n---\n\n# TDD\n\n${lines("listed tdd")}\n`;
-
-			yield* fs.makeDirectory(`${dir}/tdd`, { recursive: true });
-			yield* fs.writeFileString(`${dir}/tdd/SKILL.md`, skill);
-
-			const skills = yield* guideFilesIn("skill", dir);
-			const playbooksDir = yield* playbooksFolder;
-			const playbooks = yield* guideFilesIn("playbook", playbooksDir);
-			const index = yield* loadGuides([...skills, ...playbooks]);
-			const loaded = loadedFrom({ index, seen: [{ text: skill, by: "agent" }] });
-
-			expect(contextLabelOf({ index, loaded })).toEqual({
-				loaded: [{ kind: "skill", name: "tdd", path: `${dir}/tdd/SKILL.md`, state: "full", by: "agent" }],
-				available: { skill: 1, principle: 0, playbook: 1 },
-			});
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
 
 const fakePi = `
 import { SessionManager } from "@earendil-works/pi-coding-agent";
@@ -155,7 +90,7 @@ const agentFolder = Effect.gen(function* () {
 	yield* fs.makeDirectory(`${agentDir}/extensions`, { recursive: true });
 	yield* fs.writeFileString(skillPath, `---\nname: tdd\n---\n\n# TDD\n\n${lines("tdd")}\n`);
 	yield* fs.writeFileString(`${agentDir}/principles/build-the-lever.md`, `# Lever\n\n${lines("lever")}\n`);
-	yield* fs.writeFileString(`${agentDir}/playbooks/bug-fix.md`, playbook);
+	yield* fs.writeFileString(`${agentDir}/playbooks/bug-fix.md`, lines("tdd"));
 	yield* fs.writeFileString(extensionPath, lines("model"));
 });
 
@@ -167,6 +102,7 @@ const commands = [
 
 const steps: ReadonlyArray<Step> = [
 	{ event: "session_start" },
+	{ read: `${agentDir}/principles/build-the-lever.md` },
 	{ event: "turn_end" },
 	{ read: skillPath },
 	{ event: "turn_end" },
@@ -178,11 +114,11 @@ const steps: ReadonlyArray<Step> = [
 	{ event: "session_shutdown" },
 ];
 
-const runLoaded = (env: Readonly<Record<string, string>>, model?: Model, run: ReadonlyArray<Step> = steps) =>
+const runLoaded = (env: Readonly<Record<string, string>>, model?: Model) =>
 	Effect.gen(function* () {
 		yield* agentFolder;
 
-		const args = yield* encodeArgs({ commands, steps: run, model });
+		const args = yield* encodeArgs({ commands, steps, model });
 
 		const { stdout, stderr, code } = yield* spawned({
 			command: [process.execPath, "-e", fakePi, args],
@@ -196,11 +132,11 @@ const runLoaded = (env: Readonly<Record<string, string>>, model?: Model, run: Re
 		return code === 0 ? yield* decodeLabelled(stdout) : yield* Effect.die(stderr);
 	});
 
-const available = { skill: 1, principle: 1, playbook: 1 };
+const available = { skill: 1, principle: 0, playbook: 0 };
 
 const tddRead: Loaded = { kind: "skill", name: "tdd", path: skillPath, state: "full", by: "agent" };
 
-test("the context label follows turns, /tree moves and compactions, sends only changes, and clears when the session ends", () =>
+test("the label tracks only skills across turns, /tree and compaction, even with old guides installed", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const sent = yield* runLoaded({ HC_TERMINAL_SOCKET: `${scratch}/in-core.sock`, HC_TERMINAL_ID: "t9" });
@@ -229,9 +165,9 @@ const onAgy: Model = { provider: agyProvider, id: agyBaseModel };
 const agySessions = [
 	{ who: "a root", socket: "root-on-agy", env: {} },
 	{
-		who: "an ACP leaf",
-		socket: "leaf-on-agy",
-		env: { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_SLICE: "parser" },
+		who: "an ACP worker",
+		socket: "worker-on-agy",
+		env: { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "worker", PI_OWNED_WORK_SLICE: "parser" },
 	},
 ];
 

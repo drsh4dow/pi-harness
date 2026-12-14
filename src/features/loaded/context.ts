@@ -5,16 +5,18 @@ import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import type { MarkdownFile } from "#src/client/pi/index.ts";
 import { unescaped } from "#src/primitives/text.ts";
 
 const Kind = Schema.Literals(["skill", "principle", "playbook"]);
 
 export type GuideKind = typeof Kind.Type;
 
-export interface Guide {
-	readonly kind: GuideKind;
-	readonly name: string;
-	readonly path: string;
+interface SkillText extends MarkdownFile {
+	readonly text: string;
+}
+
+interface Guide extends MarkdownFile {
 	readonly lines: ReadonlyArray<string>;
 }
 
@@ -45,14 +47,7 @@ const markLines = (text: string) =>
 		(line) => line.length >= minLineLength,
 	);
 
-export const guidesOf = (
-	files: ReadonlyArray<{
-		readonly kind: GuideKind;
-		readonly name: string;
-		readonly path: string;
-		readonly text: string;
-	}>,
-): ReadonlyArray<Guide> => {
+const guidesOf = (files: ReadonlyArray<SkillText>): ReadonlyArray<Guide> => {
 	const bodies = Arr.map(files, (file) => Arr.dedupe(markLines(parseFrontmatter(file.text).body)));
 	const owners = new Map<string, number>();
 
@@ -62,8 +57,7 @@ export const guidesOf = (
 		}
 	}
 
-	return Arr.map(files, ({ kind, name, path }, index) => ({
-		kind,
+	return Arr.map(files, ({ name, path }, index) => ({
 		name,
 		path,
 		lines: Arr.filter(bodies[index] ?? [], (line) => owners.get(line) === 1),
@@ -102,13 +96,17 @@ export interface Index {
 	readonly marksByMessage: WeakMap<AgentMessage, Marks>;
 }
 
-export const indexOf = (guides: ReadonlyArray<Guide>): Index => ({
-	guides,
-	markerByLine: new Map(
-		Arr.flatMap(guides, (guide, guideAt) => Arr.map(guide.lines, (line, lineAt) => [line, { guideAt, lineAt }])),
-	),
-	marksByMessage: new WeakMap(),
-});
+export const indexOf = (files: ReadonlyArray<SkillText>): Index => {
+	const guides = guidesOf(files);
+
+	return {
+		guides,
+		markerByLine: new Map(
+			Arr.flatMap(guides, (guide, guideAt) => Arr.map(guide.lines, (line, lineAt) => [line, { guideAt, lineAt }])),
+		),
+		marksByMessage: new WeakMap(),
+	};
+};
 
 const marksIn = (index: Index, text: string): Marks => {
 	const marks = new Map<Marker["guideAt"], Set<Marker["lineAt"]>>();
@@ -173,7 +171,7 @@ const tally = (index: Index, marked: ReadonlyArray<Marked>): ReadonlyArray<Loade
 
 		return guide === undefined || state === undefined
 			? []
-			: [{ kind: guide.kind, name: guide.name, path: guide.path, state, by }];
+			: [{ kind: "skill", name: guide.name, path: guide.path, state, by }];
 	});
 };
 
