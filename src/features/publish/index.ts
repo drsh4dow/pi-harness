@@ -1,4 +1,4 @@
-export { publishRefusal } from "./gate/index.ts";
+export { publishAllowed, publishRefusal } from "./gate/index.ts";
 
 export { mergeGateCli, prWait } from "./pr/index.ts";
 

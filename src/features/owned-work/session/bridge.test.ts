@@ -143,7 +143,9 @@ const bridged = ({ self = root, servicesFor = servicesOf }: Bridging = {}) =>
 			},
 		};
 
-		const { close } = yield* Effect.acquireRelease(Bridge.opened({ host, path, ctx, tools, env: {} }), () =>
+		const opening = { host, path, ctx, tools, env: {}, confirm: Option.none() };
+
+		const { close } = yield* Effect.acquireRelease(Bridge.opened(opening), () =>
 			Effect.promise(() => host.dispose()),
 		);
 

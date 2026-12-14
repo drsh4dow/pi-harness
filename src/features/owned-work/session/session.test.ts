@@ -14,6 +14,7 @@ import { SourceStamp } from "#src/client/source-stamp/index.ts";
 import { Hc, HerdrApp, Slices } from "#src/client/terminals/index.ts";
 import { Ledger, Transitions } from "#src/features/owned-work/ledger/index.ts";
 import { MonotonicNanos, WorkRef } from "#src/features/owned-work/work.ts";
+import { noRuns } from "./confirm-merge.ts";
 import { take } from "./handover.ts";
 import { type Current, awaitOn, cancelUnless, delegatesDirOf, end, exitsWhenPromptResolves } from "./session.ts";
 
@@ -170,6 +171,7 @@ test("a session that shuts down for a reload is forgotten and closes its bridge 
 		relay: { waiter: Option.none() },
 		ownTerminal: Option.none(),
 		passEnv: {},
+		runs: noRuns(),
 		closeBridge: Effect.sync(() => {
 			bridge.open = false;
 		}),

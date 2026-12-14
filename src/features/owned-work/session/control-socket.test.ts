@@ -21,7 +21,9 @@ type Notify = (message: string, type?: "info" | "warning" | "error") => void;
 const startedIn = (dir: string, notify: Notify = Function.constVoid) => ({
 	cwd: dir,
 	hasUI: false,
-	ui: { notify, setEditorText: Function.constVoid },
+	mode: "tui" as const,
+	signal: undefined,
+	ui: { input: () => Promise.resolve(""), notify, setEditorText: Function.constVoid },
 	model: luna,
 	modelRegistry: {
 		getAll: () => [luna],
@@ -43,6 +45,7 @@ interface Hooks {
 	session_start: (event: SessionStartEvent, ctx: ReturnType<typeof startedIn>) => Promise<void>;
 	input: Unused;
 	agent_start: Unused;
+	agent_end: Unused;
 	agent_before_settle: Unused;
 	agent_settled: Unused;
 	session_before_switch: Unused;

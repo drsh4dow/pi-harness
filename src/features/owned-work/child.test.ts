@@ -14,6 +14,7 @@ import { scratchFolder, spawned } from "#devtools/testing/index.ts";
 import { AgySession, agySessionInPi } from "#src/client/agy/index.ts";
 import { Design, PiCli, piCliLayer, readBriefFile } from "#src/client/pi/index.ts";
 import { type ChildRole, atLevel, childExtensions, inheritedEnv, launch, selfFromEnv, withAgentBin } from "./child.ts";
+import { agentFolderEnv } from "./index.ts";
 import type { Brief } from "./work.ts";
 
 const binRows = [
@@ -62,8 +63,10 @@ import { agentFolderEnv } from "${import.meta.dirname}/index.ts";
 
 const [cwd] = process.argv.slice(1);
 
-console.log(JSON.stringify({ account: userInfo().homedir, started: agentFolderEnv({ env: process.env, cwd }) }));
+console.log(JSON.stringify({ account: userInfo().homedir, started: agentFolderEnv({ env: process.env, cwd, owner: { pid: 42, uid: 1000 } }) }));
 `;
+
+const rootAt42 = { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: "/tmp/pi-ow-1000/pi-ow-42.sock" };
 
 const Started = Schema.Struct({
 	account: Schema.String,
@@ -86,7 +89,7 @@ test.each([
 		cwd: "/a/b/sub",
 		expect: () => ({
 			agentDir: "/a/b/agent",
-			env: { PATH: "/a/b/agent/bin:/fake/bin:../agent/bin", PI_CODING_AGENT_DIR: "/a/b/agent" },
+			env: { PATH: "/a/b/agent/bin:/fake/bin:../agent/bin", PI_CODING_AGENT_DIR: "/a/b/agent", ...rootAt42 },
 		}),
 	},
 	{
@@ -95,7 +98,7 @@ test.each([
 		cwd: "/a/b",
 		expect: () => ({
 			agentDir: "/h/custom-agent",
-			env: { PATH: "/h/custom-agent/bin:/fake/bin", PI_CODING_AGENT_DIR: "/h/custom-agent" },
+			env: { PATH: "/h/custom-agent/bin:/fake/bin", PI_CODING_AGENT_DIR: "/h/custom-agent", ...rootAt42 },
 		}),
 	},
 	{
@@ -104,7 +107,11 @@ test.each([
 		cwd: "/a/b",
 		expect: (account: string) => ({
 			agentDir: `${account}/custom-agent`,
-			env: { PATH: `${account}/custom-agent/bin:/fake/bin`, PI_CODING_AGENT_DIR: `${account}/custom-agent` },
+			env: {
+				PATH: `${account}/custom-agent/bin:/fake/bin`,
+				PI_CODING_AGENT_DIR: `${account}/custom-agent`,
+				...rootAt42,
+			},
 		}),
 	},
 	{
@@ -113,7 +120,7 @@ test.each([
 		cwd: "/a/b",
 		expect: (account: string) => ({
 			agentDir: account,
-			env: { PATH: `${account}/bin:/fake/bin`, PI_CODING_AGENT_DIR: account },
+			env: { PATH: `${account}/bin:/fake/bin`, PI_CODING_AGENT_DIR: account, ...rootAt42 },
 		}),
 	},
 	{
@@ -122,20 +129,20 @@ test.each([
 		cwd: "/a/b",
 		expect: () => ({
 			agentDir: "/srv/my agent",
-			env: { PATH: "/srv/my agent/bin:/fake/bin", PI_CODING_AGENT_DIR: "/srv/my agent" },
+			env: { PATH: "/srv/my agent/bin:/fake/bin", PI_CODING_AGENT_DIR: "/srv/my agent", ...rootAt42 },
 		}),
 	},
 	{
 		name: "an empty PI_CODING_AGENT_DIR falls back to HOME's agent folder and leaves PI_CODING_AGENT_DIR out",
 		env: { HOME: "/h", PATH: "/fake/bin:/h/.pi/agent/bin/", PI_CODING_AGENT_DIR: "" },
 		cwd: "/a/b",
-		expect: () => ({ agentDir: "/h/.pi/agent", env: { PATH: "/h/.pi/agent/bin:/fake/bin" } }),
+		expect: () => ({ agentDir: "/h/.pi/agent", env: { PATH: "/h/.pi/agent/bin:/fake/bin", ...rootAt42 } }),
 	},
 	{
 		name: "an unset PI_CODING_AGENT_DIR falls back to HOME's agent folder and leaves PI_CODING_AGENT_DIR out",
 		env: { HOME: "/h", PATH: "/fake/bin:/h/.pi/agent/bin" },
 		cwd: "/a/b",
-		expect: () => ({ agentDir: "/h/.pi/agent", env: { PATH: "/h/.pi/agent/bin:/fake/bin" } }),
+		expect: () => ({ agentDir: "/h/.pi/agent", env: { PATH: "/h/.pi/agent/bin:/fake/bin", ...rootAt42 } }),
 	},
 	{
 		name: "an unset PI_CODING_AGENT_DIR without HOME falls back to the account's agent folder",
@@ -143,7 +150,7 @@ test.each([
 		cwd: "/a/b",
 		expect: (account: string) => ({
 			agentDir: `${account}/.pi/agent`,
-			env: { PATH: `${account}/.pi/agent/bin:/fake/bin` },
+			env: { PATH: `${account}/.pi/agent/bin:/fake/bin`, ...rootAt42 },
 		}),
 	},
 ])("$name", (row) =>
@@ -155,6 +162,85 @@ test.each([
 		}),
 	),
 );
+
+const sockOf42 = "/run/user/1000/pi-ow-42.sock";
+
+const parentSock = "/run/user/1000/pi-ow-7.sock";
+
+const roots = [
+	{ name: "a clean native root", env: { HOME: "/h" } },
+	{ name: "a draft tab", env: { HOME: "/h", PI_OWNED_WORK_DRAFT: "draft text" } },
+	{ name: "a reload of a stamped root", env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: sockOf42 } },
+	{ name: "a pi started under another root", env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: parentSock } },
+	{
+		name: "a draft tab started under another root",
+		env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: parentSock, PI_OWNED_WORK_DRAFT: "d" },
+	},
+];
+
+const ownedWorkOf = (env: Readonly<Record<string, string>>) => {
+	const started = agentFolderEnv({
+		env: { XDG_RUNTIME_DIR: "/run/user/1000", ...env },
+		cwd: "/a/b",
+		owner: { pid: 42, uid: 1000 },
+	});
+
+	const stamped: Readonly<Record<string, string>> = started.env;
+
+	return Rec.filter(stamped, (_value, key) => Str.startsWith("PI_OWNED_WORK_")(key));
+};
+
+test.each(roots)("$name is stamped as a root whose socket is its own pi's", ({ env }) => {
+	expect(ownedWorkOf(env)).toEqual({ PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: sockOf42 });
+});
+
+const level2 = { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "pi-ow-1" };
+
+const notRoots = [
+	{ name: "a direct owner", env: { ...level2, PI_OWNED_WORK_ROLE: "owner" } },
+	{ name: "a direct leaf", env: { ...level2, PI_OWNED_WORK_ROLE: "leaf" } },
+	{ name: "an ACP owner", env: { ...level2, PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_SOCK: parentSock } },
+	{ name: "a watch or serve", env: { PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_LEVEL: "3" } },
+	{
+		name: "an ACP leaf",
+		env: { PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_BRIEF: "/s/b.json", PI_OWNED_WORK_AGY_AGENT: "pi-leaf" },
+	},
+	{ name: "a leaf with a publish grant", env: { PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_PUBLISH: "1" } },
+	{
+		name: "a root with a level",
+		env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: parentSock, PI_OWNED_WORK_LEVEL: "2" },
+	},
+	{
+		name: "a root with a slice",
+		env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: parentSock, PI_OWNED_WORK_SLICE: "s" },
+	},
+	{
+		name: "a root with a brief",
+		env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: parentSock, PI_OWNED_WORK_BRIEF: "/b" },
+	},
+	{
+		name: "a root with an agy log",
+		env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: parentSock, PI_OWNED_WORK_AGY_LOG: "/l" },
+	},
+	{
+		name: "a root with an unknown owned-work variable",
+		env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: parentSock, PI_OWNED_WORK_NEW: "x" },
+	},
+	{ name: "a root role without a socket", env: { PI_OWNED_WORK_ROLE: "root" } },
+	{ name: "a root role with an empty socket", env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: "" } },
+	{ name: "a root role with a blank socket", env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: " " } },
+	{ name: "a socket without a role", env: { PI_OWNED_WORK_SOCK: parentSock } },
+	{ name: "an owner role alone", env: { PI_OWNED_WORK_ROLE: "owner" } },
+	{ name: "a leaf role alone", env: { PI_OWNED_WORK_ROLE: "leaf" } },
+	{ name: "an empty role", env: { PI_OWNED_WORK_ROLE: "" } },
+	{ name: "an unknown role with a socket", env: { PI_OWNED_WORK_ROLE: "other", PI_OWNED_WORK_SOCK: parentSock } },
+	{ name: "a level alone", env: { PI_OWNED_WORK_LEVEL: "2" } },
+	{ name: "an unknown owned-work variable alone", env: { PI_OWNED_WORK_NEW: "x" } },
+];
+
+test.each(notRoots)("$name is never stamped, and keeps the owned-work variables it has", ({ env }) => {
+	expect(ownedWorkOf(env)).toEqual({});
+});
 
 test("a child inherits its starter's env without the unset variables, the terminal's and the owned-work ones", () => {
 	const env = inheritedEnv({
