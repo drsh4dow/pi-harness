@@ -8,6 +8,28 @@ const cap = 24_000;
 
 export const stateRoot = (home: string) => `${home}/.local/state/pi-agent`;
 
+const outsideFences = (text: string) => {
+	let fence = "";
+
+	const lines = Arr.filter(Str.split(/\r?\n/u)(text), (line) => {
+		const marker = /^\s*(?<fence>`{3,}|~{3,})\s*(?<info>.*)$/u.exec(line)?.groups;
+
+		if (fence === "") {
+			fence = marker?.["fence"] ?? "";
+
+			return marker === undefined;
+		}
+
+		if (marker?.["info"] === "" && Str.startsWith(fence)(marker["fence"] ?? "")) {
+			fence = "";
+		}
+
+		return false;
+	});
+
+	return Arr.join(lines, "\n");
+};
+
 export const validFolder = (home: string) => (folder: string) => {
 	const prefix = `${stateRoot(home)}/`;
 	const relative = Str.slice(prefix.length)(folder);
@@ -73,7 +95,9 @@ export const readState = Effect.fn("readState")(
 			return yield* Effect.fail(`${path} is empty`);
 		}
 
-		if (/^## Progress\s*$/mu.test(text) && !/^## (?:Agreement|Destination)\s*$/mu.test(text)) {
+		const unfenced = outsideFences(text);
+
+		if (/^## Progress\s*$/mu.test(unfenced) && !/^## (?:Agreement|Destination)\s*$/mu.test(unfenced)) {
 			return yield* Effect.fail(
 				`${path} has progress but no agreement. Recover the agreement from the original exchange.`,
 			);

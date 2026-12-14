@@ -34,9 +34,10 @@ export function waiting(text) {
 
 export function steps(text) {
   const groups = [];
-  let group = null, title = "Todo";
+  let group = null, groupSection = null, title = "Todo";
   for (const { line, fenced, section, waiting } of lines(text)) {
     if (section !== "## Steps" && section !== "## Progress") continue;
+    if (section !== groupSection) { group = null; groupSection = section; }
     if (fenced || waiting || !line.trim() || line.trimEnd() === section) continue;
     if (section === "## Progress") title = "Progress";
     const heading = line.match(/^#{3,6}\s+(.*)$/);

@@ -57,6 +57,12 @@ test("Progress separates waiting items from checkboxes and stops each item at th
   expect(stepStates(text)).toEqual([[null, ["done"]], ["Notes", ["text", "open"]]]);
 });
 
+test("ungrouped Progress content after a grouped legacy Steps section gets its own group", () => {
+  const text = "## Steps\n### Feature\n- [x] Old step.\n## Progress\n- [ ] New step.\nEvidence.\n### Next\n- [ ] Later.";
+
+  expect(stepStates(text)).toEqual([["Feature", ["done"]], [null, ["open", "text"]], ["Next", ["open"]]]);
+});
+
 test("fenced checkboxes and headings cannot add legacy steps or end an action", () => {
   const text = "## Waiting on you\n~~~md\n## Steps\n- **Example.**\n~~~\n- **Reply.**\n## Steps\n```\n- [ ] Example.\n```\n";
   expect(waitingCount(text)).toBe(1);
