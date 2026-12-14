@@ -37,6 +37,14 @@ const decodeEntry = Schema.decodeUnknownOption(
 export const lastFolder = (branch: ReadonlyArray<SessionEntry>) =>
 	Arr.findLast(branch, (entry) => decodeEntry(entry)).pipe(Option.map(({ data }) => data.folder));
 
+export const changedWork = (branch: ReadonlyArray<SessionEntry>) => {
+	const current = lastFolder(branch);
+
+	return Arr.some(branch, (entry) =>
+		Option.exists(decodeEntry(entry), ({ data }) => !Option.contains(current, data.folder)),
+	);
+};
+
 declare global {
 	var piStateLabelLock: Semaphore.Semaphore | undefined;
 }
