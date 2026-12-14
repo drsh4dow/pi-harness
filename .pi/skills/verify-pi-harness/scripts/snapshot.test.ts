@@ -56,19 +56,23 @@ const world = () => {
 };
 
 const save = (w: ReturnType<typeof world>, ...flags: string[]) =>
-	run("bun", [
-		snapshotScript,
-		"save",
-		manifest,
-		"S2",
-		w.project,
-		w.state,
-		join(w.root, "prompt.txt"),
-		w.snapshot,
-		"--repo",
-		w.checkout,
-		...flags,
-	]);
+	run(
+		"bun",
+		[
+			snapshotScript,
+			"save",
+			manifest,
+			"S2",
+			w.project,
+			w.state,
+			join(w.root, "prompt.txt"),
+			w.snapshot,
+			"--repo",
+			w.checkout,
+			...flags,
+		],
+		w.env,
+	);
 
 const snapshotBytes = (snapshot: string) =>
 	Object.fromEntries(
@@ -78,10 +82,10 @@ const snapshotBytes = (snapshot: string) =>
 	);
 
 const check = (w: ReturnType<typeof world>) =>
-	run("bun", [snapshotScript, "check", manifest, w.snapshot, "--repo", w.checkout]);
+	run("bun", [snapshotScript, "check", manifest, w.snapshot, "--repo", w.checkout], w.env);
 
 const seed = (w: ReturnType<typeof world>, runDir: string) =>
-	run("sh", [seedScript, "--dry-run", w.snapshot, w.agent, runDir, "60"]);
+	run("sh", [seedScript, "--dry-run", w.snapshot, w.agent, runDir, "60"], w.env);
 
 const launch = (w: ReturnType<typeof world>, runDir: string, agent = w.agent) =>
 	run("sh", [seedScript, w.snapshot, agent, runDir, "60"], w.env);
@@ -102,7 +106,7 @@ test("a saved snapshot is fresh, goes stale naming the changed file, and is fres
 	expect(stale.status).toBe(1);
 	expect(stale.output).toContain(`changed ${gates}`);
 
-	const rekeyed = run("bun", [snapshotScript, "rekey", manifest, "S2", w.snapshot, "--repo", w.checkout]);
+	const rekeyed = run("bun", [snapshotScript, "rekey", manifest, "S2", w.snapshot, "--repo", w.checkout], w.env);
 	expect(rekeyed.output).toContain(`changed ${gates}`);
 	expect(check(w).status).toBe(0);
 });
