@@ -1,7 +1,6 @@
 ---
 name: prototyping
-description: The shape of a throwaway prototype, once `playbooks/prototype.md` calls for one. A logic or state-model demo to check it feels right, or UI variations to explore what a page should look like.
-user-invocable: false
+description: Build a throwaway prototype to try a UI layout or see how a logic or state model behaves.
 ---
 
 # Prototype
@@ -19,9 +18,9 @@ The two branches produce very different artifacts, so getting this wrong wastes 
 
 ## Rules that apply to both
 
-1. **Throwaway from day one, and clearly marked as such.** Where it lives and who picks the winner follow `playbooks/prototype.md`. Inside the app, put it next to the module or page it prototypes, named so a casual reader sees it is a prototype. For throwaway UI routes, obey the project's routing convention.
+1. **Throwaway from day one, and clearly marked as such.** Use a scratch folder for a standalone sketch, or a separate worktree for an in-app prototype. Inside the app, put it next to the module or page it prototypes, named so a casual reader sees it is a prototype. For throwaway UI routes, obey the project's routing convention.
 2. **Trivial to run.** A UI prototype starts from one command in the project's task runner: `pnpm <name>`, `python <path>`, `bun <path>`, etc. A logic demo is a single HTML file the user double-clicks. Either way, no thinking required to start it.
 3. **No persistence by default.** State lives in memory. Persistence is the thing the prototype is _checking_, not something it should depend on. If the question explicitly involves a database, hit a scratch DB or a local file with a clear "PROTOTYPE, wipe me" name.
 4. **Skip the polish.** No tests, no error handling beyond what makes the prototype _runnable_, no abstractions. The point is to learn something fast.
 5. **Surface the state.** After every action (logic) or on every variant switch (UI), print or render the full relevant state so the user can see what changed.
-6. **Capture the answer when done.** Fold any validated decision into the real code when the task covers it. The answer outlives the prototype, and the code goes when the work ends, per **Where it lives** in `playbooks/prototype.md`.
+6. **Capture the answer when done.** Fold any validated decision into the real code when the task covers it. Show what the run established and recommend a direction. Leave product choices to the user. Keep the decision and its evidence, not throwaway code, unless the prototype itself is the requested deliverable.

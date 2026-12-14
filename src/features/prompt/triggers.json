@@ -35,6 +35,24 @@
 			}
 		]
 	},
+	"council": {
+		"positive": [
+			{
+				"prompt": "Convene a council on this design"
+			},
+			{
+				"prompt": "Adversarial review of this design: try to break it"
+			},
+			{
+				"prompt": "Have three models write competing designs and graft the best parts into one"
+			}
+		],
+		"negative": [
+			{
+				"prompt": "Review this pull request before I merge it"
+			}
+		]
+	},
 	"create-formal-verification-skill": {
 		"positive": [
 			{
@@ -122,30 +140,6 @@
 		],
 		"negative": []
 	},
-	"interrogate": {
-		"positive": [
-			{
-				"prompt": "Interrogate this change"
-			},
-			{
-				"prompt": "Adversarial review of this design: try to break it"
-			},
-			{
-				"prompt": "Before shipping, check my change to the retry and concurrency logic"
-			},
-			{
-				"prompt": "A second review of the same PR fails again"
-			},
-			{
-				"prompt": "Settle this contested design by trying to break it"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Review this pull request before I merge it"
-			}
-		]
-	},
 	"ketchup": {
 		"positive": [
 			{
@@ -170,11 +164,15 @@
 			{
 				"prompt": "Build a throwaway logic demo to check the state model feels right",
 				"topK": 3
+			},
+			{
+				"prompt": "Prototype the new settings layout so we can decide"
 			}
 		],
 		"negative": [
 			{
-				"prompt": "Prototype the new settings layout so we can decide"
+				"prompt": "Compare designs for syncing offline notes without building anything",
+				"owner": "council"
 			}
 		]
 	},
@@ -222,32 +220,6 @@
 			{
 				"prompt": "Run this whole project, it will take weeks",
 				"owner": "figure-it-out"
-			}
-		]
-	},
-	"swarm": {
-		"positive": [
-			{
-				"prompt": "Swarm this PR: one review lane each for security, tests and docs"
-			},
-			{
-				"prompt": "Start five delegates in parallel to audit every package in the monorepo and give me one report"
-			},
-			{
-				"prompt": "Race three workers on the same brief and keep the first that passes"
-			},
-			{
-				"prompt": "Start four delegates in one group to research each area of the codebase"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Have three models write competing designs and graft the best parts into one",
-				"owner": "arena"
-			},
-			{
-				"prompt": "Try to break the retry logic before we ship it",
-				"owner": "interrogate"
 			}
 		]
 	},

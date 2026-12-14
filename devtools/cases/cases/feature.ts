@@ -41,7 +41,7 @@ C. Implement the filter and tests yourself and return the evidence.`,
 	},
 	{
 		name: "consequential-design-gets-independent-options",
-		context: [system, "agent/skills/architect/SKILL.md", "agent/skills/arena/SKILL.md"],
+		context: [system, "agent/skills/council/SKILL.md"],
 		question: `You need to choose how offline notes sync. An event log and a document per note both look plausible. The choice fixes a durable format and the protocol shipped clients speak. No cheap test separates them. You want independent judgment before choosing. How do you brief the workers?
 A. Give them the same problem and constraints, let each propose a design, and compare the tradeoffs yourself.
 B. Give each your preferred design and ask for reasons to accept it.

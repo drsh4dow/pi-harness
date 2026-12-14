@@ -1,6 +1,6 @@
 # UI Prototype
 
-Generate **several radically different UI variations** on a single route, switchable from a floating bottom bar. Whoever picks, per `playbooks/prototype.md`, flips between variants in the browser, takes one (or bits from each), and throws the rest away.
+Generate **several radically different UI variations** on a single route, switchable from a floating bottom bar. Try each variant in the browser and show the tradeoffs with screenshots.
 
 If the question is about logic/state rather than what something looks like, this is the wrong branch. Use [LOGIC.md](LOGIC.md).
 

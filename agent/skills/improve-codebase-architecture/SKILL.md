@@ -68,4 +68,4 @@ Side effects happen inline as decisions crystallize; load the `domain-modeling` 
 - **Naming a deepened module after a concept not in `GLOSSARY.md`?** Add the term to `GLOSSARY.md`. Create the file lazily if it doesn't exist.
 - **Sharpening a fuzzy term during the conversation?** Update `GLOSSARY.md` right there.
 - **User rejects the candidate with a load-bearing reason?** Offer to record it in `.out-of-scope/`, the folder the **triage** skill uses, so future architecture reviews do not re-suggest it. Offer only when a future explorer would need the reason to avoid re-suggesting the same thing. Skip ephemeral reasons ("not worth it right now") and self-evident ones.
-- **Want to explore alternative interfaces for the deepened module?** Use the **arena** skill.
+- **Want to explore alternative interfaces for the deepened module?** Use the **council** skill.
