@@ -93,7 +93,6 @@ const flagOf = (
 		return [[short, Str.slice(1)(attached)], rest];
 	}
 
-	// Like gh, read the rest of a bundle such as -iXPOST as more short options: -i, then -XPOST.
 	return [[short, "true"], attached === "" ? rest : [`-${attached}`, ...rest]];
 };
 
