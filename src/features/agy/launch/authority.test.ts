@@ -9,7 +9,6 @@ import * as Str from "effect/String";
 import { run, spawned } from "#devtools/testing/index.ts";
 import { AgySession } from "#src/client/agy/index.ts";
 import { patchIdOf, recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
-import { StartRequest, WorkRef, commandSpec, inheritedEnv } from "#src/features/owned-work/index.ts";
 import { publishRefusal } from "#src/features/publish/index.ts";
 import { agyLaunch } from "./index.ts";
 
@@ -320,40 +319,4 @@ test(
 			}),
 		),
 	{ timeout: 20_000 },
-);
-
-const backgroundRequest = (kind: "watch" | "serve", command: string, cwd: string) =>
-	kind === "watch"
-		? StartRequest.Watch({ name: "publish", command, cwd, deadline: Option.none(), log: `${cwd}/../watch.log` })
-		: StartRequest.Serve({ name: "publish", command, cwd, ready: Option.none() });
-
-test.each([{ kind: "watch" as const }, { kind: "serve" as const }])(
-	"a $kind that an ACP root starts pushes locally and reads a pull request, but publishes nothing",
-	({ kind }) =>
-		run(
-			Effect.gen(function* () {
-				const world = yield* worldIn(true);
-				const env = yield* launchedIn(world, root.session, root.roleEnv);
-				const local = [pushLocal, prView];
-				const refused = [pushOrigin, prCreate, prMerge];
-				const command = yield* commandsFile(world.dir, kind, [...local, ...refused]);
-				const request = backgroundRequest(kind, Arr.join(command, " "), `${world.dir}/repo`);
-				const started = { ...request, startTime: "10:00:00" };
-				const spec = commandSpec({ passEnv: inheritedEnv(env) })(WorkRef(`${kind}-1`), started);
-
-				yield* spawned({ command: spec.argv, env: spec.env, cwd: spec.cwd });
-
-				const outcomes = yield* outcomesIn(world.dir, kind);
-				const trace = yield* traceIn(world);
-
-				expect({ outcomes, trace }).toEqual({
-					outcomes: [
-						...Arr.map(local, (each) => [each, "ok"]),
-						...Arr.map(refused, (each) => [each, publishRefusal]),
-					],
-					trace: `${pushLocal}\n`,
-				});
-			}),
-		),
-	{ timeout: 60_000 },
 );

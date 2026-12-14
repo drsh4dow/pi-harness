@@ -8,7 +8,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { piHost } from "#src/client/pi/index.ts";
-import { type Role, selfFromEnv } from "#src/features/owned-work/index.ts";
+import { selfFromEnv } from "#src/features/owned-work/index.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -110,29 +110,6 @@ export const editRefusal = Effect.fn("editRefusal")(function* ({
 	return own ? Option.none<string>() : Option.some(refusalOf(edit.value));
 });
 
-const refusal = Effect.fn("refusal")(function* ({
-	role,
-	env,
-	ctx,
-	call,
-}: {
-	readonly role: Role;
-	readonly env: Env;
-	readonly ctx: Caller;
-	readonly call: ToolUse;
-}) {
-	if (role === "leaf") {
-		return Option.none<string>();
-	}
-
-	return yield* editRefusal({
-		call,
-		cwd: ctx.cwd,
-		home: env["HOME"],
-		sessionFolder: ctx.sessionManager.getSessionDir(),
-	});
-});
-
 interface Guarded {
 	readonly env: Env;
 	readonly event: ToolCallEvent;
@@ -141,7 +118,17 @@ interface Guarded {
 
 const decide = Effect.fn("decide")(function* ({ env, event, ctx }: Guarded) {
 	const { role } = yield* selfFromEnv(env);
-	const reason = yield* refusal({ role, env, ctx, call: event });
+
+	if (role === "leaf") {
+		return Option.none<ToolCallEventResult>();
+	}
+
+	const reason = yield* editRefusal({
+		call: event,
+		cwd: ctx.cwd,
+		home: env["HOME"],
+		sessionFolder: ctx.sessionManager.getSessionDir(),
+	});
 
 	return Option.map(reason, (why): ToolCallEventResult => ({ block: true, reason: why }));
 });

@@ -10,10 +10,9 @@ export type MergeRequest = Data.TaggedEnum<{
 
 export const MergeRequest = Data.taggedEnum<MergeRequest>();
 
-const globalValueFlags: ReadonlySet<string> = new Set(["-R", "--repo"]);
-
 const prMergeValueFlags: ReadonlySet<string> = new Set([
-	...globalValueFlags,
+	"-R",
+	"--repo",
 	"-b",
 	"--body",
 	"-F",
@@ -26,36 +25,9 @@ const prMergeValueFlags: ReadonlySet<string> = new Set([
 	"--merge-method",
 ]);
 
-const prCreateValueFlags: ReadonlySet<string> = new Set([
-	...globalValueFlags,
-	"-B",
-	"--base",
-	"-H",
-	"--head",
-	"-t",
-	"--title",
-	"-b",
-	"--body",
-	"-F",
-	"--body-file",
-	"-a",
-	"--assignee",
-	"-l",
-	"--label",
-	"-m",
-	"--milestone",
-	"-p",
-	"--project",
-	"-r",
-	"--reviewer",
-	"-T",
-	"--template",
-	"--recover",
-	"--attach",
-]);
-
 const stackValueFlags: ReadonlySet<string> = new Set([
-	...globalValueFlags,
+	"-R",
+	"--repo",
 	"--remote",
 	"--base",
 	"-b",
@@ -85,18 +57,6 @@ const apiValueFlags: ReadonlySet<string> = new Set([
 	"-p",
 	"--preview",
 ]);
-
-const valueFlagsOf = (command: string | undefined): ReadonlyArray<ReadonlySet<string>> => {
-	if (command === "pr") {
-		return [prMergeValueFlags, prCreateValueFlags];
-	}
-
-	if (command === "stack") {
-		return [stackValueFlags];
-	}
-
-	return command === "api" ? [apiValueFlags] : [globalValueFlags];
-};
 
 type Flag = readonly [name: string, value: string];
 
@@ -164,12 +124,9 @@ const unwrapped = (words: ReadonlyArray<string>) =>
 	(words[0] === "extension" || words[0] === "ext") && words[1] === "exec" ? Arr.drop(words, 2) : words;
 
 const wordsOf = (argv: ReadonlyArray<string>): ReadonlyArray<ReadonlyArray<string>> => {
-	const [command] = unwrapped(parsed(argv, globalValueFlags).positionals);
+	const cobra = unwrapped(cobraWords(argv));
 
-	return Arr.map(
-		[...Arr.map(valueFlagsOf(command), (flags) => parsed(argv, flags).positionals), cobraWords(argv)],
-		unwrapped,
-	);
+	return cobra[0] === "stack" ? [cobra, unwrapped(parsed(argv, stackValueFlags).positionals)] : [cobra];
 };
 
 const withoutFirst = (words: ReadonlyArray<string>, word: string) =>

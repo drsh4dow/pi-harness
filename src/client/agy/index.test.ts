@@ -82,6 +82,12 @@ test.each([
 		inAgy: Option.none(),
 	},
 	{
+		name: "an agy with a control socket and no role",
+		env: { [PI_OWNED_WORK_SOCK]: "/run/user/1000/pi-ow-42.sock" },
+		inPi: root,
+		inAgy: Option.none(),
+	},
+	{
 		name: "an agy stamped root with a level",
 		env: { ...agyRoot, [PI_OWNED_WORK_SOCK]: "/x", PI_OWNED_WORK_LEVEL: "2" },
 		inPi: Option.none(),
@@ -175,6 +181,18 @@ test.each(strayWorkerEnvs)("a pi with no level and %o is no agy session, in pi o
 		inAgy: Option.none(),
 	});
 });
+
+test.each([{ PI_OWNED_WORK_SLICE: "s" }, { [PI_OWNED_WORK_BRIEF]: "/b" }, { PI_OWNED_WORK_PUBLISH: "1" }] as const)(
+	"a root env with a stray worker marker %o is no agy session, in pi or in agy",
+	(marker) => {
+		const env = { ...agyRoot, ...marker };
+
+		expect({ inPi: agySessionInPi(env), inAgy: agySessionInAgy(env) }).toEqual({
+			inPi: Option.none(),
+			inAgy: Option.none(),
+		});
+	},
+);
 
 const leafEnv = {
 	HOME: "/home/u",

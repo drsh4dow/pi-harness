@@ -81,9 +81,12 @@ export const inheritedEnv = (env: Readonly<Record<string, string | undefined>>):
 		value === undefined || /^HC_TERMINAL_|^PI_OWNED_WORK_/u.test(key) ? Result.failVoid : Result.succeed(value),
 	);
 
+export const agentBinPath = (agentDir: string) => (path: string | undefined) =>
+	pathWithFirst(`${withoutTrailingSlash(agentDir)}/bin`)(path);
+
 export const withAgentBin = (agentDir: string) => (env: Readonly<Record<string, string | undefined>>) => ({
 	...env,
-	PATH: pathWithFirst(`${withoutTrailingSlash(agentDir)}/bin`)(env["PATH"]),
+	PATH: agentBinPath(agentDir)(env["PATH"]),
 });
 
 const extensionsFolder = `${import.meta.dirname}/../../../agent/extensions`;

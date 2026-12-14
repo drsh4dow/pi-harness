@@ -49,6 +49,7 @@ const rows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonly expec
 		[
 			["stack", "merge", "7", "--yes", "--squash"],
 			["stack", "merge", "--yes"],
+			["stack", "--yes", "merge"],
 			["-R", "o/r", "stack", "merge"],
 			["stack", "--remote", "origin", "merge"],
 			["extension", "exec", "stack", "merge", "12"],
@@ -114,6 +115,10 @@ const rows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonly expec
 	{ argv: ["pr", "view", "5"], expect: "passes through" },
 	{ argv: ["pr", "view", "merge-fix"], expect: "passes through" },
 	{ argv: ["pr", "list", "--search", "merge"], expect: "passes through" },
+	{ argv: ["pr", "--head", "merge", "create"], expect: "passes through" },
+	{ argv: ["pr", "--title", "merge", "create"], expect: "passes through" },
+	{ argv: ["pr", "-l", "merge", "create"], expect: "passes through" },
+	{ argv: ["pr", "--search", "merge", "list"], expect: "passes through" },
 ];
 
 const calls = Arr.map(rows, (row) => ({ ...row, command: Arr.join(row.argv, " ") }));
@@ -170,7 +175,11 @@ const publishRows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonl
 			["stack", "--remote", "origin", "push"],
 			["stack", "--remote", "origin", "submit"],
 			["stack", "--remote", "origin", "sync"],
+			["stack", "--yes", "merge"],
 			["pr", "--label", "bug", "create"],
+			["pr", "--head", "merge", "create"],
+			["pr", "--title", "merge", "create"],
+			["pr", "-l", "merge", "create"],
 			["pr", "-a", "@me", "create"],
 			["pr", "-r", "alice", "create"],
 			["pr", "-m", "v1", "create"],
@@ -195,6 +204,7 @@ const publishRows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonl
 			["api", "repos/o/r/compare/main...topic"],
 			["api", "repos/o/r/git/refs/heads/main"],
 			["pr", "list", "--search", "merge"],
+			["pr", "--search", "merge", "list"],
 			["extension", "exec", "stack", "view"],
 		],
 		(argv) => ({ argv, publishes: false }),
