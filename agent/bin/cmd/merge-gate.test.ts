@@ -128,6 +128,34 @@ test(
 	{ timeout: 20_000 },
 );
 
+const cleanups = [
+	{
+		name: "an explicit -R keeps --repo, so gh deletes no same-named local branch",
+		args: ["pr", "merge", "7", "-R", "o/r", "--squash", "--delete-branch"],
+		selector: url,
+		out: `REAL[pr][merge][${url}][--repo][o/r][--squash][--delete-branch][--match-head-commit][${head}]`,
+	},
+	{
+		name: "no -R adds no --repo, so gh keeps its local cleanup",
+		args: ["pr", "merge", "feat/merge-fix", "--squash", "--delete-branch"],
+		selector: "feat/merge-fix",
+		out: `REAL[pr][merge][${url}][--squash][--delete-branch][--match-head-commit][${head}]`,
+	},
+];
+
+test.each(cleanups)(
+	"a human shell's merge with --delete-branch: $name",
+	({ args, selector, out }) =>
+		run(
+			Effect.gen(function* () {
+				const ran = yield* ranIn({ args, primary: false, views: [viewWith({})], verdict: false });
+
+				expect(ran).toEqual({ code: 0, out, firstLine: "", reads: [read(selector)], asked: [] });
+			}),
+		),
+	{ timeout: 20_000 },
+);
+
 const refused = "merge gate: merge refused.";
 
 interface Exchange {

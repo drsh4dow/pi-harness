@@ -154,7 +154,18 @@ const planRows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonly p
 			selector: scratchPr,
 			method: Option.some("squash"),
 			matchHeadCommit: Option.some("abc"),
-			options: ["--squash", "--delete-branch", "--subject", "subject", "--body", "b", "--author-email", "a@x"],
+			options: [
+				"--repo",
+				"o/r",
+				"--squash",
+				"--delete-branch",
+				"--subject",
+				"subject",
+				"--body",
+				"b",
+				"--author-email",
+				"a@x",
+			],
 		},
 	},
 	{
@@ -172,7 +183,7 @@ const planRows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonly p
 			selector: "https://ghe.example/o/r/pull/7",
 			method: Option.some("merge"),
 			matchHeadCommit: Option.none(),
-			options: ["--merge"],
+			options: ["--repo", "ghe.example/o/r", "--merge"],
 		},
 	},
 	{

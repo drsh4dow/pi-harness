@@ -381,6 +381,7 @@ const planOf = (positionals: ReadonlyArray<string>, values: Values): Result.Resu
 		}
 
 		const options = [
+			...lastAs(values, "--repo"),
 			...Arr.map(chosen, (method) => `--${method}`),
 			...deleteBranchOption(values),
 			...lastAs(values, "--subject"),
