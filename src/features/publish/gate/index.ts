@@ -45,4 +45,4 @@ export const publishActorOf = (env: Env): PublishActor => {
 export const publishAllowed = (env: Env) => !PublishActor.guards.Worker(publishActorOf(env));
 
 export const publishRefusal =
-	"The harness refused this command. Only the primary publishes externally, so workers and background commands run no external `git push`, `gh pr create`, `gh pr merge`, `gh stack push` or `gh stack merge`. Commit locally and name the needed publication in your answer for the primary.";
+	"The harness refused this command. Only the primary publishes externally, so workers and background commands run no external `git push`, `gh pr create`, `gh pr merge`, or publishing `gh stack` commands. Commit locally and name the needed publication in your answer for the primary.";

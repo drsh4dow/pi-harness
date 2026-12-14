@@ -65,7 +65,7 @@ export const promptGuidelines = [
 ];
 
 export const delegateGuidelines = [
-	"You orchestrate. You read and search, run the playbook and keep its steps, write briefs, judge each answer against the real artifact, do the git and `gh` work that commits, creates, folds, rebases or publishes branches and PRs, and write your own state: the state folder and your steps file. You may run a build, test, check or scenario yourself to judge an answer or reproduce a bug. A run with bulk output goes to a leaf. Every edit or write of another file (code, docs, guides, config, a rebase conflict) goes to a leaf. When a playbook, a skill or your brief says to make such an edit, write the leaf's brief and judge its result. The harness refuses your `edit` or `write` of another file.",
+	"You orchestrate. You read and search, run the playbook and keep its steps, write briefs, judge each answer against the real artifact, do the local git work that commits, creates, folds or rebases branches, and write your own state: the state folder and your steps file. You may run a build, test, check or scenario yourself to judge an answer or reproduce a bug. A run with bulk output goes to a leaf. Every edit or write of another file (code, docs, guides, config, a rebase conflict) goes to a leaf. When a playbook, a skill or your brief says to make such an edit, write the leaf's brief and judge its result. The harness refuses your `edit` or `write` of another file.",
 	"Answer an ordinary question and run deterministic work, such as a count, yourself, unless it edits another file.",
 	"Reading of more than about 1,500 lines, or of three or more areas, goes to delegates, one per area in parallel, each asked for the facts you need with file, line, and quotes. This holds when the reading serves your own plan. Context spent on reading never comes back, so read yourself only what a brief or a judgment needs.",
 	"Run independent parts, where no two write the same file and none needs another's result, as delegates started in one turn with one `group` name, and use the **swarm** skill for three or more leaves.",
@@ -81,6 +81,7 @@ export const delegateGuidelines = [
 export const ownerGuidelines = [
 	"Hand implementation to one owner per slice when a slice is more than a scoped edit or the work has two or more slices. Coupled code gets one owner.",
 	"An owner you start can start delegates of its own, so hand it its whole slice. A leaf cannot.",
+	"Only you push work branches and open or merge PRs; owners and leaves commit locally.",
 ];
 
 export const lastLevelGuideline =

@@ -206,6 +206,8 @@ const refusedWorker = { code: 1, out: "", firstLine: publishRefusal };
 
 const passed = (out: string) => ({ code: 0, out, firstLine: "" });
 
+const handedOn = (args: ReadonlyArray<string>) => passed(`REAL[${Arr.join(args, "][")}]`);
+
 const pinnedMerge = passed(`REAL[pr][merge][7][--squash][--match-head-commit][${head}]`);
 
 const prCreate = ["pr", "create", "--fill"];
@@ -214,7 +216,16 @@ const prMerge = ["pr", "merge", "7", "--squash"];
 
 const stackPush = ["stack", "push"];
 
+const stackSubmit = ["stack", "submit"];
+
+const stackSync = ["stack", "sync"];
+
 const stackMerge = ["stack", "merge", "7", "--yes", "--squash"];
+
+const stackReads = [
+	["stack", "status"],
+	["stack", "list"],
+];
 
 const watchOrServe = { ...leaf, PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_SLICE: "s" };
 
@@ -224,15 +235,22 @@ const workers = [
 	{ worker: "a watch or serve", env: watchOrServe },
 ];
 
-const workerRows: ReadonlyArray<GatedRow> = Arr.flatMap(workers, ({ worker, env }) =>
-	Arr.map([prCreate, prMerge, stackPush, stackMerge], (args) => ({
+const workerRows: ReadonlyArray<GatedRow> = Arr.flatMap(workers, ({ worker, env }) => [
+	...Arr.map([prCreate, prMerge, stackPush, stackSubmit, stackSync, stackMerge], (args) => ({
 		name: `refuses ${worker} \`gh ${Arr.join(args, " ")}\` with a pass at its head`,
 		verdict: true,
 		env,
 		args,
 		expect: refusedWorker,
 	})),
-);
+	...Arr.map(stackReads, (args) => ({
+		name: `hands ${worker}'s \`gh ${Arr.join(args, " ")}\` to the real gh`,
+		verdict: false,
+		env,
+		args,
+		expect: handedOn(args),
+	})),
+]);
 
 const partialRows: ReadonlyArray<GatedRow> = Arr.map(
 	[
@@ -269,13 +287,13 @@ const primaryRows: ReadonlyArray<GatedRow> = Arr.flatMap(primaries, ({ primary, 
 		args: prCreate,
 		expect: passed("REAL[pr][create][--fill]"),
 	},
-	{
-		name: `hands ${primary}'s stack push to the real gh`,
+	...Arr.map([stackPush, stackSubmit, stackSync], (args) => ({
+		name: `hands ${primary}'s \`gh ${Arr.join(args, " ")}\` to the real gh`,
 		verdict: false,
 		env,
-		args: stackPush,
-		expect: passed("REAL[stack][push]"),
-	},
+		args,
+		expect: handedOn(args),
+	})),
 	{
 		name: `refuses ${primary} a merge with no verdict before the real gh merges`,
 		verdict: false,
