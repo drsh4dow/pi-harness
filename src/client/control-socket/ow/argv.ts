@@ -138,7 +138,20 @@ const none = flagTable({ valued: [] });
 
 const parsers: Record<ControlTool, (argv: ReadonlyArray<string>) => Result.Result<Asked, string>> = {
 	select_work: (argv) =>
-		Result.map(flagsIn(flagTable({ valued: ["folder", "mode"] }), argv), ({ values }) => call("select_work", values)),
+		Result.gen(function* () {
+			const { values } = yield* flagsIn(flagTable({ valued: ["folder", "mode"] }), argv);
+			const { folder, mode } = values;
+
+			if (folder === undefined || Str.isEmpty(Str.trim(folder))) {
+				return yield* Result.fail("give a --folder");
+			}
+
+			if (mode !== "start" && mode !== "resume") {
+				return yield* Result.fail("give --mode start or resume");
+			}
+
+			return call("select_work", { folder, mode });
+		}),
 	watch: (argv) =>
 		Result.gen(function* () {
 			const { flags, command } = yield* commandIn(argv);

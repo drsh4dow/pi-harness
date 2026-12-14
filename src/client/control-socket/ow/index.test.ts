@@ -177,6 +177,9 @@ test("--message-file - reads the message from stdin, and a relative --message-fi
 
 const usageErrors = [
 	{ argv: [], why: "give a command" },
+	{ argv: ["select_work", "--mode", "start"], why: "give a --folder" },
+	{ argv: ["select_work", "--folder", "ledger/export"], why: "give --mode start or resume" },
+	{ argv: ["select_work", "--folder", "ledger/export", "--mode", "open"], why: "give --mode start or resume" },
 	{ argv: ["spawn"], why: "spawn is not an ow command" },
 	{ argv: ["watch", "--name", "x"], why: "give the command after --" },
 	{ argv: ["watch", "--name", "x", "--"], why: "give the command after --" },

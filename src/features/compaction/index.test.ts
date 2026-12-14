@@ -75,34 +75,38 @@ test.each(anchorRows)("$name", (row) =>
 	),
 );
 
-test("a failed summary after switching work cannot restore the previous work's narrative", () =>
-	run(
-		Effect.gen(function* () {
-			const session = sessionWithTask();
-			const env = { ...rootEnv, HOME: scratch };
-			const fs = yield* FileSystem.FileSystem;
+test.each(["error", "stop"] as const)(
+	"switching work requires recovery without the previous narrative (stop reason: %s)",
+	(stopReason) =>
+		run(
+			Effect.gen(function* () {
+				const session = sessionWithTask();
+				const env = { ...rootEnv, HOME: scratch };
+				const fs = yield* FileSystem.FileSystem;
 
-			session.appendCustomEntry(entryKind, { folder: `${project}/first` });
+				session.appendCustomEntry(entryKind, { folder: `${project}/first` });
 
-			const first = yield* compact({
-				env,
-				event: eventFor({ session, fileOps: readA }),
-				ctx: answering(reply({ text: "ALPHA_ONLY" })).ctx,
-			});
+				const first = yield* compact({
+					env,
+					event: eventFor({ session, fileOps: readA }),
+					ctx: answering(reply({ text: "ALPHA_ONLY" })).ctx,
+				});
 
-			record({ session, entry: first });
-			yield* fs.makeDirectory(`${project}/second`, { recursive: true });
-			yield* fs.writeFileString(`${project}/second/STATE.md`, "## Agreement\nUse CSV.");
-			session.appendCustomEntry(entryKind, { folder: `${project}/second` });
+				record({ session, entry: first });
+				yield* fs.makeDirectory(`${project}/second`, { recursive: true });
+				yield* fs.writeFileString(`${project}/second/STATE.md`, "## Agreement\nUse CSV.");
+				session.appendCustomEntry(entryKind, { folder: `${project}/second` });
 
-			const { prompts, ctx } = answering(reply({ text: "", stopReason: "error" }));
-			const second = yield* compact({ env, event: eventFor({ session, fileOps: ops({}) }), ctx });
+				const { prompts, ctx } = answering(reply({ text: "BETA_ONLY", stopReason }));
+				const second = yield* compact({ env, event: eventFor({ session, fileOps: ops({}) }), ctx });
 
-			expect(Arr.join(prompts, "")).not.toContain("ALPHA_ONLY");
-			expect(second.summary).not.toContain("ALPHA_ONLY");
-			expect(second.summary).toContain("Use CSV.");
-		}),
-	));
+				expect(Arr.join(prompts, "")).not.toContain("ALPHA_ONLY");
+				expect(second.summary).not.toContain("ALPHA_ONLY");
+				expect(second.summary).toContain("Use CSV.");
+				expect(second.summary).toContain("Recover session-wide instructions");
+			}),
+		),
+);
 
 test("the task carries the parent's answers in order, without deleted text, wakes or retained input", () =>
 	run(

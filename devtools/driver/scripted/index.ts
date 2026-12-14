@@ -25,7 +25,7 @@ export interface Scripted {
 }
 
 export interface Script {
-	readonly reply: (asked: Asked) => Turn;
+	readonly reply: (asked: Asked, body: string) => Turn;
 	readonly usage?: Usage;
 }
 
@@ -50,7 +50,7 @@ export const scripted = ({ reply, usage = { input: 100, output: 5 } }: Script): 
 			log.push(asked);
 
 			const turn = yield* Effect.try({
-				try: () => reply(asked),
+				try: () => reply(asked, body),
 				catch: (error) => ReplyThrew.make({ message: Predicate.isError(error) ? error.message : String(error) }),
 			});
 

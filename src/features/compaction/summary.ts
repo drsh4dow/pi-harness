@@ -35,6 +35,7 @@ export type Narrative = Data.TaggedEnum<{
 export const Narrative = Data.taggedEnum<Narrative>();
 
 export interface Parts {
+	readonly switched: boolean;
 	readonly narrative: Narrative;
 	readonly anchor: Option.Option<Anchor>;
 	readonly files: Files;
@@ -68,10 +69,13 @@ const anchorBlock = (anchor: Option.Option<Anchor>) =>
 const listBlock = (tag: string, paths: ReadonlyArray<string>) =>
 	Arr.isReadonlyArrayNonEmpty(paths) ? `<${tag}>\n${Arr.join(paths, "\n")}\n</${tag}>` : "";
 
-export const summaryOf = ({ narrative, anchor, files }: Parts) =>
+export const summaryOf = ({ narrative, anchor, files, switched }: Parts) =>
 	Arr.join(
 		Arr.filter(
 			[
+				switched
+					? "Selected work changed. Recover session-wide instructions from the original user messages in this session before acting. Do not transfer permission from the previous work."
+					: "",
 				narrativeBlock(narrative),
 				anchorBlock(anchor),
 				listBlock("read-files", files.readFiles),
@@ -95,6 +99,7 @@ const HarnessCompaction = Schema.Struct({ type: Schema.Literal("compaction"), de
 const decodeHarnessCompaction = Schema.decodeUnknownOption(HarnessCompaction);
 
 export interface Prior {
+	readonly switched?: true;
 	readonly narrative: Option.Option<string>;
 	readonly files: Files;
 }
@@ -110,7 +115,7 @@ export const priorOf = ({
 	const before = Option.flatMap(previous, (index) => lastFolder(Arr.take(branch, index)));
 
 	if (Option.isSome(before) && !Option.contains(lastFolder(branch), before.value)) {
-		return { narrative: Option.none(), files: { readFiles: [], modifiedFiles: [] } };
+		return { switched: true, narrative: Option.none(), files: { readFiles: [], modifiedFiles: [] } };
 	}
 
 	const ours = Arr.getSomes(Arr.map(branch, (entry) => decodeHarnessCompaction(entry)));
