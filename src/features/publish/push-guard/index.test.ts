@@ -16,6 +16,7 @@ const root = scratchFolder("push-guard-test");
 const repo = `${root}/repo`;
 const onMain = `${root}/on-main`;
 const solo = `${root}/solo`;
+const soloLocal = `${root}/solo-local`;
 const soloMain = `${root}/solo-main`;
 const tagged = `${root}/tagged`;
 const lonely = `${root}/lonely`;
@@ -38,6 +39,9 @@ git -C solo -c user.name=t -c user.email=t@t commit -q --allow-empty -m first
 git -C solo branch main
 git -C solo remote add upstream https://example.invalid/o/r.git
 git -C solo worktree add -q ../solo-main main
+git init -q -b topic solo-local
+git -C solo-local -c user.name=t -c user.email=t@t commit -q --allow-empty -m first
+git -C solo-local remote add scratch ../remote.git
 git init -q -b main tagged
 git -C tagged -c user.name=t -c user.email=t@t commit -q --allow-empty -m first
 git -C tagged tag main
@@ -130,7 +134,18 @@ const rows: ReadonlyArray<{
 	},
 	{ name: "an alias eleven deep", argv: [...aliasChain(11), "-C", repo, "a1", "origin", "HEAD:main"], expect: "pass" },
 	{ name: "the sole remote for a worker's bare push", argv: ["-C", solo, "push"], env: leaf, expect: publishRefusal },
+	{
+		name: "the sole local remote for a worker's bare push",
+		argv: ["-C", soloLocal, "push"],
+		env: leaf,
+		expect: "pass",
+	},
 	{ name: "the sole remote for a bare push on main", argv: ["-C", soloMain, "push"], expect: refusedMain },
+	{
+		name: "the configured refspec of a sole non-origin remote",
+		argv: ["-c", "remote.upstream.push=HEAD:main", "-C", solo, "push"],
+		expect: refusedMain,
+	},
 	{
 		name: "no remote at all for a worker's bare push",
 		argv: ["-C", lonely, "push"],

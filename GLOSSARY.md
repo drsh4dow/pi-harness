@@ -209,8 +209,8 @@ Terms for what lets an agent merge a pull request.
 
 - **Verdict.** A verifier's recorded result on one pull request at one head commit: a pass, a pass with notes, a fail, or incomplete. Not the check a direct fetch gets in Web.
 - **Carry.** A verdict carries to a newer head when the pull request's diff there is the same patch as at the verdict's head.
-- **Merge gate.** The check that refuses an agent's merge of a pull request unless a pass verdict sits at its head or carries to it.
-- **Push guard.** The check that refuses an agent's push to a **shared branch** on a remote that is not a local path.
+- **Merge gate.** The check that refuses a pull request merge unless a pass verdict sits at its head or carries to it, refuses `gh stack merge`, and refuses external PR publishing by a **delegate**, **watch**, or **serve**.
+- **Push guard.** The check that refuses a push to a **shared branch** on a remote that is not a local path, and refuses any external push by a **delegate**, **watch**, or **serve**.
 
 ## Work
 

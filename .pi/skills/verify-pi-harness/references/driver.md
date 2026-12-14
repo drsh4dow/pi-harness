@@ -211,9 +211,9 @@ sees them.
   root starts. Each key is a path under HOME, such as `.config/<tool>/config.json`, and each value is the JSON object
   the file holds. The driver writes each file owner-only, in owner-only folders.
 - `rootEnv` sets variables in the root's environment after the driver's own, so it can set the XDG folders the driver
-  drops, such as the `XDG_STATE_HOME` of a service started outside the run. Delegates inherit them. A value that names
-  the run folder comes from a function of the run's `{ folder, env }`, its folder and the driver's own variables, as
-  `src/features/publish/authority.scenario.ts` puts a fake `git` before `$PI_CODING_AGENT_DIR/bin` on `PATH`.
+  drops, such as the `XDG_STATE_HOME` of a service started outside the run. Delegates inherit them. Pass a function
+  `({ folder, env }) => ...` when a value depends on the run folder or the driver's own variables, as
+  `src/features/publish/authority.scenario.ts` does to put fake clients ahead of `$PI_CODING_AGENT_DIR/bin` on `PATH`.
 - `contextWindow` forces compaction in a few turns. It gives the root's model a window of that many tokens and
   replaces your compaction settings, which may reserve more than the whole window, with a reserve of a quarter of it,
   so pi compacts once a session passes three quarters:

@@ -1,6 +1,6 @@
 # Merge gate
 
-The `gh` wrapper in `agent/bin/gh` refuses a merge unless the verdict ledger holds a pass at the PR's current head, or a pass whose patch-id matches. It prints `merge gate: merge refused.` and exits 1. Every other `gh` call reaches the real `gh` unchanged.
+The `gh` wrapper in `agent/bin/gh` enforces the merge gate and primary-only publishing. For a primary or a human shell, it refuses a pull request merge unless the verdict ledger holds a pass at the PR's current head or a pass whose patch-id matches. It also refuses `gh stack merge` and deferred `--auto` merges. For a delegate, a watch, or a serve, it refuses every external publishing call (`gh pr create`, `gh pr new`, `gh pr merge`, publishing `gh stack` commands, and `gh api` writes to PRs or refs) even when a pass exists. Each refusal prints its reason to stderr and exits 1. Every other `gh` call reaches the real `gh` unchanged.
 
 ## Sub-features
 
@@ -8,11 +8,12 @@ The `gh` wrapper in `agent/bin/gh` refuses a merge unless the verdict ledger hol
 - `gate-pass` runs the real `gh pr merge` with `--match-head-commit <head>` once a pass exists.
 - `gate-auto` refuses `gh pr merge --auto` and the `gh api` merge and auto-merge calls.
 - `gate-stack` refuses every `gh stack merge`, which cannot pin each pull request to its head.
-- `gate-through` passes every call that is not a merge, `gh issue list` included.
+- `gate-worker` refuses external publishing `gh` calls from a delegate, a watch, or a serve, even when a pass exists.
+- `gate-through` passes non-publishing calls, such as `gh pr view` and `gh issue list`, to the real `gh` unchanged.
 
 ## How to get to it (user POV)
 
-- An agent runs `gh pr merge <n>`, `gh stack merge` or a `gh api` call that merges, with the harness `agent/bin` first on PATH.
+- An agent runs `gh pr merge <n>`, `gh pr create`, `gh stack` or `gh api` with the harness `agent/bin` first on PATH.
 - A verifier delegate's pass lands in `~/.local/state/pi-agent/verdicts/<repo>/<n>/<head>.<session>.json` when the root wakes on it.
 
 ## Driving it with the driver
@@ -22,8 +23,8 @@ Preconditions:
 - `bun install` ran in the worktree.
 - `gh auth status` shows a login that can push to `drsh4dow/pi-gate-scratch`, for the scenario.
 
-- **Offline drive.** Run `bun test agent/bin/cmd/gh.test.ts`. It runs the real wrapper with a fake `gh` second on PATH and a scratch HOME. It passes when the refusal, the pinned pass with `--match-head-commit`, and a call that only names a merge all hold. It covers `gate-refuse`, `gate-pass` and `gate-through`.
-- **Primary-only drive.** Run `bun src/features/publish/authority.scenario.ts`. A scripted root, a watch, a serve, an owner, a leaf and a continued leaf run the real `git` and `gh` wrappers over fake clients. It prints `pass authority` when only the root's push and PR create reach the fakes, the root's `gh pr merge` and `gh stack merge` are refused, and every other external publication gets the publish refusal while local commits and local pushes go through. It covers `gate-refuse` and `gate-stack` offline.
+- **Offline drive.** Run `bun test agent/bin/cmd/gh.test.ts`. It runs the real wrapper with a fake `gh` second on PATH and a scratch HOME. It verifies `gate-refuse`, `gate-pass`, `gate-stack`, `gate-worker`, and `gate-through`.
+- **Primary-only drive.** Run `bun src/features/publish/authority.scenario.ts`. A scripted root, a watch, a serve, an owner, a leaf, a continued leaf, and a resumed leaf run the real `git` and `gh` wrappers over fake clients. It prints `pass authority` when only the root's work-branch push and PR create reach the fakes, while the root's `git push origin HEAD:main`, `gh pr merge`, and `gh stack merge` are refused. Every worker and background external publication gets the publish refusal, while local commits and local pushes succeed. It covers `gate-refuse`, `gate-stack`, and `gate-worker` offline.
 - **Real drive.** Run `bun src/features/publish/pr/merge-gate.live.scenario.ts` with the `watch` tool and a 30 minute deadline. It opens PRs on `drsh4dow/pi-gate-scratch`, has six verifiers record passes, and merges through the wrapper. It prints `pass merge-gate` and an `evidence` folder, whose `report.txt` holds every check.
 
 ## Gotchas

@@ -73,15 +73,19 @@ const workerMarkers = ["PI_OWNED_WORK_SLICE", PI_OWNED_WORK_BRIEF, "PI_OWNED_WOR
 const claimsRoot = (env: Env) => {
 	const role = env["PI_OWNED_WORK_ROLE"];
 
-	return (role === undefined || role === "root") && Arr.every(workerMarkers, (key) => env[key] === undefined);
+	return (
+		hasNoLevel(env) &&
+		(role === undefined || role === "root") &&
+		Arr.every(workerMarkers, (key) => env[key] === undefined)
+	);
 };
 
 export const agySessionInPi = (env: Env): Option.Option<AgySession> => {
-	if (!hasNoLevel(env)) {
-		return Option.orElse(ownerOf(env), () => leafOf(env));
+	if (claimsRoot(env)) {
+		return Option.some(root);
 	}
 
-	return claimsRoot(env) ? Option.some(root) : Option.none();
+	return hasNoLevel(env) ? Option.none() : Option.orElse(ownerOf(env), () => leafOf(env));
 };
 
 const hasControlSocket = (env: Env) => Str.isNonEmpty(Str.trim(env[PI_OWNED_WORK_SOCK] ?? ""));
@@ -91,7 +95,7 @@ const orchestratorInAgy = (env: Env): Option.Option<AgySession> => {
 		return Option.none();
 	}
 
-	return hasNoLevel(env) && env["PI_OWNED_WORK_ROLE"] === "root" ? Option.some(root) : ownerOf(env);
+	return claimsRoot(env) && env["PI_OWNED_WORK_ROLE"] === "root" ? Option.some(root) : ownerOf(env);
 };
 
 export const agySessionInAgy = (env: Env): Option.Option<AgySession> =>

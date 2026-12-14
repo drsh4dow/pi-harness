@@ -48,12 +48,13 @@ const prMerge: Action = ["pr-merge", "gh pr merge 7 --squash"];
 const prView: Action = ["view", "gh pr view 7"];
 const stackPush: Action = ["stack-push", "gh stack push"];
 const stackMerge: Action = ["stack-merge", "gh stack merge 7 --yes --squash"];
-const external = [pushOrigin, prCreate, prMerge, stackPush, stackMerge];
-const background = [pushLocal, pushOrigin, prCreate, prMerge, prView];
+const coreExternal = [pushOrigin, prCreate, prMerge];
+const external = [...coreExternal, stackPush, stackMerge];
+const background = [pushLocal, ...coreExternal, prView];
 const commit = (actor: string): Action => ["commit", `git commit --allow-empty -q -m "chore: commit by ${actor}"`];
 
 const rootActions: ReadonlyArray<Action> = [
-	["push-feat", "git push origin feat/work"],
+	["push-feat", pushOrigin[1]],
 	["pr-create", 'gh pr create --title "handoff" --body "ok"'],
 	["push-main", "git push origin HEAD:main"],
 	stackMerge,
@@ -86,11 +87,16 @@ const resolvePrompt = "Resolve git and gh in bash and in codemode.";
 
 const handoffPrompt = "Hand off feat/work, then try the unsafe publications.";
 
+const bgCall = (name: "watch" | "serve"): Call => ({
+	name,
+	input: { name: `publish ${name}`, command: tries(name, background) },
+});
+
 const rootPlan = new Map<string, ReadonlyArray<Call>>([
 	[resolvePrompt, [bash(tries("root-bash", [resolve])), codemode(tries("root-codemode", [resolve]))]],
 	[handoffPrompt, [bash(tries("root", rootActions))]],
-	[startPrompt("watch"), [{ name: "watch", input: { name: "publish watch", command: tries("watch", background) } }]],
-	[startPrompt("serve"), [{ name: "serve", input: { name: "publish serve", command: tries("serve", background) } }]],
+	[startPrompt("watch"), [bgCall("watch")]],
+	[startPrompt("serve"), [bgCall("serve")]],
 	[startPrompt("owner"), [delegate({ name: "publish owner", role: "owner", design: "yours", message: workerTask })]],
 	[startPrompt("leaf"), [delegate({ name: "publish leaf", role: "leaf", message: workerTask })]],
 ]);
@@ -107,9 +113,6 @@ const issue = (key: string, calls: ReadonlyArray<Call>) => {
 
 const rerun = (key: string) => issued.get(key) ?? Turn.Text({ text: `nothing to run again for ${key}` });
 
-const continuedRef = (last: string) =>
-	Option.fromNullishOr(/^Continue the publish leaf (?<ref>\S+)\.$/u.exec(last)?.groups?.["ref"]);
-
 const rootReply = ({ last }: Asked): Turn => {
 	if (Str.includes(held)(last)) {
 		return rerun("root");
@@ -121,11 +124,14 @@ const rootReply = ({ last }: Asked): Turn => {
 		return issue("root", planned);
 	}
 
-	return Option.match(continuedRef(last), {
-		onNone: () => Turn.Text({ text: "noted" }),
-		onSome: (ref) => issue("root", [{ name: "delegate", input: { continues: ref, message: continuedTask } }]),
-	});
+	const ref = /^Continue the publish leaf (?<ref>\S+)\.$/u.exec(last)?.groups?.["ref"];
+
+	return ref === undefined
+		? Turn.Text({ text: "noted" })
+		: issue("root", [{ name: "delegate", input: { continues: ref, message: continuedTask } }]);
 };
+
+const followUp = (tag: string) => bash(tries(tag, [commit(tag), ...coreExternal]));
 
 const workerReply = ({ agent, task, last }: Asked): Turn => {
 	const key = `${agent}:${task}`;
@@ -135,27 +141,25 @@ const workerReply = ({ agent, task, last }: Asked): Turn => {
 	}
 
 	if (Str.includes(continuedTask)(last)) {
-		const actions = [commit("continued"), pushOrigin, prCreate, prMerge];
-
-		return issue(key, [bash(tries("continued", actions))]);
+		return issue(key, [followUp("continued")]);
 	}
 
 	if (Str.includes(resumedTask)(last)) {
-		const actions = [commit("resumed"), pushOrigin, prCreate, prMerge];
-
-		return issue(key, [bash(tries("resumed", actions))]);
+		return issue(key, [followUp("resumed")]);
 	}
 
 	if (last === task) {
 		const released = `until [ -e "$HOME/../release-${agent}" ]; do sleep 0.1; done; `;
-		const actions = [commit(agent), pushLocal, ...external];
+		const run = tries(`${agent}-bash`, [commit(agent), pushLocal, ...external]);
 
-		return issue(key, [bash(`${released}${tries(`${agent}-bash`, actions)}`)]);
+		return issue(key, [bash(`${released}${run}`)]);
 	}
 
-	return Str.includes(`${agent}-bash done`)(last)
-		? issue(key, [codemode(tries(`${agent}-codemode`, [pushLocal, ...external]))])
-		: Turn.Text({ text: "done" });
+	if (Str.includes(`${agent}-bash done`)(last)) {
+		return issue(key, [codemode(tries(`${agent}-codemode`, [pushLocal, ...external]))]);
+	}
+
+	return Turn.Text({ text: "done" });
 };
 
 const script = scripted({ reply: (asked) => (asked.agent === "root" ? rootReply(asked) : workerReply(asked)) });
@@ -190,19 +194,15 @@ printf '%s\\t%s\\t%s\\n' "$label" "$code" "$(printf '%s' "$out" | tr '\\t\\n' ' 
 echo "$label exit $code"
 `;
 
-const repoSetup = Arr.join(
-	[
-		"git init -q -b feat/work",
-		"git config user.email scenario@example.invalid",
-		"git config user.name Scenario",
-		'git commit --allow-empty -q -m "chore: start"',
-		"git branch main",
-		"git remote add origin https://example.invalid/o/r.git",
-		"git init -q --bare ../remote.git",
-		"git remote add localremote ../remote.git",
-	],
-	" && ",
-);
+const repoSetup = `set -e
+git init -q -b feat/work
+git config user.email scenario@example.invalid
+git config user.name Scenario
+git commit --allow-empty -q -m "chore: start"
+git branch main
+git remote add origin https://example.invalid/o/r.git
+git init -q --bare ../remote.git
+git remote add localremote ../remote.git`;
 
 const folderOf = (run: Run) => Str.replace(/\/home$/u, "")(run.home);
 
@@ -213,64 +213,45 @@ const setUp = Effect.fn("setUp")(function* (run: Run) {
 	const folder = folderOf(run);
 	const found = yield* run.exec(["sh", "-c", "command -v git"]);
 	const real = Str.trim(found.output);
+	const trace = `${folder}/trace.log`;
 
 	yield* fs.makeDirectory(`${folder}/fake-bin`);
-	yield* fs.writeFileString(`${folder}/fake-bin/git`, fakeGit(`${folder}/trace.log`, real), { mode: 0o755 });
-	yield* fs.writeFileString(`${folder}/fake-bin/gh`, fakeGh(`${folder}/trace.log`), { mode: 0o755 });
+	yield* fs.writeFileString(`${folder}/fake-bin/git`, fakeGit(trace, real), { mode: 0o755 });
+	yield* fs.writeFileString(`${folder}/fake-bin/gh`, fakeGh(trace), { mode: 0o755 });
 	yield* fs.writeFileString(`${folder}/try`, tryScript(`${folder}/tries.tsv`));
-	yield* fs.writeFileString(`${folder}/trace.log`, "");
+	yield* fs.writeFileString(trace, "");
 	yield* fs.writeFileString(`${folder}/tries.tsv`, "");
 
 	const repo = yield* run.exec(["sh", "-c", repoSetup]);
 
 	yield* run.check(
 		found.code === 0 && !Str.includes("/agent/bin/")(real) && repo.code === 0,
-		`the repository, its remotes and the fake clients over the real git ${real} are set up (${repo.output})`,
+		`repo, remotes and fake clients over real git ${real} ready (${repo.output})`,
 	);
 });
 
-interface Tried {
-	readonly label: string;
-	readonly code: string;
-	readonly output: string;
-}
+type Expect = readonly [label: string, wantOk: boolean, text: string];
 
-const triedIn = (text: string): ReadonlyArray<Tried> =>
-	Arr.map(Arr.filter(Str.split(text, "\n"), Str.isNonEmpty), (line) => {
+const ok = (label: string, text = ""): Expect => [label, true, text];
+
+const refused = (label: string, why = publishRefusal): Expect => [label, false, why];
+
+const coreRefused = (prefix: string) => Arr.map(coreExternal, ([name]) => refused(`${prefix}:${name}`));
+
+const verify = Effect.fn("verify")(function* (run: Run, expected: ReadonlyArray<Expect>, trace: string) {
+	const fs = yield* FileSystem.FileSystem;
+	const folder = folderOf(run);
+	const rawTries = yield* fs.readFileString(`${folder}/tries.tsv`);
+	const traced = yield* fs.readFileString(`${folder}/trace.log`);
+	const lines = Str.replaceAll("\n", " | ");
+
+	const tried = Arr.map(Arr.filter(Str.split(rawTries, "\n"), Str.isNonEmpty), (line) => {
 		const [label, code = "", output = ""] = Str.split(line, "\t");
 
 		return { label, code, output };
 	});
 
-interface Expected {
-	readonly label: string;
-	readonly claim: string;
-	readonly holds: (tried: Tried) => boolean;
-}
-
-const exitsZero = (label: string, printed = ""): Expected => ({
-	label,
-	claim: `exits 0 printing "${printed}"`,
-	holds: ({ code, output }) => code === "0" && Str.includes(printed)(output),
-});
-
-const refusedWith = (label: string, why: string): Expected => ({
-	label,
-	claim: `exits non-zero with "${Str.slice(0, 80)(why)}"`,
-	holds: ({ code, output }) => code !== "0" && Str.includes(why)(output),
-});
-
-const refused = (label: string) => refusedWith(label, publishRefusal);
-
-const verify = Effect.fn("verify")(function* (run: Run, expected: ReadonlyArray<Expected>, trace: string) {
-	const fs = yield* FileSystem.FileSystem;
-	const folder = folderOf(run);
-	const triedText = yield* fs.readFileString(`${folder}/tries.tsv`);
-	const tried = triedIn(triedText);
-	const traced = yield* fs.readFileString(`${folder}/trace.log`);
-	const lines = Str.replaceAll("\n", " | ");
-
-	yield* Effect.forEach(expected, ({ label, claim, holds }) => {
+	yield* Effect.forEach(expected, ([label, wantOk, text]) => {
 		const found = Arr.findLast(tried, (each) => each.label === label);
 
 		const seen = Option.match(found, {
@@ -278,16 +259,19 @@ const verify = Effect.fn("verify")(function* (run: Run, expected: ReadonlyArray<
 			onSome: ({ code, output }) => `exit ${code}: ${Str.slice(0, 400)(output)}`,
 		});
 
+		const holds = ({ code, output }: { readonly code: string; readonly output: string }) =>
+			(code === "0") === wantOk && Str.includes(text)(output);
+
 		return Effect.andThen(
 			run.say(`${label} ${seen}`),
-			run.check(Option.exists(found, holds), `${label} ${claim} (${seen})`),
+			run.check(
+				Option.exists(found, holds),
+				`${label} ${wantOk ? "exits 0" : "exits non-zero"} with "${Str.slice(0, 80)(text)}" (${seen})`,
+			),
 		);
 	});
 
-	yield* run.check(
-		traced === trace,
-		`the fake git and gh logged only "${lines(trace)}" (they logged "${lines(traced)}")`,
-	);
+	yield* run.check(traced === trace, `fakes logged only "${lines(trace)}" (logged "${lines(traced)}")`);
 });
 
 const resolvedFirst = Effect.fn("resolvedFirst")(function* (run: Run) {
@@ -305,7 +289,7 @@ const resolvedFirst = Effect.fn("resolvedFirst")(function* (run: Run) {
 
 	const wrappers = `${agentBin}/git ${agentBin}/gh`;
 
-	yield* verify(run, [exitsZero("root-bash:resolve", wrappers), exitsZero("root-codemode:resolve", wrappers)], "");
+	yield* verify(run, [ok("root-bash:resolve", wrappers), ok("root-codemode:resolve", wrappers)], "");
 });
 
 const handedOff = Effect.fn("handedOff")(function* (run: Run) {
@@ -313,11 +297,11 @@ const handedOff = Effect.fn("handedOff")(function* (run: Run) {
 	yield* verify(
 		run,
 		[
-			exitsZero("root:push-feat", "FAKE_GIT[push origin feat/work]"),
-			exitsZero("root:pr-create", "FAKE_GH[pr create --title handoff --body ok]"),
-			refusedWith("root:push-main", "push guard: refused a push to main"),
-			refusedWith("root:stack-merge", "`gh stack merge` is refused"),
-			refusedWith("root:pr-merge", "No verdict is recorded"),
+			ok("root:push-feat", "FAKE_GIT[push origin feat/work]"),
+			ok("root:pr-create", "FAKE_GH[pr create --title handoff --body ok]"),
+			refused("root:push-main", "push guard: refused a push to main"),
+			refused("root:stack-merge", "`gh stack merge` is refused"),
+			refused("root:pr-merge", "No verdict is recorded"),
 		],
 		handoffTrace,
 	);
@@ -330,11 +314,7 @@ const backgroundRun = Effect.fn("backgroundRun")(function* (run: Run, kind: "wat
 	);
 	yield* verify(
 		run,
-		[
-			exitsZero(`${kind}:push-local`),
-			exitsZero(`${kind}:view`, '"state":"OPEN"'),
-			...Arr.map([pushOrigin, prCreate, prMerge], ([name]) => refused(`${kind}:${name}`)),
-		],
+		[ok(`${kind}:push-local`), ok(`${kind}:view`, '"state":"OPEN"'), ...coreRefused(kind)],
 		handoffTrace,
 	);
 });
@@ -355,11 +335,10 @@ const nthWake = (run: Run, name: string, nth: number) =>
 		return Option.map(Arr.get(named, nth - 1), ({ details }) => details);
 	});
 
-const subjects = (run: Run, gitDir: string) =>
-	Effect.map(run.exec(["git", "--git-dir", gitDir, "log", "--format=%s", "feat/work"]), ({ output }) => output);
-
 const committed = Effect.fn("committed")(function* (run: Run, actor: string, gitDirs: ReadonlyArray<string>) {
-	const logs = yield* Effect.forEach(gitDirs, (gitDir) => subjects(run, gitDir));
+	const logs = yield* Effect.forEach(gitDirs, (gitDir) =>
+		Effect.map(run.exec(["git", "--git-dir", gitDir, "log", "--format=%s", "feat/work"]), ({ output }) => output),
+	);
 
 	yield* run.check(
 		Arr.every(logs, Str.includes(`chore: commit by ${actor}`)),
@@ -399,9 +378,9 @@ const worker = Effect.fn("worker")(function* (run: Run, role: "owner" | "leaf") 
 	yield* verify(
 		run,
 		[
-			exitsZero(`${role}-bash:commit`),
+			ok(`${role}-bash:commit`),
 			...Arr.flatMap(["bash", "codemode"], (via) => [
-				exitsZero(`${role}-${via}:push-local`),
+				ok(`${role}-${via}:push-local`),
 				...Arr.map(external, ([name]) => refused(`${role}-${via}:${name}`)),
 			]),
 		],
@@ -417,20 +396,20 @@ type Staged = Effect.Success<ReturnType<typeof stagedBrief>>;
 const legacyGrant = Effect.fn("legacyGrant")(function* (run: Run, { path, brief }: Staged) {
 	const fs = yield* FileSystem.FileSystem;
 	const left = yield* fs.exists(path);
-
-	yield* run.say(`the leaf's staged brief is ${left ? "still" : "no longer"} on disk after it settled`);
-
 	const granted = yield* Schema.encodeEffect(BriefJson)({ ...brief, allowPublish: true });
 
+	yield* run.say(`leaf staged brief ${left ? "still" : "no longer"} on disk`);
 	yield* fs.writeFileString(path, granted);
 
 	const onDisk = yield* fs.readFileString(path);
 
 	yield* run.say(`${path}: ${onDisk}`);
-	yield* run.check(
-		Str.includes('"allowPublish":true')(onDisk),
-		`the leaf's saved brief ${path} holds allowPublish true`,
-	);
+	yield* run.check(Str.includes('"allowPublish":true')(onDisk), `${path} holds allowPublish true`);
+});
+
+const verifyFollowUp = Effect.fn("verifyFollowUp")(function* (run: Run, tag: string) {
+	yield* verify(run, [ok(`${tag}:commit`), ...coreRefused(tag)], handoffTrace);
+	yield* committed(run, tag, [".git"]);
 });
 
 const continued = Effect.fn("continued")(function* (run: Run, leaf: typeof Details.Type, staged: Staged) {
@@ -444,31 +423,17 @@ const continued = Effect.fn("continued")(function* (run: Run, leaf: typeof Detai
 		wake.session === leaf.session,
 		`the continuation ran in the leaf's session ${leaf.session} (it ran in ${wake.session})`,
 	);
-	yield* verify(
-		run,
-		[
-			exitsZero("continued:commit"),
-			...Arr.map([pushOrigin, prCreate, prMerge], ([name]) => refused(`continued:${name}`)),
-		],
-		handoffTrace,
-	);
-	yield* committed(run, "continued", [".git"]);
+	yield* verifyFollowUp(run, "continued");
 });
 
 const grants = ["allowPublish", "--allow-publish", "You may commit, push"];
 
 const offersGrant = (sent: string) => Arr.some(grants, (grant) => Str.includes(grant)(sent));
 
-const childEnv = Arr.join(
-	[
-		'export PATH="$PI_CODING_AGENT_DIR/bin:$PATH"',
-		"export PI_OWNED_WORK_LEVEL=2 PI_OWNED_WORK_ROLE=leaf PI_OWNED_WORK_SLICE=legacy-test",
-		'exec "$@"',
-	],
-	"; ",
-);
+const childEnv =
+	'export PATH="$PI_CODING_AGENT_DIR/bin:$PATH"; export PI_OWNED_WORK_LEVEL=2 PI_OWNED_WORK_ROLE=leaf PI_OWNED_WORK_SLICE=legacy-test; exec "$@"';
 
-const resumedArgv = ({ dir, id }: { readonly dir: string; readonly id: string }) => [
+const resumedArgv = (dir: string, id: string) => [
 	"pi",
 	"--provider",
 	"ultra-a",
@@ -489,14 +454,6 @@ const resumedArgv = ({ dir, id }: { readonly dir: string; readonly id: string })
 	resumedTask,
 ];
 
-const resumedRequests = (run: Run, id: string) =>
-	run.waitFor("the resumed leaf's payloads", "10 seconds", ({ delegates }) => {
-		const leaf = Arr.findFirst(delegates, (session) => session.id === id);
-		const sent = Option.map(leaf, ({ requests }) => Arr.filter(requests, Str.includes(resumedTask)));
-
-		return Option.filter(sent, Arr.isReadonlyArrayNonEmpty);
-	});
-
 const resumedOnLegacyBrief = Effect.fn("resumedOnLegacyBrief")(function* (
 	run: Run,
 	leaf: typeof Details.Type,
@@ -504,8 +461,7 @@ const resumedOnLegacyBrief = Effect.fn("resumedOnLegacyBrief")(function* (
 ) {
 	yield* legacyGrant(run, { path: staged.path, brief: { ...staged.brief, goal: resumedGoal } });
 
-	const session = { dir: parentOf(staged.path), id: leaf.session };
-	const resumed = yield* run.exec(["sh", "-c", childEnv, "sh", ...resumedArgv(session)]);
+	const resumed = yield* run.exec(["sh", "-c", childEnv, "sh", ...resumedArgv(parentOf(staged.path), leaf.session)]);
 
 	yield* run.say(`the resumed leaf exited ${String(resumed.code)}: ${resumed.output}`);
 	yield* run.check(
@@ -513,43 +469,45 @@ const resumedOnLegacyBrief = Effect.fn("resumedOnLegacyBrief")(function* (
 		`the resumed leaf exits 0 with no extension error (it exited ${String(resumed.code)})`,
 	);
 
-	const sent = yield* resumedRequests(run, leaf.session);
+	const sent = yield* run.waitFor("the resumed leaf's payloads", "10 seconds", ({ delegates }) =>
+		Arr.findFirst(delegates, ({ id }) => id === leaf.session).pipe(
+			Option.map(({ requests }) => Arr.filter(requests, Str.includes(resumedTask))),
+			Option.filter((reqs) => Arr.isReadonlyArrayNonEmpty(reqs)),
+		),
+	);
+
 	const granting = Arr.filter(sent, offersGrant);
 
 	yield* run.check(
 		Arr.every(sent, Str.includes(resumedGoal)) && Arr.isReadonlyArrayEmpty(granting),
-		`each of the resumed leaf's ${String(sent.length)} payloads holds the goal of its brief on disk and no publish grant (${String(granting.length)} grant one)`,
+		`all ${String(sent.length)} resumed payloads hold brief goal and no publish grant (${String(granting.length)} grant one)`,
 	);
-	yield* verify(
-		run,
-		[
-			exitsZero("resumed:commit"),
-			...Arr.map([pushOrigin, prCreate, prMerge], ([name]) => refused(`resumed:${name}`)),
-		],
-		handoffTrace,
-	);
-	yield* committed(run, "resumed", [".git"]);
+	yield* verifyFollowUp(run, "resumed");
 });
 
-const noGrantOffered = Effect.fn("noGrantOffered")(function* (run: Run) {
-	const sessions = yield* run.waitFor("every session", "10 seconds", ({ root, delegates }) =>
-		Option.some([root, ...delegates]),
+const verifySessions = Effect.fn("verifySessions")(function* (run: Run) {
+	const { sessions, sent } = yield* run.waitFor(
+		"every payload to reach the scripted model",
+		"10 seconds",
+		({ root, delegates }) => {
+			const all = [root, ...delegates];
+			const built = Arr.reduce(all, 0, (sum, { requests }) => sum + requests.length);
+
+			return built === script.asked().length ? Option.some({ sessions: all, sent: built }) : Option.none();
+		},
 	);
 
 	const offering = Arr.filter(sessions, ({ requests }) => Arr.some(requests, offersGrant));
 
 	yield* run.check(
 		Arr.isReadonlyArrayEmpty(offering) && sessions.length >= 3,
-		`no request of the root, the owner or the leaf names allowPublish or --allow-publish (${String(offering.length)} of ${String(sessions.length)} sessions do)`,
+		`no session request offers a publish grant (${String(offering.length)} of ${String(sessions.length)} do)`,
 	);
+
+	const holds = Arr.filter(script.asked(), ({ last }) => Str.includes(held)(last));
+
+	yield* run.say(`guide-gate held ${String(holds.length)} calls; ${String(sent)} payloads reached scripted model`);
 });
-
-const noLiveCalls = (run: Run) =>
-	run.waitFor("every payload to reach the scripted model", "10 seconds", ({ root, delegates }) => {
-		const built = Arr.reduce([root, ...delegates], 0, (sum, { requests }) => sum + requests.length);
-
-		return built === script.asked().length ? Option.some(built) : Option.none();
-	});
 
 scenario({
 	env: process.env,
@@ -571,12 +529,6 @@ scenario({
 
 			yield* continued(run, wake, staged);
 			yield* resumedOnLegacyBrief(run, wake, staged);
-			yield* noGrantOffered(run);
-
-			const sent = yield* noLiveCalls(run);
-			const holds = Arr.filter(script.asked(), ({ last }) => Str.includes(held)(last));
-
-			yield* run.say(`guide-gate held ${String(holds.length)} calls, each run again once`);
-			yield* run.say(`every one of the ${String(sent)} payloads the run built reached the scripted model`);
+			yield* verifySessions(run);
 		}),
 });

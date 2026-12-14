@@ -12,8 +12,8 @@ import * as Str from "effect/String";
 import { scratchFolder } from "#devtools/testing/index.ts";
 import { AgySession, agySessionInPi } from "#src/client/agy/index.ts";
 import { Design, PiCli, piCliLayer, readBriefFile } from "#src/client/pi/index.ts";
-import { resolvePath } from "#src/primitives/env.ts";
 import { type ChildRole, atLevel, childExtensions, inheritedEnv, launch, selfFromEnv, withAgentBin } from "./child.ts";
+import { agentFolderEnv } from "./index.ts";
 import type { Brief } from "./work.ts";
 
 const binRows = [
@@ -56,10 +56,39 @@ test("an agent folder with a trailing slash puts its bin folder first, once", ()
 	expect(env).toEqual({ PATH: "/a/agent/bin:/fake/bin" });
 });
 
-test("a relative agent folder resolved against the folder pi started in puts its absolute bin folder first", () => {
-	const env = withAgentBin(resolvePath("/a/b/sub")("../agent"))({ PATH: "/fake/bin:../agent/bin" });
-
-	expect(env).toEqual({ PATH: "/a/b/agent/bin:/fake/bin:../agent/bin" });
+test.each([
+	{
+		name: "a relative PI_CODING_AGENT_DIR resolves against cwd and updates PATH and PI_CODING_AGENT_DIR",
+		env: { HOME: "/h", PATH: "/fake/bin:../agent/bin", PI_CODING_AGENT_DIR: "../agent" },
+		cwd: "/a/b/sub",
+		expect: {
+			agentDir: "/a/b/agent",
+			env: { PATH: "/a/b/agent/bin:/fake/bin:../agent/bin", PI_CODING_AGENT_DIR: "/a/b/agent" },
+		},
+	},
+	{
+		name: "a tilde PI_CODING_AGENT_DIR expands against HOME and updates PATH and PI_CODING_AGENT_DIR",
+		env: { HOME: "/h", PATH: "/fake/bin", PI_CODING_AGENT_DIR: "~/custom-agent" },
+		cwd: "/a/b",
+		expect: {
+			agentDir: "/h/custom-agent",
+			env: { PATH: "/h/custom-agent/bin:/fake/bin", PI_CODING_AGENT_DIR: "/h/custom-agent" },
+		},
+	},
+	{
+		name: "an empty PI_CODING_AGENT_DIR falls back to HOME's agent folder and leaves PI_CODING_AGENT_DIR out",
+		env: { HOME: "/h", PATH: "/fake/bin:/h/.pi/agent/bin/", PI_CODING_AGENT_DIR: "" },
+		cwd: "/a/b",
+		expect: { agentDir: "/h/.pi/agent", env: { PATH: "/h/.pi/agent/bin:/fake/bin" } },
+	},
+	{
+		name: "an unset PI_CODING_AGENT_DIR falls back to HOME's agent folder and leaves PI_CODING_AGENT_DIR out",
+		env: { HOME: "/h", PATH: "/fake/bin:/h/.pi/agent/bin" },
+		cwd: "/a/b",
+		expect: { agentDir: "/h/.pi/agent", env: { PATH: "/h/.pi/agent/bin:/fake/bin" } },
+	},
+])("$name", (row) => {
+	expect(agentFolderEnv({ env: row.env, cwd: row.cwd })).toEqual(row.expect);
 });
 
 test("a child inherits its starter's env without the unset variables, the terminal's and the owned-work ones", () => {
