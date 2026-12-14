@@ -5,7 +5,6 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { Gh } from "#src/client/github/index.ts";
@@ -19,7 +18,6 @@ import type { HeldSpawn } from "#src/features/owned-work/ledger/outside.fixture.
 import { drained } from "#src/features/owned-work/ledger/settle.fixture.ts";
 import { type World, killed, sessionRoot } from "#src/features/owned-work/ledger/world.fixture.ts";
 import { Tools } from "#src/features/owned-work/session/index.ts";
-import { WorkRef } from "#src/features/owned-work/work.ts";
 
 const { Hook, Start, End, Cancel, Launched, Running, Killed, TurnEnds, Leftovers, Spawned, Pause, Drive } = Act;
 
@@ -30,24 +28,6 @@ const brief = '{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[],"in
 const holdRemovals = Drive({ run: (world) => world.removals.close });
 
 const openRemovals = Drive({ run: (world) => world.removals.open });
-
-const continuedAfterCancel = Drive({
-	run: (world) =>
-		Effect.gen(function* () {
-			const first = WorkRef("delegate-1");
-			const results = yield* world.ledger.cancel([first]);
-
-			world.delivered.push(...results);
-
-			const request = yield* world.ledger.continuation({
-				ref: first,
-				message: Option.some("Use blue."),
-				group: Option.none(),
-			});
-
-			yield* world.ledger.start(request);
-		}).pipe(Effect.orDie),
-});
 
 const reloadedWhileRemovalsWait = Drive({
 	run: (world) =>
@@ -123,7 +103,7 @@ const abortedCancelWhileRemovalsWait = Drive({
 });
 
 const lateCancelled = (heldThen: HeldSpawn): Row => ({
-	name: `a delegate cancelled before its launch writes its staged files, whose spawn then ${heldThen === "succeeds" ? "succeeds" : "fails"}, leaves none of them behind and leaves its continuation's alone`,
+	name: `a delegate cancelled before its launch writes its staged files, whose spawn then ${heldThen}, leaves none of them behind and leaves its continuation's alone`,
 	role: "root",
 	acts: [
 		runs,
@@ -193,7 +173,8 @@ const rows: ReadonlyArray<Row> = [
 			runs,
 			Start({ kind: "delegate", name: "painter" }),
 			holdRemovals,
-			continuedAfterCancel,
+			Cancel({ refs: ["delegate-1"], expect: "delegate-1 failed: cancelled by your cancel call" }),
+			Start({ kind: "delegate", continues: "delegate-1", message: "Use blue." }),
 			reloadedWhileRemovalsWait,
 			Launched({
 				terminal: "t2",

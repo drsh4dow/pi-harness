@@ -10,13 +10,7 @@ import type { Static } from "typebox";
 
 import { type BriefSources, briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { type Gh, ghLayer } from "#src/client/github/index.ts";
-import {
-	type PiHost,
-	type SessionAddress,
-	makeSessionFolder,
-	readStagedBrief,
-	toolResult,
-} from "#src/client/pi/index.ts";
+import { type PiHost, makeSessionFolder, readStagedBrief, toolResult } from "#src/client/pi/index.ts";
 import { type ClaudeUsage, claudeUsageFetchLayer } from "#src/client/providers/index.ts";
 import { type SourceStamp, sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import {
@@ -88,12 +82,12 @@ const runTool =
 
 const refsOf = (of: ReadonlyArray<Static<typeof HandleRef>>) => Arr.map(of, ({ ref }) => WorkRef(ref));
 
-type OwnSession = Pick<SessionAddress, "dir" | "id"> & { readonly briefPath: string | undefined };
+type OwnSession = Parameters<typeof readStagedBrief>[0];
 
 const ownBrief = (ownSession: Option.Option<OwnSession>) =>
 	ownSession.pipe(
-		Option.map(({ dir, id, briefPath }) =>
-			Effect.mapError(readStagedBrief({ dir, id }, briefPath), ({ file, why }) =>
+		Option.map((session) =>
+			Effect.mapError(readStagedBrief(session), ({ file, why }) =>
 				BadDelegate.make({ why: `cannot read your own brief ${file}: ${why}` }),
 			),
 		),

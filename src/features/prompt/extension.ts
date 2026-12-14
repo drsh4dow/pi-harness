@@ -65,13 +65,17 @@ const briefOf = Effect.fn("briefOf")(function* (self: Self, env: Env, ctx: Exten
 		return Option.none<StagedBrief>();
 	}
 
-	const session = { dir: ctx.sessionManager.getSessionDir(), id: ctx.sessionManager.getSessionId() };
-	const file = env[PI_OWNED_WORK_BRIEF];
-	const brief = yield* readStagedBrief(session, file);
+	const briefPath = env[PI_OWNED_WORK_BRIEF];
+
+	const brief = yield* readStagedBrief({
+		dir: ctx.sessionManager.getSessionDir(),
+		id: ctx.sessionManager.getSessionId(),
+		briefPath,
+	});
 
 	if (brief.role !== self.role) {
 		return yield* BriefRoleMismatch.make({
-			file: file ?? PI_OWNED_WORK_BRIEF,
+			file: briefPath ?? PI_OWNED_WORK_BRIEF,
 			role: self.role,
 			briefRole: brief.role,
 		});

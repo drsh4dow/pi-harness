@@ -146,15 +146,8 @@ test("each call reads the state folder's facts afresh, so an edit reaches the ne
 
 const delegatesFolder = `${root}/delegates`;
 
-interface Own {
-	readonly dir: string;
-	readonly id: string;
-	readonly briefPath: string | undefined;
-}
-
-const ownerTool = (own: Own) => Tools.delegate(host, ["owner", "leaf"], { dir: "/d" }, table, Option.some(own));
-
-const readOwn = ({ dir, id, briefPath }: Own) => readStagedBrief({ dir, id }, briefPath);
+const ownerTool = (own: Parameters<typeof readStagedBrief>[0]) =>
+	Tools.delegate(host, ["owner", "leaf"], { dir: "/d" }, table, Option.some(own));
 
 const stagedAs = (id: string, level: number) => (briefs: ReadonlyArray<Brief>) =>
 	Effect.gen(function* () {
@@ -176,9 +169,9 @@ test("an owner's staged brief carries the root's goal, state folder, owner rules
 			);
 
 			const leafRead = (call: Static<DelegateParams>, id: string) =>
-				startedBy(ownerTool(owner), call).pipe(Effect.flatMap(stagedAs(id, 3)), Effect.flatMap(readOwn));
+				startedBy(ownerTool(owner), call).pipe(Effect.flatMap(stagedAs(id, 3)), Effect.flatMap(readStagedBrief));
 
-			const ownerStaged = yield* readOwn(owner);
+			const ownerStaged = yield* readStagedBrief(owner);
 			const inherited = yield* leafRead(leafCall, "inherits");
 			const overridden = yield* leafRead({ ...leafCall, goal: "Cap the retries at three." }, "overrides");
 			const moved = yield* leafRead({ ...leafCall, state: otherFolder }, "moves");
@@ -214,7 +207,7 @@ test("a verifier's staged brief names the pull request and the head its parent p
 		Effect.gen(function* () {
 			const staged = yield* startedBy(delegate, { ...leafCall, goal, reviews: "7" }).pipe(
 				Effect.flatMap(stagedAs("verifier", 2)),
-				Effect.flatMap(readOwn),
+				Effect.flatMap(readStagedBrief),
 			);
 
 			expect(staged).toMatchObject({
@@ -225,7 +218,7 @@ test("a verifier's staged brief names the pull request and the head its parent p
 	));
 
 const stagedFor = (call: Static<DelegateParams>, id: string) =>
-	startedBy(delegate, call).pipe(Effect.flatMap(stagedAs(id, 2)), Effect.flatMap(readOwn));
+	startedBy(delegate, call).pipe(Effect.flatMap(stagedAs(id, 2)), Effect.flatMap(readStagedBrief));
 
 test("the delegate tool offers no allowPublish, and a leaf whose call still sends it stages no publish grant", () =>
 	staging.runPromise(
