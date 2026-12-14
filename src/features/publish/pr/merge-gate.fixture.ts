@@ -75,6 +75,11 @@ export const firstOutputOf = ({ session, tool, command }: ToolCall) => {
 	return Option.map(ran, ({ message }) => Arr.join(Arr.map(message.content, textOf), "\n"));
 };
 
+export const phaseFrom = ({ session, start }: { readonly session: Session; readonly start: number }): Session => ({
+	...session,
+	entries: Arr.drop(session.entries, start),
+});
+
 export const watchWakeIn = (entries: ReadonlyArray<SessionEntry>) =>
 	Arr.findFirst(entries, (entry) => Option.map(decodeWatchWake(entry), ({ details }) => details.outcome));
 
