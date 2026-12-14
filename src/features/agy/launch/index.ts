@@ -99,6 +99,7 @@ export const agy = (launcher: Launcher) => (pi: ExtensionAPI) => {
 
 	registerAcp({
 		pi,
+		worker: !AgySession.guards.Root(session.value),
 		hook: ({ command }) =>
 			host.run(
 				Effect.map(

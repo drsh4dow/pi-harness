@@ -234,22 +234,60 @@ index 432fabe26fdae5ee51bd12719cc73ad8e39ca024..d083d5f5aa2ba289a11cce6505dfdcfa
  		removed: steps.flatMap(([op, line]) => (op === 1 ? [line] : [])),
  		added: steps.flatMap(([op, line]) => (op === -1 ? [line] : [])),
 diff --git a/src/stream.ts b/src/stream.ts
-index 9b17702c626151e6255f199fa677227d2059839c..c3d3f9b47e6830f6eebfb07d468017e8f6ffd82b 100644
+index 9b17702c626151e6255f199fa677227d2059839c..9eb3c072e2f3df3cf40f51300bdb113bc3f487ff 100644
 --- a/src/stream.ts
 +++ b/src/stream.ts
-@@ -89,9 +89,9 @@ function plainText(content: string | readonly (TextContent | ImageContent)[]): s
+@@ -13,6 +13,7 @@ import {
+ 	type TranscriptContext,
+ 	type UserMessage,
+ } from "@earendil-works/pi-ai";
++import type { ContextWithSystemEvent } from "@earendil-works/pi-coding-agent";
  
- export function renderHistory(messages: Message[]): string {
- 	const lines = messages.flatMap((message) => {
+ import { AGENT_DEFAULT, effortFor, PROVIDER } from "./catalog.ts";
+ import { AcpError, reasonOf } from "./client.ts";
+@@ -47,6 +48,7 @@ interface StreamHost {
+ }
+ 
+ interface TurnPlan {
++	worker: boolean;
+ 	diverged: boolean;
+ 	missed: Message[];
+ 	prompt: UserMessage[];
+@@ -64,7 +66,7 @@ export function planTurn(messages: Message[], anchor: string | undefined): TurnP
+ 	const missed = messages
+ 		.slice(diverged ? 0 : ours + 1, cut)
+ 		.filter((m) => m.role !== "system" && !(m.role === "toolResult" && answered.has(m.toolCallId)));
+-	return { diverged, missed, prompt };
++	return { diverged, missed, prompt, worker: messages.some(workerInput) };
+ }
+ 
+ function pendingPrompt(messages: Message[]): UserMessage[] {
+@@ -87,11 +89,20 @@ function plainText(content: string | readonly (TextContent | ImageContent)[]): s
+ 	return content.map((block) => (block.type === "text" ? block.text : "[image]")).join("\n");
+ }
+ 
+-export function renderHistory(messages: Message[]): string {
+-	const lines = messages.flatMap((message) => {
 -		if (message.role === "user") return [`User: ${plainText(message.content)}`];
-+		if (message.role === "user") return [{ label: "User", text: plainText(message.content) }];
++export function workerContext({ messages }: ContextWithSystemEvent) {
++	return { messages: messages.map((m) => m.role === "user" ? { ...m, workerInput: true } : m) };
++}
++
++function workerInput(message: Message) {
++	return message.role === "user" && "workerInput" in message && message.workerInput === true;
++}
++
++export function renderHistory({ missed, worker }: TurnPlan): string {
++	const lines = missed.flatMap((message) => {
++		if (message.role === "user")
++			return [{ label: !worker || workerInput(message) ? "User" : "Context", text: plainText(message.content) }];
  		if (message.role === "toolResult")
 -			return [`Tool result (${message.toolName}): ${plainText(message.content).slice(0, TOOL_RESULT_LIMIT)}`];
 +			return [{ label: `Tool result (${message.toolName})`, text: plainText(message.content).slice(0, TOOL_RESULT_LIMIT) }];
  		if (message.role !== "assistant") return [];
  		const said = message.content
  			.flatMap((block) => {
-@@ -100,12 +100,27 @@ export function renderHistory(messages: Message[]): string {
+@@ -100,12 +111,38 @@ export function renderHistory(messages: Message[]): string {
  				return [];
  			})
  			.join("\n");
@@ -260,6 +298,13 @@ index 9b17702c626151e6255f199fa677227d2059839c..c3d3f9b47e6830f6eebfb07d468017e8
 -	const text = lines.join("\n\n");
 -	const kept = text.length > HISTORY_LIMIT ? `[earlier conversation omitted]\n${text.slice(-HISTORY_LIMIT)}` : text;
 -	return `Conversation so far, supplied by the client as context:\n\n${kept}`;
++	const header = "Conversation so far, supplied by the client as context:\n\n";
++	if (!worker) {
++		const text = lines.map(({ label, text }) => `${label}: ${text}`).join("\n\n");
++		const kept = text.length > HISTORY_LIMIT ? `[earlier conversation omitted]\n${text.slice(-HISTORY_LIMIT)}` : text;
++		return header + kept;
++	}
++	for (const line of lines) line.text = line.text.replace(/\r\n?|\n/g, "\n  ");
 +	const separator = "\n\n";
 +	const omitted = "[earlier output omitted]\n";
 +	const size = lines.reduce((sum, { label, text }) => sum + `${label}: ${text}`.length + separator.length, -separator.length);
@@ -269,18 +314,31 @@ index 9b17702c626151e6255f199fa677227d2059839c..c3d3f9b47e6830f6eebfb07d468017e8
 +	const kept = lines.flatMap(({ label, text }) => {
 +		if (excess <= 0 || label === "User") return [`${label}: ${text}`];
 +		if (text.length > excess) {
-+			const tail = text.slice(excess);
++			const tail = text.slice(excess).toWellFormed();
 +			excess = 0;
 +			return [`${label}: ${tail}`];
 +		}
 +		excess -= `${label}: ${text}`.length + separator.length;
 +		return [];
 +	});
-+	if (excess > 0) throw new AcpError(`Antigravity cannot replay all prior inputs within ${HISTORY_LIMIT} characters. Nothing was sent. Start a fresh session with the current assignment.`);
-+	return `Conversation so far, supplied by the client as context:\n\n${notice}${kept.join(separator)}`;
++	if (excess > notice.length)
++		throw new AcpError(
++			`Antigravity cannot replay all prior inputs within ${HISTORY_LIMIT} characters. Nothing was sent. Start a fresh session with the current assignment.`,
++		);
++	if (excess > 0) return header + kept.join(separator);
++	return `${header}${notice}${kept.join(separator)}`;
  }
  
  function validatePrompt(plan: TurnPlan, accepts: Conversation["accepts"]) {
+@@ -123,7 +160,7 @@ function agentBlock(block: TextContent | ImageContent, accepts: Conversation["ac
+ }
+ 
+ function promptBlocks(plan: TurnPlan, accepts: Conversation["accepts"]): ContentBlock[] {
+-	const history = renderHistory(plan.missed);
++	const history = renderHistory(plan);
+ 	const resource = {
+ 		uri: "context://conversation-so-far",
+ 		mimeType: "text/markdown",
 diff --git a/src/tool.ts b/src/tool.ts
 index 6968da2bf46bc2f1dc5d827cb9db59165f1f10e1..f3b4d4c26c4b78e950e870bd188cffb864167e39 100644
 --- a/src/tool.ts
