@@ -1,10 +1,9 @@
-import type { AssistantMessage, Usage } from "@earendil-works/pi-ai";
-import type { FileOperations, SessionEntry } from "@earendil-works/pi-coding-agent";
+import { type AssistantMessage, type Usage, contentText } from "@earendil-works/pi-ai";
+import type { FileOperations, SessionBeforeCompactEvent, SessionEntry } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
@@ -147,19 +146,28 @@ export const filesOf = ({ prior, fileOps }: { readonly prior: Files; readonly fi
 	};
 };
 
-export const taskOf = (branch: ReadonlyArray<SessionEntry>): Option.Option<string> => {
-	const content = Arr.findFirst(branch, (entry) =>
-		entry.type === "message" && entry.message.role === "user" ? Option.some(entry.message.content) : Option.none(),
-	);
+export const taskOf = ({ branchEntries, preparation }: SessionBeforeCompactEvent): Option.Option<string> => {
+	const inputs = new Map<string, string>();
 
-	return Option.map(content, (found) =>
-		Predicate.isString(found)
-			? found
-			: Arr.join(
-					Arr.flatMap(found, (block) => (block.type === "text" ? [block.text] : [])),
-					"\n",
-				),
-	);
+	for (const entry of branchEntries) {
+		if (entry.id === preparation.firstKeptEntryId) {
+			break;
+		}
+
+		if (entry.type === "message" && entry.message.role === "user") {
+			inputs.set(entry.id, contentText(entry.message.content, "\n"));
+		}
+	}
+
+	for (const entry of branchEntries) {
+		if (entry.type === "context_edit" && inputs.has(entry.targetId)) {
+			inputs.set(entry.targetId, contentText(entry.replacement?.content ?? "", "\n"));
+		}
+	}
+
+	const text = Arr.join(Arr.filter([...inputs.values()], Str.isNonEmpty), "\n\n");
+
+	return Option.liftPredicate(text, Str.isNonEmpty);
 };
 
 export const systemPrompt =

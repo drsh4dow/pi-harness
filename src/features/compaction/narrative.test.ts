@@ -21,7 +21,7 @@ import {
 } from "./session.fixture.ts";
 import { carriedNote, narrativeCap } from "./summary.ts";
 
-const carriedTail = `\nPrior narrative.\n\n<task>\n${task}\n</task>\n\n<read-files>\nsrc/a.ts\nsrc/new.ts\n</read-files>\n\n<modified-files>\nsrc/b.ts\n</modified-files>`;
+const carriedTail = `\nPrior narrative.\n\n<task>\n${task}\n\nGo on.\n</task>\n\n<read-files>\nsrc/a.ts\nsrc/new.ts\n</read-files>\n\n<modified-files>\nsrc/b.ts\n</modified-files>`;
 
 const failedRows: ReadonlyArray<{
 	readonly name: string;
