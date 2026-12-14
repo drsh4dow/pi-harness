@@ -19,7 +19,7 @@ import * as Str from "effect/String";
 
 import { ScenarioFailed, SetupFailed } from "./failed.ts";
 import { type Reporter, reporter } from "./report.ts";
-import { type RootProcess, type Run, spawnIn, startRoot } from "./run/index.ts";
+import { type RootProcess, type Run, spawnIn, spawnTuiIn, startRoot } from "./run/index.ts";
 import { inService, leftAlone, mountedReadOnly, runAsService, stdinEnded } from "./service/index.ts";
 import { type Sessions, readSessions, tookSetup } from "./sessions/index.ts";
 import { type Layout, type Setup, layoutOf, openWorld, setupOf } from "./world/index.ts";
@@ -27,6 +27,8 @@ import { type Layout, type Setup, layoutOf, openWorld, setupOf } from "./world/i
 export type { ScenarioFailed } from "./failed.ts";
 
 export type { Run } from "./run/index.ts";
+
+export type { TuiKey, TuiRequest, TuiRoot } from "./tty/index.ts";
 
 export { withScratchRepo } from "./scratch-repo.ts";
 
@@ -156,6 +158,7 @@ const playIn = <Failure>({
 			say: report.say,
 			check,
 			spawn: yield* spawnIn(world, spec.model),
+			spawnTui: yield* spawnTuiIn(world, spec.model),
 		};
 
 		yield* Effect.raceFirst(spec.play(run), root.exited);

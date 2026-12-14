@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 
 import { ScenarioFailed, SetupFailed } from "#devtools/driver/failed.ts";
+import { type TuiRequest, type TuiRoot, openTty } from "#devtools/driver/tty/index.ts";
 import { type Layout, type World, execIn, modelsOf } from "#devtools/driver/world/index.ts";
 import { type Root, startRoot } from "./root.ts";
 
@@ -23,8 +24,10 @@ const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.JsonObject))
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.JsonObject, { space: "\t" }));
 
+const folderIn = (run: Layout, name: string) => `${run.folder}/pis/${name}`;
+
 const layoutIn = (run: Layout, name: string): Layout => {
-	const folder = `${run.folder}/pis/${name}`;
+	const folder = folderIn(run, name);
 
 	return {
 		...run,
@@ -97,5 +100,44 @@ export const spawnIn = Effect.fn("spawnIn")(function* (world: World, model: stri
 			),
 			Effect.provideService(FileSystem.FileSystem, fs),
 			Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+		);
+});
+
+const tuiIn = Effect.fn("tuiIn")(function* (world: World, model: string, request: TuiRequest) {
+	const fs = yield* FileSystem.FileSystem;
+	const layout = layoutIn(world.layout, request.name);
+	const project = request.shareProject === true ? world.layout.project : layout.project;
+
+	yield* Effect.forEach([project, layout.sessions], (folder) => fs.makeDirectory(folder, { recursive: true }));
+
+	if (request.providers !== undefined) {
+		yield* fs.makeDirectory(layout.agent, { recursive: true });
+		yield* agentFolder(world.layout, layout, { name: request.name, providers: request.providers });
+	}
+
+	const agent = request.providers === undefined ? world.layout.agent : layout.agent;
+	const args = ["--model", request.model ?? model, "--session-dir", layout.sessions, ...(request.args ?? [])];
+
+	const tty = yield* openTty({
+		argv: [`${world.layout.bin}/pi`, ...args],
+		cwd: project,
+		env: { ...world.env, PI_CODING_AGENT_DIR: agent, TERM: "xterm-256color", ...request.env },
+		cols: request.cols ?? 160,
+		rows: request.rows ?? 50,
+		folder: folderIn(world.layout, request.name),
+	});
+
+	return { ...tty, project, sessions: layout.sessions } satisfies TuiRoot;
+});
+
+export const spawnTuiIn = Effect.fn("spawnTuiIn")(function* (world: World, model: string) {
+	const fs = yield* FileSystem.FileSystem;
+
+	return (request: TuiRequest): Effect.Effect<TuiRoot, ScenarioFailed, Scope.Scope> =>
+		tuiIn(world, model, request).pipe(
+			Effect.mapError(({ message }) =>
+				ScenarioFailed.make({ message: `pi ${request.name} did not start: ${message}` }),
+			),
+			Effect.provideService(FileSystem.FileSystem, fs),
 		);
 });
