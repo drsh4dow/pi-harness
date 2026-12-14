@@ -12,7 +12,7 @@ const outsideFences = (text: string) => {
 	let fence = "";
 
 	const lines = Arr.filter(Str.split(/\r?\n/u)(text), (line) => {
-		const marker = /^\s*(?<fence>`{3,}|~{3,})\s*(?<info>.*)$/u.exec(line)?.groups;
+		const marker = /^ {0,3}(?<fence>`{3,}|~{3,})\s*(?<info>.*)$/u.exec(line)?.groups;
 
 		if (fence === "") {
 			fence = marker?.["fence"] ?? "";

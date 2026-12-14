@@ -1,7 +1,7 @@
 export function waitingCount(text) {
   let fence = null, section = null, waiting = false, count = 0;
   for (const line of text.split(/\r?\n/)) {
-    const match = line.match(/^\s*(`{3,}|~{3,})\s*(.*)$/);
+    const match = line.match(/^ {0,3}(`{3,}|~{3,})\s*(.*)$/);
     const fenced = fence !== null || match !== null;
     if (fence === null && match) fence = match[1];
     else if (fence !== null && match && match[2] === "" && match[1].startsWith(fence)) fence = null;
