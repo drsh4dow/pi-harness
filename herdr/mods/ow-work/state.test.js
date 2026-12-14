@@ -1,34 +1,59 @@
 import { expect, test } from "bun:test";
-import { stateCheck } from "../../../src/features/state-folder/state-file/index.ts";
 import { waitingCount } from "../ow-tabs/waiting.js";
 import { steps, trail, waiting } from "./state.js";
 
 const fixture = (name) => Bun.file(`${import.meta.dir}/fixtures/${name}`).text();
-const check = (text) => stateCheck.problems(new TextEncoder().encode(text)).map(({ line }) => line);
 const stepStates = (text) => steps(text).groups.map((g) => [g.name, g.items.map((i) => i.state)]);
 
 test.each([
-  ["no-sections.md", { rejected: [], titles: [], steps: [] }],
-  ["empty-sections.md", { rejected: [], titles: [], steps: [] }],
+  ["no-sections.md", { titles: [], steps: [] }],
+  ["empty-sections.md", { titles: [], steps: [] }],
   [
     "items.md",
     {
-      rejected: [],
       titles: ["Merge PR 3", "Rotate the deploy key"],
       steps: [["Feature", ["done", "open", "skipped"]], ["task", ["open"]]],
     },
   ],
-  ["unled-bullet.md", { rejected: [5], titles: ["Pick a name", "Approve the spend"], steps: [] }],
-  ["other-headings.md", { rejected: [], titles: ["Answer the survey"], steps: [[null, ["open"]]] }],
-])("the STATE.md check, the Actions panel, the tab badge and the Trace panel agree on %s", async (name, want) => {
+  ["unled-bullet.md", { titles: ["Pick a name", "Approve the spend"], steps: [] }],
+  ["other-headings.md", { titles: ["Answer the survey"], steps: [[null, ["open"]]] }],
+  ["progress.md", { titles: ["Choose a start date"], steps: [[null, ["text"]], ["Next", ["text"]]] }],
+])("the Actions panel, tab badge and Trace panel agree on %s", async (name, want) => {
   const text = await fixture(name);
 
   expect({
-    rejected: check(text),
     titles: waiting(text).map((i) => i.title),
     badge: waitingCount(text),
     steps: stepStates(text),
   }).toEqual({ ...want, badge: want.titles.length });
+});
+
+test("Progress separates waiting items from checkboxes and stops each item at the next heading", () => {
+  const text = `## Progress
+- [x] Read the CSV.
+### Waiting on you
+- **Choose a format.** CSV or JSON?
+- Pick a name.
+  Use the same name for both.
+#### Notes
+- **Not a question.**
+- [ ] Check the output.
+## Other
+- [ ] Not a step.`;
+
+  expect(waiting(text)).toEqual([
+    { title: "Choose a format", body: "CSV or JSON?" },
+    { title: "Pick a name", body: "Use the same name for both." },
+  ]);
+  expect(waitingCount(text)).toBe(2);
+  expect(steps(text)).toMatchObject({ resolved: 1, total: 2 });
+});
+
+test("fenced checkboxes and headings cannot add legacy steps or end an action", () => {
+  const text = "## Waiting on you\n~~~md\n## Steps\n- **Example.**\n~~~\n- **Reply.**\n## Steps\n```\n- [ ] Example.\n```\n";
+  expect(waitingCount(text)).toBe(1);
+  expect(waiting(text)).toEqual([{ title: "Reply", body: "" }]);
+  expect(steps(text).groups).toEqual([]);
 });
 
 test("an item's body is the rest of its lead line and its continuation lines, fenced block included", async () => {

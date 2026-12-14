@@ -30,8 +30,9 @@ function traceRows(stateText, trailText) {
   const rows = [];
   const todo = stateText ? steps(stateText) : null;
   if (todo?.groups.length) {
-    rows.push({ key: "todo", kind: "section", title: "Todo", right: `${todo.resolved} of ${todo.total}` });
-    rows.push({ key: "progress", kind: "progress", share: todo.total === 0 ? 0 : todo.resolved / todo.total });
+    const right = todo.total ? `${todo.resolved} of ${todo.total}` : null;
+    rows.push({ key: "todo", kind: "section", title: todo.title, right });
+    if (todo.total) rows.push({ key: "progress", kind: "progress", share: todo.resolved / todo.total });
     todo.groups.forEach((group, g) => {
       if (group.name !== null) rows.push({ key: `group-${g}`, kind: "group", name: group.name });
       group.items.forEach((item, i) => rows.push({ key: `todo-${g}-${i}`, kind: "todo", item }));
@@ -83,6 +84,7 @@ export default class Work extends View {
     const folder = stateFolder();
     if (folder !== this.folder) {
       this.folder = folder;
+      this.reading = null;
       this.texts = [];
       this.error = null;
       this.load(cx);
@@ -102,7 +104,9 @@ export default class Work extends View {
 
   load(cx) {
     const folder = this.folder;
-    if (!folder) return;
+    if (!folder || this.reading) return;
+    const request = {};
+    this.reading = request;
     cx.spawn(async (cx) => {
       // readTextFile resolves null for a missing file, so a rejection is a failed read: say so, never "nothing here".
       let texts = this.texts, error = null;
@@ -111,7 +115,9 @@ export default class Work extends View {
       } catch (e) {
         error = String(e?.message ?? e);
       }
-      if (folder !== this.folder || (error === this.error && texts.every((text, i) => text === this.texts[i]))) return;
+      if (this.reading !== request) return;
+      this.reading = null;
+      if (error === this.error && texts.every((text, i) => text === this.texts[i])) return;
       this.texts = texts;
       this.error = error;
       cx.notify();
@@ -200,7 +206,7 @@ export default class Work extends View {
       this.rows = traceRows(this.texts[0], this.texts[1]);
     }
     const rows = this.rows;
-    if (rows.length === 0) return this.empty(t, "Nothing traced yet", "The todo list and the decisions show here once the agent writes ## Steps in STATE.md, or decisions.tsv.");
+    if (rows.length === 0) return this.empty(t, "Nothing traced yet", "Progress and steps from STATE.md show here, along with any decisions from decisions.tsv.");
     return div().relative().flex_1().min_h(0)
       .child(list("trace-list", rows.length, (i) => rows[i].key, (i) => div().px(12)
         .pt(i === 0 ? 12 : ROW_GAP[rows[i].kind])
