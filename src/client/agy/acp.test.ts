@@ -216,7 +216,7 @@ import { registerAcp } from "#src/client/agy/index.ts";
 const providers = [];
 const pi = new Proxy({}, { get: (_, name) => (name === "registerProvider" ? (provider) => providers.push(provider) : () => undefined) });
 
-registerAcp({ pi, hook: async (agent) => ({ ...agent, env: {} }) });
+registerAcp({ pi, worker: false, hook: async (agent) => ({ ...agent, env: {} }) });
 const levelsOf = (map = {}) => Object.keys(map).filter((level) => map[level] !== null);
 console.log(JSON.stringify(providers.map(({ id, getModels }) => ({ id, models: getModels().map(({ id, thinkingLevelMap }) => ({ id, levels: levelsOf(thinkingLevelMap) })) }))));
 `;
