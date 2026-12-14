@@ -341,6 +341,18 @@ const shortFormRows: ReadonlyArray<{
 		publishes: false,
 	},
 	{
+		short: ["api", "-i=false", "repos/o/r/pulls"],
+		long: ["api", "--include=false", "repos/o/r/pulls"],
+		expect: "passes through",
+		publishes: false,
+	},
+	{
+		short: ["api", "-iX=GET", "repos/o/r/pulls", "-f", "state=open"],
+		long: ["api", "--include", "--method=GET", "repos/o/r/pulls", "--raw-field", "state=open"],
+		expect: "passes through",
+		publishes: false,
+	},
+	{
 		short: ["api", "-iq", ".number", "-X", "POST", "repos/o/r/pulls"],
 		long: ["api", "--include", "--jq", ".number", "--method", "POST", "repos/o/r/pulls"],
 		expect: "passes through",
