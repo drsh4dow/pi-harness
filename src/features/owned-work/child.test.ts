@@ -194,6 +194,12 @@ test.each(roots)("$name is stamped as a root whose socket is its own pi's", ({ e
 	expect(ownedWorkOf(env)).toEqual({ PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: sockOf42 });
 });
 
+test("a root started with no owner given gets the socket of the process that runs it", () => {
+	const started = agentFolderEnv({ env: { XDG_RUNTIME_DIR: "/run/user/1000" }, cwd: "/a/b" });
+
+	expect(started.env).toMatchObject({ PI_OWNED_WORK_SOCK: `/run/user/1000/pi-ow-${String(process.pid)}.sock` });
+});
+
 const level2 = { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "pi-ow-1" };
 
 const notRoots = [

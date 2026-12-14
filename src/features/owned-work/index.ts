@@ -1,6 +1,6 @@
 import * as Option from "effect/Option";
 
-import { type Owner, PI_OWNED_WORK_SOCK, controlSocketOf } from "#src/client/control-socket/index.ts";
+import { type Owner, PI_OWNED_WORK_SOCK, controlSocketOf, ownProcess } from "#src/client/control-socket/index.ts";
 import { agentDir } from "#src/client/pi/index.ts";
 import { publishAllowed } from "#src/features/publish/index.ts";
 import { resolvePath, variable } from "#src/primitives/env.ts";
@@ -22,13 +22,13 @@ type Env = Readonly<Record<string, string | undefined>>;
 interface Started {
 	readonly env: Env;
 	readonly cwd: string;
-	readonly owner: Owner;
+	readonly owner?: Owner;
 }
 
 const rootIdentity = (env: Env, owner: Owner) =>
 	publishAllowed(env) ? { PI_OWNED_WORK_ROLE: "root", [PI_OWNED_WORK_SOCK]: controlSocketOf({ env, owner }) } : {};
 
-export const agentFolderEnv = ({ env, cwd, owner }: Started) => {
+export const agentFolderEnv = ({ env, cwd, owner = ownProcess() }: Started) => {
 	const folder = resolvePath(cwd)(agentDir());
 	const path = agentBinPath(folder)(env["PATH"]);
 	const agentFolder = Option.isSome(variable(env)("PI_CODING_AGENT_DIR")) ? { PI_CODING_AGENT_DIR: folder } : {};
