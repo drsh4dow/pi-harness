@@ -40,12 +40,17 @@ const defaultRemoteOf = (settings: ReadonlyArray<Setting>) => {
 
 type Rewrite = readonly [prefix: string, base: string];
 
-const rewritesOf = (settings: ReadonlyArray<Setting>, key: RegExp) =>
-	Arr.flatMap(settings, ([name, prefix]): ReadonlyArray<Rewrite> => {
+const rewritesOf = (settings: ReadonlyArray<Setting>, key: RegExp) => {
+	const rewrites = Arr.flatMap(settings, ([name, prefix]): ReadonlyArray<Rewrite> => {
 		const base = key.exec(name)?.groups?.["base"];
 
-		return base === undefined || prefix === "" ? [] : [[prefix, base]];
+		return base === undefined ? [] : [[prefix, base]];
 	});
+
+	const bases = Arr.dedupe(Arr.map(rewrites, ([, base]) => base));
+
+	return Arr.flatMap(bases, (base) => Arr.filter(rewrites, ([, other]) => other === base));
+};
 
 const longestRewrite = (rewrites: ReadonlyArray<Rewrite>, url: string) =>
 	Arr.reduce(
@@ -83,9 +88,10 @@ const repositoryOf = (plan: PushPlan, ask: Ask) =>
 		const last = (key: string) => Arr.last(all(key));
 		const ofBranch = (key: string) => Option.flatMap(current, (branch) => last(`branch.${branch}.${key}`));
 		const named = [plan.remote, ofBranch("pushremote"), last("remote.pushdefault"), ofBranch("remote")];
-		const remote = Option.getOrElse(Option.firstSomeOf(named), () => defaultRemoteOf(settings));
+		const selected = Option.firstSomeOf(named);
+		const remote = Option.getOrElse(selected, () => defaultRemoteOf(settings));
 		const urls = yield* ask(["remote", "get-url", "--push", "--all", remote]);
-		const unresolved = plan.remote.pipe(Option.toArray, Arr.map(rewrittenFor(settings)));
+		const unresolved = selected.pipe(Option.toArray, Arr.map(rewrittenFor(settings)));
 
 		return {
 			urls: Option.match(urls, { onNone: () => unresolved, onSome: linesOf }),
