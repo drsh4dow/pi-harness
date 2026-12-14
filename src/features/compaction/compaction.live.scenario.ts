@@ -3,12 +3,12 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { type Run, type ScenarioFailed, scenario } from "#devtools/driver/index.ts";
 import { stateTemplate } from "#src/features/state-folder/index.ts";
-import { denseFiller, markerOf } from "./guide.fixture.ts";
 import { type Compaction, compactionsIn, keptHolds } from "./session.fixture.ts";
 import { carriedNote, narrativeCap } from "./summary.ts";
 
@@ -20,6 +20,15 @@ const rootEntries = (run: Run) =>
 	run.waitFor("the root's session", "10 seconds", ({ root }) => Option.some(root.entries));
 
 const compactionCount = (run: Run) => Effect.map(rootEntries(run), (entries) => compactionsIn(entries).length);
+
+const markerOf = (name: string) =>
+	Effect.map(Random.nextIntBetween(1_000_000_000, 9_000_000_000), (value) => `${name}-${value.toString(36)}`);
+
+const denseFiller = ({ seed, words }: { readonly seed: string; readonly words: number }) =>
+	Arr.join(
+		Arr.makeBy(words, (index) => `${seed}${index.toString(36)}`),
+		" ",
+	);
 
 const words = Str.split("the quiet river runs past the old stone mill and the long field of wheat", " ");
 

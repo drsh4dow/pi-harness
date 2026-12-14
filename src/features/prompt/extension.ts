@@ -18,12 +18,16 @@ import { skillsFor } from "./skills.ts";
 
 interface LayerSources {
 	readonly agentDir: string;
-	readonly role: Role;
 	readonly brief: Option.Option<StagedBrief>;
 	readonly loaded: ReadonlyArray<Skill>;
 }
 
-export const layersOf = Effect.fn("layersOf")(function* ({ agentDir, role, brief, loaded }: LayerSources) {
+export const layersOf = Effect.fn("layersOf")(function* ({ agentDir, brief, loaded }: LayerSources) {
+	const role: Role = Option.match(brief, {
+		onNone: () => "root",
+		onSome: (staged) => staged.role,
+	});
+
 	const roleFile = yield* brief.pipe(
 		Option.map((staged) => agentFileText(`${agentDir}/roles/${staged.role}.md`)),
 		Effect.transposeOption,
@@ -71,7 +75,6 @@ const run = Effect.fn("prompt")(function* (env: Env, event: BeforeAgentStartEven
 
 	const { layers, problems } = yield* layersOf({
 		agentDir: userAgentDir(),
-		role: self.role,
 		brief,
 		loaded: event.systemPromptOptions.skills,
 	});
