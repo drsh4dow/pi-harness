@@ -3,10 +3,15 @@ const plain = (text) => text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/`([^`]+)`/
 function lines(text) {
   let fence = null, section = null, waiting = false;
   return text.split(/\r?\n/).map((line) => {
-    const match = line.match(/^ {0,3}(`{3,}|~{3,})\s*(.*)$/);
+    if (fence && line.trim() && !line.startsWith(fence.indent)) fence = null;
+    const match = line.match(/^([ \t]*)(`{3,}|~{3,})\s*(.*)$/);
     const fenced = fence !== null || match !== null;
-    if (fence === null && match) fence = match[1];
-    else if (fence !== null && match && match[2] === "" && match[1].startsWith(fence)) fence = null;
+    if (!fence && match) {
+      const indent = /^ {0,3}$/.test(match[1]) ? "" : match[1];
+      fence = { indent, marker: match[2] };
+    } else if (fence && match && !match[3] && match[2].startsWith(fence.marker)) {
+      if (/^ {0,3}$/.test(match[1].slice(fence.indent.length))) fence = null;
+    }
     const heading = !fenced && line.match(/^(#{1,6})(?:\s|$)/);
     if (heading) {
       const name = line.trimEnd();
