@@ -233,16 +233,16 @@ const skillBodyOf = Str.replace(/^---\n[\s\S]*?\n---\n/u, "");
 
 const explicitSkills = Effect.fn("explicitSkills")(function* (run: Run) {
 	const fs = yield* FileSystem.FileSystem;
-	const file = yield* fs.readFileString(`${run.agentDir}/skills/no-comments/SKILL.md`);
+	const file = yield* fs.readFileString(`${run.agentDir}/skills/arena/SKILL.md`);
 	const body = Str.trim(skillBodyOf(file));
 
-	yield* run.root.prompt("/skill:no-comments", "1 minute");
+	yield* run.root.prompt("/skill:arena", "1 minute");
 
-	const hidden = lastWith('<skill name="no-comments"');
+	const hidden = lastWith('<skill name="arena"');
 
 	yield* run.check(
 		Option.exists(hidden, ({ last }) => Str.includes(body)(last)),
-		"/skill:no-comments sends the hidden skill's whole body to the model",
+		"/skill:arena sends the hidden skill's whole body to the model",
 	);
 
 	yield* run.root.prompt("/skill:local-check", "1 minute");

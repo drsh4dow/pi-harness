@@ -10,8 +10,8 @@ import * as Str from "effect/String";
 
 import { UsageError } from "#devtools/harness/index.ts";
 import { git } from "#src/client/git/index.ts";
-import { sessionsFolder } from "#src/client/pi/index.ts";
-import { type GuideFile, guideFilesIn, readGuides } from "#src/features/loaded/index.ts";
+import { sessionsFolder, skillFilesIn } from "#src/client/pi/index.ts";
+import { readGuides } from "#src/features/loaded/index.ts";
 import { libraryOf } from "./guides.ts";
 import { reportOf } from "./report.ts";
 import { factsOf, startOf } from "./session.ts";
@@ -92,19 +92,11 @@ const pastGuides = Effect.gen(function* () {
 	return Arr.getSomes(versions);
 });
 
-const skillFilesIn = Effect.fn("skillFilesIn")(function* (dir: string) {
-	const fs = yield* FileSystem.FileSystem;
-	const names = yield* fs.readDirectory(dir);
-
-	return Arr.map(names, (name): GuideFile => ({ kind: "skill", name, path: `${dir}/${name}/SKILL.md` }));
-});
-
 const todayGuides = Effect.gen(function* () {
 	const skills = yield* Effect.forEach([`${root}/agent/skills`, `${root}/src/features/web`], skillFilesIn);
-	const principles = yield* guideFilesIn("principle", `${root}/agent/principles`);
-	const playbooks = yield* guideFilesIn("playbook", `${root}/agent/playbooks`);
+	const files = yield* readGuides(Arr.flatten(skills));
 
-	return yield* readGuides([...Arr.flatten(skills), ...principles, ...playbooks]);
+	return Arr.map(files, (file) => ({ ...file, kind: "skill" as const }));
 });
 
 const sessionFiles = Effect.fn("sessionFiles")(function* ({ since, until, sessions }: Window) {
