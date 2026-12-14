@@ -3,16 +3,19 @@ import { spawnSync } from "node:child_process";
 import {
 	appendFileSync,
 	cpSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	renameSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { stubTools } from "./stub-tools.fixture.ts";
 
 const repo = join(import.meta.dir, "..", "..", "..", "..");
 const manifest = join(import.meta.dir, "..", "evals", "dunstify.json");
@@ -21,8 +24,8 @@ const seedScript = join(import.meta.dir, "seed-root.sh");
 const gates = "agent/skills/dunstify/references/gates.md";
 const folders: string[] = [];
 
-const run = (command: string, args: readonly string[], cwd?: string) => {
-	const done = spawnSync(command, args, { cwd, encoding: "utf8" });
+const run = (command: string, args: readonly string[], env?: NodeJS.ProcessEnv) => {
+	const done = spawnSync(command, args, { env, encoding: "utf8" });
 	return { status: done.status, output: done.stdout + done.stderr };
 };
 
@@ -49,7 +52,7 @@ const world = () => {
 	const agent = join(root, "agent");
 	mkdirSync(agent);
 	symlinkSync(join(checkout, "agent", "skills"), join(agent, "skills"));
-	return { root, checkout, project, state, agent, snapshot: join(root, "snapshot") };
+	return { root, checkout, project, state, agent, snapshot: join(root, "snapshot"), ...stubTools(root) };
 };
 
 const save = (w: ReturnType<typeof world>, ...flags: string[]) =>
@@ -79,6 +82,9 @@ const check = (w: ReturnType<typeof world>) =>
 
 const seed = (w: ReturnType<typeof world>, runDir: string) =>
 	run("sh", [seedScript, "--dry-run", w.snapshot, w.agent, runDir, "60"]);
+
+const launch = (w: ReturnType<typeof world>, runDir: string, agent = w.agent) =>
+	run("sh", [seedScript, w.snapshot, agent, runDir, "60"], w.env);
 
 afterEach(() => {
 	for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
@@ -162,4 +168,50 @@ test("a stale snapshot is refused before anything is seeded", () => {
 	expect(seeded.status).toBe(3);
 	expect(seeded.output).toContain(`changed ${gates}`);
 	expect(run("ls", [runDir]).status).not.toBe(0);
+});
+
+test("a seeded root reaches its agent folder through ~/.pi/agent, also when the agent folder sits there", () => {
+	const w = world();
+	save(w);
+	const runDir = join(w.root, "run");
+	expect(launch(w, runDir).output).toContain("exit 0");
+	expect(readFileSync(join(runDir, "reply.txt"), "utf8")).toBe(`${w.agent}\n${w.agent}\n`);
+
+	const placedRun = join(w.root, "placed-run");
+	const placed = join(placedRun, "home", ".pi", "agent");
+	mkdirSync(dirname(placed), { recursive: true });
+	renameSync(w.agent, placed);
+	expect(launch(w, placedRun, placed).output).toContain("exit 0");
+	expect(readFileSync(join(placedRun, "reply.txt"), "utf8")).toBe(`${placed}\n${placed}\n`);
+	expect(readdirSync(placed)).toEqual(["skills"]);
+});
+
+test("a seeded run folder whose ~/.pi/agent holds another agent folder is refused before anything is seeded or started, also on a dry run", () => {
+	const w = world();
+	save(w);
+	const runDir = join(w.root, "run");
+	const state = join(runDir, "home/.local/state/pi-agent/notes-api/dunstify");
+	mkdirSync(join(runDir, "project"), { recursive: true });
+	mkdirSync(state, { recursive: true });
+	writeFileSync(join(runDir, "project", "mine.txt"), "mine\n");
+	writeFileSync(join(state, "STATE.md"), "mine\n");
+	writeFileSync(join(runDir, "prompt.txt"), "mine\n");
+	const before = snapshotBytes(runDir);
+	const link = join(runDir, "home", ".pi", "agent");
+	mkdirSync(dirname(link));
+	const other = join(w.root, "other");
+	mkdirSync(other);
+
+	for (const target of [other, join(w.root, "missing")]) {
+		rmSync(link, { force: true });
+		symlinkSync(target, link);
+		for (const start of [seed, launch]) {
+			const refused = start(w, runDir);
+			expect(refused.status).toBe(2);
+			expect(refused.output).toContain(link);
+			expect(snapshotBytes(runDir)).toEqual(before);
+		}
+	}
+	expect(existsSync(w.started)).toBe(false);
+	expect(readdirSync(other)).toEqual([]);
 });
