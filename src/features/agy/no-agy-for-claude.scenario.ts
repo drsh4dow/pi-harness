@@ -8,6 +8,9 @@ import * as Str from "effect/String";
 import { type Run, Turn, scenario, scripted, wakesWith } from "#devtools/driver/index.ts";
 import { terminalNameOf } from "#src/client/terminals/index.ts";
 import { installShim, spawnsOf } from "./agy.fixture.ts";
+import { modelsOf } from "./launch.fixture.ts";
+
+const rootModel = "ultra-a/claude-fable-5-2";
 
 const workerName = "claude worker";
 
@@ -55,7 +58,7 @@ const antigravityModels = (run: Run) =>
 
 scenario({
 	env: process.env,
-	model: "ultra-a/claude-fable-5-2",
+	model: rootModel,
 	settings: { enabledModels: ["ultra-a/claude-opus-5-5", "antigravity/gemini-4-neon"] },
 	models: { "ultra-a": model.provider("ultra-a"), "ultra-b": model.provider("ultra-b") },
 	play: (run) =>
@@ -65,22 +68,23 @@ scenario({
 			yield* installShim(run);
 			yield* run.root.prompt(start, "1 minute");
 
-			const wake = yield* run.waitFor(`the wake of ${workerName}`, "1 minute", ({ root }) =>
-				Option.map(Arr.head(wakesIn(root.entries)), ({ details }) => details),
+			const { wake, used } = yield* run.waitFor(`the wake of ${workerName}`, "1 minute", ({ root }) =>
+				Option.map(Arr.head(wakesIn(root.entries)), ({ details }) => ({
+					wake: details,
+					used: modelsOf({ session: root }),
+				})),
 			);
 
 			const spawns = yield* spawnsOf(run);
 			const pluginWritten = yield* fs.exists(`${run.home}/.cache/pi-agent/agy`);
 			const rootModels = yield* antigravityModels(run);
-			const rootFile = yield* run.waitFor("the root's session", "10 seconds", ({ root }) => Option.some(root.file));
-			const rootText = yield* fs.readFileString(rootFile);
 			const probed = yield* Effect.andThen(run.exec(["agy", "--version"]), spawnsOf(run));
 			const workerScreen = yield* run.exec(["hc", "read", "--lines", "1000", terminalNameOf(workerName)]);
 			const workerLines = Str.split(workerScreen.output, "\n");
 			const noMatchLines = Arr.filter(workerLines, Str.includes(noMatch));
 
 			yield* run.say(wake);
-			yield* run.say({ rootModels });
+			yield* run.say({ rootModels, used });
 			yield* run.check(
 				wake.outcome.status === "done" && wake.outcome.text === "done",
 				`the Claude worker settled done with its scripted answer (it settled ${wake.outcome.status} with ${wake.outcome.text ?? "no text"})`,
@@ -101,8 +105,8 @@ scenario({
 				`a pi on the root's environment lists antigravity/gemini-4-neon, so /model offers it (it lists ${Arr.join(rootModels, "; ")})`,
 			);
 			yield* run.check(
-				!Str.includes("antigravity")(rootText),
-				`the root's session file ${rootFile} never names antigravity`,
+				Arr.join(used, ", ") === rootModel,
+				`the root used only ${rootModel} (it used ${Arr.join(used, ", ")})`,
 			);
 			yield* run.check(
 				Arr.some(probed, ({ args }) => args === "--version"),

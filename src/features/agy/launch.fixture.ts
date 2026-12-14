@@ -68,7 +68,7 @@ const Assistant = Schema.Struct({
 
 const decodeAssistant = Schema.decodeUnknownOption(Assistant);
 
-export const modelsOf = ({ session }: Launch) => {
+export const modelsOf = ({ session }: Pick<Launch, "session">) => {
 	const replies = Arr.getSomes(Arr.map(session.entries, (entry) => decodeAssistant(entry)));
 
 	return Arr.dedupe(Arr.map(replies, ({ message }) => `${message.provider}/${message.model}`));
