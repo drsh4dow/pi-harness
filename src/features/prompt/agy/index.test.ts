@@ -3,12 +3,15 @@ import { beforeAll, expect, test } from "bun:test";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
+import { loadSkills, stageAgyContext } from "#src/client/pi/index.ts";
 import { type Role, delegateGuidelines, lastLevelGuideline, ownerGuidelines } from "#src/features/owned-work/index.ts";
+import { skillsFor, skillsSection } from "#src/features/prompt/skills.ts";
 import { agyPromptOf } from "./index.ts";
 
 const dir = scratchFolder("agy-prompt-test");
@@ -33,7 +36,31 @@ const files = {
 		'{"role":"owner","goal":"Cap the retries.","state":"/state/work","facts":"Build with make.","ownerRules":"Push only to work branches.","design":{"_tag":"Yours"},"stepsFile":"/sessions/owner-1.steps.md"}',
 };
 
-beforeAll(() => Promise.all(Arr.map(Rec.toEntries(files), ([file, text]) => Bun.write(`${dir}/${file}`, text))));
+beforeAll(() =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			yield* Effect.forEach(Rec.toEntries(files), ([file, text]) =>
+				Effect.promise(() => Bun.write(`${dir}/${file}`, text)),
+			);
+
+			const { skills } = loadSkills({ cwd, agentDir, includeDefaults: true, skillPaths: [] });
+
+			yield* Effect.forEach(["leaf", "owner"] as const, (role) =>
+				Effect.gen(function* () {
+					const selected = yield* skillsFor({ role, skills });
+
+					yield* stageAgyContext(role === "leaf" ? briefFile : ownerBriefFile, {
+						cwd,
+						shared: files["agent/SYSTEM.md"],
+						appendSystemPrompt: "Pi addendum.",
+						contextFiles: [{ path: `${cwd}/AGENTS.md`, content: "Local constraints." }],
+						skills: Option.getOrUndefined(skillsSection(selected.skills)),
+					});
+				}),
+			);
+		}).pipe(Effect.provide(NodeServices.layer)),
+	),
+);
 
 const [firstDelegateGuideline] = delegateGuidelines;
 
@@ -41,6 +68,17 @@ const promptFor = (role: Role, env: Readonly<Record<string, string>>) =>
 	Effect.map(agyPromptOf({ agentDir, cwd, env, role }), ({ prompt }) => prompt);
 
 const leafPrompt = promptFor("leaf", { PI_OWNED_WORK_BRIEF: briefFile });
+
+test("a worker never borrows another working directory's staged context", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const result = yield* Effect.flip(
+				agyPromptOf({ agentDir, cwd: dir, env: { PI_OWNED_WORK_BRIEF: briefFile }, role: "leaf" }),
+			);
+
+			expect(result._tag).toBe("BriefUnreadable");
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
 
 const rootPrompt = promptFor("root", {});
 
@@ -64,6 +102,8 @@ test("a leaf's prompt is SYSTEM.md, its role file, its brief, the tools, then it
 				"<project-facts>\nBuild with make.\n</project-facts>",
 				"<instructions>\nReview one diff.\n</instructions>",
 				"<tools>",
+				"Pi addendum.",
+				`<project_instructions path="${cwd}/AGENTS.md">\nLocal constraints.`,
 				`<available_skills dir="${cwd}/.pi/skills">\n- verify-app: Use for verify-app.\n</available_skills>`,
 			];
 

@@ -7,8 +7,10 @@ export {
 	PiCli,
 	PI_OWNED_WORK_BRIEF,
 	piCliLayer,
+	readAgyContext,
 	readBriefFile,
 	readStagedBrief,
+	stageAgyContext,
 	type StagedBrief,
 	stagedBriefPath,
 	type StagedTarget,
@@ -30,4 +32,11 @@ export {
 	stepsFileOf,
 } from "./sessions/index.ts";
 
-export { agentDir, compactionEnabled, loadSkills, piSessionsLayer, sessionsFolder } from "./runtime/index.ts";
+export {
+	agentDir,
+	compactionEnabled,
+	loadProjectContextFiles,
+	loadSkills,
+	piSessionsLayer,
+	sessionsFolder,
+} from "./runtime/index.ts";

@@ -18,6 +18,15 @@ import { layersOf } from "./extension.ts";
 const agentDir = scratchFolder("prompt-layers-test");
 
 const files = {
+	"SYSTEM.md": "Personal preferences.",
+	"AGENTS.md": "User instructions.",
+	"outer/AGENTS.md": "Wrong repo.",
+	"outer/plain/AGENTS.md": "Plain folder.",
+	"outer/linked/.git": "gitdir: ../.git/worktrees/linked",
+	"outer/linked/AGENTS.override.md": "Target repo.",
+	"outer/linked/AGENTS.md": "Shadowed.",
+	"outer/linked/src/CLAUDE.MD": "Local instructions.",
+	"outer/linked/src/.pi/SYSTEM.md": "Private until trusted.",
 	"roles/owner.md": "<role>\nowner\n</role>",
 	"roles/leaf.md": "<role>\nleaf\n</role>",
 	"principles/fix-root-causes.md": "---\nwhen: Debugging.\n---\nBody.",
@@ -152,23 +161,35 @@ import { prompt } from "${import.meta.dirname}/extension.ts";
 const handlers = {};
 prompt(process.env)({ on: (event, handler) => { handlers[event] = handler; } });
 
-const systemPromptOptions = { selectedTools: [], hiddenTools: [], toolSnippets: {}, toolGuidelines: {}, promptGuidelines: [], appendSystemPrompt: "", sections: {}, cwd: "/project", contextFiles: [], skills: [] };
+const systemPromptOptions = {
+	selectedTools: [], hiddenTools: [], toolSnippets: {}, toolGuidelines: {}, promptGuidelines: [],
+	customPrompt: process.env.RESOLVED_SYSTEM, appendSystemPrompt: "", sections: {},
+	cwd: process.env.TARGET_CWD, contextFiles: [], skills: [],
+};
 const event = { type: "before_agent_start", messageType: "user", prompt: "hi", systemPrompt: "", systemPromptOptions };
 const ctx = { hasUI: false, sessionManager: { getSessionDir: () => "${sessions}", getSessionId: () => "self" } };
 
 try {
 	await handlers.before_agent_start(event, ctx);
-	console.log(JSON.stringify({ prompt: systemPromptOptions.customPrompt }));
+	console.log(JSON.stringify({ prompt: systemPromptOptions.customPrompt, files: systemPromptOptions.contextFiles.map(({ content }) => content) }));
 } catch (error) {
 	console.log(JSON.stringify({ failure: error._tag }));
 }
 `;
 
 const Reply = Schema.fromJsonString(
-	Schema.Struct({ prompt: Schema.optionalKey(Schema.String), failure: Schema.optionalKey(Schema.String) }),
+	Schema.Struct({
+		prompt: Schema.optionalKey(Schema.String),
+		files: Schema.String.pipe(Schema.Array, Schema.optionalKey),
+		failure: Schema.optionalKey(Schema.String),
+	}),
 );
 
-const nativeLeafPrompt = (briefPath: string | undefined) =>
+const nativeLeafPrompt = (
+	briefPath: string | undefined,
+	system = files["SYSTEM.md"],
+	cwd = `${agentDir}/outer/linked/src`,
+) =>
 	Effect.gen(function* () {
 		const { stdout, stderr, code } = yield* spawned({
 			command: [process.execPath, "-e", nativePi],
@@ -176,6 +197,8 @@ const nativeLeafPrompt = (briefPath: string | undefined) =>
 				HOME: Bun.env["HOME"] ?? "",
 				PATH: Bun.env["PATH"] ?? "",
 				PI_CODING_AGENT_DIR: agentDir,
+				RESOLVED_SYSTEM: system,
+				TARGET_CWD: cwd,
 				...leafEnv,
 				PI_OWNED_WORK_BRIEF: briefPath,
 			},
@@ -183,6 +206,35 @@ const nativeLeafPrompt = (briefPath: string | undefined) =>
 
 		return code === 0 ? yield* Schema.decodeEffect(Reply)(stdout) : yield* Effect.die(stderr);
 	});
+
+test("outside git, only the user and the delegate's own directory supply context", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const result = yield* nativeLeafPrompt(
+				`${sessions}/self.delegate-1.brief.json`,
+				files["SYSTEM.md"],
+				`${agentDir}/outer/plain`,
+			);
+
+			expect(result.files).toEqual(["User instructions.", "Plain folder."]);
+		}),
+	));
+
+test.each([
+	{ system: files["SYSTEM.md"], first: "Personal preferences." },
+	{ system: files["outer/linked/src/.pi/SYSTEM.md"], first: "Personal preferences.\n\nPrivate until trusted." },
+])(
+	"a delegate keeps personal preferences and Pi's resolved $system once, then only target context",
+	({ system, first }) =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const result = yield* nativeLeafPrompt(`${sessions}/self.delegate-1.brief.json`, system);
+
+				expect(Str.split(result.prompt ?? "", "\n\n<role>")[0]).toBe(first);
+				expect(result.files).toEqual(["User instructions.", "Target repo.", "Local instructions."]);
+			}),
+		),
+);
 
 test.each([
 	{

@@ -7,7 +7,7 @@ import * as Str from "effect/String";
 import type { TObject } from "typebox";
 
 import { owFlagOf } from "#src/client/control-socket/index.ts";
-import { PI_OWNED_WORK_BRIEF, agentFileText, loadSkills, readBriefFile } from "#src/client/pi/index.ts";
+import { PI_OWNED_WORK_BRIEF, agentFileText, loadSkills, readAgyContext, readBriefFile } from "#src/client/pi/index.ts";
 import {
 	type Role,
 	delegateGuidelines,
@@ -33,7 +33,7 @@ const briefOf = Effect.fn("briefOf")(function* (env: Env, role: "owner" | "leaf"
 		return yield* BriefRoleMismatch.make({ file, role, briefRole: brief.role });
 	}
 
-	return brief;
+	return { brief, file };
 });
 
 const rulesOf = (role: Role) => {
@@ -88,6 +88,8 @@ const toolsBlock = Effect.fn("toolsBlock")(function* (role: Role) {
 	return `<tools>\n${Arr.join(parts, "\n\n")}\n</tools>`;
 });
 
+const skillsBlock = (section: string) => `<skills>\n${section}\n</skills>`;
+
 export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({
 	agentDir,
 	cwd,
@@ -99,16 +101,33 @@ export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({
 	readonly env: Env;
 	readonly role: Role;
 }) {
-	const brief = role === "root" ? Option.none() : yield* Effect.asSome(briefOf(env, role));
-	const systemText = yield* agentFileText(`${agentDir}/SYSTEM.md`);
 	const tools = yield* toolsBlock(role);
-	const { skills } = loadSkills({ cwd, agentDir, skillPaths: webSkillPaths, includeDefaults: true });
 
-	const { layers, problems } = yield* layersOf({ agentDir, brief, loaded: skills });
+	if (role === "root") {
+		const shared = yield* agentFileText(`${agentDir}/SYSTEM.md`);
+		const { skills } = loadSkills({ cwd, agentDir, skillPaths: webSkillPaths, includeDefaults: true });
+		const { layers, problems } = yield* layersOf({ agentDir, brief: Option.none(), loaded: skills });
+		const section = skillsSection(layers.skillsForRole).pipe(Option.map(skillsBlock), Option.toArray);
+		const parts = [preamble({ shared, layers }), ...rulesOf(role), tools, ...section];
 
-	const skillsBlock = Option.map(skillsSection(layers.skillsForRole), (section) => `<skills>\n${section}\n</skills>`);
-	const parts = [preamble({ shared: systemText, layers }), ...rulesOf(role), tools, ...Option.toArray(skillsBlock)];
-	const prompt = Arr.join(parts, "\n\n");
+		return { prompt: Arr.join(parts, "\n\n"), problems };
+	}
 
-	return { prompt, problems };
+	const { brief, file } = yield* briefOf(env, role);
+	const { shared, appendSystemPrompt, contextFiles, skills } = yield* readAgyContext(file, cwd);
+	const { layers, problems } = yield* layersOf({ agentDir, brief: Option.some(brief), loaded: [] });
+
+	const parts = [
+		preamble({ shared, layers }),
+		...rulesOf(role),
+		tools,
+		...(Str.isNonEmpty(appendSystemPrompt) ? [`<addendum>\n${appendSystemPrompt}\n</addendum>`] : []),
+		...Arr.map(
+			contextFiles,
+			({ path, content }) => `<project_instructions path="${path}">\n${content}\n</project_instructions>`,
+		),
+		...(skills === undefined ? [] : [skillsBlock(skills)]),
+	];
+
+	return { prompt: Arr.join(parts, "\n\n"), problems };
 });

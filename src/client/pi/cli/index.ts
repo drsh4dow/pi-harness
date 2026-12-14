@@ -10,6 +10,7 @@ import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { writeAtomic } from "#src/client/files/index.ts";
 import { agentDir } from "#src/client/pi/runtime/index.ts";
 import type { SessionAddress } from "#src/client/pi/sessions/index.ts";
 
@@ -79,12 +80,48 @@ export class PiCli extends Context.Service<
 
 export const stagedBriefPath = ({ dir, id, ref }: StagedTarget): string => `${dir}/${id}.${ref}.brief.json`;
 
+const agyContextPath = (brief: string) => `${brief}.context`;
+
 const stagedFiles = (target: StagedTarget) => ({
 	message: `${target.dir}/${target.id}.${target.ref}.message`,
 	brief: stagedBriefPath(target),
+	context: agyContextPath(stagedBriefPath(target)),
 });
 
 const ownerOnly = 0o600;
+
+class BriefUnreadable extends Schema.TaggedError<BriefUnreadable, { readonly brand: unique symbol }>()(
+	"BriefUnreadable",
+	{ file: Schema.String, why: Schema.String },
+) {}
+
+const AgyContext = Schema.Struct({
+	cwd: Schema.String,
+	shared: Schema.String,
+	appendSystemPrompt: Schema.String,
+	contextFiles: Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.String })),
+	skills: Schema.optional(Schema.String),
+});
+
+const contextJson = Schema.fromJsonString(AgyContext);
+
+export const stageAgyContext = Effect.fn("stageAgyContext")(function* (brief: string, context: typeof AgyContext.Type) {
+	const text = yield* Schema.encodeEffect(contextJson)(context);
+
+	yield* writeAtomic({ path: agyContextPath(brief), text, mode: ownerOnly });
+});
+
+export const readAgyContext = Effect.fn("readAgyContext")(function* (brief: string, cwd: string) {
+	const fs = yield* FileSystem.FileSystem;
+	const file = agyContextPath(brief);
+	const context = yield* Effect.flatMap(fs.readFileString(file), Schema.decodeEffect(contextJson));
+
+	if (context.cwd !== cwd) {
+		return yield* BriefUnreadable.make({ file, why: `expected ${cwd}, found ${context.cwd}` });
+	}
+
+	return context;
+});
 
 const argvOf = (
 	childExtensions: ReadonlyArray<string>,
@@ -132,6 +169,12 @@ export const piCliLayer = (childExtensions: ReadonlyArray<string>): Layer.Layer<
 			const fs = yield* FileSystem.FileSystem;
 			const staged = new Set<string>();
 
+			const remember = (files: ReturnType<typeof stagedFiles>) => {
+				for (const file of Rec.values(files)) {
+					staged.add(file);
+				}
+			};
+
 			const forget = (file: string) => Effect.sync(() => staged.delete(file));
 
 			const remove = (files: Iterable<string>) =>
@@ -150,7 +193,9 @@ export const piCliLayer = (childExtensions: ReadonlyArray<string>): Layer.Layer<
 					return Effect.all([
 						fs.makeDirectory(child.session.dir, { recursive: true, mode: 0o700 }),
 						fs.chmod(child.session.dir, 0o700),
-						Effect.sync(() => staged.add(files.message).add(files.brief)),
+						Effect.sync(() => {
+							remember(files);
+						}),
 						write(files.message, child.message),
 						Effect.flatMap(encodeBrief(child.brief), (json) => write(files.brief, json)),
 					]).pipe(Effect.as(argvOf(childExtensions, child, files)));
@@ -162,9 +207,7 @@ export const piCliLayer = (childExtensions: ReadonlyArray<string>): Layer.Layer<
 				adopt: (targets) =>
 					Effect.sync(() => {
 						for (const target of targets) {
-							const files = stagedFiles(target);
-
-							staged.add(files.message).add(files.brief);
+							remember(stagedFiles(target));
 						}
 					}),
 				warnsOnDeprecatedDirs: (cwd) =>
@@ -179,11 +222,6 @@ export const makeSessionFolder = (
 	dir: string,
 ): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem> =>
 	Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeDirectory(dir, { recursive: true, mode: 0o700 }));
-
-class BriefUnreadable extends Schema.TaggedError<BriefUnreadable, { readonly brand: unique symbol }>()(
-	"BriefUnreadable",
-	{ file: Schema.String, why: Schema.String },
-) {}
 
 export const readBriefFile = Effect.fn("readBriefFile")(function* (file: string) {
 	const fs = yield* FileSystem.FileSystem;

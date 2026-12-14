@@ -21,6 +21,7 @@ import {
 	piCliLayer,
 	readBriefFile,
 	readStagedBrief,
+	stageAgyContext,
 	stagedBriefPath,
 	unwrapMessage,
 } from "./index.ts";
@@ -96,6 +97,34 @@ test("a launch stages the message and the brief for the user alone, and names on
 				briefArgs: [],
 				instructionsArg: false,
 			});
+		}).pipe(Effect.provide(cli)),
+	));
+
+test("the ACP context is private and leaves with its launch's staged files", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const pi = yield* PiCli;
+			const session = { id: "context", cwd: "/project", dir: staging };
+			const target = { ...session, ref: "delegate-1" };
+			const brief = stagedBriefPath(target);
+			const file = `${brief}.context`;
+
+			yield* pi.launch(childOf(session));
+			yield* stageAgyContext(brief, {
+				cwd: session.cwd,
+				shared: "personal",
+				appendSystemPrompt: "",
+				contextFiles: [],
+			});
+
+			const mode = yield* modeOf(file);
+
+			yield* pi.unstage(target);
+
+			const left = yield* fs.exists(file);
+
+			expect({ mode, left }).toEqual({ mode: "600", left: false });
 		}).pipe(Effect.provide(cli)),
 	));
 
