@@ -20,7 +20,7 @@ import {
 import { wrapChecks } from "#src/features/checks/index.ts";
 import { callOf, firedBy, heldBack, reasonOf } from "#src/features/guide-gate/index.ts";
 import { contextLabelOf, guideFilesIn, loadGuides, loadedFrom, publishContext } from "#src/features/loaded/index.ts";
-import { editRefusal, publishRefusal, publishes } from "#src/features/orchestrator-guard/index.ts";
+import { editRefusal } from "#src/features/orchestrator-guard/index.ts";
 import { agyPromptOf, guidesFor } from "#src/features/prompt/index.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
 import { cacheHomeOf, variable } from "#src/primitives/env.ts";
@@ -126,12 +126,7 @@ const refused = (event: Call<"PreToolUse">, call: PiCall) =>
 			Effect.flatMap(Path.Path, (path) =>
 				editRefusal({ call, cwd: event.input.cwd, home: event.env["HOME"], sessionFolder: path.dirname(logFile) }),
 			),
-		Leaf: () =>
-			Effect.succeed(
-				publishes(call) && event.env["PI_OWNED_WORK_PUBLISH"] !== "1"
-					? Option.some(publishRefusal)
-					: Option.none<string>(),
-			),
+		Leaf: () => Effect.succeed(Option.none<string>()),
 	});
 
 export const preToolUse: Handlers<HookServices>["PreToolUse"] = (event) =>

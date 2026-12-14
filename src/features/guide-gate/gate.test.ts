@@ -234,17 +234,22 @@ const heldNaming = (results: ReadonlyArray<ToolCallEventResult | undefined>, nam
 
 test("a guide event the orchestrator guard refuses is not held back, so the guard's refusal comes first", () =>
 	Effect.gen(function* () {
-		const results = yield* Effect.all([gated(rootEnv, tsEditCall), gated(leafEnv, commitCall)]);
+		const results = yield* gated(rootEnv, tsEditCall);
 
-		expect(results).toEqual([[undefined], [undefined]]);
+		expect(results).toEqual([undefined]);
 	}).pipe(run));
 
 test("the same guide events are held back when the orchestrator guard lets them through", () =>
 	Effect.gen(function* () {
-		const [leafEdit, rootCommit] = yield* Effect.all([gated(leafEnv, tsEditCall), gated(rootEnv, commitCall)]);
+		const [leafEdit, rootCommit, leafCommit] = yield* Effect.all([
+			gated(leafEnv, tsEditCall),
+			gated(rootEnv, commitCall),
+			gated(leafEnv, commitCall),
+		]);
 
 		expect([
 			heldNaming(leafEdit, "typescript-best-practices"),
 			heldNaming(rootCommit, "writing-good-commits"),
-		]).toEqual([[true], [true]]);
+			heldNaming(leafCommit, "writing-good-commits"),
+		]).toEqual([[true], [true], [true]]);
 	}).pipe(run));

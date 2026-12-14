@@ -49,6 +49,12 @@ test.each(binRows)("$name", (row) => {
 	expect(env).toEqual({ HOME: "/h", PATH: row.expect });
 });
 
+test("an agent folder with a trailing slash puts its bin folder first, once", () => {
+	const env = withAgentBin("/a/agent/")({ PATH: "/fake/bin:/a/agent/bin" });
+
+	expect(env).toEqual({ PATH: "/a/agent/bin:/fake/bin" });
+});
+
 test("a child inherits its starter's env without the unset variables, the terminal's and the owned-work ones", () => {
 	const env = inheritedEnv({
 		HOME: "/h",
@@ -205,9 +211,9 @@ test.each([
 		env: agyEnv("verifier", "pi-read-only"),
 	},
 	{
-		name: "a leaf on antigravity allowed to publish starts as pi-leaf with PI_OWNED_WORK_PUBLISH",
-		brief: leafOn("antigravity", { name: "pusher", allowPublish: true }),
-		env: { ...agyEnv("pusher", "pi-leaf"), PI_OWNED_WORK_PUBLISH: "1" },
+		name: "a leaf on antigravity whose older brief still says allowPublish starts as pi-leaf with no PI_OWNED_WORK_PUBLISH",
+		brief: Object.assign(leafOn("antigravity", { name: "pusher" }), { allowPublish: true }),
+		env: agyEnv("pusher", "pi-leaf"),
 	},
 	{
 		name: "a leaf on google-ai-ultra gets no agy variables",

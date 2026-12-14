@@ -168,17 +168,7 @@ test("an owner handed its own design reads that it settles the shape, with archi
 	);
 });
 
-const publishRows = [
-	{
-		name: "a leaf started with allowPublish reads that it may publish",
-		allowPublish: true,
-		lines: ["You may commit, push, and create or merge PRs."],
-	},
-	{ name: "a leaf started with allowPublish false reads no publish line", allowPublish: false, lines: [] },
-	{ name: "a leaf started without allowPublish reads no publish line", allowPublish: undefined, lines: [] },
-] as const;
-
-test.each(publishRows)("$name", ({ allowPublish, lines }) => {
+test("a leaf whose older brief still says allowPublish reads no publish grant in <work>", () => {
 	const leaf = {
 		role: "leaf",
 		goal: "Cap the retries.",
@@ -187,18 +177,16 @@ test.each(publishRows)("$name", ({ allowPublish, lines }) => {
 		destinationFile: Option.none(),
 		sharedDocuments: ["/repo/GLOSSARY.md"],
 		instructions: Option.none(),
+		allowPublish: true,
 	} as const;
 
-	const brief = allowPublish === undefined ? leaf : { ...leaf, allowPublish };
-
-	expect(briefBlocks(brief)).toBe(
+	expect(briefBlocks(leaf)).toBe(
 		Arr.join(
 			[
 				"<work>",
 				"The user's goal: Cap the retries.",
 				"Your repo's shared documents: /repo/GLOSSARY.md",
 				"Read the parts of them that cover your area before you name a thing or write code.",
-				...lines,
 				"</work>",
 			],
 			"\n",

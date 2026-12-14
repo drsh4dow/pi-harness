@@ -23,7 +23,6 @@ export type Act = Data.TaggedEnum<{
 		readonly group?: string;
 		readonly handle?: Readonly<Record<string, string | boolean>>;
 		readonly verifies?: { readonly review: ReviewTarget };
-		readonly allowPublish?: true;
 		readonly onAntigravity?: true;
 	};
 	Launched: {

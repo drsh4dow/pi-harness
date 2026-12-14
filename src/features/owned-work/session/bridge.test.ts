@@ -486,7 +486,6 @@ test("the delegate tool takes exactly the parameters ow delegate sends", () =>
 
 			expect(names).toEqual(
 				Option.some([
-					"allowPublish",
 					"continues",
 					"cwd",
 					"design",

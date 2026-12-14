@@ -113,7 +113,6 @@ const calls = [
 			"../wt",
 			"--reviews",
 			"7",
-			"--allow-publish",
 			"--instructions-file",
 			"~/i.md",
 			"--design",
@@ -131,7 +130,6 @@ const calls = [
 			message: "Do it.",
 			cwd: "../wt",
 			reviews: "7",
-			allowPublish: true,
 			instructionsFile: "~/i.md",
 			design: "yours",
 			state: "/state",
@@ -207,6 +205,7 @@ const usageErrors = [
 	},
 	{ argv: ["delegate", "--name", "a", "--name", "b"], why: "--name is given twice" },
 	{ argv: ["delegate", "stray"], why: "stray is not a flag" },
+	{ argv: ["delegate", "--allow-publish"], why: "--allow-publish is not a flag" },
 	{ argv: ["group", "a"], why: "give a --name" },
 	{ argv: ["group", "--name", "eval"], why: "give at least one ref" },
 	{ argv: ["cancel"], why: "give at least one ref" },
@@ -232,6 +231,10 @@ test.each([{ argv: ["--help"] }, { argv: ["-h"] }, { argv: ["watch", "--help"] }
 			expect(outcome).toEqual({ report: { stdout: owUsage, stderr: "", exitCode: 0 }, sent: [] });
 		}).pipe(Effect.runPromise),
 );
+
+test("ow's usage offers no publish grant", () => {
+	expect(owUsage).not.toContain("allow-publish");
+});
 
 test("ow prints an error reply's details and exits 1", () =>
 	Effect.gen(function* () {

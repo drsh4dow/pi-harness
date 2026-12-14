@@ -11,7 +11,7 @@ import * as Str from "effect/String";
 import { fakeHc, labelRequests, scratchFolder } from "#devtools/testing/index.ts";
 import { type HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "#src/client/agy/index.ts";
 import { ContextLabel, type Loaded } from "#src/features/loaded/index.ts";
-import { publishRefusal, refusalOf } from "#src/features/orchestrator-guard/index.ts";
+import { refusalOf } from "#src/features/orchestrator-guard/index.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
 import { agyHook } from "./index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
@@ -207,29 +207,27 @@ test("every recorded PreToolUse payload is allowed for an ACP leaf when no guide
 		}),
 	));
 
-test("a leaf's publishing command is refused unless PI_OWNED_WORK_PUBLISH is 1, and then the guide gate holds it for the leaf's guides", () =>
+const staleGrantConversation = "00000000-0000-4000-8000-000000000367";
+
+const heldFor = (answer: string) => ({
+	held: Str.startsWith(heldBack)(answer),
+	named: Arr.map(["writing-good-commits", "code-simplification"], (name) => Str.includes(name)(answer)),
+});
+
+test("a leaf's commit, with or without a stale PI_OWNED_WORK_PUBLISH, goes straight to the guide gate, which holds it once for writing-good-commits", () =>
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("publish");
 			const commit = commandOf("git commit -m x");
-			const refused = yield* denial(publishRefusal);
+			const plain = yield* leafOf(world).pre(commit);
+			const again = yield* leafOf(world).pre(commit);
+			const stale = yield* leafOf(world, { PI_OWNED_WORK_PUBLISH: "1" }).pre(commit, staleGrantConversation);
 
-			const answers = yield* Effect.all({
-				plain: leafOf(world).pre(commit),
-				zero: leafOf(world, { PI_OWNED_WORK_PUBLISH: "0" }).pre(commit),
-				push: leafOf(world).pre(commandOf("cd repo && git push origin HEAD")),
-				merge: leafOf(world).pre(commandOf("gh pr merge 12")),
+			expect({ plain: heldFor(plain), stale: heldFor(stale), again }).toEqual({
+				plain: { held: true, named: [true, false] },
+				stale: { held: true, named: [true, false] },
+				again: allowed,
 			});
-
-			const first = yield* leafOf(world, { PI_OWNED_WORK_PUBLISH: "1" }).pre(commit);
-			const again = yield* leafOf(world, { PI_OWNED_WORK_PUBLISH: "1" }).pre(commit);
-
-			expect(answers).toEqual({ plain: refused, zero: refused, push: refused, merge: refused });
-			expect({
-				first: Str.startsWith(heldBack)(first),
-				named: Arr.map(["writing-good-commits", "code-simplification"], (name) => Str.includes(name)(first)),
-				again,
-			}).toEqual({ first: true, named: [true, false], again: allowed });
 		}),
 	));
 

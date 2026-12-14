@@ -139,29 +139,33 @@ test("a staged leaf brief that holds owner rules reads back as a leaf without th
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
-test("a leaf brief that allows publishing reads back with allowPublish", () =>
+test("a legacy leaf brief that allows publishing reads back with no publish grant", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const pi = yield* PiCli;
-			const session = { id: "publishing", cwd: "/", dir: staging };
+			const fs = yield* FileSystem.FileSystem;
+			const dir = `${staging}/legacy`;
+			const legacy = '{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[],"allowPublish":true}';
 
-			const brief: StagedBrief = {
-				role: "leaf",
-				goal: "Cap the retries.",
-				state: Option.none(),
-				facts: Option.none(),
-				destinationFile: Option.none(),
-				sharedDocuments: [],
-				instructions: Option.none(),
-				allowPublish: true,
-			};
+			yield* fs.makeDirectory(dir, { recursive: true });
+			yield* fs.writeFileString(`${dir}/publisher.brief.json`, legacy);
 
-			yield* pi.launch({ ...childOf(session), brief });
+			const staged = yield* readStagedBrief({ dir, id: "publisher" });
+			const read = yield* readBriefFile(`${dir}/publisher.brief.json`);
 
-			const read = yield* readStagedBrief(session);
-
-			expect(read).toEqual(brief);
-		}).pipe(Effect.provide(cli)),
+			expect({ staged, granted: "allowPublish" in staged, same: read }).toEqual({
+				staged: {
+					role: "leaf",
+					goal: "Cap the retries.",
+					state: Option.none(),
+					facts: Option.none(),
+					destinationFile: Option.none(),
+					sharedDocuments: [],
+					instructions: Option.none(),
+				},
+				granted: false,
+				same: staged,
+			});
+		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
 test("a launch makes a delegates folder that already exists owner-only", () =>

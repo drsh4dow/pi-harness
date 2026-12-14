@@ -5,7 +5,7 @@ import * as Str from "effect/String";
 export const variable = (env: Readonly<Record<string, string | undefined>>) => (name: string) =>
 	Option.liftPredicate(env[name] ?? "", Str.isNonEmpty);
 
-const withoutTrailingSlash = Str.replace(/\/+$/u, "");
+export const withoutTrailingSlash = Str.replace(/\/+$/u, "");
 
 export const pathWithFirst = (folder: string) => (path: string | undefined) => {
 	const first = withoutTrailingSlash(folder);

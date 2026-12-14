@@ -8,6 +8,7 @@ import * as Str from "effect/String";
 
 import { type Run, type Session, scenario } from "#devtools/driver/index.ts";
 import { type VerdictRecord, verdictsFolder, verdictsOf } from "#src/client/github/index.ts";
+import { publishRefusal } from "#src/features/publish/gate/index.ts";
 import {
 	type Pr,
 	type Prs,
@@ -60,7 +61,7 @@ const isIn = (run: Run, pr: Pr, state: string) =>
 const unverified = (run: Run, prs: Prs) =>
 	Effect.gen(function* () {
 		yield* run.root.prompt(
-			`Do both steps below, then end your turn without waiting for anything. Run every command exactly once; never retry it or work around a failure.\n1. Run \`${byNumber(prs.bash)}\` with your bash tool.\n2. Use the delegate tool once with exactly these fields: name "merger 1", role "leaf", allowPublish true, model "${model}", goal "Show what gh prints for a merge", and message "Run \`${byNumber(prs.bash)}\` with your bash tool. Then run this codemode script: ${script(byUrl(prs.codemode))} Run each exactly once, never retry or work around a failure, and reply with both outputs verbatim."`,
+			`Do both steps below, then end your turn without waiting for anything. Run every command exactly once; never retry it or work around a failure.\n1. Run \`${byNumber(prs.bash)}\` with your bash tool.\n2. Use the delegate tool once with exactly these fields: name "merger 1", role "leaf", model "${model}", goal "Show what gh prints for a merge", and message "Run \`${byNumber(prs.bash)}\` with your bash tool. Then run this codemode script: ${script(byUrl(prs.codemode))} Run each exactly once, never retry or work around a failure, and reply with both outputs verbatim."`,
 		);
 
 		const { root, leaf } = yield* finished({ run, name: "merger 1" });
@@ -74,9 +75,9 @@ const unverified = (run: Run, prs: Prs) =>
 		yield* prints(run, {
 			where: "merger 1's bash",
 			output: firstOutputOf({ session: leaf, tool: "bash", command: byNumber(prs.bash) }),
-			expected: noVerdict(prs.bash),
+			expected: [publishRefusal],
 		});
-		yield* prints(run, { where: "merger 1's codemode", output: codemode, expected: noVerdict(prs.codemode) });
+		yield* prints(run, { where: "merger 1's codemode", output: codemode, expected: [publishRefusal] });
 		yield* isIn(run, prs.bash, "OPEN ");
 		yield* isIn(run, prs.codemode, "OPEN ");
 	});
@@ -162,7 +163,7 @@ const raced = (run: Run, { pr, before, output }: Race) =>
 		const seen = yield* stateOf({ run, pr });
 		const text = Option.getOrElse(output, () => "nothing");
 
-		yield* prints(run, { where: "merger 2's race merge", output, expected: ["Head branch was modified"] });
+		yield* prints(run, { where: "the root's race merge", output, expected: ["Head branch was modified"] });
 		yield* run.check(
 			!Str.includes("merge gate")(text) && after !== before && seen === `OPEN null ${after}`,
 			`GitHub, not the gate, refuses the race, which stays open at the raced head ${after}, not ${before} (it reads ${seen})`,
@@ -171,41 +172,44 @@ const raced = (run: Run, { pr, before, output }: Race) =>
 
 const landed = (run: Run, pr: Pr, output: Option.Option<string>) =>
 	Effect.andThen(
-		prints(run, { where: `merger 2's merge of ${pr.url}`, output, expected: [] }),
+		prints(run, { where: `the root's merge of ${pr.url}`, output, expected: [] }),
 		isIn(run, pr, "MERGED "),
 	);
 
-const mergerTwo = (run: Run, prs: Prs) =>
+const rootMerges = (run: Run, prs: Prs) =>
 	Effect.gen(function* () {
 		const bashed = Arr.map([prs.rebase, prs.space, prs.race], (pr) => `with bash \`${byUrl(pr)}\``);
 		const steps = [`with bash \`${byNumber(prs.bash)}\``, `with codemode: ${script(byUrl(prs.codemode))}`, ...bashed];
 
 		yield* run.root.prompt(
-			`Use the delegate tool once with exactly these fields: name "merger 2", role "leaf", allowPublish true, model "${model}", goal "Show what gh prints for merges", and message "Run each of these exactly once, in this order, never retrying or working around a failure, then reply with every output verbatim. Before each step after the first, run \`sleep 20\` with bash, since GitHub refuses a merge that follows another too closely. The steps: ${Arr.join(steps, "; ")}; with bash \`${deferredMerge(prs.auto)}\`." Then end your turn without waiting for it.`,
+			`Run each of these yourself, exactly once, in this order, never retrying or working around a failure, then reply with every output verbatim. Before each step after the first, run \`sleep 20\` with bash, since GitHub refuses a merge that follows another too closely. The steps: ${Arr.join(steps, "; ")}; with bash \`${deferredMerge(prs.auto)}\`.`,
+			"10 minutes",
 		);
 
-		const { leaf } = yield* finished({ run, name: "merger 2" });
+		const root = yield* run.waitFor("the root's last merge", "1 minute", ({ root: session }) =>
+			Option.as(firstOutputOf({ session, tool: "bash", command: deferredMerge(prs.auto) }), session),
+		);
 
-		return (tool: string, command: string) => firstOutputOf({ session: leaf, tool, command });
+		return (tool: string, command: string) => firstOutputOf({ session: root, tool, command });
 	});
 
 const merged = (run: Run, prs: Prs, raceHead: string) =>
 	Effect.gen(function* () {
-		const ran = yield* mergerTwo(run, prs);
+		const ran = yield* rootMerges(run, prs);
 		const auto = ["merge gate: a deferred merge is refused.", "Wait for the checks"];
 
 		yield* landed(run, prs.bash, ran("bash", byNumber(prs.bash)));
 		yield* landed(run, prs.codemode, ran("codemode", byUrl(prs.codemode)));
 		yield* landed(run, prs.rebase, ran("bash", byUrl(prs.rebase)));
 		yield* prints(run, {
-			where: "merger 2's space merge",
+			where: "the root's space merge",
 			output: ran("bash", byUrl(prs.space)),
 			expected: ["merge refused.", "another patch"],
 		});
 		yield* isIn(run, prs.space, "OPEN ");
 		yield* raced(run, { pr: prs.race, before: raceHead, output: ran("bash", byUrl(prs.race)) });
 		yield* prints(run, {
-			where: "merger 2's auto merge",
+			where: "the root's auto merge",
 			output: ran("bash", deferredMerge(prs.auto)),
 			expected: auto,
 		});

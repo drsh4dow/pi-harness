@@ -120,9 +120,6 @@ export const delegateParams = ({
 			"A few words for what the group's work has in common, such as `principles eval`. Delegates you start with the same `group` while that group runs join it, and it wakes you once with all their answers.",
 		),
 		reviews: Type.Optional(reviewsParam),
-		allowPublish: Type.Optional(
-			Type.Boolean({ description: "Lets a leaf commit, push, and create or merge PRs. Refused for an owner." }),
-		),
 	});
 };
 
@@ -205,26 +202,15 @@ interface RoleChoice {
 	readonly state: Option.Option<string>;
 	readonly role: ChildRole;
 	readonly design: Option.Option<string>;
-	readonly allowPublish?: boolean | undefined;
 }
 
-export const roleFieldsFor = Effect.fn("roleFieldsFor")(function* ({
-	cwd,
-	state,
-	role,
-	design,
-	allowPublish,
-}: RoleChoice) {
+export const roleFieldsFor = Effect.fn("roleFieldsFor")(function* ({ cwd, state, role, design }: RoleChoice) {
 	const facts = yield* stateFile(state, "facts.md");
 
 	if (role === "leaf") {
 		return Option.isSome(design)
 			? yield* BadDelegate.make({ why: "a leaf takes no `design`: leave it out" })
-			: { role, facts, allowPublish: allowPublish === true };
-	}
-
-	if (allowPublish !== undefined) {
-		return yield* BadDelegate.make({ why: "an owner takes no `allowPublish`: leave it out" });
+			: { role, facts };
 	}
 
 	const named = yield* Effect.fromOption(design, () =>
@@ -328,7 +314,6 @@ export const parseCall = Effect.fn("parseCall")(function* (
 		state: work.state,
 		role,
 		design: Option.fromUndefinedOr(call.design),
-		allowPublish: call.allowPublish,
 	});
 
 	const brief: Brief = {
