@@ -463,6 +463,30 @@ const allCalls = Effect.fn("allCalls")(function* (run: Run) {
 	);
 });
 
+const humanShell = Effect.fn("humanShell")(function* (run: Run) {
+	const fakes = fakesOf(run);
+	const before = yield* readGhTrace(fakes);
+	const merge = run.exec([`${run.agentDir}/bin/gh`, "pr", "merge", "42", "--rebase"]);
+
+	yield* setPrViews({ fakes, views: [FakePrViewSpec.open(pr42)] });
+
+	const merged = yield* counted({ run, name: "standalone shell", expected: { views: 1, merges: 1 }, act: merge });
+	const after = yield* readGhTrace(fakes);
+	const calls = Arr.drop(after, before.length);
+	const order = Arr.map(calls, ({ argv }) => Arr.join(Arr.take(argv, 2), " "));
+	const outsidePi = Arr.every(calls, ({ role, hasSock }) => Option.isNone(role) && !hasSock);
+
+	yield* run.say({ case: "standalone shell", output: merged.output, order });
+	yield* run.check(
+		merged.code === 0 && Str.includes(`ok ${pinned}`)(merged.output),
+		`agent/bin/gh run from a human shell exited 0 after the pinned merge (it exited ${String(merged.code)}: ${merged.output})`,
+	);
+	yield* run.check(
+		Arr.join(order, ", ") === "pr view, pr merge" && outsidePi,
+		`the standalone gh read once, then merged, with no Pi role or socket (saw ${Arr.join(order, ", ")})`,
+	);
+});
+
 scenario({
 	env: process.env,
 	model,
@@ -491,5 +515,6 @@ scenario({
 			});
 			yield* negativeControls(run);
 			yield* allCalls(run);
+			yield* humanShell(run);
 		}),
 });
