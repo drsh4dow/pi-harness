@@ -3,10 +3,13 @@ set -u
 agent=$(realpath "$1")
 project=$(realpath "$2")
 prompt=$(realpath "$3")
-mkdir -p "$4/home" "$4/sessions"
+mkdir -p "$4/home/.pi" "$4/sessions"
 run=$(realpath "$4")
 deadline=$5
 model=${6:-}
+
+[ -e "$run/home/.pi/agent" ] || ln -s "$agent" "$run/home/.pi/agent"
+[ "$(realpath "$run/home/.pi/agent")" = "$agent" ] || { echo "$run/home/.pi/agent is not $agent. Start a fresh run folder."; exit 2; }
 
 unset $(env | sed -n 's/^\(\(PI\|HC\)_[A-Za-z0-9_]*\)=.*/\1/p') XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME
 runtime=$(mktemp -d /tmp/hr-XXXXXX)
