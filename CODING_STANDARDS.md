@@ -59,7 +59,7 @@ These clients hold one outside system each:
 - **Files.** `src/client/files/` writes a file whole through a temp file and a rename, for every client that stores files.
 - **Line socket.** `src/client/line-socket/` sends one line to a Unix socket and streams back the lines of its reply, for hc and the control socket.
 - **Control socket.** `src/client/control-socket/` binds a root's or an ACP owner's control socket, holds its wire format, and sends `ow` requests and merge confirmation requests over it. It imports no pi package, so `agent/bin/ow` and `agent/bin/gh` start without loading `pi-coding-agent`.
-- **Agy.** `src/client/agy/` is the adapter to `agy` and the `pi-antigravity-acp` package, which the `agy` ban in `devtools/gates/bans.ts` keeps out of the rest of `src/` and `agent/`. It reads the agy session from the environment, builds an ACP root's, ACP owner's or ACP leaf's launch flags and environment, decodes the hook wire types, and writes the harness agy plugin, the skill mask and the held-event cache.
+- **Agy.** `src/client/agy/` is the adapter to `agy` and the `pi-antigravity-acp` package, which the `agy` ban in `devtools/gates/bans.ts` keeps out of the rest of `src/` and `agent/`. It reads the agy session from the environment, builds an ACP root's, ACP owner's or ACP leaf's launch flags and environment, decodes the hook wire types, and writes the harness agy plugin and the skill mask.
 
 ## Durable values
 

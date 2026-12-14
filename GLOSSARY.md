@@ -16,7 +16,7 @@ Terms from the prompt feature, which builds every agent's system prompt.
 
 - **Shared layer.** The first part of every agent's system prompt, the same for all: how to operate inside this harness.
 - **Role layer.** The part after the **shared layer** that the agent's **role** and, for a delegate, its **brief** decide.
-- **Role file.** The prompt text of one **role**, read by every agent of that role at every level.
+- **Role file.** The prompt text of an **owner** or **leaf** role. The root uses the **shared layer** directly without a role file.
 - **Instructions.** A persona or one delegate's job, such as a cold reader or a code reviewer, from the body of a file its parent names at start. Not the **project facts** or the **owner rules**.
 - **Project facts.** What every delegate of one piece of work needs to know about its project, such as commands, conventions and hazards. Not **instructions**, which a call names for one delegate.
 - **Owner rules.** Rules only the owners of one piece of work follow, such as how an owner builds and ships its slice. Not the owner's **role file**, which all owners share.
@@ -55,15 +55,14 @@ Terms from the owned-work feature.
 - **Claude account.** One Claude login as its own provider, with Anthropic's models and its own credential, such as a personal subscription or an enterprise account.
 - **Limited account.** A Claude account a rate limit refused, until the reset that refusal names. A session hitting a rate limit moves to an account that is not limited, or waits for the first one back.
 - **Role.** What an agent is for: root, owner or leaf. The root is the pi at the human's terminal, and a delegate's parent names its role. A prompt file names the roles it fits.
-- **Orchestrator.** A root or an **owner**. It reads, runs the playbook, writes briefs, judges answers, does the git work, writes its own state, and may run a build, test, check or scenario, but hands every edit of another file to a **leaf**.
-- **Orchestrator guard.** The harness refusing a root's or an **owner**'s `edit` or `write` call on a file outside the state folders and its session folder.
+- **Orchestrator.** A root or an **owner**. It works directly and starts delegates through owned work or **ow**.
 - **Owner.** A delegate handed one slice and its **design**, which it orchestrates to verified commits on its branch and reports on. Only the root starts one, and it starts only leaves.
 - **Design.** Who settled the shape of an owner's slice: a sketch made before the hand-off, which the owner builds to, or the owner itself as it builds. A sketch handed to an owner holds both `## Synthesis decision` and `## Dispute resolution`.
 - **Leaf.** A delegate handed one bounded task, such as a search, a review, a verification lane or a scoped edit, that starts no delegates.
 - **Read-only delegate.** A delegate started without the edit and write tools. Read-only is apart from the **role**: a leaf can edit what its task scopes.
 - **ACP leaf.** A **leaf** routed to `antigravity/gemini-4-neon`, whose child pi runs the task in agy over ACP. Its answer and **continuation** work as for any delegate, and it runs as agy's read-only agent when it is a **read-only delegate** or a review.
-- **ACP owner.** An **owner** routed to `antigravity/gemini-4-neon`, such as with `lead`, whose child pi runs agy over ACP as `pi-owner`. Its child pi opens its own **control socket** for **ow**, where `ow delegate` starts only leaves. **agy-hook** supplies its prompt, brief, **orchestrator guard** edit refusal and **guide gate**, and updates its **context label**. As for an **ACP leaf**, pi cancels its compactions.
-- **ACP root.** A root on `antigravity/gemini-4-neon`, whose pi starts agy at its first prompt to that model. agy never sees pi's prompt, tools or guards, so **agy-hook** supplies the prompt and guards, and **ow** runs its owned work. As for an **ACP leaf**, pi cancels its compactions and agy-hook updates its **context label**.
+- **ACP owner.** An **owner** routed to `antigravity/gemini-4-neon`, such as with `lead`, whose child pi runs agy over ACP as `pi-owner`. Its child pi opens its own **control socket** for **ow**, where `ow delegate` starts only leaves. **agy-hook** supplies its prompt and brief, denies calls from unknown sessions, wraps check commands through `wrapChecks`, and updates its **context label**. As for an **ACP leaf**, pi cancels its compactions.
+- **ACP root.** A root on `antigravity/gemini-4-neon`, whose pi starts agy at its first prompt to that model. agy does not load pi's prompt or tools, so **agy-hook** supplies the prompt, denies calls from unknown sessions, and wraps check commands through `wrapChecks`. **ow** runs its owned work. As for an **ACP leaf**, pi cancels its compactions and **agy-hook** updates its **context label**.
 - **ACP routing.** The rule that routes a delegate over ACP, whatever its parent's model. A call or profile naming `lead` or `antigravity/gemini-4-neon` starts an **ACP owner** or an **ACP leaf**, and a leaf naming `google-ai-ultra/gemini-4-neon` starts an **ACP leaf**. A spelled `google-ai-ultra/gemini-4-neon` owner stays direct. No other model runs on `antigravity`, no other provider is rerouted, and no other alias in an **ACP root** or **ACP owner** inherits `antigravity`. A delegate whose agy cannot report usage is refused, with no fallback.
 - **ow.** The command `agent/bin/ow` an **ACP root** or an **ACP owner** runs in place of pi's owned-work tools. It sends each call over the session's **control socket** and prints the reply. `ow wait` takes no result, so results come at a turn's end or as a wake.
 - **Control socket.** The user-private Unix socket, named for pi's pid, through which **ow** reaches a root's or an **ACP owner**'s owned work. Every valid root, native or ACP, sets `PI_OWNED_WORK_ROLE=root` and `PI_OWNED_WORK_SOCK`. Each root and each **ACP owner** opens its own socket at session start and closes it before the **handover**, so a root reopens at the same path after `/new`, `/resume`, or `/reload`. A primary root's control socket also handles one-shot **merge confirmation** over a sibling message outside **ow**.
@@ -101,7 +100,7 @@ Terms from the agy client and feature, which run each **ACP root**, **ACP owner*
 - **Agy session.** `AgySession` in the code: whether a process serves an **ACP root**, an **ACP owner** or an **ACP leaf**, read from the environment owned work gives it. agy-hook accepts a root or an owner only when that environment also names its **control socket**.
 - **Gemini dir.** The folder where every agy the harness starts keeps its config and conversations, in place of `~/.gemini`. The harness never touches `~/.gemini`, so an agy the human starts in a shell stays plain.
 - **Harness agy plugin.** The `pi-harness` plugin in the **gemini dir**: the root, owner, leaf and read-only agents and the hooks that run **agy-hook**. It holds no checkout path, so worktrees sharing one gemini dir write the same files.
-- **agy-hook.** The command agy runs, from the starting pi's checkout, for each hook of the **harness agy plugin**. It gives an **ACP root**, **ACP owner** or **ACP leaf** its prompt, with the staged brief for owners and leaves and **ow** usage for roots and owners. It applies the **orchestrator guard** and **guide gate** by the **agy session**'s role, updates the **context label**, and denies every call for an unknown session or on its own failure.
+- **agy-hook.** The command agy runs, from the starting pi's checkout, for each hook of the **harness agy plugin**. On `SessionStart`, it gives an **ACP root**, **ACP owner**, or **ACP leaf** its prompt, with the staged brief for owners and leaves and **ow** usage for roots and owners. On `PreToolUse`, it denies calls for an unknown **agy session** or on its own failure and wraps check commands through `wrapChecks`. On `PostToolUse`, it updates the **context label**.
 - **Skill mask.** A folder of disabled stub skills, one per skill in `~/.agents/skills`, that keeps those skills out of agy's prompt as pi does. agy reads it as a workspace, whose skills win over same-named user skills.
 
 ## Skill menu
@@ -167,19 +166,14 @@ Terms from the loaded feature and herdr-app's Skills panel.
 - **Context label.** The hc label on an agent's own terminal that lists the guides in its context.
 - **Marker.** A guide and one line of its body whose presence in a session shows the guide reached it.
 - **Guide event.** A moment, such as a commit or an edit of a `.ts` file, that the guides it names are written for.
-- **Guide gate.** The harness holding back, once per context, a tool call that is a guide event while a guide that event names fits the agent's role and is not in context, listed in the prompt or hidden. Its reason names those guides and says to run the call again.
-- **Held event.** A **guide event** that the **guide gate** has held back once in an agy conversation, recorded so later hook runs in that conversation let it through.
 
 ## Compaction
 
 Terms for what an agent keeps when pi compacts its session.
 
-- **Compaction summary.** The text the harness writes, in the root and every delegate, in place of the turns a compaction drops. It holds the **anchor**, the **narrative**, the **restored guides**, and the names of the **listed guides**.
+- **Compaction summary.** The text the harness writes, in the root and every delegate, in place of the turns a compaction drops. It holds the **anchor** and the **narrative**.
 - **Anchor.** The document a compaction summary carries whole: a root's state file, or a delegate's task message, with an owner's **steps file** after it.
 - **Narrative.** The part of a compaction summary that tells the work so far: the goal, the constraints still in force, the open work and the next steps.
-- **Guide budget.** How much guide text one compaction summary restores.
-- **Restored guide.** A guide that was **in context** before a compaction and fits in the guide budget, whose body the compaction summary carries. Not a reload, which restarts pi's extensions.
-- **Listed guide.** A guide that was in context before a compaction but falls past the guide budget, so the summary names it for the agent to read again.
 
 ## Checks
 
