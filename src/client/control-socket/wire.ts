@@ -12,7 +12,7 @@ export const ControlRequest = Schema.fromJsonString(
 
 export const ControlReply = Schema.fromJsonString(Schema.Struct({ isError: Schema.Boolean, details: Schema.Json }));
 
-export const MergeMethod = Schema.Literals(["merge", "squash", "rebase"]);
+const MergeMethod = Schema.Literals(["merge", "squash", "rebase"]);
 
 export type MergeMethod = typeof MergeMethod.Type;
 
@@ -20,7 +20,7 @@ const NonBlank = Schema.String.pipe(Schema.check(Schema.isPattern(/\S/u)));
 
 const PositiveInt = Schema.Int.pipe(Schema.check(Schema.isGreaterThan(0)));
 
-export const ConfirmMergeTarget = Schema.Struct({
+const ConfirmMergeTarget = Schema.Struct({
 	repo: NonBlank,
 	url: NonBlank,
 	number: PositiveInt,

@@ -60,7 +60,7 @@ export const prompted = Effect.fn("prompted")(function* (tui: TuiRoot, text: str
 	return mark;
 });
 
-export interface Calls {
+interface Calls {
 	readonly views: number;
 	readonly merges: number;
 	readonly otherGh: number;

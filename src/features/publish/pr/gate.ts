@@ -79,7 +79,7 @@ const changedBetween = (first: PrView, second: PrView): Option.Option<string> =>
 		: Option.none();
 };
 
-export type Confirm = (target: ConfirmMergeTarget) => Effect.Effect<ConfirmMergeReply, ControlSocketError>;
+type Confirm = (target: ConfirmMergeTarget) => Effect.Effect<ConfirmMergeReply, ControlSocketError>;
 
 const confirmationRefusal = (confirm: Confirm, target: ConfirmMergeTarget) =>
 	confirm(target).pipe(
@@ -122,7 +122,7 @@ const primary = (confirm: Confirm, plan: MergePlan) =>
 		});
 	});
 
-export interface Gate {
+interface Gate {
 	readonly actor: "standalone" | "primary";
 	readonly confirm: Confirm;
 }

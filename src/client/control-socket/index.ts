@@ -13,10 +13,10 @@ export {
 export {
 	ConfirmMergeReply,
 	ConfirmMergeRequest,
-	ConfirmMergeTarget,
+	type ConfirmMergeTarget,
 	ControlReply,
 	ControlRequest,
 	ControlTool,
-	MergeMethod,
+	type MergeMethod,
 	PI_OWNED_WORK_SOCK,
 } from "./wire.ts";

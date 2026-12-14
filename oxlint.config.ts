@@ -22,7 +22,6 @@ type Exemption = {
 	readonly files: readonly string[];
 	readonly offs?: readonly string[];
 	readonly settings?: DummyRuleMap;
-	readonly allowedProperties?: readonly string[];
 	readonly reason: string;
 };
 
@@ -216,18 +215,13 @@ const off = (rules: readonly string[]): DummyRuleMap => Object.fromEntries(rules
 const set = (narrowings: Readonly<Record<string, Narrowing>>): DummyRuleMap =>
 	Object.fromEntries(Object.entries(narrowings).map(([rule, { setting }]) => [rule, setting]));
 
-const restrictions = (kept: readonly Ban[], allowedProperties: readonly string[]): DummyRuleMap => {
+const restrictions = (kept: readonly Ban[]): DummyRuleMap => {
 	const globals = kept.flatMap((ban) => (ban.globals ?? []).map((name) => ({ message: ban.message, name })));
-	const properties = kept
-		.flatMap((ban) => [
-			...(ban.globals ?? []).map((property) => ({ message: ban.message, object: "globalThis", property })),
-			...(ban.properties ?? []).map(([object, property]) => ({ message: ban.message, object, property })),
-			...(ban.methods ?? []).map((property) => ({ message: ban.message, property })),
-		])
-		.filter(
-			(restricted) =>
-				!("object" in restricted && allowedProperties.includes(`${restricted.object}.${restricted.property}`)),
-		);
+	const properties = kept.flatMap((ban) => [
+		...(ban.globals ?? []).map((property) => ({ message: ban.message, object: "globalThis", property })),
+		...(ban.properties ?? []).map(([object, property]) => ({ message: ban.message, object, property })),
+		...(ban.methods ?? []).map((property) => ({ message: ban.message, property })),
+	]);
 	const paths = kept.flatMap((ban) =>
 		(ban.imports ?? []).map(([name, importNames]) =>
 			importNames ? { importNames: [...importNames], message: ban.message, name } : { message: ban.message, name },
@@ -258,10 +252,7 @@ const banZone = (files: readonly string[], excludeFiles: readonly string[] = [])
 		excludeFiles: [...excludeFiles],
 		files: [...files],
 		rules: {
-			...restrictions(
-				bans.filter((ban) => ban.holds.includes(zoneAt(sample)) && !owns(ban, sample)),
-				[],
-			),
+			...restrictions(bans.filter((ban) => ban.holds.includes(zoneAt(sample)) && !owns(ban, sample))),
 			...off(bans.filter((ban) => owns(ban, sample)).flatMap((ban) => ban.offs ?? [])),
 		},
 	};
@@ -279,24 +270,13 @@ const owners = [...new Set(bans.flatMap((ban) => (ban.owner === undefined ? [] :
 	(broad, narrow) => sampleOf(broad).split("/").length - sampleOf(narrow).split("/").length,
 );
 
-const exempt = (exemption: Exemption): OxlintOverride => {
-	const sample = sampleOf(exemption.files[0] ?? "");
-	const allowed = exemption.allowedProperties ?? [];
-
-	return {
-		files: [...exemption.files],
-		rules: {
-			...(allowed.length > 0
-				? restrictions(
-						bans.filter((ban) => ban.holds.includes(zoneAt(sample)) && !owns(ban, sample)),
-						allowed,
-					)
-				: {}),
-			...off(exemption.offs ?? []),
-			...exemption.settings,
-		},
-	};
-};
+const exempt = (exemption: Exemption): OxlintOverride => ({
+	files: [...exemption.files],
+	rules: {
+		...off(exemption.offs ?? []),
+		...exemption.settings,
+	},
+});
 
 const banOverrides: readonly OxlintOverride[] = [
 	banZone(["src/**", "agent/extensions/**", "agent/bin/**"], testFiles),

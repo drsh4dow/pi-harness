@@ -6,23 +6,17 @@ import * as Result from "effect/Result";
 
 import type { ConfirmMergeReply, ConfirmMergeTarget } from "#src/client/control-socket/index.ts";
 
-interface Run {
-	readonly id: number;
-	readonly cancel: AbortController;
-}
-
 export interface Runs {
-	active: Option.Option<Run>;
-	lastId: number;
+	active: Option.Option<AbortController>;
 	closed: boolean;
 	confirming: boolean;
 }
 
-export const noRuns = (): Runs => ({ active: Option.none(), lastId: 0, closed: false, confirming: false });
+export const noRuns = (): Runs => ({ active: Option.none(), closed: false, confirming: false });
 
 export const runEnded = (runs: Runs): void => {
 	if (Option.isSome(runs.active)) {
-		runs.active.value.cancel.abort();
+		runs.active.value.abort();
 	}
 
 	runs.active = Option.none();
@@ -30,8 +24,7 @@ export const runEnded = (runs: Runs): void => {
 
 export const runStarted = (runs: Runs): void => {
 	runEnded(runs);
-	runs.lastId += 1;
-	runs.active = Option.some({ id: runs.lastId, cancel: new AbortController() });
+	runs.active = Option.some(new AbortController());
 };
 
 export const runsClosed = (runs: Runs): void => {
@@ -61,7 +54,7 @@ const liveOf = (ctx: ConfirmContext): Result.Result<Live, string> =>
 	});
 
 interface Askable {
-	readonly run: Run;
+	readonly cancel: AbortController;
 	readonly runSignal: AbortSignal;
 }
 
@@ -93,7 +86,7 @@ const askableIn = (runs: Runs, ctx: ConfirmContext, peerGone: AbortSignal): Resu
 			return yield* Result.fail("another merge confirmation is open");
 		}
 
-		return { run: runs.active.value, runSignal: signal };
+		return { cancel: runs.active.value, runSignal: signal };
 	});
 
 const titleOf = (target: ConfirmMergeTarget) =>
@@ -112,9 +105,14 @@ const answeredRefusal = (
 	{
 		runs,
 		ctx,
-		run,
+		cancel,
 		signal,
-	}: { readonly runs: Runs; readonly ctx: ConfirmContext; readonly run: Run; readonly signal: AbortSignal },
+	}: {
+		readonly runs: Runs;
+		readonly ctx: ConfirmContext;
+		readonly cancel: AbortController;
+		readonly signal: AbortSignal;
+	},
 	answer: Option.Option<string>,
 	expected: string,
 ): Option.Option<string> => {
@@ -128,7 +126,7 @@ const answeredRefusal = (
 		return Option.some("pi left its terminal mode while it asked");
 	}
 
-	if (!Option.exists(runs.active, ({ id }) => id === run.id)) {
+	if (!Option.exists(runs.active, (active) => active === cancel)) {
 		return Option.some("the agent turn that asked for the merge ended");
 	}
 
@@ -138,7 +136,7 @@ const answeredRefusal = (
 const asked = (
 	{ runs, ctx }: { readonly runs: Runs; readonly ctx: ConfirmContext },
 	target: ConfirmMergeTarget,
-	{ run, signal }: { readonly run: Run; readonly signal: AbortSignal },
+	{ cancel, signal }: { readonly cancel: AbortController; readonly signal: AbortSignal },
 ) => {
 	const expected = String(target.number);
 
@@ -150,7 +148,7 @@ const asked = (
 	return Effect.match(input, {
 		onFailure: denied,
 		onSuccess: (answer) =>
-			Option.match(answeredRefusal({ runs, ctx, run, signal }, Option.fromUndefinedOr(answer), expected), {
+			Option.match(answeredRefusal({ runs, ctx, cancel, signal }, Option.fromUndefinedOr(answer), expected), {
 				onNone: () => confirmed,
 				onSome: denied,
 			}),
@@ -176,8 +174,8 @@ export const confirmMergeIn =
 			opened,
 			Result.match({
 				onFailure: (why) => Effect.succeed(denied(why)),
-				onSuccess: ({ run, runSignal }) =>
-					asked(confirming, target, { run, signal: AbortSignal.any([peerGone, run.cancel.signal, runSignal]) }),
+				onSuccess: ({ cancel, runSignal }) =>
+					asked(confirming, target, { cancel, signal: AbortSignal.any([peerGone, cancel.signal, runSignal]) }),
 			}),
 			(askable) =>
 				Effect.sync(() => {

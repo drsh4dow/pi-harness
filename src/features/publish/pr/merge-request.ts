@@ -320,7 +320,7 @@ const selectorOf = (target: string, repo: Option.Option<string>): Result.Result<
 
 const methods: ReadonlyArray<MergeMethod> = ["merge", "squash", "rebase"];
 
-const prMergeFlagNames = new Set([...prMergeValueFlags.values(), ...prMergeBooleanFlags.values()]);
+const prMergeFlagNames = [...new Set([...prMergeValueFlags.values(), ...prMergeBooleanFlags.values()])];
 
 const lastAs = (values: Values, name: string) =>
 	Option.match(Arr.last(values(name)), { onNone: () => [], onSome: (value) => [name, value] });
@@ -331,10 +331,9 @@ const deleteBranchOption = (values: Values) =>
 		onSome: (value) => (value === "true" ? ["--delete-branch"] : ["--delete-branch=false"]),
 	});
 
-const planOf = ({ positionals, flags }: Parsed): Result.Result<MergePlan, ReadonlyArray<string>> =>
+const planOf = (positionals: ReadonlyArray<string>, values: Values): Result.Result<MergePlan, ReadonlyArray<string>> =>
 	Result.gen(function* () {
-		const values = valuesOf(flags);
-		const ambiguous = Arr.findFirst([...prMergeFlagNames], (name) => new Set(values(name)).size > 1);
+		const ambiguous = Arr.findFirst(prMergeFlagNames, (name) => new Set(values(name)).size > 1);
 
 		if (Option.isSome(ambiguous)) {
 			return yield* Result.fail([
@@ -393,8 +392,8 @@ const planOf = ({ positionals, flags }: Parsed): Result.Result<MergePlan, Readon
 		return { selector, method: Arr.head(chosen), matchHeadCommit, options };
 	});
 
-const prMergeOf = (args: Parsed): Option.Option<MergeRequest> => {
-	const values = valuesOf(args.flags);
+const prMergeOf = ({ positionals, flags }: Parsed): Option.Option<MergeRequest> => {
+	const values = valuesOf(flags);
 
 	if (isOn(values("--admin"))) {
 		return Option.some(admin);
@@ -403,7 +402,7 @@ const prMergeOf = (args: Parsed): Option.Option<MergeRequest> => {
 	if (isOn(values("--auto"))) {
 		const named = Option.match(Arr.last(values("--repo")), { onNone: () => "", onSome: (name) => ` -R ${name}` });
 
-		return Option.some(deferred(`${args.positionals[0] ?? "<number>"}${named}`));
+		return Option.some(deferred(`${positionals[0] ?? "<number>"}${named}`));
 	}
 
 	if (isOn(values("--disable-auto"))) {
@@ -419,7 +418,7 @@ const prMergeOf = (args: Parsed): Option.Option<MergeRequest> => {
 			: Option.none();
 	}
 
-	return planOf(args).pipe(
+	return planOf(positionals, values).pipe(
 		Result.match({ onFailure: refuse, onSuccess: (plan) => MergeRequest.Merge({ plan }) }),
 		Option.some,
 	);
