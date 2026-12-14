@@ -259,3 +259,99 @@ test.each(Arr.map(publishRows, (row) => ({ ...row, command: Arr.join(row.argv, "
 		expect(publishesPr(row.argv)).toBe(row.publishes);
 	},
 );
+
+const apiMergeRefusal = "refuse: merge gate: the gate does not merge through `gh api`.";
+const fileQueryRefusal = "refuse: merge gate: the gate cannot read a GraphQL query from a file or stdin.";
+const routeSearch = "q=repos/o/r/pulls/5/merge";
+const harmlessRead = "query=query($login: String!) { user(login: $login) { name } }";
+
+const shortFormRows: ReadonlyArray<{
+	readonly short: ReadonlyArray<string>;
+	readonly long: ReadonlyArray<string>;
+	readonly expect: string;
+	readonly publishes: boolean;
+}> = [
+	{
+		short: ["api", "-iXPUT", "repos/o/r/pulls/5/merge"],
+		long: ["api", "--include", "--method", "PUT", "repos/o/r/pulls/5/merge"],
+		expect: apiMergeRefusal,
+		publishes: true,
+	},
+	{
+		short: ["api", "-iH", "Accept: application/json", "-X", "PUT", "repos/o/r/pulls/5/merge"],
+		long: ["api", "--include", "--header", "Accept: application/json", "--method=PUT", "repos/o/r/pulls/5/merge"],
+		expect: apiMergeRefusal,
+		publishes: true,
+	},
+	{
+		short: ["api", "-iX", "POST", "repos/o/r/pulls"],
+		long: ["api", "--include", "--method", "POST", "repos/o/r/pulls"],
+		expect: "passes through",
+		publishes: true,
+	},
+	{
+		short: ["api", "-iiX=PATCH", "repos/o/r/git/refs/heads/x"],
+		long: ["api", "--include", "--include", "--method=PATCH", "repos/o/r/git/refs/heads/x"],
+		expect: "passes through",
+		publishes: true,
+	},
+	{
+		short: ["api", "-iftitle=t", "repos/o/r/pulls"],
+		long: ["api", "--include", "--raw-field", "title=t", "repos/o/r/pulls"],
+		expect: "passes through",
+		publishes: true,
+	},
+	{
+		short: [
+			"api",
+			"-iX",
+			"POST",
+			"graphql",
+			"-f",
+			"query=mutation { mergePullRequest(input: {}) { clientMutationId } }",
+		],
+		long: [
+			"api",
+			"--include",
+			"--method",
+			"POST",
+			"graphql",
+			"--raw-field",
+			"query=mutation { mergePullRequest(input: {}) { clientMutationId } }",
+		],
+		expect: apiMergeRefusal,
+		publishes: true,
+	},
+	{
+		short: ["api", "-iFquery=@query.graphql", "graphql"],
+		long: ["api", "--include", "--field", "query=@query.graphql", "graphql"],
+		expect: fileQueryRefusal,
+		publishes: true,
+	},
+	{
+		short: ["api", "graphql", "-iF", "login=@login.txt", "-f", harmlessRead],
+		long: ["api", "graphql", "--include", "--field=login=@login.txt", "--raw-field", harmlessRead],
+		expect: fileQueryRefusal,
+		publishes: true,
+	},
+	{
+		short: ["api", "-iXGET", "search/issues", "-f", routeSearch],
+		long: ["api", "--include", "--method", "GET", "search/issues", "--raw-field", routeSearch],
+		expect: "passes through",
+		publishes: false,
+	},
+	{
+		short: ["api", "-iq", ".number", "-X", "POST", "repos/o/r/pulls"],
+		long: ["api", "--include", "--jq", ".number", "--method", "POST", "repos/o/r/pulls"],
+		expect: "passes through",
+		publishes: true,
+	},
+];
+
+test.each(Arr.map(shortFormRows, (row) => ({ ...row, command: Arr.join(row.short, " ") })))(
+	"gh $command reads like its long form: $expect, publishes: $publishes",
+	(row) => {
+		expect([summary(row.short), publishesPr(row.short)]).toEqual([row.expect, row.publishes]);
+		expect([summary(row.long), publishesPr(row.long)]).toEqual([row.expect, row.publishes]);
+	},
+);
