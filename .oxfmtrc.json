@@ -22,7 +22,6 @@
 		"herdr/**",
 		"agent/settings.json",
 		"agent/skills/unslop/SKILL.md",
-		"agent/skills/typescript-best-practices/SKILL.md",
 		"agent/skills/making-videos/scripts/**",
 		"agent/skills/making-videos/templates/**",
 		"agent/skills/dunstify/templates/**",
