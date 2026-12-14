@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { PI_OWNED_WORK_SOCK } from "#src/client/control-socket/index.ts";
+import { PI_OWNED_WORK_BRIEF } from "#src/client/pi/index.ts";
 import { pathWithFirst } from "#src/primitives/env.ts";
 import { LeafAgent } from "./plugin.ts";
 
@@ -22,8 +23,6 @@ export { syncSkillMask } from "./skill-mask.ts";
 export { transcriptTexts, withoutLineNumbers } from "./transcript.ts";
 
 export { type PiCall, piCallOf } from "./translate.ts";
-
-export const PI_OWNED_WORK_BRIEF = "PI_OWNED_WORK_BRIEF";
 
 export const PI_OWNED_WORK_AGY_AGENT = "PI_OWNED_WORK_AGY_AGENT";
 

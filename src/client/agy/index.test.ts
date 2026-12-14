@@ -6,11 +6,11 @@ import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
 import { PI_OWNED_WORK_SOCK } from "#src/client/control-socket/index.ts";
+import { PI_OWNED_WORK_BRIEF } from "#src/client/pi/index.ts";
 import {
 	AgySession,
 	PI_OWNED_WORK_AGY_AGENT,
 	PI_OWNED_WORK_AGY_LOG,
-	PI_OWNED_WORK_BRIEF,
 	acpLaunch,
 	agyLogOf,
 	agySessionInAgy,

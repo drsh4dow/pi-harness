@@ -5,14 +5,15 @@ import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
+import { type LeafAgent, PI_OWNED_WORK_AGY_AGENT, PI_OWNED_WORK_AGY_LOG, agyLogOf } from "#src/client/agy/index.ts";
 import {
-	type LeafAgent,
-	PI_OWNED_WORK_AGY_AGENT,
-	PI_OWNED_WORK_AGY_LOG,
+	type ChildPi,
 	PI_OWNED_WORK_BRIEF,
-	agyLogOf,
-} from "#src/client/agy/index.ts";
-import { type ChildPi, type PiCli, type StagedBrief, stagedBriefPath, stepsFileOf } from "#src/client/pi/index.ts";
+	type PiCli,
+	type StagedBrief,
+	stagedBriefPath,
+	stepsFileOf,
+} from "#src/client/pi/index.ts";
 import { type RunSpec, terminalNameOf } from "#src/client/terminals/index.ts";
 import { pathWithFirst, withoutTrailingSlash } from "#src/primitives/env.ts";
 import { runsOnAgy } from "./models.ts";
@@ -142,6 +143,7 @@ export interface LaunchRequest {
 	readonly brief: Brief;
 	readonly level: number;
 	readonly childSession: ChildSession;
+	readonly ref: string;
 	readonly passEnv: Readonly<Record<string, string>>;
 }
 
@@ -161,20 +163,20 @@ const agyEnv = (brief: Brief, childSession: ChildSession) => {
 	}
 
 	return {
-		[PI_OWNED_WORK_BRIEF]: stagedBriefPath(childSession),
 		[PI_OWNED_WORK_AGY_AGENT]: agyAgentOf(brief),
 		[PI_OWNED_WORK_AGY_LOG]: agyLogOf(childSession),
 	};
 };
 
 export const launch = (cli: PiCliService) => (request: LaunchRequest) => {
-	const { brief, childSession } = request;
+	const { brief, childSession, ref } = request;
 	const { oomScoreAdj, env } = atLevel({ level: request.level, role: brief.role });
-	const child: ChildPi = { ...brief, session: childSession, brief: stagedOf(brief, childSession) };
+	const child: ChildPi = { ...brief, session: childSession, ref, brief: stagedOf(brief, childSession) };
+	const briefPath = stagedBriefPath({ dir: childSession.dir, id: childSession.id, ref });
 
 	return Effect.map(cli.launch(child), (argv): Pick<RunSpec, "name" | "argv" | "env"> => ({
 		name: terminalNameOf(brief.name),
 		argv: ["choom", "-n", oomScoreAdj, "--", ...argv],
-		env: { ...request.passEnv, ...env, ...agyEnv(brief, childSession) },
+		env: { ...request.passEnv, [PI_OWNED_WORK_BRIEF]: briefPath, ...env, ...agyEnv(brief, childSession) },
 	}));
 };

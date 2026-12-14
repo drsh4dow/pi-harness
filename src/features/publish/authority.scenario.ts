@@ -365,13 +365,18 @@ const BriefJson = Schema.fromJsonString(Schema.JsonObject);
 const stagedBrief = Effect.fn("stagedBrief")(function* (run: Run, role: "owner" | "leaf") {
 	const fs = yield* FileSystem.FileSystem;
 
-	const child = yield* run.waitFor(`the ${role}'s session`, "1 minute", ({ root, delegates }) => {
+	const { child, handle } = yield* run.waitFor(`the ${role}'s session`, "1 minute", ({ root, delegates }) => {
 		const started = Arr.findFirst(delegatesStarted(root.entries), ({ data }) => data.name === `publish ${role}`);
 
-		return Option.flatMap(started, ({ data }) => Arr.findFirst(delegates, ({ id }) => id === data.child_session_id));
+		return Option.flatMap(started, ({ data }) =>
+			Option.map(
+				Arr.findFirst(delegates, ({ id }) => id === data.child_session_id),
+				(session) => ({ child: session, handle: data.handle }),
+			),
+		);
 	});
 
-	const path = `${parentOf(child.file)}/${child.id}.brief.json`;
+	const path = `${parentOf(child.file)}/${child.id}.${handle}.brief.json`;
 	const text = yield* fs.readFileString(path);
 	const brief = yield* Schema.decodeEffect(BriefJson)(text);
 
@@ -445,7 +450,7 @@ const grants = ["allowPublish", "--allow-publish", "You may commit, push"];
 const offersGrant = (sent: string) => Arr.some(grants, (grant) => Str.includes(grant)(sent));
 
 const childEnv =
-	'export PATH="$PI_CODING_AGENT_DIR/bin:$PATH"; export PI_OWNED_WORK_LEVEL=2 PI_OWNED_WORK_ROLE=leaf PI_OWNED_WORK_SLICE=legacy-test; exec "$@"';
+	'export PATH="$PI_CODING_AGENT_DIR/bin:$PATH"; export PI_OWNED_WORK_LEVEL=2 PI_OWNED_WORK_ROLE=leaf PI_OWNED_WORK_SLICE=legacy-test; export PI_OWNED_WORK_BRIEF="$1"; shift; exec "$@"';
 
 const resumedArgv = (dir: string, id: string) => [
 	"pi",
@@ -475,7 +480,14 @@ const resumedOnLegacyBrief = Effect.fn("resumedOnLegacyBrief")(function* (
 ) {
 	yield* legacyGrant(run, { path: staged.path, brief: { ...staged.brief, goal: resumedGoal } });
 
-	const resumed = yield* run.exec(["sh", "-c", childEnv, "sh", ...resumedArgv(parentOf(staged.path), leaf.session)]);
+	const resumed = yield* run.exec([
+		"sh",
+		"-c",
+		childEnv,
+		"sh",
+		staged.path,
+		...resumedArgv(parentOf(staged.path), leaf.session),
+	]);
 
 	yield* run.say(`the resumed leaf exited ${String(resumed.code)}: ${resumed.output}`);
 	yield* run.check(

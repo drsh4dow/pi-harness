@@ -35,6 +35,7 @@ export interface World extends Pacing, HcWorld {
 	readonly waits: Array<{ readonly reply: Fiber.Fiber<string>; readonly stop: Latch.Latch }>;
 	readonly scope: Scope.Closeable;
 	readonly removals: Latch.Latch;
+	readonly writes: Latch.Latch;
 	readonly delivered: Array<Settled>;
 	readonly owed: Array<string>;
 	readonly groups: Map<string, ReadonlyArray<string>>;
@@ -157,7 +158,7 @@ export const node = Layer.provideMerge(piCliLayer(["/entrypoint.ts"]), NodeServi
 type Outside = Omit<World, "ledger" | "fs" | "reload">;
 
 const blankWorld = (
-	seed: Pick<Outside, "notices" | "listening" | "gate" | "scope" | "removals" | "clock" | "inFlight">,
+	seed: Pick<Outside, "notices" | "listening" | "gate" | "scope" | "removals" | "writes" | "clock" | "inFlight">,
 ): Outside => ({
 	...seed,
 	spawns: [],
@@ -220,11 +221,12 @@ const loadOf =
 			return { ledger: Context.get(context, Ledger), cli: Context.get(context, PiCli), scope: own };
 		});
 
-const removesWhenOpen =
-	(removals: Latch.Latch) =>
+const heldWhileClosed =
+	({ removals, writes }: Pick<World, "removals" | "writes">) =>
 	(fs: FileSystem.FileSystem): FileSystem.FileSystem => ({
 		...fs,
 		remove: (path, options) => Effect.andThen(removals.await, fs.remove(path, options)),
+		writeFileString: (path, data, options) => Effect.andThen(writes.await, fs.writeFileString(path, data, options)),
 	});
 
 export const worldOf = (pacing: Pacing) => (role: Role) =>
@@ -237,6 +239,7 @@ export const worldOf = (pacing: Pacing) => (role: Role) =>
 			gate: yield* Semaphore.make(0),
 			scope,
 			removals: yield* Latch.make(true),
+			writes: yield* Latch.make(true),
 			...pacing,
 		});
 
@@ -246,11 +249,7 @@ export const worldOf = (pacing: Pacing) => (role: Role) =>
 		const kept = Context.add(
 			built,
 			FileSystem.FileSystem,
-			built.pipe(
-				Context.get(FileSystem.FileSystem),
-				countingFiles(pacing.inFlight),
-				removesWhenOpen(world.removals),
-			),
+			built.pipe(Context.get(FileSystem.FileSystem), countingFiles(pacing.inFlight), heldWhileClosed(world)),
 		);
 
 		const load = loadOf(selfOf(role), kept, scope);
@@ -278,7 +277,9 @@ export const leftovers = (world: World) =>
 	Effect.gen(function* () {
 		const names = yield* Effect.orElseSucceed(world.fs.readDirectory(`${sessionRoot}/delegates`), Arr.empty<string>);
 
-		const left = Arr.flatMap([...world.sessions], ([terminal, { id }]) =>
+		const firstTerminals = Arr.dedupeWith([...world.sessions], ([, one], [, other]) => one.id === other.id);
+
+		const left = Arr.flatMap(firstTerminals, ([terminal, { id }]) =>
 			Arr.flatMap(names, (name) =>
 				Str.startsWith(`${id}.`)(name) ? [`${terminal}${Str.slice(id.length)(name)}`] : [],
 			),

@@ -56,9 +56,9 @@ const workBlockOf = (call: Static<DelegateParams>, id: string) =>
 
 		const { brief } = yield* Effect.fromOption(Arr.head(started.splice(0)));
 
-		yield* launch(pi)({ brief, level: 2, childSession: session, passEnv: {} });
+		yield* launch(pi)({ brief, level: 2, childSession: session, ref: "delegate-1", passEnv: {} });
 
-		const staged = yield* readStagedBrief(session);
+		const staged = yield* readStagedBrief(session, `${session.dir}/${id}.delegate-1.brief.json`);
 
 		return Option.map(Str.match(/<work>\n[\s\S]*?\n<\/work>/u)(briefBlocks(staged)), ([block]) => block);
 	});

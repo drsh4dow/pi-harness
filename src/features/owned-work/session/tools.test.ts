@@ -45,7 +45,7 @@ const toolsOf = (self: Self) => {
 		runtime,
 		self,
 		{ dir: "/d" },
-		{ getSessionDir: () => "/d", getSessionId: () => "self" },
+		{ dir: "/d", id: "self", briefPath: "/d/self.delegate-1.brief.json" },
 	);
 
 	return tools;
@@ -115,7 +115,7 @@ test.each(Arr.map(levelRows, (row) => ({ ...row, starts: startsOf(row) })))(
 	},
 );
 
-const ownSession = Option.some({ dir: "/d", id: "self" });
+const ownSession = Option.some({ dir: "/d", id: "self", briefPath: "/d/self.delegate-1.brief.json" });
 
 const delegate = Tools.delegate(runtime, ["owner", "leaf"], { dir: "/d" }, modelTable, ownSession);
 

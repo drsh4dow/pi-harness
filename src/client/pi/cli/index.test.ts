@@ -17,6 +17,7 @@ import {
 	Design,
 	PiCli,
 	type StagedBrief,
+	type StagedTarget,
 	piCliLayer,
 	readBriefFile,
 	readStagedBrief,
@@ -41,10 +42,11 @@ const ownerBrief: StagedBrief = {
 	stepsFile: "/sessions/owner.steps.md",
 };
 
-const childOf = (session: SessionAddress) => ({
+const childOf = (session: SessionAddress, ref = "delegate-1", message = "m") => ({
 	session,
+	ref,
 	name: "n",
-	message: "m",
+	message,
 	model: { provider: "a", id: "b" },
 	thinking: Option.none(),
 	readOnly: false,
@@ -74,14 +76,15 @@ test("a launch stages the message and the brief for the user alone, and names on
 			const pi = yield* PiCli;
 			const session = { id: "child", cwd: "/", dir: staging };
 			const argv = yield* pi.launch(childOf(session));
-			const messageFile = `${staging}/child.message`;
+			const messageFile = `${staging}/child.delegate-1.message`;
+			const briefFile = `${staging}/child.delegate-1.brief.json`;
 
 			expect({
 				messageArgs: Arr.filter(argv, Str.startsWith("@")),
 				message: yield* fs.readFileString(messageFile),
 				messageMode: yield* modeOf(messageFile),
-				brief: yield* readStagedBrief(session),
-				briefMode: yield* modeOf(`${staging}/child.brief.json`),
+				brief: yield* readStagedBrief(session, briefFile),
+				briefMode: yield* modeOf(briefFile),
 				briefArgs: Arr.filter(argv, Str.endsWith(".brief.json")),
 				instructionsArg: Arr.contains(argv, "--instructions"),
 			}).toEqual({
@@ -96,7 +99,7 @@ test("a launch stages the message and the brief for the user alone, and names on
 		}).pipe(Effect.provide(cli)),
 	));
 
-test("the brief file at a session's staged brief path is the brief its launch staged", () =>
+test("the brief file at a launch's staged brief path is the brief that launch staged", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const pi = yield* PiCli;
@@ -104,10 +107,10 @@ test("the brief file at a session's staged brief path is the brief its launch st
 
 			yield* pi.launch(childOf(session));
 
-			const path = stagedBriefPath(session);
+			const path = stagedBriefPath({ dir: staging, id: "named", ref: "delegate-1" });
 
 			expect({ path, brief: yield* readBriefFile(path) }).toEqual({
-				path: `${staging}/named.brief.json`,
+				path: `${staging}/named.delegate-1.brief.json`,
 				brief: ownerBrief,
 			});
 		}).pipe(Effect.provide(cli)),
@@ -123,9 +126,9 @@ test("a staged leaf brief that holds owner rules reads back as a leaf without th
 				'{"role":"leaf","goal":"Cap the retries.","facts":"Build with make.","ownerRules":"Push anywhere."}';
 
 			yield* fs.makeDirectory(dir, { recursive: true });
-			yield* fs.writeFileString(`${dir}/leaf.brief.json`, leaf);
+			yield* fs.writeFileString(`${dir}/leaf.delegate-1.brief.json`, leaf);
 
-			const brief = yield* readStagedBrief({ dir, id: "leaf" });
+			const brief = yield* readStagedBrief({ dir, id: "leaf" }, `${dir}/leaf.delegate-1.brief.json`);
 
 			expect(brief).toEqual({
 				role: "leaf",
@@ -147,10 +150,10 @@ test("a legacy leaf brief that allows publishing reads back with no publish gran
 			const legacy = '{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[],"allowPublish":true}';
 
 			yield* fs.makeDirectory(dir, { recursive: true });
-			yield* fs.writeFileString(`${dir}/publisher.brief.json`, legacy);
+			yield* fs.writeFileString(`${dir}/publisher.delegate-1.brief.json`, legacy);
 
-			const staged = yield* readStagedBrief({ dir, id: "publisher" });
-			const read = yield* readBriefFile(`${dir}/publisher.brief.json`);
+			const staged = yield* readStagedBrief({ dir, id: "publisher" }, `${dir}/publisher.delegate-1.brief.json`);
+			const read = yield* readBriefFile(`${dir}/publisher.delegate-1.brief.json`);
 
 			expect({ staged, granted: "allowPublish" in staged, same: read }).toEqual({
 				staged: {
@@ -187,7 +190,7 @@ test("a launch makes a delegates folder that already exists owner-only", () =>
 
 test("closing the client leaves alone the paths of a child it already unstaged", () => {
 	const session = { id: "unstaged", cwd: "/", dir: staging };
-	const message = `${staging}/unstaged.message`;
+	const message = `${staging}/unstaged.delegate-1.message`;
 
 	return Effect.runPromise(
 		Effect.gen(function* () {
@@ -197,7 +200,7 @@ test("closing the client leaves alone the paths of a child it already unstaged",
 			const fs = Context.get(context, FileSystem.FileSystem);
 
 			yield* pi.launch(childOf(session));
-			yield* pi.unstage(session);
+			yield* pi.unstage({ dir: staging, id: "unstaged", ref: "delegate-1" });
 			yield* fs.writeFileString(message, "someone else's");
 			yield* Scope.close(scope, Exit.void);
 
@@ -208,8 +211,14 @@ test("closing the client leaves alone the paths of a child it already unstaged",
 	);
 });
 
+const stagedOn = (fs: FileSystem.FileSystem, { dir, id, ref }: StagedTarget) =>
+	Effect.all({
+		message: fs.exists(`${dir}/${id}.${ref}.message`),
+		brief: fs.exists(`${dir}/${id}.${ref}.brief.json`),
+	});
+
 const stagedAfterClose = <Failure>(
-	session: SessionAddress,
+	targets: ReadonlyArray<StagedTarget>,
 	use: (pi: (typeof PiCli)["Service"]) => Effect.Effect<unknown, Failure>,
 ) =>
 	Effect.gen(function* () {
@@ -220,37 +229,121 @@ const stagedAfterClose = <Failure>(
 		yield* use(Context.get(context, PiCli));
 		yield* Scope.close(scope, Exit.void);
 
-		return {
-			message: yield* fs.exists(`${session.dir}/${session.id}.message`),
-			brief: yield* fs.exists(`${session.dir}/${session.id}.brief.json`),
-		};
+		return yield* Effect.forEach(targets, (target) => stagedOn(fs, target));
 	});
 
+const launchesOf = (id: string) => {
+	const session = { id, cwd: "/", dir: staging };
+
+	return {
+		first: { dir: staging, id, ref: "delegate-1" },
+		second: { dir: staging, id, ref: "delegate-2" },
+		both: (pi: (typeof PiCli)["Service"]) =>
+			Effect.andThen(pi.launch(childOf(session, "delegate-1")), pi.launch(childOf(session, "delegate-2", "m2"))),
+	};
+};
+
 test("closing a released client leaves the staged files of the children it launched", () => {
-	const session = { id: "released", cwd: "/", dir: staging };
+	const { first, both } = launchesOf("released");
 
 	return Effect.runPromise(
 		Effect.gen(function* () {
-			const kept = yield* stagedAfterClose(session, (pi) => Effect.andThen(pi.launch(childOf(session)), pi.release));
+			const kept = yield* stagedAfterClose([first], (pi) => Effect.andThen(both(pi), pi.release));
 
-			expect(kept).toEqual({ message: true, brief: true });
+			expect(kept).toEqual([{ message: true, brief: true }]);
 		}),
 	);
 });
 
-test("closing a client removes the staged files of the children it adopted", () => {
-	const session = { id: "adopted", cwd: "/", dir: staging };
+test("two launches of one session stage apart, and unstaging the first leaves the second's files and message", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const pi = yield* PiCli;
+			const { first, second, both } = launchesOf("twice");
+
+			yield* both(pi);
+			yield* pi.unstage(first);
+
+			expect({
+				first: yield* stagedOn(fs, first),
+				second: yield* stagedOn(fs, second),
+				message: yield* fs.readFileString(`${staging}/twice.delegate-2.message`),
+			}).toEqual({
+				first: { message: false, brief: false },
+				second: { message: true, brief: true },
+				message: "m2",
+			});
+		}).pipe(Effect.provide(cli)),
+	));
+
+test("closing a client removes the staged files of the launches it adopted, and only those", () => {
+	const { first, second, both } = launchesOf("adopted");
 
 	return Effect.runPromise(
 		Effect.gen(function* () {
-			yield* stagedAfterClose(session, (pi) => Effect.andThen(pi.launch(childOf(session)), pi.release));
+			yield* stagedAfterClose([], (pi) => Effect.andThen(both(pi), pi.release));
 
-			const kept = yield* stagedAfterClose(session, (pi) => pi.adopt([session]));
+			const kept = yield* stagedAfterClose([first, second], (pi) => pi.adopt([second]));
 
-			expect(kept).toEqual({ message: false, brief: false });
+			expect(kept).toEqual([
+				{ message: true, brief: true },
+				{ message: false, brief: false },
+			]);
 		}),
 	);
 });
+
+const confined = `${staging}/confined`;
+
+const neighbor = `${staging}/neighbor`;
+
+const leafBrief = '{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[]}';
+
+const plantedBriefs = [
+	`${confined}/self.delegate-1.brief.json`,
+	`${confined}/peer.delegate-1.brief.json`,
+	`${neighbor}/self.delegate-1.brief.json`,
+	`${confined}/self.delegate-1.message`,
+	`${confined}/self.sub/delegate-1.brief.json`,
+	`${confined}/self.other.delegate-1.brief.json`,
+	`${confined}/self.brief.json`,
+];
+
+const plantBriefs = FileSystem.FileSystem.pipe(
+	Effect.tap((fs) => fs.makeDirectory(`${confined}/self.sub`, { recursive: true })),
+	Effect.tap((fs) => fs.makeDirectory(neighbor, { recursive: true })),
+	Effect.flatMap((fs) => Effect.forEach(plantedBriefs, (path) => fs.writeFileString(path, leafBrief))),
+);
+
+test.each([
+	{ name: "no PI_OWNED_WORK_BRIEF", briefPath: undefined, file: "PI_OWNED_WORK_BRIEF" },
+	{ name: "another session's brief", briefPath: `${confined}/peer.delegate-1.brief.json` },
+	{ name: "the brief of its session id in another folder", briefPath: `${neighbor}/self.delegate-1.brief.json` },
+	{ name: "its launch's message file", briefPath: `${confined}/self.delegate-1.message` },
+	{ name: "a path that climbs out with ..", briefPath: `${confined}/self.sub/../peer.delegate-1.brief.json` },
+	{ name: "a ref with a slash", briefPath: `${confined}/self.sub/delegate-1.brief.json` },
+	{
+		name: "the brief of a session whose id starts with this id and a dot",
+		briefPath: `${confined}/self.other.delegate-1.brief.json`,
+	},
+	{ name: "a brief at the path of one staged before per-launch paths", briefPath: `${confined}/self.brief.json` },
+])("a delegate's own brief refuses $name, though the file holds a valid brief", ({ briefPath, file }) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			yield* plantBriefs;
+
+			const own = yield* readStagedBrief({ dir: confined, id: "self" }, `${confined}/self.delegate-1.brief.json`);
+			const refused = yield* Effect.flip(readStagedBrief({ dir: confined, id: "self" }, briefPath));
+
+			expect({ own: own.role, refused: refused._tag, file: refused.file }).toEqual({
+				own: "leaf",
+				refused: "BriefUnreadable",
+				file: file ?? briefPath,
+			});
+		}).pipe(Effect.provide(NodeServices.layer)),
+	),
+);
 
 test.each([
 	{ project: "has no .pi folder", folders: [], files: [], warns: false },
@@ -286,12 +379,45 @@ test.each([
 	),
 );
 
-test("unwrapMessage takes the message back out of the text pi builds for its @file argument", () => {
-	const unwrap = unwrapMessage({ dir: "/delegates", id: "child" });
+const wrapped = (path: string) => `<file name="${path}">\nFind the bug.\n</file>\n`;
+
+test("unwrapMessage takes the message back out of the text pi builds for its own launch's @file argument", () => {
+	const own = { dir: "/delegates", id: "child" };
+	const unwrap = unwrapMessage({ ...own, briefPath: "/delegates/child.delegate-2.brief.json" });
 
 	expect({
-		message: unwrap('<file name="/delegates/child.message">\nFind the bug.\n</file>\n'),
-		other: unwrap('<file name="/delegates/other.message">\nFind the bug.\n</file>\n'),
+		message: unwrap(wrapped("/delegates/child.delegate-2.message")),
+		otherLaunch: unwrap(wrapped("/delegates/child.delegate-1.message")),
+		otherSession: unwrap(wrapped("/delegates/other.delegate-2.message")),
 		typed: unwrap("Find the bug."),
-	}).toEqual({ message: Option.some("Find the bug."), other: Option.none(), typed: Option.none() });
+		noBrief: unwrapMessage({ ...own, briefPath: undefined })(wrapped("/delegates/child.delegate-2.message")),
+		foreignBrief: unwrapMessage({ ...own, briefPath: "/delegates/other.delegate-2.brief.json" })(
+			wrapped("/delegates/other.delegate-2.message"),
+		),
+	}).toEqual({
+		message: Option.some("Find the bug."),
+		otherLaunch: Option.none(),
+		otherSession: Option.none(),
+		typed: Option.none(),
+		noBrief: Option.none(),
+		foreignBrief: Option.none(),
+	});
+});
+
+const edgeChars = ["a", "Z", "7", "-", "_", ".", "/", "\\", " "];
+
+const refsUpTo = (length: number): ReadonlyArray<string> =>
+	length === 0
+		? [""]
+		: ["", ...Arr.flatMap(refsUpTo(length - 1), (ref) => Arr.map(edgeChars, (char) => `${ref}${char}`))];
+
+test("unwrapMessage accepts a launch's ref exactly when it is one or more letters, digits, _ or -", () => {
+	const misjudged = Arr.filter(Arr.dedupe(refsUpTo(3)), (ref) => {
+		const unwrap = unwrapMessage({ dir: "/d", id: "s", briefPath: `/d/s.${ref}.brief.json` });
+		const accepted = Option.isSome(unwrap(wrapped(`/d/s.${ref}.message`)));
+
+		return accepted !== /^[A-Za-z0-9_-]+$/u.test(ref);
+	});
+
+	expect(misjudged).toEqual([]);
 });

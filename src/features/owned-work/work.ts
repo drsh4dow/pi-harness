@@ -26,7 +26,7 @@ export type WorkKind = "delegate" | "serve" | "watch" | "group";
 
 export type ChildSession = SessionAddress;
 
-interface BriefCommon extends Omit<ChildPi, "session" | "brief"> {
+interface BriefCommon extends Omit<ChildPi, "session" | "ref" | "brief"> {
 	readonly goal: string;
 	readonly state: Option.Option<string>;
 	readonly facts: Option.Option<string>;

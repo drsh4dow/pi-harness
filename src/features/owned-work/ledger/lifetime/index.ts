@@ -2,9 +2,9 @@ import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Option from "effect/Option";
 
+import type { StagedTarget } from "#src/client/pi/index.ts";
 import { Command, Draft, type LedgerState, type Woke } from "#src/features/owned-work/step.ts";
 import {
-	type ChildSession,
 	type LiveWork,
 	type MonotonicNanos,
 	NameTaken,
@@ -52,8 +52,8 @@ const rearmed =
 const delegatesLive = (state: LedgerState) =>
 	Arr.filter(Arr.filter([...state.work.values()], Work.$is("Delegate")), Draft.isLive);
 
-export const liveDelegates = (state: LedgerState): ReadonlyArray<ChildSession> =>
-	Arr.map(delegatesLive(state), ({ childSession }) => childSession);
+export const liveDelegates = (state: LedgerState): ReadonlyArray<StagedTarget> =>
+	Arr.map(delegatesLive(state), ({ childSession: { dir, id }, ref }) => ({ dir, id, ref }));
 
 export const nameTaken =
 	(state: LedgerState) =>

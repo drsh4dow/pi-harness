@@ -88,12 +88,12 @@ const runTool =
 
 const refsOf = (of: ReadonlyArray<Static<typeof HandleRef>>) => Arr.map(of, ({ ref }) => WorkRef(ref));
 
-type OwnSession = Pick<SessionAddress, "dir" | "id">;
+type OwnSession = Pick<SessionAddress, "dir" | "id"> & { readonly briefPath: string | undefined };
 
 const ownBrief = (ownSession: Option.Option<OwnSession>) =>
 	ownSession.pipe(
-		Option.map((session) =>
-			Effect.mapError(readStagedBrief(session), ({ file, why }) =>
+		Option.map(({ dir, id, briefPath }) =>
+			Effect.mapError(readStagedBrief({ dir, id }, briefPath), ({ file, why }) =>
 				BadDelegate.make({ why: `cannot read your own brief ${file}: ${why}` }),
 			),
 		),
@@ -274,13 +274,10 @@ const register = (
 	runtime: Runtime,
 	self: Self,
 	place: Place,
-	session: Pick<ExtensionContext["sessionManager"], "getSessionDir" | "getSessionId">,
+	session: OwnSession,
 ) => {
 	const roles = childRoles(self);
-
-	const ownSession = Self.$is("Delegate")(self)
-		? Option.some({ dir: session.getSessionDir(), id: session.getSessionId() })
-		: Option.none();
+	const ownSession = Self.$is("Delegate")(self) ? Option.some(session) : Option.none();
 
 	const tools = {
 		serve: serveTool(runtime),

@@ -49,8 +49,13 @@ const BriefJson = Schema.fromJsonString(StagedBrief);
 
 const encodeBrief = (brief: StagedBrief) => Effect.orDie(Schema.encodeEffect(BriefJson)(brief));
 
+export const PI_OWNED_WORK_BRIEF = "PI_OWNED_WORK_BRIEF";
+
+export type StagedTarget = Pick<SessionAddress, "dir" | "id"> & { readonly ref: string };
+
 export interface ChildPi {
 	readonly session: SessionAddress;
+	readonly ref: string;
 	readonly name: string;
 	readonly message: string;
 	readonly model: Pick<Model<Api>, "provider" | "id">;
@@ -65,18 +70,18 @@ export class PiCli extends Context.Service<
 		readonly launch: (
 			child: ChildPi,
 		) => Effect.Effect<readonly [string, ...Array<string>], PlatformError.PlatformError>;
-		readonly unstage: (session: SessionAddress) => Effect.Effect<void>;
+		readonly unstage: (target: StagedTarget) => Effect.Effect<void>;
 		readonly release: Effect.Effect<void>;
-		readonly adopt: (sessions: ReadonlyArray<SessionAddress>) => Effect.Effect<void>;
+		readonly adopt: (targets: ReadonlyArray<StagedTarget>) => Effect.Effect<void>;
 		readonly warnsOnDeprecatedDirs: (cwd: string) => Effect.Effect<boolean>;
 	}
 >()("pi-harness/client/pi/cli/PiCli") {}
 
-export const stagedBriefPath = ({ dir, id }: Pick<SessionAddress, "dir" | "id">): string => `${dir}/${id}.brief.json`;
+export const stagedBriefPath = ({ dir, id, ref }: StagedTarget): string => `${dir}/${id}.${ref}.brief.json`;
 
-const stagedFiles = (session: Pick<SessionAddress, "dir" | "id">) => ({
-	message: `${session.dir}/${session.id}.message`,
-	brief: stagedBriefPath(session),
+const stagedFiles = (target: StagedTarget) => ({
+	message: `${target.dir}/${target.id}.${target.ref}.message`,
+	brief: stagedBriefPath(target),
 });
 
 const ownerOnly = 0o600;
@@ -132,13 +137,14 @@ export const piCliLayer = (childExtensions: ReadonlyArray<string>): Layer.Layer<
 			const remove = (files: Iterable<string>) =>
 				Effect.forEach(files, (file) => Effect.andThen(forget(file), fs.remove(file, { force: true }))).pipe(
 					Effect.ignore({ log: "Warn" }),
+					Effect.uninterruptible,
 				);
 
 			yield* Effect.addFinalizer(() => remove(staged));
 
 			return PiCli.of({
 				launch: (child) => {
-					const files = stagedFiles(child.session);
+					const files = stagedFiles({ dir: child.session.dir, id: child.session.id, ref: child.ref });
 					const write = (file: string, text: string) => fs.writeFileString(file, text, { mode: ownerOnly });
 
 					return Effect.all([
@@ -149,14 +155,14 @@ export const piCliLayer = (childExtensions: ReadonlyArray<string>): Layer.Layer<
 						Effect.flatMap(encodeBrief(child.brief), (json) => write(files.brief, json)),
 					]).pipe(Effect.as(argvOf(childExtensions, child, files)));
 				},
-				unstage: (session) => remove(Rec.values(stagedFiles(session))),
+				unstage: (target) => remove(Rec.values(stagedFiles(target))),
 				release: Effect.sync(() => {
 					staged.clear();
 				}),
-				adopt: (sessions) =>
+				adopt: (targets) =>
 					Effect.sync(() => {
-						for (const session of sessions) {
-							const files = stagedFiles(session);
+						for (const target of targets) {
+							const files = stagedFiles(target);
 
 							staged.add(files.message).add(files.brief);
 						}
@@ -191,15 +197,47 @@ export const readBriefFile = Effect.fn("readBriefFile")(function* (file: string)
 	);
 });
 
-export const readStagedBrief = (session: Pick<SessionAddress, "dir" | "id">) => readBriefFile(stagedBriefPath(session));
+const plainRef = /^[A-Za-z0-9_-]+$/u;
+
+const stagedTargetOf = (
+	session: Pick<SessionAddress, "dir" | "id">,
+	briefPath: string | undefined,
+): Option.Option<StagedTarget> => {
+	const prefix = `${session.dir}/${session.id}.`;
+	const suffix = ".brief.json";
+
+	return Option.fromUndefinedOr(briefPath).pipe(
+		Option.filter((path) => Str.startsWith(prefix)(path) && Str.endsWith(suffix)(path)),
+		Option.map(Str.slice(prefix.length, -suffix.length)),
+		Option.filter((ref) => plainRef.test(ref)),
+		Option.map((ref) => ({ dir: session.dir, id: session.id, ref })),
+	);
+};
+
+export const readStagedBrief = Effect.fn("readStagedBrief")(function* (
+	session: Pick<SessionAddress, "dir" | "id">,
+	briefPath: string | undefined,
+) {
+	const target = stagedTargetOf(session, briefPath);
+
+	if (Option.isNone(target)) {
+		return yield* BriefUnreadable.make({
+			file: briefPath ?? PI_OWNED_WORK_BRIEF,
+			why: `not ${session.dir}/${session.id}.<ref>.brief.json`,
+		});
+	}
+
+	return yield* readBriefFile(stagedBriefPath(target.value));
+});
 
 export const unwrapMessage =
-	(session: Pick<SessionAddress, "dir" | "id">) =>
-	(input: string): Option.Option<string> => {
-		const opening = `<file name="${stagedFiles(session).message}">\n`;
-		const closing = "\n</file>\n";
+	({ briefPath, ...session }: Pick<SessionAddress, "dir" | "id"> & { readonly briefPath: string | undefined }) =>
+	(input: string): Option.Option<string> =>
+		Option.flatMap(stagedTargetOf(session, briefPath), (target) => {
+			const opening = `<file name="${stagedFiles(target).message}">\n`;
+			const closing = "\n</file>\n";
 
-		return Str.startsWith(opening)(input) && Str.endsWith(closing)(input)
-			? Option.some(Str.slice(opening.length, -closing.length)(input))
-			: Option.none();
-	};
+			return Str.startsWith(opening)(input) && Str.endsWith(closing)(input)
+				? Option.some(Str.slice(opening.length, -closing.length)(input))
+				: Option.none();
+		});

@@ -115,7 +115,7 @@ const spawned = (state: LedgerState, ref: WorkRef, terminal: TerminalAddress): S
 	draft.work.set(ref, work);
 
 	if (!Draft.isLive(work)) {
-		draft.commands.push(Command.Kill({ terminal }), Command.StopSlice({ ref }));
+		draft.commands.push(Command.Kill({ terminal }), Command.StopSlice({ ref }), ...Draft.unstaged(work));
 	}
 
 	for (const holder of Draft.holderOf(draft, work).pipe(
@@ -131,8 +131,10 @@ const spawned = (state: LedgerState, ref: WorkRef, terminal: TerminalAddress): S
 const spawnFailed = (state: LedgerState, ref: WorkRef, why: string): Step<Option.Option<Handle>> => {
 	const draft = Draft.of(state);
 	const job = Draft.job(draft, ref);
+	const settledEarlier = Option.filter(job, (work) => !Draft.isLive(work));
 
 	Draft.halt(draft, ref, FailReason.SpawnFailed({ why }));
+	draft.commands.push(...Arr.flatMap(Option.toArray(settledEarlier), Draft.unstaged));
 
 	const reportedByItsStartCall = Arr.filter(Draft.findAll(draft, [ref]), Draft.isServe);
 

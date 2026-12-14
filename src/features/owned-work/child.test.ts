@@ -13,6 +13,7 @@ import * as Str from "effect/String";
 import { scratchFolder, spawned } from "#devtools/testing/index.ts";
 import { AgySession, agySessionInPi } from "#src/client/agy/index.ts";
 import { Design, PiCli, piCliLayer, readBriefFile } from "#src/client/pi/index.ts";
+import { agyPromptOf } from "#src/features/prompt/index.ts";
 import { type ChildRole, atLevel, childExtensions, inheritedEnv, launch, selfFromEnv, withAgentBin } from "./child.ts";
 import { agentFolderEnv } from "./index.ts";
 import type { Brief } from "./work.ts";
@@ -375,7 +376,7 @@ const launchedEnv = (brief: Brief) =>
 	Effect.gen(function* () {
 		const pi = yield* PiCli;
 		const childSession = { id: "child", cwd: "/", dir: `${scratch}/${brief.name}` };
-		const spec = yield* launch(pi)({ brief, level: 2, childSession, passEnv: { HOME: "/h" } });
+		const spec = yield* launch(pi)({ brief, level: 2, childSession, ref: "delegate-1", passEnv: { HOME: "/h" } });
 
 		return Rec.filter(
 			spec.env,
@@ -383,9 +384,11 @@ const launchedEnv = (brief: Brief) =>
 		);
 	});
 
+const briefOf = (name: string) => `${scratch}/${name}/child.delegate-1.brief.json`;
+
 const agyEnv = (name: string, agent: string, role = "leaf") => ({
 	PI_OWNED_WORK_ROLE: role,
-	PI_OWNED_WORK_BRIEF: `${scratch}/${name}/child.brief.json`,
+	PI_OWNED_WORK_BRIEF: briefOf(name),
 	PI_OWNED_WORK_AGY_AGENT: agent,
 	PI_OWNED_WORK_AGY_LOG: `${scratch}/${name}/child.agy.log`,
 });
@@ -414,9 +417,9 @@ test.each([
 		env: agyEnv("pusher", "pi-leaf"),
 	},
 	{
-		name: "a leaf on google-ai-ultra gets no agy variables",
+		name: "a leaf on google-ai-ultra gets its staged brief and no agy variables",
 		brief: leafOn("google-ai-ultra", { name: "direct" }),
-		env: { PI_OWNED_WORK_ROLE: "leaf" },
+		env: { PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_BRIEF: briefOf("direct") },
 	},
 	{
 		name: "an owner on antigravity starts as pi-owner, with its staged brief and agy log beside its child session",
@@ -424,9 +427,9 @@ test.each([
 		env: agyEnv("acp-owner", "pi-owner", "owner"),
 	},
 	{
-		name: "an owner on google-ai-ultra gets no agy variables",
+		name: "an owner on google-ai-ultra gets its staged brief and no agy variables",
 		brief: ownerOn("google-ai-ultra", "direct-owner"),
-		env: { PI_OWNED_WORK_ROLE: "owner" },
+		env: { PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_BRIEF: briefOf("direct-owner") },
 	},
 ])("$name", ({ brief, env }) =>
 	runtime.runPromise(
@@ -444,7 +447,7 @@ test("the brief file an ACP leaf's env names is the brief its launch staged", ()
 			const pi = yield* PiCli;
 			const brief = leafOn("antigravity", { name: "staged" });
 			const childSession = { id: "child", cwd: "/", dir: `${scratch}/staged` };
-			const spec = yield* launch(pi)({ brief, level: 2, childSession, passEnv: {} });
+			const spec = yield* launch(pi)({ brief, level: 2, childSession, ref: "delegate-1", passEnv: {} });
 			const staged = yield* readBriefFile(spec.env["PI_OWNED_WORK_BRIEF"] ?? "");
 
 			expect({ role: staged.role, goal: staged.goal }).toEqual({ role: "leaf", goal: "Cap the retries." });
@@ -476,16 +479,74 @@ test.each([
 		name: "a direct leaf's level-3 env, from an ACP owner's env",
 		brief: leafOn("ultra-a", { name: "stale-leaf" }),
 		level: 3,
-		env: { HOME: "/h", PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_ROLE: "leaf" },
+		env: {
+			HOME: "/h",
+			PI_OWNED_WORK_BRIEF: briefOf("stale-leaf"),
+			PI_OWNED_WORK_LEVEL: "3",
+			PI_OWNED_WORK_ROLE: "leaf",
+		},
 	},
 ])("$name keeps none of the inherited terminal or owned-work variables", ({ brief, level, env }) =>
 	runtime.runPromise(
 		Effect.gen(function* () {
 			const pi = yield* PiCli;
 			const childSession = { id: "child", cwd: "/", dir: `${scratch}/${brief.name}` };
-			const spec = yield* launch(pi)({ brief, level, childSession, passEnv: inheritedEnv(staleOwnedWork) });
+
+			const spec = yield* launch(pi)({
+				brief,
+				level,
+				childSession,
+				ref: "delegate-1",
+				passEnv: inheritedEnv(staleOwnedWork),
+			});
 
 			expect(spec.env).toEqual(env);
 		}),
 	),
 );
+
+const agentDir = `${scratch}/agent`;
+
+const agyLeafPrompt = (env: Readonly<Record<string, string>>) =>
+	Effect.map(agyPromptOf({ agentDir, cwd: "/", env, role: "leaf" }), ({ prompt }) => prompt);
+
+test("each launch of one ACP leaf session hands agy-hook its own brief, and unstaging the first launch leaves the second's prompt whole", () =>
+	runtime.runPromise(
+		Effect.gen(function* () {
+			const pi = yield* PiCli;
+			const childSession = { id: "child", cwd: "/", dir: `${scratch}/relaunched` };
+			const first = leafOn("antigravity", { name: "relaunched" });
+			const second = { ...first, goal: "Cap the retries at three." };
+
+			yield* Effect.promise(() => Bun.write(`${agentDir}/SYSTEM.md`, "Shared."));
+			yield* Effect.promise(() => Bun.write(`${agentDir}/roles/leaf.md`, "<role>\nleaf\n</role>"));
+
+			const firstSpec = yield* launch(pi)({ brief: first, level: 2, childSession, ref: "delegate-1", passEnv: {} });
+
+			const secondSpec = yield* launch(pi)({
+				brief: second,
+				level: 2,
+				childSession,
+				ref: "delegate-2",
+				passEnv: {},
+			});
+
+			yield* pi.unstage({ dir: childSession.dir, id: childSession.id, ref: "delegate-1" });
+
+			const firstPrompt = yield* Effect.flip(agyLeafPrompt(firstSpec.env));
+			const secondPrompt = yield* agyLeafPrompt(secondSpec.env);
+
+			expect({
+				briefs: [firstSpec.env["PI_OWNED_WORK_BRIEF"], secondSpec.env["PI_OWNED_WORK_BRIEF"]],
+				first: firstPrompt._tag,
+				second: Str.includes("The user's goal: Cap the retries at three.")(secondPrompt),
+			}).toEqual({
+				briefs: [
+					`${scratch}/relaunched/child.delegate-1.brief.json`,
+					`${scratch}/relaunched/child.delegate-2.brief.json`,
+				],
+				first: "BriefUnreadable",
+				second: true,
+			});
+		}),
+	));
