@@ -51,7 +51,7 @@ interface Handlers {
 const piIn = (dir: string, env: Readonly<Record<string, string>>) => {
 	const { on, handlerOf } = fakePiEvents<Handlers>();
 
-	ownedWork(env)({
+	ownedWork({ env, cwd: dir })({
 		registerTool: Function.constVoid,
 		sendMessage: Function.constVoid,
 		appendEntry: Function.constVoid,

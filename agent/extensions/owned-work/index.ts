@@ -1,8 +1,10 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-import { ownedWork, pathWithAgentBin } from "#src/features/owned-work/index.ts";
+import { agentFolderEnv, ownedWork } from "#src/features/owned-work/index.ts";
 
 export default function ownedWorkExtension(pi: ExtensionAPI) {
-	Object.assign(process.env, { PATH: pathWithAgentBin(process.env) });
-	ownedWork(process.env)(pi);
+	const cwd = process.cwd();
+
+	Object.assign(process.env, agentFolderEnv({ env: process.env, cwd }));
+	ownedWork({ env: process.env, cwd })(pi);
 }

@@ -96,6 +96,7 @@ interface Row {
 	readonly on: "work" | "main";
 	readonly args: ReadonlyArray<string>;
 	readonly cwd?: string;
+	readonly setup?: string;
 	readonly path?: string;
 	readonly env?: Readonly<Record<string, string>>;
 	readonly expect: { readonly code: number; readonly out: string; readonly firstLine: string };
@@ -107,6 +108,12 @@ const gitRun = (row: Row) =>
 
 		yield* worldIn(root);
 		yield* Effect.promise(() => Bun.$`${realGit} -C repo checkout -q ${row.on}`.cwd(root).quiet());
+		yield* Effect.promise(() =>
+			Bun.$`sh -c ${row.setup ?? ""}`
+				.cwd(`${root}/repo`)
+				.env({ HOME: `${root}/home`, PATH: Str.replace(/\/[^/]*$/u, "")(realGit) })
+				.quiet(),
+		);
 
 		const path = row.path ?? "<root>/bin:<root>/real:<root>/tools:<root>/bun";
 
@@ -147,6 +154,9 @@ const refusedLeaf = { code: 1, out: "", firstLine: publishRefusal };
 const localPath = `<root>/bin:<root>/tools:<root>/bun:${Str.replace(/\/[^/]*$/u, "")(realGit)}`;
 
 const landed = { code: 0, out: "", firstLine: "To ../remote.git" };
+
+const soleUpstream =
+	"git remote remove origin && git remote remove scratch && git remote add upstream https://example.invalid/o/r.git";
 
 const commit = ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "second"];
 
@@ -217,6 +227,42 @@ const rows: ReadonlyArray<Row> = [
 	},
 	...workerRows,
 	...malformedRows,
+	{
+		name: "refuses a leaf's bare push to the sole remote, on another host",
+		on: "work",
+		setup: soleUpstream,
+		env: leaf,
+		args: ["push"],
+		expect: refusedLeaf,
+	},
+	{
+		name: "refuses a human shell's bare push on main to the sole remote",
+		on: "main",
+		setup: soleUpstream,
+		args: ["push"],
+		expect: refusedMain,
+	},
+	{
+		name: "refuses a leaf's push to a URL that insteadOf rewrites to another host",
+		on: "work",
+		env: leaf,
+		args: ["-c", "url.ssh://host.invalid/.insteadOf=work.example/", "push", "work.example/test", "topic"],
+		expect: refusedLeaf,
+	},
+	{
+		name: "refuses a leaf's push to a local path that pushInsteadOf rewrites to another host",
+		on: "work",
+		env: leaf,
+		args: ["-c", "url.https://example.invalid/.pushInsteadOf=./up/", "push", "./up/r", "topic"],
+		expect: refusedLeaf,
+	},
+	{
+		name: "refuses a push of HEAD on main beside a tag named main",
+		on: "main",
+		setup: "git tag main",
+		args: ["push", "origin", "HEAD"],
+		expect: refusedMain,
+	},
 	{ name: "lets a leaf commit", on: "work", env: leaf, args: commit, expect: { code: 0, out: "", firstLine: "" } },
 	{ name: "lets an owner commit", on: "work", env: owner, args: commit, expect: { code: 0, out: "", firstLine: "" } },
 	{

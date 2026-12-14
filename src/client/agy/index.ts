@@ -1,3 +1,4 @@
+import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
@@ -67,8 +68,21 @@ const root = AgySession.cases.Root.make({});
 
 const hasNoLevel = (env: Env) => env["PI_OWNED_WORK_LEVEL"] === undefined;
 
-export const agySessionInPi = (env: Env): Option.Option<AgySession> =>
-	hasNoLevel(env) ? Option.some(root) : Option.orElse(ownerOf(env), () => leafOf(env));
+const workerMarkers = ["PI_OWNED_WORK_SLICE", PI_OWNED_WORK_BRIEF, "PI_OWNED_WORK_PUBLISH"];
+
+const claimsRoot = (env: Env) => {
+	const role = env["PI_OWNED_WORK_ROLE"];
+
+	return (role === undefined || role === "root") && Arr.every(workerMarkers, (key) => env[key] === undefined);
+};
+
+export const agySessionInPi = (env: Env): Option.Option<AgySession> => {
+	if (!hasNoLevel(env)) {
+		return Option.orElse(ownerOf(env), () => leafOf(env));
+	}
+
+	return claimsRoot(env) ? Option.some(root) : Option.none();
+};
 
 const hasControlSocket = (env: Env) => Str.isNonEmpty(Str.trim(env[PI_OWNED_WORK_SOCK] ?? ""));
 

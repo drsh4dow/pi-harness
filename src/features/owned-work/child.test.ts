@@ -12,6 +12,7 @@ import * as Str from "effect/String";
 import { scratchFolder } from "#devtools/testing/index.ts";
 import { AgySession, agySessionInPi } from "#src/client/agy/index.ts";
 import { Design, PiCli, piCliLayer, readBriefFile } from "#src/client/pi/index.ts";
+import { resolvePath } from "#src/primitives/env.ts";
 import { type ChildRole, atLevel, childExtensions, inheritedEnv, launch, selfFromEnv, withAgentBin } from "./child.ts";
 import type { Brief } from "./work.ts";
 
@@ -53,6 +54,12 @@ test("an agent folder with a trailing slash puts its bin folder first, once", ()
 	const env = withAgentBin("/a/agent/")({ PATH: "/fake/bin:/a/agent/bin" });
 
 	expect(env).toEqual({ PATH: "/a/agent/bin:/fake/bin" });
+});
+
+test("a relative agent folder resolved against the folder pi started in puts its absolute bin folder first", () => {
+	const env = withAgentBin(resolvePath("/a/b/sub")("../agent"))({ PATH: "/fake/bin:../agent/bin" });
+
+	expect(env).toEqual({ PATH: "/a/b/agent/bin:/fake/bin:../agent/bin" });
 });
 
 test("a child inherits its starter's env without the unset variables, the terminal's and the owned-work ones", () => {
@@ -117,15 +124,20 @@ const envsSeen = Arr.flatMap(levelsSeen, (level) =>
 	Arr.flatMap(rolesSeen, (role) => Arr.map(socketsSeen, (socket) => ({ ...level, ...role, ...socket }))),
 );
 
-test.each(envsSeen)("owned work and the agy extension agree whether %o is a root pi", (env) =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const self = yield* Effect.option(selfFromEnv(env));
-			const agyRoot = Option.exists(agySessionInPi(env), AgySession.guards.Root);
+const hasRootRole = (env: Readonly<Record<string, string>>) =>
+	env["PI_OWNED_WORK_ROLE"] === undefined || env["PI_OWNED_WORK_ROLE"] === "root";
 
-			expect(agyRoot).toBe(Option.exists(self, ({ role }) => role === "root"));
-		}),
-	),
+test.each(envsSeen)(
+	"the agy extension takes %o as a root pi only when owned work does and no worker role is set",
+	(env) =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const self = yield* Effect.option(selfFromEnv(env));
+				const agyRoot = Option.exists(agySessionInPi(env), AgySession.guards.Root);
+
+				expect(agyRoot).toBe(Option.exists(self, ({ role }) => role === "root") && hasRootRole(env));
+			}),
+		),
 );
 
 test("every child extension is an entrypoint pi can load", () => {

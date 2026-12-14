@@ -120,9 +120,9 @@ test.each([
 		inAgy: Option.none(),
 	},
 	{
-		name: "an ACP owner with no level, which pi takes as the root",
+		name: "an ACP owner with no level",
 		env: { ...acpOwner, ...ownerSocket, PI_OWNED_WORK_LEVEL: undefined },
-		inPi: root,
+		inPi: Option.none(),
 		inAgy: Option.none(),
 	},
 	{
@@ -158,6 +158,22 @@ test.each([
 	},
 ])("$name decodes as its agy session in pi and in agy", ({ env, inPi, inAgy }) => {
 	expect({ inPi: agySessionInPi(env), inAgy: agySessionInAgy(env) }).toEqual({ inPi, inAgy });
+});
+
+const strayWorkerEnvs: ReadonlyArray<Readonly<Record<string, string>>> = [
+	{ PI_OWNED_WORK_ROLE: "leaf" },
+	{ PI_OWNED_WORK_ROLE: "owner" },
+	{ PI_OWNED_WORK_ROLE: "" },
+	{ PI_OWNED_WORK_SLICE: "s" },
+	{ [PI_OWNED_WORK_BRIEF]: "/b" },
+	{ PI_OWNED_WORK_PUBLISH: "1" },
+];
+
+test.each(strayWorkerEnvs)("a pi with no level and %o is no agy session, in pi or in agy", (env) => {
+	expect({ inPi: agySessionInPi(env), inAgy: agySessionInAgy(env) }).toEqual({
+		inPi: Option.none(),
+		inAgy: Option.none(),
+	});
 });
 
 const leafEnv = {

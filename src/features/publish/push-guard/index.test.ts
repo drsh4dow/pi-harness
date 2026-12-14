@@ -7,6 +7,7 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
+import { publishRefusal } from "#src/features/publish/gate/index.ts";
 import { pushRefusal } from "./index.ts";
 
 const isolated = { GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" };
@@ -14,6 +15,10 @@ const isolated = { GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" };
 const root = scratchFolder("push-guard-test");
 const repo = `${root}/repo`;
 const onMain = `${root}/on-main`;
+const solo = `${root}/solo`;
+const soloMain = `${root}/solo-main`;
+const tagged = `${root}/tagged`;
+const lonely = `${root}/lonely`;
 
 const repositories = `set -e
 git init -q -b work repo
@@ -28,6 +33,17 @@ git -C repo config --add remote.both.pushurl https://example.invalid/o/both.git
 git -C repo config branch.main.remote origin
 git -C repo config branch.main.merge refs/heads/main
 git -C repo worktree add -q ../on-main main
+git init -q -b topic solo
+git -C solo -c user.name=t -c user.email=t@t commit -q --allow-empty -m first
+git -C solo branch main
+git -C solo remote add upstream https://example.invalid/o/r.git
+git -C solo worktree add -q ../solo-main main
+git init -q -b main tagged
+git -C tagged -c user.name=t -c user.email=t@t commit -q --allow-empty -m first
+git -C tagged tag main
+git -C tagged remote add origin https://example.invalid/o/r.git
+git init -q -b topic lonely
+git -C lonely -c user.name=t -c user.email=t@t commit -q --allow-empty -m first
 `;
 
 beforeAll(() =>
@@ -42,6 +58,8 @@ beforeAll(() =>
 );
 
 const refusedMain = "push guard: refused a push to main, a shared branch.";
+
+const leaf = { PI_OWNED_WORK_ROLE: "leaf" };
 
 const aliasChain = (length: number) =>
 	Arr.flatMap(Arr.range(1, length), (at) => [
@@ -111,6 +129,32 @@ const rows: ReadonlyArray<{
 		expect: refusedMain,
 	},
 	{ name: "an alias eleven deep", argv: [...aliasChain(11), "-C", repo, "a1", "origin", "HEAD:main"], expect: "pass" },
+	{ name: "the sole remote for a worker's bare push", argv: ["-C", solo, "push"], env: leaf, expect: publishRefusal },
+	{ name: "the sole remote for a bare push on main", argv: ["-C", soloMain, "push"], expect: refusedMain },
+	{
+		name: "no remote at all for a worker's bare push",
+		argv: ["-C", lonely, "push"],
+		env: leaf,
+		expect: publishRefusal,
+	},
+	{
+		name: "a URL that insteadOf rewrites to another host",
+		argv: ["-c", "url.ssh://host.invalid/.insteadOf=work.example/", "-C", repo, "push", "work.example/test", "topic"],
+		env: leaf,
+		expect: publishRefusal,
+	},
+	{
+		name: "a local path that pushInsteadOf rewrites to another host",
+		argv: ["-c", "url.https://example.invalid/.pushInsteadOf=./up/", "-C", repo, "push", "./up/r", "topic"],
+		env: leaf,
+		expect: publishRefusal,
+	},
+	{ name: "a local path no rule rewrites", argv: ["-C", repo, "push", "./up/r", "topic"], env: leaf, expect: "pass" },
+	{
+		name: "the current branch main beside a tag named main",
+		argv: ["-C", tagged, "push", "origin", "HEAD"],
+		expect: refusedMain,
+	},
 ];
 
 test.each(rows)("the push guard reads $name", (row) =>
