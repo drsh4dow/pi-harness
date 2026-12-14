@@ -102,23 +102,20 @@ const loadedByName = (session: SessionFacts, name: string) =>
 	Arr.some([...session.loaded.keys()], (guide) => guide.name === name);
 
 const eventSection = (real: ReadonlyArray<SessionFacts>) => {
-	const rows = Arr.flatMap(guideEvents, (event) => {
+	const rows = Arr.map(guideEvents, (event) => {
 		const fired = Arr.filter(real, (session) => session.events.has(event));
+		const there = Arr.filter(fired, (session) => session.listed.has(event.guide));
+		const loaded = count(there, (session) => loadedByName(session, event.guide));
 
-		return Arr.map(event.guides, (name) => {
-			const there = Arr.filter(fired, (session) => session.listed.has(name));
-			const loaded = count(there, (session) => loadedByName(session, name));
-
-			return row([
-				event.name,
-				fired.length,
-				name,
-				there.length,
-				loaded,
-				percent(loaded, there.length),
-				there.length - loaded,
-			]);
-		});
+		return row([
+			event.name,
+			fired.length,
+			event.guide,
+			there.length,
+			loaded,
+			percent(loaded, there.length),
+			there.length - loaded,
+		]);
 	});
 
 	return section([
