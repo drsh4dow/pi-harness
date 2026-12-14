@@ -2,16 +2,20 @@ import { afterAll, expect, test } from "bun:test";
 
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Rec from "effect/Record";
 import type { Static } from "typebox";
 
+import { HcNotice, TerminalAddress } from "#src/client/terminals/index.ts";
 import { callerOf, continued, delegate, runtime, started } from "#src/features/owned-work/brief.fixture.ts";
 import type { DelegateParams } from "#src/features/owned-work/brief/index.ts";
 import { Act, type Row, runRow } from "#src/features/owned-work/ledger/ledger.fixture.ts";
-import { exit, killed, sessionRoot } from "#src/features/owned-work/ledger/world.fixture.ts";
+import { drained } from "#src/features/owned-work/ledger/settle.fixture.ts";
+import { type World, exit, killed, sessionRoot } from "#src/features/owned-work/ledger/world.fixture.ts";
 import type { LedgerState } from "#src/features/owned-work/step.ts";
-import { Work, type WorkRef } from "#src/features/owned-work/work.ts";
+import { type LedgerError, type Settled, Work, WorkRef } from "#src/features/owned-work/work.ts";
 
 const { Hook, Start, Answer, End, Launched, AgyLaunched, TurnEnds, Delivered, SpawnLevels, Pause, Drive } = Act;
 
@@ -57,7 +61,65 @@ const carriedWithLegacyGrants = Drive({
 		})),
 });
 
+const handedTo = (world: World) => (results: ReadonlyArray<Settled>) =>
+	Effect.sync(() => {
+		world.delivered.push(...results);
+	});
+
+const first = WorkRef("delegate-1");
+
+const onlyFirst = Option.some([first]);
+
+const exitedFirst = HcNotice.Ended({ terminal: TerminalAddress("t1"), end: exit(0) });
+
+const waited = (world: World) =>
+	Queue.offer(world.notices, exitedFirst).pipe(
+		Effect.andThen(world.ledger.wait(onlyFirst, Effect.never)),
+		Effect.flatMap(({ results }) => handedTo(world)(results)),
+	);
+
+const cancelled = (world: World) => Effect.flatMap(world.ledger.cancel([first]), handedTo(world));
+
+const continuedWhileRemovalsWait = (settle: (world: World) => Effect.Effect<void, LedgerError>) =>
+	Drive({
+		run: (world) =>
+			Effect.gen(function* () {
+				const request = { ref: first, message: Option.some("Use blue."), group: Option.none() };
+
+				yield* world.removals.close;
+
+				const restart = settle(world).pipe(
+					Effect.andThen(world.ledger.continuation(request)),
+					Effect.flatMap(world.ledger.start),
+				);
+
+				const continuing = yield* Effect.forkChild(restart);
+
+				yield* drained(world.inFlight);
+				yield* world.removals.open;
+				yield* Fiber.join(continuing);
+			}).pipe(Effect.orDie),
+	});
+
+const continuedOnceSettledBy = (name: string, settle: (world: World) => Effect.Effect<void, LedgerError>): Row => ({
+	name: `a delegate continued as soon as ${name} returns keeps the staged files of its new start, however late the first start's cleanup runs`,
+	role: "root",
+	acts: [
+		runs,
+		Start({ kind: "delegate", name: "painter" }),
+		continuedWhileRemovalsWait(settle),
+		Launched({
+			terminal: "t2",
+			expect: (sessionIdOf) => ({ session: sessionIdOf("t1"), brief, message: "Use blue." }),
+		}),
+		End({ terminal: "t2", end: killed(9) }),
+		TurnEnds({ expect: "continue: delegate-2 failed: oom" }),
+	],
+});
+
 const rows: ReadonlyArray<Row> = [
+	continuedOnceSettledBy("its wait", waited),
+	continuedOnceSettledBy("its cancel", cancelled),
 	{
 		name: "a delegate that failed on a provider error wakes with a next that names its continuation, and nothing runs it again until the parent continues it, by default after checking its last tool call",
 		role: "root",
