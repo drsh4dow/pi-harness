@@ -266,6 +266,8 @@ test("in one parallel batch only the call that writes an invalid STATE.md gets t
 		Effect.gen(function* () {
 			const watched: Watched = new Map();
 
+			yield* write(`${folder("zeta")}/facts.md`, "");
+
 			const calls: ReadonlyArray<Call> = [
 				writeFile(`${folder("zeta")}/facts.md`, "# Facts\n"),
 				runBash(`cat ${folder("zeta")}/facts.md`),
