@@ -10,7 +10,8 @@ function lines(text) {
     if (!fence && content) {
       while (listIndents.length && depth < listIndents.at(-1)) listIndents.pop();
       const bullet = content.match(/^(?:[-*+]|\d+[.)])[ \t]+/);
-      if (bullet) listIndents.push(depth + bullet[0].length);
+      const thematicBreak = /^([-*])(?:[ \t]*\1){2,}[ \t]*$/.test(content);
+      if (bullet && !thematicBreak) listIndents.push(depth + bullet[0].length);
     }
     const match = content.match(/^(`{3,}|~{3,})\s*(.*)$/);
     const fenced = fence !== null || match !== null;
