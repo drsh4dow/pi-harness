@@ -83,14 +83,12 @@ const flagOf = (
 	const short = Str.slice(0, 2)(token);
 	const attached = Str.slice(2)(token);
 
-	if (valueFlags.has(short)) {
-		return attached === ""
-			? [[short, rest[0] ?? ""], Arr.drop(rest, 1)]
-			: [[short, Str.replace(/^=/u, "")(attached)], rest];
-	}
-
 	if (Str.startsWith("=")(attached)) {
 		return [[short, Str.slice(1)(attached)], rest];
+	}
+
+	if (valueFlags.has(short)) {
+		return attached === "" ? [[short, rest[0] ?? ""], Arr.drop(rest, 1)] : [[short, attached], rest];
 	}
 
 	return [[short, "true"], attached === "" ? rest : [`-${attached}`, ...rest]];
