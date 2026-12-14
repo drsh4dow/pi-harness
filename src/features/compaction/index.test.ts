@@ -77,6 +77,38 @@ test.each(anchorRows)("$name", (row) =>
 	),
 );
 
+test("the task carries the parent's answers in order, without deleted text, wakes or retained input", () =>
+	run(
+		Effect.gen(function* () {
+			const session = sessionWithTask();
+			const omitted = session.appendMessage({ role: "user", content: "Private note.", timestamp: 1 });
+
+			session.appendMessage(reply({ text: "Which syntax?" }));
+			session.appendCustomMessageEntry("owned-work", "Another job finished.", true);
+
+			const corrected = session.appendMessage({ role: "user", content: "Use YAML.", timestamp: 2 });
+
+			session.appendMessage({ role: "user", content: [{ type: "text", text: "Preserve spacing." }], timestamp: 3 });
+
+			const edits = [
+				{ id: omitted, replacement: Option.none() },
+				{ id: corrected, replacement: Option.some({ content: "Use JSON." }) },
+			];
+
+			for (const { id, replacement } of edits) {
+				session.appendContextEdit(id, Option.getOrNull(replacement));
+			}
+
+			const { summary } = yield* compact({
+				env: delegateEnv,
+				event: eventFor({ session, fileOps: ops({}) }),
+				ctx: answering(reply({ text: "Narrative." })).ctx,
+			});
+
+			expect(summary).toBe(`Narrative.\n\n<task>\n${task}\n\nUse JSON.\n\nPreserve spacing.\n</task>`);
+		}),
+	));
+
 const agySessions = Arr.flatMap(["manual", "threshold", "overflow"] as const, (reason) => [
 	{ reason, who: "a root", env: rootEnv },
 	{ reason, who: "an ACP leaf", env: delegateEnv },

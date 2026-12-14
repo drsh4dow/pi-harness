@@ -3,7 +3,6 @@ import {
 	type ExtensionContext,
 	type SessionBeforeCompactEvent,
 	type SessionBeforeCompactResult,
-	type SessionEntry,
 	convertToLlm,
 	serializeConversation,
 } from "@earendil-works/pi-coding-agent";
@@ -60,16 +59,16 @@ const stepsOf = Effect.fn("stepsOf")(function* (sessionManager: Caller["sessionM
 });
 
 const anchorOf = Effect.fn("anchorOf")(
-	function* (env: Env, ctx: Caller, branch: ReadonlyArray<SessionEntry>) {
+	function* (env: Env, ctx: Caller, event: SessionBeforeCompactEvent) {
 		const { role } = yield* selfFromEnv(env);
 
 		if (role !== "root") {
 			const steps = role === "owner" ? yield* stepsOf(ctx.sessionManager) : Option.none();
 
-			return Option.map(taskOf(branch), (text) => Anchor.Task({ text, steps }));
+			return Option.map(taskOf(event), (text) => Anchor.Task({ text, steps }));
 		}
 
-		const folder = lastFolder(branch);
+		const folder = lastFolder(event.branchEntries);
 
 		if (Option.isNone(folder)) {
 			return Option.none();
@@ -196,7 +195,7 @@ const compact = Effect.fn("compact")(function* ({
 }) {
 	const { preparation, branchEntries } = event;
 	const prior = priorOf({ branch: branchEntries, previousSummary: preparation.previousSummary });
-	const anchor = yield* anchorOf(env, ctx, branchEntries);
+	const anchor = yield* anchorOf(env, ctx, event);
 	const { reply, usage } = yield* narrativeCall({ event, ctx, prior, anchor });
 	const narrative = narrativeFrom({ reply, prior: prior.narrative });
 
