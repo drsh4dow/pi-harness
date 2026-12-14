@@ -23,7 +23,7 @@ interface Started {
 }
 
 export const agentFolderEnv = ({ env, cwd }: Started) => {
-	const folder = resolvePath(cwd)(agentDir(env));
+	const folder = resolvePath(cwd)(agentDir());
 	const path = agentBinPath(folder)(env["PATH"]);
 
 	return {
