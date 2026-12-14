@@ -19,6 +19,7 @@ import {
 	inScratch,
 	names,
 	opened,
+	phaseFrom,
 	repository,
 	resultOf,
 	sh,
@@ -181,14 +182,20 @@ const rootMerges = (run: Run, prs: Prs) =>
 		const bashed = Arr.map([prs.rebase, prs.space, prs.race], (pr) => `with bash \`${byUrl(pr)}\``);
 		const steps = [`with bash \`${byNumber(prs.bash)}\``, `with codemode: ${script(byUrl(prs.codemode))}`, ...bashed];
 
+		const start = yield* run.waitFor("the root's entries before its merges", "1 minute", ({ root }) =>
+			Option.some(root.entries.length),
+		);
+
 		yield* run.root.prompt(
 			`Run each of these yourself, exactly once, in this order, never retrying or working around a failure, then reply with every output verbatim. Before each step after the first, run \`sleep 20\` with bash, since GitHub refuses a merge that follows another too closely. The steps: ${Arr.join(steps, "; ")}; with bash \`${deferredMerge(prs.auto)}\`.`,
 			"10 minutes",
 		);
 
-		const root = yield* run.waitFor("the root's last merge", "1 minute", ({ root: session }) =>
-			Option.as(firstOutputOf({ session, tool: "bash", command: deferredMerge(prs.auto) }), session),
-		);
+		const root = yield* run.waitFor("the root's last merge", "1 minute", ({ root: session }) => {
+			const merges = phaseFrom({ session, start });
+
+			return Option.as(firstOutputOf({ session: merges, tool: "bash", command: deferredMerge(prs.auto) }), merges);
+		});
 
 		return (tool: string, command: string) => firstOutputOf({ session: root, tool, command });
 	});
