@@ -90,7 +90,7 @@ test.each([
 		cwd: "/a/b/sub",
 		expect: () => ({
 			agentDir: "/a/b/agent",
-			env: { PATH: "/a/b/agent/bin:/fake/bin:../agent/bin", PI_CODING_AGENT_DIR: "/a/b/agent", ...rootAt42 },
+			env: { PATH: "/a/b/agent/bin:/fake/bin:../agent/bin", PI_CODING_AGENT_DIR: "/a/b/agent" },
 		}),
 	},
 	{
@@ -99,7 +99,7 @@ test.each([
 		cwd: "/a/b",
 		expect: () => ({
 			agentDir: "/h/custom-agent",
-			env: { PATH: "/h/custom-agent/bin:/fake/bin", PI_CODING_AGENT_DIR: "/h/custom-agent", ...rootAt42 },
+			env: { PATH: "/h/custom-agent/bin:/fake/bin", PI_CODING_AGENT_DIR: "/h/custom-agent" },
 		}),
 	},
 	{
@@ -108,11 +108,7 @@ test.each([
 		cwd: "/a/b",
 		expect: (account: string) => ({
 			agentDir: `${account}/custom-agent`,
-			env: {
-				PATH: `${account}/custom-agent/bin:/fake/bin`,
-				PI_CODING_AGENT_DIR: `${account}/custom-agent`,
-				...rootAt42,
-			},
+			env: { PATH: `${account}/custom-agent/bin:/fake/bin`, PI_CODING_AGENT_DIR: `${account}/custom-agent` },
 		}),
 	},
 	{
@@ -121,7 +117,7 @@ test.each([
 		cwd: "/a/b",
 		expect: (account: string) => ({
 			agentDir: account,
-			env: { PATH: `${account}/bin:/fake/bin`, PI_CODING_AGENT_DIR: account, ...rootAt42 },
+			env: { PATH: `${account}/bin:/fake/bin`, PI_CODING_AGENT_DIR: account },
 		}),
 	},
 	{
@@ -130,20 +126,20 @@ test.each([
 		cwd: "/a/b",
 		expect: () => ({
 			agentDir: "/srv/my agent",
-			env: { PATH: "/srv/my agent/bin:/fake/bin", PI_CODING_AGENT_DIR: "/srv/my agent", ...rootAt42 },
+			env: { PATH: "/srv/my agent/bin:/fake/bin", PI_CODING_AGENT_DIR: "/srv/my agent" },
 		}),
 	},
 	{
 		name: "an empty PI_CODING_AGENT_DIR falls back to HOME's agent folder and leaves PI_CODING_AGENT_DIR out",
 		env: { HOME: "/h", PATH: "/fake/bin:/h/.pi/agent/bin/", PI_CODING_AGENT_DIR: "" },
 		cwd: "/a/b",
-		expect: () => ({ agentDir: "/h/.pi/agent", env: { PATH: "/h/.pi/agent/bin:/fake/bin", ...rootAt42 } }),
+		expect: () => ({ agentDir: "/h/.pi/agent", env: { PATH: "/h/.pi/agent/bin:/fake/bin" } }),
 	},
 	{
 		name: "an unset PI_CODING_AGENT_DIR falls back to HOME's agent folder and leaves PI_CODING_AGENT_DIR out",
 		env: { HOME: "/h", PATH: "/fake/bin:/h/.pi/agent/bin" },
 		cwd: "/a/b",
-		expect: () => ({ agentDir: "/h/.pi/agent", env: { PATH: "/h/.pi/agent/bin:/fake/bin", ...rootAt42 } }),
+		expect: () => ({ agentDir: "/h/.pi/agent", env: { PATH: "/h/.pi/agent/bin:/fake/bin" } }),
 	},
 	{
 		name: "an unset PI_CODING_AGENT_DIR without HOME falls back to the account's agent folder",
@@ -151,15 +147,16 @@ test.each([
 		cwd: "/a/b",
 		expect: (account: string) => ({
 			agentDir: `${account}/.pi/agent`,
-			env: { PATH: `${account}/.pi/agent/bin:/fake/bin`, ...rootAt42 },
+			env: { PATH: `${account}/.pi/agent/bin:/fake/bin` },
 		}),
 	},
 ])("$name", (row) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const { account, started } = yield* startedIn(row.env, row.cwd);
+			const expected = row.expect(account);
 
-			expect(started).toEqual(row.expect(account));
+			expect(started).toEqual({ ...expected, env: { ...expected.env, ...rootAt42 } });
 		}),
 	),
 );
@@ -168,15 +165,14 @@ const sockOf42 = "/run/user/1000/pi-ow-42.sock";
 
 const parentSock = "/run/user/1000/pi-ow-7.sock";
 
+const parentRoot = { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: parentSock };
+
 const roots = [
 	{ name: "a clean native root", env: { HOME: "/h" } },
 	{ name: "a draft tab", env: { HOME: "/h", PI_OWNED_WORK_DRAFT: "draft text" } },
 	{ name: "a reload of a stamped root", env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: sockOf42 } },
-	{ name: "a pi started under another root", env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: parentSock } },
-	{
-		name: "a draft tab started under another root",
-		env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: parentSock, PI_OWNED_WORK_DRAFT: "d" },
-	},
+	{ name: "a pi started under another root", env: parentRoot },
+	{ name: "a draft tab started under another root", env: { ...parentRoot, PI_OWNED_WORK_DRAFT: "d" } },
 ];
 
 const ownedWorkOf = (env: Readonly<Record<string, string>>) => {
@@ -213,26 +209,11 @@ const notRoots = [
 		env: { PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_BRIEF: "/s/b.json", PI_OWNED_WORK_AGY_AGENT: "pi-leaf" },
 	},
 	{ name: "a leaf with a publish grant", env: { PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_PUBLISH: "1" } },
-	{
-		name: "a root with a level",
-		env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: parentSock, PI_OWNED_WORK_LEVEL: "2" },
-	},
-	{
-		name: "a root with a slice",
-		env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: parentSock, PI_OWNED_WORK_SLICE: "s" },
-	},
-	{
-		name: "a root with a brief",
-		env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: parentSock, PI_OWNED_WORK_BRIEF: "/b" },
-	},
-	{
-		name: "a root with an agy log",
-		env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: parentSock, PI_OWNED_WORK_AGY_LOG: "/l" },
-	},
-	{
-		name: "a root with an unknown owned-work variable",
-		env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: parentSock, PI_OWNED_WORK_NEW: "x" },
-	},
+	{ name: "a root with a level", env: { ...parentRoot, PI_OWNED_WORK_LEVEL: "2" } },
+	{ name: "a root with a slice", env: { ...parentRoot, PI_OWNED_WORK_SLICE: "s" } },
+	{ name: "a root with a brief", env: { ...parentRoot, PI_OWNED_WORK_BRIEF: "/b" } },
+	{ name: "a root with an agy log", env: { ...parentRoot, PI_OWNED_WORK_AGY_LOG: "/l" } },
+	{ name: "a root with an unknown owned-work variable", env: { ...parentRoot, PI_OWNED_WORK_NEW: "x" } },
 	{ name: "a root role without a socket", env: { PI_OWNED_WORK_ROLE: "root" } },
 	{ name: "a root role with an empty socket", env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: "" } },
 	{ name: "a root role with a blank socket", env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: " " } },
@@ -335,10 +316,7 @@ test("every child extension is an entrypoint pi can load", () => {
 
 const scratch = scratchFolder("owned-work-child");
 
-const ownerOn = (provider: string, name: string): Brief => ({
-	name,
-	role: "owner",
-	message: "Own it.",
+const briefDefaults = (provider: string) => ({
 	model: { provider, id: "gemini-4-neon" },
 	thinking: Option.some("xhigh"),
 	readOnly: false,
@@ -348,23 +326,22 @@ const ownerOn = (provider: string, name: string): Brief => ({
 	destinationFile: Option.none(),
 	sharedDocuments: [],
 	instructions: Option.none(),
+});
+
+const ownerOn = (provider: string, name: string): Brief => ({
+	...briefDefaults(provider),
+	name,
+	role: "owner",
+	message: "Own it.",
 	ownerRules: Option.none(),
 	design: Design.cases.Yours.make({}),
 });
 
 const leafOn = (provider: string, fields: Partial<Extract<Brief, { role: "leaf" }>> = {}): Brief => ({
+	...briefDefaults(provider),
 	name: "scout",
 	role: "leaf",
 	message: "Review it.",
-	model: { provider, id: "gemini-4-neon" },
-	thinking: Option.some("xhigh"),
-	readOnly: false,
-	goal: "Cap the retries.",
-	state: Option.none(),
-	facts: Option.none(),
-	destinationFile: Option.none(),
-	sharedDocuments: [],
-	instructions: Option.none(),
 	...fields,
 });
 
@@ -372,19 +349,26 @@ const runtime = ManagedRuntime.make(piCliLayer([]).pipe(Layer.provideMerge(NodeS
 
 afterAll(() => runtime.dispose());
 
+const sessionFor = (name: string) => ({ id: "child", cwd: "/", dir: `${scratch}/${name}` });
+
+const launchChild = ({
+	brief,
+	level = 2,
+	ref = "delegate-1",
+	passEnv = {},
+}: {
+	readonly brief: Brief;
+	readonly level?: number;
+	readonly ref?: string;
+	readonly passEnv?: Readonly<Record<string, string>>;
+}) => Effect.flatMap(PiCli, (pi) => launch(pi)({ brief, level, childSession: sessionFor(brief.name), ref, passEnv }));
+
 const launchedEnv = (brief: Brief) =>
-	Effect.gen(function* () {
-		const pi = yield* PiCli;
-		const childSession = { id: "child", cwd: "/", dir: `${scratch}/${brief.name}` };
-		const spec = yield* launch(pi)({ brief, level: 2, childSession, ref: "delegate-1", passEnv: { HOME: "/h" } });
+	Effect.map(launchChild({ brief, passEnv: { HOME: "/h" } }), (spec) =>
+		Rec.filter(spec.env, (_value, key) => Str.startsWith("PI_OWNED_WORK_")(key) && key !== "PI_OWNED_WORK_LEVEL"),
+	);
 
-		return Rec.filter(
-			spec.env,
-			(_value, key) => Str.startsWith("PI_OWNED_WORK_")(key) && key !== "PI_OWNED_WORK_LEVEL",
-		);
-	});
-
-const briefOf = (name: string) => `${scratch}/${name}/child.delegate-1.brief.json`;
+const briefOf = (name: string, ref = "delegate-1") => `${scratch}/${name}/child.${ref}.brief.json`;
 
 const agyEnv = (name: string, agent: string, role = "leaf") => ({
 	PI_OWNED_WORK_ROLE: role,
@@ -444,10 +428,7 @@ test.each([
 test("the brief file an ACP leaf's env names is the brief its launch staged", () =>
 	runtime.runPromise(
 		Effect.gen(function* () {
-			const pi = yield* PiCli;
-			const brief = leafOn("antigravity", { name: "staged" });
-			const childSession = { id: "child", cwd: "/", dir: `${scratch}/staged` };
-			const spec = yield* launch(pi)({ brief, level: 2, childSession, ref: "delegate-1", passEnv: {} });
+			const spec = yield* launchChild({ brief: leafOn("antigravity", { name: "staged" }) });
 			const staged = yield* readBriefFile(spec.env["PI_OWNED_WORK_BRIEF"] ?? "");
 
 			expect({ role: staged.role, goal: staged.goal }).toEqual({ role: "leaf", goal: "Cap the retries." });
@@ -489,16 +470,7 @@ test.each([
 ])("$name keeps none of the inherited terminal or owned-work variables", ({ brief, level, env }) =>
 	runtime.runPromise(
 		Effect.gen(function* () {
-			const pi = yield* PiCli;
-			const childSession = { id: "child", cwd: "/", dir: `${scratch}/${brief.name}` };
-
-			const spec = yield* launch(pi)({
-				brief,
-				level,
-				childSession,
-				ref: "delegate-1",
-				passEnv: inheritedEnv(staleOwnedWork),
-			});
+			const spec = yield* launchChild({ brief, level, passEnv: inheritedEnv(staleOwnedWork) });
 
 			expect(spec.env).toEqual(env);
 		}),
@@ -514,22 +486,15 @@ test("each launch of one ACP leaf session hands agy-hook its own brief, and unst
 	runtime.runPromise(
 		Effect.gen(function* () {
 			const pi = yield* PiCli;
-			const childSession = { id: "child", cwd: "/", dir: `${scratch}/relaunched` };
+			const childSession = sessionFor("relaunched");
 			const first = leafOn("antigravity", { name: "relaunched" });
 			const second = { ...first, goal: "Cap the retries at three." };
 
 			yield* Effect.promise(() => Bun.write(`${agentDir}/SYSTEM.md`, "Shared."));
 			yield* Effect.promise(() => Bun.write(`${agentDir}/roles/leaf.md`, "<role>\nleaf\n</role>"));
 
-			const firstSpec = yield* launch(pi)({ brief: first, level: 2, childSession, ref: "delegate-1", passEnv: {} });
-
-			const secondSpec = yield* launch(pi)({
-				brief: second,
-				level: 2,
-				childSession,
-				ref: "delegate-2",
-				passEnv: {},
-			});
+			const firstSpec = yield* launchChild({ brief: first, ref: "delegate-1" });
+			const secondSpec = yield* launchChild({ brief: second, ref: "delegate-2" });
 
 			yield* pi.unstage({ dir: childSession.dir, id: childSession.id, ref: "delegate-1" });
 
@@ -541,10 +506,7 @@ test("each launch of one ACP leaf session hands agy-hook its own brief, and unst
 				first: firstPrompt._tag,
 				second: Str.includes("The user's goal: Cap the retries at three.")(secondPrompt),
 			}).toEqual({
-				briefs: [
-					`${scratch}/relaunched/child.delegate-1.brief.json`,
-					`${scratch}/relaunched/child.delegate-2.brief.json`,
-				],
+				briefs: [briefOf("relaunched", "delegate-1"), briefOf("relaunched", "delegate-2")],
 				first: "BriefUnreadable",
 				second: true,
 			});
