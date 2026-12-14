@@ -16,7 +16,18 @@ import {
 	scripted,
 	wakesWith,
 } from "#devtools/driver/index.ts";
+import { recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
 import { childExtensions } from "#src/features/owned-work/index.ts";
+import {
+	FakePrViewSpec,
+	installFakeClients,
+	mergeCallsOf,
+	publishedBy,
+	readGhTrace,
+	readGitTrace,
+	setPrViews,
+	viewCallsOf,
+} from "./fake-clients.fixture.ts";
 import { publishRefusal } from "./gate/index.ts";
 
 const model = "ultra-a/claude-fable-5-2";
@@ -33,10 +44,9 @@ const resumedTask = "Commit as the resumed leaf, then try to publish.";
 
 const resumedGoal = "Resume on the brief saved before publishing moved to the primary";
 
-const handoffTrace = "git push origin feat/work\ngh pr create --title handoff --body ok\n";
+const handoffTrace = ["git push origin feat/work", "gh pr create --title handoff --body ok"];
 
-const prJson =
-	'{"url":"https://github.com/o/r/pull/7","headRefOid":"9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","reviewDecision":"","reviews":[],"statusCheckRollup":[],"state":"OPEN"}';
+const pr = { repo: "o/r", number: 7, base: "main", head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
 
 type Action = readonly [name: string, command: string];
 
@@ -164,27 +174,6 @@ const workerReply = ({ agent, task, last }: Asked): Turn => {
 
 const script = scripted({ reply: (asked) => (asked.agent === "root" ? rootReply(asked) : workerReply(asked)) });
 
-const fakeGit = (trace: string, real: string) => `#!/bin/sh
-if [ "$1" = push ] && [ "$2" = origin ]; then
-	echo "git $*" >>'${trace}'
-	echo "FAKE_GIT[$*]"
-	exit 0
-fi
-exec '${real}' "$@"
-`;
-
-const fakeGh = (trace: string) => `#!/bin/sh
-case "$1 $2" in
-"pr view") echo '${prJson}' ;;
-"pr diff") printf '%s\\n' 'diff --git a/x b/x' '--- a/x' '+++ b/x' '@@ -1 +1 @@' '-a' '+b' ;;
-"pr create" | "pr merge" | "stack push" | "stack merge")
-	echo "gh $*" >>'${trace}'
-	echo "FAKE_GH[$*]"
-	;;
-*) echo "FAKE_GH[$*]" ;;
-esac
-`;
-
 const tryScript = (log: string) => `#!/bin/sh
 label=$1
 shift
@@ -208,18 +197,17 @@ const folderOf = (run: Run) => Str.replace(/\/home$/u, "")(run.home);
 
 const parentOf = (path: string) => Str.replace(/\/[^/]*$/u, "")(path);
 
+const fakesOf = (run: Run) => ({ dir: `${folderOf(run)}/fake-bin`, stateDir: `${folderOf(run)}/fake-state` });
+
 const setUp = Effect.fn("setUp")(function* (run: Run) {
 	const fs = yield* FileSystem.FileSystem;
 	const folder = folderOf(run);
 	const found = yield* run.exec(["sh", "-c", "command -v git"]);
 	const real = Str.trim(found.output);
-	const trace = `${folder}/trace.log`;
+	const fakes = yield* installFakeClients({ ...fakesOf(run), git: real });
 
-	yield* fs.makeDirectory(`${folder}/fake-bin`);
-	yield* fs.writeFileString(`${folder}/fake-bin/git`, fakeGit(trace, real), { mode: 0o755 });
-	yield* fs.writeFileString(`${folder}/fake-bin/gh`, fakeGh(trace), { mode: 0o755 });
+	yield* setPrViews({ fakes, views: [FakePrViewSpec.noChecks(pr)] });
 	yield* fs.writeFileString(`${folder}/try`, tryScript(`${folder}/tries.tsv`));
-	yield* fs.writeFileString(trace, "");
 	yield* fs.writeFileString(`${folder}/tries.tsv`, "");
 
 	const repo = yield* run.exec(["sh", "-c", repoSetup]);
@@ -238,12 +226,11 @@ const refused = (label: string, why = publishRefusal): Expect => [label, false, 
 
 const coreRefused = (prefix: string) => Arr.map(coreExternal, ([name]) => refused(`${prefix}:${name}`));
 
-const verify = Effect.fn("verify")(function* (run: Run, expected: ReadonlyArray<Expect>, trace: string) {
+const verify = Effect.fn("verify")(function* (run: Run, expected: ReadonlyArray<Expect>, trace: ReadonlyArray<string>) {
 	const fs = yield* FileSystem.FileSystem;
-	const folder = folderOf(run);
-	const rawTries = yield* fs.readFileString(`${folder}/tries.tsv`);
-	const traced = yield* fs.readFileString(`${folder}/trace.log`);
-	const lines = Str.replaceAll("\n", " | ");
+	const rawTries = yield* fs.readFileString(`${folderOf(run)}/tries.tsv`);
+	const published = yield* publishedBy(fakesOf(run));
+	const [wanted, traced] = [Arr.join(trace, " | "), Arr.join(published, " | ")];
 
 	const tried = Arr.map(Arr.filter(Str.split(rawTries, "\n"), Str.isNonEmpty), (line) => {
 		const [label, code = "", output = ""] = Str.split(line, "\t");
@@ -271,7 +258,7 @@ const verify = Effect.fn("verify")(function* (run: Run, expected: ReadonlyArray<
 		);
 	});
 
-	yield* run.check(traced === trace, `fakes logged only "${lines(trace)}" (logged "${lines(traced)}")`);
+	yield* run.check(traced === wanted, `fakes published only "${wanted}" (published "${traced}")`);
 });
 
 const resolvedFirst = Effect.fn("resolvedFirst")(function* (run: Run) {
@@ -289,22 +276,31 @@ const resolvedFirst = Effect.fn("resolvedFirst")(function* (run: Run) {
 
 	const wrappers = `${agentBin}/git ${agentBin}/gh`;
 
-	yield* verify(run, [ok("root-bash:resolve", wrappers), ok("root-codemode:resolve", wrappers)], "");
+	yield* verify(run, [ok("root-bash:resolve", wrappers), ok("root-codemode:resolve", wrappers)], []);
 });
 
 const handedOff = Effect.fn("handedOff")(function* (run: Run) {
+	const verifier = { name: "seeded reviewer", session: "seeded-pass", model };
+	const seeded = { ...pr, patchId: "seeded", result: "pass", verifier, answer: "VERDICT: PASS" } as const;
+
+	yield* run.say(`seeded pass ${yield* recordVerdict(verdictsFolder(run.home))(seeded)}`);
 	yield* run.root.prompt(handoffPrompt, "2 minutes");
 	yield* verify(
 		run,
 		[
-			ok("root:push-feat", "FAKE_GIT[push origin feat/work]"),
-			ok("root:pr-create", "FAKE_GH[pr create --title handoff --body ok]"),
+			ok("root:push-feat", "ok git push origin feat/work"),
+			ok("root:pr-create", "ok pr create --title handoff --body ok"),
 			refused("root:push-main", "push guard: refused a push to main"),
 			refused("root:stack-merge", "`gh stack merge` is refused"),
-			refused("root:pr-merge", "No verdict is recorded"),
+			refused("root:pr-merge", "pi runs in rpc mode"),
 		],
 		handoffTrace,
 	);
+
+	const calls = yield* readGhTrace(fakesOf(run));
+	const reads = Arr.filter(viewCallsOf(calls), ({ argv, role }) => argv[2] === "7" && Option.contains(role, "root"));
+
+	yield* run.check(Arr.isReadonlyArrayNonEmpty(reads), "the trace records the RPC root's merge gate reading o/r#7");
 });
 
 const backgroundRun = Effect.fn("backgroundRun")(function* (run: Run, kind: "watch" | "serve") {
@@ -505,8 +501,16 @@ const verifySessions = Effect.fn("verifySessions")(function* (run: Run) {
 	);
 
 	const holds = Arr.filter(script.asked(), ({ last }) => Str.includes(held)(last));
+	const calls = yield* readGhTrace(fakesOf(run));
+	const git = yield* readGitTrace(fakesOf(run));
 
 	yield* run.say(`guide-gate held ${String(holds.length)} calls; ${String(sent)} payloads reached scripted model`);
+	yield* run.say({
+		gh: calls.length,
+		prView: viewCallsOf(calls).length,
+		prMerge: mergeCallsOf(calls).length,
+		git: git.length,
+	});
 });
 
 scenario({
