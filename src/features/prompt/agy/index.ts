@@ -13,6 +13,7 @@ import { type Role, canDelegate, delegateGuidelines, selfFromEnv, toolParams } f
 import { bullets, workerPrompt } from "#src/features/prompt/compose.ts";
 import { projectFiles } from "#src/features/prompt/context.ts";
 import { skillsSection } from "#src/features/prompt/skills.ts";
+import { workGuidelines } from "#src/features/state-folder/index.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
 
 const flagIn = (key: string) => (key === "command" ? "-- <cmd...>" : owFlagOf(key));
@@ -39,6 +40,13 @@ const toolsBlock = Effect.fn("toolsBlock")(function* (level: 1 | 2 | 3, readOnly
 		flags("watch"),
 		flags("serve"),
 	];
+
+	if (level === 1) {
+		parts.push(
+			"`ow select_work --folder <project/work> --mode <start|resume>` reads ~/.local/state/pi-agent/<project/work>/STATE.md. Only start allows a missing record.",
+			bullets(workGuidelines),
+		);
+	}
 
 	if (delegate) {
 		const example = yield* agentFileText(`${import.meta.dirname}/root.md`);

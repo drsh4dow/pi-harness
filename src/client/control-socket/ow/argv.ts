@@ -25,11 +25,12 @@ export const owUsage = `usage: ow <command> [flags]
   ow serve --name <n> [--ready <text>] -- <cmd...>
   ow delegate --name <n> [--model <alias|provider/id>] [--thinking <level>] (--message <text> | --message-file <path|->) [--cwd <dir>] [--instructions-file <path>] [--group <name>]
   ow delegate --continues <ref> [--message <text> | --message-file <path|->] [--group <name>]
+  ow select_work --folder <project/work> --mode <start|resume>
   ow group --name <n> <ref>...
   ow cancel <ref>...
   ow wait [--timeout <s>] [<ref>...]
   ow ls
-Each command asks the owned-work ledger of the pi in PI_OWNED_WORK_SOCK and prints the reply's details as JSON.
+Each command asks the pi in PI_OWNED_WORK_SOCK and prints the reply's details as JSON.
 --message-file - reads the message from stdin. ow wait takes no result and gives up after 5 s by default.
 Exit 1 when pi answers with an error or cannot be reached, 2 on a usage error.`;
 
@@ -136,6 +137,8 @@ const refsOnly = flagTable({ valued: [], takesWords: true });
 const none = flagTable({ valued: [] });
 
 const parsers: Record<ControlTool, (argv: ReadonlyArray<string>) => Result.Result<Asked, string>> = {
+	select_work: (argv) =>
+		Result.map(flagsIn(flagTable({ valued: ["folder", "mode"] }), argv), ({ values }) => call("select_work", values)),
 	watch: (argv) =>
 		Result.gen(function* () {
 			const { flags, command } = yield* commandIn(argv);

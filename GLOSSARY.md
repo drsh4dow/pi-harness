@@ -207,13 +207,13 @@ Terms for the work the human hands the agent.
 - **Shared branch.** In the human's words, "a branch that is used by multiple people, for example staging or prod", or main. The agent's work reaches one only through PRs.
 - **Trunk.** The shared branch a PR targets. Not always main: a PR against staging has staging as its trunk.
 - **Work branch.** A branch that is not shared, which the agent may create, rebase, stack, and merge PRs between.
-- **State folder.** The folder outside the repo where work that outlives a turn keeps its state file and decision trail. Agents write it through their tools.
-- **State file.** A work's `STATE.md`, its one memory file, which every root compaction carries whole.
+- **State folder.** The folder outside the repo that the primary selects for long-running work. It holds the state file and any decision trail.
+- **State file.** A work's `STATE.md`. The agreement records what the human and primary settled and what changed. Progress records where the work stands now.
 - **Steps.** The checklist of the playbooks an agent runs: one line per step, plus its own items. The first open line is the current step.
   _Avoid_: todo list
 - **Runbook.** Steps a person or agent runs by hand against production, such as a one-off data fix, each with its expected output, run only as the version a reviewer passed.
-- **State label.** The hc label on a root agent's own terminal that names the state folder its session last wrote to.
-- **Trace and Actions panels.** herdr-app panels that draw the steps and decision trail, or the waiting items, of the focused agent's root.
+- **State label.** The hc label on the primary's terminal that names the state folder selected on the current session branch.
+- **Trace and Actions panels.** Herdr panels that show progress and decisions, or waiting items, for the focused agent's primary.
 - **Fault.** A finding that counts: it fails an acceptance criterion, a gate, or a doc line, a user in good faith has a path to it, or it causes harm that cannot be undone. An ordinary outside failure, such as a network or a dependency, is on a user's path.
 - **Debt.** Something that behaves correctly but costs us again at every change or run: a workaround, a duplicate, a layer that only forwards, a slow check, a design nobody can justify. Not a **known limit**, which costs nothing until its case occurs.
   _Avoid_: tech debt, cruft

@@ -25,12 +25,14 @@ import {
 
 const scratch = scratchFolder("compaction-test");
 
+const project = `${scratch}/.local/state/pi-agent/test`;
+
 const anchorRows = [
 	{
-		name: "a root carries the STATE.md of the state folder it last wrote to",
+		name: "a root carries the STATE.md of the state folder it selected",
 		env: rootEnv,
-		folder: Option.some({ path: `${scratch}/work`, state: Option.some("# Goal\nShip the parser.") }),
-		anchor: `<state-file path="${scratch}/work/STATE.md">\n# Goal\nShip the parser.\n</state-file>\n\n`,
+		folder: Option.some({ path: `${project}/work`, state: Option.some("# Goal\nShip the parser.") }),
+		anchor: `<state-file path="${project}/work/STATE.md">\n# Goal\nShip the parser.\n</state-file>\n\n`,
 	},
 	{
 		name: "a delegate carries its task message",
@@ -40,10 +42,10 @@ const anchorRows = [
 	},
 	{ name: "a root without a state folder carries no anchor", env: rootEnv, folder: Option.none(), anchor: "" },
 	{
-		name: "a root whose STATE.md cannot be read carries no anchor",
+		name: "a root whose STATE.md is missing reports the gap",
 		env: rootEnv,
-		folder: Option.some({ path: `${scratch}/empty`, state: Option.none<string>() }),
-		anchor: "",
+		folder: Option.some({ path: `${project}/empty`, state: Option.none<string>() }),
+		anchor: `Cannot carry ${project}/empty/STATE.md: file missing. Recover the agreement from the original exchange or ask before relying on this summary.\n\n`,
 	},
 ];
 
@@ -63,7 +65,7 @@ test.each(anchorRows)("$name", (row) =>
 			}
 
 			const { summary } = yield* compact({
-				env: row.env,
+				env: { ...row.env, HOME: scratch },
 				event: eventFor({ session, fileOps: readA }),
 				ctx: answering(reply({ text: "Narrative." })).ctx,
 			});

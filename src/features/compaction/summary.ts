@@ -18,6 +18,7 @@ export type Details = typeof Details.Type;
 type Files = Omit<Details, "narrative">;
 
 export type Anchor = Data.TaggedEnum<{
+	Unavailable: { readonly path: string; readonly reason: string };
 	State: { readonly path: string; readonly text: string };
 	Task: { readonly text: string };
 }>;
@@ -55,6 +56,8 @@ const anchorBlock = (anchor: Option.Option<Anchor>) =>
 	Option.match(anchor, {
 		onNone: () => "",
 		onSome: Anchor.$match({
+			Unavailable: ({ path, reason }) =>
+				`Cannot carry ${path}: ${reason}. Recover the agreement from the original exchange or ask before relying on this summary.`,
 			State: ({ path, text }) => `<state-file path="${path}">\n${text}\n</state-file>`,
 			Task: ({ text }) => `<task>\n${text}\n</task>`,
 		}),
@@ -159,8 +162,9 @@ const historyLine = (anchor: Option.Option<Anchor>) =>
 	Option.match(anchor, {
 		onNone: () => "Drop finished history, since the session file keeps it.",
 		onSome: Anchor.$match({
+			Unavailable: () => "The selected record is unavailable. Identify gaps in the agreement.",
 			State: () =>
-				"Drop finished history, since the session file and the decision trail, decisions.tsv beside STATE.md, keep it. Do not restate STATE.md, which the summary carries whole after the narrative.",
+				"The summary carries STATE.md separately. Keep later corrections and original references. Drop finished history.",
 			Task: () =>
 				"Drop finished history, since the session file keeps it. Do not restate the task and follow-ups, which the summary carries after the narrative.",
 		}),
