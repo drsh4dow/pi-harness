@@ -1,8 +1,22 @@
 import { expect, test } from "bun:test";
 
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
 
-import { callOf, firedBy, firedByDelegates } from "./events.ts";
+import { skillFilesIn } from "#src/client/pi/index.ts";
+import { callOf, firedBy, firedByDelegates, guideEvents } from "./events.ts";
+
+test("event hit rates cover only skills the usage report can detect", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const root = `${import.meta.dirname}/../..`;
+			const files = yield* Effect.forEach([`${root}/agent/skills`, `${root}/src/features/web`], skillFilesIn);
+			const names = new Set(Arr.map(Arr.flatten(files), ({ name }) => name));
+
+			expect(Arr.filter(guideEvents, ({ guide }) => !names.has(guide))).toEqual([]);
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
 
 const names = (events: ReadonlyArray<{ readonly name: string }>) => Arr.map(events, ({ name }) => name);
 
@@ -15,9 +29,7 @@ const cases = [
 	},
 	{ tool: "read", argsJson: '{"path":"notes/git commit.md"}', path: "notes/git commit.md", fired: [] },
 	{ tool: "bash", argsJson: '{"command":"gh issue create --title t"}', path: undefined, fired: ["create a ticket"] },
-	{ tool: "edit", argsJson: "{}", path: "src/app.ts", fired: ["edit .ts"] },
-	{ tool: "write", argsJson: "{}", path: "src/app.test.ts", fired: ["edit .ts", "edit a test"] },
-	{ tool: "write", argsJson: "{}", path: "tests/test_app.py", fired: ["edit a test"] },
+	{ tool: "write", argsJson: "{}", path: "src/app.test.ts", fired: [] },
 	{ tool: "edit", argsJson: "{}", path: "src/contest.md", fired: [] },
 	{
 		tool: "codemode",
@@ -58,7 +70,7 @@ const mediaCases = [
 		what: "a PR with a remote image",
 		tool: "bash",
 		args: { command: 'gh pr create --body "![demo](https://x.test/demo.png)"' },
-		fired: ["create a PR"],
+		fired: [],
 	},
 	{
 		what: "a PR comment with a user-attachments image",
@@ -70,7 +82,7 @@ const mediaCases = [
 		what: "a PR with a local png",
 		tool: "bash",
 		args: { command: 'gh pr create --body "![shot](./shot.png)"' },
-		fired: ["create a PR", media],
+		fired: [media],
 	},
 	{
 		what: "an issue comment with a local mp4",

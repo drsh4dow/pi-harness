@@ -11,7 +11,7 @@ type Trigger =
 
 export interface GuideEvent {
 	readonly name: string;
-	readonly guides: ReadonlyArray<string>;
+	readonly guide: string;
 	readonly trigger: Trigger;
 }
 
@@ -32,41 +32,27 @@ type Args = ToolCall["arguments"];
 const call = (pattern: RegExp): Trigger => ({ kind: "call", pattern });
 const edit = (pattern: RegExp): Trigger => ({ kind: "edit", pattern });
 
-const testFile =
-	/\.(?:test|spec)\.[cm]?[jt]sx?$|_test\.(?:go|py)$|(?:^|\/)test_[^/]+\.py$|(?:^|\/)(?:__tests__|tests?)\//u;
-
 export const guideEvents: ReadonlyArray<GuideEvent> = [
 	{
 		name: "git commit",
-		guides: ["writing-good-commits", "code-simplification"],
+		guide: "writing-good-commits",
 		trigger: call(/git (?:-C \S+ )?commit\b/u),
 	},
 	{
-		name: "create a PR",
-		guides: ["opening-a-pr", "no-comments"],
-		trigger: call(/gh pr create\b/u),
-	},
-	{
 		name: "create a ticket",
-		guides: ["writing-good-tickets"],
+		guide: "writing-good-tickets",
 		trigger: call(/gh issue create\b|(?:create|save)_issue\b/u),
 	},
 	{
 		name: "edit a migration or schema",
-		guides: ["blast-radius"],
+		guide: "blast-radius",
 		trigger: edit(/\/migrations?\/|\.sql$|schema\.(?:ts|prisma)$/u),
 	},
-	{
-		name: "edit .ts",
-		guides: ["typescript-best-practices", "type-system-discipline", "model-the-domain"],
-		trigger: edit(/\.tsx?$/u),
-	},
-	{ name: "edit a test", guides: ["test-behavior-not-implementation"], trigger: edit(testFile) },
-	{ name: "edit GLOSSARY", guides: ["domain-modeling"], trigger: edit(/GLOSSARY[^/]*\.md$/u) },
-	{ name: "group of 3+ workers", guides: ["swarm"], trigger: { kind: "group", size: 3 } },
+	{ name: "edit GLOSSARY", guide: "domain-modeling", trigger: edit(/GLOSSARY[^/]*\.md$/u) },
+	{ name: "group of 3+ workers", guide: "swarm", trigger: { kind: "group", size: 3 } },
 	{
 		name: "local media in a PR or issue",
-		guides: ["dumpfile"],
+		guide: "dumpfile",
 		trigger: call(
 			/gh (?:pr|issue) (?:create|comment|edit)\b[\s\S]*?(?:!\[[^\]]*\]\(|<(?:img|video)\b[^>]*?\bsrc=\\*["']?)(?!https?:|\/\/)[^\s"'()<>\\]+\.(?:png|gif|jpe?g|webp|mp4|webm|mov)\b/iu,
 		),
