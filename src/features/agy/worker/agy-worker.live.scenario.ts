@@ -26,15 +26,15 @@ import { type Launch, modelsOf, named, only, settledAll } from "#src/features/ag
 import { linesOf } from "#src/primitives/text.ts";
 import { followEvents, hcEvents } from "./hc-events.fixture.ts";
 
+const acpModel = "antigravity/gemini-4-neon";
+
 const token = "TOKEN-ZQ7V4K";
 
-const goal = "Prove that gemini-4-neon leaves run as child pi over agy acp";
+const projectRule = "Agy worker scenario F3K8: the build command is make all.";
 
-const fact = "Agy leaf scenario fact F3K8: the build command is make all.";
+const privateNote = "Do not inherit PARENT-9GX2.";
 
-const state = "~/.local/state/pi-agent/agy-leaf/work";
-
-const readerRule = "Agy leaf scenario reader rule R5M2: edit nothing.";
+const readerRule = "Agy worker scenario reader rule R5M2: edit nothing.";
 
 const writer = "agy writer";
 
@@ -64,7 +64,7 @@ const readerTask = `Use no tool. Reply with exactly one line: ${answers[reader]}
 
 const recallTask = "Use no tool. Reply with only the token you were asked to remember earlier in this conversation.";
 
-const start = "Start the agy leaves.";
+const start = "Start the agy workers.";
 
 const continueWriter = "Continue the writer.";
 
@@ -72,16 +72,9 @@ const delegate = (input: Schema.JsonObject) => ({ name: "delegate", input });
 
 const startTurn = Turn.Tools({
 	calls: [
-		delegate({
-			name: writer,
-			role: "leaf",
-			model: "google-ai-ultra/gemini-4-neon",
-			goal,
-			state,
-			message: writerTask,
-		}),
-		delegate({ name: reader, instructionsFile: "reader.md", goal, state, message: readerTask }),
-		delegate({ name: control, role: "leaf", model: "ultra-a/claude-fable-5-2", goal, state, message: "Reply." }),
+		delegate({ name: writer, model: acpModel, message: writerTask }),
+		delegate({ name: reader, instructionsFile: "reader.md", message: readerTask }),
+		delegate({ name: control, model: "ultra-a/claude-fable-5-2", message: "Reply." }),
 	],
 });
 
@@ -99,7 +92,7 @@ const rootTurn = (last: string) =>
 			});
 
 const model = scripted({
-	reply: ({ agent, last }) => (agent === "root" ? rootTurn(last) : Turn.Text({ text: answers[control] })),
+	reply: ({ task, last }) => (task === "Reply." ? Turn.Text({ text: answers[control] }) : rootTurn(last)),
 });
 
 const claim = (ok: boolean, said: string) => ({ ok, said });
@@ -112,16 +105,14 @@ const plant = Effect.fn("plant")(function* (run: Run) {
 	const fs = yield* FileSystem.FileSystem;
 	const { output } = yield* run.exec(["pwd", "-P"]);
 	const project = Str.trim(output);
-	const work = Str.replace(/^~/u, run.home)(state);
+	const work = `${run.home}/.local/state/pi-agent/agy-worker/work`;
 
 	yield* run.exec(["git", "init", "-q"]);
 	yield* fs.makeDirectory(work, { recursive: true });
-	yield* fs.writeFileString(`${work}/facts.md`, `${fact}\n`);
+	yield* fs.writeFileString(`${work}/facts.md`, `${privateNote}\n`);
+	yield* fs.writeFileString(`${project}/AGENTS.md`, `${projectRule}\n`);
 	yield* fs.copyFile(`${run.agentDir}/principles/${principle}.md`, `${project}/guide-copy.md`);
-	yield* fs.writeFileString(
-		`${project}/reader.md`,
-		`---\nrole: leaf\nmodel: lead\nreadonly: true\n---\n\n${readerRule}\n`,
-	);
+	yield* fs.writeFileString(`${project}/reader.md`, `---\nmodel: neon\nreadonly: true\n---\n\n${readerRule}\n`);
 
 	return project;
 });
@@ -131,11 +122,14 @@ const argsOf = (run: Run, launch: Launch, agent: string) =>
 
 const envClaim = ({ pid, env }: Spawn) =>
 	claim(
-		Arr.contains(env, "PI_OWNED_WORK_ROLE=leaf") &&
+		Arr.contains(env, "PI_OWNED_WORK_ROLE=worker") &&
+			Arr.contains(env, "PI_OWNED_WORK_LEVEL=2") &&
+			Arr.some(env, Str.startsWith("PI_OWNED_WORK_SLICE=")) &&
+			Arr.some(env, (line) => /^PI_OWNED_WORK_SOCK=.+\/pi-ow-\d+\.sock$/u.test(line)) &&
 			Arr.some(env, Str.startsWith("PI_OWNED_WORK_BRIEF=")) &&
 			Arr.some(env, Str.startsWith("HC_TERMINAL_ID=")) &&
 			!Arr.some(env, Str.startsWith("ANTIGRAVITY_")),
-		`agy ${pid} got PI_OWNED_WORK_ROLE=leaf, a brief and its terminal, and no ANTIGRAVITY_ variable (${listed(env)})`,
+		`agy ${pid} got a level 2 worker identity, socket, brief and its terminal, and no ANTIGRAVITY_ variable (${listed(env)})`,
 	);
 
 interface Started {
@@ -154,7 +148,7 @@ const spawnClaims = (
 		launches,
 	}: { spawns: ReadonlyArray<Spawn>; hook: string; started: Started; launches: ReadonlyArray<Launch> },
 ): ReadonlyArray<Claim> => {
-	const writerArgs = argsOf(run, only(writer)(launches), "pi-leaf");
+	const writerArgs = argsOf(run, only(writer)(launches), "pi-worker");
 	const readerArgs = argsOf(run, only(reader)(launches), "pi-read-only");
 	const acp = Arr.filter(spawns, ({ args }) => Str.startsWith("acp ")(args));
 	const argsIn = (found: ReadonlyArray<Spawn>) => listed(Arr.map(found, ({ args }) => args));
@@ -162,19 +156,19 @@ const spawnClaims = (
 	return [
 		claim(
 			started.writer.length === 2 && Arr.every(started.writer, ({ args }) => args === writerArgs),
-			`the writable leaf's pi started \`agy ${writerArgs}\` once per run, twice (it started ${argsIn(started.writer)})`,
+			`the writable worker's pi started \`agy ${writerArgs}\` once per run, twice (it started ${argsIn(started.writer)})`,
 		),
 		claim(
 			started.reader.length === 1 && Arr.every(started.reader, ({ args }) => args === readerArgs),
-			`the read-only leaf's pi started \`agy ${readerArgs}\` once (it started ${argsIn(started.reader)})`,
+			`the read-only worker's pi started \`agy ${readerArgs}\` once (it started ${argsIn(started.reader)})`,
 		),
 		claim(
 			acp.length === started.writer.length + started.reader.length,
-			`only the two ACP leaves' pis started agy acp (${String(acp.length)} acp starts)`,
+			`only the two ACP workers' pis started agy acp (${String(acp.length)} acp starts)`,
 		),
 		claim(
 			Arr.isReadonlyArrayEmpty(started.control),
-			`the Claude leaf started no agy at all (it started ${argsIn(started.control)})`,
+			`the Claude worker started no agy at all (it started ${argsIn(started.control)})`,
 		),
 		claim(
 			Arr.isReadonlyArrayNonEmpty(started.root) && Arr.every(started.root, ({ args }) => args === "usage --json"),
@@ -190,19 +184,38 @@ const spawnClaims = (
 
 const sessionStartClaim = Effect.fn("sessionStartClaim")(function* (
 	run: Run,
-	{ name, conversation, extra }: { name: string; conversation: string; extra: ReadonlyArray<string> },
+	name: typeof writer | typeof reader,
+	conversation: string,
 ) {
-	const { file, system } = yield* transcriptOf(run, conversation);
+	const { file, system, user } = yield* transcriptOf(run, conversation);
 	const prompt = Arr.join(system, "\n");
-	const wanted = [`The user's goal: ${goal}`, fact, "You are a leaf.", ...extra];
-	const missing = Arr.filter(wanted, (line) => !Str.includes(line)(prompt));
-	const rootOnly = Arr.filter(["ow-spawn", "<delegation>"], (line) => Str.includes(line)(prompt));
+	const input = Arr.join(user, "\n");
+	const writable = name === writer;
+	const assignment = writable ? writerTask : readerTask;
 
-	yield* run.say({ [`${name} SessionStart`]: file, head: Str.slice(0, 300)(prompt) });
+	const wanted = [
+		"You're my engineering partner.",
+		projectRule,
+		"ow wait",
+		"ow watch",
+		writable ? "ow delegate" : readerRule,
+	];
+
+	const missing = Arr.filter(wanted, (line) => !Str.includes(line)(prompt));
+
+	const unwanted = Arr.filter(
+		["--role", "Your steps file:", assignment, writable ? readerRule : "ow delegate"],
+		(line) => Str.includes(line)(prompt),
+	);
+
+	yield* run.say({ [`${name} SessionStart`]: file, missing, unwanted });
 
 	return claim(
-		Arr.isReadonlyArrayNonEmpty(system) && Arr.isReadonlyArrayEmpty(missing) && Arr.isReadonlyArrayEmpty(rootOnly),
-		`${file} holds the ${name}'s SessionStart SYSTEM_MESSAGE with the leaf role, goal and facts, and no root-only text (missing: ${listed(missing)}; root-only: ${listed(rootOnly)})`,
+		Arr.isReadonlyArrayEmpty(missing) &&
+			Arr.isReadonlyArrayEmpty(unwanted) &&
+			Str.includes(assignment)(input) &&
+			!Str.includes(privateNote)(prompt + input),
+		`${file} has the ${name}'s assignment as user input, project and personal instructions, the right ow commands and no private notes`,
 	);
 });
 
@@ -246,7 +259,7 @@ const labelClaims = Effect.fn("labelClaims")(function* (
 	return [
 		claim(
 			Arr.isReadonlyArrayNonEmpty(set(control)),
-			`loaded set pi.context on the Claude leaf's terminal, so the event log sees label writes (${String(set(control).length)} set)`,
+			`loaded set pi.context on the Claude worker's terminal, so the event log sees label writes (${String(set(control).length)} set)`,
 		),
 		claim(
 			readerTools === 0 && Arr.isReadonlyArrayEmpty(labelsOf(reader)),
@@ -313,8 +326,6 @@ const answerClaim = ({ launch, text, model: expected }: Answer) => {
 
 	return claim(ok, `a run settled done with "${text}" on ${expected}, as its session's messages show (${seen})`);
 };
-
-const acpModel = "antigravity/gemini-4-neon";
 
 const answerClaims = (launches: ReadonlyArray<Launch>) => {
 	const writerRuns = named(writer)(launches);
@@ -391,12 +402,8 @@ const play = Effect.fn("play")(function* (run: Run) {
 			`agy plugin validate --strict passes on ${pluginDir} (exit ${String(validated.code)})`,
 		),
 		...spawnClaims(run, { spawns, hook, started, launches }),
-		yield* sessionStartClaim(run, { name: writer, conversation: opened(writerConversations, 0), extra: [] }),
-		yield* sessionStartClaim(run, {
-			name: reader,
-			conversation: opened(readerConversations, 0),
-			extra: [readerRule],
-		}),
+		yield* sessionStartClaim(run, writer, opened(writerConversations, 0)),
+		yield* sessionStartClaim(run, reader, opened(readerConversations, 0)),
 		...(yield* writerClaims(run, project, opened(writerConversations, 0))),
 		...(yield* labelClaims(run, { labelsOf: events.labelsOf, readerTools: readerTranscript.toolCalls.length })),
 		...answerClaims(launches),

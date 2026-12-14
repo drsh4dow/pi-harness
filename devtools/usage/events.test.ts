@@ -102,8 +102,8 @@ const leaf = (group: string) => ({ role: "leaf", group, continues: false });
 
 const audit = leaf("audit");
 
-test("three new leaves in one group fire the swarm event", () => {
-	expect(names(firedByDelegates([audit, audit, audit]))).toEqual(["group of 3+ leaves"]);
+test("three leaves in a historical group fire the swarm event", () => {
+	expect(names(firedByDelegates([audit, audit, audit]))).toEqual(["group of 3+ workers"]);
 });
 
 test("leaves spread over two groups, owners, or continuations do not fire the swarm event", () => {

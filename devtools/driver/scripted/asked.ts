@@ -3,14 +3,11 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
-import * as Str from "effect/String";
-
-export type Agent = "root" | "owner" | "leaf";
 
 export interface Asked {
 	readonly provider: string;
 	readonly model: string;
-	readonly agent: Agent;
+	readonly tools: ReadonlyArray<string>;
 	readonly task: string;
 	readonly turn: number;
 	readonly last: string;
@@ -42,30 +39,23 @@ const Message = Schema.Struct({ role: Schema.String, content: Text });
 const Request = Schema.Struct({
 	model: Schema.String,
 	system: Schema.optional(Text),
+	tools: Schema.Struct({ name: Schema.String }).pipe(Schema.Array, Schema.optional),
 	messages: Schema.Array(Message),
 });
 
 const decodeRequest = Schema.decodeEffect(Schema.fromJsonString(Request));
 
-const agentOf = (system: string): Agent => {
-	if (Str.includes("You are a leaf.")(system)) {
-		return "leaf";
-	}
-
-	return Str.includes("You own one slice")(system) ? "owner" : "root";
-};
-
 const contentOf = (message: Option.Option<typeof Message.Type>) =>
 	Option.match(message, { onNone: () => "", onSome: ({ content }) => content });
 
 export const askedOf = ({ provider, body }: { readonly provider: string; readonly body: string }) =>
-	Effect.map(decodeRequest(body), ({ model, system = "", messages }): Asked => {
+	Effect.map(decodeRequest(body), ({ model, system = "", tools = [], messages }): Asked => {
 		const users = Arr.filter(messages, ({ role }) => role === "user");
 
 		return {
 			provider,
 			model,
-			agent: agentOf(system),
+			tools: Arr.map(tools, ({ name }) => name),
 			task: contentOf(Arr.head(users)),
 			turn: Arr.filter(messages, ({ role }) => role === "assistant").length,
 			last: contentOf(Arr.last(users)),

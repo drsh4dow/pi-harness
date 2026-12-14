@@ -28,18 +28,18 @@ const allow: HookOutput["PreToolUse"] = { decision: "allow" };
 const deny = (reason: string): HookOutput["PreToolUse"] => ({ decision: "deny", reason });
 
 const notASession =
-	"agy-hook: this agy session is neither a pi harness agy root nor an ACP owner or leaf. A root's env has PI_OWNED_WORK_ROLE=root, a PI_OWNED_WORK_SOCK and no PI_OWNED_WORK_LEVEL. An owner's has PI_OWNED_WORK_ROLE=owner, a PI_OWNED_WORK_LEVEL, a PI_OWNED_WORK_SOCK, PI_OWNED_WORK_AGY_AGENT=pi-owner and PI_OWNED_WORK_AGY_LOG. A leaf's has PI_OWNED_WORK_ROLE=leaf, PI_OWNED_WORK_AGY_AGENT and PI_OWNED_WORK_AGY_LOG.";
-
-const roleOf = AgySession.match({
-	Root: () => "root" as const,
-	Owner: () => "owner" as const,
-	Leaf: () => "leaf" as const,
-});
+	"agy-hook: invalid ACP session. Expected a root or worker with its own PI_OWNED_WORK_SOCK. Workers need level 2 or 3, a slice, a brief, an agy log and the pi-worker or pi-read-only agent.";
 
 export const sessionStart: Handlers<HookServices>["SessionStart"] = ({ input, env, agentDir }) =>
 	Effect.gen(function* () {
 		const session = yield* Effect.fromOption(agySessionInAgy(env), () => notASession);
-		const { prompt, problems } = yield* agyPromptOf({ agentDir, cwd: input.cwd, env, role: roleOf(session) });
+
+		const { prompt, problems } = yield* agyPromptOf({
+			agentDir,
+			cwd: input.cwd,
+			env,
+			role: AgySession.guards.Root(session) ? "root" : "worker",
+		});
 
 		yield* Effect.forEach(problems, ({ file, why }) =>
 			Console.error(`agy-hook: left out of the prompt, ${file}: ${why}`),

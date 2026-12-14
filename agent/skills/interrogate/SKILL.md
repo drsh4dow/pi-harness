@@ -1,7 +1,6 @@
 ---
 name: interrogate
 description: Adversaries on several models try to break a change or design, and only findings proven by a run survive. Use before shipping a change to concurrency, retries, stored data or a state model; for a contested design; once a second review of the same PR fails; or when asked to interrogate a change.
-for: [root, owner]
 ---
 
 # Interrogate
@@ -14,7 +13,7 @@ The scope is what the user names. Otherwise it is the branch diff from its merge
 
 ## Fan out
 
-Run Phase A steps 3 and 4 and Phase B of the **arena** skill, with three changes. Keep one adversary on each panel seat. Copy the scope's uncommitted changes into each worktree. In place of the arena task and rationale, give each adversary the scope, the intent, and this brief:
+Run Phase A steps 3 and 4 and Phase B of the **arena** skill, with three changes. Use one adversary per model family. Copy the scope's uncommitted changes into each worktree. In place of the arena task and rationale, give each adversary the scope, the intent, and this brief:
 
 > Break this change. Prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep repros in your own worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run. That covers style, naming, structure, and risks that need a future change to matter. No findings is a valid result.
 

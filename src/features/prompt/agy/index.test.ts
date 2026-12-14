@@ -1,322 +1,224 @@
 import { beforeAll, expect, test } from "bun:test";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
+import { run, scratchFolder } from "#devtools/testing/index.ts";
 import { loadSkills, stageAgyContext } from "#src/client/pi/index.ts";
-import { type Role, delegateGuidelines, lastLevelGuideline, ownerGuidelines } from "#src/features/owned-work/index.ts";
-import { skillsFor, skillsSection } from "#src/features/prompt/skills.ts";
+import { delegateGuidelines } from "#src/features/owned-work/index.ts";
+import { skillsSection } from "#src/features/prompt/skills.ts";
 import { agyPromptOf } from "./index.ts";
 
 const dir = scratchFolder("agy-prompt-test");
 const agentDir = `${dir}/agent`;
 const cwd = `${dir}/project`;
-const briefFile = `${dir}/sessions/leaf-1.brief.json`;
-const ownerBriefFile = `${dir}/sessions/owner-1.brief.json`;
+const brief = `${dir}/sessions/self.delegate-1.brief.json`;
+const readOnlyBrief = `${dir}/sessions/self.delegate-2.brief.json`;
+const personal = "Personal preferences.";
+const profile = "Review one diff.";
 
-const skill = (name: string, audience: string) =>
-	`---\nname: ${name}\ndescription: Use for ${name}.\n${audience}---\nBody.`;
+const staged = (readOnly: boolean) =>
+	`{"model":{"provider":"antigravity","id":"gemini-4-neon"},"thinking":null,"readOnly":${String(readOnly)},"instructions":"${profile}"}`;
 
 const files = {
-	"agent/SYSTEM.md": "You operate inside the harness.\n\n<git>\nKeep history linear.\n</git>\n",
-	"agent/roles/owner.md": "<role>\nYou are an owner.\n</role>",
-	"agent/roles/leaf.md": "<role>\nYou are a leaf on one bounded task.\n</role>",
-	"agent/skills/domain-modeling/SKILL.md": skill("domain-modeling", "for: [root]\n"),
-	"agent/skills/unslop/SKILL.md": skill("unslop", ""),
-	"project/.pi/skills/verify-app/SKILL.md": skill("verify-app", "for: [leaf]\n"),
-	"sessions/leaf-1.brief.json":
-		'{"role":"leaf","goal":"Cap the retries.","facts":"Build with make.","instructions":"Review one diff."}',
-	"sessions/owner-1.brief.json":
-		'{"role":"owner","goal":"Cap the retries.","state":"/state/work","facts":"Build with make.","ownerRules":"Push only to work branches.","design":{"_tag":"Yours"},"stepsFile":"/sessions/owner-1.steps.md"}',
+	[`${dir}/AGENTS.md`]: "Unrelated enclosing project.",
+	[`${cwd}/.git`]: "gitdir: ../linked",
+	[`${cwd}/AGENTS.md`]: "Target instructions.",
+	[`${agentDir}/SYSTEM.md`]: personal,
+	[`${agentDir}/skills/domain-modeling/SKILL.md`]:
+		"---\nname: domain-modeling\ndescription: Domain modeling.\nfor: [root]\n---\nBody.",
+	[`${agentDir}/skills/hidden/SKILL.md`]:
+		"---\nname: hidden\ndescription: Hidden skill.\ndisable-model-invocation: true\n---\nBody.",
+	[brief]: staged(false),
+	[readOnlyBrief]: staged(true),
 };
 
 beforeAll(() =>
-	Effect.runPromise(
+	run(
 		Effect.gen(function* () {
-			yield* Effect.forEach(Rec.toEntries(files), ([file, text]) =>
-				Effect.promise(() => Bun.write(`${dir}/${file}`, text)),
-			);
+			yield* Effect.forEach(Rec.toEntries(files), ([file, text]) => Effect.promise(() => Bun.write(file, text)));
 
 			const { skills } = loadSkills({ cwd, agentDir, includeDefaults: true, skillPaths: [] });
 
-			yield* Effect.forEach(["leaf", "owner"] as const, (role) =>
-				Effect.gen(function* () {
-					const selected = yield* skillsFor({ role, skills });
-
-					yield* stageAgyContext(role === "leaf" ? briefFile : ownerBriefFile, {
-						cwd,
-						shared: files["agent/SYSTEM.md"],
-						appendSystemPrompt: "Pi addendum.",
-						contextFiles: [{ path: `${cwd}/AGENTS.md`, content: "Local constraints." }],
-						skills: Option.getOrUndefined(skillsSection(selected.skills)),
-					});
+			yield* Effect.forEach([brief, readOnlyBrief], (file) =>
+				stageAgyContext(file, {
+					cwd,
+					shared: `${personal}\n\nProject system.`,
+					appendSystemPrompt: "Pi addendum.",
+					contextFiles: [{ path: `${cwd}/AGENTS.md`, content: "Local constraints." }],
+					skills: Option.getOrUndefined(skillsSection(skills)),
 				}),
 			);
-		}).pipe(Effect.provide(NodeServices.layer)),
-	),
-);
-
-const [firstDelegateGuideline] = delegateGuidelines;
-
-const promptFor = (role: Role, env: Readonly<Record<string, string>>) =>
-	Effect.map(agyPromptOf({ agentDir, cwd, env, role }), ({ prompt }) => prompt);
-
-const leafPrompt = promptFor("leaf", { PI_OWNED_WORK_BRIEF: briefFile });
-
-test("a worker never borrows another working directory's staged context", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const result = yield* Effect.flip(
-				agyPromptOf({ agentDir, cwd: dir, env: { PI_OWNED_WORK_BRIEF: briefFile }, role: "leaf" }),
+			yield* Effect.promise(() =>
+				Bun.write(`${cwd}/.pi/skills/late/SKILL.md`, "---\nname: late\ndescription: Not staged.\n---\nBody."),
 			);
-
-			expect(result._tag).toBe("BriefUnreadable");
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-const rootPrompt = promptFor("root", {});
-
-const ownerPrompt = promptFor("owner", { PI_OWNED_WORK_BRIEF: ownerBriefFile });
-
-const missingFrom = (prompt: string, texts: ReadonlyArray<string>) =>
-	Arr.filter(texts, (text) => !Str.includes(text)(prompt));
-
-const heldIn = (prompt: string, texts: ReadonlyArray<string>) =>
-	Arr.filter(texts, (text) => Str.includes(text)(prompt));
-
-test("a leaf's prompt is SYSTEM.md, its role file, its brief, the tools, then its skills, in that order", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const prompt = yield* leafPrompt;
-
-			const marks = [
-				"You operate inside the harness.",
-				"You are a leaf on one bounded task.",
-				"<work>\nThe user's goal: Cap the retries.\n</work>",
-				"<project-facts>\nBuild with make.\n</project-facts>",
-				"<instructions>\nReview one diff.\n</instructions>",
-				"<tools>",
-				"Pi addendum.",
-				`<project_instructions path="${cwd}/AGENTS.md">\nLocal constraints.`,
-				`<available_skills dir="${cwd}/.pi/skills">\n- verify-app: Use for verify-app.\n</available_skills>`,
-			];
-
-			const positions = Arr.getSomes(Arr.map(marks, (mark) => Str.indexOf(mark)(prompt)));
-
-			expect({
-				missing: missingFrom(prompt, [
-					...marks,
-					"- unslop: Use for unslop.",
-					"<git>\nKeep history linear.\n</git>",
-				]),
-				positions,
-				endsWithSkills: Str.endsWith("</available_skills>\n</skills>")(prompt),
-			}).toEqual({ missing: [], positions: Arr.sort(positions, Order.Number), endsWithSkills: true });
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-test("a leaf's prompt holds no skill written only for a root, and no way to start delegates", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const prompt = yield* leafPrompt;
-
-			const notForLeaves = ["You are an owner", "domain-modeling", "ow delegate", "<rules>"];
-
-			expect(heldIn(prompt, notForLeaves)).toEqual([]);
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-test("the tools block names agy's tool for each of pi's file, shell and web tools, and where the human's reading goes", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const prompt = yield* leafPrompt;
-
-			const held = [
-				"- `read` is `read_file`\n- `write` is `write_file`\n- `edit` is `edit_file`\n- `bash` is `run_command`\n- `web_search` is `search_web`",
-				"Give anything the human must read or review inline in your reply, or as a file in your state folder, `~/.local/state/pi-agent/<project>/<work>/`, rather than as an agy artifact in your brain folder.",
-			];
-
-			expect(missingFrom(prompt, held)).toEqual([]);
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-test.each([
-	{ name: "no brief file named", env: {}, failure: "SchemaError" },
-	{ name: "an empty brief file name", env: { PI_OWNED_WORK_BRIEF: "" }, failure: "SchemaError" },
-	{
-		name: "a brief file that does not exist",
-		env: { PI_OWNED_WORK_BRIEF: `${dir}/sessions/gone.brief.json` },
-		failure: "BriefUnreadable",
-	},
-	{ name: "an owner's brief file", env: { PI_OWNED_WORK_BRIEF: ownerBriefFile }, failure: "BriefRoleMismatch" },
-])("with $name, the agy leaf prompt fails with $failure", ({ env, failure }) =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const error = yield* Effect.flip(promptFor("leaf", env));
-
-			expect(error._tag).toBe(failure);
-		}).pipe(Effect.provide(NodeServices.layer)),
+		}),
 	),
 );
 
-test("an agy root's prompt is SYSTEM.md, the delegation rules, the tools with ow, then its skills, in that order, with no role file", () =>
-	Effect.runPromise(
+const worker = {
+	PI_OWNED_WORK_ROLE: "worker",
+	PI_OWNED_WORK_LEVEL: "2",
+	PI_OWNED_WORK_SLICE: "s",
+	PI_OWNED_WORK_AGY_AGENT: "pi-worker",
+	PI_OWNED_WORK_AGY_LOG: `${dir}/self.agy.log`,
+	PI_OWNED_WORK_SOCK: `${dir}/pi.sock`,
+	PI_OWNED_WORK_BRIEF: brief,
+};
+
+const root = { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: `${dir}/root.sock` };
+const last = { ...worker, PI_OWNED_WORK_LEVEL: "3" };
+const readOnly = { ...worker, PI_OWNED_WORK_BRIEF: readOnlyBrief, PI_OWNED_WORK_AGY_AGENT: "pi-read-only" };
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+const promptFor = (env: Env, folder = cwd) =>
+	agyPromptOf({ agentDir, cwd: folder, env, role: env["PI_OWNED_WORK_ROLE"] === "root" ? "root" : "worker" }).pipe(
+		Effect.map(({ prompt }) => prompt),
+	);
+
+test("an ACP primary sees the target worktree's instructions once, not the enclosing project's", () =>
+	run(
 		Effect.gen(function* () {
-			const prompt = yield* rootPrompt;
+			const prompt = yield* promptFor(root);
 
-			const marks = [
-				"You operate inside the harness.",
-				`<rules>\n- ${firstDelegateGuideline}`,
-				"<tools>",
-				"- `bash` is `run_command`",
-				"`ow delegate --name <n> --role <owner|leaf> --model <alias|provider/id>",
-				"- domain-modeling: Use for domain-modeling.",
-			];
-
-			const positions = Arr.getSomes(Arr.map(marks, (mark) => Str.indexOf(mark)(prompt)));
-
-			expect({
-				missing: missingFrom(prompt, marks),
-				positions,
-				endsWithSkills: Str.endsWith("</available_skills>\n</skills>")(prompt),
-				roleFiles: heldIn(prompt, ["<role>"]),
-			}).toEqual({ missing: [], positions: Arr.sort(positions, Order.Number), endsWithSkills: true, roleFiles: [] });
-		}).pipe(Effect.provide(NodeServices.layer)),
+			expect(Str.split(prompt, "Target instructions.")).toHaveLength(2);
+			expect(prompt).not.toContain("Unrelated enclosing project.");
+		}),
 	));
 
-test("an agy root reads the model aliases, the panel and the delegate parameters a pi root reads in its tools, as ow flags", () =>
-	Effect.runPromise(
+const cases = [
+	{ name: "primary", env: root, delegate: true, editable: true },
+	{ name: "worker at level 2", env: worker, delegate: true, editable: true },
+	{ name: "worker at level 3", env: last, delegate: false, editable: true },
+	{ name: "read-only worker", env: readOnly, delegate: false, editable: false },
+];
+
+test.each(cases)(
+	"the $name sees shared preferences, skills, ow jobs and only its available tools",
+	({ env, delegate, editable }) =>
+		run(
+			Effect.gen(function* () {
+				const prompt = yield* promptFor(env);
+
+				expect(prompt).toStartWith(personal);
+				expect(prompt).toContain("- domain-modeling: Domain modeling.");
+				expect(prompt).not.toContain("- hidden:");
+				expect(prompt).toContain("`/skill:<name>` or `/skills:<name>`");
+				expect(prompt).toContain("- `bash` is `run_command`");
+				expect(prompt).toContain("- `read` is `read_file`");
+				expect(prompt).toContain("- `web_search` is `search_web`");
+
+				for (const command of ["watch", "serve", "group", "cancel", "ls"]) {
+					expect(prompt).toContain(`\`ow ${command}`);
+				}
+
+				expect(prompt).toContain("`ow wait [--timeout <s>] [<ref>...]` hands you no result.");
+				expect(prompt).toContain("end your turn. pi wakes you with each result");
+				expect(prompt).toContain("- `--deadline`:");
+				expect(prompt).toContain("- `--ready`:");
+				expect(Str.includes("This assignment is read-only.")(prompt)).toBe(!editable);
+				expect(Str.includes("write_file")(prompt)).toBe(editable);
+				expect(Str.includes("edit_file")(prompt)).toBe(editable);
+				expect(Str.includes("ow delegate")(prompt)).toBe(delegate);
+				expect(Str.includes("<rules>")(prompt)).toBe(delegate);
+				expect(Str.includes("--model")(prompt)).toBe(delegate);
+				expect(prompt).not.toMatch(
+					/--(?:role|goal|state|design|reviews|allow-publish)\b|<role>|<work>|<guides>|<principles|<playbooks/u,
+				);
+			}),
+		),
+);
+
+test.each([root, worker])("the $PI_OWNED_WORK_ROLE gets the native delegate guidelines and flags", (env) =>
+	run(
 		Effect.gen(function* () {
-			const prompt = yield* rootPrompt;
+			const prompt = yield* promptFor(env);
 
-			const held = [
-				"- `--model`: `provider/id`, or an alias: `lead` (",
-				"; `architect` (",
-				"; `code` (",
-				"; `mechanical` (",
-				"The panel: lead, architect, code.",
-				"- `--goal`: The user's goal in one sentence. Required unless you name `continues`.",
-				"- `--role`: `owner` for a slice",
-				"- `--design`: Who settled an owner's design",
-				"- `--reviews`: Leaves only",
-				"- `--deadline`: Seconds. Only for commands that might hang.",
-				"- `--ready`: Output text that means it is up.",
-			];
+			for (const line of delegateGuidelines) {
+				expect(prompt).toContain(line);
+			}
 
-			const leaf = yield* leafPrompt;
-			const owner = yield* ownerPrompt;
-			const grants = ["allow-publish", "allowPublish"];
+			for (const name of [
+				"name",
+				"model",
+				"thinking",
+				"instructions-file",
+				"message",
+				"continues",
+				"group",
+				"cwd",
+			]) {
+				expect(prompt).toContain(`- \`--${name}\`:`);
+			}
 
-			expect({
-				missing: missingFrom(prompt, held),
-				stateDefault: heldIn(prompt, ["It defaults to yours."]),
-				inLeaf: heldIn(leaf, ["`--model`", "The panel"]),
-				grants: [heldIn(prompt, grants), heldIn(owner, grants)],
-			}).toEqual({ missing: [], stateDefault: [], inLeaf: [], grants: [[], []] });
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
+			for (const alias of ["astra", "neon", "opus"]) {
+				expect(prompt).toContain(`\`${alias}\``);
+			}
 
-test("an agy root's tools teach ow in place of pi's owned-work tools, a brief on stdin and --state, and hold no hc stand-in", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const prompt = yield* rootPrompt;
-
-			const ow = [
-				"`ow watch --name <n> [--deadline <s>] -- <cmd...>`",
-				"`ow serve --name <n> [--ready <text>] -- <cmd...>`",
-				"`ow delegate --continues <ref> [--message <text> | --message-file <path|->] [--group <name>]`",
-				"`ow group --name <n> <ref>...`",
-				"`ow cancel <ref>...`",
-				"`ow wait [--timeout <s>] [<ref>...]` hands you no result.",
-				"`ow ls`",
-				"--message-file - <<'EOF'",
-				"Pass `--state <state folder>` when working on a project with a state folder",
-				"end your turn. pi wakes you with each result in a new turn.",
-			];
-
-			const leafOnly = [
-				"You are a leaf",
-				"<work>\n",
-				"verify-app",
-				"hc run",
-				"hc wait",
-				"hc kill",
-				"/tmp/<name>.md",
-			];
-
-			expect({ missing: missingFrom(prompt, ow), held: heldIn(prompt, leafOnly) }).toEqual({
-				missing: [],
-				held: [],
-			});
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-test.each([
-	{ name: "no brief file named", env: {}, failure: "SchemaError" },
-	{ name: "a leaf's brief file", env: { PI_OWNED_WORK_BRIEF: briefFile }, failure: "BriefRoleMismatch" },
-])("with $name, the agy owner prompt fails with $failure", ({ env, failure }) =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const error = yield* Effect.flip(promptFor("owner", env));
-
-			expect(error._tag).toBe(failure);
-		}).pipe(Effect.provide(NodeServices.layer)),
+			expect(prompt).toContain("ow delegate --continues <ref>");
+			expect(prompt).toContain("--message-file - <<'EOF'");
+		}),
 	),
 );
 
-test("an agy owner's prompt is SYSTEM.md, the owner role, its brief, the last-level delegation rules, the tools with leaf-only ow, then its skills, in that order", () =>
-	Effect.runPromise(
+test.each([worker, last, readOnly])(
+	"$PI_OWNED_WORK_AGY_AGENT level $PI_OWNED_WORK_LEVEL uses only Pi's staged context and profile",
+	(env) =>
+		run(
+			Effect.gen(function* () {
+				const prompt = yield* promptFor(env);
+
+				const marks = [
+					personal,
+					"Project system.",
+					`<instructions>\n${profile}\n</instructions>`,
+					"<tools>",
+					"Pi addendum.",
+					`<project_instructions path="${cwd}/AGENTS.md">\nLocal constraints.`,
+					"<skills>",
+				];
+
+				for (const mark of marks) {
+					expect(Str.split(prompt, mark)).toHaveLength(2);
+				}
+
+				const positions = Arr.getSomes(Arr.map(marks, (mark) => Str.indexOf(mark)(prompt)));
+
+				expect(Arr.every(positions, (index, at) => index > (positions[at - 1] ?? -1))).toBe(true);
+				expect(prompt).not.toContain("Not staged.");
+			}),
+		),
+);
+
+test.each([
+	{ name: "another cwd", env: worker, folder: dir, failure: "BriefUnreadable" },
+	{ name: "a missing brief", env: { ...worker, PI_OWNED_WORK_BRIEF: `${dir}/absent` }, failure: "BriefUnreadable" },
+	{ name: "a missing brief marker", env: { ...worker, PI_OWNED_WORK_BRIEF: undefined }, failure: "SchemaError" },
+	{ name: "a fourth level", env: { ...worker, PI_OWNED_WORK_LEVEL: "4" }, failure: "SchemaError" },
+])("the worker prompt refuses $name", ({ env, folder, failure }) =>
+	run(
 		Effect.gen(function* () {
-			const prompt = yield* ownerPrompt;
+			const error = yield* Effect.flip(promptFor(env, folder));
 
-			const marks = [
-				"You operate inside the harness.",
-				"You are an owner.",
-				"The user's goal: Cap the retries.",
-				"Your steps file: /sessions/owner-1.steps.md.",
-				"<project-facts>\nBuild with make.\n</project-facts>",
-				"Push only to work branches.",
-				`<rules>\n- ${firstDelegateGuideline}`,
-				`- ${lastLevelGuideline}\n</rules>`,
-				"<tools>",
-				"- `bash` is `run_command`",
-				"ow delegate --role leaf --name <n> --model code --message-file - <<'EOF'",
-				"- `--goal`: The user's goal in one sentence. It defaults to your own goal.",
-				"- `--state`: The work's state folder. It defaults to yours.",
-				"- `--role`: `leaf` for",
-			];
+			expect(error).toMatchObject({ _tag: failure });
+		}),
+	),
+);
 
-			const positions = Arr.getSomes(Arr.map(marks, (mark) => Str.indexOf(mark)(prompt)));
-
-			expect({ missing: missingFrom(prompt, marks), positions }).toEqual({
-				missing: [],
-				positions: Arr.sort(positions, Order.Number),
-			});
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-test("an agy owner's prompt holds no root-only text: no owner starts, design flag, or question tool", () =>
-	Effect.runPromise(
+test.each([
+	{ env: { ...worker, PI_OWNED_WORK_BRIEF: readOnlyBrief }, expected: "pi-read-only" },
+	{ env: { ...readOnly, PI_OWNED_WORK_BRIEF: brief }, expected: "pi-worker" },
+])("the worker prompt refuses an agent mismatch when the profile requires $expected", ({ env, expected }) =>
+	run(
 		Effect.gen(function* () {
-			const prompt = yield* ownerPrompt;
+			const error = yield* Effect.flip(promptFor(env));
 
-			const rootOnly = [
-				"You are a leaf",
-				...ownerGuidelines,
-				"--role owner",
-				"<owner|leaf>",
-				"--design",
-				"ask_question",
-				"domain-modeling",
-				"hc run",
-			];
-
-			expect(heldIn(prompt, rootOnly)).toEqual([]);
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
+			expect(error._tag).toBe("PromptMismatch");
+			expect(error.message).toContain(`requires ${expected}`);
+		}),
+	),
+);

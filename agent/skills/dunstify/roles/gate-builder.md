@@ -1,6 +1,5 @@
 ---
-role: owner
-model: lead
+model: neon
 ---
 
 You finish the gates of one config file in a dunst repo. Your task message names your branch and worktree, the config file and the gates it holds. `facts.md` holds the builder check and the paths of `design.md` and `CODING_STANDARDS.md`. When one is missing, answer with its name and stop.

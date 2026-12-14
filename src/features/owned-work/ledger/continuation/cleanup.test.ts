@@ -7,7 +7,6 @@ import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
 
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
-import { Gh } from "#src/client/github/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
 import { SourceStamp } from "#src/client/source-stamp/index.ts";
@@ -23,7 +22,7 @@ const { Hook, Start, End, Cancel, Launched, Running, Killed, TurnEnds, Leftovers
 
 const runs = Hook({ event: "run starts" });
 
-const brief = '{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[],"instructions":"Review."}';
+const brief = '{"model":{"provider":"a","id":"b"},"thinking":null,"readOnly":false,"instructions":"Review."}';
 
 const holdRemovals = Drive({ run: (world) => world.removals.close });
 
@@ -49,7 +48,6 @@ const toolsOf = (world: World) =>
 				Layer.succeedContext(outside),
 				Layer.succeed(Ledger, world.ledger),
 				Layer.provideMerge(briefSourcesLayer, NodeServices.layer),
-				Layer.mock(Gh)({}),
 				Layer.mock(ClaudeUsage)({}),
 				Layer.mock(SourceStamp)({}),
 			),
@@ -58,11 +56,10 @@ const toolsOf = (world: World) =>
 		yield* Effect.promise(() => host.run(Effect.void));
 
 		const root = Self.Root({ role: "root", level: 1 });
-		const own = { dir: sessionRoot, id: "root", briefPath: undefined };
 
 		return {
 			host,
-			tools: Tools.register({ registerTool: Function.constVoid }, host, root, { dir: sessionRoot }, own),
+			tools: Tools.register({ registerTool: Function.constVoid }, host, root, { dir: sessionRoot }, false),
 		};
 	});
 

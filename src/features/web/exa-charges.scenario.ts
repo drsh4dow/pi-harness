@@ -23,7 +23,7 @@ const model = "ultra-a/claude-fable-5-2";
 
 const rootTerminal = "exa-root";
 
-const leafName = "exa leaf";
+const workerName = "exa worker";
 
 const searchPrompt = "Search the web for the root query.";
 
@@ -31,15 +31,15 @@ const fetchPrompt = "Fetch the page that only Exa reads in full.";
 
 const codemodePrompt = "Search the web from a codemode script.";
 
-const delegatePrompt = "Start the leaf that searches the web.";
+const delegatePrompt = "Start the worker that searches the web.";
 
-const leafTask = "Search the web for the leaf query, then answer done.";
+const workerTask = "Search the web for the worker query, then answer done.";
 
 const rootQuery = "exa charges root query";
 
 const codemodeQuery = "exa charges codemode query";
 
-const leafQuery = "exa charges leaf query";
+const workerQuery = "exa charges worker query";
 
 const thinPage = "https://example.com/";
 
@@ -80,7 +80,7 @@ const charges = {
 	rootSearch: { kind: "web_search", model: "search", usd: 0.005 },
 	rootFetch: { kind: "web_fetch", model: "contents", usd: 0.002 },
 	codemodeSearch: { kind: "web_search", model: "search", usd: 0.007 },
-	leafSearch: { kind: "web_search", model: "search", usd: 0.011 },
+	workerSearch: { kind: "web_search", model: "search", usd: 0.011 },
 } as const satisfies Record<string, Charge>;
 
 const rootCharges: ReadonlyArray<Charge> = [charges.rootSearch, charges.rootFetch, charges.codemodeSearch];
@@ -88,7 +88,7 @@ const rootCharges: ReadonlyArray<Charge> = [charges.rootSearch, charges.rootFetc
 const searchCharges: ReadonlyMap<string, number> = new Map([
 	[rootQuery, charges.rootSearch.usd],
 	[codemodeQuery, charges.codemodeSearch.usd],
-	[leafQuery, charges.leafSearch.usd],
+	[workerQuery, charges.workerSearch.usd],
 ]);
 
 const ExaRequest = Schema.Union([
@@ -142,11 +142,11 @@ const rootCalls: ReadonlyMap<string, Turn> = new Map([
 	[
 		delegatePrompt,
 		called("delegate", {
-			name: leafName,
-			role: "leaf",
+			name: workerName,
+
 			model,
-			goal: "Prove that a delegate's Exa charge lands in its own session",
-			message: leafTask,
+
+			message: workerTask,
 		}),
 	],
 ]);
@@ -154,9 +154,9 @@ const rootCalls: ReadonlyMap<string, Turn> = new Map([
 const done = Turn.Text({ text: "done" });
 
 const script = scripted({
-	reply: ({ agent, task, last }) => {
-		if (agent === "leaf") {
-			return last === task ? called("web_search", { query: leafQuery }) : done;
+	reply: ({ task, last }) => {
+		if (task === workerTask) {
+			return last === task ? called("web_search", { query: workerQuery }) : done;
 		}
 
 		return rootCalls.get(last) ?? done;
@@ -221,21 +221,21 @@ const promptAndCheck = (
 		yield* checkCharges(run, { who: "root", session, expected });
 	});
 
-const Wake = Schema.Struct({ name: Schema.Literal(leafName), session: Schema.String });
+const Wake = Schema.Struct({ name: Schema.Literal(workerName), session: Schema.String });
 
 const wakesIn = wakesWith(Wake);
 
-const leafOf = ({ root, delegates }: Sessions) =>
-	Arr.findFirst(delegatesStarted(root.entries), ({ data }) => data.name === leafName).pipe(
+const workerOf = ({ root, delegates }: Sessions) =>
+	Arr.findFirst(delegatesStarted(root.entries), ({ data }) => data.name === workerName).pipe(
 		Option.flatMap(({ data }) => Arr.findFirst(delegates, ({ id }) => id === data.child_session_id)),
 	);
 
-const leafSettled = (run: Run) =>
-	run.waitFor(`the root's wake from ${leafName}`, "2 minutes", (sessions) =>
+const workerSettled = (run: Run) =>
+	run.waitFor(`the root's wake from ${workerName}`, "2 minutes", (sessions) =>
 		Option.all({
 			root: Option.some(sessions.root),
 			wake: Arr.head(wakesIn(sessions.root.entries)),
-			leaf: leafOf(sessions),
+			worker: workerOf(sessions),
 		}),
 	);
 
@@ -277,18 +277,18 @@ const costLabelOf = (run: Run) =>
 
 interface Spend {
 	readonly own: number;
-	readonly leaf: number;
+	readonly worker: number;
 }
 
-const expectedSpend = ({ root, leaf }: { readonly root: Session; readonly leaf: Session }): Spend => ({
+const expectedSpend = ({ root, worker }: { readonly root: Session; readonly worker: Session }): Spend => ({
 	own: Num.round(modelCostOf(root) + exaCostOf(rootCharges), 4),
-	leaf: Num.round(modelCostOf(leaf) + charges.leafSearch.usd, 4),
+	worker: Num.round(modelCostOf(worker) + charges.workerSearch.usd, 4),
 });
 
 const labelledSpend = (label: typeof CostLabel.Type) => {
-	const leaf = Arr.findFirst(label.delegates, ({ name }) => name === leafName);
+	const worker = Arr.findFirst(label.delegates, ({ name }) => name === workerName);
 
-	return { own: label.own, leaf: Option.getOrUndefined(leaf)?.usd };
+	return { own: label.own, worker: Option.getOrUndefined(worker)?.usd };
 };
 
 const matches = ({
@@ -301,13 +301,13 @@ const matches = ({
 	Option.exists(seen, (label) => {
 		const spend = labelledSpend(label);
 
-		return spend.own === expected.own && spend.leaf === expected.leaf;
+		return spend.own === expected.own && spend.worker === expected.worker;
 	});
 
 const checkCostLabel = (run: Run) =>
 	Effect.gen(function* () {
 		const read = Effect.gen(function* () {
-			const settled = yield* leafSettled(run);
+			const settled = yield* workerSettled(run);
 			const seen = yield* costLabelOf(run);
 
 			return { expected: expectedSpend(settled), seen };
@@ -318,13 +318,13 @@ const checkCostLabel = (run: Run) =>
 
 		const shown = Option.match(seen, {
 			onNone: () => "no pi.cost label",
-			onSome: ({ own, leaf }) => `own ${String(own)}, ${leafName} ${String(leaf ?? "none")}`,
+			onSome: ({ own, worker }) => `own ${String(own)}, ${workerName} ${String(worker ?? "none")}`,
 		});
 
 		yield* Option.match(last.seen, { onNone: () => run.say("no pi.cost label"), onSome: (label) => run.say(label) });
 		yield* run.check(
 			matches(last),
-			`the pi.cost label counts the root's own spend ${String(last.expected.own)}, its model calls plus ${String(exaCostOf(rootCharges))} of Exa, and the leaf's ${String(last.expected.leaf)}, its model calls plus ${String(charges.leafSearch.usd)} of Exa (it reads ${shown})`,
+			`the pi.cost label counts the root's own spend ${String(last.expected.own)}, its model calls plus ${String(exaCostOf(rootCharges))} of Exa, and the worker's ${String(last.expected.worker)}, its model calls plus ${String(charges.workerSearch.usd)} of Exa (it reads ${shown})`,
 		);
 	});
 
@@ -342,15 +342,15 @@ const checkSessionStats = (run: Run) =>
 		);
 	});
 
-const checkLeaf = (run: Run) =>
+const checkWorker = (run: Run) =>
 	Effect.gen(function* () {
-		const { root, wake, leaf } = yield* leafSettled(run);
+		const { root, wake, worker } = yield* workerSettled(run);
 
 		yield* run.check(
-			wake.details.session === leaf.id,
-			`the root's wake names the leaf's session ${leaf.id} (it names ${wake.details.session})`,
+			wake.details.session === worker.id,
+			`the root's wake names the worker's session ${worker.id} (it names ${wake.details.session})`,
 		);
-		yield* checkCharges(run, { who: "leaf", session: leaf, expected: [charges.leafSearch] });
+		yield* checkCharges(run, { who: "worker", session: worker, expected: [charges.workerSearch] });
 		yield* checkCharges(run, { who: "root", session: root, expected: rootCharges });
 	});
 
@@ -376,7 +376,7 @@ scenario({
 			yield* promptAndCheck(run, { prompt: fetchPrompt, expected: [charges.rootSearch, charges.rootFetch] });
 			yield* promptAndCheck(run, { prompt: codemodePrompt, expected: rootCharges });
 			yield* run.root.prompt(delegatePrompt, "1 minute");
-			yield* checkLeaf(run);
+			yield* checkWorker(run);
 			yield* checkCostLabel(run);
 			yield* checkSessionStats(run);
 		}),

@@ -11,13 +11,17 @@ const scratch = scratchFolder("agy-hook-command");
 
 const encode = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
-const leafEnv = {
+const workerEnv = {
 	PATH: Bun.env["PATH"] ?? "",
 	HOME: scratch,
 	XDG_CACHE_HOME: `${scratch}/cache`,
-	PI_OWNED_WORK_ROLE: "leaf",
-	PI_OWNED_WORK_AGY_AGENT: "pi-leaf",
-	PI_OWNED_WORK_AGY_LOG: `${scratch}/leaf-1.agy.log`,
+	PI_OWNED_WORK_ROLE: "worker",
+	PI_OWNED_WORK_LEVEL: "3",
+	PI_OWNED_WORK_SLICE: "pi-ow-test",
+	PI_OWNED_WORK_BRIEF: `${scratch}/worker-1.delegate-1.brief.json`,
+	PI_OWNED_WORK_SOCK: `${scratch}/pi-ow-43.sock`,
+	PI_OWNED_WORK_AGY_AGENT: "pi-worker",
+	PI_OWNED_WORK_AGY_LOG: `${scratch}/worker-1.agy.log`,
 };
 
 const preToolUse = {
@@ -30,14 +34,14 @@ const preToolUse = {
 };
 
 test(
-	"agy-hook reads a PreToolUse payload on stdin and prints its answer on stdout, with the leaf's checks run through its own agent/bin/check",
+	"agy-hook reads a PreToolUse payload on stdin and prints its answer on stdout, with the worker's checks run through its own agent/bin/check",
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
 				const path = yield* Path.Path;
 				const agentDir = path.resolve(import.meta.dirname, "../..");
 				const stdin = yield* encode(preToolUse);
-				const { code, stdout } = yield* spawned({ command: [`${agentDir}/bin/agy-hook`], stdin, env: leafEnv });
+				const { code, stdout } = yield* spawned({ command: [`${agentDir}/bin/agy-hook`], stdin, env: workerEnv });
 
 				const answer = yield* encode({
 					decision: "allow",

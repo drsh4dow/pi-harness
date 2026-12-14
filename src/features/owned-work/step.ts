@@ -5,7 +5,6 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
-import type { VerdictRecord } from "#src/client/github/index.ts";
 import { type TerminalAddress, TerminalEnd } from "#src/client/terminals/index.ts";
 import type { Role } from "./child.ts";
 import {
@@ -54,7 +53,6 @@ export type Command = Data.TaggedEnum<{
 	Wake: { readonly results: ReadonlyArray<Settled> };
 	Append: { readonly entry: WorkEntry };
 	Unstage: { readonly dir: string; readonly id: string; readonly ref: WorkRef };
-	RecordVerdict: { readonly record: VerdictRecord };
 }>;
 
 export const Command = Data.taggedEnum<Command>();
@@ -189,12 +187,6 @@ const unstaged = (work: Work): Array<Command> =>
 const recordEnd = (draft: Draft, work: Work, { outcome, end }: Ending): void => {
 	const durationMs = Number((draft.now - work.startedAt) / 1_000_000n);
 	const entry = WorkEntry.JobSettled({ handle: work.ref, outcome, log: logOf(work), end, durationMs });
-
-	if (Outcome.$is("Done")(outcome)) {
-		for (const { record } of Option.toArray(outcome.verdict)) {
-			draft.commands.push(Command.RecordVerdict({ record }));
-		}
-	}
 
 	draft.commands.push(Command.Append({ entry }));
 

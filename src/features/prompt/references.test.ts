@@ -13,7 +13,6 @@ import * as Str from "effect/String";
 const harness = Bun.fileURLToPath(new URL("../../..", import.meta.url));
 
 const promptFolders = [
-	"agent/roles",
 	"agent/principles",
 	"agent/skills",
 	"agent/instructions",

@@ -119,11 +119,11 @@ interface Handlers {
 	session_shutdown: (event: SessionShutdownEvent) => Promise<void>;
 }
 
-const acpOwner = {
-	PI_OWNED_WORK_ROLE: "owner",
+const acpWorker = {
+	PI_OWNED_WORK_ROLE: "worker",
 	PI_OWNED_WORK_LEVEL: "2",
 	PI_OWNED_WORK_SLICE: "pi-ow-test",
-	PI_OWNED_WORK_AGY_AGENT: "pi-owner",
+	PI_OWNED_WORK_AGY_AGENT: "pi-worker",
 	PI_OWNED_WORK_AGY_LOG: "/d/o1.agy.log",
 };
 
@@ -141,7 +141,19 @@ const piFor = (human: Human, roleEnv: Readonly<Record<string, string>> = {}) =>
 		const fs = yield* FileSystem.FileSystem;
 		const dir = yield* fs.makeTempDirectoryScoped();
 		const { on, handlerOf } = fakePiEvents<Handlers>();
-		const env = { PATH: Bun.env["PATH"] ?? "/bin", XDG_RUNTIME_DIR: `${dir}/run`, ...roleEnv };
+		const file = `${dir}/root.delegate-1.brief.json`;
+		const worker = roleEnv["PI_OWNED_WORK_ROLE"] === "worker";
+		const identity = worker ? { ...roleEnv, PI_OWNED_WORK_BRIEF: file } : roleEnv;
+
+		if (worker) {
+			yield* fs.writeFileString(file, '{"model":{"provider":"a","id":"b"},"thinking":null,"readOnly":false}');
+		}
+
+		const env = {
+			PATH: Bun.env["PATH"] ?? "/bin",
+			XDG_RUNTIME_DIR: `${dir}/run`,
+			...identity,
+		};
 
 		ownedWorkWith([])(dir, env)({
 			registerTool: Function.constVoid,
@@ -308,11 +320,11 @@ test.each(refusedRows)("$name denies a merge without opening a dialog", ({ setup
 	),
 );
 
-test("an ACP owner's socket denies a merge without opening a dialog, even mid-turn", () =>
+test.each(["2", "3"])("an ACP worker at level %s cannot trigger a merge dialog", (level) =>
 	run(
 		Effect.gen(function* () {
 			const human = humanAt();
-			const pi = yield* piFor(human, acpOwner);
+			const pi = yield* piFor(human, { ...acpWorker, PI_OWNED_WORK_LEVEL: level });
 
 			yield* pi.runStarts;
 
@@ -320,7 +332,8 @@ test("an ACP owner's socket denies a merge without opening a dialog, even mid-tu
 
 			expect({ decision: decisionOf(reply), asked: human.asked.length }).toEqual({ decision: "denied", asked: 0 });
 		}),
-	));
+	),
+);
 
 test("a second merge request while a dialog is open is denied at once, and the open dialog still decides its own", () =>
 	run(

@@ -32,8 +32,7 @@ const primary = scripted({
 		if (last === start) {
 			const input = {
 				name: "alerts",
-				role: "leaf",
-				goal: "Configure alerts",
+
 				model: "worker/colour",
 				message: assignment,
 			};

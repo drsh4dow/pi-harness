@@ -2,14 +2,13 @@
 name: dunstify
 description: Convert a repo to dunst in one run. Create a new repo on it, or migrate a legacy repo to it.
 disable-model-invocation: true
-for: [root]
 ---
 
 # Dunstify
 
 **Dunst** is a repo layout held by gates, built for contributors who arrive with a narrow prompt and a few nearby files. In a dunst repo the locally obvious change is the globally correct change. It derives from Lauren Tan's Dune and fits any language and stack. The **codebase-design** skill holds its rules, nouns and placement order, and every word here means what it means there.
 
-Codebase-design steers a repo toward dunst one change at a time. Dunstify converts the whole repo in one run, with dozens of subagents at once, and ends with the repo converted.
+Codebase-design steers a repo toward dunst one change at a time. Dunstify converts the whole repo in one run, with dozens of workers at once, and ends with the repo converted.
 
 ## The goal
 
@@ -35,12 +34,12 @@ Decide by these whenever a step leaves a case open.
 
 ## How a run works
 
-You are the root. You read this brief and one workflow, then coordinate, judge and fold. Subagents do the reading and the building.
+The primary reads this brief and one workflow, then coordinates, judges and folds the workers' results.
 
-- **Role files.** Each subagent gets the file its step names from `roles/` as its `instructionsFile`, and the values the step's Send table lists as its task message. A role file is written for its subagent, so keep its text out of your context. A builder's role file makes it an owner, so start it with `design: yours`.
+- **Assignments.** Give each reader or builder a distinct `name`. Pass the file its step names from `roles/` as `instructionsFile` and set `cwd` to its working directory. Put the assignment, the absolute path to `facts.md` and the values from the step's Send table in `message`. Ask the worker to read `facts.md` first.
 - **Readers and builders.** A **reader** reads and reports. It runs no build, no test and no check, so it costs the machine nothing. Start in one turn every reader that waits on no other result. A **builder** edits and commits in its own worktree on its own branch, and verifies with the **builder check**, the command `facts.md` names for it. Run builders up to the **builder slots**, the number in `facts.md`, and start the next one the moment a slot frees.
 - **The full check.** Only you run it, one run at a time, on the tip of the run's branch once a step's branches have folded. The one exception is a new repo, where the check takes seconds and Create names it as the builder check. A failing test file names its module, and that module goes to a fresh builder with the output.
-- **`facts.md`.** What every subagent of the run needs, such as the check command and the layout map's path, goes there once. A task message carries only what differs per subagent.
+- **`facts.md`.** Keep shared details here, such as the check command and the layout map's path. Use absolute paths so they work across worktrees. Cold probes get only what their own Send table names.
 - **The stop.** A run stops once, with one message that holds every design decision and your pick for each. Readers whose work no answer changes keep running through it. Builders start after the user approves. After the stop, a question no proof settles gets the pick that keeps every rule on, recorded under `## Waiting on you`. A rule goes off for one file only to keep a value the program stores, sends or prints.
 
 ## Pick the workflow

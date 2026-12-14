@@ -5,7 +5,7 @@ description: "Proving a change to this harness at runtime, such as a prompt, a g
 
 # Verify pi-harness
 
-This repo is pi's config folder. Its users are agents, the root a human talks to and the owners and leaves it starts. A change is proven when a real `pi` on the changed `agent/` folder does the thing and its session files show it. Read [`features/README.md`](features/README.md), then the feature file each change touches.
+This repo is pi's config folder. Its users are agents, the root a human talks to and the workers it starts. A change is proven when a real `pi` on the changed `agent/` folder does the thing and its session files show it. Read [`features/README.md`](features/README.md), then the feature file each change touches.
 
 Pick the path by the fact you need:
 
@@ -26,7 +26,7 @@ bun install
 bun src/features/owned-work/levels.scenario.ts
 ```
 
-Run the scenario the feature file names. This one proves a root starts an owner, the owner starts a leaf, and each gets its role's brief. The driver builds a scratch world on this worktree's `agent/` and tears it down. It is up once it prints `agent <path>`.
+Run the scenario the feature file names. This one proves the primary and two nested workers can each edit, check and commit a file, and a fourth level cannot start. The driver builds a scratch world on this worktree's `agent/` and tears it down. It is up once it prints `agent <path>`.
 
 **Headless root.** Pin the commit under test with `pin-checkout.sh`, so an edit mid-run cannot change the prompts the run reads. The pin is its own repo with no remote, so a root's `git branch` or `git push` lands there and `$repo` stays as it was:
 

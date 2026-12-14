@@ -9,7 +9,6 @@ import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
 import { listen } from "#src/client/control-socket/index.ts";
-import { recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
 import { publishRefusal } from "#src/features/publish/index.ts";
 
 const scratch = scratchFolder("gh-wrapper-test");
@@ -146,18 +145,7 @@ case "$1 $2" in
 esac
 `;
 
-const passIn = (home: string) =>
-	recordVerdict(verdictsFolder(home))({
-		repo: "o/r",
-		number: 7,
-		head,
-		patchId: "6499691",
-		result: "pass",
-		verifier: { name: "verify 7", session: "s1", model: "m" },
-		answer: "/a.md",
-	});
-
-const gatedWorld = (root: string, verdict: boolean) =>
+const gatedWorld = (root: string) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const tools = { readlink: Bun.which("readlink") ?? "/usr/bin/readlink", git: realGit };
@@ -168,25 +156,20 @@ const gatedWorld = (root: string, verdict: boolean) =>
 		yield* fs.symlink(bin, `${root}/bin`);
 		yield* fs.symlink(process.execPath, `${root}/tools/bun`);
 		yield* Effect.forEach(Rec.toEntries(tools), ([name, path]) => fs.symlink(path, `${root}/tools/${name}`));
-
-		if (verdict) {
-			yield* passIn(`${root}/home`);
-		}
 	});
 
 interface GatedRow {
 	readonly name: string;
-	readonly verdict: boolean;
 	readonly args: ReadonlyArray<string>;
 	readonly env?: Readonly<Record<string, string>>;
 	readonly expect: { readonly code: number; readonly out: string; readonly firstLine: string };
 }
 
-const gatedRun = ({ verdict, args, env = {} }: GatedRow) =>
+const gatedRun = ({ args, env = {} }: GatedRow) =>
 	Effect.gen(function* () {
 		const root = yield* freshRoot;
 
-		yield* gatedWorld(root, verdict);
+		yield* gatedWorld(root);
 
 		const rooted = Rec.map(env, Str.replaceAll("<root>", root));
 
@@ -200,8 +183,6 @@ const gatedRun = ({ verdict, args, env = {} }: GatedRow) =>
 
 		return { code: yield* Effect.promise(() => run.exited), out, firstLine: Str.split(Str.trim(err), "\n")[0] ?? "" };
 	});
-
-const leaf = { PI_OWNED_WORK_ROLE: "leaf" };
 
 const refusedWorker = { code: 1, out: "", firstLine: publishRefusal };
 
@@ -255,6 +236,10 @@ const publications = [
 	["api", "repos/o/r/pulls", "-f", "title=t"],
 	["api", "graphql", "-f", "query=mutation { createPullRequest(input: {}) { pullRequest { number } } }"],
 	["api", "-X", "POST", "repos/o/r/git/refs"],
+	["api", "-X", "PUT", "repos/o/r/pulls/7/merge"],
+	["api", "graphql", "-f", "query=mutation { mergePullRequest(input: {}) { clientMutationId } }"],
+	["api", "graphql", "-f", "query=mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }"],
+	["api", "graphql", "--input=-"],
 ];
 
 const stackReads = [
@@ -266,34 +251,42 @@ const stackReads = [
 	["api", "-X", "GET", "repos/o/r/pulls", "-f", "state=open"],
 ];
 
-const watchOrServe = { ...leaf, PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_SLICE: "s" };
+const watchOrServe = { PI_OWNED_WORK_ROLE: "worker", PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_SLICE: "s" };
+
+const nested = { ...watchOrServe, PI_OWNED_WORK_BRIEF: "/s/id.delegate-1.brief.json" };
+
+const direct = { ...nested, PI_OWNED_WORK_LEVEL: "2" };
 
 const workers = [
-	{ worker: "an owner", env: { PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "s" } },
-	{ worker: "a leaf with a stale publish grant", env: { ...leaf, PI_OWNED_WORK_PUBLISH: "1" } },
+	{ worker: "a level 2 worker", env: direct },
+	{ worker: "a level 3 worker", env: nested },
+	{ worker: "a worker with a stale publish grant", env: { ...nested, PI_OWNED_WORK_PUBLISH: "1" } },
 	{ worker: "a watch or serve", env: watchOrServe },
 ];
 
 const workerRows: ReadonlyArray<GatedRow> = Arr.flatMap(workers, ({ worker, env }) => [
 	...Arr.map(publications, (args) => ({
-		name: `refuses ${worker} \`gh ${Arr.join(args, " ")}\` with a pass at its head`,
-		verdict: true,
+		name: `refuses ${worker} \`gh ${Arr.join(args, " ")}\``,
 		env,
 		args,
 		expect: refusedWorker,
 	})),
 	...Arr.map(stackReads, (args) => ({
 		name: `hands ${worker}'s \`gh ${Arr.join(args, " ")}\` to the real gh`,
-		verdict: false,
 		env,
 		args,
 		expect: handedOn(args),
 	})),
 ]);
 
+const unboundRoot = { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: "<root>/run/pi.sock" };
+
 const partialRows: ReadonlyArray<GatedRow> = Arr.map(
 	[
 		{ markers: "an empty role", env: { PI_OWNED_WORK_ROLE: "" } },
+		{ markers: "a worker role alone", env: { PI_OWNED_WORK_ROLE: "worker" } },
+		{ markers: "a worker claiming root", env: { ...nested, ...unboundRoot } },
+		{ markers: "a root with a stale grant", env: { ...unboundRoot, PI_OWNED_WORK_PUBLISH: "1" } },
 		{ markers: "an unknown role", env: { PI_OWNED_WORK_ROLE: "unknown" } },
 		{ markers: "a root role without a socket", env: { PI_OWNED_WORK_ROLE: "root" } },
 		{ markers: "a socket without a role", env: { PI_OWNED_WORK_SOCK: "/tmp/s.sock" } },
@@ -306,14 +299,11 @@ const partialRows: ReadonlyArray<GatedRow> = Arr.map(
 	],
 	({ markers, env }) => ({
 		name: `refuses pr create under ${markers}`,
-		verdict: false,
 		env,
 		args: prCreate,
 		expect: refusedWorker,
 	}),
 );
-
-const unboundRoot = { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: "<root>/run/pi.sock" };
 
 const primaries = [
 	{ primary: "a human shell", env: {} },
@@ -323,14 +313,12 @@ const primaries = [
 const primaryRows: ReadonlyArray<GatedRow> = Arr.flatMap(primaries, ({ primary, env }) => [
 	{
 		name: `hands ${primary}'s pr create to the real gh`,
-		verdict: false,
 		env,
 		args: prCreate,
 		expect: passed("REAL[pr][create][--fill]"),
 	},
 	...Arr.map([stackPush, stackSubmit, stackSync, ["pr", "new"], apiPrCreate], (args) => ({
 		name: `hands ${primary}'s \`gh ${Arr.join(args, " ")}\` to the real gh`,
-		verdict: false,
 		env,
 		args,
 		expect: handedOn(args),
@@ -341,16 +329,14 @@ const primaryRows: ReadonlyArray<GatedRow> = Arr.flatMap(primaries, ({ primary, 
 			{ args: ["pr", "merge", "7", "--admin", "--squash"], firstLine: "merge gate: an --admin merge is refused." },
 		],
 		({ args, firstLine }) => ({
-			name: `refuses ${primary} \`gh ${Arr.join(args, " ")}\` with a pass at its head`,
-			verdict: true,
+			name: `refuses ${primary} \`gh ${Arr.join(args, " ")}\``,
 			env,
 			args,
 			expect: { code: 1, out: "", firstLine },
 		}),
 	),
 	...Arr.map([stackMerge, extensionStackMerge], (args) => ({
-		name: `refuses ${primary} \`gh ${Arr.join(args, " ")}\` with a pass at its head, since it cannot pin each head`,
-		verdict: true,
+		name: `refuses ${primary} \`gh ${Arr.join(args, " ")}\`, since it cannot pin each head`,
 		env,
 		args,
 		expect: {
@@ -367,55 +353,47 @@ const gatedRows: ReadonlyArray<GatedRow> = [
 	...partialRows,
 	...primaryRows,
 	{
-		name: "hands a human shell's ready merge with no verdict to the real gh, at its URL and pinned to its head",
-		verdict: false,
+		name: "hands a human shell's ready merge to the real gh, at its URL and pinned to its head",
 		args: prMerge,
 		expect: pinnedMerge,
 	},
 	{
 		name: "hands a human shell's merge with a boolean -m to the real gh as --merge, at its URL and pinned to its head",
-		verdict: false,
 		args: ["pr", "merge", "-m", "7"],
 		expect: passed(`REAL[pr][merge][https://github.com/o/r/pull/7][--merge][--match-head-commit][${head}]`),
 	},
 	{
-		name: "refuses a root whose pi does not answer a merge with a pass at its head, and never falls back to a human shell's merge",
-		verdict: true,
+		name: "refuses a root whose pi does not answer a merge, and never falls back to a human shell's merge",
 		env: unboundRoot,
 		args: prMerge,
 		expect: { code: 1, out: "", firstLine: "merge gate: merge refused." },
 	},
 	{
 		name: "refuses a root a merge with no merge method before it reads anything",
-		verdict: true,
 		env: unboundRoot,
 		args: ["pr", "merge", "7"],
 		expect: { code: 1, out: "", firstLine: "merge gate: merge refused." },
 	},
 	{
-		name: "refuses a leaf pr create with its flags before and between its words",
-		verdict: false,
-		env: leaf,
+		name: "refuses a worker pr create with its flags before and between its words",
+		env: direct,
 		args: ["-R", "o/r", "pr", "--base", "main", "create", "--title", "t"],
 		expect: refusedWorker,
 	},
 	{
 		name: "hands a watch or serve's pr view to the real gh",
-		verdict: false,
 		env: watchOrServe,
 		args: ["pr", "view", "7", "--json", "state"],
 		expect: passed(view),
 	},
 	{
-		name: "hands a leaf's issue create to the real gh unchanged",
-		verdict: false,
-		env: leaf,
+		name: "hands a worker's issue create to the real gh unchanged",
+		env: nested,
 		args: ["issue", "create", "--title", "t"],
 		expect: passed("REAL[issue][create][--title][t]"),
 	},
 	{
 		name: "hands a call that only names a merge to the real gh unchanged",
-		verdict: false,
 		args: ["issue", "view", "merge-1"],
 		expect: passed("REAL[issue][view][merge-1]"),
 	},
@@ -435,7 +413,7 @@ test.each(gatedRows)(
 );
 
 test(
-	"the gh wrapper hands a root's merge with no verdict on disk to the real gh once its pi's human confirms it, at its URL and pinned to its head",
+	"the gh wrapper hands a root's merge to the real gh once its pi's human confirms it, at its URL and pinned to its head",
 	() =>
 		Effect.runPromise(
 			Effect.gen(function* () {
@@ -443,7 +421,7 @@ test(
 				const socket = `${root}/run/pi.sock`;
 				const confirmed = '{"kind":"confirm-merge","decision":"confirmed"}';
 
-				yield* gatedWorld(root, false);
+				yield* gatedWorld(root);
 				yield* listen({ path: socket, handle: () => Effect.succeed(confirmed) });
 
 				const merge = Bun.spawn([`${root}/bin/gh`, ...prMerge], {

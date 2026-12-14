@@ -7,7 +7,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { BriefSources } from "#src/client/brief-sources/index.ts";
-import { Gh } from "#src/client/github/index.ts";
 import { PiCli, PiSessions, piHost } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
 import { SourceStamp } from "#src/client/source-stamp/index.ts";
@@ -158,7 +157,6 @@ test("a session that shuts down for a reload is forgotten and closes its bridge 
 		Layer.mock(Hc)({}),
 		Layer.mock(PiSessions)({}),
 		Layer.mock(HerdrApp)({}),
-		Layer.mock(Gh)({}),
 		Layer.mock(BriefSources)({}),
 		Layer.mock(ClaudeUsage)({}),
 		Layer.mock(SourceStamp)({}),

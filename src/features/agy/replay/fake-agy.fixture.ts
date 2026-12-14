@@ -17,6 +17,7 @@ const choice = (id, value) => ({
 	id, name: id, category: id, type: "select", currentValue: value, options: [{ value, name: value }],
 });
 const configOptions = [choice("model", "gemini-4-neon"), choice("thought_level", "high")];
+configOptions[1].options.push({ value: "medium", name: "medium" });
 const send = (message) => console.log(JSON.stringify({ jsonrpc: "2.0", ...message }));
 readline.createInterface({ input: process.stdin }).on("line", (line) => {
 	const { id, method, params } = JSON.parse(line);
@@ -27,7 +28,11 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
 	});
 	if (method === "session/new") return reply({ sessionId: "session-" + process.pid, configOptions });
 	if (method === "session/close") return reply({});
-	fs.appendFileSync(__dirname + "/requests.jsonl", JSON.stringify({ method, prompt: params.prompt }) + "\n");
+	fs.appendFileSync(__dirname + "/requests.jsonl", JSON.stringify({ method, prompt: params.prompt, configId: params.configId, value: params.value }) + "\n");
+	if (method === "session/set_config_option") {
+		configOptions.find((option) => option.id === params.configId).currentValue = params.value;
+		return reply({ configOptions });
+	}
 	if (method === "session/load") return send({ id, error: { code: -32002, message: "Resource not found" } });
 	if (method !== "session/prompt") return send({ id, error: { code: -32601, message: "Method not found" } });
 	const content = { type: "text", text: "output ".repeat(4500) + "Which colour?" };
@@ -47,7 +52,12 @@ const Block = Schema.Union([
 	Schema.Struct({ type: Schema.Literal("resource"), resource: Schema.Struct({ text: Schema.String }) }),
 ]);
 
-const Request = Schema.Struct({ method: Schema.String, prompt: Block.pipe(Schema.Array, Schema.optionalKey) });
+const Request = Schema.Struct({
+	method: Schema.String,
+	prompt: Block.pipe(Schema.Array, Schema.optionalKey),
+	configId: Schema.optionalKey(Schema.String),
+	value: Schema.optionalKey(Schema.String),
+});
 
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Request));
 

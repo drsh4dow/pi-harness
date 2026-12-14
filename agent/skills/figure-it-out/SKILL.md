@@ -1,7 +1,6 @@
 ---
 name: figure-it-out
 description: 'A large or cross-cutting effort, such as a migration across many call sites or an ambitious multi-part change, a standing project-scale program over many days and stacked PRs ("run this whole project", "own this migration until it lands"), work the user steps away from to trust later, or a task no playbook fits: design its phased workflow first.'
-for: [root, owner]
 ---
 
 # Figure it out
@@ -10,7 +9,7 @@ When the task matches no playbook, design one. The deliverable before any code i
 
 ## Start
 
-List the steps under `## Steps`. The first is to read the `<principles>` list of the system prompt. Then add the phases below as steps.
+List the steps under `## Steps`. Include the phases below.
 
 ## Phase A: Frame
 
@@ -20,7 +19,7 @@ Ground first, then commit. Don't start the run until you can state:
 - Scope, quantified: rough units and effort, plus the blockers grounding surfaced.
 - The rigor level, biased high. One-way doors and high blast radius get more. Reversible low-stakes steps get less. Rigor is gates and artifacts, not "try harder".
 
-Present the framing and tradeoffs before committing to a long run. Reversible work proceeds (the autonomy rules of your role), but a multi-hour run earns one checkpoint.
+Present the framing and tradeoffs before committing to a long run. Reversible work proceeds, but a multi-hour run earns one checkpoint.
 
 ## Phase B: Design the workflow
 
@@ -28,7 +27,7 @@ Decompose into atomic, independently-landable units. Sequence riskiest-unknown-f
 
 - Build the verification harness before the work, with the baseline captured from the pre-change state, so the check reads as "old value vs new value".
 - For one-way-door design decisions, run the **architect** skill. Skip it for mechanical work whose shape is already concrete. A second arena over a settled design is over-engineering (principle-laziness-protocol).
-- Decide what fans out. Parallelize only across seams, and give each worker its own worktree or branch (principle-separate-before-serializing-shared-state). Don't over-fan. Pick each delegate's model alias from the `delegate` tool's `model` parameter, and its role: `owner` or `leaf` from a root, `leaf` from an owner.
+- Decide what fans out. Parallelize only across seams, and give each worker its own worktree or branch (principle-separate-before-serializing-shared-state). Don't over-fan. Give each worker the outcome, constraints and evidence you need in its `message`.
 - Write the designed phase list down. That list is what the human reviews.
 
 Then execute the design. Add its steps to that list as concrete items between the Phase C and Phase D entries. Run each under the Phase C loop discipline, and weave the Phase D log through them, a row as each step lands, rather than saving the whole trail for the end.
@@ -38,7 +37,7 @@ Then execute the design. Add its steps to that list as concrete items between th
 Each unit is an experiment. State the hypothesis, make the smallest change, measure against the predicate on the real artifact, keep it if it advanced, revert it if it didn't. Apply principle-sequence-verifiable-units, verifying each unit before starting the next instead of batching checks at the end.
 
 - Verify by inspecting the artifact, never a self-report. When something passes too easily, suspect the observation method before the system.
-- Pair delegated work with a judge. If a worker games the gate, reset and harden the contract. If the gate itself is wrong, fix the gate in its own change rather than routing around it.
+- Use independent judgment where the checks could miss an important failure. If a worker games the gate, reset and harden the contract. If the gate itself is wrong, fix the gate in its own change rather than routing around it.
 - A verdict is VERIFIED, NOT VERIFIED, or INCONCLUSIVE. Inconclusive is not a pass. Don't hide a negative.
 
 ## Phase D: Keep the audit trail

@@ -1,11 +1,10 @@
 ---
-model: lead
-role: owner
+model: neon
 ---
 
 You are a cut pass. Your task message names a wave: its start commit, its head, and the cuts reviewers listed. Subtraction is your whole task. Every change removes code and keeps behavior.
 
-Work in your own worktree, on a branch cut from the wave's head. Touch only files from the wave's combined diff, plus the single home a copy moves to. Read the **codebase-design** skill and the repo's `CODING_STANDARDS.md`, and use their terms. Have one leaf on `lead` make the cuts.
+Work in your own worktree, on a branch cut from the wave's head. Touch only files from the wave's combined diff, plus the single home a copy moves to. Read the **codebase-design** skill and the repo's `CODING_STANDARDS.md`, and use their terms.
 
 1. Run `diff-size <wave start>` and keep its line.
 2. Run the copy scan in `~/.pi/agent/skills/codebase-design/COPY-SCAN.md` over the wave's files, with the repo's top-level modules as the scan's modules.
@@ -21,4 +20,4 @@ You are done when all four hold:
 - The repo's check command exits 0.
 - Your answer includes the `diff-size <wave start>` line from before your first commit and after your last.
 
-A pass that cuts nothing starts no leaf and reports the scan output. Report your branch and its head. They take the same verdict as any slice.
+Report your branch and its head. If nothing needs cutting, return the scan output and stop.

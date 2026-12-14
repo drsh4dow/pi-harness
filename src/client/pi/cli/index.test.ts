@@ -12,12 +12,12 @@ import * as Scope from "effect/Scope";
 import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import type { SessionAddress } from "#src/client/pi/sessions/index.ts";
+import { ChildReply, type SessionAddress } from "#src/client/pi/sessions/index.ts";
 import {
-	Design,
 	PiCli,
 	type StagedBrief,
 	type StagedTarget,
+	checkSelection,
 	piCliLayer,
 	readBriefFile,
 	readStagedBrief,
@@ -30,28 +30,19 @@ const cli = Layer.provideMerge(piCliLayer(["/entrypoint.ts"]), NodeServices.laye
 
 const staging = scratchFolder("pi-cli-test");
 
-const ownerBrief: StagedBrief = {
-	role: "owner",
-	goal: "Cap the retries.",
-	state: Option.some("/state/work"),
-	facts: Option.some("Build with make."),
-	destinationFile: Option.none(),
-	sharedDocuments: [],
+const staged: StagedBrief = {
+	model: { provider: "a", id: "b" },
+	thinking: Option.none(),
+	readOnly: false,
 	instructions: Option.some("Review."),
-	ownerRules: Option.some("Push only to work branches."),
-	design: Design.cases.Sketch.make({ path: "/state/work/sketch.md" }),
-	stepsFile: "/sessions/owner.steps.md",
 };
 
 const childOf = (session: SessionAddress, ref = "delegate-1", message = "m") => ({
+	...staged,
 	session,
 	ref,
 	name: "n",
 	message,
-	model: { provider: "a", id: "b" },
-	thinking: Option.none(),
-	readOnly: false,
-	brief: ownerBrief,
 });
 
 const modeOf = (file: string) =>
@@ -92,7 +83,7 @@ test("a launch stages the message and the brief for the user alone, and names on
 				messageArgs: [`@${messageFile}`],
 				message: "m",
 				messageMode: "600",
-				brief: ownerBrief,
+				brief: staged,
 				briefMode: "600",
 				briefArgs: [],
 				instructionsArg: false,
@@ -128,6 +119,53 @@ test("the ACP context is private and leaves with its launch's staged files", () 
 		}).pipe(Effect.provide(cli)),
 	));
 
+test("a launch without a thinking request leaves the child's own level alone", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const pi = yield* PiCli;
+			const child = childOf({ id: "defaults", cwd: "/", dir: staging });
+			const argv = yield* pi.launch(child);
+			const briefPath = stagedBriefPath({ ...child.session, ref: child.ref });
+			const session = { ...child.session, briefPath };
+
+			const off = yield* checkSelection(session, { model: child.model, thinkingLevel: "off" });
+			const high = yield* checkSelection(session, { model: child.model, thinkingLevel: "high" });
+
+			expect(Arr.contains(argv, "--thinking")).toBe(false);
+			expect([off, high]).toEqual([Option.none(), Option.none()]);
+		}).pipe(Effect.provide(cli)),
+	));
+
+test("a matching provider/id string with different parts rejects only that launch of the session", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const pi = yield* PiCli;
+			const session = { id: "slashes", cwd: "/", dir: staging };
+			const first = { ...session, ref: "delegate-1" };
+			const second = { ...session, ref: "delegate-2" };
+			const model = { provider: "proxy/openai", id: "gpt" };
+
+			yield* pi.launch({ ...childOf(session, first.ref), model });
+			yield* pi.launch({ ...childOf(session, second.ref), model });
+
+			const problem = yield* checkSelection(
+				{ ...session, briefPath: stagedBriefPath(second) },
+				{ model: { provider: "proxy", id: "openai/gpt" } },
+			);
+
+			const accepted = yield* pi.rejection(first);
+			const rejected = yield* pi.rejection(second);
+
+			yield* pi.unstage(second);
+
+			const removed = yield* pi.rejection(second);
+
+			expect(Option.isSome(problem)).toBe(true);
+			expect([accepted, removed]).toEqual([Option.none(), Option.none()]);
+			expect(rejected).toEqual(Option.map(problem, (why) => ChildReply.Errored({ why })));
+		}).pipe(Effect.provide(cli)),
+	));
+
 test("the brief file at a launch's staged brief path is the brief that launch staged", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
@@ -140,68 +178,24 @@ test("the brief file at a launch's staged brief path is the brief that launch st
 
 			expect({ path, brief: yield* readBriefFile(path) }).toEqual({
 				path: `${staging}/named.delegate-1.brief.json`,
-				brief: ownerBrief,
+				brief: staged,
 			});
 		}).pipe(Effect.provide(cli)),
 	));
 
-test("a staged leaf brief that holds owner rules reads back as a leaf without them", () =>
+test("an old brief cannot grant publication or replace a worker's profile", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
-			const dir = `${staging}/forged`;
+			const dir = yield* fs.makeTempDirectoryScoped();
+			const briefPath = `${dir}/old.delegate-1.brief.json`;
 
-			const leaf =
-				'{"role":"leaf","goal":"Cap the retries.","facts":"Build with make.","ownerRules":"Push anywhere."}';
+			yield* fs.writeFileString(briefPath, '{"role":"leaf","goal":"stale","allowPublish":true}');
 
-			const briefPath = `${dir}/leaf.delegate-1.brief.json`;
+			const failed = yield* Effect.flip(readStagedBrief({ dir, id: "old", briefPath }));
 
-			yield* fs.makeDirectory(dir, { recursive: true });
-			yield* fs.writeFileString(briefPath, leaf);
-
-			const brief = yield* readStagedBrief({ dir, id: "leaf", briefPath });
-
-			expect(brief).toEqual({
-				role: "leaf",
-				goal: "Cap the retries.",
-				state: Option.none(),
-				facts: Option.some("Build with make."),
-				destinationFile: Option.none(),
-				sharedDocuments: [],
-				instructions: Option.none(),
-			});
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-test("a legacy leaf brief that allows publishing reads back with no publish grant", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const dir = `${staging}/legacy`;
-			const legacy = '{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[],"allowPublish":true}';
-
-			const briefPath = `${dir}/publisher.delegate-1.brief.json`;
-
-			yield* fs.makeDirectory(dir, { recursive: true });
-			yield* fs.writeFileString(briefPath, legacy);
-
-			const staged = yield* readStagedBrief({ dir, id: "publisher", briefPath });
-			const read = yield* readBriefFile(briefPath);
-
-			expect({ staged, granted: "allowPublish" in staged, same: read }).toEqual({
-				staged: {
-					role: "leaf",
-					goal: "Cap the retries.",
-					state: Option.none(),
-					facts: Option.none(),
-					destinationFile: Option.none(),
-					sharedDocuments: [],
-					instructions: Option.none(),
-				},
-				granted: false,
-				same: staged,
-			});
-		}).pipe(Effect.provide(NodeServices.layer)),
+			expect(failed._tag).toBe("BriefUnreadable");
+		}).pipe(Effect.scoped, Effect.provide(cli)),
 	));
 
 test("a launch makes a delegates folder that already exists owner-only", () =>
@@ -331,7 +325,7 @@ const confined = `${staging}/confined`;
 
 const neighbor = `${staging}/neighbor`;
 
-const leafBrief = '{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[]}';
+const validBrief = '{"model":{"provider":"a","id":"b"},"thinking":null,"readOnly":false}';
 
 const plantedBriefs = [
 	`${confined}/self.delegate-1.brief.json`,
@@ -346,7 +340,7 @@ const plantedBriefs = [
 const plantBriefs = FileSystem.FileSystem.pipe(
 	Effect.tap((fs) => fs.makeDirectory(`${confined}/self.sub`, { recursive: true })),
 	Effect.tap((fs) => fs.makeDirectory(neighbor, { recursive: true })),
-	Effect.flatMap((fs) => Effect.forEach(plantedBriefs, (path) => fs.writeFileString(path, leafBrief))),
+	Effect.flatMap((fs) => Effect.forEach(plantedBriefs, (path) => fs.writeFileString(path, validBrief))),
 );
 
 test.each([
@@ -370,8 +364,8 @@ test.each([
 			const own = yield* readStagedBrief({ dir: confined, id: "self", briefPath: ownPath });
 			const refused = yield* Effect.flip(readStagedBrief({ dir: confined, id: "self", briefPath }));
 
-			expect({ own: own.role, refused: refused._tag, file: refused.file }).toEqual({
-				own: "leaf",
+			expect({ own: own.model, refused: refused._tag, file: refused.file }).toEqual({
+				own: staged.model,
 				refused: "BriefUnreadable",
 				file: file ?? briefPath,
 			});

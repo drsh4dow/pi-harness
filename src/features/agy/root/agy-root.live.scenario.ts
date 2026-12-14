@@ -10,11 +10,8 @@ import { conversationOf, failedTools, transcriptOf } from "#src/features/agy/acp
 import { type Spawn, geminiDirOfRun, installShim, socketOf, spawnsOf } from "#src/features/agy/agy.fixture.ts";
 import { promptTexts, sentCount, sh } from "./frames.fixture.ts";
 
-const quoteStart = "Work starts in the folder";
-
-const quoteTail = "ow watch --name tests -- bun test";
-
-const quotePrompt = `Use no tool. Quote word for word the one sentence in your instructions that begins with "${quoteStart}". Reply with only that sentence.`;
+const quotePrompt =
+	"Use no tool. Quote the full line in your instructions that shows how to start an ow watch command. Keep all punctuation and Markdown. Reply with only that line.";
 
 const partnerLine = "You're my engineering partner.";
 
@@ -97,17 +94,21 @@ const promptClaims = Effect.fn("promptClaims")(function* (
 	const conversation = Option.getOrElse(Arr.head(conversationOf(spawn).opened), () => "none");
 	const { file, system } = yield* transcriptOf(run, conversation);
 	const prompt = Arr.join(system, "\n");
-	const wanted = [partnerLine, `${quoteStart} you run \`ow\` from`, "ow delegate --name"];
+	const wanted = [partnerLine, "ow watch", "ow delegate"];
 	const missing = Arr.filter(wanted, (line) => !Str.includes(line)(prompt));
-	const unwanted = Arr.filter(["You are a leaf.", oldRootLine, codemodeLine], (line) => Str.includes(line)(prompt));
+
+	const unwanted = Arr.filter(["--role", "You are a leaf.", oldRootLine, codemodeLine], (line) =>
+		Str.includes(line)(prompt),
+	);
+
 	const reply = Option.getOrElse(quoted, () => "nothing");
 
 	yield* run.say({ "Gemini quoted": reply, "root SessionStart": file, head: Str.slice(0, 300)(prompt) });
 
 	return [
 		claim(
-			Str.includes(quoteTail)(reply),
-			`Gemini quotes the root prompt's ow sentence, naming ${quoteTail} (it replied ${reply})`,
+			Str.includes("ow watch --name")(reply) && Str.includes(Str.trim(reply))(prompt),
+			`Gemini quotes the root prompt's ow watch command (it replied ${reply})`,
 		),
 		claim(
 			Arr.isReadonlyArrayEmpty(missing) && Arr.isReadonlyArrayEmpty(unwanted),
@@ -165,7 +166,7 @@ const framesClaims = Effect.fn("framesClaims")(function* (run: Run, spawn: Spawn
 
 	return [
 		claim(
-			Str.includes(partnerLine)(system) && Arr.some(prompts, Str.includes(quoteStart)),
+			Str.includes(partnerLine)(system) && Arr.some(prompts, Str.includes(quotePrompt)),
 			`pi's SYSTEM.md holds the lines the scan looks for, and the scan reads the prompts this run sent (${String(sent.length)} frames sent)`,
 		),
 		claim(

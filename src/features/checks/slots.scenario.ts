@@ -20,7 +20,15 @@ import {
 const model = "ultra-a/claude-fable-5-2";
 
 const makefile = Arr.join(
-	["test:", '\t@echo run >> "$(HOME)/runs"; echo tests ok', "test-slow:", "\t@sleep 0.5; echo slow ok", ""],
+	[
+		"test:",
+		'\t@echo run >> "$(HOME)/runs"; echo tests ok',
+		"test-slow:",
+		"\t@sleep 0.5; echo slow ok",
+		"test-priority:",
+		"\t@echo before=$(BEFORE) during=$$(nice)",
+		"",
+	],
 	"\n",
 );
 
@@ -41,7 +49,21 @@ const codemode: Call = {
 	input: { code: `const ran = await tools.bash({ command: "${probe}" });\nreturn ran.output;` },
 };
 
-const leafCalls: ReadonlyArray<Call> = [bash("make test"), bash(probe), codemode];
+const rootTask = "Prove check receipts, check slots and the harness bins on PATH.";
+
+const workerTask = `Run make test, check the priority of make test-priority in bash and watch, then run ${probe} in bash and codemode.`;
+
+const priority = 'before=$(nice); make test-priority BEFORE="$before"';
+
+const priorityWatch = "priority watch";
+
+const workerCalls: ReadonlyArray<Call> = [
+	bash("make test"),
+	bash(priority),
+	{ name: "watch", input: { name: priorityWatch, command: `${priority} VIA=watch` } },
+	bash(probe),
+	codemode,
+];
 
 const rootCalls: ReadonlyArray<Call> = [
 	bash("make test"),
@@ -53,13 +75,7 @@ const rootCalls: ReadonlyArray<Call> = [
 	{ name: "watch", input: { name: pathWatch, command: probe } },
 	{
 		name: "delegate",
-		input: {
-			name: "slots leaf",
-			role: "leaf",
-			model,
-			goal: "Prove check receipts and harness bins in a leaf",
-			message: `Run \`make test\` with the bash tool, run \`${probe}\` with the bash tool, then run a codemode script that returns the output of tools.bash for \`${probe}\`, and reply with all three outputs.`,
-		},
+		input: { name: "slots worker", model, message: workerTask },
 	},
 ];
 
@@ -69,7 +85,7 @@ const played = (calls: ReadonlyArray<Call>, { turn, last }: Asked) =>
 		onSome: (call) => Turn.Tools({ calls: [call] }),
 	});
 
-const script = scripted({ reply: (asked) => played(asked.agent === "leaf" ? leafCalls : rootCalls, asked) });
+const script = scripted({ reply: (asked) => played(asked.task === rootTask ? rootCalls : workerCalls, asked) });
 
 const ToolMessage = Schema.Struct({
 	role: Schema.Literal("toolResult"),
@@ -140,13 +156,14 @@ const seeded = (run: Run) =>
 	});
 
 const settled = (run: Run) =>
-	run.waitFor("both watches' and the leaf's wakes", "1 minute", (found) =>
+	run.waitFor("the watches' and the worker's wakes", "1 minute", (found) =>
 		Option.all({
 			root: Option.some(found.root),
 			receipt: watchNamed(found.root.entries, receiptWatch),
 			path: watchNamed(found.root.entries, pathWatch),
 			done: wakeOf(found.root.entries, "delegate"),
-			leaf: Arr.head(found.delegates),
+			worker: Arr.head(found.delegates),
+			priorityResult: Option.flatMap(Arr.head(found.delegates), ({ entries }) => watchNamed(entries, priorityWatch)),
 		}),
 	);
 
@@ -155,7 +172,7 @@ interface Seen {
 	readonly second: string;
 	readonly together: string;
 	readonly watched: string;
-	readonly leafRun: string;
+	readonly workerRun: string;
 	readonly runs: number;
 }
 
@@ -189,11 +206,20 @@ const judged = (run: Run, seen: Seen) =>
 			claim: "the watch's `make test` printed the receipt",
 		});
 		yield* printed(run, {
-			output: seen.leafRun,
+			output: seen.workerRun,
 			includes: "did not run again",
-			claim: "the leaf's `make test` printed the receipt",
+			claim: "the worker's `make test` printed the receipt",
 		});
 	});
+
+const lowerPriority = (run: Run, tool: string, output: string) => {
+	const match = /before=(?<before>-?\d+) during=(?<during>-?\d+)/u.exec(output)?.groups;
+
+	return run.check(
+		match !== undefined && Number(match["during"]) === Math.min(19, Number(match["before"]) + 10),
+		`the worker's ${tool} ran make 10 steps nicer than the shell (it printed ${output})`,
+	);
+};
 
 scenario({
 	env: process.env,
@@ -205,24 +231,27 @@ scenario({
 			const fs = yield* FileSystem.FileSystem;
 
 			yield* seeded(run);
-			yield* run.root.prompt("Prove check receipts, check slots and the harness bins on PATH.", "1 minute");
+			yield* run.root.prompt(rootTask, "1 minute");
 
-			const { root, receipt, path, leaf } = yield* settled(run);
+			const { root, receipt, path, worker, priorityResult } = yield* settled(run);
 			const [first = "", second = "", together = ""] = outputsOf(root.entries, "bash");
 			const runs = yield* fs.readFileString(`${run.home}/runs`);
+			const workerRuns = outputsOf(worker.entries, "bash");
 
 			yield* judged(run, {
 				first,
 				second,
 				together,
 				watched: tailOf(receipt.details),
-				leafRun: Arr.join(outputsOf(leaf.entries, "bash"), "\n"),
+				workerRun: workerRuns[0] ?? "",
 				runs: Str.split(Str.trim(runs), "\n").length,
 			});
 			yield* resolvesToBin(run, "the root's bash", probesOf(root.entries, "bash"));
 			yield* resolvesToBin(run, "the root's codemode bash", probesOf(root.entries, "codemode"));
 			yield* resolvesToBin(run, "the root's watch", [tailOf(path.details)]);
-			yield* resolvesToBin(run, "the leaf's bash", probesOf(leaf.entries, "bash"));
-			yield* resolvesToBin(run, "the leaf's codemode bash", probesOf(leaf.entries, "codemode"));
+			yield* resolvesToBin(run, "the worker's bash", probesOf(worker.entries, "bash"));
+			yield* resolvesToBin(run, "the worker's codemode bash", probesOf(worker.entries, "codemode"));
+			yield* lowerPriority(run, "bash", workerRuns[1] ?? "");
+			yield* lowerPriority(run, "watch", tailOf(priorityResult.details));
 		}),
 });

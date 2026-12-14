@@ -1,6 +1,6 @@
 # Differences from pstack
 
-This file lists each local difference that this harness re-applies on top of each upstream release. It compares against [pstack](https://github.com/cursor/plugins/tree/main/pstack) 0.15.51, commit `aa9d1df` of cursor/plugins, from 2026-12-03. At the next sync, diff the new release against `aa9d1df`, then walk the rows that each changed upstream file touches.
+This file records the differences at the last sync. The later worker reset supersedes the rows about roles, mandatory workflows and review verdicts. See `GLOSSARY.md` for the current worker and merge terms. It compares against [pstack](https://github.com/cursor/plugins/tree/main/pstack) 0.15.51, commit `aa9d1df` of cursor/plugins, from 2026-12-03. At the next sync, diff the new release against `aa9d1df`, then walk the rows that each changed upstream file touches.
 
 Status `keep` means we keep the local difference. `dropped` with a date means the PR of that day aligned it with upstream. `waiting` means it waits on a call the human has deferred. A call is one of the numbered decisions in the body of the pull request that added this file.
 

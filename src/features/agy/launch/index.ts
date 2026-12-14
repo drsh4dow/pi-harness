@@ -15,7 +15,7 @@ import {
 	syncSkillMask,
 } from "#src/client/agy/index.ts";
 import { controlSocketOf, ownProcess } from "#src/client/control-socket/index.ts";
-import { piHost } from "#src/client/pi/index.ts";
+import { PI_OWNED_WORK_BRIEF, piHost, readBriefFile } from "#src/client/pi/index.ts";
 import { cacheHomeOf, variable } from "#src/primitives/env.ts";
 
 interface Launcher {
@@ -28,32 +28,17 @@ interface PiSession {
 	readonly id: string;
 }
 
-const launchedAndLog = ({
-	session,
-	piSession,
-	cacheHome,
-	env,
-}: {
-	readonly session: AgySession;
-	readonly piSession: Option.Option<PiSession>;
-	readonly cacheHome: string;
-	readonly env: Launcher["env"];
-}) =>
+const agentAndLog = (session: AgySession, piSession: Option.Option<PiSession>, cacheHome: string) =>
 	AgySession.match(session, {
 		Root: () =>
 			Effect.map(
 				Effect.fromOption(piSession, () => "pi cannot start agy for a root before its session starts"),
 				({ file, id }) => ({
-					launched: { agent: "pi-root" as const, controlSocket: controlSocketOf({ env, owner: ownProcess() }) },
+					agent: "pi-root" as const,
 					logFile: rootLogOf({ sessionFile: file, sessionId: id, cacheHome }),
 				}),
 			),
-		Owner: ({ logFile }) =>
-			Effect.succeed({
-				launched: { agent: "pi-owner" as const, controlSocket: controlSocketOf({ env, owner: ownProcess() }) },
-				logFile,
-			}),
-		Leaf: ({ agent, logFile }) => Effect.succeed({ launched: { agent }, logFile }),
+		Worker: ({ agent, logFile }) => Effect.succeed({ agent, logFile }),
 	});
 
 export const agyLaunch = Effect.fn("agyLaunch")(
@@ -66,7 +51,8 @@ export const agyLaunch = Effect.fn("agyLaunch")(
 		const path = yield* Path.Path;
 		const folders = Option.all({ home: variable(env)("HOME"), cacheHome: cacheHomeOf(env) });
 		const { home, cacheHome } = yield* Effect.fromOption(folders, () => "pi cannot start agy: HOME is not set");
-		const { launched, logFile } = yield* launchedAndLog({ session, piSession, cacheHome, env });
+		const { agent, logFile } = yield* agentAndLog(session, piSession, cacheHome);
+		const launched = { agent, controlSocket: controlSocketOf({ env, owner: ownProcess() }) };
 		const geminiDir = geminiDirOf(cacheHome);
 
 		yield* syncPlugin({ geminiDir });
@@ -97,15 +83,35 @@ export const agy = (launcher: Launcher) => (pi: ExtensionAPI) => {
 		});
 	});
 
+	const worker = AgySession.guards.Worker(session.value);
+
 	registerAcp({
 		pi,
-		worker: !AgySession.guards.Root(session.value),
+		worker,
 		hook: ({ command }) =>
 			host.run(
-				Effect.map(
-					agyLaunch({ ...launcher, session: session.value, piSession: current.piSession }),
-					({ args, env }) => ({ command, args, env }),
-				),
+				Effect.gen(function* () {
+					const spec = yield* agyLaunch({
+						...launcher,
+						session: session.value,
+						piSession: current.piSession,
+					});
+
+					const launch = { command, ...spec };
+
+					if (!worker) {
+						return launch;
+					}
+
+					const file = yield* Effect.fromOption(
+						variable(launcher.env)(PI_OWNED_WORK_BRIEF),
+						() => "No worker brief.",
+					);
+
+					const { thinking } = yield* readBriefFile(file);
+
+					return Option.isNone(thinking) ? launch : { ...launch, requiredThinking: thinking.value };
+				}),
 			),
 	});
 };

@@ -40,7 +40,7 @@ export const GroupParams = Type.Object({
 	name: Type.String({
 		pattern: String.raw`\S`,
 		description:
-			"A few words for what the group's work has in common, such as `principles eval`. The human sees its members under it in their list of running agents.",
+			"A few words for what the group's work has in common, such as `prompt reviews`. The human sees its members under it in their list of running agents.",
 	}),
 	of: Refs,
 });
@@ -65,17 +65,10 @@ export const promptGuidelines = [
 ];
 
 export const delegateGuidelines = [
-	"Give each delegate a self-contained task message with the inputs, scope, and checks it needs, since you cannot message it while it runs and it cannot ask you.",
+	"Give each worker a self-contained assignment. It can return a question, but you cannot message it while it runs.",
 	"Isolate concurrent writers in separate branches or worktrees with `cwd`.",
-	"Start independent delegates in one turn with a shared `group` name to receive all results in one wake.",
-	"Use `continues` to continue an unfinished delegate in its own session; start a fresh delegate after a handoff or for a new task.",
-	"Check a delegate's claims against the real files or check output before acting on them.",
+	"Start independent workers in one turn with a shared `group` name to receive all results in one wake.",
+	"Use `continues` for unfinished work in the same session. Start fresh after a handoff or for a new task.",
+	"Check results against the current assignment and the actual files or output before acting on them.",
+	"Only the primary publishes externally. Workers commit locally.",
 ];
-
-export const ownerGuidelines = [
-	"An owner can start leaves of its own; a leaf cannot start delegates.",
-	"Only the primary pushes to external remotes and creates or merges PRs; delegates commit locally.",
-];
-
-export const lastLevelGuideline =
-	"Your delegates cannot start delegates of their own, so give each one work it can finish alone.";

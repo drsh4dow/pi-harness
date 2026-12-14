@@ -2,7 +2,7 @@ import * as Arr from "effect/Array";
 
 export const idleMark = "IDLE_MARK_7Q";
 
-export const leafWord = "OCELOT";
+export const workerWord = "OCELOT";
 
 const steps = (lines: ReadonlyArray<string>) => Arr.join(lines, "\n");
 
@@ -36,10 +36,10 @@ export const watchWaitSleep = ({ out, dir }: { readonly out: string; readonly di
 export const delegateAndList = (out: string) =>
 	steps([
 		oneCall(
-			`ow delegate --name echo-leaf --role leaf --model mechanical --goal "Reply with a fixed word." --message "Use no tool. Reply with the single word ${leafWord} and nothing else." > ${out}/echo-leaf.json && ow ls > ${out}/ls.json`,
+			`ow delegate --name echo-worker --model opus --thinking medium --message "Use no tool. Reply with the single word ${workerWord} and nothing else." > ${out}/echo-worker.json && ow ls > ${out}/ls.json`,
 		),
 		"Then end your turn at once: reply with only the word DELEGATED_E. Do not wait for the delegate, check on it, or call any other tool.",
-		"When pi wakes you with the answer of echo-leaf, call no tool and reply with only the word WOKEN_E.",
+		"When pi wakes you with the answer of echo-worker, call no tool and reply with only the word WOKEN_E.",
 	]);
 
 export const listAfterSwitch = ({ out, tag }: { readonly out: string; readonly tag: string }) =>

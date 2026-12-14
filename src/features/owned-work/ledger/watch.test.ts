@@ -8,7 +8,6 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import { patchIdOf, recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
 import { inheritedEnv, withAgentBin } from "#src/features/owned-work/child.ts";
 import { StartRequest, WorkRef } from "#src/features/owned-work/work.ts";
 import { publishRefusal } from "#src/features/publish/index.ts";
@@ -46,8 +45,6 @@ const head = "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 const view = `{"url":"https://github.com/o/r/pull/7","baseRefName":"main","headRefOid":"${head}","reviewDecision":"","reviews":[],"statusCheckRollup":[],"state":"OPEN"}`;
 
-const diff = "diff --git a/f b/f\nindex 1..2 100644\n--- a/f\n+++ b/f\n@@ -1 +1 @@\n-a\n+b\n";
-
 const fakeGit = (trace: string) => `#!/bin/sh
 if [ "$1 $2" = "push origin" ]; then
 	echo "git $*" >>'${trace}'
@@ -59,7 +56,6 @@ exec '${realGit}' "$@"
 const fakeGh = (trace: string) => `#!/bin/sh
 case "$1 $2" in
 "pr view") printf '%s\\n' '${view}' ;;
-"pr diff") printf '${diff}' ;;
 *) echo "gh $*" >>'${trace}'; printf REAL; printf '[%s]' "$@"; echo ;;
 esac
 `;
@@ -83,15 +79,6 @@ gh pr create --fill; echo "gh pr create: $?"
 gh pr merge 7 --squash; echo "gh pr merge: $?"
 gh pr view 7; echo "gh pr view: $?"
 } > "$1" 2>&1`;
-
-const passIn = (home: string) =>
-	Effect.gen(function* () {
-		const patchId = yield* patchIdOf(diff);
-		const verifier = { name: "verify 7", session: "s1", model: "m" };
-		const record = { repo: "o/r", number: 7, head, patchId, result: "pass" as const, verifier, answer: "/a.md" };
-
-		yield* recordVerdict(verdictsFolder(home))(record);
-	});
 
 const level2 = { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "pi-ow-test" };
 
@@ -136,7 +123,6 @@ const publishAttempts = ({ kind, env }: (typeof rows)[number]) =>
 		yield* fs.writeFileString(`${root}/fake/gh`, fakeGh(trace), { mode: 0o755 });
 		yield* fs.writeFileString(trace, "");
 		yield* fs.symlink(process.execPath, `${root}/fake/bun`);
-		yield* passIn(root);
 
 		const parentEnv = {
 			...env,
@@ -162,7 +148,7 @@ const publishAttempts = ({ kind, env }: (typeof rows)[number]) =>
 	});
 
 test.each(rows)(
-	"a $kind that $parent starts resolves wrappers ahead of fake system clients and publishes nothing outside, even with a pass at the head",
+	"a $kind that $parent starts resolves wrappers ahead of fake system clients and publishes nothing outside",
 	(row) =>
 		Effect.gen(function* () {
 			const got = yield* publishAttempts(row);

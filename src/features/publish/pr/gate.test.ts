@@ -61,7 +61,6 @@ const gated = ({ actor, argv, views, answer = confirmed }: World) =>
 					? Effect.fail(GhError.make({ args: ["gh", "pr", "view", pr], why: "HTTP 404" }))
 					: Effect.succeed(view);
 			},
-			patchId: () => Effect.succeed("patch-5"),
 		});
 
 		const confirm = (target: ConfirmMergeTarget) => {

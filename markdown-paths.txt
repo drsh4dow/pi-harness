@@ -8,7 +8,6 @@ agent/playbooks/*.md
 agent/principles/*.md
 agent/prompts/*.md
 agent/references/*.md
-agent/roles/*.md
 agent/skills/*
 .pi/skills/*
 src/features/web/*/SKILL.md
@@ -16,6 +15,5 @@ src/features/web/agent-browser/UPSTREAM.md
 src/features/prompt/agy/*.md
 src/features/prompt/references-fixture/*
 devtools/oxlint/anti-slop/*
-devtools/prompts/state/*.md
 herdr/mods/ow-work/fixtures/*.md
 docs/upstream/pstack-differences.md

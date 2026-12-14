@@ -9,18 +9,11 @@ import * as Option from "effect/Option";
 import type { Static } from "typebox";
 
 import { type BriefSources, briefSourcesLayer } from "#src/client/brief-sources/index.ts";
-import { type Gh, ghLayer } from "#src/client/github/index.ts";
-import { type PiHost, makeSessionFolder, readStagedBrief, toolResult } from "#src/client/pi/index.ts";
+import { type PiHost, makeSessionFolder, toolResult } from "#src/client/pi/index.ts";
 import { type ClaudeUsage, claudeUsageFetchLayer } from "#src/client/providers/index.ts";
 import { type SourceStamp, sourceStampLayer } from "#src/client/source-stamp/index.ts";
-import {
-	type Caller,
-	type DelegateParams,
-	type Parent,
-	delegateParams,
-	parseCall,
-} from "#src/features/owned-work/brief/index.ts";
-import { type ChildRole, Self, childRoles } from "#src/features/owned-work/child.ts";
+import { type DelegateParams, delegateParams, parseCall } from "#src/features/owned-work/brief/index.ts";
+import { type Self, canDelegate } from "#src/features/owned-work/child.ts";
 import {
 	HandleOut,
 	Ledger,
@@ -31,10 +24,9 @@ import {
 	freshCall,
 	parseContinuation,
 } from "#src/features/owned-work/ledger/index.ts";
-import { type ModelTable, modelKeyOf, modelNameOf, modelOf, modelTable } from "#src/features/owned-work/models.ts";
-import { withReview } from "#src/features/owned-work/review/index.ts";
+import { type ModelCaller, modelKeyOf, modelOf } from "#src/features/owned-work/models.ts";
 import {
-	BadDelegate,
+	type BadDelegate,
 	type ChildSession,
 	type LedgerFailure,
 	StartRequest,
@@ -48,8 +40,6 @@ import {
 	WaitParams,
 	WatchParams,
 	delegateGuidelines,
-	lastLevelGuideline,
-	ownerGuidelines,
 	promptGuidelines,
 	waitTimeout,
 } from "./params.ts";
@@ -82,91 +72,39 @@ const runTool =
 
 const refsOf = (of: ReadonlyArray<Static<typeof HandleRef>>) => Arr.map(of, ({ ref }) => WorkRef(ref));
 
-type OwnSession = Parameters<typeof readStagedBrief>[0];
-
-const ownBrief = (ownSession: Option.Option<OwnSession>) =>
-	ownSession.pipe(
-		Option.map((session) =>
-			Effect.mapError(readStagedBrief(session), ({ file, why }) =>
-				BadDelegate.make({ why: `cannot read your own brief ${file}: ${why}` }),
-			),
-		),
-		Effect.transposeOption,
-	);
-
-const relaunched = Effect.fn("relaunched")(function* ({
-	ledger,
-	ctx,
-	table,
-	ref,
-	call,
-}: {
-	readonly ledger: (typeof Ledger)["Service"];
-	readonly ctx: Caller;
-	readonly table: ModelTable;
-	readonly ref: string;
-	readonly call: Static<DelegateParams>;
-}) {
-	const request = yield* parseContinuation(ref, call);
-	const continuation = yield* ledger.continuation(request);
-	const wanted = modelNameOf(modelKeyOf(continuation.brief.model));
-	const model = yield* modelOf(ctx, table, { name: wanted, role: continuation.brief.role });
-
-	return yield* ledger.start({ ...continuation, brief: { ...continuation.brief, model } });
-});
-
 type Place = Pick<ChildSession, "dir">;
 
-const delegateStart = Effect.fn("delegateStart")(function* (
-	parent: Parent & { readonly place: Place },
-	call: Parameters<typeof parseCall>[1],
-) {
-	const { ctx, place } = parent;
-	const { brief, cwd } = yield* parseCall(parent, call);
-	const reviewed = yield* withReview(call.reviews)(brief);
-	const childSession = { ...place, cwd: Option.getOrElse(cwd, () => ctx.cwd), id: uuidv7() };
-
-	return StartRequest.Delegate({ brief: reviewed, childSession, group: Option.fromUndefinedOr(call.group) });
-});
-
-const delegateTool = (
-	runtime: Runtime,
-	roles: ReadonlyArray<ChildRole>,
-	place: Place,
-	table: ModelTable,
-	ownSession: Option.Option<OwnSession>,
-) => {
-	const parameters = delegateParams({ table, roles, inheritsGoal: Option.isSome(ownSession) });
-
-	return {
+const delegateTool = (runtime: Runtime, place: Place) =>
+	({
 		name: "delegate",
 		label: "delegate",
-		description: "Start a delegate on one task. It wakes you with its answer.",
-		promptGuidelines: [
-			...delegateGuidelines,
-			...(Arr.contains(roles, "owner") ? ownerGuidelines : [lastLevelGuideline]),
-		],
-		parameters,
+		description: "Start a worker on one task. It wakes you with its answer.",
+		promptGuidelines: delegateGuidelines,
+		parameters: delegateParams,
 		outputSchema: HandleOut,
-		execute: (_id, call, signal, _update, ctx: Caller) =>
+		execute: (_id, call, signal, _update, ctx: ModelCaller) =>
 			runTool(runtime, signal)(
 				(ledger) =>
 					Effect.gen(function* () {
 						if (call.continues !== undefined) {
-							return yield* relaunched({ ledger, ctx, table, ref: call.continues, call });
+							const request = yield* parseContinuation(call.continues, call);
+							const continuation = yield* ledger.continuation(request);
+
+							yield* modelOf(ctx, modelKeyOf(continuation.brief.model));
+
+							return yield* ledger.start(continuation);
 						}
 
 						const fresh = yield* freshCall(call);
-						const inherited = yield* ownBrief(ownSession);
+						const { brief, cwd } = yield* parseCall(ctx, fresh);
+						const childSession = { ...place, cwd, id: uuidv7() };
+						const group = Option.fromUndefinedOr(call.group);
 
-						const request = yield* delegateStart({ ctx, table, roles, inherited, place }, fresh);
-
-						return yield* ledger.start(request);
+						return yield* ledger.start(StartRequest.Delegate({ brief, childSession, group }));
 					}),
 				Out.handle,
 			),
-	} satisfies ToolDefinition<DelegateParams, JsonValue>;
-};
+	}) satisfies ToolDefinition<DelegateParams, JsonValue>;
 
 const serveTool = (runtime: Runtime) =>
 	({
@@ -177,7 +115,7 @@ const serveTool = (runtime: Runtime) =>
 		promptGuidelines,
 		parameters: ServeParams,
 		outputSchema: HandleOut,
-		execute: (_id, { name, command, ready }, signal, _update, { cwd }: Pick<Caller, "cwd">) =>
+		execute: (_id, { name, command, ready }, signal, _update, { cwd }: Pick<ModelCaller, "cwd">) =>
 			runTool(runtime, signal)(
 				(ledger) => ledger.start(StartRequest.Serve({ name, command, cwd, ready: Option.fromUndefinedOr(ready) })),
 				(handle) => Out.command({ handle, redirect: stdoutRedirectOf(command) }),
@@ -192,7 +130,7 @@ const watchTool = (runtime: Runtime, place: Place) =>
 			"Start a command that wakes you once it exits, with its exit code, last lines, and log path. Copy the log after the wake when you need it as evidence. Its pane is the human's live view of the command.",
 		parameters: WatchParams,
 		outputSchema: HandleOut,
-		execute: (_id, { name, command, deadline }, signal, _update, { cwd }: Pick<Caller, "cwd">) => {
+		execute: (_id, { name, command, deadline }, signal, _update, { cwd }: Pick<ModelCaller, "cwd">) => {
 			const after = Option.map(Option.fromUndefinedOr(deadline), Duration.seconds);
 			const log = `${place.dir}/${uuidv7()}.log`;
 			const request = StartRequest.Watch({ name, command, cwd, deadline: after, log });
@@ -268,19 +206,16 @@ const register = (
 	runtime: Runtime,
 	self: Self,
 	place: Place,
-	session: OwnSession,
+	readOnly: boolean,
 ) => {
-	const roles = childRoles(self);
-	const ownSession = Self.$is("Delegate")(self) ? Option.some(session) : Option.none();
-
 	const tools = {
 		serve: serveTool(runtime),
 		watch: watchTool(runtime, place),
 		group: groupTool(runtime),
 		cancel: cancelTool(runtime),
 		wait: waitTool(runtime),
-		delegate: Arr.isReadonlyArrayNonEmpty(roles)
-			? Option.some(delegateTool(runtime, roles, place, modelTable, ownSession))
+		delegate: canDelegate({ level: self.level, readOnly })
+			? Option.some(delegateTool(runtime, place))
 			: Option.none(),
 	};
 
@@ -299,13 +234,13 @@ const register = (
 
 export type Registered = ReturnType<typeof register>;
 
-export type ToolServices = Gh | BriefSources | ClaudeUsage | SourceStamp;
+export type ToolServices = BriefSources | ClaudeUsage | SourceStamp;
 
-export const toolParamsFor = (role: "root" | "owner") => ({
-	delegate: delegateParams({ table: modelTable, roles: childRoles({ role }), inheritsGoal: role === "owner" }),
+export const toolParams = {
+	delegate: delegateParams,
 	watch: WatchParams,
 	serve: ServeParams,
-});
+};
 
 export const Tools = {
 	register,
@@ -313,5 +248,5 @@ export const Tools = {
 	serve: serveTool,
 	watch: watchTool,
 	wait: waitTool,
-	layer: Layer.mergeAll(ghLayer, briefSourcesLayer, claudeUsageFetchLayer, sourceStampLayer),
+	layer: Layer.mergeAll(briefSourcesLayer, claudeUsageFetchLayer, sourceStampLayer),
 };

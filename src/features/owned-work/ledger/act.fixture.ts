@@ -2,7 +2,6 @@ import type { StopReason } from "@earendil-works/pi-ai";
 import * as Data from "effect/Data";
 import type * as Effect from "effect/Effect";
 
-import type { ReviewTarget } from "#src/client/github/index.ts";
 import type { TerminalEnd } from "#src/client/terminals/index.ts";
 import type { Role } from "#src/features/owned-work/child.ts";
 import type { HeldSpawn } from "./outside.fixture.ts";
@@ -22,7 +21,6 @@ export type Act = Data.TaggedEnum<{
 		readonly heldThen?: HeldSpawn;
 		readonly group?: string;
 		readonly handle?: Readonly<Record<string, string | boolean>>;
-		readonly verifies?: { readonly review: ReviewTarget };
 		readonly onAntigravity?: true;
 	};
 	Launched: {
@@ -50,10 +48,6 @@ export type Act = Data.TaggedEnum<{
 	Wakes: { readonly expect: ReadonlyArray<string> };
 	Delivered: { readonly expect: (sessionIdOf: (terminal: string) => string) => ReadonlyArray<object> };
 	AnswerFiles: { readonly expect: ReadonlyArray<string> };
-	VerdictRecords: {
-		readonly pr: number;
-		readonly expect: (sessionIdOf: (terminal: string) => string) => ReadonlyArray<object>;
-	};
 	Killed: { readonly expect: ReadonlyArray<string> };
 	Settles: { readonly expect: ReadonlyArray<string> };
 	Leftovers: { readonly expect: ReadonlyArray<string> };
@@ -65,8 +59,6 @@ export type Act = Data.TaggedEnum<{
 	Pause: { readonly ms: number };
 	Drive: { readonly run: (world: World, perform: (act: Act) => Effect.Effect<void>) => Effect.Effect<void> };
 }>;
-
-export { recordsAre } from "./verdict.fixture.ts";
 
 export const Act = Data.taggedEnum<Act>();
 

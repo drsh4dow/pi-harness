@@ -15,13 +15,10 @@
 Terms from the prompt feature, which builds every agent's system prompt.
 
 - **Shared layer.** The first part of every agent's system prompt, the same for all: how to operate inside this harness.
-- **Role layer.** The part after the **shared layer** that the agent's **role** and, for a delegate, its **brief** decide.
-- **Role file.** The prompt text of an **owner** or **leaf** role. The root uses the **shared layer** directly without a role file.
-- **Instructions.** A persona or one delegate's job, such as a cold reader or a code reviewer, from the body of a file its parent names at start. Not the **project facts** or the **owner rules**.
-- **Project facts.** What every delegate of one piece of work needs to know about its project, such as commands, conventions and hazards. Not **instructions**, which a call names for one delegate.
-- **Owner rules.** Rules only the owners of one piece of work follow, such as how an owner builds and ships its slice. Not the owner's **role file**, which all owners share.
+- **Instructions.** Directions for one worker, such as how to review a change, from the body of the instructions file its parent names.
+- **Project context.** The applicable instructions and skills of the project in the agent's working directory.
 - **Principle.** A hard rule that steers how an agent thinks, read when its **trigger** matches.
-- **Skills section.** The system prompt's list of the skills a role may invoke, under the skills rule, replacing pi's own list.
+- **Skills section.** The system prompt's list of the skills an agent may invoke, under the skills rule, replacing pi's own list.
 - **Tool context.** The tool and extension guidelines from pi's default prompt, kept in the harness's prompt.
 - **Playbook.** The workflow for one kind of work, such as a bug fix or opening a PR, read when its **trigger** matches. Several can shape one session.
 - **Self-contained skill.** A skill published on skills.sh that runs in any agent from its own folder alone, never reaching into the harness.
@@ -39,34 +36,23 @@ Terms from the owned-work feature.
 - **Agent key.** A short id that names one pi's terminals and slice for one session.
 - **Herdr-App.** The window that shows hc's terminals in spaces and tabs and sends the person's typing to the focused one. hc runs the terminals.
 - **Fork tab.** The herdr-app tab where `/fork` and `/clone` open a session's copy in a new pi of the same space, while the source tab keeps its session and work.
-- **Delegate.** A child pi its parent starts on one task message, as an **owner** or a **leaf**, that ends each run in one **answer** and cannot ask its parent anything. Its child session and a short name from its parent set it apart from its live siblings.
-  _Avoid_: subagent
-- **Brief.** What a delegate starts from, set by its parent's call and kept for life: its task message, the **goal**, the state folder and its **destination file**, the **project facts**, its repo's shared documents, its **instructions**, and an owner's **design** and **owner rules**.
-- **Brief source.** A file or folder a **brief** is built from: an instructions file, a state-folder note, a design sketch, a repo's shared documents, or the folder a delegate starts or keeps its state in. Owned work only reads them.
-- **Goal.** What the human's work is for, in one statement every delegate's prompt carries.
-- **Destination file.** The `STATE.md` in a work's state folder, holding its **destination** and **acceptance criteria**.
+- **Primary.** The root pi that works directly with the human. It can publish a change. Its workers cannot.
+- **Worker.** A child pi its parent starts with the `delegate` tool or **ow**. Also called a **delegate**. It works in its own session and returns an **answer**, which can include a question.
+- **Level.** An agent's depth in the session tree. The primary is level 1. Its workers run at level 2 and can start workers at level 3. No worker can start a fourth level.
+- **Brief.** The assignment a parent gives a worker: one task message and any explicit **instructions**. The worker gets its own **project context**, not the parent's conversation.
 - **Continuation.** Another run of a delegate, started by its parent with a new message. Not a new delegate: it keeps its name and child session.
 - **Answer.** A delegate's reply to its parent: the last assistant text of its run.
 - **Answer cap.** The most of an answer one wake carries, the same for every delegate.
-- **Profile.** Who a delegate is, from its instructions file's frontmatter: its model, thinking level, role, and whether it is read-only.
-- **Model alias.** A name for a model, its thinking level and its kind of work, such as `lead`, `architect`, `code` or `mechanical`, that a delegate call or profile gives instead of a model id. Not a **role**.
-- **Panel.** The models a skill runs one delegate on each, for work such as competing designs or interrogation. Each seat is a **model alias** or a model id. The default panel seats `lead`, `architect` and `code`.
-- **Model table.** The aliases and the panel: the models a delegate call may name.
+- **Profile.** The model, thinking level and read-only setting in an instructions file's frontmatter.
+- **Model alias.** A short name for one model, such as `astra`, `neon` or `opus`. Thinking level is a separate choice.
 - **Claude account.** One Claude login as its own provider, with Anthropic's models and its own credential, such as a personal subscription or an enterprise account.
 - **Limited account.** A Claude account a rate limit refused, until the reset that refusal names. A session hitting a rate limit moves to an account that is not limited, or waits for the first one back.
-- **Role.** What an agent is for: root, owner or leaf. The root is the pi at the human's terminal, and a delegate's parent names its role. A prompt file names the roles it fits.
-- **Orchestrator.** A root or an **owner**. It works directly and starts delegates through owned work or **ow**.
-- **Owner.** A delegate handed one slice and its **design**, which it orchestrates to verified commits on its branch and reports on. Only the root starts one, and it starts only leaves.
-- **Design.** Who settled the shape of an owner's slice: a sketch made before the hand-off, which the owner builds to, or the owner itself as it builds. A sketch handed to an owner holds both `## Synthesis decision` and `## Dispute resolution`.
-- **Leaf.** A delegate handed one bounded task, such as a search, a review, a verification lane or a scoped edit, that starts no delegates.
-- **Read-only delegate.** A delegate started without the edit and write tools. Read-only is apart from the **role**: a leaf can edit what its task scopes.
-- **ACP leaf.** A **leaf** routed to `antigravity/gemini-4-neon`, whose child pi runs the task in agy over ACP. Its answer and **continuation** work as for any delegate, and it runs as agy's read-only agent when it is a **read-only delegate** or a review.
-- **ACP owner.** An **owner** routed to `antigravity/gemini-4-neon`, such as with `lead`, whose child pi runs agy over ACP as `pi-owner`. Its child pi opens its own **control socket** for **ow**, where `ow delegate` starts only leaves. **agy-hook** supplies its prompt and brief, denies calls from unknown sessions, wraps check commands through `wrapChecks`, and updates its **context label**. As for an **ACP leaf**, pi cancels its compactions.
-- **ACP root.** A root on `antigravity/gemini-4-neon`, whose pi starts agy at its first prompt to that model. agy does not load pi's prompt or tools, so **agy-hook** supplies the prompt, denies calls from unknown sessions, and wraps check commands through `wrapChecks`. **ow** runs its owned work. As for an **ACP leaf**, pi cancels its compactions and **agy-hook** updates its **context label**.
-- **ACP routing.** The rule that routes a delegate over ACP, whatever its parent's model. A call or profile naming `lead` or `antigravity/gemini-4-neon` starts an **ACP owner** or an **ACP leaf**, and a leaf naming `google-ai-ultra/gemini-4-neon` starts an **ACP leaf**. A spelled `google-ai-ultra/gemini-4-neon` owner stays direct. No other model runs on `antigravity`, no other provider is rerouted, and no other alias in an **ACP root** or **ACP owner** inherits `antigravity`. A delegate whose agy cannot report usage is refused, with no fallback.
-- **ow.** The command `agent/bin/ow` an **ACP root** or an **ACP owner** runs in place of pi's owned-work tools. It sends each call over the session's **control socket** and prints the reply. `ow wait` takes no result, so results come at a turn's end or as a wake.
-- **Control socket.** The user-private Unix socket, named for pi's pid, through which **ow** reaches a root's or an **ACP owner**'s owned work. Every valid root, native or ACP, sets `PI_OWNED_WORK_ROLE=root` and `PI_OWNED_WORK_SOCK`. Each root and each **ACP owner** opens its own socket at session start and closes it before the **handover**, so a root reopens at the same path after `/new`, `/resume`, or `/reload`. A primary root's control socket also handles one-shot **merge confirmation** over a sibling message outside **ow**.
-- **Level.** How deep an agent sits: the root is level 1, its delegates level 2, and an owner's leaves level 3.
+- **Read-only worker.** A worker without edit, write or delegation tools. This limits the tools it can call, not what the operating system permits.
+- **ACP worker.** A worker whose pi runs the assignment in agy over ACP.
+- **ACP root.** A primary running agy over ACP.
+- **ACP routing.** Selecting `neon` or `antigravity/gemini-4-neon` sends the assignment to agy. An explicit `google-ai-ultra/gemini-4-neon` runs directly at either worker level.
+- **ow.** The command an agent in agy uses to reach its pi's owned work. `ow wait` leaves results for delivery at turn end or in a wake.
+- **Control socket.** A private connection to one pi's owned work. The primary and each ACP worker have their own. Only the primary's supports **merge confirmation**.
 - **Serve.** A long-running command, such as a dev server, whose end wakes no one.
 - **Watch.** A command whose exit wakes the agent with its exit code and last lines.
 - **Watch log.** The file holding a watch's full output, once its command has started.
@@ -89,18 +75,18 @@ Terms from the owned-work feature.
 - **Work label.** An hc label on owned work's terminals that picks a row's icon and group in Herdr's agents list.
 - **Slice.** The systemd user slice a delegate, serve or watch runs in, nested below its parent's.
 - **Child session.** A delegate's own pi session, kept apart from the sessions the human resumes.
-- **Staged files.** A delegate's task message and **brief** for one start, written beside its child session under the session id and the start's **ref**. For an **ACP owner** or **ACP leaf**, the child pi also stages the system instructions, project context and skills it resolved for its working directory. **agy-hook** reads them only for that directory.
+- **Staged files.** A delegate's task message and **brief** for one start, written beside its child session under the session id and the start's **ref**. For an **ACP worker**, the child pi also stages the system instructions, project context and skills it resolved for its working directory. **agy-hook** reads them only for that directory.
 - **Source stamp.** A hash of the source files that lay out a stored value, such as the owned-work ledger, so a reload can tell whether the code that wrote it changed. An unreadable file's stamp never matches.
 - **Subscribed at.** When, by the monotonic clock, the hc subscription behind a list of terminals began. A live spawn missing from that list counts as lost only if the ledger learned of it before then.
 
 ## Agy
 
-Terms from the agy client and feature, which run each **ACP root**, **ACP owner** and **ACP leaf** on agy, Google's Antigravity CLI.
+Terms from the agy client and feature, which run each **ACP root** and **ACP worker** on agy, Google's Antigravity CLI.
 
-- **Agy session.** `AgySession` in the code: whether a process serves an **ACP root**, an **ACP owner** or an **ACP leaf**, read from the environment owned work gives it. agy-hook accepts a root or an owner only when that environment also names its **control socket**.
+- **Agy session.** One **ACP root** or **ACP worker** running agy with its own **control socket**.
 - **Gemini dir.** The folder where every agy the harness starts keeps its config and conversations, in place of `~/.gemini`. The harness never touches `~/.gemini`, so an agy the human starts in a shell stays plain.
-- **Harness agy plugin.** The `pi-harness` plugin in the **gemini dir**: the root, owner, leaf and read-only agents and the hooks that run **agy-hook**. It holds no checkout path, so worktrees sharing one gemini dir write the same files.
-- **agy-hook.** The command agy runs, from the starting pi's checkout, for each hook of the **harness agy plugin**. On `SessionStart`, it gives an **ACP root**, **ACP owner**, or **ACP leaf** its prompt, with the staged brief for owners and leaves and **ow** usage for roots and owners. On `PreToolUse`, it denies calls for an unknown **agy session** or on its own failure and wraps check commands through `wrapChecks`. On `PostToolUse`, it updates the **context label**.
+- **Harness agy plugin.** The `pi-harness` plugin in the **gemini dir**: the root, worker and read-only agents and the hooks that run **agy-hook**. It holds no checkout path, so worktrees sharing one gemini dir write the same files.
+- **agy-hook.** The command agy runs, from the starting pi's checkout, for each hook of the **harness agy plugin**. On `SessionStart`, it supplies the agent's prompt, including **ow** usage and any worker instructions. On `PreToolUse`, it denies calls for an unknown **agy session** or on its own failure and wraps check commands through `wrapChecks`. On `PostToolUse`, it updates the **context label**.
 - **Skill mask.** A folder of disabled stub skills, one per skill in `~/.agents/skills`, that keeps those skills out of agy's prompt as pi does. agy reads it as a workspace, whose skills win over same-named user skills.
 
 ## Skill menu
@@ -172,7 +158,7 @@ Terms from the loaded feature and herdr-app's Skills panel.
 Terms for what an agent keeps when pi compacts its session.
 
 - **Compaction summary.** The text the harness writes, in the root and every delegate, in place of the turns a compaction drops. It holds the **anchor** and the **narrative**.
-- **Anchor.** The document a compaction summary carries whole: a root's state file, or a delegate's task message, with an owner's **steps file** after it.
+- **Anchor.** What a compaction summary carries whole: a primary's state file when present, or a worker's task message and follow-up inputs.
 - **Narrative.** The part of a compaction summary that tells the work so far: the goal, the constraints still in force, the open work and the next steps.
 
 ## Checks
@@ -201,15 +187,13 @@ Terms for the cache feature. **Cache miss** is under Cost.
 
 Terms for what lets an agent merge a pull request.
 
-- **Verdict.** A verifier's recorded result on one pull request at one head commit: a pass, a pass with notes, a fail, or incomplete. Recorded verdicts are advisory review records for Shipping, and the **merge gate** does not enforce them. Not the check a direct fetch gets in Web.
-- **Carry.** A verdict carries to a newer head when the pull request's diff there has the same `git patch-id --verbatim` as at the verdict's head. Carry is an advisory review rule for Shipping, and the **merge gate** does not enforce it.
 - **Merge confirmation.** The one-shot prompt that an active primary root's TUI opens over the **control socket**, where the human enters the exact pull request number to authorize a single ready merge.
 - **Merge gate.** The check that requires pull request readiness: state `OPEN`, checks `pass` or `none`, and `APPROVED` or an absent review decision. For a primary root, it also requires an explicit merge method and a **merge confirmation** of the exact pull request number in the active TUI. It then reads the pull request a second time and refuses if the target changed. When the second read matches, it runs `gh pr merge` on the canonical pull request URL with `--match-head-commit`. It refuses `--admin`, `--auto`, `gh stack merge`, `gh api` merges, and external publishing by a **delegate**, **watch**, or **serve**. In a standalone outside human shell, it runs a ready merge in one read on the canonical URL with `--match-head-commit` while still refusing those prohibited forms.
 - **Push guard.** The check that refuses a push to a **shared branch** on a remote that is not a local path, and refuses any external push by a **delegate**, **watch**, or **serve**.
 
 ## Work
 
-Terms from the root role for the work the human hands the agent.
+Terms for the work the human hands the agent.
 
 - **Destination.** What the end product should be, in the human's words "the shared understanding we settle in a discussion about the end product". It is settled once its **acceptance criteria** can be written without guessing a product call.
 - **Acceptance criteria.** A task's own checks, settled with the human: behaviors the agent can run or observe that show the destination is reached.
@@ -218,7 +202,7 @@ Terms from the root role for the work the human hands the agent.
 - **Approach.** How the work reaches the destination. The agent owns it, and it "is more malleable", because "things has to be adapted given the discoveries of unknowns".
 - **Spec.** The document holding the destination, its acceptance criteria and constraints, for work that spans sessions. It leaves the approach to the builder.
 - **Grant.** The human's words, such as "run until done", that let the agent work without stopping for the rest of the session.
-- **Shared documents.** The two documents every role reads for its area: the glossary for what a word means, and the coding standards for the mechanical rules. The **why** skill covers why the code is the way it is.
+- **Shared documents.** The two documents a project can provide: the glossary for what a word means, and the coding standards for the mechanical rules. The **why** skill covers why the code is the way it is.
 - **Handoff PR.** A PR against trunk that the human reviews, one per independent slice of the work and one for the slices coupled in code. Not a handoff note, which one session writes for the next.
 - **Shared branch.** In the human's words, "a branch that is used by multiple people, for example staging or prod", or main. The agent's work reaches one only through PRs.
 - **Trunk.** The shared branch a PR targets. Not always main: a PR against staging has staging as its trunk.
@@ -227,16 +211,15 @@ Terms from the root role for the work the human hands the agent.
 - **State file.** A work's `STATE.md`, its one memory file, which every root compaction carries whole.
 - **Steps.** The checklist of the playbooks an agent runs: one line per step, plus its own items. The first open line is the current step.
   _Avoid_: todo list
-- **Steps file.** An owner's own file for its **steps**, named in its brief and carried by its compaction.
-- **Runbook.** Steps a person or agent runs by hand against production, such as a one-off data fix, each with its expected output, run only as the version a reviewer passed. Not a **steps file**, which is an owner's own checklist.
+- **Runbook.** Steps a person or agent runs by hand against production, such as a one-off data fix, each with its expected output, run only as the version a reviewer passed.
 - **State label.** The hc label on a root agent's own terminal that names the state folder its session last wrote to.
 - **Trace and Actions panels.** herdr-app panels that draw the steps and decision trail, or the waiting items, of the focused agent's root.
 - **Fault.** A finding that counts: it fails an acceptance criterion, a gate, or a doc line, a user in good faith has a path to it, or it causes harm that cannot be undone. An ordinary outside failure, such as a network or a dependency, is on a user's path.
 - **Debt.** Something that behaves correctly but costs us again at every change or run: a workaround, a duplicate, a layer that only forwards, a slow check, a design nobody can justify. Not a **known limit**, which costs nothing until its case occurs.
   _Avoid_: tech debt, cruft
 - **Known limit.** A finding that is not a **fault**: it fails no acceptance criterion, gate, or doc line, no user in good faith has a path to it, and it does no harm that cannot be undone. The work leaves its case unbuilt, and the code rejects it loudly rather than answer wrongly. Not a **cut**, and not **debt**.
-- **Cut.** A finding whose fix keeps behavior and removes more production code than it adds: **debt** paid by deletion, such as duplicated logic, a module that fails the deletion test, a guard for an impossible case, dead code, or an option nobody asked for. The verdict on the **cut pass** branch confirms the behavior kept.
-- **Cut pass.** One owner that applies cuts across a **wave**'s combined diff. Subtraction is its whole task.
+- **Cut.** A finding whose fix keeps behavior and removes more production code than it adds: **debt** paid by deletion, such as duplicated logic, a module that fails the deletion test, a guard for an impossible case, dead code, or an option nobody asked for.
+- **Cut pass.** One worker that applies cuts across a **wave**'s combined diff. Subtraction is its whole task.
 - **Frontier.** The tickets whose blockers are all done.
 - **Wave.** The slices that were on the frontier together and have landed.
 - **One-way door.** A shape that is costly to undo once other work builds on it: a schema, a wire format, or an interface another slice builds on.

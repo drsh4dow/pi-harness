@@ -21,7 +21,6 @@ import * as Str from "effect/String";
 import { run, scratchFolder } from "#devtools/testing/index.ts";
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { PI_OWNED_WORK_SOCK, ow, request } from "#src/client/control-socket/index.ts";
-import { Gh } from "#src/client/github/index.ts";
 import { piCliLayer, piHost, piSessionsLayer } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
 import { SourceStamp } from "#src/client/source-stamp/index.ts";
@@ -72,7 +71,6 @@ const servicesOf = ({ specs, woken, notices }: Outside) => {
 			append: () => Effect.void,
 		}),
 		Layer.mock(Slices)({ wrap: (spec) => spec, stop: () => Effect.void }),
-		Layer.mock(Gh)({}),
 		Layer.mock(ClaudeUsage)({}),
 		Layer.mock(SourceStamp)({}),
 		piSessionsLayer,
@@ -109,10 +107,11 @@ const sessionFolder = "/";
 
 interface Bridging {
 	readonly self?: Self;
+	readonly readOnly?: boolean;
 	readonly servicesFor?: typeof servicesOf;
 }
 
-const bridged = ({ self = root, servicesFor = servicesOf }: Bridging = {}) =>
+const bridged = ({ self = root, readOnly = false, servicesFor = servicesOf }: Bridging = {}) =>
 	Effect.gen(function* () {
 		const path = freshPath();
 
@@ -124,8 +123,7 @@ const bridged = ({ self = root, servicesFor = servicesOf }: Bridging = {}) =>
 		};
 
 		const host = piHost(servicesFor(world));
-		const session = { dir: scratch, id: "root", briefPath: undefined };
-		const tools = Tools.register({ registerTool: Function.constVoid }, host, self, { dir: scratch }, session);
+		const tools = Tools.register({ registerTool: Function.constVoid }, host, self, { dir: scratch }, readOnly);
 
 		const ctx = {
 			cwd: sessionFolder,
@@ -238,9 +236,7 @@ test("a bridge whose host's services die as they start fails to open with that d
 const delegate = {
 	name: "scout",
 	message: "Look.",
-	role: "leaf",
 	model: "openai/gpt-6-luna",
-	goal: "Cap the retries.",
 };
 
 const Started = Schema.Struct({ ref: Schema.String });
@@ -294,10 +290,13 @@ test("a watch's check command runs through the check wrapper as pi's own watch w
 		}),
 	));
 
-test("a delegate asked of a session that starts no delegates gets an error reply, and nothing starts", () =>
+test.each([
+	{ level: 2, readOnly: true },
+	{ level: 3, readOnly: false },
+] as const)("ow refuses delegation at level $level, readOnly=$readOnly", ({ level, readOnly }) =>
 	run(
 		Effect.gen(function* () {
-			const bridge = yield* bridged({ self: Self.Delegate({ role: "leaf", level: 2, slice: "s" }) });
+			const bridge = yield* bridged({ self: Self.Delegate({ role: "worker", level, slice: "s" }), readOnly });
 			const reply = yield* bridge.asked({ tool: "delegate", params: delegate }, Schema.Json);
 
 			expect({ reply, started: bridge.specs }).toEqual({
@@ -305,7 +304,8 @@ test("a delegate asked of a session that starts no delegates gets an error reply
 				started: [],
 			});
 		}),
-	));
+	),
+);
 
 const Listed = Schema.Struct({ work: Schema.Array(Schema.Record(Schema.String, Schema.String)) });
 
@@ -487,20 +487,7 @@ test("the delegate tool takes exactly the parameters ow delegate sends", () =>
 			);
 
 			expect(names).toEqual(
-				Option.some([
-					"continues",
-					"cwd",
-					"design",
-					"goal",
-					"group",
-					"instructionsFile",
-					"message",
-					"model",
-					"name",
-					"reviews",
-					"role",
-					"state",
-				]),
+				Option.some(["continues", "cwd", "group", "instructionsFile", "message", "model", "name", "thinking"]),
 			);
 		}),
 	));

@@ -3,7 +3,7 @@ import * as Str from "effect/String";
 
 import { listedIn } from "./listed.ts";
 
-export type Role = "root" | "owner" | "leaf" | "delegate" | "none";
+export type Role = "root" | "worker" | "owner" | "leaf" | "delegate" | "none";
 
 export interface Offer {
 	readonly listed: ReadonlySet<string>;
@@ -31,6 +31,10 @@ const roleOf = (block: string): Role => {
 };
 
 const roleIn = (preamble: string): Role => {
+	if (Str.includes("You are a worker. Your final reply goes to your parent.")(preamble)) {
+		return "worker";
+	}
+
 	const role = roleOf(roleBlock(preamble));
 
 	if (role !== "none") {

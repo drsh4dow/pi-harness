@@ -7,7 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import { BriefSources, briefSourcesLayer } from "./index.ts";
+import { BriefSources, briefSourcesLayer, repoRoot } from "./index.ts";
 
 const briefSources = Layer.provideMerge(briefSourcesLayer, NodeServices.layer);
 
@@ -33,7 +33,6 @@ test("repoRoot is the nearest folder at or above that holds a .git, and None abo
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
-			const sources = yield* BriefSources;
 			const outer = `${scratch}/outer`;
 			const inner = `${outer}/inner`;
 
@@ -42,10 +41,10 @@ test("repoRoot is the nearest folder at or above that holds a .git, and None abo
 			yield* fs.writeFileString(`${inner}/.git`, "gitdir: elsewhere");
 
 			expect({
-				deep: yield* sources.repoRoot(`${inner}/deep`),
-				inner: yield* sources.repoRoot(inner),
-				outer: yield* sources.repoRoot(outer),
-				top: yield* sources.repoRoot("/"),
+				deep: yield* repoRoot(`${inner}/deep`),
+				inner: yield* repoRoot(inner),
+				outer: yield* repoRoot(outer),
+				top: yield* repoRoot("/"),
 			}).toEqual({
 				deep: Option.some(inner),
 				inner: Option.some(inner),

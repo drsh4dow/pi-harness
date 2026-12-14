@@ -1,4 +1,4 @@
-import type { Api, Model } from "@earendil-works/pi-ai";
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -12,57 +12,30 @@ import * as Str from "effect/String";
 
 import { writeAtomic } from "#src/client/files/index.ts";
 import { agentDir } from "#src/client/pi/runtime/index.ts";
-import type { SessionAddress } from "#src/client/pi/sessions/index.ts";
+import { ChildReply, type SessionAddress } from "#src/client/pi/sessions/index.ts";
 
-const briefFields = {
-	goal: Schema.String,
-	state: Schema.OptionFromOptionalKey(Schema.String),
-	facts: Schema.OptionFromOptionalKey(Schema.String),
-	destinationFile: Schema.OptionFromOptionalKey(Schema.String),
-	sharedDocuments: Schema.Array(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+export const StagedBrief = Schema.Struct({
+	model: Schema.Struct({ provider: Schema.NonEmptyString, id: Schema.NonEmptyString }),
+	thinking: Schema.OptionFromNullOr(Schema.NonEmptyString),
+	readOnly: Schema.Boolean,
 	instructions: Schema.OptionFromOptionalKey(Schema.String),
-};
-
-export const Design = Schema.TaggedUnion({ Sketch: { path: Schema.String }, Yours: {} });
-
-export type Design = typeof Design.Type;
-
-const StagedReview = Schema.Struct({ pr: Schema.String, head: Schema.String });
-
-export const StagedBrief = Schema.Union([
-	Schema.Struct({
-		role: Schema.Literal("owner"),
-		...briefFields,
-		ownerRules: Schema.OptionFromOptionalKey(Schema.String),
-		design: Design,
-		stepsFile: Schema.String,
-	}),
-	Schema.Struct({
-		role: Schema.Literal("leaf"),
-		...briefFields,
-		review: Schema.optionalKey(StagedReview),
-	}),
-]);
+});
 
 export type StagedBrief = typeof StagedBrief.Type;
 
 const BriefJson = Schema.fromJsonString(StagedBrief);
 
-const encodeBrief = (brief: StagedBrief) => Effect.orDie(Schema.encodeEffect(BriefJson)(brief));
+const encodeBrief = Schema.encodeEffect(BriefJson);
 
 export const PI_OWNED_WORK_BRIEF = "PI_OWNED_WORK_BRIEF";
 
 export type StagedTarget = Pick<SessionAddress, "dir" | "id"> & { readonly ref: string };
 
-export interface ChildPi {
+export interface ChildPi extends StagedBrief {
 	readonly session: SessionAddress;
 	readonly ref: string;
 	readonly name: string;
 	readonly message: string;
-	readonly model: Pick<Model<Api>, "provider" | "id">;
-	readonly thinking: Option.Option<string>;
-	readonly readOnly: boolean;
-	readonly brief: StagedBrief;
 }
 
 export class PiCli extends Context.Service<
@@ -71,6 +44,7 @@ export class PiCli extends Context.Service<
 		readonly launch: (
 			child: ChildPi,
 		) => Effect.Effect<readonly [string, ...Array<string>], PlatformError.PlatformError>;
+		readonly rejection: (target: StagedTarget) => Effect.Effect<Option.Option<ChildReply>>;
 		readonly unstage: (target: StagedTarget) => Effect.Effect<void>;
 		readonly release: Effect.Effect<void>;
 		readonly adopt: (targets: ReadonlyArray<StagedTarget>) => Effect.Effect<void>;
@@ -86,6 +60,7 @@ const stagedFiles = (target: StagedTarget) => ({
 	message: `${target.dir}/${target.id}.${target.ref}.message`,
 	brief: stagedBriefPath(target),
 	context: agyContextPath(stagedBriefPath(target)),
+	rejection: `${target.dir}/${target.id}.${target.ref}.rejection`,
 });
 
 const ownerOnly = 0o600;
@@ -197,9 +172,18 @@ export const piCliLayer = (childExtensions: ReadonlyArray<string>): Layer.Layer<
 							remember(files);
 						}),
 						write(files.message, child.message),
-						Effect.flatMap(encodeBrief(child.brief), (json) => write(files.brief, json)),
+						encodeBrief(child).pipe(
+							Effect.orDie,
+							Effect.flatMap((json) => write(files.brief, json)),
+						),
 					]).pipe(Effect.as(argvOf(childExtensions, child, files)));
 				},
+				rejection: (target) =>
+					fs.readFileString(stagedFiles(target).rejection).pipe(
+						Effect.map((why) => Option.some(ChildReply.Errored({ why }))),
+						Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+						Effect.orElseSucceed((error) => Option.some(ChildReply.Errored({ why: error.message }))),
+					),
 				unstage: (target) => remove(Rec.values(stagedFiles(target))),
 				release: Effect.sync(() => {
 					staged.clear();
@@ -262,6 +246,53 @@ export const readStagedBrief = Effect.fn("readStagedBrief")(function* (session: 
 	}
 
 	return yield* readBriefFile(stagedBriefPath(target.value));
+});
+
+type Active = Pick<ExtensionContext, "thinkingLevel"> & { readonly model: StagedBrief["model"] | undefined };
+
+const mismatch = ({ model, thinking }: StagedBrief, active: Active) => {
+	const expected = `${model.provider}/${model.id}`;
+	const actual = active.model;
+
+	if (actual?.provider !== model.provider || actual.id !== model.id) {
+		const selected = actual === undefined ? "no model" : `provider ${actual.provider}, model ${actual.id}`;
+
+		return Option.some(`Requested provider ${model.provider}, model ${model.id}, but Pi selected ${selected}.`);
+	}
+
+	return thinking.pipe(
+		Option.filter((level) => level !== active.thinkingLevel),
+		Option.map(
+			(level) =>
+				`Requested ${expected} with thinking ${level}, but Pi selected ${active.thinkingLevel ?? "no level"}.`,
+		),
+	);
+};
+
+export const checkSelection = Effect.fn("checkSelection")(function* (session: StagedSession, active: Active) {
+	const target = stagedTargetOf(session);
+
+	if (Option.isNone(target)) {
+		return Option.some("No staged brief for this session.");
+	}
+
+	const files = stagedFiles(target.value);
+	const fs = yield* FileSystem.FileSystem;
+
+	const problem = yield* readBriefFile(files.brief).pipe(
+		Effect.match({
+			onFailure: () => Option.some(`Cannot read the model selection in ${files.brief}.`),
+			onSuccess: (selection) => mismatch(selection, active),
+		}),
+	);
+
+	if (Option.isSome(problem)) {
+		yield* fs
+			.writeFileString(files.rejection, problem.value, { mode: ownerOnly })
+			.pipe(Effect.ignore({ log: "Warn" }));
+	}
+
+	return problem;
 });
 
 export const unwrapMessage =

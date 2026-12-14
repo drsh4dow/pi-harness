@@ -117,7 +117,7 @@ A **place** is one destination of the layout map, such as `primitives/`, one cli
 
 **Returns.** Its Answer: a branch whose first commit is its move script's result and whose other commits touch only its place, with the place's baseline counts at zero and every pin equal.
 
-**Root checks.** Every checklist item carries its evidence. Fold each place as it returns: on the tip of the run's branch, run its move script, apply its other commits, regenerate the baseline and each generated registry, and commit the place as one commit. Run the gates command on the new tip. Read each exemplar whole, since every mover of step 6 copies each line of it, and give what a copy should not carry to a fresh `mover` for that place. When a pilot place shows a row of the layout map wrong, have a leaf correct the row in `CODING_STANDARDS.md` before step 6 starts, change `design.md` to match, and add the change under `## Waiting on you`. Once every pilot place has folded, run the full check and every pin's compare on the tip.
+**Root checks.** Check the evidence for each item. On the run branch, apply each place's move script and other commits as they arrive. Regenerate the baseline and registries, commit the place once, then run the gates. Read each exemplar whole, since every mover of step 6 copies each line of it, and give what a copy should not carry to a fresh `mover` for that place. When a pilot place shows a row of the layout map wrong, correct the row in `CODING_STANDARDS.md` before step 6 starts, change `design.md` to match, and add the change under `## Waiting on you`. Once every pilot place has folded, run the full check and every pin's compare on the tip.
 
 **Done when** every pilot place has folded with its baseline counts at zero, you have read and accepted each exemplar, and the full check exits 0 and every pin compares equal on the tip.
 
@@ -133,7 +133,7 @@ Send what step 5 sends, with one change:
 
 **Returns.** Its Answer, as in step 5.
 
-**Root checks.** Fold each place as step 5 says. When a mover names a shape no exemplar shows, start a fresh `mover` for the place that should hold that exemplar, sent the noun, read what it writes, then start the first place again. When a mover names a violation that no value-keeping fix ends, have a leaf turn the rule off for that one file in the ledger with a date and the kept value, and add it under `## Waiting on you` unless the stop approved that value. Once every place has folded, write the layout's source and test roots into `facts.md` in place of step 1's, then run the full check and every pin's compare on the tip.
+**Root checks.** Fold each place as step 5 says. For a missing exemplar, send the noun to a fresh `mover` in its intended place. Read the result before restarting the first place. When a mover names a violation that no value-keeping fix ends, turn the rule off for that one file in the ledger with a date and the kept value, and add it under `## Waiting on you` unless the stop approved that value. Once every place has folded, write the layout's source and test roots into `facts.md` in place of step 1's, then run the full check and every pin's compare on the tip.
 
 **Done when** every place has folded, no module of today is left outside a place, every baseline count is zero, and the full check exits 0 and every pin compares equal on the tip.
 
@@ -154,9 +154,9 @@ Then start one `mover` per place the copy scout names as the home of a real copy
 | `doc-builder`   | Its branch and worktree, its pass, and for `gate` each message a gate scout quoted with its fix | A reviewer can keep the passes they agree with, since each is one commit           |
 | `mover`         | What step 5 sends, with the copies its place receives as its parts                              | It points every caller at the one home with its move script, as it moved the place |
 
-**Returns.** Each role's Answer: the real copies with their homes, the terms and issues written, three doc commits, and each home's branch.
+**Returns.** Each role's Answer: the real copies with their homes, the terms and issue drafts written, three doc commits, and each home's branch.
 
-**Root checks.** Every checklist item carries its evidence. Fold each branch as it returns, and each mover's as step 5 says. Once every branch has folded, run the full check on the tip.
+**Root checks.** Check each item's evidence. The primary publishes the carry builder's drafts with **writing-good-tickets** and records the URLs. Fold returning branches, following step 5 for movers. Run the full check on the final tip.
 
 **Done when** each real copy has one home, every carry row names what was written for it, the three doc passes have folded, and the full check exits 0 on the tip.
 

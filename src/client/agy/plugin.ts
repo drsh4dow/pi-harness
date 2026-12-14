@@ -6,11 +6,11 @@ import * as Schema from "effect/Schema";
 
 import { syncFile } from "./sync-file.ts";
 
-export const LeafAgent = Schema.Literals(["pi-leaf", "pi-read-only"]);
+export const WorkerAgent = Schema.Literals(["pi-worker", "pi-read-only"]);
 
-export type LeafAgent = typeof LeafAgent.Type;
+export type WorkerAgent = typeof WorkerAgent.Type;
 
-type AgyAgent = "pi-root" | "pi-owner" | LeafAgent;
+type AgyAgent = "pi-root" | WorkerAgent;
 
 const rootTools = [
 	"read_file",
@@ -28,25 +28,20 @@ interface Agent {
 	readonly tools: ReadonlyArray<(typeof rootTools)[number]>;
 }
 
-const leafTools = Arr.filter(rootTools, (tool) => tool !== "ask_question");
+const workerTools = Arr.filter(rootTools, (tool) => tool !== "ask_question");
 
 const agents: Readonly<Record<AgyAgent, Agent>> = {
 	"pi-root": {
-		description: "The pi harness root agent, which orchestrates the human's work through owned work.",
+		description: "The primary agent in pi.",
 		tools: rootTools,
 	},
-	"pi-owner": {
-		description: "The pi harness owner agent, which orchestrates one slice of the human's work through leaves.",
-		tools: leafTools,
-	},
-	"pi-leaf": {
-		description: "The pi harness leaf agent, which carries out one bounded task.",
-		tools: leafTools,
+	"pi-worker": {
+		description: "A pi worker on a delegated task.",
+		tools: workerTools,
 	},
 	"pi-read-only": {
-		description:
-			"The pi harness read-only leaf agent, which carries out one bounded task without the write and edit tools.",
-		tools: Arr.filter(leafTools, (tool) => tool !== "write_file" && tool !== "edit_file"),
+		description: "A pi worker without the write and edit tools.",
+		tools: Arr.filter(workerTools, (tool) => tool !== "write_file" && tool !== "edit_file"),
 	},
 };
 
@@ -86,8 +81,7 @@ export const pluginFiles: ReadonlyArray<PluginFile> = [
 			name: "pi-harness",
 			displayName: "pi harness",
 			version: "0.1.0",
-			description:
-				"Runs agy as a pi harness root, owner or leaf: the pi-root, pi-owner, pi-leaf and pi-read-only agents and their hooks.",
+			description: "The pi-root, pi-worker and pi-read-only agents and their hooks.",
 		}),
 	},
 	...Arr.map(Rec.toEntries(agents), ([name, agent]) => agentFile(name, agent)),

@@ -10,7 +10,7 @@ import type { Role } from "./offer.ts";
 import type { Scope, SessionFacts } from "./session.ts";
 
 const kinds: ReadonlyArray<GuideKind> = ["principle", "playbook", "skill"];
-const roles: ReadonlyArray<Role> = ["root", "owner", "leaf", "delegate", "none"];
+const roles: ReadonlyArray<Role> = ["root", "worker", "owner", "leaf", "delegate", "none"];
 
 const percent = (part: number, whole: number) => (whole === 0 ? "n/a" : `${((100 * part) / whole).toFixed(0)}%`);
 
@@ -151,7 +151,7 @@ const delegateSection = (real: ReadonlyArray<SessionFacts>) => {
 	const calls = new Map<string, Slot>();
 
 	for (const each of Arr.flatMap(real, (session) => session.delegateCalls)) {
-		const role = each.continues ? "continues" : (each.role ?? "none");
+		const role = each.continues ? "continues" : (each.role ?? "worker");
 		const cells = [role, modelOf(each.model), instructionsOf(each.instructionsFile)];
 		const key = Arr.join(cells, "\n");
 		const slot = calls.get(key) ?? { cells, count: 0 };

@@ -7,9 +7,8 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { run, spawned } from "#devtools/testing/index.ts";
-import { AgySession } from "#src/client/agy/index.ts";
+import { AgySession, type WorkerAgent } from "#src/client/agy/index.ts";
 import { PI_OWNED_WORK_SOCK, listen } from "#src/client/control-socket/index.ts";
-import { recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
 import { publishRefusal } from "#src/features/publish/index.ts";
 import { agyLaunch } from "./index.ts";
 
@@ -63,18 +62,7 @@ git init -q --bare ../remote.git
 git remote add localremote ../remote.git
 `;
 
-const passIn = (home: string) =>
-	recordVerdict(verdictsFolder(home))({
-		repo: "o/r",
-		number: 7,
-		head,
-		patchId: "6499691",
-		result: "pass",
-		verifier: { name: "verify 7", session: "s1", model: "m" },
-		answer: "/a.md",
-	});
-
-const worldIn = Effect.fn("worldIn")(function* (verdict: boolean) {
+const worldIn = Effect.fn("worldIn")(function* () {
 	const fs = yield* FileSystem.FileSystem;
 	const dir = yield* fs.makeTempDirectoryScoped();
 	const fakeBin = `${dir}/fake-sys/bin`;
@@ -95,10 +83,6 @@ const worldIn = Effect.fn("worldIn")(function* (verdict: boolean) {
 	});
 
 	expect(made).toMatchObject({ code: 0, stderr: "" });
-
-	if (verdict) {
-		yield* passIn(home);
-	}
 
 	const env = {
 		HOME: home,
@@ -168,34 +152,34 @@ const prCreate = "gh pr create --fill";
 const prMerge = "gh pr merge 7 --squash";
 const stackMerge = "gh stack merge 7 --yes --squash";
 
-const level2 = (dir: string, agent: string) => ({
-	PI_OWNED_WORK_LEVEL: "2",
+const root = { name: "root", session: AgySession.cases.Root.make({}), roleEnv: (_dir: string) => ({}) };
+
+const worker = (level: "2" | "3", agent: WorkerAgent) => ({
+	PI_OWNED_WORK_ROLE: "worker",
+	PI_OWNED_WORK_LEVEL: level,
 	PI_OWNED_WORK_SLICE: "pi-ow-test",
+	PI_OWNED_WORK_BRIEF: "/d/w1.delegate-1.brief.json",
 	PI_OWNED_WORK_AGY_AGENT: agent,
-	PI_OWNED_WORK_AGY_LOG: `${dir}/d1.agy.log`,
+	PI_OWNED_WORK_AGY_LOG: "/d/w1.agy.log",
 });
 
-const root = { name: "root", session: AgySession.cases.Root.make({}), roleEnv: (_dir: string) => ({}) };
+const writable = AgySession.cases.Worker.make({ agent: "pi-worker", logFile: "/d/w1.agy.log" });
 
 const workers = [
 	{
-		name: "ACP owner",
-		session: AgySession.cases.Owner.make({ logFile: "/d/o1.agy.log" }),
-		roleEnv: (dir: string) => ({
-			...level2(dir, "pi-owner"),
-			PI_OWNED_WORK_ROLE: "owner",
-			PI_OWNED_WORK_SOCK: `${dir}/stale-root.sock`,
-		}),
+		name: "level 2 ACP worker",
+		session: writable,
+		roleEnv: (dir: string) => ({ ...worker("2", "pi-worker"), PI_OWNED_WORK_SOCK: `${dir}/stale-root.sock` }),
 	},
 	{
-		name: "pi-leaf with a stale publish grant",
-		session: AgySession.cases.Leaf.make({ agent: "pi-leaf", logFile: "/d/l1.agy.log" }),
-		roleEnv: (dir: string) => ({ ...level2(dir, "pi-leaf"), PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_PUBLISH: "1" }),
+		name: "level 3 ACP worker with a stale publish grant",
+		session: writable,
+		roleEnv: () => ({ ...worker("3", "pi-worker"), PI_OWNED_WORK_PUBLISH: "1" }),
 	},
 	{
-		name: "pi-read-only leaf",
-		session: AgySession.cases.Leaf.make({ agent: "pi-read-only", logFile: "/d/l2.agy.log" }),
-		roleEnv: (dir: string) => ({ ...level2(dir, "pi-read-only"), PI_OWNED_WORK_ROLE: "leaf" }),
+		name: "read-only ACP worker",
+		session: AgySession.cases.Worker.make({ agent: "pi-read-only", logFile: "/d/w1.agy.log" }),
+		roleEnv: () => worker("2", "pi-read-only"),
 	},
 ];
 
@@ -204,7 +188,7 @@ test.each([root, ...workers])(
 	({ session, roleEnv }) =>
 		run(
 			Effect.gen(function* () {
-				const world = yield* worldIn(false);
+				const world = yield* worldIn();
 				const env = yield* launchedIn(world, session, roleEnv);
 				const { stdout } = yield* spawned({ command: ["sh", "-c", "command -v git; command -v gh"], env });
 
@@ -217,11 +201,11 @@ test.each([root, ...workers])(
 const pinnedMerge = `gh pr merge https://github.com/o/r/pull/7 --squash --match-head-commit ${head}`;
 
 test(
-	"an ACP root publishes a work branch and a pull request, and merges with no verdict on disk only what its pi's human confirms, at its URL and pinned to its head",
+	"an ACP root publishes a work branch and a pull request, and merges only what its pi's human confirms, at its URL and pinned to its head",
 	() =>
 		run(
 			Effect.gen(function* () {
-				const world = yield* worldIn(false);
+				const world = yield* worldIn();
 				const env = yield* launchedIn(world, root.session, root.roleEnv);
 				const prCreateTitled = "gh pr create --title t --body b";
 				const pushMain = "git push origin HEAD:main";
@@ -265,11 +249,11 @@ test(
 );
 
 test(
-	"an ACP root with a pass at the head on disk merges nothing while its pi confirms nothing",
+	"an ACP root merges nothing while its pi confirms nothing",
 	() =>
 		run(
 			Effect.gen(function* () {
-				const world = yield* worldIn(true);
+				const world = yield* worldIn();
 				const env = yield* launchedIn(world, root.session, root.roleEnv);
 				const outcomes = yield* triedUnder({ world, env, batch: "passed", commands: [prMerge] });
 				const trace = yield* traceIn(world);
@@ -298,11 +282,11 @@ const publications = [
 const apiRead = "gh api repos/o/r/pulls/12 --jq .merged";
 
 test.each(workers)(
-	"the $name that agy launches commits and pushes locally, but publishes nothing, even with a pass at the head",
+	"the $name that agy launches commits and pushes locally, but publishes nothing",
 	({ session, roleEnv }) =>
 		run(
 			Effect.gen(function* () {
-				const world = yield* worldIn(true);
+				const world = yield* worldIn();
 				const env = yield* launchedIn(world, session, roleEnv);
 				const local = [commit, pushLocal, prView, "gh stack status", apiRead];
 				const outcomes = yield* triedUnder({ world, env, batch: "worker", commands: [...local, ...publications] });
@@ -321,21 +305,33 @@ test.each(workers)(
 );
 
 test(
-	"ow under an ACP root's launch offers no publish grant, and refuses --allow-publish",
+	"ow under an ACP root's launch offers no publish grant or reviews flag, and refuses --allow-publish and --reviews",
 	() =>
 		run(
 			Effect.gen(function* () {
-				const world = yield* worldIn(false);
+				const world = yield* worldIn();
 				const env = yield* launchedIn(world, root.session, root.roleEnv);
 				const help = yield* spawned({ command: ["sh", "-c", "ow --help"], env });
 				const granted = yield* spawned({ command: ["sh", "-c", "ow delegate --allow-publish"], env });
+				const reviewed = yield* spawned({ command: ["sh", "-c", "ow delegate --reviews 7"], env });
 
 				expect({
 					help: help.code,
-					offers: Str.includes("allow-publish")(help.stdout),
+					offersPublish: Str.includes("allow-publish")(help.stdout),
+					offersReviews: Str.includes("--reviews")(help.stdout),
 					granted: granted.code,
-					why: Str.includes("ow: --allow-publish is not a flag")(granted.stderr),
-				}).toEqual({ help: 0, offers: false, granted: 2, why: true });
+					grantedWhy: Str.includes("ow: --allow-publish is not a flag")(granted.stderr),
+					reviewed: reviewed.code,
+					reviewedWhy: Str.includes("ow: --reviews is not a flag")(reviewed.stderr),
+				}).toEqual({
+					help: 0,
+					offersPublish: false,
+					offersReviews: false,
+					granted: 2,
+					grantedWhy: true,
+					reviewed: 2,
+					reviewedWhy: true,
+				});
 			}),
 		),
 	{ timeout: 20_000 },

@@ -7,11 +7,11 @@ import * as Str from "effect/String";
 
 import { type Run, Turn, scenario, scripted, wakesWith } from "#devtools/driver/index.ts";
 
-const leafName = "flaky leaf";
+const workerName = "flaky worker";
 
-const leafTask = "Reply with the single word ok.";
+const workerTask = "Reply with the single word ok.";
 
-const start = "Start the flaky leaf.";
+const start = "Start the flaky worker.";
 
 const resumed = "The provider works again.";
 
@@ -19,7 +19,7 @@ const Outcome = Schema.Struct({ status: Schema.String, reason: Schema.optionalKe
 
 const Details = Schema.Struct({
 	ref: Schema.String,
-	name: Schema.Literal(leafName),
+	name: Schema.Literal(workerName),
 	session: Schema.String,
 	outcome: Outcome,
 	next: Schema.optionalKey(Schema.String),
@@ -35,12 +35,12 @@ const providerDown = Turn.Failure({
 
 const delegate = (input: Schema.JsonObject) => Turn.Tools({ calls: [{ name: "delegate", input }] });
 
-const startLeaf = delegate({
-	name: leafName,
-	role: "leaf",
+const startWorker = delegate({
+	name: workerName,
+
 	model: "flaky/gpt-6-luna",
-	goal: "Get the word ok from a leaf",
-	message: leafTask,
+
+	message: workerTask,
 });
 
 const continued = (last: string) =>
@@ -51,15 +51,15 @@ const continued = (last: string) =>
 
 const rootTurn = (last: string) => {
 	if (last === start) {
-		return startLeaf;
+		return startWorker;
 	}
 
 	return Str.startsWith(resumed)(last) ? continued(last) : Turn.Text({ text: "noted" });
 };
 
 const model = scripted({
-	reply: ({ agent, task, last }) => {
-		if (agent !== "leaf") {
+	reply: ({ task, last }) => {
+		if (task !== workerTask) {
 			return rootTurn(last);
 		}
 
@@ -68,7 +68,7 @@ const model = scripted({
 });
 
 const nthWake = (run: Run, nth: number) =>
-	run.waitFor(`wake ${String(nth)} of "${leafName}"`, "30 seconds", ({ root }) =>
+	run.waitFor(`wake ${String(nth)} of "${workerName}"`, "30 seconds", ({ root }) =>
 		Option.map(Arr.get(wakesIn(root.entries), nth - 1), ({ details }) => details),
 	);
 
@@ -99,7 +99,7 @@ const continuedWake = (run: Run, failed: typeof Details.Type) =>
 
 const bothRunsInOneFile = (run: Run, session: string) =>
 	Effect.gen(function* () {
-		const files = yield* run.waitFor("the leaf's session", "10 seconds", ({ delegates }) =>
+		const files = yield* run.waitFor("the worker's session", "10 seconds", ({ delegates }) =>
 			Option.some(Arr.filter(delegates, ({ id }) => id === session)),
 		);
 

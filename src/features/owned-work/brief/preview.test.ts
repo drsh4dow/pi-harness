@@ -22,10 +22,8 @@ const staged = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
 	const state = yield* fs.makeTempDirectoryScoped();
 
-	yield* fs.writeFileString(`${state}/sketch.md`, "## Dispute resolution\n\n## Synthesis decision\n");
-
 	const whileStaged = Effect.gen(function* () {
-		const launches = yield* stagedLaunches({ cwd: state, dir: `${state}/delegates`, message, state, env: {} });
+		const launches = yield* stagedLaunches({ cwd: state, dir: `${state}/delegates`, message, env: {} });
 
 		const messages = yield* Effect.forEach(launches, (launch) =>
 			Effect.flatMap(messageFileOf(launch), fs.readFileString),
@@ -49,18 +47,23 @@ const shown = Effect.promise(() => stagedOnce);
 
 const byName = Order.mapInput(Order.String, ({ name }: { readonly name: string }) => name);
 
-test("of the harness instructions files, only cold-reader is staged at level 2 beside an owner and a leaf, since the five profiles on lead run over agy acp, where pi never builds the prompt", () =>
+test("capture both worker levels and the direct profile, without launching agy", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const { launches } = yield* shown;
-			const onPi = ["cold-reader", "leaf", "owner"];
+
+			const onPi = [
+				{ name: "cold-reader", level: 2 },
+				{ name: "nested-worker", level: 3 },
+				{ name: "worker", level: 2 },
+			] as const;
 
 			expect(
 				Arr.sort(
 					Arr.map(launches, ({ name, level }) => ({ name, level })),
 					byName,
 				),
-			).toEqual(Arr.map(onPi, (name) => ({ name, level: 2 })));
+			).toEqual([...onPi]);
 		}),
 	));
 
@@ -73,7 +76,7 @@ test("each staged launch's environment starts a child that knows its role and le
 				selfFromEnv(env).pipe(Effect.option, Effect.map(Option.map(({ role, level }) => ({ role, level })))),
 			);
 
-			expect(selves).toEqual(Arr.map(launches, ({ role, level }) => Option.some({ role, level })));
+			expect(selves).toEqual(Arr.map(launches, ({ level }) => Option.some({ role: "worker", level })));
 		}),
 	));
 

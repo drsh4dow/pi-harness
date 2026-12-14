@@ -1,5 +1,9 @@
 import type { StreamOptions } from "@earendil-works/pi-ai";
+import * as Effect from "effect/Effect";
 import * as Function from "effect/Function";
+import * as Layer from "effect/Layer";
+
+import { ClaudeUsage, ClaudeUsageError } from "#src/client/providers/index.ts";
 
 type Fetch = NonNullable<StreamOptions["fetch"]>;
 
@@ -30,3 +34,7 @@ export const weeklyLimitHit = () =>
 			},
 		},
 	);
+
+const unread = Effect.fail(ClaudeUsageError.make({ message: "this test reads no meters" }));
+
+export const noMeters = Layer.mock(ClaudeUsage)({ plan: () => unread, probe: () => unread });

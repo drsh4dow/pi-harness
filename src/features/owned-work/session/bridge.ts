@@ -25,8 +25,8 @@ import {
 } from "#src/client/control-socket/index.ts";
 import type { PiHost } from "#src/client/pi/index.ts";
 import { wrapChecks } from "#src/features/checks/index.ts";
-import type { Caller } from "#src/features/owned-work/brief/index.ts";
 import { Ledger, Out, Waiting } from "#src/features/owned-work/ledger/index.ts";
+import type { ModelCaller } from "#src/features/owned-work/models.ts";
 import { WorkRef } from "#src/features/owned-work/work.ts";
 import type { ConfirmMerge } from "./confirm-merge.ts";
 import { WaitParams, waitTimeout } from "./params.ts";
@@ -39,13 +39,12 @@ interface Reply {
 
 const refused = (error: string, message: string): Reply => ({ isError: true, details: { error, message } });
 
-export type BridgeContext = Caller & Pick<ExtensionContext, "hasPendingMessages">;
+export type BridgeContext = ModelCaller & Pick<ExtensionContext, "hasPendingMessages">;
 
 const callerIn = (ctx: BridgeContext, cwd: string): BridgeContext => ({
 	cwd,
 	model: ctx.model,
 	modelRegistry: ctx.modelRegistry,
-	sessionManager: ctx.sessionManager,
 	hasPendingMessages: () => ctx.hasPendingMessages(),
 });
 

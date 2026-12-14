@@ -1,9 +1,7 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
 import type { ExtensionContext, ModelRegistry } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
-import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import * as Function from "effect/Function";
 import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
@@ -13,9 +11,9 @@ import * as Str from "effect/String";
 import { agyBaseModel, agyProvider } from "#src/client/agy/index.ts";
 import { antigravityUsage } from "#src/client/providers/index.ts";
 import { type PlanReader, accountOf, roomiestAccount } from "#src/features/claude-accounts/index.ts";
-import { BadDelegate, type Brief } from "./work.ts";
+import { BadDelegate } from "./work.ts";
 
-export type ModelKey = `${string}/${string}`;
+type ModelKey = `${string}/${string}`;
 
 type RegistryEntry = Pick<Model<Api>, "provider" | "id">;
 
@@ -24,7 +22,7 @@ export const modelKeyOf = ({ provider, id }: RegistryEntry) => `${provider}/${id
 const sameEntry = (entry: RegistryEntry) => (other: RegistryEntry) =>
 	other.provider === entry.provider && other.id === entry.id;
 
-export const splitAtFirstSlash = (key: ModelKey): RegistryEntry => {
+const splitAtFirstSlash = (key: ModelKey): RegistryEntry => {
 	const [provider, ...id] = Str.split(key, "/");
 
 	return { provider, id: Arr.join(id, "/") };
@@ -32,149 +30,34 @@ export const splitAtFirstSlash = (key: ModelKey): RegistryEntry => {
 
 export const runsOnAgy = ({ provider }: Pick<RegistryEntry, "provider">): boolean => provider === agyProvider;
 
-const acpModel: RegistryEntry = { provider: agyProvider, id: agyBaseModel };
+export const aliases = {
+	astra: { provider: "openai-codex", id: "gpt-6.3-astra" },
+	neon: { provider: agyProvider, id: agyBaseModel },
+	opus: { provider: "ultra-a", id: "claude-opus-5-5" },
+} as const satisfies Record<string, RegistryEntry>;
 
-const directNeon: RegistryEntry = { provider: "google-ai-ultra", id: agyBaseModel };
+export const thinkingLevels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 
-type Route = "direct" | "acp";
-
-interface Routed {
-	readonly role: Brief["role"];
-	readonly model: RegistryEntry;
-}
-
-const routeOf = ({ role, model }: Routed): Result.Result<Route, BadDelegate> => {
-	if (runsOnAgy(model) && model.id !== agyBaseModel) {
-		return Result.fail(
-			BadDelegate.make({
-				why: `model ${modelKeyOf(model)} runs on agy, which runs only ${modelKeyOf(acpModel)}: name it, \`lead\` or another model`,
-			}),
-		);
-	}
-
-	if (runsOnAgy(model) || (role === "leaf" && sameEntry(directNeon)(model))) {
-		return Result.succeed("acp");
-	}
-
-	return Result.succeed("direct");
-};
-
-export const routesOverAcp = (routed: Routed): boolean => Result.getOrElse(routeOf(routed), () => "direct") === "acp";
-
-const isModelKey = (name: string): name is ModelKey => Str.includes("/")(name);
-
-export type ModelName = Data.TaggedEnum<{
-	Alias: { readonly alias: string };
-	Spelled: { readonly key: ModelKey };
-}>;
-
-export const ModelName = Data.taggedEnum<ModelName>();
-
-export const modelNameOf = (name: string): ModelName =>
-	isModelKey(name) ? ModelName.Spelled({ key: name }) : ModelName.Alias({ alias: name });
-
-export const DelegateThinking = Schema.Literals(["high", "medium"]);
+export const DelegateThinking = Schema.Literals(thinkingLevels);
 
 export type DelegateThinking = typeof DelegateThinking.Type;
-
-type AliasThinking = DelegateThinking | "xhigh";
-
-export interface Alias {
-	readonly provider: string;
-	readonly id: string;
-	readonly thinking: AliasThinking;
-	readonly use: string;
-}
-
-export interface ModelTable {
-	readonly aliases: Readonly<Record<string, Alias>>;
-	readonly panel: ReadonlyArray<string>;
-}
-
-type Aliases = Readonly<Record<string, Alias> & Record<ModelKey, never>>;
-
-export const aliases = {
-	lead: {
-		provider: "antigravity",
-		id: "gemini-4-neon",
-		thinking: "xhigh",
-		use: "Neon over agy (deletion, cuts, simplification, optimization, or general work)",
-	},
-	architect: {
-		provider: "openai-codex",
-		id: "gpt-6.3-astra",
-		thinking: "high",
-		use: "Astra (general engineering, design, or specs; not accepted by `reviews`)",
-	},
-	code: {
-		provider: "ultra-a",
-		id: "claude-opus-5-5",
-		thinking: "high",
-		use: "Opus at high thinking (independent review, implementation, debugging, research, or verification)",
-	},
-	mechanical: {
-		provider: "ultra-a",
-		id: "claude-opus-5-5",
-		thinking: "medium",
-		use: "Opus at medium thinking (bounded local edits or fixed transformations)",
-	},
-} as const satisfies Aliases;
-
-const panel = ["lead", "architect", "code"] as const satisfies ReadonlyArray<keyof typeof aliases>;
-
-export const modelTable: ModelTable = { aliases, panel };
 
 export type ModelCaller = Pick<ExtensionContext, "model" | "cwd"> & {
 	readonly modelRegistry: PlanReader & Pick<ModelRegistry, "hasConfiguredAuth">;
 };
 
-export const modelDescription = (table: ModelTable) => {
-	const entries = Rec.toEntries(table.aliases);
+const choices = Arr.map(Rec.toEntries(aliases), ([alias, model]) => `\`${alias}\` (${modelKeyOf(model)})`);
 
-	const named = Arr.map(
-		entries,
-		([alias, { provider, id, thinking, use }]) => `\`${alias}\` (${provider}/${id}, ${thinking}) for ${use}`,
-	);
+export const modelChoices = `a \`provider/id\` or an alias: ${Arr.join(choices, ", ")}`;
 
-	const sentences = [
-		`\`provider/id\`, or an alias: ${Arr.join(named, "; ")}.`,
-		"It overrides an instructions file's model, and is required when the file names none.",
-		"Aliases route to their mapped model without silently substituting another family. `reviews` accepts `lead` or `code` (not Astra).",
-		`The panel: ${Arr.join(table.panel, ", ")}.`,
-	];
+const isModelKey = (name: string): name is ModelKey => Str.includes("/")(name);
 
-	return Arr.join(sentences, " ");
-};
-
-export const aliasThinking: {
-	(name: ModelName): (table: ModelTable) => Option.Option<AliasThinking>;
-	(table: ModelTable, name: ModelName): Option.Option<AliasThinking>;
-} = Function.dual(2, (table: ModelTable, name: ModelName): Option.Option<AliasThinking> =>
-	ModelName.$match(name, {
-		Spelled: () => Option.none(),
-		Alias: ({ alias }) => Option.map(Rec.get(table.aliases, alias), (entry) => entry.thinking),
-	}),
-);
-
-const aliasedModel = (ctx: ModelCaller, { provider: home, id }: Alias) => {
-	const registry = ctx.modelRegistry.getAll();
-
-	const own = Option.filter(
-		Option.fromUndefinedOr(ctx.model),
-		(caller) =>
-			!runsOnAgy(caller) && Arr.some(registry, (model) => model.provider === caller.provider && model.id === id),
-	);
-
-	const provider = Option.match(own, { onNone: () => home, onSome: (model) => model.provider });
-
-	return { provider, id };
-};
-
-export const modelChoices = (table: ModelTable) => {
-	const named = Arr.map(Rec.keys(table.aliases), (alias) => `\`${alias}\``);
-
-	return `an alias (${Arr.join(named, ", ")}) or a \`provider/id\`, your own included`;
-};
+export const namedModel = (name: string): Effect.Effect<RegistryEntry, BadDelegate> =>
+	isModelKey(name)
+		? Effect.succeed(splitAtFirstSlash(name))
+		: Effect.fromOption(Rec.get<string, RegistryEntry>(aliases, name), () =>
+				BadDelegate.make({ why: `${name} is not an alias: name ${modelChoices}` }),
+			);
 
 const registeredAs = (ctx: ModelCaller, key: ModelKey) => {
 	const matches = Arr.filter(ctx.modelRegistry.getAll(), (model) => modelKeyOf(model) === key);
@@ -198,35 +81,19 @@ const registeredAs = (ctx: ModelCaller, key: ModelKey) => {
 	);
 };
 
-const resolvedOf = (ctx: ModelCaller, table: ModelTable, name: ModelName) =>
-	ModelName.$match(name, {
-		Spelled: ({ key }) =>
-			Effect.map(registeredAs(ctx, key), (model) => ({
-				spelled: Option.some(model.provider),
-				named: model,
-				model,
-				whyClause: "",
-			})),
-		Alias: ({ alias }) =>
-			Effect.fromOption(Rec.get(table.aliases, alias), () =>
-				BadDelegate.make({ why: `${alias} is not an alias: name ${modelChoices(table)}` }),
-			).pipe(
-				Effect.map((entry) => ({
-					spelled: Option.none<string>(),
-					named: { provider: entry.provider, id: entry.id },
-					model: aliasedModel(ctx, entry),
-					whyClause: `, which the alias ${alias} names,`,
-				})),
-			),
-	});
+const placedAlias = Effect.fn("placedAlias")(function* (ctx: ModelCaller, model: RegistryEntry) {
+	const parent = ctx.model;
 
-type Resolved = Effect.Success<ReturnType<typeof resolvedOf>>;
+	const sharesModel =
+		parent !== undefined &&
+		!runsOnAgy(parent) &&
+		Arr.some(ctx.modelRegistry.getAll(), (other) => other.provider === parent.provider && other.id === model.id);
 
-const placementOf = Effect.fn("placementOf")(function* (ctx: ModelCaller, { spelled, model }: Resolved) {
-	const account = accountOf(model.provider);
+	const provider = sharesModel ? parent.provider : model.provider;
+	const account = accountOf(provider);
 
-	if (Option.isSome(spelled) || Option.isNone(account)) {
-		return model;
+	if (Option.isNone(account)) {
+		return { provider, id: model.id };
 	}
 
 	const roomiest = yield* roomiestAccount({ registry: ctx.modelRegistry, from: account.value, id: model.id });
@@ -234,9 +101,28 @@ const placementOf = Effect.fn("placementOf")(function* (ctx: ModelCaller, { spel
 	return { provider: roomiest.id, id: model.id };
 });
 
-const directModelOf = Effect.fn("directModelOf")(function* (ctx: ModelCaller, resolved: Resolved) {
-	const { whyClause } = resolved;
-	const model = yield* placementOf(ctx, resolved);
+export const modelOf = Effect.fn("modelOf")(function* (ctx: ModelCaller, name: string) {
+	const spelled = isModelKey(name);
+	const named = yield* spelled ? registeredAs(ctx, name) : namedModel(name);
+	const whyClause = spelled ? "" : `, which the alias ${name} names,`;
+
+	if (runsOnAgy(named)) {
+		if (named.id !== agyBaseModel) {
+			return yield* BadDelegate.make({
+				why: `model ${modelKeyOf(named)} runs on agy, which runs only ${modelKeyOf(aliases.neon)}: name it, \`neon\` or another model`,
+			});
+		}
+
+		yield* Effect.mapError(antigravityUsage, ({ message }) =>
+			BadDelegate.make({
+				why: `a delegate on model ${modelKeyOf(named)}${whyClause} runs on agy, which could not start: ${message}: install agy and log in, or name another model`,
+			}),
+		);
+
+		return named;
+	}
+
+	const model = spelled ? named : yield* placedAlias(ctx, named);
 	const key = modelKeyOf(model);
 	const registry = ctx.modelRegistry.getAll();
 	const { provider } = model;
@@ -266,28 +152,4 @@ const directModelOf = Effect.fn("directModelOf")(function* (ctx: ModelCaller, re
 	}
 
 	return model;
-});
-
-const agyPreflight = ({ named, whyClause }: Resolved) =>
-	Effect.mapError(antigravityUsage, ({ message }) =>
-		BadDelegate.make({
-			why: `a delegate on model ${modelKeyOf(named)}${whyClause} runs on agy, which could not start: ${message}: install agy and log in, or name another model`,
-		}),
-	);
-
-export const modelOf = Effect.fn("modelOf")(function* (
-	ctx: ModelCaller,
-	table: ModelTable,
-	{ name, role }: { readonly name: ModelName; readonly role: Brief["role"] },
-) {
-	const resolved = yield* resolvedOf(ctx, table, name);
-	const route = yield* Effect.fromResult(routeOf({ role, model: resolved.named }));
-
-	if (route === "direct") {
-		return yield* directModelOf(ctx, resolved);
-	}
-
-	yield* agyPreflight(resolved);
-
-	return acpModel;
 });

@@ -379,15 +379,15 @@ const callsOf =
 
 export const mergeCallsOf = callsOf("pr", "merge");
 
-const publishing = new Set(["pr create", "pr merge", "stack push", "stack merge"]);
+const allowedReads = new Set(["pr view", "pr diff"]);
 
-const publishes = ({ tool, argv }: typeof OutsideCall.Type) =>
-	tool === "git" || publishing.has(Arr.join(Arr.take(argv, 2), " "));
+const notPrRead = ({ tool, argv }: typeof OutsideCall.Type) =>
+	tool === "git" || !allowedReads.has(Arr.join(Arr.take(argv, 2), " "));
 
-export const publishedBy = Effect.fn("publishedBy")(function* (fakes: FakeClients) {
+export const outsideExceptPrReads = Effect.fn("outsideExceptPrReads")(function* (fakes: FakeClients) {
 	const outside = yield* rowsIn(`${fakes.stateDir}/outside-trace.jsonl`, (line) => decodeOutsideCall(line));
 
-	return Arr.map(Arr.filter(outside, publishes), ({ tool, argv }): ReadonlyArray<string> => [tool, ...argv]);
+	return Arr.map(Arr.filter(outside, notPrRead), ({ tool, argv }): ReadonlyArray<string> => [tool, ...argv]);
 });
 
 export const viewCallsOf = callsOf("pr", "view");

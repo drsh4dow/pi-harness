@@ -32,14 +32,7 @@ test("a line that names Cursor's Task tool, a pstack skill or a .cursor path is 
 	expect(Arr.map(hitsIn("f.md", text), Str.slice(0, 7))).toEqual(["f.md:1:", "f.md:3:", "f.md:4:"]);
 });
 
-const promptFolders = [
-	"agent/skills",
-	"agent/instructions",
-	"agent/roles",
-	"agent/references",
-	"agent/playbooks",
-	"features",
-];
+const promptFolders = ["agent/skills", "agent/instructions", "agent/references", "agent/playbooks", "features"];
 
 const isPromptFile = (file: string) => Str.endsWith(".md")(file) && !Str.includes("node_modules")(file);
 
@@ -83,7 +76,7 @@ test("a playbook and a reference file in its subfolder are scanned", () =>
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
-test("no skill, instructions file, role file, reference or playbook names a tool, path or skill of another harness", () =>
+test("no skill, instructions file, reference or playbook names a tool, path or skill of another harness", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const hits = yield* hitsUnder(harness);

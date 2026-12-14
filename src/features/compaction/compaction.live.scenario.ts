@@ -57,7 +57,7 @@ const report = (run: Run, who: string, compactions: ReadonlyArray<Compaction>) =
 		);
 	});
 
-const leafTask = (marker: string, files: ReadonlyArray<string>) => [
+const workerTask = (marker: string, files: ReadonlyArray<string>) => [
 	`This is a test of context compaction. Your marker line: ${marker}`,
 	`Use the read tool on each of these files, one call per turn, in this order, and write no text between the calls: ${Arr.join(files, ", ")}.`,
 	"Each is in your working folder. After the last one, without using any tool, reply with only your marker line, exactly as written above.",
@@ -66,7 +66,7 @@ const leafTask = (marker: string, files: ReadonlyArray<string>) => [
 const startLeaf = (run: Run, project: string) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
-		const marker = yield* markerOf("leaf-marker");
+		const marker = yield* markerOf("worker-marker");
 		const files = Arr.makeBy(10, (index) => `filler-${String(index + 1)}.txt`);
 
 		yield* Effect.forEach(files, (file, index) =>
@@ -78,8 +78,8 @@ const startLeaf = (run: Run, project: string) =>
 					"Do these two things, then end your turn without waiting for anything.",
 					"1. Use the write tool to create ~/.local/state/pi-agent/demo/work/STATE.md with exactly the line `# Demo`, a blank line, and these lines.",
 					Str.trimEnd(stateTemplate),
-					`2. Use the delegate tool to start one leaf named reader on the model ${model}. Its task message is the following three lines, copied exactly:`,
-					...leafTask(marker, files),
+					`2. Use the delegate tool to start one worker named reader on the model ${model}. Its task message is the following three lines, copied exactly:`,
+					...workerTask(marker, files),
 				],
 				"\n",
 			),
@@ -88,7 +88,7 @@ const startLeaf = (run: Run, project: string) =>
 		return marker;
 	});
 
-const leafDone = (marker: string) => (entries: ReadonlyArray<SessionEntry>) => {
+const workerDone = (marker: string) => (entries: ReadonlyArray<SessionEntry>) => {
 	const answered = Arr.some(
 		entries,
 		(entry) =>
@@ -111,34 +111,34 @@ const bounded = (run: Run, compactions: ReadonlyArray<Compaction>) =>
 
 		yield* run.check(
 			thirdSize <= firstSize * rewordingSlack,
-			`without its file lists, the leaf's third summary is at most ${String(rewordingSlack)} times its first (${String(thirdSize)} against ${String(firstSize)})`,
+			`without its file lists, the worker's third summary is at most ${String(rewordingSlack)} times its first (${String(thirdSize)} against ${String(firstSize)})`,
 		);
 		yield* run.check(
 			Arr.isReadonlyArrayNonEmpty(firstRead) && Arr.every(firstRead, (file) => Arr.contains(lastRead, file)),
-			`the leaf's last compaction still lists the files its first one listed (${Arr.join(lastRead, ", ")})`,
+			`the worker's last compaction still lists the files its first one listed (${Arr.join(lastRead, ", ")})`,
 		);
 	});
 
-const leafCompacts = (run: Run, project: string) =>
+const workerCompacts = (run: Run, project: string) =>
 	Effect.gen(function* () {
 		const marker = yield* startLeaf(run, project);
 
-		const leaf = yield* run.waitFor("the leaf's answer after three compactions", "15 minutes", ({ delegates }) =>
-			Arr.findFirst(delegates, ({ entries }) => leafDone(marker)(entries)),
+		const worker = yield* run.waitFor("the worker's answer after three compactions", "15 minutes", ({ delegates }) =>
+			Arr.findFirst(delegates, ({ entries }) => workerDone(marker)(entries)),
 		);
 
-		const compactions = compactionsIn(leaf);
+		const compactions = compactionsIn(worker);
 		const last = compactions.at(-1);
 
-		yield* report(run, "leaf", compactions);
+		yield* report(run, "worker", compactions);
 		yield* bounded(run, compactions);
 		yield* run.check(
 			Arr.every(compactions, ({ summary }) => Str.includes("<task>")(summary) && Str.includes(marker)(summary)),
-			"every leaf summary carries the task message with its marker line",
+			"every worker summary carries the task message with its marker line",
 		);
 		yield* run.check(
-			last !== undefined && !keptHolds({ entries: leaf, last, text: marker }),
-			"no entry pi kept after the leaf's last compaction holds its marker, so its answer quotes the summary",
+			last !== undefined && !keptHolds({ entries: worker, last, text: marker }),
+			"no entry pi kept after the worker's last compaction holds its marker, so its answer quotes the summary",
 		);
 	});
 
@@ -244,7 +244,7 @@ scenario({
 		Effect.gen(function* () {
 			const project = yield* run.exec(["pwd"]);
 
-			yield* leafCompacts(run, Str.trim(project.output));
+			yield* workerCompacts(run, Str.trim(project.output));
 			yield* rootCompacts(run, 1);
 
 			const compactions = yield* rootCompacts(run, 2);

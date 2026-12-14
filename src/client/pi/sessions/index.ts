@@ -43,5 +43,3 @@ export class SessionUnwritable extends Schema.TaggedError<SessionUnwritable, { r
 		why: Schema.String,
 	},
 ) {}
-
-export const stepsFileOf = ({ dir, id }: Pick<SessionAddress, "dir" | "id">) => `${dir}/${id}.steps.md`;
