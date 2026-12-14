@@ -1,41 +1,28 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { stubTools } from "./stub-tools.fixture.ts";
 
 const script = join(import.meta.dir, "headless-root.sh");
 const folders: string[] = [];
 
-const executable = (path: string, body: string) => {
-	writeFileSync(path, `#!/bin/sh\n${body}\n`);
-	chmodSync(path, 0o755);
-};
-
 const world = () => {
 	const root = mkdtempSync(join(tmpdir(), "headless-root-"));
 	folders.push(root);
-	const bin = join(root, "bin");
-	mkdirSync(bin);
-	executable(
-		join(bin, "herdr-core"),
-		`mkdir -p "$(dirname "$HC_SOCKET")"\necho $$ >"$XDG_RUNTIME_DIR/core.pid"\nexec ${process.execPath} -e 'Bun.listen({ unix: process.env.HC_SOCKET, socket: { data() {} } })'`,
-	);
-	executable(join(bin, "hc"), `kill "$(cat "$XDG_RUNTIME_DIR/core.pid")"`);
-	executable(join(bin, "pi"), `realpath "$HOME/.pi/agent/marker" "$PI_CODING_AGENT_DIR/marker"`);
 	const agent = join(root, "agent");
 	mkdirSync(agent);
-	writeFileSync(join(agent, "marker"), "");
 	const project = join(root, "project");
 	mkdirSync(project);
 	writeFileSync(join(root, "prompt.txt"), "hello\n");
-	return { root, bin, agent, project, run: join(root, "run") };
+	return { root, agent, project, run: join(root, "run"), ...stubTools(root) };
 };
 
 const headlessRoot = (w: ReturnType<typeof world>) => {
 	const done = spawnSync("sh", [script, w.agent, w.project, join(w.root, "prompt.txt"), w.run, "30"], {
 		encoding: "utf8",
-		env: { ...process.env, PATH: `${w.bin}:${process.env.PATH}` },
+		env: w.env,
 	});
 	return { status: done.status, output: done.stdout + done.stderr };
 };
@@ -48,11 +35,10 @@ afterEach(() => {
 
 test("a root reaches its agent folder through ~/.pi/agent as through PI_CODING_AGENT_DIR, on every launch in a run folder", () => {
 	const w = world();
-	const marker = join(w.agent, "marker");
 	expect(headlessRoot(w).output).toContain("exit 0");
-	expect(reply(w)).toBe(`${marker}\n${marker}\n`);
+	expect(reply(w)).toBe(`${w.agent}\n${w.agent}\n`);
 	expect(headlessRoot(w).output).toContain("exit 0");
-	expect(reply(w)).toBe(`${marker}\n${marker}\n`);
+	expect(reply(w)).toBe(`${w.agent}\n${w.agent}\n`);
 });
 
 test("a run folder whose ~/.pi/agent holds another agent folder is refused before pi starts, and the other folder stays", () => {
