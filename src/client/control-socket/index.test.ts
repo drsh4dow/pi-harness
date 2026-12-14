@@ -8,7 +8,17 @@ import * as Latch from "effect/Latch";
 import * as Schema from "effect/Schema";
 
 import { run, scratchFolder } from "#devtools/testing/index.ts";
-import { ControlReply, ControlRequest, controlSocketOf, listen, ownProcess, request } from "./index.ts";
+import {
+	ConfirmMergeReply,
+	ConfirmMergeRequest,
+	ControlReply,
+	ControlRequest,
+	confirmMerge,
+	controlSocketOf,
+	listen,
+	ownProcess,
+	request,
+} from "./index.ts";
 
 const scratch = scratchFolder("pi-control-socket");
 
@@ -213,6 +223,107 @@ test("a peer that hangs up before its reply aborts the signal its handler holds"
 
 			yield* handling.await;
 			yield* Fiber.interrupt(peer);
+			yield* hungUp.await;
+		}),
+	));
+
+const target = {
+	repo: "o/r",
+	url: "https://github.com/o/r/pull/7",
+	number: 7,
+	base: "main",
+	head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+	method: "squash",
+} as const;
+
+const confirmedBy = (reply: ConfirmMergeReply) =>
+	Effect.gen(function* () {
+		const path = freshPath();
+		const seen: Array<ConfirmMergeRequest> = [];
+
+		yield* listen({
+			path,
+			handle: (line) =>
+				Effect.gen(function* () {
+					const asked = yield* Schema.decodeEffect(ConfirmMergeRequest)(line);
+
+					seen.push(asked);
+
+					return yield* Schema.encodeEffect(ConfirmMergeReply)(reply);
+				}).pipe(Effect.orDie),
+		});
+
+		const got = yield* confirmMerge({ path, target });
+
+		return { got, seen };
+	});
+
+test("a merge confirmation crosses the socket as its own request, and the confirmed reply comes back decoded", () =>
+	run(
+		Effect.gen(function* () {
+			const confirmed = { kind: "confirm-merge", decision: "confirmed" } as const;
+
+			const exchanged = yield* confirmedBy(confirmed);
+
+			expect(exchanged).toEqual({
+				got: confirmed,
+				seen: [{ kind: "confirm-merge", target }],
+			});
+		}),
+	));
+
+test("a denied merge confirmation comes back with its reason", () =>
+	run(
+		Effect.gen(function* () {
+			const denied = { kind: "confirm-merge", decision: "denied", why: "the human typed 8" } as const;
+			const { got } = yield* confirmedBy(denied);
+
+			expect(got).toEqual(denied);
+		}),
+	));
+
+test.each([
+	{ name: "an older pi's ow reply", reply: '{"isError":false,"details":{}}' },
+	{ name: "a reply with no decision", reply: '{"kind":"confirm-merge"}' },
+	{ name: "a denial with no reason", reply: '{"kind":"confirm-merge","decision":"denied"}' },
+	{ name: "an unknown decision", reply: '{"kind":"confirm-merge","decision":"yes"}' },
+	{ name: "a line that is no JSON", reply: "confirmed" },
+])("a merge confirmation answered with $name fails with a ControlSocketError", ({ reply }) =>
+	run(
+		Effect.gen(function* () {
+			const path = freshPath();
+
+			yield* listen({ path, handle: () => Effect.succeed(reply) });
+
+			const failure = yield* Effect.flip(confirmMerge({ path, target }));
+
+			expect(failure._tag).toBe("ControlSocketError");
+		}),
+	),
+);
+
+test("a merge confirmation whose asker hangs up aborts the signal the confirming handler holds", () =>
+	run(
+		Effect.gen(function* () {
+			const path = freshPath();
+			const handling = yield* Latch.make();
+			const hungUp = yield* Latch.make();
+
+			yield* listen({
+				path,
+				handle: (_line, peerGone) => {
+					peerGone.addEventListener("abort", () => {
+						hungUp.openUnsafe();
+					});
+
+					return Effect.andThen(handling.open, Effect.never);
+				},
+			});
+
+			const asker = yield* Effect.forkChild(confirmMerge({ path, target }));
+
+			yield* handling.await;
+			yield* Fiber.interrupt(asker);
 			yield* hungUp.await;
 		}),
 	));

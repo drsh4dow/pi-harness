@@ -11,6 +11,7 @@ import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
 import { exchange } from "#src/client/line-socket/index.ts";
+import { ConfirmMergeReply, ConfirmMergeRequest, type ConfirmMergeTarget } from "./wire.ts";
 
 export class ControlSocketError extends Schema.TaggedError<ControlSocketError, { readonly brand: unique symbol }>()(
 	"ControlSocketError",
@@ -19,7 +20,7 @@ export class ControlSocketError extends Schema.TaggedError<ControlSocketError, {
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-interface Owner {
+export interface Owner {
 	readonly pid: number;
 	readonly uid: number;
 }
@@ -118,3 +119,20 @@ export const request = (sent: { readonly path: string; readonly line: string }) 
 			Effect.fromOption(() => ControlSocketError.make({ path: sent.path, why: "closed before it replied" })),
 		),
 	);
+
+export const confirmMerge = ({ path, target }: { readonly path: string; readonly target: ConfirmMergeTarget }) =>
+	Effect.gen(function* () {
+		const line = yield* Schema.encodeEffect(ConfirmMergeRequest)({ kind: "confirm-merge", target }).pipe(
+			Effect.mapError(({ message }) =>
+				ControlSocketError.make({ path, why: `the merge target does not encode: ${message}` }),
+			),
+		);
+
+		const replied = yield* request({ path, line });
+
+		return yield* Schema.decodeEffect(ConfirmMergeReply)(replied).pipe(
+			Effect.mapError(({ message }) =>
+				ControlSocketError.make({ path, why: `pi's reply is not a merge confirmation: ${message}` }),
+			),
+		);
+	});
