@@ -71,6 +71,12 @@ test("an indented code sample cannot hide later progress or actions", () => {
   expect(waitingCount(text)).toBe(1);
 });
 
+test("Trace skips nested examples but keeps real steps at the same indentation", () => {
+  const text = "## Progress\n- [ ] Real.\n  - Example:\n\n    ```md\n    - [ ] Fake.\n    ```\n    - [x] Done.\n    ~~~\n- [ ] Next.";
+
+  expect(stepStates(text)).toEqual([[null, ["open", "text", "done", "open"]]]);
+});
+
 test("fenced checkboxes and headings cannot add legacy steps or end an action", () => {
   const text = "## Waiting on you\n~~~md\n## Steps\n- **Example.**\n~~~\n- **Reply.**\n## Steps\n```\n- [ ] Example.\n```\n";
   expect(waitingCount(text)).toBe(1);
