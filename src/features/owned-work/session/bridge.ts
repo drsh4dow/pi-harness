@@ -28,6 +28,7 @@ import { wrapChecks } from "#src/features/checks/index.ts";
 import { Ledger, Out, Waiting } from "#src/features/owned-work/ledger/index.ts";
 import type { ModelCaller } from "#src/features/owned-work/models.ts";
 import { WorkRef } from "#src/features/owned-work/work.ts";
+import type { selectWork } from "#src/features/state-folder/index.ts";
 import type { ConfirmMerge } from "./confirm-merge.ts";
 import { WaitParams, waitTimeout } from "./params.ts";
 import type { Registered } from "./tools.ts";
@@ -105,7 +106,11 @@ const checkBin = `${import.meta.dirname}/../../../../agent/bin/check`;
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-const routesTo = ({ watch, serve, group, cancel, delegate }: Registered, env: Env): Record<ControlTool, Route> => {
+const routesTo = (
+	{ watch, serve, group, cancel, delegate }: Registered,
+	env: Env,
+	selection: Bridged["selection"],
+): Record<ControlTool, Route> => {
 	const throughChecks = wrapChecks({ bin: checkBin, env });
 
 	return {
@@ -130,6 +135,11 @@ const routesTo = ({ watch, serve, group, cancel, delegate }: Registered, env: En
 					Effect.promise(() => tool.execute(callId, params, signal, undefined, ctx)),
 				),
 		}),
+		select_work: Option.match(selection, {
+			onNone: () => () => Effect.succeed(refused("NotPrimary", "Only the primary selects work.")),
+			onSome: (tool) =>
+				valid(tool.parameters, ({ signal }, params) => Effect.promise(() => tool.execute(callId, params, signal))),
+		}),
 		wait: peeked,
 		ls: listed,
 	};
@@ -138,6 +148,7 @@ const routesTo = ({ watch, serve, group, cancel, delegate }: Registered, env: En
 interface Bridged {
 	readonly ctx: BridgeContext;
 	readonly tools: Registered;
+	readonly selection: Option.Option<ReturnType<typeof selectWork>>;
 	readonly env: Env;
 	readonly confirm: Option.Option<ConfirmMerge>;
 }
@@ -160,8 +171,8 @@ const confirmed = (confirm: Option.Option<ConfirmMerge>, target: ConfirmMergeTar
 		Effect.flatMap((reply) => Effect.orDie(Schema.encodeEffect(ConfirmMergeReply)(reply))),
 	);
 
-const answer = ({ ctx, tools, env, confirm }: Bridged) => {
-	const routes = routesTo(tools, env);
+const answer = ({ ctx, tools, env, confirm, selection }: Bridged) => {
+	const routes = routesTo(tools, env, selection);
 
 	const controlled = (line: string, signal: AbortSignal) =>
 		Schema.decodeEffect(ControlRequest)(line).pipe(

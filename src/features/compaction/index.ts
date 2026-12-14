@@ -9,12 +9,11 @@ import {
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { agyProvider } from "#src/client/agy/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
-import { StateFolder, stateFolderLayer } from "#src/client/state-folder/index.ts";
+import { readState } from "#src/client/state-folder/index.ts";
 import { selfFromEnv } from "#src/features/owned-work/index.ts";
 import { lastFolder } from "#src/features/state-folder/index.ts";
 import {
@@ -63,11 +62,20 @@ const anchorOf = Effect.fn("anchorOf")(
 			return Option.none();
 		}
 
-		const stateFolder = yield* StateFolder;
 		const path = `${folder.value}/STATE.md`;
-		const text = yield* stateFolder.text(path);
+		const unavailable = (reason: string) => Anchor.Unavailable({ path, reason });
 
-		return Option.some(Anchor.State({ path, text }));
+		const anchor = yield* readState(env["HOME"] ?? "", folder.value).pipe(
+			Effect.match({
+				onFailure: unavailable,
+				onSuccess: Option.match({
+					onNone: () => unavailable("file missing"),
+					onSome: (text: string) => Anchor.State({ path, text }),
+				}),
+			}),
+		);
+
+		return Option.some(anchor);
 	},
 	Effect.catchCause((cause) =>
 		Effect.as(
@@ -217,7 +225,7 @@ export const compaction =
 			handler: (event: SessionBeforeCompactEvent, ctx: Caller) => Promise<SessionBeforeCompactResult>,
 		) => void;
 	}) => {
-		const host = stateFolderLayer.pipe(Layer.provideMerge(NodeServices.layer), piHost);
+		const host = piHost(NodeServices.layer);
 
 		pi.on("session_before_compact", (event, ctx) => {
 			if (ctx.model?.provider === agyProvider) {

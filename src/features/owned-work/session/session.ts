@@ -51,6 +51,7 @@ import { Ledger, ledgerLayer } from "#src/features/owned-work/ledger/index.ts";
 import { firstRefAfter } from "#src/features/owned-work/recorded.ts";
 import type { Settled } from "#src/features/owned-work/work.ts";
 import { publishAllowed } from "#src/features/publish/index.ts";
+import { selectWork } from "#src/features/state-folder/index.ts";
 import { Bridge, type BridgeContext } from "./bridge.ts";
 import {
 	type ConfirmContext,
@@ -176,6 +177,14 @@ const sessionOf = (pi: SessionPi, start: Start) =>
 		const dir = yield* directoryOf(self, ctx, env);
 		const tools = Tools.register(pi, session.host, self, { dir }, readOnly);
 
+		const selection = Self.$is("Root")(self)
+			? Option.some(selectWork({ env, pi, session: ctx.sessionManager, host: session.host }))
+			: Option.none();
+
+		for (const tool of Option.toArray(selection)) {
+			pi.registerTool(tool);
+		}
+
 		const runsOw = Self.$is("Root")(self) || Option.exists(agySessionInPi(env), AgySession.guards.Worker);
 
 		if (!runsOw) {
@@ -193,7 +202,7 @@ const sessionOf = (pi: SessionPi, start: Start) =>
 
 		const confirm = Self.$is("Root")(self) ? Option.some(confirmMergeIn({ runs: session.runs, ctx })) : Option.none();
 
-		return yield* Bridge.opened({ host: session.host, path, ctx, tools, env, confirm }).pipe(
+		return yield* Bridge.opened({ host: session.host, path, ctx, tools, env, confirm, selection }).pipe(
 			Effect.map(({ close }): Session => ({ ...session, closeBridge: close })),
 			Effect.catchTag("ControlSocketError", unbridged),
 		);

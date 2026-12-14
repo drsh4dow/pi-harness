@@ -1,47 +1,77 @@
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import type * as PlatformError from "effect/PlatformError";
+import * as Str from "effect/String";
 
-export type Fingerprint = ReadonlyMap<string, string>;
+const cap = 24_000;
 
-export class StateFolder extends Context.Service<
-	StateFolder,
-	{
-		readonly fingerprint: (folder: string) => Effect.Effect<Fingerprint>;
-		readonly bytes: (path: string) => Effect.Effect<Uint8Array, PlatformError.PlatformError>;
-		readonly text: (path: string) => Effect.Effect<string, PlatformError.PlatformError>;
-	}
->()("pi-harness/client/state-folder/StateFolder") {}
+export const stateRoot = (home: string) => `${home}/.local/state/pi-agent`;
 
-export const stateFolderLayer: Layer.Layer<StateFolder, never, FileSystem.FileSystem> = FileSystem.FileSystem.pipe(
-	Effect.map((fs) =>
-		StateFolder.of({
-			fingerprint: Effect.fn("fingerprint")(function* (folder: string) {
-				const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+export const validFolder = (home: string) => (folder: string) => {
+	const prefix = `${stateRoot(home)}/`;
+	const relative = Str.slice(prefix.length)(folder);
 
-				const stamps = yield* Effect.forEach(names, (name) =>
-					fs.stat(`${folder}/${name}`).pipe(
-						Effect.map((info) => {
-							const mtime = info.mtime.pipe(
-								Option.map((date) => date.getTime()),
-								Option.getOrUndefined,
-							);
+	return (
+		Str.startsWith("/")(home) &&
+		Str.startsWith(prefix)(folder) &&
+		/^[\w.-]+\/[\w.-]+$/u.test(relative) &&
+		!/(?:^|\/)\.{1,2}(?:\/|$)/u.test(relative)
+	);
+};
 
-							return `${String(info.size)} ${String(mtime)}`;
-						}),
-						Effect.orElseSucceed(() => ""),
-						Effect.map((stamp) => [name, stamp] as const),
-					),
-				);
+export const readState = Effect.fn("readState")(
+	function* (home: string, folder: string) {
+		if (!validFolder(home)(folder)) {
+			return yield* Effect.fail(`Expected project/work under ${stateRoot(home)}, got ${folder}`);
+		}
 
-				return new Map(stamps);
-			}),
-			bytes: (path) => fs.readFile(path),
-			text: (path) => fs.readFileString(path),
-		}),
-	),
-	Layer.effect(StateFolder),
+		const fs = yield* FileSystem.FileSystem;
+		const path = `${folder}/STATE.md`;
+		const root = stateRoot(home);
+		const [name] = Str.split("/")(Str.slice(root.length + 1)(folder));
+		const project = `${root}/${name}`;
+
+		const infoAt = (target: string) =>
+			fs.lstat(target).pipe(
+				Effect.asSome,
+				Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+			);
+
+		for (const dir of [root, project, folder]) {
+			const info = yield* infoAt(dir);
+
+			if (Option.isNone(info)) {
+				return Option.none<string>();
+			}
+
+			if (info.value.type !== "Directory") {
+				return yield* Effect.fail(`${dir} must be a directory, not ${info.value.type}`);
+			}
+		}
+
+		const file = yield* infoAt(path);
+
+		if (Option.isNone(file)) {
+			return Option.none<string>();
+		}
+
+		if (file.value.type !== "File") {
+			return yield* Effect.fail(`${path} must be a regular file, not ${file.value.type}`);
+		}
+
+		if (file.value.size > cap) {
+			return yield* Effect.fail(
+				`${path} is ${String(file.value.size)} bytes. Preserve the agreement and shorten the record to ${String(cap)} bytes for compaction.`,
+			);
+		}
+
+		const text = yield* fs.readFileString(path);
+
+		if (Str.isEmpty(Str.trim(text))) {
+			return yield* Effect.fail(`${path} is empty`);
+		}
+
+		return Option.some(text);
+	},
+	Effect.mapError((error) => (Str.isString(error) ? error : error.message)),
 );

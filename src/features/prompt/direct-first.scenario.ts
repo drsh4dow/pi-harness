@@ -7,7 +7,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { type Asked, type Run, TextPart, Turn, delegatesStarted, scenario, scripted } from "#devtools/driver/index.ts";
-import { entryKind, stateTemplate } from "#src/features/state-folder/index.ts";
+import { entryKind } from "#src/features/state-folder/index.ts";
 
 const terminal = "direct-root";
 
@@ -60,9 +60,14 @@ const reply = ({ last }: Asked) => {
 
 	if (Str.startsWith(recordPrompt)(last)) {
 		const folder = Str.slice(recordPrompt.length)(last);
-		const content = `# Demo ${recoveryMarker}\n\n${stateTemplate}`;
+		const content = `## Agreement\n${recoveryMarker}\n\n## Progress\nReady.`;
 
-		return Turn.Tools({ calls: [{ name: "write", input: { path: `${folder}/STATE.md`, content } }] });
+		return Turn.Tools({
+			calls: [
+				{ name: "select_work", input: { folder: "recovery/demo", mode: "start" } },
+				{ name: "write", input: { path: `${folder}/STATE.md`, content } },
+			],
+		});
 	}
 
 	return Turn.Text({ text: "done" });
@@ -258,10 +263,8 @@ const recorded = Effect.fn("recorded")(function* (run: Run, folder: string) {
 	);
 
 	const label = yield* stateLabel(run);
-	const broken = lastWith("breaks its rules");
 
 	yield* run.say({ stateEntry: entry.data });
-	yield* run.check(Option.isNone(broken), "the root's STATE.md passes its rules");
 	yield* run.check(
 		Option.contains(label, folder),
 		`the root's terminal is labelled with ${folder} (it is ${Option.getOrElse(label, () => "unlabelled")})`,
