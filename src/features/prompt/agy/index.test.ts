@@ -8,8 +8,7 @@ import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import { type Role, lastLevelGuideline, ownerGuidelines } from "#src/features/owned-work/index.ts";
-import { stateFileRules } from "#src/features/state-folder/index.ts";
+import { type Role, delegateGuidelines, lastLevelGuideline, ownerGuidelines } from "#src/features/owned-work/index.ts";
 import { agyPromptOf } from "./index.ts";
 
 const dir = scratchFolder("agy-prompt-test");
@@ -22,16 +21,9 @@ const skill = (name: string, audience: string) =>
 	`---\nname: ${name}\ndescription: Use for ${name}.\n${audience}---\nBody.`;
 
 const files = {
-	"agent/SYSTEM.md":
-		"You operate inside the harness.\n\n<codemode>\nWrap each `tools.bash` call in one codemode script.\n</codemode>\n\n<git>\nKeep history linear.\n</git>\n",
-	"agent/roles/root.md": "<role>\nYou are the root at the human's terminal.\n</role>",
+	"agent/SYSTEM.md": "You operate inside the harness.\n\n<git>\nKeep history linear.\n</git>\n",
 	"agent/roles/owner.md": "<role>\nYou are an owner.\n</role>",
 	"agent/roles/leaf.md": "<role>\nYou are a leaf on one bounded task.\n</role>",
-	"agent/principles/fix-root-causes.md": "---\nwhen: Debugging.\n---\nBody.",
-	"agent/principles/ask-the-operator.md":
-		"---\nwhen: Stuck on a choice only the operator can make.\nfor: [root, owner]\n---\nBody.",
-	"agent/playbooks/align.md": "---\nwhen: Settling a destination with the human.\nfor: [root]\n---\nBody.",
-	"agent/playbooks/review-lane.md": "---\nwhen: Reviewing one lane.\nfor: [leaf]\n---\nBody.",
 	"agent/skills/domain-modeling/SKILL.md": skill("domain-modeling", "for: [root]\n"),
 	"agent/skills/unslop/SKILL.md": skill("unslop", ""),
 	"project/.pi/skills/verify-app/SKILL.md": skill("verify-app", "for: [leaf]\n"),
@@ -42,6 +34,8 @@ const files = {
 };
 
 beforeAll(() => Promise.all(Arr.map(Rec.toEntries(files), ([file, text]) => Bun.write(`${dir}/${file}`, text))));
+
+const [firstDelegateGuideline] = delegateGuidelines;
 
 const promptFor = (role: Role, env: Readonly<Record<string, string>>) =>
 	Effect.map(agyPromptOf({ agentDir, cwd, env, role }), ({ prompt }) => prompt);
@@ -58,7 +52,7 @@ const missingFrom = (prompt: string, texts: ReadonlyArray<string>) =>
 const heldIn = (prompt: string, texts: ReadonlyArray<string>) =>
 	Arr.filter(texts, (text) => Str.includes(text)(prompt));
 
-test("a leaf's prompt is SYSTEM.md, its role file, its brief, its guides, the tools, then its skills, in that order", () =>
+test("a leaf's prompt is SYSTEM.md, its role file, its brief, the tools, then its skills, in that order", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const prompt = yield* leafPrompt;
@@ -69,9 +63,6 @@ test("a leaf's prompt is SYSTEM.md, its role file, its brief, its guides, the to
 				"<work>\nThe user's goal: Cap the retries.\n</work>",
 				"<project-facts>\nBuild with make.\n</project-facts>",
 				"<instructions>\nReview one diff.\n</instructions>",
-				"<guides>",
-				"- fix-root-causes: Debugging.",
-				"- review-lane: Reviewing one lane.",
 				"<tools>",
 				`<available_skills dir="${cwd}/.pi/skills">\n- verify-app: Use for verify-app.\n</available_skills>`,
 			];
@@ -90,26 +81,12 @@ test("a leaf's prompt is SYSTEM.md, its role file, its brief, its guides, the to
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
-test("a leaf's prompt holds no guide written only for a root or an owner, and no way to start delegates", () =>
+test("a leaf's prompt holds no skill written only for a root, and no way to start delegates", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const prompt = yield* leafPrompt;
 
-			const notForLeaves = [
-				"You are the root",
-				"You are an owner",
-				"align",
-				"domain-modeling",
-				"ask-the-operator",
-				"<delegation>",
-				"ow-spawn",
-				"ow delegate",
-				"<rules>",
-				"<state-file-rules>",
-				"hc wait --children all",
-				"<codemode>",
-				"tools.bash",
-			];
+			const notForLeaves = ["You are an owner", "domain-modeling", "ow delegate", "<rules>"];
 
 			expect(heldIn(prompt, notForLeaves)).toEqual([]);
 		}).pipe(Effect.provide(NodeServices.layer)),
@@ -148,19 +125,14 @@ test.each([
 	),
 );
 
-test("an agy root's prompt is SYSTEM.md, the root role, the STATE.md rules, its guides, the orchestration rules, the tools with ow, then its skills, in that order", () =>
+test("an agy root's prompt is SYSTEM.md, the delegation rules, the tools with ow, then its skills, in that order, with no role file", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const prompt = yield* rootPrompt;
 
 			const marks = [
 				"You operate inside the harness.",
-				"You are the root at the human's terminal.",
-				`<state-file-rules>\n${Str.trim(stateFileRules)}\n</state-file-rules>`,
-				"<guides>",
-				"- ask-the-operator: Stuck on a choice only the operator can make.",
-				"- align: Settling a destination with the human.",
-				"<rules>\n- You orchestrate.",
+				`<rules>\n- ${firstDelegateGuideline}`,
 				"<tools>",
 				"- `bash` is `run_command`",
 				"`ow delegate --name <n> --role <owner|leaf> --model <alias|provider/id>",
@@ -173,7 +145,8 @@ test("an agy root's prompt is SYSTEM.md, the root role, the STATE.md rules, its 
 				missing: missingFrom(prompt, marks),
 				positions,
 				endsWithSkills: Str.endsWith("</available_skills>\n</skills>")(prompt),
-			}).toEqual({ missing: [], positions: Arr.sort(positions, Order.Number), endsWithSkills: true });
+				roleFiles: heldIn(prompt, ["<role>"]),
+			}).toEqual({ missing: [], positions: Arr.sort(positions, Order.Number), endsWithSkills: true, roleFiles: [] });
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
@@ -187,7 +160,7 @@ test("an agy root reads the model aliases, the panel and the delegate parameters
 				"; `architect` (",
 				"; `code` (",
 				"; `mechanical` (",
-				"The panel, for work a skill runs once on each: lead, architect, code.",
+				"The panel: lead, architect, code.",
 				"- `--goal`: The user's goal in one sentence. Required unless you name `continues`.",
 				"- `--role`: `owner` for a slice",
 				"- `--design`: Who settled an owner's design",
@@ -223,20 +196,17 @@ test("an agy root's tools teach ow in place of pi's owned-work tools, a brief on
 				"`ow wait [--timeout <s>] [<ref>...]` hands you no result.",
 				"`ow ls`",
 				"--message-file - <<'EOF'",
-				"Always pass `--state <state folder>`",
+				"Pass `--state <state folder>` when working on a project with a state folder",
 				"end your turn. pi wakes you with each result in a new turn.",
 			];
 
 			const leafOnly = [
 				"You are a leaf",
 				"<work>\n",
-				"review-lane",
 				"verify-app",
 				"hc run",
 				"hc wait",
 				"hc kill",
-				"<codemode>",
-				"tools.bash",
 				"/tmp/<name>.md",
 			];
 
@@ -260,7 +230,7 @@ test.each([
 	),
 );
 
-test("an agy owner's prompt is SYSTEM.md, the owner role, its brief, its guides, the last-level orchestration rules, the tools with leaf-only ow, then its skills, in that order", () =>
+test("an agy owner's prompt is SYSTEM.md, the owner role, its brief, the last-level delegation rules, the tools with leaf-only ow, then its skills, in that order", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const prompt = yield* ownerPrompt;
@@ -272,9 +242,7 @@ test("an agy owner's prompt is SYSTEM.md, the owner role, its brief, its guides,
 				"Your steps file: /sessions/owner-1.steps.md.",
 				"<project-facts>\nBuild with make.\n</project-facts>",
 				"Push only to work branches.",
-				"<guides>",
-				"- ask-the-operator: Stuck on a choice only the operator can make.",
-				"<rules>\n- You orchestrate.",
+				`<rules>\n- ${firstDelegateGuideline}`,
 				`- ${lastLevelGuideline}\n</rules>`,
 				"<tools>",
 				"- `bash` is `run_command`",
@@ -293,25 +261,19 @@ test("an agy owner's prompt is SYSTEM.md, the owner role, its brief, its guides,
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
-test("an agy owner's prompt holds no root-only text: no STATE.md rules, codemode, owner starts, design flag, or question tool", () =>
+test("an agy owner's prompt holds no root-only text: no owner starts, design flag, or question tool", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const prompt = yield* ownerPrompt;
 
 			const rootOnly = [
-				"You are the root",
 				"You are a leaf",
-				"<state-file-rules>",
-				"<codemode>",
-				"tools.bash",
 				...ownerGuidelines,
 				"--role owner",
 				"<owner|leaf>",
 				"--design",
 				"ask_question",
-				"align",
 				"domain-modeling",
-				"review-lane",
 				"hc run",
 			];
 

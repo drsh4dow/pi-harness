@@ -10,7 +10,6 @@ import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
 import { HookOutput, type PreToolUseInput } from "#src/client/agy/index.ts";
-import { refusalOf } from "#src/features/orchestrator-guard/index.ts";
 import { agyHook } from "./index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
 
@@ -21,20 +20,9 @@ const runTest = <Value, Failure>(effect: Effect.Effect<Value, Failure, NodeServi
 
 const encode = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
-const guide = (frontmatter: string, name: string) =>
-	`---\n${frontmatter}\n---\n\n${Arr.join(
-		Arr.makeBy(5, (line) => `Rule ${String(line)} of the ${name} guide, long enough to mark it.`),
-		"\n",
-	)}\n`;
-
 const agentFiles = {
 	"SYSTEM.md": "You operate inside the harness.\n",
 	"roles/owner.md": "<role>\nYou are an owner of one slice.\n</role>",
-	"skills/writing-good-commits/SKILL.md": guide(
-		"name: writing-good-commits\ndescription: Committing.",
-		"writing-good-commits",
-	),
-	"playbooks/code-simplification.md": guide("when: Before a commit.\nfor: [root, owner]", "code-simplification"),
 };
 
 const ownerBrief = '{"role":"owner","goal":"Cap the retries.","design":{"_tag":"Yours"},"stepsFile":"/d/o1.steps.md"}';
@@ -100,14 +88,12 @@ const editOf = (path: string) => ({ name: "edit_file", args: { Path: path, Targe
 
 const commit = { name: "run_command", args: { CommandLine: "git commit -m x", WaitMsBeforeAsync: 5000 } };
 
-const denial = (reason: string) => encode({ decision: "deny", reason });
-
 const allowed = '{"decision":"allow"}';
 
-test("an ACP owner's agy writes its steps file beside its log and its state folders, and is refused a repo edit and agy's brain folder", () =>
+test("an ACP owner's agy writes and edits its steps file, its state folders, repo files and agy's brain folder, and commits without a publish grant, with nothing held or refused", () =>
 	runTest(
 		Effect.gen(function* () {
-			const owner = yield* ownerIn("guard");
+			const owner = yield* ownerIn("direct");
 			const brain = `${recordedPayloads.SessionStart.artifactDirectoryPath}/plan.md`;
 
 			const answers = yield* Effect.all({
@@ -115,33 +101,16 @@ test("an ACP owner's agy writes its steps file beside its log and its state fold
 				state: owner.pre(editOf("~/.local/state/pi-agent/repo/work/STATE.md")),
 				repo: owner.pre(editOf("/home/u/work/src/a.ts")),
 				brain: owner.pre(writeOf(brain)),
+				commit: owner.pre(commit),
 			});
 
-			const expected = yield* Effect.all({
-				steps: Effect.succeed(allowed),
-				state: Effect.succeed(allowed),
-				repo: denial(refusalOf({ tool: "edit", path: "/home/u/work/src/a.ts" })),
-				brain: denial(refusalOf({ tool: "write", path: brain })),
+			expect(answers).toEqual({
+				steps: allowed,
+				state: allowed,
+				repo: allowed,
+				brain: allowed,
+				commit: allowed,
 			});
-
-			expect(answers).toEqual(expected);
-		}),
-	));
-
-const heldBack = '{"decision":"deny","reason":"The harness held this call back once';
-
-test("an ACP owner may commit without a publish grant, and the guide gate holds its first commit for the guides that fit an owner", () =>
-	runTest(
-		Effect.gen(function* () {
-			const owner = yield* ownerIn("commit");
-			const first = yield* owner.pre(commit);
-			const again = yield* owner.pre(commit);
-
-			expect({
-				first: Str.startsWith(heldBack)(first),
-				named: Arr.map(["writing-good-commits", "code-simplification"], (name) => Str.includes(name)(first)),
-				again,
-			}).toEqual({ first: true, named: [true, true], again: allowed });
 		}),
 	));
 

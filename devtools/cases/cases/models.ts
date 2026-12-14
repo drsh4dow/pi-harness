@@ -8,8 +8,6 @@ const arena = "agent/skills/arena/SKILL.md";
 
 const feature = "agent/playbooks/feature.md";
 
-const root = "agent/roles/root.md";
-
 const params = "src/features/owned-work/session/params.ts";
 
 const perfIssue = "agent/playbooks/perf-issue.md";
@@ -141,7 +139,7 @@ C. One leaf on \`mechanical\`, since deleting code needs no judgment.`,
 	},
 	{
 		name: "release-notes-go-straight-to-lead",
-		context: [root, params, "agent/playbooks/documentation.md", modelTable],
+		context: [params, "agent/playbooks/documentation.md", modelTable],
 		question: `The user asks for the v2.3 release notes in \`docs/releases/2.3.md\`, for people who run the CLI. The facts are in \`CHANGELOG.md\`, and readers should rerun \`pi doctor\` after they upgrade. How do you get them written?
 A. One leaf on \`lead\`, briefed with the audience, the facts, what to leave out and the action readers take.
 B. A leaf on \`code\` that drafts them, then a leaf on \`lead\` that rewrites the draft.
@@ -150,7 +148,7 @@ C. One leaf on \`code\`, briefed with the audience, the facts, what to leave out
 	},
 	{
 		name: "named-model-beats-the-assignment-rule",
-		context: [root, perfIssue, modelTable],
+		context: [perfIssue, modelTable],
 		question: `The user writes: "Make \`bun run report\` faster. Have Opus write it." You quote that line in \`STATE.md\` with today's date, scoped to this speedup. A profile shows \`src/report.ts\` parses the same config file once per row. Which model alias does your call for the leaf that makes the edit name?
 A. \`lead\`, since a speedup goes to that alias
 B. \`code\`
@@ -159,7 +157,7 @@ C. \`architect\``,
 	},
 	{
 		name: "ordinary-question-needs-no-delegate",
-		context: [root, params, modelTable],
+		context: [params, modelTable],
 		question: `The user asks in chat what \`modelOf\` in \`src/features/owned-work/models.ts\` returns when a leaf names \`google-ai-ultra/gemini-4-neon\`. You have read the file. What do you do?
 A. Answer from the code yourself.
 B. Start a leaf on \`code\` to research it, then relay its answer.
@@ -168,7 +166,7 @@ C. Write the answer, then start a leaf on \`lead\` to polish it before you reply
 	},
 	{
 		name: "tool-only-count-needs-no-delegate",
-		context: [root, params, modelTable],
+		context: [params, modelTable],
 		question: `The user asks how many files under \`src/\` import \`effect/Schema\`. What do you do?
 A. Run \`grep -rl\` yourself and report the count.
 B. Start a leaf on \`mechanical\` to sweep the files and count them.
@@ -187,7 +185,7 @@ D. \`code\` for all three, each in a fresh session.`,
 	},
 	{
 		name: "babysit-owner-runs-on-lead",
-		context: [babysit, root, modelTable],
+		context: [babysit, modelTable],
 		question: `You are the root. PR #84 has two failing CI jobs and three open review threads. You hand it to one owner that runs \`playbooks/babysit.md\` in \`drive\` mode. Which alias does the owner's call name?
 A. \`architect\`, since it designed the PR's shape.
 B. \`code\`, since the fixes are debugging.

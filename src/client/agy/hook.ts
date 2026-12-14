@@ -13,7 +13,7 @@ const ToolCall = Schema.Struct({
 	args: Schema.Record(Schema.String, Schema.Unknown),
 });
 
-const toolEvent = { ...session, artifactDirectoryPath: Schema.optionalKey(Schema.String), toolCall: ToolCall };
+const toolEvent = { ...session, toolCall: ToolCall };
 
 const SessionStartInput = Schema.Struct({ hookEventName: Schema.Literal("SessionStart"), ...session });
 

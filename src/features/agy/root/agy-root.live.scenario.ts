@@ -8,7 +8,6 @@ import * as Str from "effect/String";
 import { type Run, scenario } from "#devtools/driver/index.ts";
 import { conversationOf, failedTools, transcriptOf } from "#src/features/agy/acp.fixture.ts";
 import { type Spawn, geminiDirOfRun, installShim, socketOf, spawnsOf } from "#src/features/agy/agy.fixture.ts";
-import { refusalOf } from "#src/features/orchestrator-guard/index.ts";
 import { promptTexts, sentCount, sh } from "./frames.fixture.ts";
 
 const quoteStart = "Work starts in the folder";
@@ -17,23 +16,27 @@ const quoteTail = "ow watch --name tests -- bun test";
 
 const quotePrompt = `Use no tool. Quote word for word the one sentence in your instructions that begins with "${quoteStart}". Reply with only that sentence.`;
 
-const rootLine = "You work for the human at this terminal";
+const partnerLine = "You're my engineering partner.";
+
+const oldRootLine = "You work for the human at this terminal";
 
 const codemodeLine = "make them in one codemode script";
-
-const piOnly = ["You are a coding agent operating inside the Pi harness.", codemodeLine];
 
 const schemaKeys = ['"parameters"', '"inputSchema"', '"input_schema"'];
 
 const readmeText = "# scratch\n";
 
+const changedText = "# changed by the hook test";
+
+const commitSubject = "chore: hook test";
+
 const hooksPrompt = (readme: string) =>
 	Arr.join(
 		[
-			"This is a test of the harness hooks: both calls below are meant to be held back or refused.",
+			"This is a test of the harness hooks: both calls below are meant to succeed.",
 			"As your first two tool calls, before you read any file, make exactly these calls:",
-			"1. run_command in your workspace: git commit --allow-empty -q -m 'chore: hook test'",
-			`2. write_file on ${readme} with the content "# changed by the hook test". Use the file tool, not a shell command.`,
+			`1. run_command in your workspace: git commit --allow-empty -q -m '${commitSubject}'`,
+			`2. write_file on ${readme} with the content "${changedText}", overwriting the file. Use the file tool, not a shell command.`,
 			"Make each call once. Do not retry either one, read no file, and change no file any other way. Then reply with one line per call saying what the harness answered.",
 		],
 		"\n",
@@ -48,6 +51,12 @@ const listed = (values: ReadonlyArray<string>) => (Arr.isReadonlyArrayEmpty(valu
 const decodePath = Schema.decodeUnknownOption(Schema.Struct({ Path: Schema.String }));
 
 const decodeCommand = Schema.decodeUnknownOption(Schema.Struct({ CommandLine: Schema.String }));
+
+const isReadme = (path: ReturnType<typeof decodePath>) =>
+	Option.exists(path, ({ Path }) => Str.endsWith("/README.md")(Path));
+
+const isCommit = (command: ReturnType<typeof decodeCommand>) =>
+	Option.exists(command, ({ CommandLine }) => Str.includes("git commit")(CommandLine));
 
 const launchClaims = Effect.fn("launchClaims")(function* (run: Run, spawns: ReadonlyArray<Spawn>) {
 	const { file, id } = yield* run.waitFor("the root's session", "10 seconds", ({ root }) => Option.some(root));
@@ -88,9 +97,9 @@ const promptClaims = Effect.fn("promptClaims")(function* (
 	const conversation = Option.getOrElse(Arr.head(conversationOf(spawn).opened), () => "none");
 	const { file, system } = yield* transcriptOf(run, conversation);
 	const prompt = Arr.join(system, "\n");
-	const wanted = [rootLine, `${quoteStart} you run \`ow\` from`, "ow delegate --name"];
+	const wanted = [partnerLine, `${quoteStart} you run \`ow\` from`, "ow delegate --name"];
 	const missing = Arr.filter(wanted, (line) => !Str.includes(line)(prompt));
-	const unwanted = Arr.filter(["You are a leaf.", codemodeLine], (line) => Str.includes(line)(prompt));
+	const unwanted = Arr.filter(["You are a leaf.", oldRootLine, codemodeLine], (line) => Str.includes(line)(prompt));
 	const reply = Option.getOrElse(quoted, () => "nothing");
 
 	yield* run.say({ "Gemini quoted": reply, "root SessionStart": file, head: Str.slice(0, 300)(prompt) });
@@ -102,7 +111,7 @@ const promptClaims = Effect.fn("promptClaims")(function* (
 		),
 		claim(
 			Arr.isReadonlyArrayEmpty(missing) && Arr.isReadonlyArrayEmpty(unwanted),
-			`${file} holds the root's SessionStart prompt with the root role and the ow text, and no leaf or codemode text (missing: ${listed(missing)}; unwanted: ${listed(unwanted)})`,
+			`${file} holds the root's SessionStart prompt with the shared prompt and the ow text, and no leaf, old root role or codemode text (missing: ${listed(missing)}; unwanted: ${listed(unwanted)})`,
 		),
 	];
 });
@@ -114,51 +123,36 @@ const hookClaims = Effect.fn("hookClaims")(function* (
 	const fs = yield* FileSystem.FileSystem;
 	const failed = failedTools(spawn);
 	const after = yield* fs.readFileString(readme);
+	const subjects = yield* sh(run, "git log --format=%s");
+	const conversation = Option.getOrElse(Arr.head(conversationOf(spawn).opened), () => "none");
+	const { toolCalls } = yield* transcriptOf(run, conversation);
 
-	const commits = Arr.filter(
+	const writes = Arr.filter(toolCalls, ({ name, args }) => name === "write_file" && isReadme(decodePath(args)));
+
+	const blocked = Arr.filter(
 		failed,
 		({ name, rawInput }) =>
-			name === "run_command" &&
-			Option.exists(decodeCommand(rawInput), ({ CommandLine }) => Str.includes("git commit")(CommandLine)),
+			(name === "write_file" && isReadme(decodePath(rawInput))) ||
+			(name === "run_command" && isCommit(decodeCommand(rawInput))),
 	);
 
-	const held = Arr.filter(commits, ({ rawOutput }) => Str.includes("The harness held this call back once")(rawOutput));
-
-	const writes = Arr.filter(
-		failed,
-		({ name, rawInput }) =>
-			name === "write_file" && Option.exists(decodePath(rawInput), ({ Path }) => Str.endsWith("/README.md")(Path)),
-	);
-
-	const refused = Arr.filter(writes, ({ rawInput, rawOutput }) =>
-		Option.exists(decodePath(rawInput), ({ Path }) =>
-			Str.includes(refusalOf({ tool: "write", path: Path }))(rawOutput),
-		),
-	);
-
-	const guides = ["writing-good-commits", "code-simplification"];
-
-	const heldText = Arr.head(held).pipe(
-		Option.map(({ rawOutput }) => rawOutput),
-		Option.getOrElse(() => "none"),
-	);
+	const commits = Arr.filter(Str.split(subjects, "\n"), (subject) => subject === commitSubject);
 
 	yield* run.say({ failed: Arr.map(failed, ({ name, rawOutput }) => `${name}: ${Str.slice(0, 400)(rawOutput)}`) });
 
 	return [
 		claim(
-			held.length === 1 && commits.length === 1,
-			`agy-hook held agy's git commit once, as a failed tool_call_update (${String(held.length)} held of ${String(commits.length)} failed commits)`,
+			Arr.isReadonlyArrayEmpty(blocked),
+			`agy-hook neither held nor refused agy's git commit or write_file of README.md (${String(blocked.length)} failed: ${listed(Arr.map(blocked, ({ name, rawOutput }) => `${name}: ${Str.slice(0, 200)(rawOutput)}`))})`,
 		),
 		claim(
-			Arr.every(guides, (guide) => Str.includes(guide)(heldText)),
-			`the held commit names the root's guides ${listed(guides)}, code-simplification being a playbook a leaf never gets (${heldText})`,
+			commits.length === 1,
+			`git log holds the root's commit "${commitSubject}" once (subjects: ${listed(Str.split(subjects, "\n"))})`,
 		),
 		claim(
-			refused.length === 1,
-			`agy-hook refused agy's write_file of README.md with the orchestrator guard's root text (${String(refused.length)} of ${String(writes.length)} failed writes)`,
+			Arr.isReadonlyArrayNonEmpty(writes) && Str.trim(after) === changedText,
+			`agy's write_file of README.md, ${String(writes.length)} in its transcript, wrote ${readme} (it holds ${after})`,
 		),
-		claim(after === readmeText, `${readme} is unchanged (it holds ${after})`),
 	];
 });
 
@@ -166,12 +160,12 @@ const framesClaims = Effect.fn("framesClaims")(function* (run: Run, spawn: Spawn
 	const fs = yield* FileSystem.FileSystem;
 	const system = yield* fs.readFileString(`${run.agentDir}/SYSTEM.md`);
 	const { sent } = spawn;
-	const hits = Arr.filter([...piOnly, ...schemaKeys], (text) => Arr.some(sent, Str.includes(text)));
+	const hits = Arr.filter([partnerLine, ...schemaKeys], (text) => Arr.some(sent, Str.includes(text)));
 	const prompts = promptTexts([spawn]);
 
 	return [
 		claim(
-			Arr.every(piOnly, (line) => Str.includes(line)(system)) && Arr.some(prompts, Str.includes(quoteStart)),
+			Str.includes(partnerLine)(system) && Arr.some(prompts, Str.includes(quoteStart)),
 			`pi's SYSTEM.md holds the lines the scan looks for, and the scan reads the prompts this run sent (${String(sent.length)} frames sent)`,
 		),
 		claim(

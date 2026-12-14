@@ -11,7 +11,6 @@ import * as Str from "effect/String";
 import { fakeHc, labelRequests, scratchFolder } from "#devtools/testing/index.ts";
 import { type HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "#src/client/agy/index.ts";
 import { ContextLabel, type Loaded } from "#src/features/loaded/index.ts";
-import { refusalOf } from "#src/features/orchestrator-guard/index.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
 import { agyHook } from "./index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
@@ -43,13 +42,10 @@ const guides = {
 	"playbooks/code-simplification.md": `---\nwhen: Before a commit.\nfor: [root, owner]\n---\n\n${bodyOf("code-simplification")}\n`,
 };
 
-type GuideFile = keyof typeof guides;
-
 const agentFiles = {
 	...guides,
 	"SYSTEM.md": "You operate inside the harness.\n",
 	"roles/leaf.md": "<role>\nYou are a leaf on one bounded task.\n</role>",
-	"roles/root.md": "<role>\nYou are the root at the human's terminal.\n</role>",
 };
 
 interface World {
@@ -117,12 +113,11 @@ const sessionOf = (world: World, env: Env) => {
 
 	return {
 		start: answer({ ...recordedPayloads.SessionStart, hookEventName: "SessionStart", ...at }),
-		pre: (call: ToolCall, conversationId = recordedPayloads.SessionStart.conversationId) =>
+		pre: (call: ToolCall) =>
 			answer({
 				...recordedPayloads.PreToolUse.edit_file,
 				hookEventName: "PreToolUse",
 				...at,
-				conversationId,
 				toolCall: { id: "call_1", ...call },
 			}),
 		post: (call: ToolCall, result: string) => answer(post(call, result)),
@@ -155,11 +150,7 @@ const commandOf = (command: string): ToolCall => ({
 	args: { CommandLine: command, WaitMsBeforeAsync: 5000 },
 });
 
-const denial = (reason: string) => encode({ decision: "deny", reason });
-
 const allowed = '{"decision":"allow"}';
-
-const heldBack = '{"decision":"deny","reason":"The harness held this call back once';
 
 const recordedPre = Arr.map(Rec.values(recordedPayloads.PreToolUse), (payload) => ({
 	...payload,
@@ -197,97 +188,13 @@ test("every recorded PreToolUse payload is denied when the env names neither an 
 		}),
 	));
 
-test("every recorded PreToolUse payload is allowed for an ACP leaf when no guide event fires", () =>
+test("every recorded PreToolUse payload is allowed for an ACP leaf", () =>
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("recorded");
 			const answers = yield* Effect.forEach(recordedPre, leafOf(world).answer);
 
 			expect(answers).toEqual(Arr.map(recordedPre, () => allowed));
-		}),
-	));
-
-const staleGrantConversation = "00000000-0000-4000-8000-000000000367";
-
-const heldFor = (answer: string) => ({
-	held: Str.startsWith(heldBack)(answer),
-	named: Arr.map(["writing-good-commits", "code-simplification"], (name) => Str.includes(name)(answer)),
-});
-
-test("a leaf's commit, with or without a stale PI_OWNED_WORK_PUBLISH, goes straight to the guide gate, which holds it once for writing-good-commits", () =>
-	runTest(
-		Effect.gen(function* () {
-			const world = yield* worldOf("publish");
-			const commit = commandOf("git commit -m x");
-			const plain = yield* leafOf(world).pre(commit);
-			const again = yield* leafOf(world).pre(commit);
-			const stale = yield* leafOf(world, { PI_OWNED_WORK_PUBLISH: "1" }).pre(commit, staleGrantConversation);
-
-			expect({ plain: heldFor(plain), stale: heldFor(stale), again }).toEqual({
-				plain: { held: true, named: [true, false] },
-				stale: { held: true, named: [true, false] },
-				again: allowed,
-			});
-		}),
-	));
-
-const guideNamed = (world: World, file: GuideFile) => {
-	const name = Str.replaceAll(/^(?:principles|skills)\/|(?:\/SKILL)?\.md$/gu, "")(file);
-
-	return `${name} (${world.agentDir}/${file})`;
-};
-
-const readRow = (text: string) => encode({ type: "GENERIC", content: `Showing lines 1-9 of 9\n${numbered(text)}` });
-
-const transcriptHolding = Effect.fn("transcriptHolding")(function* (world: World, files: ReadonlyArray<GuideFile>) {
-	const rows = yield* Effect.forEach(files, (file) => readRow(guides[file]));
-
-	yield* writeFile(world.transcript, `${Arr.join(rows, "\n")}\n`);
-});
-
-const tsGuides: ReadonlyArray<GuideFile> = [
-	"skills/typescript-best-practices/SKILL.md",
-	"principles/type-system-discipline.md",
-	"principles/model-the-domain.md",
-];
-
-test.each([
-	{ edits: "single", call: editOf("/tmp/agy-hooks/a.ts") },
-	{ edits: "multi", call: multiEditOf("/tmp/agy-hooks/a.ts") },
-])(
-	"a leaf's unguided $edits-edit of a .ts file is held back once per conversation, naming its guides",
-	({ edits, call }) =>
-		runTest(
-			Effect.gen(function* () {
-				const world = yield* worldOf(`gate-ts-${edits}`);
-				const session = leafOf(world);
-				const first = yield* session.pre(call);
-				const second = yield* session.pre(call);
-				const otherConversation = yield* session.pre(call, "another-conversation");
-				const unnamed = Arr.filter(tsGuides, (file) => !Str.includes(guideNamed(world, file))(first));
-
-				expect(first).toStartWith(heldBack);
-				expect(otherConversation).toStartWith(heldBack);
-				expect({ unnamed, second }).toEqual({ unnamed: [], second: allowed });
-			}),
-		),
-);
-
-test("a .ts edit passes the gate once agy's transcript shows its guides read, and names only the unread ones before", () =>
-	runTest(
-		Effect.gen(function* () {
-			const world = yield* worldOf("gate-ts-read");
-			const partly = yield* worldOf("gate-ts-partly");
-			const edit = editOf("/tmp/agy-hooks/a.ts");
-
-			yield* transcriptHolding(world, tsGuides);
-			yield* transcriptHolding(partly, Arr.take(tsGuides, 2));
-
-			const read = yield* leafOf(world).pre(edit);
-			const partial = yield* leafOf(partly).pre(edit);
-			const named = Arr.map(tsGuides, (file) => Str.includes(guideNamed(partly, file))(partial));
-
-			expect({ read, named }).toEqual({ read: allowed, named: [false, false, true] });
 		}),
 	));
 
@@ -325,58 +232,30 @@ test("a tool call the hook does not translate is allowed for a leaf", () =>
 
 const writeOf = (path: string): ToolCall => ({ name: "write_file", args: { Path: path, Content: "x" } });
 
-test("an agy root's write or edit outside its own state is refused with the pi root's text, before the guide gate", () =>
+test("an agy root writes and edits repo files, its state folders and agy's brain folder, and commits, with nothing held or refused", () =>
 	runTest(
 		Effect.gen(function* () {
-			const world = yield* worldOf("root-guard");
+			const world = yield* worldOf("root-direct");
+			const brain = recordedPayloads.SessionStart.artifactDirectoryPath;
 			const root = rootOf(world);
 
 			const answers = yield* Effect.all({
 				write: root.pre(writeOf("/home/u/work/notes.txt")),
 				ts: root.pre(editOf("/home/u/work/src/a.ts")),
 				multi: root.pre(multiEditOf("../README.md")),
+				state: root.pre(writeOf("~/.local/state/pi-agent/repo/work/STATE.md")),
+				brain: root.pre(writeOf(`${brain}/plan.md`)),
+				commit: root.pre(commandOf("git commit -m x")),
 			});
 
-			const expected = yield* Effect.all({
-				write: denial(refusalOf({ tool: "write", path: "/home/u/work/notes.txt" })),
-				ts: denial(refusalOf({ tool: "edit", path: "/home/u/work/src/a.ts" })),
-				multi: denial(refusalOf({ tool: "edit", path: "../README.md" })),
+			expect(answers).toEqual({
+				write: allowed,
+				ts: allowed,
+				multi: allowed,
+				state: allowed,
+				brain: allowed,
+				commit: allowed,
 			});
-
-			expect(answers).toEqual(expected);
-		}),
-	));
-
-test("an agy root writes its state folders and agy's brain folder, which agy names as the session folder", () =>
-	runTest(
-		Effect.gen(function* () {
-			const world = yield* worldOf("root-state");
-			const brain = recordedPayloads.SessionStart.artifactDirectoryPath;
-			const root = rootOf(world);
-
-			const answers = yield* Effect.all([
-				root.pre(writeOf("~/.local/state/pi-agent/repo/work/STATE.md")),
-				root.pre(editOf("/home/u/.local/state/pi-agent/repo/work/decisions.tsv")),
-				root.pre(writeOf(`${brain}/plan.md`)),
-			]);
-
-			expect(answers).toEqual([allowed, allowed, allowed]);
-		}),
-	));
-
-test("an agy root may commit, and the guide gate holds its first commit for the guides that fit a root", () =>
-	runTest(
-		Effect.gen(function* () {
-			const world = yield* worldOf("root-commit");
-			const commit = commandOf("git commit -m x");
-			const first = yield* rootOf(world).pre(commit);
-			const again = yield* rootOf(world).pre(commit);
-
-			expect({
-				first: Str.startsWith(heldBack)(first),
-				named: Arr.map(["writing-good-commits", "code-simplification"], (name) => Str.includes(name)(first)),
-				again,
-			}).toEqual({ first: true, named: [true, true], again: allowed });
 		}),
 	));
 
@@ -427,7 +306,7 @@ test("SessionStart injects the leaf prompt with its role file, its brief and agy
 		}),
 	));
 
-test("SessionStart injects an agy root's prompt, with its role and ow in place of pi's owned-work tools", () =>
+test("SessionStart injects an agy root's prompt, with SYSTEM.md, no role block, and ow in place of pi's owned-work tools", () =>
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("start-root");
@@ -441,10 +320,11 @@ test("SessionStart injects an agy root's prompt, with its role and ow in place o
 
 			expect({
 				steps: injectSteps.length,
-				root: Str.includes("You are the root at the human's terminal.")(prompt),
+				system: Str.includes(agentFiles["SYSTEM.md"])(prompt),
 				ow: Str.includes("`ow cancel <ref>...`")(prompt),
 				leaf: Str.includes("You are a leaf")(prompt),
-			}).toEqual({ steps: 1, root: true, ow: true, leaf: false });
+				role: Str.includes("<role>")(prompt),
+			}).toEqual({ steps: 1, system: true, ow: true, leaf: false, role: false });
 		}),
 	));
 

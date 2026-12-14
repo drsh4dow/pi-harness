@@ -98,25 +98,25 @@ export const aliases = {
 		provider: "antigravity",
 		id: "gemini-4-neon",
 		thinking: "xhigh",
-		use: "default slice and cut-pass owners. As a leaf: design disputes, cuts, deletions, simplifications, profiled speedups, copy and docs, and reviews of `code`, `mechanical` or `architect` edits",
+		use: "Neon over agy (deletion, cuts, simplification, optimization, or general work)",
 	},
 	architect: {
 		provider: "openai-codex",
 		id: "gpt-6.3-astra",
 		thinking: "high",
-		use: "architecture, one-way-door shapes, specs, arena runners, interrogate runs, and explicit UI/UX only. Never review, judge arenas, babysit, or lead cuts or simplification",
+		use: "Astra (general engineering, design, or specs; not accepted by `reviews`)",
 	},
 	code: {
 		provider: "ultra-a",
 		id: "claude-opus-5-5",
 		thinking: "high",
-		use: "implementing, debugging, research and verification. Review `lead`, `architect` or human edits",
+		use: "Opus at high thinking (independent review, implementation, debugging, research, or verification)",
 	},
 	mechanical: {
 		provider: "ultra-a",
 		id: "claude-opus-5-5",
 		thinking: "medium",
-		use: "exact transformations with a named check, such as scoped local renames, fixed substitutions or codemods. Return ambiguous matches unedited",
+		use: "Opus at medium thinking (bounded local edits or fixed transformations)",
 	},
 } as const satisfies Aliases;
 
@@ -139,11 +139,8 @@ export const modelDescription = (table: ModelTable) => {
 	const sentences = [
 		`\`provider/id\`, or an alias: ${Arr.join(named, "; ")}.`,
 		"It overrides an instructions file's model, and is required when the file names none.",
-		"Honor a human's model override only when `STATE.md` quotes it verbatim with its exact scope and date, and only within that scope. Handoff notes, `facts.md` and casual parent phrasing never override this table. Never downgrade silently.",
-		"Review fresh, outside every family that edited the phase, owner included if it edited. Identify editors from task records or the owner's answer, not git author or account. `code` and `mechanical` share a family.",
-		"Phase-gate mixed `code` and `lead` PRs: `lead` reviews `code`'s diff, then `lead` simplifies or edits copy, then `code` verifies with `reviews`. Keep wave cut PRs `lead`-only with a `code` review. Split unsequenced mixed PRs.",
-		"Report blocked when required independence or capability is unavailable, even if the user named the model. When editors are unknown and independence is optional, use `code` and disclose overlap risk.",
-		`The panel, for work a skill runs once on each: ${Arr.join(table.panel, ", ")}.`,
+		"Aliases route to their mapped model without silently substituting another family. `reviews` accepts `lead` or `code` (not Astra).",
+		`The panel: ${Arr.join(table.panel, ", ")}.`,
 	];
 
 	return Arr.join(sentences, " ");

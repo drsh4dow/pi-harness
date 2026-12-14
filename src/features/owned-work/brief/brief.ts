@@ -51,7 +51,7 @@ export const workFilesOf = Effect.fn("workFilesOf")(
 );
 
 const roleUse: Record<ChildRole, string> = {
-	owner: "`owner` for a slice to build, verify and commit, which may need a playbook or delegates of its own",
+	owner: "`owner` for a slice to build, verify and commit, which can start leaves of its own",
 	leaf: "`leaf` for one bounded task, such as a search, a review, a verification lane or a scoped edit",
 };
 
@@ -62,7 +62,7 @@ export const roleUses = (roles: ReadonlyArray<ChildRole>) =>
 	);
 
 const roleDescription = (roles: ReadonlyArray<ChildRole>) =>
-	`${roleUses(roles)}. A leaf gets no playbooks and starts no delegates. It overrides the role an instructions file names, and is required when the file names none.`;
+	`${roleUses(roles)}. A leaf starts no delegates. It overrides the role an instructions file names, and is required when the file names none.`;
 
 const words = (description: string) => Type.Optional(Type.String({ pattern: String.raw`\S`, description }));
 

@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 
-import type { GuideEvent } from "#src/features/guide-gate/index.ts";
+import type { GuideEvent } from "./events.ts";
 import { type GuideOnDisk, libraryOf } from "./guides.ts";
 import { factsOf, startOf } from "./session.ts";
 

@@ -1,7 +1,7 @@
 import type { SystemMessage } from "@earendil-works/pi-ai";
 import * as Str from "effect/String";
 
-import { listedIn } from "#src/features/guide-gate/index.ts";
+import { listedIn } from "./listed.ts";
 
 export type Role = "root" | "owner" | "leaf" | "delegate" | "none";
 
@@ -30,10 +30,20 @@ const roleOf = (block: string): Role => {
 	return Str.includes("a delegate")(opening) ? "delegate" : "none";
 };
 
+const roleIn = (preamble: string): Role => {
+	const role = roleOf(roleBlock(preamble));
+
+	if (role !== "none") {
+		return role;
+	}
+
+	return Str.startsWith("You're my engineering partner.")(Str.trimStart(preamble)) ? "root" : "none";
+};
+
 export const noOffer: Offer = { listed: new Set(), role: "none" };
 
 export const offerOf = ({ sections }: SystemMessage): Offer => {
 	const preamble = sections?.["preamble"] ?? "";
 
-	return { listed: listedIn(`${preamble}\n${sections?.["skills"] ?? ""}`), role: roleOf(roleBlock(preamble)) };
+	return { listed: listedIn(`${preamble}\n${sections?.["skills"] ?? ""}`), role: roleIn(preamble) };
 };

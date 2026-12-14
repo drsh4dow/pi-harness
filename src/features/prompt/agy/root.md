@@ -11,7 +11,7 @@ The pi that started you owns the work you start. For pi's `delegate`, `watch`, `
 - `ow wait [--timeout <s>] [<ref>...]` hands you no result.
 - `ow ls` lists the work that still runs.
 
-Each `ow delegate` flag is the `delegate` parameter of the same name in kebab case, so `instructionsFile: <path>` is `--instructions-file <path>`. Always pass `--state <state folder>`, since nothing tracks your state folder for you. Pass the brief on stdin:
+Each `ow delegate` flag is the `delegate` parameter of the same name in kebab case, so `instructionsFile: <path>` is `--instructions-file <path>`. Pass `--state <state folder>` when working on a project with a state folder, since nothing tracks your state folder for you. Pass the brief on stdin:
 
 ```sh
 ow delegate --name <n> --role leaf --model <alias> --goal "<the user's goal in one sentence>" --state <state folder> --message-file - <<'EOF'

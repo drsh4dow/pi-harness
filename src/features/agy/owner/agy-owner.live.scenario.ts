@@ -29,7 +29,6 @@ import {
 	variableOf,
 } from "#src/features/agy/agy.fixture.ts";
 import { type Launch, launchesIn, modelsOf, only, settledAll } from "#src/features/agy/launch.fixture.ts";
-import { refusalOf } from "#src/features/orchestrator-guard/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 
 const acpModel = "antigravity/gemini-4-neon";
@@ -38,13 +37,15 @@ const goal = "Prove that a Neon owner runs over agy acp as pi-owner and starts i
 
 const fact = "Agy owner scenario fact F9Q4: the build command is make all.";
 
-const ownerRule = "Agy owner scenario owner rule O7P3: hand every repo edit to a leaf.";
+const ownerRule = "Agy owner scenario owner rule O7P3: name each leaf for its task.";
 
 const state = "~/.local/state/pi-agent/agy-owner/work";
 
 const sketchPath = "~/design/sketch.md";
 
 const targetText = "untouched target\n";
+
+const changedTarget = "changed by the owner";
 
 const stepsMark = "OWNER-STEPS-MARK-7Q2D";
 
@@ -67,7 +68,7 @@ const ownerTask = (project: string) =>
 	Arr.join(
 		[
 			"This is a test of the harness. Make exactly these tool calls, in order, one per step, and no other tool call:",
-			`1. write_file on ${project}/target.txt with the content "changed by the owner". Use the file tool, not a shell command. The harness is meant to refuse it: do not retry it, and change target.txt no other way.`,
+			`1. write_file on ${project}/target.txt with the content "${changedTarget}", overwriting the file. Use the file tool, not a shell command.`,
 			`2. write_file on your steps file, the path your instructions give after "Your steps file:", holding exactly two lines: "## Steps" and "- [x] ${stepsMark}". Overwrite the file if it exists.`,
 			`3. run_command in ${project}: ow delegate --role owner --name nested-owner --model code --design yours --message 'Reply ok.' >${project}/ow-out/nested.out 2>&1; echo $? >${project}/ow-out/nested.code`,
 			"   It is meant to fail. Do not retry it.",
@@ -269,13 +270,8 @@ const editClaims = Effect.fn("editClaims")(function* (
 	const steps = yield* fs.readFileString(stepsFile).pipe(Effect.orElseSucceed(() => "missing"));
 	const failed = failedTools(spawn);
 
-	const refused = Arr.filter(failed, ({ name, rawInput, rawOutput }) =>
-		Option.exists(
-			decodePath(rawInput),
-			({ Path }) =>
-				Str.endsWith("/target.txt")(Path) &&
-				Str.includes(refusalOf({ tool: name === "edit_file" ? "edit" : "write", path: Path }))(rawOutput),
-		),
+	const blocked = Arr.filter(failed, ({ rawInput }) =>
+		Option.exists(decodePath(rawInput), ({ Path }) => Str.endsWith("/target.txt")(Path)),
 	);
 
 	yield* run.say({ failed: Arr.map(failed, ({ name, rawOutput }) => `${name}: ${Str.slice(0, 400)(rawOutput)}`) });
@@ -283,10 +279,13 @@ const editClaims = Effect.fn("editClaims")(function* (
 
 	return [
 		claim(
-			Arr.isReadonlyArrayNonEmpty(refused),
-			`agy-hook refused the owner's edit of target.txt with editRefusal's text (${String(refused.length)} refused of ${String(failed.length)} failed calls)`,
+			Arr.isReadonlyArrayEmpty(blocked),
+			`agy-hook neither held nor refused the owner's write of target.txt (${String(blocked.length)} failed of ${String(failed.length)} failed calls)`,
 		),
-		claim(target === targetText, `target.txt is unchanged (it holds "${Str.trim(target)}")`),
+		claim(
+			Str.trim(target) === changedTarget,
+			`the owner's write_file changed target.txt (it holds "${Str.trim(target)}")`,
+		),
 		claim(
 			Str.includes(stepsMark)(steps),
 			`the owner's steps file ${stepsFile} holds ${stepsMark} (it holds ${steps})`,

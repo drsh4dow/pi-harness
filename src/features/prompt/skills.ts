@@ -10,13 +10,17 @@ import * as Str from "effect/String";
 
 import { agentFileText } from "#src/client/pi/index.ts";
 import { Role, Roles } from "#src/features/owned-work/index.ts";
-import type { Problem } from "./kinds.ts";
+
+interface Problem {
+	readonly file: string;
+	readonly why: string;
+}
 
 const Audience = Schema.Struct({ for: Schema.optionalKey(Roles) });
 
 const decodeAudience = Schema.decodeUnknownEffect(Audience);
 
-export const rolesOf = Effect.fn("rolesOf")(function* (filePath: string) {
+const rolesOf = Effect.fn("rolesOf")(function* (filePath: string) {
 	const text = yield* agentFileText(filePath);
 	const { frontmatter } = yield* Effect.try({ try: () => parseFrontmatter(text), catch: String });
 	const fields = yield* decodeAudience(frontmatter);
@@ -45,11 +49,9 @@ export const skillsFor = <Found extends Pick<Skill, "filePath">>({
 		return { skills: Arr.flatten(fitting), problems };
 	});
 
-const rule = `Skills are workflows, not suggestions. A loaded skill is binding when its trigger matches and no exclusion does. Run every step in order, each to its completion criterion, and apply every reference rule. A small task, hurry, or a familiar skill is no reason to skip a step, since the description is not the workflow. A step already done counts once you record its result.
+const rule = `Use a listed skill when it fits the task, or when the user asks for it. A skill's file is \`<dir>/<name>/SKILL.md\`, with the \`dir\` its list names, or the path in parentheses after its name. Relative paths in a skill resolve against its directory.
 
-A skill's file is \`<dir>/<name>/SKILL.md\`, with the \`dir\` its list names, or the path in parentheses after its name. Relative paths in a skill resolve against its directory.
-
-A user message naming \`/skill:<name>\` or \`/skills:<name>\` asks for that skill, listed or not. Find \`<name>/SKILL.md\` in each listed \`dir\`, then anywhere on disk, and run it as if listed.`;
+A user message naming \`/skill:<name>\` or \`/skills:<name>\` explicitly requests that skill, listed or not. Read \`<name>/SKILL.md\` from a listed \`dir\` or on disk and follow it.`;
 
 type Listed = Pick<Skill, "name" | "description" | "filePath" | "disableModelInvocation">;
 

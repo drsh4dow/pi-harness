@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Str from "effect/String";
 
-export interface MarkdownFile {
+interface MarkdownFile {
 	readonly name: string;
 	readonly path: string;
 }

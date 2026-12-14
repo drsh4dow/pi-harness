@@ -30,8 +30,6 @@ export type { Run } from "./run/index.ts";
 
 export type { TuiKey, TuiRequest, TuiRoot } from "./tty/index.ts";
 
-export { withScratchRepo } from "./scratch-repo.ts";
-
 export { delegatesStarted, jobsSettled, TextPart, wakesWith } from "./sessions/index.ts";
 
 export type { Loaded, Session, Sessions } from "./sessions/index.ts";
