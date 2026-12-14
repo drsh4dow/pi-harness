@@ -1,5 +1,6 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, Skill } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -15,7 +16,8 @@ import {
 	syncSkillMask,
 } from "#src/client/agy/index.ts";
 import { controlSocketOf, ownProcess } from "#src/client/control-socket/index.ts";
-import { PI_OWNED_WORK_BRIEF, piHost, readBriefFile } from "#src/client/pi/index.ts";
+import { PI_OWNED_WORK_BRIEF, loadSkills, piHost, readBriefFile } from "#src/client/pi/index.ts";
+import { agySkillEnv } from "#src/features/prompt/index.ts";
 import { cacheHomeOf, variable } from "#src/primitives/env.ts";
 
 interface Launcher {
@@ -27,6 +29,23 @@ interface PiSession {
 	readonly file: Option.Option<string>;
 	readonly id: string;
 }
+
+interface PrimarySkills {
+	readonly cwd: string;
+	readonly skills: ReadonlyArray<Skill>;
+}
+
+const selectedSkills = (pi: ExtensionAPI, cwd: string, agentDir: string): PrimarySkills => ({
+	cwd,
+	skills: loadSkills({
+		cwd,
+		agentDir,
+		skillPaths: Arr.flatMap(pi.getCommands(), ({ source, sourceInfo }) =>
+			source === "skill" ? [sourceInfo.path] : [],
+		),
+		includeDefaults: false,
+	}).skills,
+});
 
 const agentAndLog = (session: AgySession, piSession: Option.Option<PiSession>, cacheHome: string) =>
 	AgySession.match(session, {
@@ -74,7 +93,11 @@ export const agy = (launcher: Launcher) => (pi: ExtensionAPI) => {
 	}
 
 	const host = piHost(NodeServices.layer);
-	const current = { piSession: Option.none<PiSession>() };
+
+	const current = {
+		piSession: Option.none<PiSession>(),
+		skills: Option.none<PrimarySkills>(),
+	};
 
 	pi.on("session_start", (_event, { sessionManager }) => {
 		current.piSession = Option.some({
@@ -85,10 +108,19 @@ export const agy = (launcher: Launcher) => (pi: ExtensionAPI) => {
 
 	const worker = AgySession.guards.Worker(session.value);
 
+	if (!worker) {
+		pi.on("before_agent_start", ({ systemPromptOptions }) => {
+			current.skills = Option.some({
+				cwd: systemPromptOptions.cwd,
+				skills: systemPromptOptions.skills,
+			});
+		});
+	}
+
 	registerAcp({
 		pi,
 		worker,
-		hook: ({ command }) =>
+		hook: ({ command }, cwd) =>
 			host.run(
 				Effect.gen(function* () {
 					const spec = yield* agyLaunch({
@@ -100,7 +132,10 @@ export const agy = (launcher: Launcher) => (pi: ExtensionAPI) => {
 					const launch = { command, ...spec };
 
 					if (!worker) {
-						return launch;
+						const resolved = Option.getOrElse(current.skills, () => selectedSkills(pi, cwd, launcher.agentDir));
+						const skills = yield* agySkillEnv(resolved.cwd, resolved.skills);
+
+						return { ...launch, env: { ...launch.env, ...skills } };
 					}
 
 					const file = yield* Effect.fromOption(

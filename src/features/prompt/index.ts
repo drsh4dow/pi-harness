@@ -1,3 +1,3 @@
-export { agyPromptOf } from "./agy/index.ts";
+export { agyPromptOf, agySkillEnv } from "./agy/index.ts";
 
 export { prompt } from "./extension.ts";

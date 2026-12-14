@@ -1,6 +1,5 @@
 import * as Arr from "effect/Array";
 import * as ConfigProvider from "effect/ConfigProvider";
-import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
@@ -34,16 +33,12 @@ export const sessionStart: Handlers<HookServices>["SessionStart"] = ({ input, en
 	Effect.gen(function* () {
 		const session = yield* Effect.fromOption(agySessionInAgy(env), () => notASession);
 
-		const { prompt, problems } = yield* agyPromptOf({
+		const prompt = yield* agyPromptOf({
 			agentDir,
 			cwd: input.cwd,
 			env,
 			role: AgySession.guards.Root(session) ? "root" : "worker",
 		});
-
-		yield* Effect.forEach(problems, ({ file, why }) =>
-			Console.error(`agy-hook: left out of the prompt, ${file}: ${why}`),
-		);
 
 		return { injectSteps: [{ systemMessage: { systemMessage: prompt } }] };
 	}).pipe(Effect.orDie);

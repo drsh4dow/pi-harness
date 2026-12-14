@@ -436,10 +436,7 @@ test.each([
 const agentDir = `${scratch}/agent`;
 
 const agyWorkerPrompt = (env: Readonly<Record<string, string>>) =>
-	Effect.map(
-		agyPromptOf({ agentDir, cwd: "/", env: { ...env, PI_OWNED_WORK_SLICE: "s" }, role: "worker" }),
-		({ prompt }) => prompt,
-	);
+	agyPromptOf({ agentDir, cwd: "/", env: { ...env, PI_OWNED_WORK_SLICE: "s" }, role: "worker" });
 
 test("each launch of one ACP worker session hands agy-hook its own brief, and unstaging the first launch leaves the second's prompt whole", () =>
 	runtime.runPromise(

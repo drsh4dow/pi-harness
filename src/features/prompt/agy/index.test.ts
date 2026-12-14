@@ -10,7 +10,7 @@ import { run, scratchFolder } from "#devtools/testing/index.ts";
 import { loadSkills, stageAgyContext } from "#src/client/pi/index.ts";
 import { delegateGuidelines } from "#src/features/owned-work/index.ts";
 import { skillsSection } from "#src/features/prompt/skills.ts";
-import { agyPromptOf } from "./index.ts";
+import { agyPromptOf, agySkillEnv } from "./index.ts";
 
 const dir = scratchFolder("agy-prompt-test");
 const agentDir = `${dir}/agent`;
@@ -75,10 +75,20 @@ const readOnly = { ...worker, PI_OWNED_WORK_BRIEF: readOnlyBrief, PI_OWNED_WORK_
 
 type Env = Readonly<Record<string, string | undefined>>;
 
+const rootEnv = Effect.fn("rootEnv")(function* (folder: string) {
+	const { skills } = loadSkills({ cwd: folder, agentDir, includeDefaults: true, skillPaths: [] });
+	const resolved = yield* agySkillEnv(folder, skills);
+
+	return { ...root, ...resolved };
+});
+
 const promptFor = (env: Env, folder = cwd) =>
-	agyPromptOf({ agentDir, cwd: folder, env, role: env["PI_OWNED_WORK_ROLE"] === "root" ? "root" : "worker" }).pipe(
-		Effect.map(({ prompt }) => prompt),
-	);
+	Effect.gen(function* () {
+		const isRoot = env["PI_OWNED_WORK_ROLE"] === "root";
+		const resolved = isRoot && !("PI_AGY_PRIMARY_SKILLS" in env) ? yield* rootEnv(folder) : env;
+
+		return yield* agyPromptOf({ agentDir, cwd: folder, env: resolved, role: isRoot ? "root" : "worker" });
+	});
 
 test("an ACP primary sees the target worktree's instructions once, not the enclosing project's", () =>
 	run(
@@ -220,6 +230,32 @@ test.each([
 
 			expect(error._tag).toBe("PromptMismatch");
 			expect(error.message).toContain(`requires ${expected}`);
+		}),
+	),
+);
+
+test("the primary prompt omits the skills block when Pi selected no visible skills", () =>
+	run(
+		Effect.gen(function* () {
+			const empty = yield* agySkillEnv(cwd, []);
+			const prompt = yield* agyPromptOf({ agentDir, cwd, env: { ...root, ...empty }, role: "root" });
+
+			expect(prompt).not.toContain("<skills>");
+		}),
+	));
+
+test.each([
+	{ name: "missing primary skills", skills: undefined, failure: "PromptMismatch" },
+	{ name: "malformed primary skills", skills: "not-json", failure: "SchemaError" },
+	{ name: "primary skills for another cwd", skills: `{"cwd":"${dir}"}`, failure: "PromptMismatch" },
+])("the primary prompt refuses $name", ({ skills, failure }) =>
+	run(
+		Effect.gen(function* () {
+			const error = yield* Effect.flip(
+				agyPromptOf({ agentDir, cwd, env: { ...root, PI_AGY_PRIMARY_SKILLS: skills }, role: "root" }),
+			);
+
+			expect(error).toMatchObject({ _tag: failure });
 		}),
 	),
 );

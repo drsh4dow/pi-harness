@@ -77,13 +77,14 @@ for await (const line of createInterface({ input: process.stdin })) {
 		const { cwd } = params;
 		const payload = { hookEventName: "SessionStart", conversationId: sessionId, cwd, workspacePaths: [cwd], transcriptPath: cwd + "/transcript" };
 		const hook = spawnSync("agy-hook", { cwd, input: JSON.stringify(payload), encoding: "utf8" });
-		writeFileSync("hook.json", hook.stdout);
-		writeFileSync("hook.stderr", hook.stderr);
+		const prefix = process.env.PI_OWNED_WORK_ROLE === "root" ? "primary-" : "";
+		writeFileSync(prefix + "hook.json", hook.stdout);
+		writeFileSync(prefix + "hook.stderr", hook.stderr);
 		const model = { value: "gemini-4-neon", name: "Gemini 4 Neon" };
 		const configOptions = [{ id: "model", name: "Model", category: "model", type: "select", currentValue: model.value, options: [model] }];
 		send({ id, result: { sessionId, configOptions } });
 	} else if (method === "session/prompt") {
-		writeFileSync("request.json", JSON.stringify(params.prompt));
+		if (process.env.PI_OWNED_WORK_ROLE !== "root") writeFileSync("request.json", JSON.stringify(params.prompt));
 		const update = { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "ok" } };
 		send({ method: "session/update", params: { sessionId, update } });
 		send({ id, result: { stopReason: "end_turn" } });
@@ -132,6 +133,56 @@ const setup = Effect.fn("setup")(function* (run: Run) {
 	}
 
 	return project;
+});
+
+const decodeStart = Schema.decodeEffect(Schema.fromJsonString(HookOutput.SessionStart));
+
+const primarySkills = Effect.fn("primarySkills")(function* (run: Run, cwd: string, trusted: boolean) {
+	const fs = yield* FileSystem.FileSystem;
+	const override = `${cwd}/.pi/skills/grilling`;
+	const hidden = `${cwd}/.pi/skills/hidden`;
+	const ancestor = `${cwd}/../.agents/skills/ancestor`;
+	const selected = `${cwd}/.pi/extra/selected`;
+
+	yield* fs.makeDirectory(override, { recursive: true });
+	yield* fs.makeDirectory(selected, { recursive: true });
+	yield* fs.writeFileString(`${cwd}/.pi/settings.json`, '{"skills":["./extra"]}');
+	yield* fs.writeFileString(`${selected}/SKILL.md`, "---\nname: selected\ndescription: Project setting.\n---\nCheck.");
+	yield* fs.makeDirectory(hidden, { recursive: true });
+	yield* fs.makeDirectory(ancestor, { recursive: true });
+	yield* fs.writeFileString(`${override}/SKILL.md`, "---\nname: grilling\ndescription: Target override.\n---\nCheck.");
+	yield* fs.writeFileString(
+		`${hidden}/SKILL.md`,
+		"---\nname: hidden\ndescription: Hidden skill.\ndisable-model-invocation: true\n---\nCheck.",
+	);
+	yield* fs.writeFileString(`${ancestor}/SKILL.md`, "---\nname: ancestor\ndescription: Repo skill.\n---\nCheck.");
+	yield* fs.writeFileString(`${cwd}/extra.md`, "---\nname: extra\ndescription: CLI skill.\n---\nCheck.");
+
+	const started = yield* run.exec([
+		"sh",
+		"-ec",
+		'cd "$1"; exec pi --no-session --provider antigravity --model "$2" --models "$2" --skill ./extra.md -p -- "Check skills."',
+		"sh",
+		cwd,
+		acp,
+	]);
+
+	yield* run.check(started.code === 0, `the agy primary started in ${cwd} (${started.output})`);
+
+	const hook = yield* Effect.flatMap(fs.readFileString(`${cwd}/primary-hook.json`), decodeStart);
+	const prompt = hook.injectSteps?.[0]?.systemMessage.systemMessage ?? "";
+
+	yield* run.check(
+		Str.includes("- grilling: Target override.")(prompt) === trusted &&
+			Str.split(prompt, "- grilling:").length === 2 &&
+			!Str.includes("- hidden:")(prompt) &&
+			Str.includes("- ancestor: Repo skill.")(prompt) === trusted &&
+			Str.includes("- selected: Project setting.")(prompt) === trusted &&
+			Str.includes(skill)(prompt) === trusted &&
+			Str.includes("CLI skill.")(prompt) &&
+			Str.includes("- web-docs:")(prompt),
+		`the agy primary uses Pi's project decision (${String(trusted)}), hides explicit-only skills, and keeps CLI and web skills in ${cwd}`,
+	);
 });
 
 const wakes = wakesWith(Schema.Struct({ name: Schema.String, outcome: Schema.Struct({ status: Schema.String }) }));
@@ -193,8 +244,6 @@ const verify = Effect.fn("verify")(function* (
 	);
 });
 
-const decodeStart = Schema.decodeEffect(Schema.fromJsonString(HookOutput.SessionStart));
-
 scenario({
 	env: process.env,
 	model: direct,
@@ -250,6 +299,7 @@ scenario({
 				}
 
 				yield* verify(run, { ...common, name: `acp ${target}`, prompt, input });
+				yield* primarySkills(run, cwd, trusted);
 			}
 		}),
 });
