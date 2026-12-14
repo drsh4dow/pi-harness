@@ -1,7 +1,6 @@
 ---
 name: automate-me
 description: "Asked to capture how the user works into a personal mode skill agents follow, or to create or refresh one: drafted from their recent sessions and their answers."
-for: [root]
 ---
 
 # Automate me

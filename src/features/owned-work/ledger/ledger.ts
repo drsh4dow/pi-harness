@@ -11,7 +11,6 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
-import { type VerdictRecord, recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
 import { PiCli, PiSessions } from "#src/client/pi/index.ts";
 import { Hc, type RunSpec, Slices, type TerminalAddress, terminalNameOf } from "#src/client/terminals/index.ts";
 import { type Self, atLevel, launch, levels } from "#src/features/owned-work/child.ts";
@@ -46,8 +45,6 @@ import {
 import { liveDelegates } from "./lifetime/index.ts";
 import { Transitions } from "./transitions.ts";
 import { type Peeked, type Wait, Waiting } from "./waiting/index.ts";
-
-type DiskServices = Effect.Services<ReturnType<ReturnType<typeof recordVerdict>>>;
 
 export class Host extends Context.Service<
 	Host,
@@ -90,14 +87,13 @@ interface Kit {
 	readonly slices: (typeof Slices)["Service"];
 	readonly sessions: (typeof PiSessions)["Service"];
 	readonly cli: (typeof PiCli)["Service"];
-	readonly disk: Context.Context<DiskServices>;
 	readonly state: SubscriptionRef.SubscriptionRef<LedgerState>;
 	readonly lock: Semaphore.Semaphore;
 	readonly fibers: FiberSet.FiberSet;
 	readonly deadlines: FiberMap.FiberMap<WorkRef>;
 }
 
-const commandChild = atLevel({ level: levels, role: "leaf" });
+const commandChild = atLevel(levels);
 
 const workLabel = {
 	kind: "ow.kind",
@@ -119,20 +115,21 @@ const specOf = ({ options, cli }: Kit, ref: WorkRef, request: TimedRequest): Eff
 	const labels = { [workLabel.kind]: Draft.kindOf(request) };
 
 	return Match.valueTags(request, {
-		Delegate: ({ brief, childSession }) =>
-			launch(cli)({ brief, level: options.self.level + 1, childSession, ref, passEnv: options.passEnv }).pipe(
+		Delegate: ({ brief, childSession }) => {
+			if (options.self.level === levels) {
+				return Effect.die(new Error("A worker at the last level cannot delegate."));
+			}
+
+			const level = options.self.level === 1 ? 2 : 3;
+
+			return launch(cli)({ brief, level, childSession, ref, passEnv: options.passEnv }).pipe(
 				Effect.map((spawn) => ({ ref, cwd: childSession.cwd, labels, ...spawn })),
-			),
+			);
+		},
 		Serve: (serve) => Effect.succeed({ ...commandSpec(options)(ref, serve), labels }),
 		Watch: (watch) => Effect.succeed({ ...commandSpec(options)(ref, watch), labels }),
 	});
 };
-
-const recordOf = (kit: Kit, record: VerdictRecord) =>
-	recordVerdict(verdictsFolder(kit.options.passEnv["HOME"] ?? ""))(record).pipe(
-		Effect.provideContext(kit.disk),
-		Effect.catchCause((cause) => Effect.logWarning(`no verdict record at ${record.head}`, cause)),
-	);
 
 const apply = <Reply>(kit: Kit, transition: (current: LedgerState) => Step<Reply>): Effect.Effect<Reply> =>
 	attempt(kit, (current) => Result.succeed(transition(current)));
@@ -145,9 +142,12 @@ const run = (kit: Kit, command: Command): Effect.Effect<unknown> =>
 			kit.hc.label(terminal, { [workLabel.group]: group, [workLabel.groupName]: name }),
 		StopSlice: ({ ref }) => kit.slices.stop(ref),
 		ReadAnswer: ({ ref, session, end }) =>
-			Effect.flatMap(kit.sessions.readAnswer(session), (answer) =>
-				apply(kit, (current) => Transitions.answered(current, { ref, end, reply: answer })),
-			),
+			Effect.gen(function* () {
+				const rejection = yield* kit.cli.rejection({ ...session, ref });
+				const reply = Option.isSome(rejection) ? rejection : yield* kit.sessions.readAnswer(session);
+
+				return yield* apply(kit, (current) => Transitions.answered(current, { ref, end, reply }));
+			}),
 		ReadTail: ({ watch, terminal, end }) =>
 			watchTail({ hc: kit.hc, terminal, end, frame: { ref: watch.ref, shown: watch } }).pipe(
 				Effect.orElseSucceed(() => ""),
@@ -164,7 +164,6 @@ const run = (kit: Kit, command: Command): Effect.Effect<unknown> =>
 		Disarm: ({ ref }) => FiberMap.remove(kit.deadlines, ref),
 		Wake: ({ results }) => kit.host.wake(results),
 		Unstage: ({ dir, id, ref }) => kit.cli.unstage({ dir, id, ref }),
-		RecordVerdict: ({ record }) => recordOf(kit, record),
 	});
 
 const runOutsideLock = (kit: Kit, command: Command): Effect.Effect<void> =>
@@ -183,9 +182,7 @@ const attempt = <Reply, Failure>(
 
 			yield* SubscriptionRef.set(kit.state, step.state);
 			yield* Effect.forEach(step.commands, (command) =>
-				Command.$is("Append")(command) ||
-				Command.$is("ArmDeadline")(command) ||
-				Command.$is("RecordVerdict")(command)
+				Command.$is("Append")(command) || Command.$is("ArmDeadline")(command)
 					? run(kit, command)
 					: runOutsideLock(kit, command),
 			);
@@ -258,7 +255,7 @@ const follow = (kit: Kit): Effect.Effect<void> =>
 
 export const ledgerLayer = (
 	options: LedgerOptions,
-): Layer.Layer<Ledger, never, Hc | Host | Slices | PiSessions | PiCli | DiskServices> =>
+): Layer.Layer<Ledger, never, Hc | Host | Slices | PiSessions | PiCli> =>
 	Layer.effect(
 		Ledger,
 		Effect.gen(function* () {
@@ -271,7 +268,6 @@ export const ledgerLayer = (
 				slices: yield* Slices,
 				sessions: yield* PiSessions,
 				cli: yield* PiCli,
-				disk: yield* Effect.context<DiskServices>(),
 				state: yield* options.handover.pipe(
 					Option.getOrElse(() => Transitions.initial(options.self.role, options.firstRef, now)),
 					SubscriptionRef.make,

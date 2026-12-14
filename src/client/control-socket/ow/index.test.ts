@@ -101,38 +101,26 @@ const calls = [
 			"delegate",
 			"--name",
 			"fix a",
-			"--role",
-			"leaf",
 			"--model",
-			"code",
-			"--goal",
-			"Fix a.",
+			"opus",
+			"--thinking",
+			"medium",
 			"--message",
 			"Do it.",
 			"--cwd",
 			"../wt",
-			"--reviews",
-			"7",
 			"--instructions-file",
 			"~/i.md",
-			"--design",
-			"yours",
-			"--state",
-			"/state",
 			"--group",
 			"fixes",
 		],
 		sent: asked("delegate", {
 			name: "fix a",
-			role: "leaf",
-			model: "code",
-			goal: "Fix a.",
+			model: "opus",
+			thinking: "medium",
 			message: "Do it.",
 			cwd: "../wt",
-			reviews: "7",
 			instructionsFile: "~/i.md",
-			design: "yours",
-			state: "/state",
 			group: "fixes",
 		}),
 	},
@@ -206,6 +194,7 @@ const usageErrors = [
 	{ argv: ["delegate", "--name", "a", "--name", "b"], why: "--name is given twice" },
 	{ argv: ["delegate", "stray"], why: "stray is not a flag" },
 	{ argv: ["delegate", "--allow-publish"], why: "--allow-publish is not a flag" },
+	{ argv: ["delegate", "--reviews", "7"], why: "--reviews is not a flag" },
 	{ argv: ["group", "a"], why: "give a --name" },
 	{ argv: ["group", "--name", "eval"], why: "give at least one ref" },
 	{ argv: ["cancel"], why: "give at least one ref" },
@@ -232,8 +221,9 @@ test.each([{ argv: ["--help"] }, { argv: ["-h"] }, { argv: ["watch", "--help"] }
 		}).pipe(Effect.runPromise),
 );
 
-test("ow's usage offers no publish grant", () => {
+test("ow's usage offers no publish grant or reviews flag", () => {
 	expect(owUsage).not.toContain("allow-publish");
+	expect(owUsage).not.toContain("--reviews");
 });
 
 test("ow prints an error reply's details and exits 1", () =>
@@ -247,7 +237,7 @@ test("ow prints an error reply's details and exits 1", () =>
 test("ow exits 1 with its reason when PI_OWNED_WORK_SOCK is unset or empty, or nothing listens there", () =>
 	Effect.gen(function* () {
 		const nowhere = `${scratch}/nowhere.sock`;
-		const unset = "ow: PI_OWNED_WORK_SOCK is unset; ow works only inside a pi root or owner running on antigravity";
+		const unset = "ow: PI_OWNED_WORK_SOCK is unset; ow works only inside a Pi session running on Antigravity";
 		const noVariable = yield* ow({ argv: ["ls"], env: {}, cwd: scratch });
 		const empty = yield* ow({ argv: ["ls"], env: { PI_OWNED_WORK_SOCK: "" }, cwd: scratch });
 		const unreachable = yield* ow({ argv: ["ls"], env: { PI_OWNED_WORK_SOCK: nowhere }, cwd: scratch });

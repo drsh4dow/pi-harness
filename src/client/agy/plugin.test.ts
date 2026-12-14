@@ -23,12 +23,11 @@ const manifestFields = Schema.decodeOption(Schema.fromJsonString(Schema.Record(S
 const manifest = (content: string) =>
 	Option.map(manifestFields(content), (fields) => ({ name: fields["name"], fields: Rec.keys(fields) }));
 
-test("the plugin is its manifest, the root agent, the owner agent, the two leaf agents and the hooks, with nothing copied in", () => {
+test("the plugin is its manifest, the root agent, the two worker agents and the hooks, with nothing copied in", () => {
 	expect(Arr.map(pluginFiles, ({ path }) => path)).toEqual([
 		"plugin.json",
 		"agents/pi-root.md",
-		"agents/pi-owner.md",
-		"agents/pi-leaf.md",
+		"agents/pi-worker.md",
 		"agents/pi-read-only.md",
 		"hooks.json",
 	]);
@@ -44,7 +43,7 @@ const agentRows: ReadonlyArray<{
 }> = [
 	{
 		name: "pi-root",
-		holds: "the root tools, which add ask_question to the leaf tools and leave out schedule",
+		holds: "the root tools, which add ask_question to the worker tools and leave out schedule",
 		tools: [
 			"read_file",
 			"write_file",
@@ -57,18 +56,13 @@ const agentRows: ReadonlyArray<{
 		],
 	},
 	{
-		name: "pi-owner",
-		holds: "the leaf tools, with no ask_question, since an owner cannot ask its parent",
-		tools: ["read_file", "write_file", "edit_file", "run_command", "manage_task", "update_steps", "search_web"],
-	},
-	{
-		name: "pi-leaf",
-		holds: "the leaf tools",
+		name: "pi-worker",
+		holds: "the worker tools",
 		tools: ["read_file", "write_file", "edit_file", "run_command", "manage_task", "update_steps", "search_web"],
 	},
 	{
 		name: "pi-read-only",
-		holds: "the leaf tools without write_file and edit_file",
+		holds: "the worker tools without write_file and edit_file",
 		tools: ["read_file", "run_command", "manage_task", "update_steps", "search_web"],
 	},
 ];

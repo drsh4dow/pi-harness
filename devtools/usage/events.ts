@@ -63,7 +63,7 @@ export const guideEvents: ReadonlyArray<GuideEvent> = [
 	},
 	{ name: "edit a test", guides: ["test-behavior-not-implementation"], trigger: edit(testFile) },
 	{ name: "edit GLOSSARY", guides: ["domain-modeling"], trigger: edit(/GLOSSARY[^/]*\.md$/u) },
-	{ name: "group of 3+ leaves", guides: ["swarm"], trigger: { kind: "group", size: 3 } },
+	{ name: "group of 3+ workers", guides: ["swarm"], trigger: { kind: "group", size: 3 } },
 	{
 		name: "local media in a PR or issue",
 		guides: ["dumpfile"],
@@ -133,13 +133,15 @@ export const firedBy = (each: Call): ReadonlyArray<GuideEvent> => {
 	return Arr.filter(guideEvents, ({ trigger }) => fires(trigger, each, paths));
 };
 
-const startedLeafGroup = ({ role, group, continues }: DelegateCall) =>
-	role === "leaf" && !continues && group !== undefined && group !== "" ? Option.some(group) : Option.none<string>();
+const startedGroup = ({ role, group, continues }: DelegateCall) =>
+	(role === undefined || role === "leaf") && !continues && group !== undefined && group !== ""
+		? Option.some(group)
+		: Option.none<string>();
 
 export const firedByDelegates = (calls: ReadonlyArray<DelegateCall>): ReadonlyArray<GuideEvent> => {
 	const sizes = new Map<string, number>();
 
-	for (const group of Arr.getSomes(Arr.map(calls, startedLeafGroup))) {
+	for (const group of Arr.getSomes(Arr.map(calls, startedGroup))) {
 		sizes.set(group, (sizes.get(group) ?? 0) + 1);
 	}
 

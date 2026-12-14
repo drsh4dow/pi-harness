@@ -20,9 +20,7 @@ const captureExtension = `${import.meta.dirname}/capture.ts`;
 
 const message = "Capture run: reply with the single word ok.";
 
-const model = `${aliases.code.provider}/${aliases.code.id}`;
-
-const stateFolder = `${import.meta.dirname}/state`;
+const model = `${aliases.opus.provider}/${aliases.opus.id}`;
 
 type Env = Readonly<Record<string, string>>;
 
@@ -105,10 +103,10 @@ const stockAgentDir = Effect.fn("stockAgentDir")(function* (harnessRoot: string,
 	return into;
 });
 
-const whichPiOf = ({ role }: StagedLaunch) =>
-	role === "leaf"
-		? "A child pi the `delegate` tool started as a leaf, on one bounded task. It has no `delegate` tool."
-		: "A child pi the `delegate` tool started as an owner, on one slice. Its `delegate` tool starts leaves only.";
+const whichPiOf = ({ level, readOnly }: StagedLaunch) =>
+	level === 3 || readOnly
+		? "A worker without the delegate tool."
+		: "A worker that can start workers at the final level.";
 
 const borrowUserState = Effect.fn("borrowUserState")(function* (agentDir: string) {
 	const fs = yield* FileSystem.FileSystem;
@@ -124,7 +122,7 @@ const borrowUserState = Effect.fn("borrowUserState")(function* (agentDir: string
 
 const delegateRun = (launch: StagedLaunch, harnessEnv: Env): Run => ({
 	key: `delegate-${launch.name}`,
-	title: `Delegate \`${launch.name}\` (${launch.role}, level ${String(launch.level)})`,
+	title: `Delegate \`${launch.name}\` (level ${String(launch.level)})`,
 	whichPi: whichPiOf(launch),
 	argv: launch.argv,
 	env: { ...withoutPackageBins(launch.env), ...harnessEnv },
@@ -147,7 +145,6 @@ const captureAll = Effect.fn("captureAll")(function* (harnessRoot: string, proje
 		cwd: project,
 		dir: `${workDir}/delegates`,
 		message,
-		state: stateFolder,
 		env: process.env,
 	});
 

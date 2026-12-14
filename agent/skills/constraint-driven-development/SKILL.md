@@ -2,7 +2,6 @@
 name: constraint-driven-development
 description: "A written quality bar that agents cannot quietly lower. No quality bar is written down; asked to set up constraints or define standards; a dimension the user cares about (accessibility, web performance, coverage) needs enforcing; a threshold needs a number; or an agent keeps silencing checks (@ts-ignore, eslint-disable) or skipping tests to get green."
 disable-model-invocation: true
-for: [root, owner]
 ---
 
 # Constraint-driven development

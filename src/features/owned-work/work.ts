@@ -8,8 +8,7 @@ import * as Option from "effect/Option";
 import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
-import type { ReviewTarget, VerdictRecord } from "#src/client/github/index.ts";
-import type { ChildPi, Design, SessionAddress } from "#src/client/pi/index.ts";
+import type { ChildPi, SessionAddress } from "#src/client/pi/index.ts";
 import type { HcError, TerminalAddress, TerminalEnd } from "#src/client/terminals/index.ts";
 
 export type WorkRef = string & Brand.Brand<"WorkRef">;
@@ -26,27 +25,9 @@ export type WorkKind = "delegate" | "serve" | "watch" | "group";
 
 export type ChildSession = SessionAddress;
 
-interface BriefCommon extends Omit<ChildPi, "session" | "ref" | "brief"> {
-	readonly goal: string;
-	readonly state: Option.Option<string>;
-	readonly facts: Option.Option<string>;
-	readonly destinationFile: Option.Option<string>;
-	readonly sharedDocuments: ReadonlyArray<string>;
+export interface Brief extends Omit<ChildPi, "session" | "ref" | "instructions"> {
 	readonly instructions: Option.Option<{ readonly file: string; readonly text: string }>;
 }
-
-export type Brief =
-	| (BriefCommon & {
-			readonly role: "owner";
-			readonly ownerRules: Option.Option<string>;
-			readonly design: Design;
-			readonly review?: never;
-	  })
-	| (BriefCommon & {
-			readonly role: "leaf";
-			readonly ownerRules?: never;
-			readonly review?: ReviewTarget;
-	  });
 
 export type FailReason = Data.TaggedEnum<{
 	Oom: { readonly signal: number };
@@ -66,13 +47,8 @@ export interface Answer {
 	readonly file: string;
 }
 
-export interface Reviewed {
-	readonly record: VerdictRecord;
-	readonly escalation: Option.Option<string>;
-}
-
 export type Outcome = Data.TaggedEnum<{
-	Done: { readonly answer: Answer; readonly verdict: Option.Option<Reviewed> };
+	Done: { readonly answer: Answer };
 	Fired: { readonly exitCode: number; readonly tail: string };
 	Members: { readonly results: ReadonlyArray<Settled> };
 	Failed: { readonly reason: FailReason };

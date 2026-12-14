@@ -57,14 +57,14 @@ Correct the log, not the story. The audit never edits or removes a row, even an 
 
 ## Cross-model review of the trail
 
-Before handing back, start a fresh delegate on `lead` or `code` from another vendor than the author. Use `lead` for `code`-authored work and `code` for `lead`-authored work. When both `code` and `lead` contributed, audit each vendor's stretch with the other. Have `lead` audit `code`'s stretch and `code` audit `lead`'s stretch. Self-review is not a substitute. Report a stretch blocked only when no outside vendor on `lead` or `code` can audit it. Each reviewer reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky.
+For an independent audit, ask a fresh worker from a different model family to review the trail. Prefer `opus` when it did not write the entries. Give the reviewer the paths to the trail and this run's transcript in `message` and identify the rows to review. Ask for risks, not a redo of the work:
 
 - Decisions logged with weak or absent evidence.
 - Verification steps skipped or claimed without proof in the transcript.
 - Choices that look risky in hindsight (premature, scope-creeping, papering over a symptom).
 - Gaps the user would otherwise miss on a casual skim.
 
-Every reply for a run that produced a trail ends with an "Attention" section. Lead with the reviewer's model on its own line (`reviewed by <model>`), then list each flag pointing to specific rows or moments. "No flags" is a valid value. The model name is not.
+When you run this review, report the reviewer's model and any flags with the rows or moments they concern. "No flags" is a valid result.
 
 ## Reviewing the trail
 

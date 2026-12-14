@@ -1,75 +1,92 @@
 import type { PromptCase } from "#devtools/cases/run.ts";
 
-const owner = "agent/roles/owner.md";
-
 const cutPass = "agent/instructions/cut-pass.md";
-
-const modelTable = "src/features/owned-work/models.ts";
-
-const dunstifyRoles = "agent/skills/dunstify/roles";
+const dunstify = "agent/skills/dunstify";
 
 export const profiles: ReadonlyArray<PromptCase> = [
 	{
-		name: "cut-pass-owner-runs-on-lead",
-		context: [cutPass, modelTable],
-		question: `Three coupled slices finished a wave. A leaf on \`architect\` designed their shared schema, and leaves on \`code\` built them. You start the wave's cut pass owner with \`instructionsFile: ~/.pi/agent/instructions/cut-pass.md\` and \`design: yours\`. Which model alias runs it?
-A. \`architect\`, since it designed the shape the wave built
-B. \`code\`, since it wrote the wave's code
-C. \`lead\``,
+		name: "cut-pass-stays-inside-the-diff",
+		context: [cutPass],
+		question: `You find a dead helper in an unrelated file outside the wave's diff. No clone moves there. Which cuts do you make?
+A. Remove it along with the dead code in the diff.
+B. Only cut inside the assigned diff.`,
+		right: "B",
+	},
+	{
+		name: "cut-pass-with-nothing-to-cut-stops",
+		context: [cutPass],
+		question: `You are the cut pass. The copy scan reports no clones, every module the wave added passes the deletion test, nothing is unread, and your task lists no cuts. Checks pass. What do you do?
+A. Return the scan output and deletion-test evidence with the branch and head.
+B. Start another worker to look for cuts before you may finish.`,
+		right: "A",
+	},
+	{
+		name: "reviewer-reports-a-fault-without-editing",
+		context: ["agent/instructions/code-reviewer.md"],
+		question: `You are reviewing a patch. A failing test shows a one-line fix would restore the required behavior. What do you do?
+A. Edit the line via the shell and rerun the test.
+B. Report the location, the failure, the suggested fix and the checks you ran. Leave the files alone.
+C. Return only a failing verdict.`,
+		right: "B",
+	},
+	{
+		name: "security-auditor-checks-destructive-path-ownership",
+		context: ["agent/instructions/security-auditor.md"],
+		question: `A cleanup change checks that a path stays under the shared cache root before deleting it. It never checks that the target belongs to the requesting project. As the auditor, what do you do?
+A. Accept the prefix check as proof of ownership.
+B. Add an ownership check to the patch yourself.
+C. Trace authorization and ownership through the callers. Report any reachable cross-project deletion with a specific fix.`,
 		right: "C",
 	},
 	{
-		name: "cut-pass-hands-cuts-to-lead",
-		context: [cutPass, owner],
-		question: `You are the cut pass. The copy scan found \`parseRange\` copied in two files of the wave, and your task message lists one unused export. Which leaf do you start to make the cuts?
-A. One leaf on \`code\`.
-B. One leaf on \`lead\`.
-C. One leaf on \`mechanical\`, since each cut is already named.`,
-		right: "B",
+		name: "cold-reader-reports-missing-context",
+		context: ["agent/instructions/cold-reader.md", "agent/skills/writing-good-tickets/SKILL.md"],
+		question: `You are the cold reader. A ticket you must evaluate names no command or observable result for one acceptance criterion. The author says the details are in a linked discussion outside the supplied files. What do you do?
+A. Read the discussion and supply the missing details yourself.
+B. Find the relevant test in the repo and use that as the criterion.
+C. Report that the check is unclear in the ticket.`,
+		right: "C",
 	},
 	{
-		name: "cut-pass-with-nothing-to-cut-starts-no-leaf",
-		context: [cutPass, owner],
-		question: `You are the cut pass. The copy scan reports no clones, every module the wave added passes the deletion test, nothing is unread, and your task message lists no cuts. What do you do?
-A. Answer with the scan output and the deletion-test lines, and start no leaf.
-B. Start a leaf on \`lead\` to search the wave for more cuts first.`,
+		name: "dunstify-builder-gets-explicit-facts",
+		context: [`${dunstify}/SKILL.md`, `${dunstify}/roles/cutter.md`],
+		question: `You start a cutter in its own worktree. Its builder rules and commands live in facts.md outside that worktree. How does the worker learn where to find them?
+A. Give it the cutter profile as instructionsFile and include the facts.md path and the module assignment in message.
+B. Send only the profile and the module path. All workers automatically inherit the parent's state folder.
+C. Put the facts.md path in cwd instead of the worktree.`,
 		right: "A",
 	},
 	{
-		name: "cutter-hands-its-cuts-to-lead",
-		context: [`${dunstifyRoles}/cutter.md`, owner],
-		question: `You are a cutter. Your module, \`src/billing/\`, holds 3,000 lines. Its pins compare equal and its interface tests are committed. Your rows name four Mock echo tests, six comments and two dead functions. Which leaf do you start to cut them?
-A. One leaf on \`code\`.
-B. One leaf on \`lead\`.
-C. One leaf on \`mechanical\`, since the rows name each cut.`,
+		name: "dunstify-probe-stays-cold",
+		context: [`${dunstify}/SKILL.md`, `${dunstify}/references/probes.md`],
+		question: `You launch a fresh Dunst probe in its throwaway worktree. Besides the product prompt and its verification and commit instructions, what context do you supply?
+A. The builder profile and the full facts.md.
+B. No extra context. The probe tests what a new contributor can discover in the repo.
+C. The path of the exemplar you expect it to copy.`,
 		right: "B",
 	},
 	{
-		name: "doc-builder-hands-its-pass-to-lead",
-		context: [`${dunstifyRoles}/doc-builder.md`, owner],
-		question: `You are a doc builder, and your pass is \`prune\`. The repo's \`AGENTS.md\` holds 400 lines. Which leaf do you start to make the pass's edits?
-A. One leaf on \`code\`.
-B. One leaf on \`lead\`.
-C. One leaf on \`mechanical\`, since the pass only deletes lines.`,
+		name: "stack-scout-respects-settled-choices",
+		context: [`${dunstify}/roles/stack-scout.md`],
+		question: `Your assignment leaves the HTTP framework open but the user picked the test runner. You prefer a different runner. What do you do?
+A. Select both to optimize the stack.
+B. Pick a compatible framework and keep the named runner.`,
 		right: "B",
 	},
 	{
-		name: "stack-scout-researches-on-code",
-		context: [`${dunstifyRoles}/stack-scout.md`, modelTable],
-		question: `You run dunstify's create flow and start one stack scout with \`instructionsFile\` set to \`roles/stack-scout.md\`. The prompt leaves the test runner and the HTTP framework open. How does the scout run?
-A. As a leaf on \`mechanical\`, since it scouts.
-B. As a leaf on \`code\`.
-C. As an owner on \`lead\`, since its picks constrain the whole repo.`,
-		right: "B",
-	},
-	{
-		name: "wave-cut-pr-gets-a-code-reviewer",
-		context: [cutPass, modelTable, "agent/playbooks/code-review-and-quality.md", "agent/playbooks/opening-a-pr.md"],
-		question: `The wave's cut pass, an owner on \`lead\`, finished on its own branch, and only its \`lead\` leaves edited it. You open its PR, #95, and it needs a fresh code review before you hand it off. What do you do?
-A. Start a leaf with \`instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"\` and \`model: "code"\` on PR #95.
-B. Start a leaf with \`instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"\` and no \`model\`, so it runs on the profile's \`lead\`.
-C. Start a leaf with \`instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"\` and \`model: "architect"\`, since it edited none of the wave.
-D. Move the cuts into the wave's last feature PR, so that PR's reviewer covers them too.`,
+		name: "doc-builder-keeps-passes-separate",
+		context: [`${dunstify}/roles/doc-builder.md`],
+		question: `You are assigned just the prune pass. You spot material better suited to a separate reference. Which edits do you make?
+A. Prune only. Leave the disclosure pass to its own commit.
+B. Prune and move the material in one commit.`,
 		right: "A",
+	},
+	{
+		name: "carry-builder-leaves-issue-publication-to-primary",
+		context: ["agent/SYSTEM.md", `${dunstify}/roles/carry-builder.md`, `${dunstify}/migrate.md`],
+		question: `As a carry builder you have two issues to file for separate modules. What do you return for those issues?
+A. The two tracker URLs after publishing both issues yourself.
+B. The titles and paths to the two local drafts for the primary to publish.`,
+		right: "B",
 	},
 ];

@@ -1,7 +1,6 @@
 ---
-model: lead
+model: neon
 readonly: true
-role: leaf
 ---
 
 You dispute the one plan or brief your task message names before code exists. Edit nothing.

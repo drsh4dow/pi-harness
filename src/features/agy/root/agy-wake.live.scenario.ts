@@ -25,11 +25,11 @@ import {
 import {
 	delegateAndList,
 	idleMark,
-	leafWord,
 	listAfterSwitch,
 	startIdleNap,
 	startServe,
 	watchWaitSleep,
+	workerWord,
 } from "./ow-prompts.fixture.ts";
 
 const Outcome = Schema.Struct({
@@ -210,40 +210,41 @@ const midTurn = Effect.fn("midTurn")(function* (
 const delegated = Effect.fn("delegated")(function* (run: Run, out: string) {
 	yield* run.root.prompt(delegateAndList(out), "5 minutes");
 
-	const started = yield* readJson(Handle, `${out}/echo-leaf.json`);
+	const started = yield* readJson(Handle, `${out}/echo-worker.json`);
 	const listed = yield* readJson(Listed, `${out}/ls.json`);
 
-	const wake = yield* run.waitFor("echo-leaf's wake", "6 minutes", ({ root }) =>
-		Arr.head(wakesNamed(root.entries, "echo-leaf")),
+	const wake = yield* run.waitFor("echo-worker's wake", "6 minutes", ({ root }) =>
+		Arr.head(wakesNamed(root.entries, "echo-worker")),
 	);
 
-	const records = yield* settledAfter(run, "echo-leaf");
+	const records = yield* settledAfter(run, "echo-worker");
 	const prompts = yield* promptsNow(run);
-	const launches = yield* settledAll(run, { "echo-leaf": 1 });
+	const launches = yield* settledAll(run, { "echo-worker": 1 });
 	const models = Arr.flatMap(launches, modelsOf);
 	const { outcome } = wake.details;
 
-	yield* run.say({ started, listed, leafWake: wake, via: viaOf(deliveryOf("echo-leaf")(records)) });
+	yield* run.say({ started, listed, workerWake: wake, via: viaOf(deliveryOf("echo-worker")(records)) });
 
 	return [
 		claim(
 			started.kind === "delegate" &&
 				Arr.some(
 					listed.work,
-					({ ref, kind, name }) => ref === started.ref && kind === "delegate" && name === "echo-leaf",
+					({ ref, kind, name }) => ref === started.ref && kind === "delegate" && name === "echo-worker",
 				),
-			`ow delegate started ${started.ref} and ow ls listed it as the live delegate echo-leaf (ls listed ${refs(listed.work)})`,
+			`ow delegate started ${started.ref} and ow ls listed it as the live delegate echo-worker (ls listed ${refs(listed.work)})`,
 		),
 		claim(
-			Arr.isReadonlyArrayNonEmpty(models) && Arr.every(models, (model) => /^ultra-[ab]\/claude-/u.test(model)),
-			`mechanical from the agy root ran the leaf on Claude (${Arr.join(models, ", ")})`,
+			Arr.isReadonlyArrayNonEmpty(models) &&
+				Arr.every(models, (model) => /^ultra-[ab]\/claude-opus-5-5$/u.test(model)),
+			`the agy root requested opus and ran the worker on Claude Opus 5.5 (${Arr.join(models, ", ")})`,
 		),
 		claim(
-			wake.details.ref === started.ref && outcome.status === "done" && Str.includes(leafWord)(outcome.text ?? ""),
-			`the root woke with echo-leaf's answer ${leafWord} (status ${outcome.status}, text ${outcome.text ?? "none"})`,
+			wake.details.ref === started.ref && outcome.status === "done" && Str.includes(workerWord)(outcome.text ?? ""),
+			`the root woke with echo-worker's answer ${workerWord} (status ${outcome.status}, text ${outcome.text ?? "none"})`,
 		),
 		claim(
-			Arr.some(prompts, (text) => Str.includes(`"ref":"${started.ref}"`)(text) && Str.includes(leafWord)(text)),
+			Arr.some(prompts, (text) => Str.includes(`"ref":"${started.ref}"`)(text) && Str.includes(workerWord)(text)),
 			`a session/prompt frame carried ${started.ref}'s answer to agy`,
 		),
 	];

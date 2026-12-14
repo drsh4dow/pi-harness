@@ -1,7 +1,6 @@
 ---
 name: reflect
 description: "Asked to reflect on the session, or for the lessons it holds for a skill: mine the transcript and route each durable learning to an edit on an existing skill."
-for: [root]
 disable-model-invocation: true
 ---
 

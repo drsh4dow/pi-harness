@@ -25,7 +25,7 @@ type Turn =
 	| { readonly kind: "send"; readonly account: AccountId }
 	| { readonly kind: "wait"; readonly until: DateTime.Utc };
 
-const { provider: home, id: modelId } = aliases.mechanical;
+const { provider: home, id: modelId } = aliases.opus;
 
 const order = Arr.dedupe(
 	Arr.prepend(

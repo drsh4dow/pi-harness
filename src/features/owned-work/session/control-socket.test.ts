@@ -1,7 +1,12 @@
 import { expect, spyOn, test } from "bun:test";
 
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
-import type { SessionShutdownEvent, SessionStartEvent } from "@earendil-works/pi-coding-agent";
+import type {
+	InputEvent,
+	InputEventResult,
+	SessionShutdownEvent,
+	SessionStartEvent,
+} from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -43,7 +48,10 @@ type Unused = (event: never, ctx: never) => void;
 
 interface Hooks {
 	session_start: (event: SessionStartEvent, ctx: ReturnType<typeof startedIn>) => Promise<void>;
-	input: Unused;
+	input: (
+		event: InputEvent,
+		ctx: ReturnType<typeof startedIn> & { shutdown: () => void; thinkingLevel: "high" },
+	) => InputEventResult | Promise<InputEventResult>;
 	agent_start: Unused;
 	agent_end: Unused;
 	agent_before_settle: Unused;
@@ -53,7 +61,7 @@ interface Hooks {
 	session_shutdown: (event: SessionShutdownEvent) => Promise<void>;
 }
 
-type Owned = Pick<Hooks, "session_start" | "session_shutdown">;
+type Owned = Pick<Hooks, "session_start" | "input" | "session_shutdown">;
 
 const pi = { registerTool: Function.constVoid, sendMessage: Function.constVoid, appendEntry: Function.constVoid };
 
@@ -69,6 +77,7 @@ const ownedWorkIn = (dir: string, env: Readonly<Record<string, string>>): Owned 
 
 	return {
 		session_start: Option.getOrThrow(Option.fromUndefinedOr(hooks.session_start)),
+		input: Option.getOrThrow(Option.fromUndefinedOr(hooks.input)),
 		session_shutdown: Option.getOrThrow(Option.fromUndefinedOr(hooks.session_shutdown)),
 	};
 };
@@ -132,49 +141,107 @@ test("a root's control socket answers ls for its owner alone once each session s
 		}),
 	));
 
-const child = { PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "pi-ow-test" };
-
-const acpOwner = { ...child, PI_OWNED_WORK_AGY_AGENT: "pi-owner", PI_OWNED_WORK_AGY_LOG: "/d/o1.agy.log" };
-
-const acpLeaf = { ...acpOwner, PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_AGY_AGENT: "pi-leaf" };
+const acp = { PI_OWNED_WORK_AGY_AGENT: "pi-worker", PI_OWNED_WORK_AGY_LOG: "/d/o1.agy.log" };
 
 test.each([
-	{ name: "an owner on another model", env: child },
-	{ name: "an ACP leaf", env: acpLeaf },
-])("$name's session binds no control socket", ({ env }) =>
+	{ name: "a native worker", level: "2", env: {}, socket: false },
+	{ name: "a native worker", level: "3", env: {}, socket: false },
+	{ name: "an ACP worker", level: "2", env: acp, socket: true },
+	{ name: "an ACP worker", level: "3", env: acp, socket: true },
+	{
+		name: "a read-only ACP worker",
+		level: "2",
+		env: { ...acp, PI_OWNED_WORK_AGY_AGENT: "pi-read-only" },
+		socket: true,
+	},
+	{
+		name: "a worker carrying a stale socket",
+		level: "2",
+		env: { ...acp, PI_OWNED_WORK_SOCK: "/stale" },
+		socket: false,
+	},
+])("$name at level $level: own control socket=$socket, none after shutdown", ({ level, env, socket }) =>
 	run(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 			const dir = yield* tempDir;
 			const path = socketIn(dir);
-			const owner = ownedWorkIn(dir, { ...envIn(dir), ...env });
-			const ownerLife = lived(owner, startedIn(dir), { start: "startup", end: "quit" });
+			const file = `${dir}/root.delegate-1.brief.json`;
+			const readOnly = "PI_OWNED_WORK_AGY_AGENT" in env && env.PI_OWNED_WORK_AGY_AGENT === "pi-read-only";
 
-			const bound = yield* ownerLife.pipe(Effect.andThen(fs.exists(path)), Effect.scoped);
+			yield* fs.writeFileString(
+				file,
+				`{"model":{"provider":"a","id":"b"},"thinking":null,"readOnly":${String(readOnly)}}`,
+			);
 
-			expect(bound).toBe(false);
+			const worker = ownedWorkIn(dir, {
+				...envIn(dir),
+				PI_OWNED_WORK_ROLE: "worker",
+				PI_OWNED_WORK_LEVEL: level,
+				PI_OWNED_WORK_SLICE: "pi-ow-test",
+				PI_OWNED_WORK_BRIEF: file,
+				...env,
+			});
+
+			const ls = yield* Schema.encodeEffect(ControlRequest)({ tool: "ls", params: {}, cwd: dir });
+			const life = lived(worker, startedIn(dir), { start: "startup", end: "quit" });
+
+			yield* Effect.scoped(
+				Effect.gen(function* () {
+					yield* life;
+
+					const bound = yield* fs.exists(path);
+
+					expect(bound).toBe(socket);
+
+					if (socket) {
+						const reply = yield* Effect.flatMap(request({ path, line: ls }), Schema.decodeEffect(ControlReply));
+
+						expect(reply.isError).toBe(false);
+					}
+				}),
+			);
+
+			const left = yield* fs.exists(path);
+
+			expect(left).toBe(false);
 		}),
 	),
 );
 
-test("an ACP owner's session binds the control socket of its own pi, not the one its env inherited, answers ls, and leaves none after shutdown", () =>
+test("steering after a worker switches models does not reject the launch", () =>
 	run(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 			const dir = yield* tempDir;
-			const path = socketIn(dir);
-			const inherited = `${dir}/root.sock`;
-			const owner = ownedWorkIn(dir, { ...envIn(dir), ...acpOwner, PI_OWNED_WORK_SOCK: inherited });
-			const ls = yield* Schema.encodeEffect(ControlRequest)({ tool: "ls", params: {}, cwd: dir });
-			const answered = Effect.flatMap(request({ path, line: ls }), Schema.decodeEffect(ControlReply));
-			const ownerLife = lived(owner, startedIn(dir), { start: "startup", end: "quit" });
-			const { isError } = yield* ownerLife.pipe(Effect.andThen(answered), Effect.scoped);
+			const file = `${dir}/root.delegate-1.brief.json`;
 
-			expect({ isError, inherited: yield* fs.exists(inherited), left: yield* fs.exists(path) }).toEqual({
-				isError: false,
-				inherited: false,
-				left: false,
+			yield* fs.writeFileString(file, '{"model":{"provider":"a","id":"b"},"thinking":null,"readOnly":false}');
+
+			const worker = ownedWorkIn(dir, {
+				...envIn(dir),
+				PI_OWNED_WORK_ROLE: "worker",
+				PI_OWNED_WORK_LEVEL: "2",
+				PI_OWNED_WORK_SLICE: "pi-ow-test",
+				PI_OWNED_WORK_BRIEF: file,
 			});
+
+			const ctx = { ...startedIn(dir), shutdown: Function.constVoid, thinkingLevel: "high" as const };
+
+			const steer: InputEvent = {
+				type: "input",
+				source: "interactive",
+				text: "Also check X.",
+				streamingBehavior: "steer",
+			};
+
+			yield* lived(worker, ctx, { start: "startup", end: "quit" });
+
+			const result = yield* Effect.promise(() => Promise.resolve(worker.input(steer, ctx)));
+			const rejected = yield* fs.exists(`${dir}/root.delegate-1.rejection`);
+
+			expect(result.action).toBe("continue");
+			expect(rejected).toBe(false);
 		}),
 	));
 

@@ -7,18 +7,14 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
+import * as Rec from "effect/Record";
 import * as Str from "effect/String";
-import * as Struct from "effect/Struct";
 import type { Static } from "typebox";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import { Design, PiCli, piCliLayer, readStagedBrief } from "#src/client/pi/index.ts";
-import { callerOf, delegate, host, runtime, started, table } from "#src/features/owned-work/brief.fixture.ts";
+import { PiCli, piCliLayer } from "#src/client/pi/index.ts";
+import { body, callerOf, delegate, fixtures, started } from "#src/features/owned-work/brief.fixture.ts";
 import { launch } from "#src/features/owned-work/child.ts";
-import { Tools } from "#src/features/owned-work/session/index.ts";
-import type { Brief } from "#src/features/owned-work/work.ts";
 import { entryKind } from "#src/features/state-folder/index.ts";
 import type { DelegateParams } from "./brief.ts";
 
@@ -26,244 +22,134 @@ const root = scratchFolder("owned-work-brief-work-test");
 
 const staging = piCliLayer([]).pipe(Layer.provideMerge(NodeServices.layer), ManagedRuntime.make);
 
-const goal = "Cap the retries.";
-
-const facts = "Build with make.";
-
-const ownerRules = "Push only to work branches.";
-
 const stateFolder = `${root}/state`;
 
-const otherFolder = `${root}/other`;
+const repo = `${root}/repo`;
 
-beforeAll(() =>
-	Promise.all([
-		Bun.write(`${stateFolder}/facts.md`, `${facts}\n`),
-		Bun.write(`${otherFolder}/facts.md`, "Other facts.\n"),
-		Bun.write(`${stateFolder}/owner.md`, `${ownerRules}\n`),
-		Bun.write(`${root}/sketch.md`, "## Dispute resolution\n\n## Synthesis decision\n"),
-	]),
+const delegates = `${root}/delegates`;
+
+const canaries = {
+	[`${stateFolder}/STATE.md`]: "STATE CANARY",
+	[`${stateFolder}/facts.md`]: "FACTS CANARY",
+	[`${stateFolder}/owner.md`]: "OWNER CANARY",
+	[`${repo}/GLOSSARY.md`]: "GLOSSARY CANARY",
+	[`${repo}/CODING_STANDARDS.md`]: "STANDARDS CANARY",
+	[`${delegates}/parent.delegate-1.brief.json`]: '{"goal":"PARENT CANARY"}',
+	[`${delegates}/sibling.delegate-2.message`]: "SIBLING CANARY",
+};
+
+const writeCanaries = Effect.forEach(
+	Rec.toEntries(canaries),
+	([file, text]) => Effect.promise(() => Bun.write(file, `${text}\n`)),
+	{ concurrency: "unbounded" },
 );
+
+const gitInit = Effect.promise(() => Bun.$`git init -q ${repo}`.quiet());
+
+beforeAll(() => Effect.runPromise(writeCanaries.pipe(Effect.andThen(gitInit))));
 
 afterAll(() => staging.dispose());
 
-const Refusal = Schema.Struct({ message: Schema.String });
+const parentOf = () => {
+	const session = SessionManager.inMemory();
 
-const startedBy = (tool: typeof delegate, call: Static<DelegateParams>, caller = callerOf()) =>
-	Effect.map(
-		Effect.promise(() => tool.execute("call", call, undefined, undefined, caller)),
-		() => Arr.map(started.splice(0), ({ brief }) => brief),
-	);
+	session.appendCustomEntry(entryKind, { folder: stateFolder });
+	session.appendMessage({ role: "user", content: "PARENT HISTORY CANARY", timestamp: 0 });
 
-const workOf = (brief: Brief) => Struct.pick(brief, ["role", "goal", "state", "facts", "ownerRules"]);
+	return { ...callerOf(), cwd: repo, sessionManager: session };
+};
 
-const leafCall = { name: "m", message: "m", role: "leaf", model: "quick" } as const;
-
-test("a root's call that names no goal is a tool error that names the goal field, and starts nothing", () =>
-	runtime.runPromise(
-		Effect.gen(function* () {
-			const { isError, details } = yield* Effect.promise(() =>
-				delegate.execute("call", leafCall, undefined, undefined, callerOf()),
-			);
-
-			const { message } = yield* Schema.decodeUnknownEffect(Refusal)(details);
-
-			expect({ isError, started: started.splice(0), names: Str.includes("`goal`")(message) }).toEqual({
-				isError: true,
-				started: [],
-				names: true,
-			});
-		}),
-	));
-
-test("a leaf gets the state folder's project facts and no owner rules, and an owner gets both", () =>
-	runtime.runPromise(
-		Effect.gen(function* () {
-			const leaf = yield* startedBy(delegate, { ...leafCall, goal, state: stateFolder });
-
-			const owner = yield* startedBy(delegate, {
-				...leafCall,
-				role: "owner",
-				design: "yours",
-				goal,
-				state: stateFolder,
-			});
-
-			expect(Arr.map([...leaf, ...owner], workOf)).toEqual([
-				{ role: "leaf", goal, state: Option.some(stateFolder), facts: Option.some(`${facts}\n`) },
-				{
-					role: "owner",
-					goal,
-					state: Option.some(stateFolder),
-					facts: Option.some(`${facts}\n`),
-					ownerRules: Option.some(`${ownerRules}\n`),
-				},
-			]);
-		}),
-	));
-
-test("a call that names no state folder takes the one the caller's session last wrote to, and reads its facts", () =>
-	runtime.runPromise(
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const labelled = `${root}/labelled`;
-			const session = SessionManager.inMemory();
-
-			yield* fs.makeDirectory(labelled, { recursive: true });
-			yield* fs.writeFileString(`${labelled}/facts.md`, "Labelled facts.");
-			session.appendCustomEntry(entryKind, { folder: labelled });
-
-			const briefs = yield* startedBy(delegate, { ...leafCall, goal }, { ...callerOf(), sessionManager: session });
-
-			expect(Arr.map(briefs, workOf)).toEqual([
-				{ role: "leaf", goal, state: Option.some(labelled), facts: Option.some("Labelled facts.") },
-			]);
-		}),
-	));
-
-test("each call reads the state folder's facts afresh, so an edit reaches the next delegate", () =>
-	runtime.runPromise(
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const folder = `${root}/edited`;
-			const call = { ...leafCall, goal, state: folder };
-
-			yield* fs.makeDirectory(folder, { recursive: true });
-			yield* fs.writeFileString(`${folder}/facts.md`, "Old facts.");
-
-			const before = yield* startedBy(delegate, call);
-
-			yield* fs.writeFileString(`${folder}/facts.md`, "New facts.");
-
-			const after = yield* startedBy(delegate, call);
-
-			expect(Arr.map([...before, ...after], ({ facts: read }) => read)).toEqual([
-				Option.some("Old facts."),
-				Option.some("New facts."),
-			]);
-		}),
-	));
-
-const delegatesFolder = `${root}/delegates`;
-
-const ownerTool = (own: Parameters<typeof readStagedBrief>[0]) =>
-	Tools.delegate(host, ["owner", "leaf"], { dir: "/d" }, table, Option.some(own));
-
-const stagedAs = (id: string, level: number) => (briefs: ReadonlyArray<Brief>) =>
+const launched = (call: Static<DelegateParams>, id: string, level: 2 | 3) =>
 	Effect.gen(function* () {
 		const pi = yield* PiCli;
-		const brief = yield* Effect.fromOption(Arr.head(briefs));
-		const childSession = { id, cwd: "/", dir: delegatesFolder };
+		const fs = yield* FileSystem.FileSystem;
 
-		yield* launch(pi)({ brief, level, childSession, ref: "delegate-1", passEnv: {} });
+		yield* Effect.promise(() => delegate.execute("call", call, undefined, undefined, parentOf()));
 
-		return { dir: delegatesFolder, id, briefPath: `${delegatesFolder}/${id}.delegate-1.brief.json` };
+		const { brief, cwd } = yield* Effect.fromOption(Arr.head(started.splice(0)));
+		const childSession = { id, cwd, dir: delegates };
+		const { argv, env } = yield* launch(pi)({ brief, level, childSession, ref: "delegate-3", passEnv: {} });
+		const messageFile = yield* Effect.fromOption(Arr.findLast(argv, Str.startsWith("@")));
+
+		return {
+			cwd,
+			argv,
+			staged: yield* fs.readFileString(`${delegates}/${id}.delegate-3.brief.json`),
+			message: yield* fs.readFileString(Str.slice(1)(messageFile)),
+			level: env["PI_OWNED_WORK_LEVEL"],
+		};
 	});
 
-test("an owner's staged brief carries the root's goal, state folder, owner rules and design, and its leaf inherits the goal and state folder unless it names its own", () =>
+const plainSelection = '{"model":{"provider":"openai","id":"gpt-6-luna"},"thinking":null,"readOnly":false}';
+
+const task = { name: "spelling", message: "Fix the spelling of squirel in notes.txt.", model: "openai/gpt-6-luna" };
+
+test("workers at either level get only the call's message and model selection, with no parent state, history, sibling or shared documents", () =>
 	staging.runPromise(
 		Effect.gen(function* () {
-			const owner = yield* Effect.flatMap(
-				startedBy(delegate, { ...leafCall, role: "owner", design: `${root}/sketch.md`, goal, state: stateFolder }),
-				stagedAs("owner", 2),
+			const first = yield* launched(task, "first", 2);
+			const second = yield* launched(task, "second", 3);
+
+			const leaked = Arr.filter([...Rec.values(canaries), "PARENT HISTORY CANARY", stateFolder], (canary) =>
+				Arr.some([first, second], ({ staged, message }) =>
+					Str.includes(Str.trimEnd(canary))(`${staged}\n${message}`),
+				),
 			);
 
-			const leafRead = (call: Static<DelegateParams>, id: string) =>
-				startedBy(ownerTool(owner), call).pipe(Effect.flatMap(stagedAs(id, 3)), Effect.flatMap(readStagedBrief));
-
-			const ownerStaged = yield* readStagedBrief(owner);
-			const inherited = yield* leafRead(leafCall, "inherits");
-			const overridden = yield* leafRead({ ...leafCall, goal: "Cap the retries at three." }, "overrides");
-			const moved = yield* leafRead({ ...leafCall, state: otherFolder }, "moves");
-			const noWorkFiles = { destinationFile: Option.none(), sharedDocuments: [] };
-			const work = { ...noWorkFiles, state: Option.some(stateFolder), facts: Option.some(`${facts}\n`) };
-
-			expect([ownerStaged, inherited, overridden, moved]).toEqual([
-				{
-					...work,
-					role: "owner",
-					goal,
-					ownerRules: Option.some(`${ownerRules}\n`),
-					design: Design.cases.Sketch.make({ path: `${root}/sketch.md` }),
-					stepsFile: `${owner.dir}/${owner.id}.steps.md`,
-					instructions: Option.none(),
-				},
-				{ ...work, role: "leaf", goal, instructions: Option.none() },
-				{ ...work, role: "leaf", goal: "Cap the retries at three.", instructions: Option.none() },
-				{
-					...noWorkFiles,
-					role: "leaf",
-					goal,
-					state: Option.some(otherFolder),
-					facts: Option.some("Other facts.\n"),
-					instructions: Option.none(),
-				},
-			]);
-		}),
-	));
-
-test("a verifier's staged brief names the pull request and the head its parent pinned", () =>
-	staging.runPromise(
-		Effect.gen(function* () {
-			const staged = yield* startedBy(delegate, { ...leafCall, goal, reviews: "7" }).pipe(
-				Effect.flatMap(stagedAs("verifier", 2)),
-				Effect.flatMap(readStagedBrief),
-			);
-
-			expect(staged).toMatchObject({
-				role: "leaf",
-				review: { pr: "o/r#7", head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+			expect({
+				briefs: Arr.map([first, second], ({ staged }) => staged),
+				messages: Arr.map([first, second], ({ message }) => message),
+				cwds: Arr.map([first, second], ({ cwd }) => cwd),
+				levels: Arr.map([first, second], ({ level }) => level),
+				leaked,
+			}).toEqual({
+				briefs: [plainSelection, plainSelection],
+				messages: [task.message, task.message],
+				cwds: [repo, repo],
+				levels: ["2", "3"],
+				leaked: [],
 			});
 		}),
 	));
 
-const stagedFor = (call: Static<DelegateParams>, id: string) =>
-	startedBy(delegate, call).pipe(Effect.flatMap(stagedAs(id, 2)), Effect.flatMap(readStagedBrief));
+const flagsOf = (argv: ReadonlyArray<string>) => {
+	const valueOf = (flag: string) => {
+		const at = argv.indexOf(flag);
 
-test("the delegate tool offers no allowPublish, and a leaf whose call still sends it stages no publish grant", () =>
-	staging.runPromise(
-		Effect.gen(function* () {
-			const legacyCall: Static<DelegateParams> & { readonly allowPublish: boolean } = {
-				...leafCall,
-				goal,
-				allowPublish: true,
-			};
+		return at === -1 ? undefined : argv[at + 1];
+	};
 
-			const legacy = yield* stagedFor(legacyCall, "legacy");
-
-			expect({
-				offered: "allowPublish" in delegate.parameters.properties,
-				staged: "allowPublish" in legacy,
-				role: legacy.role,
-			}).toEqual({ offered: false, staged: false, role: "leaf" });
-		}),
-	));
+	return { model: valueOf("--model"), thinking: valueOf("--thinking"), excluded: valueOf("--exclude-tools") };
+};
 
 test.each([
 	{
-		name: "cannot be read",
-		briefPath: `${delegatesFolder}/unstaged.delegate-1.brief.json`,
-		why: `${delegatesFolder}/unstaged.delegate-1.brief.json: NotFound`,
+		name: "a worker with no thinking level anywhere stages none and passes no --thinking, so Pi uses its default",
+		call: task,
+		staged: plainSelection,
+		flags: { model: "openai/gpt-6-luna", thinking: undefined, excluded: undefined },
 	},
 	{
-		name: "is not named in PI_OWNED_WORK_BRIEF",
-		briefPath: undefined,
-		why: `PI_OWNED_WORK_BRIEF: not ${delegatesFolder}/unstaged.<ref>.brief.json`,
+		name: "a call's thinking level is staged and passed with --thinking",
+		call: { ...task, thinking: "low" },
+		staged: '{"model":{"provider":"openai","id":"gpt-6-luna"},"thinking":"low","readOnly":false}',
+		flags: { model: "openai/gpt-6-luna", thinking: "low", excluded: undefined },
 	},
-])("a delegate whose own brief $name refuses to start one, naming the file", ({ briefPath, why }) =>
-	runtime.runPromise(
-		Effect.gen(function* () {
-			const tool = ownerTool({ dir: delegatesFolder, id: "unstaged", briefPath });
-
-			const { isError, details } = yield* Effect.promise(() =>
-				tool.execute("call", leafCall, undefined, undefined, callerOf()),
-			);
-
-			expect({ isError, details, started: started.splice(0) }).toEqual({
-				isError: true,
-				details: { error: "BadDelegate", message: `cannot read your own brief ${why}` },
-				started: [],
-			});
+	{
+		name: "a read-only profile stages its text and restriction and drops edit and write, at the call's thinking level",
+		call: {
+			name: "review",
+			message: "Review notes.txt.",
+			instructionsFile: `${fixtures}/profiled.md`,
+			thinking: "high",
+		},
+		staged: `{"model":{"provider":"ultra-a","id":"claude-opus-5-5"},"thinking":"high","readOnly":true,"instructions":"${body}"}`,
+		flags: { model: "ultra-a/claude-opus-5-5", thinking: "high", excluded: "edit,write" },
+	},
+] as const)("$name", ({ call, staged, flags }) =>
+	staging.runPromise(
+		Effect.map(launched(call, "selected", 2), (got) => {
+			expect({ staged: got.staged, flags: flagsOf(got.argv) }).toEqual({ staged, flags });
 		}),
 	),
 );

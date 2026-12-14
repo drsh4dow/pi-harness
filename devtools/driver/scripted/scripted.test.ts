@@ -14,15 +14,11 @@ import { type Asked, Turn, scripted } from "./index.ts";
 
 const claudeCode = { type: "text", text: "You are Claude Code, Anthropic's official CLI for Claude." };
 
-const systemOf = (role: string) => [claudeCode, { type: "text", text: `<role>\n${role}\n</role>` }];
-
-const leafRole = "You are a leaf. Your parent agent started you on one bounded task.";
-
-const askedLikePi = (role: string): Schema.JsonObject => ({
+const askedLikePi = (): Schema.JsonObject => ({
 	model: "claude-fable-5-2",
 	max_tokens: 128_000,
 	stream: true,
-	system: systemOf(role),
+	system: [claudeCode, { type: "text", text: "Project instructions." }],
 	tools: [{ name: "Bash", description: "Execute a bash command", input_schema: { type: "object" } }],
 	messages: [
 		{ role: "user", content: [{ type: "text", text: "say hi" }] },
@@ -50,31 +46,24 @@ const askedLikePi = (role: string): Schema.JsonObject => ({
 const post = (baseUrl: string, body: Schema.JsonObject) =>
 	HttpClient.post(`${baseUrl}/v1/messages?beta=true`, { body: HttpBody.jsonUnsafe(body) });
 
-test("a request built like pi's tells its agent, task, turn and newest user message", () =>
+test("a request built like pi's tells its available tools, task, turn and newest user message", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const model = scripted({ reply: () => Turn.Text({ text: "ok" }) });
 
-			yield* post(model.provider("ultra-b").baseUrl, askedLikePi(leafRole));
-			yield* post(model.provider("ultra-a").baseUrl, askedLikePi("You own one slice of your parent agent's work."));
-			yield* post(model.provider("ultra-a").baseUrl, askedLikePi("You work for the human at this terminal."));
+			yield* post(model.provider("ultra-b").baseUrl, askedLikePi());
 
-			const leaf: Asked = {
+			const expected: Asked = {
 				provider: "ultra-b",
 				model: "claude-fable-5-2",
-				agent: "leaf",
+				tools: ["Bash"],
 				task: "say hi",
 				turn: 1,
 				last: "hi there\n",
-				system: `${claudeCode.text}\n<role>\n${leafRole}\n</role>`,
+				system: `${claudeCode.text}\nProject instructions.`,
 			};
 
-			expect(model.asked()[0]).toEqual(leaf);
-			expect(Arr.map(model.asked(), ({ provider, agent }) => `${provider} ${agent}`)).toEqual([
-				"ultra-b leaf",
-				"ultra-a owner",
-				"ultra-a root",
-			]);
+			expect(model.asked()).toEqual([expected]);
 		}).pipe(Effect.provide(FetchHttpClient.layer)),
 	));
 
@@ -169,7 +158,7 @@ test("a failure answers with its status, headers and JSON body", () =>
 					Turn.Failure({ status: 429, body, headers: { "anthropic-ratelimit-unified-status": "rejected" } }),
 			});
 
-			const response = yield* post(model.provider("ultra-a").baseUrl, askedLikePi(leafRole));
+			const response = yield* post(model.provider("ultra-a").baseUrl, askedLikePi());
 			const json = yield* response.json;
 
 			expect([response.status, response.headers["anthropic-ratelimit-unified-status"], json]).toEqual([
@@ -191,7 +180,7 @@ test("an unknown path is 404, and a reply that throws is a 500 naming the error"
 
 			const { baseUrl } = model.provider("ultra-a");
 			const missing = yield* HttpClient.get(`${baseUrl}/v1/models`);
-			const broken = yield* post(baseUrl, askedLikePi(leafRole));
+			const broken = yield* post(baseUrl, askedLikePi());
 			const json = yield* broken.json;
 
 			expect([missing.status, broken.status, json]).toEqual([

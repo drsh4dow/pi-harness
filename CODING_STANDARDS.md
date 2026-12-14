@@ -58,8 +58,8 @@ These clients hold one outside system each:
 - **Child process.** `src/client/child-process/` runs a command for its stdout, for the git and gh clients and `antigravityUsage`, or hands it the caller's terminal, for the `git` and `gh` wrappers in `agent/bin/`.
 - **Files.** `src/client/files/` writes a file whole through a temp file and a rename, for every client that stores files.
 - **Line socket.** `src/client/line-socket/` sends one line to a Unix socket and streams back the lines of its reply, for hc and the control socket.
-- **Control socket.** `src/client/control-socket/` binds a root's or an ACP owner's control socket, holds its wire format, and sends `ow` requests and merge confirmation requests over it. It imports no pi package, so `agent/bin/ow` and `agent/bin/gh` start without loading `pi-coding-agent`.
-- **Agy.** `src/client/agy/` is the adapter to `agy` and the `pi-antigravity-acp` package, which the `agy` ban in `devtools/gates/bans.ts` keeps out of the rest of `src/` and `agent/`. It reads the agy session from the environment, builds an ACP root's, ACP owner's or ACP leaf's launch flags and environment, decodes the hook wire types, and writes the harness agy plugin and the skill mask.
+- **Control socket.** `src/client/control-socket/` binds a root's or an ACP worker's control socket, holds its wire format, and sends `ow` requests and merge confirmation requests over it. It imports no pi package, so `agent/bin/ow` and `agent/bin/gh` start without loading `pi-coding-agent`.
+- **Agy.** `src/client/agy/` is the adapter to `agy` and the `pi-antigravity-acp` package, which the `agy` ban in `devtools/gates/bans.ts` keeps out of the rest of `src/` and `agent/`. It reads the agy session from the environment, builds an ACP root's or worker's launch flags and environment, decodes the hook wire types, and writes the harness agy plugin and the skill mask.
 
 ## Durable values
 
@@ -69,10 +69,10 @@ Each durable value has one writer. A dedicated file or store lives in its own `s
 - **hc terminal labels.** `src/client/terminals/hc/`, with one feature per key (`pi.context` loaded, `pi.cost` cost, `pi.state` state-folder, `ow.group` owned-work, `herdr.space` owned-work).
 - **The default model in `agent/settings.json`.** pi, through `setModel`, called only from claude-accounts.
 - **The gemini dir, `<cacheHome>/pi-agent/agy/gemini`.** agy, except `config/plugins/pi-harness/`, which `src/client/agy/` writes.
-- **An ACP owner's or ACP leaf's log, `<id>.agy.log` beside its child session.** agy, through the `--log-file` flag that `src/client/agy/` builds.
+- **An ACP worker's log, `<id>.agy.log` beside its child session.** agy, through the `--log-file` flag that `src/client/agy/` builds.
 - **An ACP root's log, `<session id>.agy.log` beside its pi session file.** agy, through the same flag. For a session that pi does not save, the log is `<cacheHome>/pi-agent/agy/root/<session id>.agy.log`.
-- **`PI_OWNED_WORK_ROLE` and `PI_OWNED_WORK_SOCK`.** `agentFolderEnv` in `src/features/owned-work/` sets `PI_OWNED_WORK_ROLE=root` and `PI_OWNED_WORK_SOCK` for the current process owner on every valid root. `src/client/agy/` sets `PI_OWNED_WORK_ROLE` to `root`, `owner`, or `leaf`, and sets `PI_OWNED_WORK_SOCK` on ACP roots and ACP owners. `agy-hook` and the publish gate read both, and `ow` and merge confirmation read `PI_OWNED_WORK_SOCK`.
-- **The control socket, `${XDG_RUNTIME_DIR:-/tmp/pi-ow-<uid>}/pi-ow-<pid>.sock`.** `src/client/control-socket/`, which makes its folder 0700, refuses a folder that another user owns or can reach, and makes the socket 0600. Its wire format in `src/client/control-socket/wire.ts` is one JSON line each way per connection. `ow` sends `{ tool, params, cwd }` and receives `{ isError, details }`. Merge confirmation sends the sibling `{ kind: "confirm-merge", target }` and receives `{ kind: "confirm-merge", decision }`, plus `why` when denied, outside `ControlTool` and `Ledger`. The root's or ACP owner's pi, `ow`, and the merge gate decode with it.
+- **`PI_OWNED_WORK_ROLE` and `PI_OWNED_WORK_SOCK`.** `agentFolderEnv` in `src/features/owned-work/` sets `PI_OWNED_WORK_ROLE=root` and `PI_OWNED_WORK_SOCK` for the current process owner on every valid root. `src/client/agy/` sets `PI_OWNED_WORK_ROLE` to `root` or `worker`, and sets `PI_OWNED_WORK_SOCK` on ACP roots and ACP workers. `agy-hook` and the publish gate read both, and `ow` and merge confirmation read `PI_OWNED_WORK_SOCK`.
+- **The control socket, `${XDG_RUNTIME_DIR:-/tmp/pi-ow-<uid>}/pi-ow-<pid>.sock`.** `src/client/control-socket/`, which makes its folder 0700, refuses a folder that another user owns or can reach, and makes the socket 0600. Its wire format in `src/client/control-socket/wire.ts` is one JSON line each way per connection. `ow` sends `{ tool, params, cwd }` and receives `{ isError, details }`. Merge confirmation sends the sibling `{ kind: "confirm-merge", target }` and receives `{ kind: "confirm-merge", decision }`, plus `why` when denied, outside `ControlTool` and `Ledger`. The root's or ACP worker's pi, `ow`, and the merge gate decode with it.
 - **The model list of agy sessions, `<agent folder>/antigravity/catalog.json`.** The `pi-antigravity-acp` package.
 - **Driver run folders, the prompt capture `<repo>/system-prompts.md`.** `devtools/driver/`, `devtools/prompts/`.
 
@@ -80,7 +80,7 @@ Each durable value has one writer. A dedicated file or store lives in its own `s
 
 These registries stay, since each is a selection, or a tool fails on a missing entry:
 
-- `childExtensions` in `src/features/owned-work/child.ts` picks the extensions delegates load. It holds `agent/extensions/agy`, which pi discovers in the root too, and which registers the `antigravity` provider in a root, an ACP owner and an ACP leaf, never in a direct delegate.
+- `childExtensions` in `src/features/owned-work/child.ts` picks the extensions delegates load. It holds `agent/extensions/agy`, which pi discovers in the root too, and which registers the `antigravity` provider in a root or an ACP worker, never in a direct delegate.
 - `knip.jsonc` entries and the default-export exemption in `oxlint.config.ts` list the files pi loads by path.
 - A new top-level source folder goes in every source-root list, and `devtools/gates/roots.test.ts` names each list missing it.
 
@@ -119,12 +119,12 @@ A new gate gets a fixture test beside those of its kind in `devtools/gates/`, wh
 
 Markdown and everything that reaches the system prompt is code. Delete dead prose.
 
-- **The harness itself follows pi's docs.** Before you change an extension, `SYSTEM.md`, a role file or a principle, read `node_modules/@earendil-works/pi-coding-agent/README.md` and its `docs/` and `examples/`.
-- **Prompt changes get a look at the result.** After changing `SYSTEM.md`, a role file, a principle, an extension's prompt guidelines or a file in `agent/instructions/`, capture the prompts as `.pi/skills/verify-pi-harness/features/prompts.md` describes.
-- **A prompt change starts with its prompt case.** Before you word a change to a prompt file, write the prompt case it must pass in its area's file in `devtools/cases/cases/`, such as `roles.ts`, and see it fail. Word the change until `bun run cases --model both --base main <prompt-file>` shows that case pass on Opus and Neon and its controls, the core cases on that file, unchanged. A run that selects 0 cases succeeds. Keep the case in the core only if it guards a behavior no code enforces: publishing, the delegation boundary, autonomy, model routing, check cadence, assert or parse, or task scope. Remove any other case before merge. A cut is proven the other way. The cases that hold its file answer the same with the sentence and without it.
+- **The harness itself follows pi's docs.** Before you change an extension, `SYSTEM.md`, an instructions file or a principle, read `node_modules/@earendil-works/pi-coding-agent/README.md` and its `docs/` and `examples/`.
+- **Prompt changes get a look at the result.** After changing `SYSTEM.md`, a principle, an extension's prompt guidelines or a file in `agent/instructions/`, capture the prompts as `.pi/skills/verify-pi-harness/features/prompts.md` describes.
+- **A prompt change starts with its prompt case.** Before you word a change to a prompt file, write the prompt case it must pass in its area's file in `devtools/cases/cases/`, such as `workers.ts`, and see it fail. Word the change until `bun run cases --model both --base main <prompt-file>` shows that case pass on Opus and Neon and its controls, the core cases on that file, unchanged. A run that selects 0 cases succeeds. Keep the case in the core only if it guards a behavior no code enforces: publishing, the delegation boundary, autonomy, model routing, check cadence, assert or parse, or task scope. Remove any other case before merge. A cut is proven the other way. The cases that hold its file answer the same with the sentence and without it.
 - **A prompt file states its rules without naming an outside style guide.** Naming Tiger Style made agents apply rules this repo does not hold.
-- **A prompt file names a model by its alias.** A skill, playbook, role or instructions file names an alias from `src/features/owned-work/models.ts`, never a model id.
-- **A read-only profile says so in words too.** `readonly: true` drops only the `edit` and `write` tools and bash still writes, so its instructions tell the delegate to edit nothing.
+- **A prompt file names a model by its alias.** A skill, playbook or instructions file names an alias from `src/features/owned-work/models.ts`, never a model id.
+- **A read-only profile says so in words too.** `readonly: true` removes `edit`, `write` and `delegate`, but bash can still write, so its instructions tell the delegate to edit nothing.
 
 ### Vendored code, patches and Herdr
 

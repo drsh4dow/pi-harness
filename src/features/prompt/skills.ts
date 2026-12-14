@@ -1,53 +1,10 @@
-import { type Skill, parseFrontmatter } from "@earendil-works/pi-coding-agent";
+import type { Skill } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
-import * as Effect from "effect/Effect";
 import * as Function from "effect/Function";
 import * as Option from "effect/Option";
 import * as Record from "effect/Record";
 import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-
-import { agentFileText } from "#src/client/pi/index.ts";
-import { Role, Roles } from "#src/features/owned-work/index.ts";
-
-interface Problem {
-	readonly file: string;
-	readonly why: string;
-}
-
-const Audience = Schema.Struct({ for: Schema.optionalKey(Roles) });
-
-const decodeAudience = Schema.decodeUnknownEffect(Audience);
-
-const rolesOf = Effect.fn("rolesOf")(function* (filePath: string) {
-	const text = yield* agentFileText(filePath);
-	const { frontmatter } = yield* Effect.try({ try: () => parseFrontmatter(text), catch: String });
-	const fields = yield* decodeAudience(frontmatter);
-	const roles: ReadonlyArray<Role> = fields.for ?? Role.literals;
-
-	return roles;
-});
-
-export const skillsFor = <Found extends Pick<Skill, "filePath">>({
-	role,
-	skills,
-}: {
-	role: Role;
-	skills: ReadonlyArray<Found>;
-}) =>
-	Effect.gen(function* () {
-		const [fitting, problems] = yield* Effect.partition(skills, (skill) =>
-			rolesOf(skill.filePath).pipe(
-				Effect.mapBoth({
-					onSuccess: (roles) => (roles.includes(role) ? [skill] : []),
-					onFailure: (error): Problem => ({ file: skill.filePath, why: String(error) }),
-				}),
-			),
-		);
-
-		return { skills: Arr.flatten(fitting), problems };
-	});
 
 const rule = `Use a listed skill when it fits the task, or when the user asks for it. A skill's file is \`<dir>/<name>/SKILL.md\`, with the \`dir\` its list names, or the path in parentheses after its name. Relative paths in a skill resolve against its directory.
 

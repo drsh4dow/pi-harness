@@ -73,6 +73,7 @@ export const transcriptOf = Effect.fn("transcriptOf")(function* (run: Run, conve
 
 	return {
 		file,
+		user: Arr.flatMap(rows, ({ type, content }) => (type === "USER_INPUT" && content !== undefined ? [content] : [])),
 		system: Arr.flatMap(rows, ({ type, content }) =>
 			type === "SYSTEM_MESSAGE" && content !== undefined ? [content] : [],
 		),

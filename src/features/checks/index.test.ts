@@ -16,15 +16,18 @@ const routed = (env: Readonly<Record<string, string | undefined>>, toolName: str
 	return call.input.command;
 };
 
-test("a bash or watch call's check runs through agent/bin/check, at a lower priority in a leaf", () => {
-	expect([routed({}, "bash"), routed({ PI_OWNED_WORK_ROLE: "owner" }, "watch")]).toEqual([
-		`'${bin}' -- bun test`,
-		`'${bin}' -- bun test`,
-	]);
-	expect([routed({ PI_OWNED_WORK_ROLE: "leaf" }, "bash"), routed({ PI_OWNED_WORK_ROLE: "leaf" }, "watch")]).toEqual([
-		`'${bin}' --nice -- bun test`,
-		`'${bin}' --nice -- bun test`,
-	]);
+const command = { PI_OWNED_WORK_ROLE: "worker", PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_SLICE: "pi-ow-command" };
+
+const worker = { ...command, PI_OWNED_WORK_BRIEF: "/s/id.delegate-1.brief.json" };
+
+test.each(["bash", "watch"])("%s wraps project checks at lower priority for either worker depth", (tool) => {
+	const root = { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: "/run/pi.sock" };
+
+	expect(routed({}, tool)).toBe(`'${bin}' -- bun test`);
+	expect(routed(root, tool)).toBe(`'${bin}' -- bun test`);
+	expect(routed({ ...worker, PI_OWNED_WORK_LEVEL: "2" }, tool)).toBe(`'${bin}' --nice -- bun test`);
+	expect(routed(worker, tool)).toBe(`'${bin}' --nice -- bun test`);
+	expect(routed(command, tool)).toBe(`'${bin}' --nice -- bun test`);
 });
 
 test("another tool's command is left alone", () => {

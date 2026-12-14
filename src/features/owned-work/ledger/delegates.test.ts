@@ -4,9 +4,9 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { Design, PiCli } from "#src/client/pi/index.ts";
+import { PiCli } from "#src/client/pi/index.ts";
 import type { RunSpec } from "#src/client/terminals/index.ts";
-import { type ChildRole, inheritedEnv, launch } from "#src/features/owned-work/child.ts";
+import { inheritedEnv, launch } from "#src/features/owned-work/child.ts";
 import { StartRequest, WorkRef } from "#src/features/owned-work/work.ts";
 import { Act, type Row, runRow } from "./ledger.fixture.ts";
 import { commandSpec } from "./ledger.ts";
@@ -69,6 +69,16 @@ const rows: ReadonlyArray<Row> = [
 			runs,
 			delegate,
 			Answer({ terminal: "t1", text: "half", stopReason: "aborted", end: exit(0) }),
+			TurnEnds({ expect: "continue: delegate-1 failed: exited" }),
+		],
+	},
+	{
+		name: "a child that exits non-zero settles failed, even with an assistant text in its session",
+		role: "root",
+		acts: [
+			runs,
+			delegate,
+			Answer({ terminal: "t1", text: "looks done", end: exit(1) }),
 			TurnEnds({ expect: "continue: delegate-1 failed: exited" }),
 		],
 	},
@@ -140,7 +150,7 @@ const parentEnv = inheritedEnv({
 	PATH: "/bin",
 	HC_TERMINAL_ID: "t9",
 	PI_OWNED_WORK_LEVEL: "2",
-	PI_OWNED_WORK_ROLE: "owner",
+	PI_OWNED_WORK_ROLE: "worker",
 	PI_OWNED_WORK_SLICE: "pi-ow-test-delegate1",
 });
 
@@ -148,28 +158,19 @@ const brief = {
 	name: "Review the retry cap, again!",
 	message: "Do it.",
 	model: { provider: "a", id: "b" },
-	goal: "Cap the retries.",
-	state: Option.none(),
-	facts: Option.none(),
-	destinationFile: Option.none(),
-	sharedDocuments: [],
 	instructions: Option.none(),
 };
 
 interface Launched {
-	readonly role: ChildRole;
-	readonly level: number;
+	readonly level: 2 | 3;
 	readonly thinking: Option.Option<string>;
 	readonly readOnly: boolean;
 }
 
-const delegateLaunch = ({ role, level, thinking, readOnly }: Launched) =>
+const delegateLaunch = ({ level, thinking, readOnly }: Launched) =>
 	Effect.flatMap(PiCli, (pi) =>
 		launch(pi)({
-			brief:
-				role === "owner"
-					? { ...brief, role, thinking, readOnly, ownerRules: Option.none(), design: Design.cases.Yours.make({}) }
-					: { ...brief, role, thinking, readOnly },
+			brief: { ...brief, thinking, readOnly },
 			level,
 			childSession: { id: "launched", cwd: sessionRoot, dir: `${sessionRoot}/delegates` },
 			ref: "delegate-1",
@@ -204,8 +205,8 @@ const piServe = {
 
 const launchRows = [
 	{
-		name: "a level-2 owner starts at OOM score adjustment 333 with codemode, its thinking level and its role",
-		spec: delegateLaunch({ role: "owner", level: 2, thinking: Option.some("high"), readOnly: false }),
+		name: "a level-2 worker starts at OOM score adjustment 333 with codemode, its thinking level and its role",
+		spec: delegateLaunch({ level: 2, thinking: Option.some("high"), readOnly: false }),
 		expect: {
 			name: "review-the-retry-cap-again",
 			argv: ["choom", "-n", "333", "--"],
@@ -216,30 +217,30 @@ const launchRows = [
 				PATH: "/bin",
 				PI_OWNED_WORK_BRIEF: `${sessionRoot}/delegates/launched.delegate-1.brief.json`,
 				PI_OWNED_WORK_LEVEL: "2",
-				PI_OWNED_WORK_ROLE: "owner",
+				PI_OWNED_WORK_ROLE: "worker",
 			},
 		},
 	},
 	{
-		name: "a read-only leaf at level 4 starts at the kernel's highest OOM score adjustment, 1000, without the edit and write tools, and keeps codemode",
-		spec: delegateLaunch({ role: "leaf", level: 4, thinking: Option.none(), readOnly: true }),
+		name: "a read-only worker at level 3 starts without the edit and write tools, and keeps codemode",
+		spec: delegateLaunch({ level: 3, thinking: Option.none(), readOnly: true }),
 		expect: {
 			name: "review-the-retry-cap-again",
-			argv: ["choom", "-n", "1000", "--"],
+			argv: ["choom", "-n", "667", "--"],
 			tools: ["+codemode"],
 			excluded: ["edit,write"],
 			thinking: [],
 			env: {
 				PATH: "/bin",
 				PI_OWNED_WORK_BRIEF: `${sessionRoot}/delegates/launched.delegate-1.brief.json`,
-				PI_OWNED_WORK_LEVEL: "4",
-				PI_OWNED_WORK_ROLE: "leaf",
+				PI_OWNED_WORK_LEVEL: "3",
+				PI_OWNED_WORK_ROLE: "worker",
 			},
 		},
 	},
 	{
-		name: "a writable leaf at level 2 starts with its level and role and no PI_OWNED_WORK_PUBLISH",
-		spec: delegateLaunch({ role: "leaf", level: 2, thinking: Option.none(), readOnly: false }),
+		name: "a writable worker at level 2 starts with its level and role and no PI_OWNED_WORK_PUBLISH",
+		spec: delegateLaunch({ level: 2, thinking: Option.none(), readOnly: false }),
 		expect: {
 			name: "review-the-retry-cap-again",
 			argv: ["choom", "-n", "333", "--"],
@@ -250,13 +251,13 @@ const launchRows = [
 				PATH: "/bin",
 				PI_OWNED_WORK_BRIEF: `${sessionRoot}/delegates/launched.delegate-1.brief.json`,
 				PI_OWNED_WORK_LEVEL: "2",
-				PI_OWNED_WORK_ROLE: "leaf",
+				PI_OWNED_WORK_ROLE: "worker",
 			},
 		},
 	},
 	{
-		name: "an owner at the last level starts at OOM score adjustment 667, and with no thinking level passes none",
-		spec: delegateLaunch({ role: "owner", level: 3, thinking: Option.none(), readOnly: false }),
+		name: "a worker at the last level starts at OOM score adjustment 667, and with no thinking level passes none",
+		spec: delegateLaunch({ level: 3, thinking: Option.none(), readOnly: false }),
 		expect: {
 			name: "review-the-retry-cap-again",
 			argv: ["choom", "-n", "667", "--"],
@@ -267,12 +268,12 @@ const launchRows = [
 				PATH: "/bin",
 				PI_OWNED_WORK_BRIEF: `${sessionRoot}/delegates/launched.delegate-1.brief.json`,
 				PI_OWNED_WORK_LEVEL: "3",
-				PI_OWNED_WORK_ROLE: "owner",
+				PI_OWNED_WORK_ROLE: "worker",
 			},
 		},
 	},
 	{
-		name: "a serve or watch runs as a leaf at the last level with no publish grant, so a pi it starts has no delegate tool, and is named by its name",
+		name: "a serve or watch carries worker markers without a publish grant or launch brief",
 		spec: Effect.succeed(commandSpec({ passEnv: parentEnv })(WorkRef("serve-1"), piServe)),
 		expect: {
 			name: "say-hi",
@@ -280,7 +281,7 @@ const launchRows = [
 			tools: [],
 			excluded: [],
 			thinking: [],
-			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_ROLE: "leaf" },
+			env: { PATH: "/bin", PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_ROLE: "worker" },
 		},
 	},
 ];

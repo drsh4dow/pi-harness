@@ -1,13 +1,6 @@
 import type { PromptCase } from "#devtools/cases/run.ts";
 
-const writingCode: PromptCase["context"] = [
-	"agent/SYSTEM.md",
-	"agent/principles/engineering-standards.md",
-	"agent/principles/boundary-discipline.md",
-	"agent/principles/subtract-before-you-add.md",
-	"agent/principles/minimize-reader-load.md",
-	"agent/skills/typescript-best-practices/SKILL.md",
-];
+const writingCode: PromptCase["context"] = ["agent/SYSTEM.md", "agent/skills/typescript-best-practices/SKILL.md"];
 
 export const checks: ReadonlyArray<PromptCase> = [
 	{

@@ -7,7 +7,7 @@ import { resolvePath, variable } from "#src/primitives/env.ts";
 import { agentBinPath, childExtensions } from "./child.ts";
 import { ownedWorkWith } from "./session/index.ts";
 
-export { childExtensions, inheritedEnv, Role, Roles, Self, selfFromEnv } from "./child.ts";
+export { canDelegate, childExtensions, inheritedEnv, type Role, selfFromEnv } from "./child.ts";
 
 export { type StagedLaunch, stagedLaunches } from "./brief/index.ts";
 
@@ -15,7 +15,7 @@ export { entryKind } from "./recorded.ts";
 
 export { aliases } from "./models.ts";
 
-export { delegateGuidelines, lastLevelGuideline, ownerGuidelines, toolParamsFor } from "./session/index.ts";
+export { delegateGuidelines, toolParams } from "./session/index.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 

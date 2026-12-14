@@ -29,7 +29,7 @@ import {
 	WorkRef,
 	monotonicNow,
 } from "#src/features/owned-work/work.ts";
-import { type Act, type Row, recordsAre } from "./act.fixture.ts";
+import type { Act, Row } from "./act.fixture.ts";
 import { Out } from "./out/index.ts";
 import { printed } from "./outside.fixture.ts";
 import { drained, settling } from "./settle.fixture.ts";
@@ -61,21 +61,11 @@ const briefOf = (world: World, act: Data.TaggedEnum.Value<Act, "Start">) => {
 	const message = act.messageKiB === undefined ? "Review it." : Str.repeat(act.messageKiB * 1024)("x");
 	const text = act.instructionsKiB === undefined ? "Review." : Str.repeat(act.instructionsKiB * 1024)("p");
 
-	const fixed = {
-		name,
-		role: "leaf",
-		model: act.onAntigravity === true ? { provider: "antigravity", id: "gemini-4-neon" } : { provider: "a", id: "b" },
-		goal: "Cap the retries.",
-		readOnly: false,
-	} as const;
-
-	const none = Option.none();
-	const unset = { thinking: none, state: none, facts: none, destinationFile: none, sharedDocuments: [] };
-
 	return {
-		...fixed,
-		...unset,
-		...act.verifies,
+		name,
+		model: act.onAntigravity === true ? { provider: "antigravity", id: "gemini-4-neon" } : { provider: "a", id: "b" },
+		readOnly: false,
+		thinking: Option.none(),
 		message,
 		instructions: Option.some({ file: "/r.md", text }),
 	};
@@ -318,7 +308,6 @@ const perform = (world: World, act: Act): Effect.Effect<void> =>
 				Effect.orDie,
 				Effect.flatMap((texts) => checked(() => texts, [...expected])),
 			),
-		VerdictRecords: ({ pr, expect: expected }) => recordsAre(world.fs)({ pr, expected: expected(sessionOf(world)) }),
 		Killed: ({ expect: expected }) => checked(() => world.kills.splice(0), [...expected]),
 		Settles: ({ expect: expected }) => checked(() => world.settles.splice(0), [...expected]),
 		Leftovers: ({ expect: expected }) =>

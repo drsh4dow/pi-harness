@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -15,17 +15,13 @@ import {
 	eventFor,
 	handled,
 	ops,
-	ownerEnv,
 	readA,
 	record,
 	reply,
 	rootEnv,
-	sessionDir,
 	sessionWithTask,
-	stepsFile,
 	task,
 } from "./session.fixture.ts";
-import { stepsCap } from "./summary.ts";
 
 const scratch = scratchFolder("compaction-test");
 
@@ -111,7 +107,7 @@ test("the task carries the parent's answers in order, without deleted text, wake
 
 const agySessions = Arr.flatMap(["manual", "threshold", "overflow"] as const, (reason) => [
 	{ reason, who: "a root", env: rootEnv },
-	{ reason, who: "an ACP leaf", env: delegateEnv },
+	{ reason, who: "an ACP worker", env: delegateEnv },
 ]);
 
 test.each(agySessions)(
@@ -130,58 +126,6 @@ test.each(agySessions)(
 				expect({ results, prompts }).toEqual({ results: [{ cancel: true }], prompts: [] });
 			}),
 		),
-);
-
-const steps = "## Steps\n### feature\n- [x] 1. Name the acceptance criteria.\n- [ ] 2. Trace the affected subsystem.";
-const longSteps = Str.padEnd(stepsCap + 1, ".")(steps);
-
-const stepsRows = [
-	{
-		name: "an owner carries its task message, then its steps file whole",
-		steps: Option.some(steps),
-		anchor: `<task>\n${task}\n</task>\n\n<steps-file path="${stepsFile}">\n${steps}\n</steps-file>`,
-		told: "Do not restate the task message or the steps file",
-	},
-	{
-		name: "an owner whose steps file is over the cap carries its path and the line to read it",
-		steps: Option.some(longSteps),
-		anchor: `<task>\n${task}\n</task>\n\n<steps-file path="${stepsFile}">\nThis file runs ${String(longSteps.length)} characters, over the ${String(stepsCap)} this summary carries. Read it before you go on.\n</steps-file>`,
-		told: "Do not restate the task message or the steps file",
-	},
-	{
-		name: "an owner with no steps file carries its task message",
-		steps: Option.none<string>(),
-		anchor: `<task>\n${task}\n</task>`,
-		told: "Do not restate the task message, which",
-	},
-];
-
-test.each(stepsRows)("$name", (row) =>
-	run(
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-
-			yield* fs.remove(sessionDir, { recursive: true, force: true });
-			yield* fs.makeDirectory(sessionDir, { recursive: true });
-
-			for (const text of Option.toArray(row.steps)) {
-				yield* fs.writeFileString(stepsFile, text);
-			}
-
-			const { prompts, ctx } = answering(reply({ text: "Narrative." }));
-
-			const { summary } = yield* compact({
-				env: ownerEnv,
-				event: eventFor({ session: sessionWithTask(), fileOps: readA }),
-				ctx,
-			});
-
-			expect({ summary, told: Arr.map(prompts, Str.includes(row.told)) }).toEqual({
-				summary: `Narrative.\n\n${row.anchor}\n\n<read-files>\nsrc/a.ts\n</read-files>`,
-				told: [true],
-			});
-		}),
-	),
 );
 
 const fed = (narrative: string) => `<previous-narrative>\n${narrative}\n</previous-narrative>`;
@@ -232,10 +176,3 @@ test("three compactions keep the union of their file lists and feed each narrati
 			});
 		}),
 	));
-
-afterAll(() =>
-	FileSystem.FileSystem.pipe(
-		Effect.flatMap((fs) => fs.remove(sessionDir, { recursive: true, force: true })),
-		run,
-	),
-);

@@ -44,7 +44,7 @@ const messageQueued =
 const repeatRows: ReadonlyArray<Row> = [
 	{
 		name: "a wait that timed out tells the agent to end its turn, and a wait right after it, for every job or for named ones, is refused at once",
-		role: "owner",
+		role: "worker",
 		acts: [
 			runs,
 			Start({ kind: "watch" }),
@@ -57,7 +57,7 @@ const repeatRows: ReadonlyArray<Row> = [
 	},
 	{
 		name: "a wait after a timed-out one waits again once a job started since",
-		role: "owner",
+		role: "worker",
 		acts: [
 			runs,
 			Start({ kind: "watch" }),
@@ -71,7 +71,7 @@ const repeatRows: ReadonlyArray<Row> = [
 	},
 	{
 		name: "a wait after a timed-out one waits again once a job settled since, and returns its result",
-		role: "owner",
+		role: "worker",
 		acts: [
 			runs,
 			Start({ kind: "watch" }),
@@ -87,7 +87,7 @@ const repeatRows: ReadonlyArray<Row> = [
 	},
 	{
 		name: "a result that settles as a wait times out returns at once in the next wait",
-		role: "owner",
+		role: "worker",
 		acts: [
 			runs,
 			Start({ kind: "watch" }),
@@ -102,7 +102,7 @@ const repeatRows: ReadonlyArray<Row> = [
 	},
 	{
 		name: "a wait after a timed-out one waits again in the agent's next run",
-		role: "owner",
+		role: "worker",
 		acts: [
 			runs,
 			Start({ kind: "watch" }),
@@ -115,7 +115,7 @@ const repeatRows: ReadonlyArray<Row> = [
 	},
 	{
 		name: "a wait after one the human stopped with Escape waits again",
-		role: "owner",
+		role: "worker",
 		acts: [
 			runs,
 			Start({ kind: "watch" }),
@@ -127,7 +127,7 @@ const repeatRows: ReadonlyArray<Row> = [
 	},
 	{
 		name: "a wait after one a queued message stopped waits again",
-		role: "owner",
+		role: "worker",
 		acts: [
 			runs,
 			Start({ kind: "watch" }),
@@ -146,7 +146,7 @@ const repeatRows: ReadonlyArray<Row> = [
 const rows: ReadonlyArray<Row> = [
 	{
 		name: "a wait returns at once with a result that settled before it, and the turn's end does not deliver it again",
-		role: "owner",
+		role: "worker",
 		acts: [
 			runs,
 			Start({ kind: "watch" }),
@@ -158,7 +158,7 @@ const rows: ReadonlyArray<Row> = [
 	},
 	{
 		name: "a wait returns at once when the agent holds nothing that runs",
-		role: "owner",
+		role: "worker",
 		acts: [runs, Start({ kind: "serve" }), waitStarts(), waitReturns("none | running none")],
 	},
 	{
@@ -178,7 +178,7 @@ const rows: ReadonlyArray<Row> = [
 	},
 	{
 		name: "a wait for named jobs ignores another job's settle, then returns every result due",
-		role: "owner",
+		role: "worker",
 		acts: [
 			runs,
 			Start({ kind: "watch" }),
@@ -193,7 +193,7 @@ const rows: ReadonlyArray<Row> = [
 	},
 	{
 		name: "a stopped wait for named jobs names only those of them still running",
-		role: "owner",
+		role: "worker",
 		acts: [
 			runs,
 			Start({ kind: "watch" }),
@@ -208,7 +208,7 @@ const rows: ReadonlyArray<Row> = [
 	},
 	{
 		name: "a stopped wait names the jobs still running, and a result that settles after it wakes the agent at the turn's end",
-		role: "owner",
+		role: "worker",
 		acts: [
 			runs,
 			Start({ kind: "watch" }),
@@ -221,7 +221,7 @@ const rows: ReadonlyArray<Row> = [
 	},
 	{
 		name: "a wait for a job the agent does not hold is refused",
-		role: "owner",
+		role: "worker",
 		acts: [
 			runs,
 			Start({ kind: "delegate", group: "review" }),
@@ -235,7 +235,7 @@ const rows: ReadonlyArray<Row> = [
 	},
 	{
 		name: "a job that settles as its wait returns reaches the agent exactly once, in the wait's reply or in a wake",
-		role: "owner",
+		role: "worker",
 		acts: [
 			runs,
 			Start({ kind: "watch" }),
@@ -247,7 +247,7 @@ const rows: ReadonlyArray<Row> = [
 	},
 	{
 		name: "a peek blocks until a job it is for settles and names it, every peek after it names it again, and the turn's end still delivers its result",
-		role: "owner",
+		role: "worker",
 		acts: [
 			runs,
 			Start({ kind: "watch" }),
@@ -277,7 +277,7 @@ const rows: ReadonlyArray<Row> = [
 	},
 	{
 		name: "a stopped peek names the jobs still running, and a peek for a job the agent does not hold is refused",
-		role: "owner",
+		role: "worker",
 		acts: [
 			runs,
 			Start({ kind: "watch" }),

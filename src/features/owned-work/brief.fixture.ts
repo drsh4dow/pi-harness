@@ -12,14 +12,13 @@ import * as Option from "effect/Option";
 import * as Struct from "effect/Struct";
 import type { Static } from "typebox";
 
-import { fakeGh, noMeters } from "#devtools/testing/index.ts";
+import { noMeters } from "#devtools/testing/index.ts";
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
-import { Design, piHost } from "#src/client/pi/index.ts";
+import { piHost } from "#src/client/pi/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import type { DelegateParams } from "./brief/index.ts";
-import type { ChildRole } from "./child.ts";
 import { Ledger, continueMessage } from "./ledger/index.ts";
-import { type ModelTable, modelKeyOf } from "./models.ts";
+import { modelKeyOf } from "./models.ts";
 import { Tools } from "./session/index.ts";
 import { type Brief, type ContinueRequest, type Handle, StartRequest, UnknownRef, WorkRef } from "./work.ts";
 
@@ -27,7 +26,13 @@ const luna = getBuiltinModel("openai", "gpt-6-luna");
 
 const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
 
+const on = (provider: string, id: string): Model<Api> => ({ ...opus, provider, id });
+
 export const proxied = { ...luna, provider: "proxy/openai" };
+
+const parentModel = on("ultra-a", opus.id);
+
+const registry = [luna, proxied, parentModel, on("openai-codex", "gpt-6.3-astra")];
 
 export const fixtures = `${Bun.env["TMPDIR"] ?? "/tmp"}/owned-work-tools-test-${String(process.pid)}`;
 
@@ -35,14 +40,14 @@ export const body = "Read it cold.";
 
 const instructionFiles = {
 	plain: body,
-	profiled: `---\nmodel: deep\nthinking: medium\nreadonly: true\nrole: leaf\n---\n${body}`,
-	owned: `---\nrole: owner\n---\n${body}`,
-	ruler: `---\nrole: root\n---\n${body}`,
+	profiled: `---\nmodel: opus\nthinking: medium\nreadonly: true\n---\n${body}`,
 	slow: `---\nthinking: medium\n---\n${body}`,
-	eager: `---\nthinking: high\n---\n${body}`,
+	heated: `---\nthinking: xhigh\n---\n${body}`,
+	retired: `---\nmodel: lead\n---\n${body}`,
+	leaf: `---\nrole: leaf\n---\n${body}`,
+	worker: `---\nrole: worker\n---\n${body}`,
 	misspelt: `---\nread-only: true\n---\n${body}`,
 	loud: `---\nthinking: loud\n---\n${body}`,
-	heated: `---\nthinking: xhigh\n---\n${body}`,
 	unclosed: `---\nreadonly: true\n\n${body}`,
 	late: `\n---\nreadonly: true\n---\n${body}`,
 };
@@ -56,16 +61,6 @@ const writeFixtures = Effect.andThen(
 );
 
 beforeAll(() => Effect.runPromise(writeFixtures));
-
-export const table: ModelTable = {
-	aliases: {
-		deep: { provider: "anthropic", id: "claude-opus-5-5", thinking: "high", use: "work that needs taste" },
-		quick: { provider: "openai", id: "gpt-6-luna", thinking: "high", use: "mechanical scouting" },
-		mechanical: { provider: "openai", id: "gpt-6-luna", thinking: "medium", use: "low-effort sweeps" },
-		gone: { provider: "anthropic", id: "nope", thinking: "high", use: "nothing" },
-	},
-	panel: ["deep", "proxy/openai/gpt-6-luna"],
-};
 
 interface Started {
 	readonly brief: Brief;
@@ -85,37 +80,43 @@ const handle: Handle = {
 	ready: Option.none(),
 };
 
-const leafOn = (provider: string, id: string) => ({ role: "leaf" as const, model: { provider, id } });
+interface Settled {
+	readonly brief: Omit<Brief, "message">;
+	readonly cwd: string;
+}
 
-const settledOn = new Map<string, Pick<Brief, "role" | "model">>([
-	["delegate-1", leafOn("openai", "gpt-6-luna")],
-	["delegate-2", leafOn("ultra-a", "claude-opus-5-5")],
-	["delegate-3", leafOn("antigravity", "gemini-4-neon")],
-	["delegate-4", { role: "owner", model: { provider: "google-ai-ultra", id: "gemini-4-neon" } }],
-	["delegate-5", { role: "owner", model: { provider: "antigravity", id: "gemini-4-neon" } }],
-]);
-
-const briefOn = ({ role, model }: Pick<Brief, "role" | "model">, message: string): Brief => {
-	const common = {
+const plainOn = (provider: string, id: string): Settled => ({
+	brief: {
 		name: "scout",
-		model,
-		message,
-		goal: "Cap the retries.",
-		readOnly: false,
+		model: { provider, id },
 		thinking: Option.none(),
-		state: Option.none(),
-		facts: Option.none(),
-		destinationFile: Option.none(),
-		sharedDocuments: [],
+		readOnly: false,
 		instructions: Option.none(),
-	};
+	},
+	cwd: "/",
+});
 
-	if (role === "owner") {
-		return { ...common, role, ownerRules: Option.none(), design: Design.cases.Yours.make({}) };
-	}
+export const reviewerCwd = "/work/review";
 
-	return { ...common, role };
-};
+const settledOn = new Map<string, Settled>([
+	["delegate-1", plainOn("openai", "gpt-6-luna")],
+	[
+		"delegate-2",
+		{
+			brief: {
+				name: "reviewer",
+				model: { provider: "ultra-a", id: "claude-opus-5-5" },
+				thinking: Option.some("low"),
+				readOnly: true,
+				instructions: Option.some({ file: "/profiles/reviewer.md", text: body }),
+			},
+			cwd: reviewerCwd,
+		},
+	],
+	["delegate-3", plainOn("antigravity", "gemini-4-neon")],
+	["delegate-4", plainOn("google-ai-ultra", "gemini-4-neon")],
+	["delegate-5", plainOn("anthropic", "claude-retired")],
+]);
 
 const ledger = Layer.mock(Ledger)({
 	start: (request) =>
@@ -133,11 +134,8 @@ const ledger = Layer.mock(Ledger)({
 				continued.push(request);
 
 				return StartRequest.Delegate({
-					brief: briefOn(
-						settled,
-						Option.getOrElse(request.message, () => continueMessage),
-					),
-					childSession: { id: request.ref, cwd: "/", dir: "/d" },
+					brief: { ...settled.brief, message: Option.getOrElse(request.message, () => continueMessage) },
+					childSession: { id: request.ref, cwd: settled.cwd, dir: "/d" },
 					group: request.group,
 				});
 			},
@@ -150,57 +148,52 @@ export const services = Layer.mergeAll(
 	briefSourcesLayer.pipe(Layer.merge(sourceStampLayer), Layer.provideMerge(NodeServices.layer)),
 	ledger,
 	home,
-	fakeGh,
 	noMeters,
 );
 
 export const runtime = ManagedRuntime.make(services);
 
-export const host = piHost(services);
+const host = piHost(services);
 
-const delegateStarting = (roles: ReadonlyArray<ChildRole>) =>
-	Tools.delegate(host, roles, { dir: "/d" }, table, Option.none());
+export const delegate = Tools.delegate(host, { dir: "/d" });
 
-export const delegate = delegateStarting(["owner", "leaf"]);
+export type Caller = Parameters<typeof delegate.execute>[4];
 
-export const callerOf = (
-	getAll: () => ReadonlyArray<Model<Api>> = () => [luna, opus, proxied],
-): Parameters<typeof delegate.execute>[4] => {
-	const caller = {
-		cwd: `${fixtures}/work`,
-		model: opus,
-		thinkingLevel: "low",
-		modelRegistry: {
-			getAll: () => [...getAll()],
-			getApiKeyForProvider: (provider: string) =>
-				Promise.resolve(Arr.some(getAll(), (model) => model.provider === provider) ? provider : undefined),
-			hasConfiguredAuth: (model: Model<Api>) => Arr.some(getAll(), ({ provider }) => provider === model.provider),
-		},
-		sessionManager: { getBranch: () => [], getSessionId: () => "parent" },
-	};
-
-	return caller;
-};
+export const callerOf = (getAll: () => ReadonlyArray<Model<Api>> = () => registry): Caller => ({
+	cwd: `${fixtures}/work`,
+	model: parentModel,
+	modelRegistry: {
+		getAll: () => [...getAll()],
+		getApiKeyForProvider: (provider: string) =>
+			Promise.resolve(Arr.some(getAll(), (model) => model.provider === provider) ? provider : undefined),
+		hasConfiguredAuth: (model: Model<Api>) => Arr.some(getAll(), ({ provider }) => provider === model.provider),
+	},
+});
 
 interface Shown {
 	readonly name: string;
-	readonly role: ChildRole;
 	readonly model: string;
 	readonly thinking: string | undefined;
 	readonly readOnly: boolean;
 	readonly instructions: { readonly file: string; readonly text: string } | undefined;
-	readonly design: Design | undefined;
 	readonly cwd: string;
 }
 
+export const shownOf = ({ brief, cwd }: Started): Shown => ({
+	name: brief.name,
+	model: modelKeyOf(brief.model),
+	thinking: Option.getOrUndefined(brief.thinking),
+	readOnly: brief.readOnly,
+	instructions: Option.getOrUndefined(brief.instructions),
+	cwd,
+});
+
 const plainStart: Shown = {
 	name: "m",
-	role: "leaf",
 	model: "openai/gpt-6-luna",
-	thinking: "high",
+	thinking: undefined,
 	readOnly: false,
 	instructions: undefined,
-	design: undefined,
 	cwd: `${fixtures}/work`,
 };
 
@@ -216,13 +209,10 @@ export const refused = (message: string) => ({
 	started: [],
 });
 
-export const goal = "Cap the retries.";
-
 export interface BriefRow {
 	readonly name: string;
 	readonly call: Static<DelegateParams>;
-	readonly caller?: Partial<ReturnType<typeof callerOf>>;
-	readonly roles?: ReadonlyArray<ChildRole>;
+	readonly caller?: Partial<Caller>;
 	readonly expect: ReturnType<typeof handed> | ReturnType<typeof refused>;
 }
 
@@ -230,23 +220,13 @@ export const runBriefRow = (row: BriefRow) =>
 	runtime.runPromise(
 		Effect.gen(function* () {
 			const caller = { ...callerOf(), ...row.caller };
-			const tool = delegateStarting(row.roles ?? ["owner", "leaf"]);
 
 			const { isError, details } = yield* Effect.promise(() =>
-				tool.execute("call", { goal, ...row.call }, undefined, undefined, caller),
+				delegate.execute("call", row.call, undefined, undefined, caller),
 			);
 
-			const shown = Arr.map(started.splice(0), ({ brief, cwd }) => ({
-				name: brief.name,
-				role: brief.role,
-				model: modelKeyOf(brief.model),
-				thinking: Option.getOrUndefined(brief.thinking),
-				readOnly: brief.readOnly,
-				instructions: Option.getOrUndefined(brief.instructions),
-				design: brief.role === "owner" ? brief.design : undefined,
-				cwd,
-			}));
+			continued.splice(0);
 
-			expect({ isError, details, started: shown }).toEqual(row.expect);
+			expect({ isError, details, started: Arr.map(started.splice(0), shownOf) }).toEqual(row.expect);
 		}),
 	);

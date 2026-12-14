@@ -1,18 +1,18 @@
 diff --git a/src/agent.ts b/src/agent.ts
-index 9f76d7f595a79aea8dee716ff12f1c0063f8e033..8d2e432c8812d0198e13cd28ae20a9f95d7b8637 100644
+index 9f76d7f595a79aea8dee716ff12f1c0063f8e033..4a40e453ab2bd7311b58d14089b879f6bf10bc78 100644
 --- a/src/agent.ts
 +++ b/src/agent.ts
 @@ -15,6 +15,8 @@ interface AgentLaunch {
  	args: string[];
  }
  
-+export type LaunchHook = (agent: AgentLaunch, cwd: string) => Promise<AgentLaunch & { env: Env }>;
++export type LaunchHook = (agent: AgentLaunch, cwd: string) => Promise<AgentLaunch & { env: Env; requiredThinking?: string }>;
 +
  type Env = Record<string, string | undefined>;
  
  const REGISTRY_ID = "antigravity-acp";
 diff --git a/src/antigravity.ts b/src/antigravity.ts
-index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..b96b569ef14f00f83f6563b90296253fb2241d27 100644
+index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..b44c4094cd3508c5e4363c328f513309b10b273c 100644
 --- a/src/antigravity.ts
 +++ b/src/antigravity.ts
 @@ -1,8 +1,8 @@
@@ -26,17 +26,26 @@ index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..b96b569ef14f00f83f6563b90296253f
  import { Conversation, parseAnchor } from "./conversation.ts";
  import { answerElicitation } from "./elicit.ts";
  import { readFlags } from "./flags.ts";
-@@ -45,6 +45,9 @@ function sameLines(a: readonly string[] | undefined, b: readonly string[] | unde
+@@ -45,6 +45,10 @@ function sameLines(a: readonly string[] | undefined, b: readonly string[] | unde
  export class Antigravity {
  	#pi: Host;
  	#catalogFile: string;
 +	#hook: LaunchHook;
 +	#planning: ReturnType<LaunchHook> | undefined;
++	#requiredThinking: string | undefined;
 +	#shutDown = false;
  	#catalog: Catalog;
  	#savedCatalog: string;
  	#published = "";
-@@ -76,10 +79,16 @@ export class Antigravity {
+@@ -58,6 +62,7 @@ export class Antigravity {
+ 	#stream = createStream({
+ 		conversing: (piSessionId) =>
+ 			this.#running && piSessionId !== undefined && piSessionId === this.#pane?.sessionManager.getSessionId(),
++		requiredThinking: () => this.#requiredThinking,
+ 		open: (anchor, signal) => this.open(anchor, signal),
+ 		restart: async (anchor, signal) => {
+ 			const replaced = this.live?.session.id;
+@@ -76,10 +81,16 @@ export class Antigravity {
  		},
  	});
  
@@ -55,7 +64,7 @@ index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..b96b569ef14f00f83f6563b90296253f
  		this.#savedCatalog = JSON.stringify(this.#catalog);
  	}
  
-@@ -154,6 +163,7 @@ export class Antigravity {
+@@ -154,6 +165,7 @@ export class Antigravity {
  	}
  
  	shutdown() {
@@ -63,7 +72,7 @@ index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..b96b569ef14f00f83f6563b90296253f
  		this.#forget();
  	}
  
-@@ -333,11 +343,23 @@ export class Antigravity {
+@@ -333,11 +345,24 @@ export class Antigravity {
  		return undefined;
  	}
  
@@ -86,6 +95,7 @@ index 980dd010b5c5332d37a25f3f9940fa08ce2000d9..b96b569ef14f00f83f6563b90296253f
 +		const planned = await this.#wait(this.#planning, signal);
 +		if (this.#shutDown) throw new AcpError("Antigravity connection closed.");
 +		if (this.#connection.kind !== "idle") return this.connected(signal);
++		this.#requiredThinking = planned.requiredThinking;
 +		const started = launch(planned, cwd, planned.env);
  		const deadline = signal ? undefined : new AbortController();
  		const timer = deadline
@@ -234,7 +244,7 @@ index 432fabe26fdae5ee51bd12719cc73ad8e39ca024..d083d5f5aa2ba289a11cce6505dfdcfa
  		removed: steps.flatMap(([op, line]) => (op === 1 ? [line] : [])),
  		added: steps.flatMap(([op, line]) => (op === -1 ? [line] : [])),
 diff --git a/src/stream.ts b/src/stream.ts
-index 9b17702c626151e6255f199fa677227d2059839c..9eb3c072e2f3df3cf40f51300bdb113bc3f487ff 100644
+index 9b17702c626151e6255f199fa677227d2059839c..b78e58868dfac3a14174efa4f135f5adf0b80e2b 100644
 --- a/src/stream.ts
 +++ b/src/stream.ts
 @@ -13,6 +13,7 @@ import {
@@ -245,7 +255,15 @@ index 9b17702c626151e6255f199fa677227d2059839c..9eb3c072e2f3df3cf40f51300bdb113b
  
  import { AGENT_DEFAULT, effortFor, PROVIDER } from "./catalog.ts";
  import { AcpError, reasonOf } from "./client.ts";
-@@ -47,6 +48,7 @@ interface StreamHost {
+@@ -38,6 +39,7 @@ export const NOT_RESENT =
+ 	"Antigravity stopped before it finished this message, so what it did is unknown. It was not sent again; check the workspace, then send it again if needed.";
+ 
+ interface StreamHost {
++	requiredThinking?(): string | undefined;
+ 	conversing(piSessionId: string | undefined): boolean;
+ 	open(anchor: string | undefined, signal: AbortSignal | undefined): Promise<Conversation>;
+ 	restart(anchor: string | undefined, signal: AbortSignal | undefined): Promise<Conversation>;
+@@ -47,6 +49,7 @@ interface StreamHost {
  }
  
  interface TurnPlan {
@@ -253,7 +271,7 @@ index 9b17702c626151e6255f199fa677227d2059839c..9eb3c072e2f3df3cf40f51300bdb113b
  	diverged: boolean;
  	missed: Message[];
  	prompt: UserMessage[];
-@@ -64,7 +66,7 @@ export function planTurn(messages: Message[], anchor: string | undefined): TurnP
+@@ -64,7 +67,7 @@ export function planTurn(messages: Message[], anchor: string | undefined): TurnP
  	const missed = messages
  		.slice(diverged ? 0 : ours + 1, cut)
  		.filter((m) => m.role !== "system" && !(m.role === "toolResult" && answered.has(m.toolCallId)));
@@ -262,7 +280,7 @@ index 9b17702c626151e6255f199fa677227d2059839c..9eb3c072e2f3df3cf40f51300bdb113b
  }
  
  function pendingPrompt(messages: Message[]): UserMessage[] {
-@@ -87,11 +89,20 @@ function plainText(content: string | readonly (TextContent | ImageContent)[]): s
+@@ -87,11 +90,20 @@ function plainText(content: string | readonly (TextContent | ImageContent)[]): s
  	return content.map((block) => (block.type === "text" ? block.text : "[image]")).join("\n");
  }
  
@@ -287,7 +305,7 @@ index 9b17702c626151e6255f199fa677227d2059839c..9eb3c072e2f3df3cf40f51300bdb113b
  		if (message.role !== "assistant") return [];
  		const said = message.content
  			.flatMap((block) => {
-@@ -100,12 +111,38 @@ export function renderHistory(messages: Message[]): string {
+@@ -100,12 +112,38 @@ export function renderHistory(messages: Message[]): string {
  				return [];
  			})
  			.join("\n");
@@ -330,7 +348,7 @@ index 9b17702c626151e6255f199fa677227d2059839c..9eb3c072e2f3df3cf40f51300bdb113b
  }
  
  function validatePrompt(plan: TurnPlan, accepts: Conversation["accepts"]) {
-@@ -123,7 +160,7 @@ function agentBlock(block: TextContent | ImageContent, accepts: Conversation["ac
+@@ -123,7 +161,7 @@ function agentBlock(block: TextContent | ImageContent, accepts: Conversation["ac
  }
  
  function promptBlocks(plan: TurnPlan, accepts: Conversation["accepts"]): ContentBlock[] {
@@ -339,6 +357,44 @@ index 9b17702c626151e6255f199fa677227d2059839c..9eb3c072e2f3df3cf40f51300bdb113b
  	const resource = {
  		uri: "context://conversation-so-far",
  		mimeType: "text/markdown",
+@@ -140,12 +178,20 @@ function promptBlocks(plan: TurnPlan, accepts: Conversation["accepts"]): Content
+ 	return [...context, ...prompt];
+ }
+ 
+-async function applyChoices(session: AcpSession, model: Model<string>, level: ThinkingLevel | undefined) {
++async function applyChoices(
++	session: AcpSession,
++	model: Model<string>,
++	level: ThinkingLevel | undefined,
++	required: string | undefined,
++) {
+ 	if (model.id !== AGENT_DEFAULT && (await session.select("model", model.id)) === "unavailable")
+ 		throw new AcpError(`Antigravity does not offer ${model.id} right now. Choose another model with /model.`);
+-	const effort = effortFor(model, level);
++	const effort = required ?? effortFor(model, level);
+ 	if (effort === undefined) return undefined;
+-	return (await session.select("thought_level", effort)) === "unavailable" ? undefined : effort;
++	if ((await session.select("thought_level", effort)) !== "unavailable") return effort;
++	if (required !== undefined)
++		throw new AcpError(`Antigravity does not offer thinking level ${required} for ${model.id}. Nothing was sent.`);
++	return undefined;
+ }
+ 
+ const STOP = {
+@@ -246,7 +292,12 @@ class Reply {
+ 		this.#conversation = conversation;
+ 		const plan = conversation === current ? first : planTurn(this.#context.messages, conversation.anchor);
+ 		const prompt = promptBlocks(plan, conversation.accepts);
+-		const effort = await applyChoices(conversation.session, this.#model, this.#options.reasoning);
++		const effort = await applyChoices(
++			conversation.session,
++			this.#model,
++			this.#options.reasoning,
++			this.#host.requiredThinking?.(),
++		);
+ 		if (effort !== undefined) this.draft.update({ providerThinkingLevel: effort });
+ 		signal?.throwIfAborted();
+ 		this.#sent = plan.prompt;
 diff --git a/src/tool.ts b/src/tool.ts
 index 6968da2bf46bc2f1dc5d827cb9db59165f1f10e1..f3b4d4c26c4b78e950e870bd188cffb864167e39 100644
 --- a/src/tool.ts

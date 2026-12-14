@@ -21,7 +21,7 @@ if (process.argv[2] === "--version") {
 }
 `;
 
-const linked = ["package.json", "node_modules", "src", ".gitignore", "devtools/harness", "devtools/prompts/state"];
+const linked = ["package.json", "node_modules", "src", ".gitignore", "devtools/harness"];
 
 const scratchHarness = (tmp: string) =>
 	Effect.gen(function* () {
@@ -68,7 +68,7 @@ const captured = Effect.gen(function* () {
 	return { root, code, report, borrowedAfter };
 }).pipe(Effect.scoped);
 
-const kinds = ["## Stock pi", "## Root agent", "## Agy root", "(owner, level 2)", "(leaf, level 2)"];
+const kinds = ["## Stock pi", "## Root agent", "## Agy root", "`worker` (level 2)", "`nested-worker` (level 3)"];
 
 test("prompts captures each kind of pi through this checkout's capture extension, with the user's pi and agent folder", () =>
 	Effect.runPromise(
@@ -83,7 +83,7 @@ test("prompts captures each kind of pi through this checkout's capture extension
 
 			const captureOptions = ` -e ${root}/devtools/prompts/capture.ts -p -- `;
 			const rootSection = Arr.findFirst(sections, Str.startsWith("Root agent"));
-			const pinned = `--model ${aliases.code.provider}/${aliases.code.id} `;
+			const pinned = `--model ${aliases.opus.provider}/${aliases.opus.id} `;
 
 			expect({
 				code,

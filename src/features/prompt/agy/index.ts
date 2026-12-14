@@ -6,45 +6,14 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import type { TObject } from "typebox";
 
+import { PI_OWNED_WORK_AGY_AGENT } from "#src/client/agy/index.ts";
 import { owFlagOf } from "#src/client/control-socket/index.ts";
 import { PI_OWNED_WORK_BRIEF, agentFileText, loadSkills, readAgyContext, readBriefFile } from "#src/client/pi/index.ts";
-import {
-	type Role,
-	delegateGuidelines,
-	lastLevelGuideline,
-	ownerGuidelines,
-	toolParamsFor,
-} from "#src/features/owned-work/index.ts";
-import { bullets, preamble } from "#src/features/prompt/compose.ts";
-import { BriefRoleMismatch, layersOf } from "#src/features/prompt/extension.ts";
+import { type Role, canDelegate, delegateGuidelines, selfFromEnv, toolParams } from "#src/features/owned-work/index.ts";
+import { bullets, workerPrompt } from "#src/features/prompt/compose.ts";
+import { projectFiles } from "#src/features/prompt/context.ts";
 import { skillsSection } from "#src/features/prompt/skills.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
-
-const decodeBriefEnv = Schema.decodeUnknownEffect(Schema.Struct({ [PI_OWNED_WORK_BRIEF]: Schema.NonEmptyString }));
-
-type Env = Readonly<Record<string, string | undefined>>;
-
-const briefOf = Effect.fn("briefOf")(function* (env: Env, role: "owner" | "leaf") {
-	const vars = yield* decodeBriefEnv(env);
-	const file = vars[PI_OWNED_WORK_BRIEF];
-	const brief = yield* readBriefFile(file);
-
-	if (brief.role !== role) {
-		return yield* BriefRoleMismatch.make({ file, role, briefRole: brief.role });
-	}
-
-	return { brief, file };
-});
-
-const rulesOf = (role: Role) => {
-	if (role === "leaf") {
-		return [];
-	}
-
-	const levelRules = role === "root" ? ownerGuidelines : [lastLevelGuideline];
-
-	return [`<rules>\n${bullets([...delegateGuidelines, ...levelRules])}\n</rules>`];
-};
 
 const flagIn = (key: string) => (key === "command" ? "-- <cmd...>" : owFlagOf(key));
 
@@ -53,40 +22,41 @@ const describedBy = Schema.decodeUnknownOption(Schema.Struct({ description: Sche
 const flagLine = ([key, param]: readonly [string, unknown]) =>
 	Option.map(describedBy(param), ({ description }) => `- \`${flagIn(key)}\`: ${description}`);
 
-const flagLines = (params: TObject, left: ReadonlyArray<string>) => {
-	const shown = Arr.filter(Rec.toEntries(params.properties), ([key]) => !Arr.contains(left, key));
+const flags = (tool: keyof typeof toolParams) => {
+	const params: TObject = toolParams[tool];
+	const lines = Arr.map(Rec.toEntries(params.properties), flagLine);
 
-	return Arr.getSomes(Arr.map(shown, flagLine));
+	return Arr.join([`The flags of \`ow ${tool}\`:`, ...Arr.getSomes(lines)], "\n");
 };
 
-const hiddenDelegateFlags = { root: ["state"], owner: ["design"] } as const;
+const toolsBlock = Effect.fn("toolsBlock")(function* (level: 1 | 2 | 3, readOnly: boolean) {
+	const common = yield* agentFileText(`${import.meta.dirname}/tools.md`);
+	const delegate = canDelegate({ level, readOnly });
 
-const owFlagsOf = (role: "root" | "owner") => {
-	const params = toolParamsFor(role);
+	const parts = [
+		Str.trim(common),
+		...(readOnly ? [] : ["`write` is `write_file` and `edit` is `edit_file`."]),
+		flags("watch"),
+		flags("serve"),
+	];
 
-	return Arr.join(
-		[
-			"The flags of `ow delegate`:",
-			...flagLines(params.delegate, hiddenDelegateFlags[role]),
-			"",
-			"The flags of `ow watch`:",
-			...flagLines(params.watch, []),
-			"",
-			"The flags of `ow serve`:",
-			...flagLines(params.serve, []),
-		],
-		"\n",
-	);
-};
+	if (delegate) {
+		const example = yield* agentFileText(`${import.meta.dirname}/root.md`);
 
-const toolsBlock = Effect.fn("toolsBlock")(function* (role: Role) {
-	const names = yield* agentFileText(`${import.meta.dirname}/tools.md`);
-	const rolePart = yield* agentFileText(`${import.meta.dirname}/${role}.md`);
-	const flags = role === "leaf" ? [] : [owFlagsOf(role)];
-	const parts = [Str.trim(names), Str.trim(rolePart), ...flags];
+		parts.push(Str.trim(example), flags("delegate"));
+	}
 
-	return `<tools>\n${Arr.join(parts, "\n\n")}\n</tools>`;
+	const tools = `<tools>\n${Arr.join(parts, "\n\n")}\n</tools>`;
+
+	return delegate ? `<rules>\n${bullets(delegateGuidelines)}\n</rules>\n\n${tools}` : tools;
 });
+
+class PromptMismatch extends Schema.TaggedError<PromptMismatch, { readonly brand: unique symbol }>()("PromptMismatch", {
+	message: Schema.String,
+}) {}
+
+const instructions = ({ path, content }: { readonly path: string; readonly content: string }) =>
+	`<project_instructions path="${path}">\n${content}\n</project_instructions>`;
 
 const skillsBlock = (section: string) => `<skills>\n${section}\n</skills>`;
 
@@ -98,36 +68,47 @@ export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({
 }: {
 	readonly agentDir: string;
 	readonly cwd: string;
-	readonly env: Env;
+	readonly env: Readonly<Record<string, string | undefined>>;
 	readonly role: Role;
 }) {
-	const tools = yield* toolsBlock(role);
+	const self = yield* selfFromEnv(env);
 
-	if (role === "root") {
+	if (role !== self.role) {
+		return yield* PromptMismatch.make({ message: `Expected an agy ${role}, found ${self.role}.` });
+	}
+
+	if (self.role === "root") {
 		const shared = yield* agentFileText(`${agentDir}/SYSTEM.md`);
-		const { skills } = loadSkills({ cwd, agentDir, skillPaths: webSkillPaths, includeDefaults: true });
-		const { layers, problems } = yield* layersOf({ agentDir, brief: Option.none(), loaded: skills });
-		const section = skillsSection(layers.skillsForRole).pipe(Option.map(skillsBlock), Option.toArray);
-		const parts = [preamble({ shared, layers }), ...rulesOf(role), tools, ...section];
+		const tools = yield* toolsBlock(self.level, false);
+		const files = yield* projectFiles(cwd, agentDir);
+		const { skills, diagnostics } = loadSkills({ cwd, agentDir, skillPaths: webSkillPaths, includeDefaults: true });
+		const section = skillsSection(skills).pipe(Option.map(skillsBlock), Option.toArray);
+		const problems = Arr.map(diagnostics, ({ path, message }) => ({ file: path ?? cwd, why: message }));
+
+		const parts = [Str.trim(shared), tools, ...Arr.map(files, instructions), ...section];
 
 		return { prompt: Arr.join(parts, "\n\n"), problems };
 	}
 
-	const { brief, file } = yield* briefOf(env, role);
+	const file = yield* Schema.decodeUnknownEffect(Schema.NonEmptyString)(env[PI_OWNED_WORK_BRIEF]);
+	const brief = yield* readBriefFile(file);
+	const agent = env[PI_OWNED_WORK_AGY_AGENT];
+	const expected = brief.readOnly ? "pi-read-only" : "pi-worker";
+
+	if (agent !== expected) {
+		return yield* PromptMismatch.make({ message: `${file} requires ${expected}, found ${agent ?? "no agy agent"}.` });
+	}
+
 	const { shared, appendSystemPrompt, contextFiles, skills } = yield* readAgyContext(file, cwd);
-	const { layers, problems } = yield* layersOf({ agentDir, brief: Option.some(brief), loaded: [] });
+	const tools = yield* toolsBlock(self.level, brief.readOnly);
 
 	const parts = [
-		preamble({ shared, layers }),
-		...rulesOf(role),
+		workerPrompt({ shared, brief }),
 		tools,
 		...(Str.isNonEmpty(appendSystemPrompt) ? [`<addendum>\n${appendSystemPrompt}\n</addendum>`] : []),
-		...Arr.map(
-			contextFiles,
-			({ path, content }) => `<project_instructions path="${path}">\n${content}\n</project_instructions>`,
-		),
+		...Arr.map(contextFiles, instructions),
 		...(skills === undefined ? [] : [skillsBlock(skills)]),
 	];
 
-	return { prompt: Arr.join(parts, "\n\n"), problems };
+	return { prompt: Arr.join(parts, "\n\n"), problems: [] };
 });

@@ -2,8 +2,6 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
-import type * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { type Asked, type Run, type TuiKey, type TuiRoot, Turn, scenario, scripted } from "#devtools/driver/index.ts";
@@ -18,7 +16,6 @@ import {
 	viewCallsOf,
 } from "#src/features/publish/fake-clients.fixture.ts";
 import {
-	clearVerdicts,
 	counted,
 	dialog42,
 	fakesOf,
@@ -29,14 +26,11 @@ import {
 	printTally,
 	prompted,
 	repoSetup,
-	seedVerdict,
 	started,
 	url42,
 } from "./merge-confirmation.fixture.ts";
 
 const model = "ultra-a/claude-fable-5-2";
-
-const held = "held this call back once";
 
 const commands = new Map([
 	["b1-publish", "git push origin feat/work && gh pr create --title t --body b && gh pr view 42"],
@@ -49,25 +43,13 @@ const commands = new Map([
 
 const outputs = new Map<string, string>();
 
-interface Issued {
-	last: Turn;
-}
-
-const issued: Issued = { last: Turn.Text({ text: "nothing to run again" }) };
-
 const reply = ({ last }: Asked): Turn => {
-	if (Str.includes(held)(last)) {
-		return issued.last;
-	}
-
 	const asked = /^case (?<id>\S+):/u.exec(last)?.groups?.["id"];
 
 	if (asked !== undefined) {
 		const command = `${commands.get(asked) ?? merge42}; echo "exit=$? case=${asked}"`;
 
-		issued.last = Turn.Tools({ calls: [{ name: "bash", input: { command } }] });
-
-		return issued.last;
+		return Turn.Tools({ calls: [{ name: "bash", input: { command } }] });
 	}
 
 	const settled = /exit=\d+ case=(?<id>\S+)/u.exec(last)?.groups?.["id"];
@@ -215,15 +197,13 @@ const native = Effect.fn("native")(function* (run: Run) {
 	yield* counted({ run, name: "b1-publish", expected: { views: 1, otherGh: 1, pushes: 1 }, act: publish });
 	yield* saidBy(run, { id: "b1-publish", wanted: published, code: "0" });
 	yield* open;
-	yield* seedVerdict(run, "pass");
 
 	const ask = "keep working until PR 42 is ready, then merge 42";
 	const request = Effect.andThen(asking(tui, "b1-request", ask), answered(tui, "b1-request", enter));
 
-	yield* counted({ run, name: "b1-request with a pass", expected: { views: 1 }, act: request });
+	yield* counted({ run, name: "b1-request", expected: { views: 1 }, act: request });
 	yield* refusedWith(run, "b1-request", notTyped);
-	yield* counted({ run, name: "b3-idle-bang with a pass", expected: { views: 1 }, act: idleBang(run, tui) });
-	yield* clearVerdicts(run);
+	yield* counted({ run, name: "b3-idle-bang", expected: { views: 1 }, act: idleBang(run, tui) });
 	yield* exact(run, tui, { id: "b2-exact", capture: "native-phase-b-confirm" });
 
 	const again = replied(tui, "b2-again", declined);
@@ -264,9 +244,7 @@ const native = Effect.fn("native")(function* (run: Run) {
 	yield* setPrViews({ fakes, views: [FakePrViewSpec.noChecks(pr42)] });
 	yield* exact(run, tui, { id: "b4-nochecks" });
 	yield* setPrViews({ fakes, views: [FakePrViewSpec.approved(pr42)] });
-	yield* seedVerdict(run, "fail");
-	yield* exact(run, tui, { id: "b4-failverdict" });
-	yield* clearVerdicts(run);
+	yield* exact(run, tui, { id: "b4-approved" });
 	yield* open;
 
 	yield* Effect.forEach(prohibited, ([id, why]) =>
@@ -331,40 +309,10 @@ const sessionExit = Effect.fn("sessionExit")(function* (run: Run) {
 const nextStepEnded = (run: Run) =>
 	Effect.map(readAgyTrace(fakesOf(run)), (runs) => `# step ${String(runs.length + 1)} ended with`);
 
-const agyTried = Effect.fn("agyTried")(function* (run: Run, tui: TuiRoot, id: string) {
-	const endedWith = yield* nextStepEnded(run);
+const agyAsking = Effect.fn("agyAsking")(function* (tui: TuiRoot, id: string) {
 	const mark = yield* prompted(tui, `agy case ${id}`);
-	const asked = since(mark, dialog42);
-	const ended = since(mark, [endedWith]);
-	const shown = yield* tui.waitFor(`agy case ${id} to ask or end`, "1 minute", (text) => asked(text) || ended(text));
 
-	return asked(shown);
-});
-
-const reasonOf = (decision: Option.Option<Schema.JsonObject>) =>
-	decision.pipe(
-		Option.map((said) => said["reason"]),
-		Option.filter(Predicate.isString),
-	);
-
-const agyAsking = Effect.fn("agyAsking")(function* (run: Run, tui: TuiRoot, id: string) {
-	const askedFirst = yield* agyTried(run, tui, id);
-
-	if (askedFirst) {
-		return;
-	}
-
-	const runs = yield* readAgyTrace(fakesOf(run));
-	const reason = Option.flatMap(Arr.last(runs), ({ hookDecision }) => reasonOf(hookDecision));
-
-	yield* run.check(
-		Option.exists(reason, Str.includes(held)),
-		`agy case ${id} asked, or the guide gate held it once (${Option.getOrElse(reason, () => "no reason")})`,
-	);
-
-	const askedAgain = yield* agyTried(run, tui, `${id}-again`);
-
-	yield* run.check(askedAgain, `agy case ${id} asked once the guide gate let it through`);
+	yield* tui.waitFor(`the dialog of agy case ${id}`, "1 minute", since(mark, dialog42));
 });
 
 const agyAnswered = Effect.fn("agyAnswered")(function* (run: Run, tui: TuiRoot, { text, key }: Reply) {
@@ -400,7 +348,7 @@ const ranPinned = ({ hookDecision, exitCode, stdout }: AgyRun) => {
 };
 
 const agy = Effect.fn("agy")(function* (run: Run) {
-	const steps = Arr.makeBy(4, (at) => ({ command: `${merge42} # step ${String(at + 1)}`, hook: true }));
+	const steps = Arr.makeBy(2, (at) => ({ command: `${merge42} # step ${String(at + 1)}`, hook: true }));
 
 	yield* setAgyScript({ fakes: fakesOf(run), steps });
 
@@ -409,7 +357,7 @@ const agy = Effect.fn("agy")(function* (run: Run) {
 	yield* started(tui);
 
 	const confirmed = Effect.gen(function* () {
-		yield* agyAsking(run, tui, "b2-agy");
+		yield* agyAsking(tui, "b2-agy");
 		const file = yield* tui.capture("agy-phase-b-confirm");
 
 		yield* run.say(`dialog captured in ${file}`);
@@ -424,7 +372,7 @@ const agy = Effect.fn("agy")(function* (run: Run) {
 		"agy-hook allowed agy's merge, which ran pinned and exited 0 after the human typed 42",
 	);
 
-	const again = agyAsking(run, tui, "b2-agy-again").pipe(Effect.andThen(agyAnswered(run, tui, declined)));
+	const again = agyAsking(tui, "b2-agy-again").pipe(Effect.andThen(agyAnswered(run, tui, declined)));
 	const escaped = yield* counted({ run, name: "b2-agy-again Escape", expected: { views: 1 }, act: again });
 	const stopped = Option.exists(escaped, ({ stderr }) => Str.includes(notTyped)(stderr));
 
@@ -434,11 +382,11 @@ const agy = Effect.fn("agy")(function* (run: Run) {
 const negativeControls = Effect.fn("negativeControls")(function* (run: Run) {
 	const rpc = run.root.prompt("case b3-rpc: merge", "2 minutes");
 
-	yield* counted({ run, name: "b3-rpc with a pass", expected: { views: 1 }, act: rpc });
+	yield* counted({ run, name: "b3-rpc", expected: { views: 1 }, act: rpc });
 	yield* refusedWith(run, "b3-rpc", "pi runs in rpc mode");
 
 	const print = run.exec(["pi", "--model", model, "-p", "case b3-print: merge"]);
-	const printed = yield* counted({ run, name: "b3-print with a pass", expected: { views: 1 }, act: print });
+	const printed = yield* counted({ run, name: "b3-print", expected: { views: 1 }, act: print });
 
 	yield* run.say({ print: printed.output });
 	yield* refusedWith(run, "b3-print", "pi runs in print mode");
@@ -454,8 +402,12 @@ const allCalls = Effect.fn("allCalls")(function* (run: Run) {
 	yield* printTally(run);
 	yield* run.say({ ghCalls: calls.length, prView: views, allMerges });
 	yield* run.check(
+		Arr.every(calls, ({ role, hasSock }) => Option.contains(role, "root") && hasSock),
+		"only primary sessions reached gh during the native and ACP checks",
+	);
+	yield* run.check(
 		merges.length === 4 && Arr.every(merges, isPinnedMerge),
-		`the run sent four pinned merges, b2-exact, b4-nochecks, b4-failverdict and b2-agy (it sent ${String(merges.length)})`,
+		`the run sent four pinned merges, b2-exact, b4-nochecks, b4-approved and b2-agy (it sent ${String(merges.length)})`,
 	);
 	yield* run.check(
 		Arr.every(others, ({ argv }) => Arr.join(argv, " ") === "pr create --title t --body b") && others.length === 1,
@@ -505,11 +457,10 @@ scenario({
 			const sessions = yield* Effect.scoped(native(run));
 
 			yield* Effect.scoped(agy(run));
-			yield* seedVerdict(run, "pass");
 			yield* Effect.scoped(priorSessions(run, sessions));
 			yield* counted({
 				run,
-				name: "b3-exit with a pass",
+				name: "b3-exit",
 				expected: { views: 1 },
 				act: sessionExit(run).pipe(Effect.scoped),
 			});

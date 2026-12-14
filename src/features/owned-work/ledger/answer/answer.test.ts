@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 
-import { answerOf } from "./answer.ts";
+import { answerOf } from "./index.ts";
 
 const file = "/s/delegates/child.answer.md";
 

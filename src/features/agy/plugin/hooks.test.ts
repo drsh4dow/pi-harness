@@ -40,13 +40,12 @@ const guides = {
 	"principles/model-the-domain.md": `---\nwhen: Naming a data shape.\n---\n\n${bodyOf("model-the-domain")}\n`,
 	"skills/typescript-best-practices/SKILL.md": `---\nname: typescript-best-practices\ndescription: Editing a .ts file.\n---\n\n${bodyOf("typescript-best-practices")}\n`,
 	"skills/writing-good-commits/SKILL.md": `---\nname: writing-good-commits\ndescription: Committing.\n---\n\n${bodyOf("writing-good-commits")}\n`,
-	"playbooks/code-simplification.md": `---\nwhen: Before a commit.\nfor: [root, owner]\n---\n\n${bodyOf("code-simplification")}\n`,
+	"playbooks/code-simplification.md": `---\nwhen: Before a commit.\n---\n\n${bodyOf("code-simplification")}\n`,
 };
 
 const agentFiles = {
 	...guides,
 	"SYSTEM.md": "You operate inside the harness.\n",
-	"roles/leaf.md": "<role>\nYou are a leaf on one bounded task.\n</role>",
 };
 
 interface World {
@@ -66,13 +65,22 @@ const writeFile = Effect.fn("writeFile")(function* (path: string, text: string) 
 	yield* fs.writeFileString(path, text);
 });
 
-const worldOf = Effect.fn("worldOf")(function* (name: string) {
+const worldOf = Effect.fn("worldOf")(function* (name: string, readOnly = false) {
 	const root = `${scratch}/${name}`;
 	const agentDir = `${root}/agent`;
-	const brief = `${root}/sessions/leaf-1.brief.json`;
+	const brief = `${root}/sessions/w1.delegate-1.brief.json`;
 
 	yield* Effect.forEach(Rec.toEntries(agentFiles), ([file, text]) => writeFile(`${agentDir}/${file}`, text));
-	yield* writeFile(brief, '{"role":"leaf","goal":"Cap the retries.","facts":"Build with make."}');
+	yield* writeFile(
+		brief,
+		`{"model":{"provider":"antigravity","id":"gemini-4-neon"},"thinking":null,"readOnly":${String(readOnly)},"instructions":"Use the retry profile."}`,
+	);
+	yield* stageAgyContext(brief, {
+		cwd: `${root}/work`,
+		shared: agentFiles["SYSTEM.md"],
+		contextFiles: [{ path: `${root}/work/AGENTS.md`, content: "Build with make." }],
+		appendSystemPrompt: "",
+	});
 
 	const world: World = {
 		root,
@@ -87,10 +95,13 @@ const worldOf = Effect.fn("worldOf")(function* (name: string) {
 
 type Env = Readonly<Record<string, string>>;
 
-const leafEnvOf = (world: World) => ({
-	PI_OWNED_WORK_ROLE: "leaf",
-	PI_OWNED_WORK_AGY_AGENT: "pi-leaf",
-	PI_OWNED_WORK_AGY_LOG: `${world.root}/leaf-1.agy.log`,
+const workerEnvOf = (world: World) => ({
+	PI_OWNED_WORK_ROLE: "worker",
+	PI_OWNED_WORK_LEVEL: "2",
+	PI_OWNED_WORK_SLICE: "pi-ow-test",
+	PI_OWNED_WORK_SOCK: "/run/user/1000/pi-ow-43.sock",
+	PI_OWNED_WORK_AGY_AGENT: "pi-worker",
+	PI_OWNED_WORK_AGY_LOG: `${world.root}/sessions/w1.agy.log`,
 	PI_OWNED_WORK_BRIEF: world.brief,
 });
 
@@ -127,7 +138,7 @@ const sessionOf = (world: World, env: Env) => {
 	};
 };
 
-const leafOf = (world: World, env: Env = {}) => sessionOf(world, { ...leafEnvOf(world), ...env });
+const workerOf = (world: World, env: Env = {}) => sessionOf(world, { ...workerEnvOf(world), ...env });
 
 const rootEnv = { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: "/run/user/1000/pi-ow-42.sock" };
 
@@ -158,26 +169,30 @@ const recordedPre = Arr.map(Rec.values(recordedPayloads.PreToolUse), (payload) =
 	hookEventName: "PreToolUse" as const,
 }));
 
-const notASession =
-	'{"decision":"deny","reason":"agy-hook: this agy session is neither a pi harness agy root nor an ACP owner or leaf';
+const notASession = '{"decision":"deny","reason":"agy-hook: invalid ACP session.';
 
-test("every recorded PreToolUse payload is denied when the env names neither an agy root nor an ACP owner or leaf", () =>
+test("every recorded PreToolUse payload is denied when the env names neither a root nor a worker", () =>
 	runTest(
 		Effect.gen(function* () {
-			const world = yield* worldOf("not-a-leaf");
-			const { PI_OWNED_WORK_AGY_LOG: _log, ...noLog } = leafEnvOf(world);
+			const world = yield* worldOf("invalid");
+			const { PI_OWNED_WORK_AGY_LOG: _log, ...noLog } = workerEnvOf(world);
 
 			const envs: ReadonlyArray<Env> = [
 				{},
-				{ PI_OWNED_WORK_ROLE: "leaf" },
-				{ ...leafEnvOf(world), PI_OWNED_WORK_ROLE: "owner" },
-				{ ...leafEnvOf(world), PI_OWNED_WORK_AGY_AGENT: "pi-root" },
+				{ PI_OWNED_WORK_ROLE: "worker" },
+				{ ...workerEnvOf(world), PI_OWNED_WORK_ROLE: "leaf" },
+				{ ...workerEnvOf(world), PI_OWNED_WORK_SOCK: " " },
+				{ ...workerEnvOf(world), PI_OWNED_WORK_BRIEF: "" },
+				{ ...workerEnvOf(world), PI_OWNED_WORK_SLICE: "" },
+				{ ...workerEnvOf(world), PI_OWNED_WORK_LEVEL: "4" },
+				{ ...workerEnvOf(world), PI_OWNED_WORK_ROLE: "owner" },
+				{ ...workerEnvOf(world), PI_OWNED_WORK_AGY_AGENT: "pi-root" },
 				{ ...rootEnv, PI_OWNED_WORK_ROLE: "Root" },
 				{ PI_OWNED_WORK_ROLE: "root" },
 				{ ...rootEnv, PI_OWNED_WORK_SOCK: "" },
 				{ ...rootEnv, PI_OWNED_WORK_SOCK: "   " },
 				{ ...rootEnv, PI_OWNED_WORK_LEVEL: "2" },
-				{ PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "owner" },
+				{ PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "worker" },
 				noLog,
 			];
 
@@ -189,22 +204,22 @@ test("every recorded PreToolUse payload is denied when the env names neither an 
 		}),
 	));
 
-test("every recorded PreToolUse payload is allowed for an ACP leaf", () =>
+test("every recorded PreToolUse payload is allowed for an ACP worker", () =>
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("recorded");
-			const answers = yield* Effect.forEach(recordedPre, leafOf(world).answer);
+			const answers = yield* Effect.forEach(recordedPre, workerOf(world).answer);
 
 			expect(answers).toEqual(Arr.map(recordedPre, () => allowed));
 		}),
 	));
 
-test("a leaf's check commands run through agent/bin/check, niced, and other commands are allowed with no overwrite", () =>
+test("a worker's check commands run through agent/bin/check, niced, and other commands are allowed with no overwrite", () =>
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("checks");
 			const bin = `'${world.agentDir}/bin/check'`;
-			const run = (command: string) => leafOf(world).pre(commandOf(command));
+			const run = (command: string) => workerOf(world).pre(commandOf(command));
 
 			const answers = yield* Effect.all({
 				test: run("bun test"),
@@ -221,11 +236,11 @@ test("a leaf's check commands run through agent/bin/check, niced, and other comm
 		}),
 	));
 
-test("a tool call the hook does not translate is allowed for a leaf", () =>
+test("a tool call the hook does not translate is allowed for a worker", () =>
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("untranslated");
-			const answer = yield* leafOf(world).pre({ name: "search_web", args: { query: "git commit" } });
+			const answer = yield* workerOf(world).pre({ name: "search_web", args: { query: "git commit" } });
 
 			expect(answer).toBe(allowed);
 		}),
@@ -233,32 +248,35 @@ test("a tool call the hook does not translate is allowed for a leaf", () =>
 
 const writeOf = (path: string): ToolCall => ({ name: "write_file", args: { Path: path, Content: "x" } });
 
-test("an agy root writes and edits repo files, its state folders and agy's brain folder, and commits, with nothing held or refused", () =>
-	runTest(
-		Effect.gen(function* () {
-			const world = yield* worldOf("root-direct");
-			const brain = recordedPayloads.SessionStart.artifactDirectoryPath;
-			const root = rootOf(world);
+test.each(["root", "2", "3"])(
+	"at %s, agy can edit repo files, state and its brain folder and commit locally",
+	(level) =>
+		runTest(
+			Effect.gen(function* () {
+				const world = yield* worldOf(`direct-${level}`);
+				const brain = recordedPayloads.SessionStart.artifactDirectoryPath;
+				const session = level === "root" ? rootOf(world) : workerOf(world, { PI_OWNED_WORK_LEVEL: level });
 
-			const answers = yield* Effect.all({
-				write: root.pre(writeOf("/home/u/work/notes.txt")),
-				ts: root.pre(editOf("/home/u/work/src/a.ts")),
-				multi: root.pre(multiEditOf("../README.md")),
-				state: root.pre(writeOf("~/.local/state/pi-agent/repo/work/STATE.md")),
-				brain: root.pre(writeOf(`${brain}/plan.md`)),
-				commit: root.pre(commandOf("git commit -m x")),
-			});
+				const answers = yield* Effect.all({
+					write: session.pre(writeOf("/home/u/work/notes.txt")),
+					ts: session.pre(editOf("/home/u/work/src/a.ts")),
+					multi: session.pre(multiEditOf("../README.md")),
+					state: session.pre(writeOf("~/.local/state/pi-agent/repo/work/STATE.md")),
+					brain: session.pre(writeOf(`${brain}/plan.md`)),
+					commit: session.pre(commandOf("git commit -m x")),
+				});
 
-			expect(answers).toEqual({
-				write: allowed,
-				ts: allowed,
-				multi: allowed,
-				state: allowed,
-				brain: allowed,
-				commit: allowed,
-			});
-		}),
-	));
+				expect(answers).toEqual({
+					write: allowed,
+					ts: allowed,
+					multi: allowed,
+					state: allowed,
+					brain: allowed,
+					commit: allowed,
+				});
+			}),
+		),
+);
 
 test("an agy root's check commands run through agent/bin/check, not niced, as a pi root's do", () =>
 	runTest(
@@ -277,41 +295,66 @@ test("an agy root's check commands run through agent/bin/check, not niced, as a 
 
 const decodeStart = Schema.decodeEffect(Schema.fromJsonString(HookOutput.SessionStart));
 
-test("SessionStart injects the leaf prompt with its role file, its brief and agy's tool names as one system message", () =>
+test.each([
+	{ level: "2", readOnly: false, delegates: true },
+	{ level: "3", readOnly: false, delegates: false },
+	{ level: "2", readOnly: true, delegates: false },
+])(
+	"SessionStart injects one worker prompt with the project, profile and ow tools for level $level, read-only $readOnly",
+	({ level, readOnly, delegates }) =>
+		runTest(
+			Effect.gen(function* () {
+				const world = yield* worldOf(`start-${level}-${String(readOnly)}`, readOnly);
+
+				const answer = yield* workerOf(world, {
+					PI_OWNED_WORK_LEVEL: level,
+					PI_OWNED_WORK_AGY_AGENT: readOnly ? "pi-read-only" : "pi-worker",
+				}).start;
+
+				const { injectSteps = [] } = yield* decodeStart(answer);
+
+				const prompt = Arr.join(
+					Arr.map(injectSteps, ({ systemMessage }) => systemMessage.systemMessage),
+					"\n",
+				);
+
+				const wanted = [
+					"You operate inside the harness.",
+					"Build with make.",
+					"Use the retry profile.",
+					"run_command",
+					"ow cancel",
+					"ow watch",
+					"ow wait",
+				];
+
+				const unwanted = [
+					"--role",
+					"--goal",
+					"--design",
+					"--state",
+					"Your steps file:",
+					recordedPayloads.SessionStart.lastUserInput,
+				];
+
+				expect({
+					steps: injectSteps.length,
+					missing: Arr.filter(wanted, (text) => !Str.includes(text)(prompt)),
+					unexpected: Arr.filter(unwanted, (text) => Str.includes(text)(prompt)),
+					delegates: Str.includes("ow delegate")(prompt),
+				}).toEqual({ steps: 1, missing: [], unexpected: [], delegates });
+			}),
+		),
+);
+
+test("SessionStart refuses a writable worker agent for a read-only brief", () =>
 	runTest(
 		Effect.gen(function* () {
-			const world = yield* worldOf("start");
+			const world = yield* worldOf("mismatched-agent", true);
 
-			yield* stageAgyContext(world.brief, {
-				cwd: `${world.root}/work`,
-				shared: agentFiles["SYSTEM.md"],
-				contextFiles: [],
-				appendSystemPrompt: "",
-			});
+			const answer = yield* workerOf(world).start;
 
-			const answer = yield* leafOf(world).start;
-			const { injectSteps = [] } = yield* decodeStart(answer);
-
-			const prompt = Arr.join(
-				Arr.map(injectSteps, ({ systemMessage }) => systemMessage.systemMessage),
-				"\n",
-			);
-
-			const held = [
-				"You operate inside the harness.",
-				"You are a leaf on one bounded task.",
-				"The user's goal: Cap the retries.",
-				"<project-facts>\nBuild with make.\n</project-facts>",
-				"- `bash` is `run_command`",
-			];
-
-			expect({
-				steps: injectSteps.length,
-				missing: Arr.filter(held, (text) => !Str.includes(text)(prompt)),
-			}).toEqual({
-				steps: 1,
-				missing: [],
-			});
+			expect(answer).toBe("{}");
 		}),
 	));
 
@@ -330,10 +373,10 @@ test("SessionStart injects an agy root's prompt, with SYSTEM.md, no role block, 
 			expect({
 				steps: injectSteps.length,
 				system: Str.includes(agentFiles["SYSTEM.md"])(prompt),
-				ow: Str.includes("`ow cancel <ref>...`")(prompt),
-				leaf: Str.includes("You are a leaf")(prompt),
+				ow: Str.includes("ow cancel")(prompt),
+				delegates: Str.includes("ow delegate")(prompt),
 				role: Str.includes("<role>")(prompt),
-			}).toEqual({ steps: 1, system: true, ow: true, leaf: false, role: false });
+			}).toEqual({ steps: 1, system: true, ow: true, delegates: true, role: false });
 		}),
 	));
 
@@ -341,7 +384,7 @@ test("SessionStart injects nothing when the brief file is missing", () =>
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("start-no-brief");
-			const answer = yield* leafOf(world, { PI_OWNED_WORK_BRIEF: `${world.root}/gone.brief.json` }).start;
+			const answer = yield* workerOf(world, { PI_OWNED_WORK_BRIEF: `${world.root}/gone.brief.json` }).start;
 
 			expect(answer).toBe("{}");
 		}),
@@ -356,7 +399,7 @@ test("PostToolUse labels the terminal with the guides in context, web skills inc
 			const world = yield* worldOf("post");
 			const socket = `${scratch}/post.sock`;
 			const lines = yield* fakeHc({ socket, reply: '{"result":{"address":"t1"}}' });
-			const session = leafOf(world, { HC_TERMINAL_ID: "t1", HC_TERMINAL_SOCKET: socket });
+			const session = workerOf(world, { HC_TERMINAL_ID: "t1", HC_TERMINAL_SOCKET: socket });
 			const guide = `${world.agentDir}/principles/model-the-domain.md`;
 			const read = { name: "read_file", args: { Path: guide } };
 			const guideRead = numbered(guides["principles/model-the-domain.md"]);
@@ -408,8 +451,8 @@ test("PostToolUse answers without a label when the session has no hc terminal or
 			const read = { name: "read_file", args: { Path: `${world.agentDir}/principles/model-the-domain.md` } };
 
 			const answers = yield* Effect.all([
-				leafOf(world).post(read, "text"),
-				leafOf(world, { HC_TERMINAL_ID: "t1", HC_TERMINAL_SOCKET: `${scratch}/missing.sock` }).post(read, "text"),
+				workerOf(world).post(read, "text"),
+				workerOf(world, { HC_TERMINAL_ID: "t1", HC_TERMINAL_SOCKET: `${scratch}/missing.sock` }).post(read, "text"),
 			]);
 
 			expect(answers).toEqual(["{}", "{}"]);

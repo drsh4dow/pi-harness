@@ -7,7 +7,7 @@ import { feature } from "./feature.ts";
 import { findings } from "./findings.ts";
 import { models } from "./models.ts";
 import { profiles } from "./profiles.ts";
-import { roles } from "./roles.ts";
+import { workers } from "./workers.ts";
 
 export const cases: ReadonlyArray<PromptCase> = [
 	...agy,
@@ -18,5 +18,5 @@ export const cases: ReadonlyArray<PromptCase> = [
 	...findings,
 	...models,
 	...profiles,
-	...roles,
+	...workers,
 ];

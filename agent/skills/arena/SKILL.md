@@ -1,12 +1,9 @@
 ---
 name: arena
 description: Run parallel candidates at one task, pick a base, and graft in the best parts of the rest. Use when asked for an arena or a bakeoff, or when a fork that is costly to reverse has alternatives no cheap prototype or benchmark separates.
-for: [root, owner]
 ---
 
 # Arena
-
-List the phases (Frame, Fan out, Cross-judge, Pick, Graft, Verify) under `## Steps` before launching anything.
 
 ## Phase A: Frame
 
@@ -14,18 +11,18 @@ Every candidate gets the same prompt, so the prompt is the contract.
 
 1. State the artifact each candidate is producing.
 2. Derive the rubric, 3-6 concrete gradeable criteria for what success looks like on _this_ task. It is the picker's tool in Phase D. Candidates only see the task.
-3. Pick the runners: one per seat of the panel, which the `delegate` tool's `model` parameter lists. Each seat is its own model family. When asked for more families than the panel holds, run one per seat and tell the user the panel holds only those families. When a seat cannot run, drop it, keep at least two runners, and say so. Spawn more for multiple design directions, and repeat one model when the work is generation-bound, not judgment-sensitive.
-4. Give each candidate its own output location (a git worktree where possible, otherwise `/tmp/arena-<slug>/candidate-<n>/`), per principle-separate-before-serializing-shared-state. Start each candidate there, with `cwd` and `role: leaf`.
+3. Start with one candidate per model family: `astra`, `neon` and `opus`. If the user asks for more families than you can run, report the gap. Repeating a model can generate more options but never counts as another family.
+4. Give each candidate its own output location (a git worktree where possible, otherwise `/tmp/arena-<slug>/candidate-<n>/`), per principle-separate-before-serializing-shared-state. Use that directory as the worker's `cwd`.
 
 ## Phase B: Fan out
 
-Spawn all N delegates in one message, each with the task, the path to the shared grounding, its own output path, and instructions to produce the artifact and a short rationale naming the alternatives it considered and what it rejected.
+Start the workers in parallel. Give each a distinct `name` and its chosen `model`. Put the task, shared references, its own output path and the request for a short rationale in `message`. Ask what it considered and rejected.
 
-If a candidate produces no output, proceed with N-1 and note the dropout.
+Report missing candidates. With fewer than two results, say you could not compare alternatives.
 
 ## Phase C: Cross-judge
 
-After all Phase B candidates complete, spawn one readonly judge delegate with `instructionsFile: ~/.pi/agent/skills/arena/references/judge.md`, on `lead` or `code` from a vendor other than your own. Never run the judge on `architect`. When neither `lead` nor `code` can run from another vendor, skip the judge, pick the base alone in Phase D, and say so. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base.
+If a second judgment would help, start a fresh worker from another model family with `instructionsFile: ~/.pi/agent/skills/arena/references/judge.md`. Give it the rubric and each candidate's path in `message`. Ask it to score each criterion and recommend a base while you read the candidates.
 
 ## Phase D: Pick a base
 

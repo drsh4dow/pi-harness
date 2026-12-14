@@ -9,32 +9,30 @@ import { type Run, Turn, scenario, scripted, wakesWith } from "#devtools/driver/
 import { terminalNameOf } from "#src/client/terminals/index.ts";
 import { installShim, spawnsOf } from "./agy.fixture.ts";
 
-const leafName = "claude leaf";
+const workerName = "claude worker";
 
-const leafTask = "Reply with the single word done.";
+const workerTask = "Reply with the single word done.";
 
 const noMatch = "No models match pattern";
 
-const start = "Start the Claude leaf.";
+const start = "Start the Claude worker.";
 
 const delegate = Turn.Tools({
 	calls: [
 		{
 			name: "delegate",
 			input: {
-				name: leafName,
-				role: "leaf",
+				name: workerName,
 				model: "ultra-a/claude-opus-5-5",
-				goal: "Prove that a Claude leaf never runs agy",
-				message: leafTask,
+				message: workerTask,
 			},
 		},
 	],
 });
 
 const model = scripted({
-	reply: ({ agent, last }) => {
-		if (agent !== "root") {
+	reply: ({ task, last }) => {
+		if (task === workerTask) {
 			return Turn.Text({ text: "done" });
 		}
 
@@ -43,7 +41,7 @@ const model = scripted({
 });
 
 const Details = Schema.Struct({
-	name: Schema.Literal(leafName),
+	name: Schema.Literal(workerName),
 	session: Schema.String,
 	outcome: Schema.Struct({ status: Schema.String, text: Schema.optionalKey(Schema.String) }),
 });
@@ -67,7 +65,7 @@ scenario({
 			yield* installShim(run);
 			yield* run.root.prompt(start, "1 minute");
 
-			const wake = yield* run.waitFor(`the wake of ${leafName}`, "1 minute", ({ root }) =>
+			const wake = yield* run.waitFor(`the wake of ${workerName}`, "1 minute", ({ root }) =>
 				Option.map(Arr.head(wakesIn(root.entries)), ({ details }) => details),
 			);
 
@@ -77,15 +75,15 @@ scenario({
 			const rootFile = yield* run.waitFor("the root's session", "10 seconds", ({ root }) => Option.some(root.file));
 			const rootText = yield* fs.readFileString(rootFile);
 			const probed = yield* Effect.andThen(run.exec(["agy", "--version"]), spawnsOf(run));
-			const leafScreen = yield* run.exec(["hc", "read", "--lines", "1000", terminalNameOf(leafName)]);
-			const leafLines = Str.split(leafScreen.output, "\n");
-			const noMatchLines = Arr.filter(leafLines, Str.includes(noMatch));
+			const workerScreen = yield* run.exec(["hc", "read", "--lines", "1000", terminalNameOf(workerName)]);
+			const workerLines = Str.split(workerScreen.output, "\n");
+			const noMatchLines = Arr.filter(workerLines, Str.includes(noMatch));
 
 			yield* run.say(wake);
 			yield* run.say({ rootModels });
 			yield* run.check(
 				wake.outcome.status === "done" && wake.outcome.text === "done",
-				`the Claude leaf settled done with its scripted answer (it settled ${wake.outcome.status} with ${wake.outcome.text ?? "no text"})`,
+				`the Claude worker settled done with its scripted answer (it settled ${wake.outcome.status} with ${wake.outcome.text ?? "no text"})`,
 			);
 			yield* run.check(
 				Arr.isReadonlyArrayEmpty(spawns),
@@ -111,12 +109,12 @@ scenario({
 				`the shim records an agy the run starts by name, so its empty record above is real (it recorded ${String(probed.length)})`,
 			);
 			yield* run.check(
-				leafScreen.code === 0 && Arr.some(leafLines, Str.includes(leafTask)),
-				`hc reads the Claude leaf's terminal, which shows its task (it exits ${String(leafScreen.code)} and shows ${leafScreen.output})`,
+				workerScreen.code === 0 && Arr.some(workerLines, Str.includes(workerTask)),
+				`hc reads the Claude worker's terminal, which shows its task (it exits ${String(workerScreen.code)} and shows ${workerScreen.output})`,
 			);
 			yield* run.check(
 				Arr.isReadonlyArrayEmpty(noMatchLines),
-				`the Claude leaf's terminal shows no "${noMatch}" warning for the root's enabledModels (it shows ${Arr.join(noMatchLines, "; ")})`,
+				`the Claude worker's terminal shows no "${noMatch}" warning for the root's enabledModels (it shows ${Arr.join(noMatchLines, "; ")})`,
 			);
 		}),
 });

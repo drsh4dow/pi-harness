@@ -8,7 +8,7 @@ import * as Str from "effect/String";
 
 import { run, scratchFolder } from "#devtools/testing/index.ts";
 import { ConfirmMergeRequest, type ConfirmMergeTarget, listen } from "#src/client/control-socket/index.ts";
-import { recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
+import { publishRefusal } from "#src/features/publish/index.ts";
 
 const scratch = scratchFolder("merge-gate-cmd-test");
 
@@ -38,22 +38,10 @@ esac
 
 const poisonedGh = "#!/bin/sh\necho POISON >&2\nexit 9\n";
 
-const passIn = (home: string) =>
-	recordVerdict(verdictsFolder(home))({
-		repo: "o/r",
-		number: 7,
-		head,
-		patchId: "6499691",
-		result: "pass",
-		verifier: { name: "verify 7", session: "s1", model: "m" },
-		answer: "/a.md",
-	});
-
 interface Run {
 	readonly args: ReadonlyArray<string>;
-	readonly primary: boolean;
+	readonly withSocket?: Readonly<Record<string, string>>;
 	readonly views: ReadonlyArray<string>;
-	readonly verdict: boolean;
 	readonly reply?: string | undefined;
 }
 
@@ -61,7 +49,9 @@ const confirmed = '{"kind":"confirm-merge","decision":"confirmed"}';
 
 const denied = '{"kind":"confirm-merge","decision":"denied","why":"the human typed 8"}';
 
-const ranIn = ({ args, primary, views, verdict, reply }: Run) =>
+const primary = { PI_OWNED_WORK_ROLE: "root" };
+
+const ranIn = ({ args, withSocket, views, reply }: Run) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const root = yield* fs.makeTempDirectoryScoped({ directory: scratch });
@@ -76,10 +66,6 @@ const ranIn = ({ args, primary, views, verdict, reply }: Run) =>
 		yield* fs.writeFileString(`${root}/reads.log`, "");
 		yield* Effect.forEach(views, (view, at) => fs.writeFileString(`${root}/views/${String(at + 1)}`, view));
 
-		if (verdict) {
-			yield* passIn(`${root}/home`);
-		}
-
 		if (reply !== undefined) {
 			const answer = (line: string) =>
 				Effect.map(Schema.decodeEffect(ConfirmMergeRequest)(line), ({ target }) => {
@@ -91,7 +77,7 @@ const ranIn = ({ args, primary, views, verdict, reply }: Run) =>
 			yield* listen({ path: socket, handle: answer });
 		}
 
-		const role = primary ? { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: socket } : {};
+		const role = withSocket === undefined ? {} : { ...withSocket, PI_OWNED_WORK_SOCK: socket };
 
 		const gated = Bun.spawn([process.execPath, gateEntry, `${root}/real/gh`, ...args], {
 			env: { ...role, PATH: `${root}/poison:${systemPath}`, HOME: `${root}/home` },
@@ -115,12 +101,12 @@ const merged = `REAL[pr][merge][${url}][--squash][--match-head-commit][${head}]`
 const shown: ConfirmMergeTarget = { repo: "o/r", url, number: 7, base: "main", head, method: "squash" };
 
 test(
-	"a human shell's merge of a branch reads it with the real gh the wrapper found, never the gh on PATH, and lands at its URL with no verdict",
+	"a human shell's merge of a branch reads it with the real gh the wrapper found, never the gh on PATH, and lands at its URL",
 	() =>
 		run(
 			Effect.gen(function* () {
 				const args = ["pr", "merge", "feat/merge-fix", "--squash"];
-				const ran = yield* ranIn({ args, primary: false, views: [viewWith({})], verdict: false });
+				const ran = yield* ranIn({ args, views: [viewWith({})] });
 
 				expect(ran).toEqual({ code: 0, out: merged, firstLine: "", reads: [read("feat/merge-fix")], asked: [] });
 			}),
@@ -148,9 +134,40 @@ test.each(cleanups)(
 	({ args, selector, out }) =>
 		run(
 			Effect.gen(function* () {
-				const ran = yield* ranIn({ args, primary: false, views: [viewWith({})], verdict: false });
+				const ran = yield* ranIn({ args, views: [viewWith({})] });
 
 				expect(ran).toEqual({ code: 0, out, firstLine: "", reads: [read(selector)], asked: [] });
+			}),
+		),
+	{ timeout: 20_000 },
+);
+
+const acp = {
+	PI_OWNED_WORK_ROLE: "worker",
+	PI_OWNED_WORK_LEVEL: "2",
+	PI_OWNED_WORK_SLICE: "s",
+	PI_OWNED_WORK_BRIEF: "/s/id.delegate-1.brief.json",
+	PI_OWNED_WORK_AGY_AGENT: "pi-worker",
+	PI_OWNED_WORK_AGY_LOG: "/s/id.agy.log",
+};
+
+test.each([
+	{ name: "an ACP worker", withSocket: acp },
+	{ name: "a nested ACP worker", withSocket: { ...acp, PI_OWNED_WORK_LEVEL: "3" } },
+	{ name: "a read-only ACP worker", withSocket: { ...acp, PI_OWNED_WORK_AGY_AGENT: "pi-read-only" } },
+	{ name: "a worker claiming root", withSocket: { ...acp, ...primary } },
+	{ name: "a stale grant", withSocket: { ...primary, PI_OWNED_WORK_PUBLISH: "1" } },
+	{ name: "a brief without a role", withSocket: { PI_OWNED_WORK_BRIEF: acp.PI_OWNED_WORK_BRIEF } },
+])(
+	"$name cannot read the PR or ask even a socket that would confirm the merge",
+	({ withSocket }) =>
+		run(
+			Effect.gen(function* () {
+				const args = ["pr", "merge", "7", "--squash"];
+				const views = [viewWith({}), viewWith({})];
+				const ran = yield* ranIn({ args, withSocket, views, reply: confirmed });
+
+				expect(ran).toEqual({ code: 1, out: "", firstLine: publishRefusal, reads: [], asked: [] });
 			}),
 		),
 	{ timeout: 20_000 },
@@ -205,15 +222,14 @@ const exchanges: ReadonlyArray<Exchange> = [
 ];
 
 test.each(exchanges)(
-	"a root's merge with no verdict on disk, whose $name",
+	"a root's merge, whose $name",
 	({ reply, views, expect: expected }) =>
 		run(
 			Effect.gen(function* () {
 				const ran = yield* ranIn({
 					args: ["pr", "merge", "7", "--squash"],
-					primary: true,
+					withSocket: primary,
 					views,
-					verdict: false,
 					reply,
 				});
 
@@ -235,13 +251,13 @@ const unconfirmed: ReadonlyArray<{
 ];
 
 test.each(unconfirmed)(
-	"a root's merge with a pass at its head on disk lands nothing when $name",
+	"a root's merge lands nothing when $name",
 	({ reply, asked }) =>
 		run(
 			Effect.gen(function* () {
 				const views = [viewWith({}), viewWith({})];
 				const args = ["pr", "merge", "7", "--squash"];
-				const ran = yield* ranIn({ args, primary: true, views, verdict: true, reply });
+				const ran = yield* ranIn({ args, withSocket: primary, views, reply });
 
 				expect({
 					code: ran.code,

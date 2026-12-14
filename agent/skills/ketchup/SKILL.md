@@ -1,7 +1,6 @@
 ---
 name: ketchup
 description: "Asked to catch up on what changed in this session since the user's last message, or on what waits on them: plain words, small visuals, and every call they must make."
-for: [root]
 ---
 
 # Ketchup

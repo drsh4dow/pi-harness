@@ -5,57 +5,34 @@ import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
-import { type LeafAgent, PI_OWNED_WORK_AGY_AGENT, PI_OWNED_WORK_AGY_LOG, agyLogOf } from "#src/client/agy/index.ts";
-import {
-	type ChildPi,
-	PI_OWNED_WORK_BRIEF,
-	type PiCli,
-	type StagedBrief,
-	stagedBriefPath,
-	stepsFileOf,
-} from "#src/client/pi/index.ts";
+import { PI_OWNED_WORK_AGY_AGENT, PI_OWNED_WORK_AGY_LOG, agyLogOf } from "#src/client/agy/index.ts";
+import { type ChildPi, PI_OWNED_WORK_BRIEF, type PiCli, stagedBriefPath } from "#src/client/pi/index.ts";
 import { type RunSpec, terminalNameOf } from "#src/client/terminals/index.ts";
+import { publishAllowed } from "#src/features/publish/index.ts";
 import { pathWithFirst, withoutTrailingSlash } from "#src/primitives/env.ts";
 import { runsOnAgy } from "./models.ts";
 import type { Brief, ChildSession } from "./work.ts";
 
 export const levels = 3;
 
-export const Role = Schema.Literals(["root", "owner", "leaf"]);
-
-export type Role = typeof Role.Type;
-
-export const ChildRole = Schema.Literals(["owner", "leaf"]);
-
-export type ChildRole = typeof ChildRole.Type;
-
-export const Roles = Role.pipe(Schema.NonEmptyArray);
-
-const levelUpTo = (maximum: number) =>
-	Schema.FiniteFromString.pipe(Schema.check(Schema.isBetween({ minimum: 2, maximum })));
-
-const ChildEnv = Schema.Union([
-	Schema.Struct({
-		PI_OWNED_WORK_LEVEL: levelUpTo(levels),
-		PI_OWNED_WORK_ROLE: Schema.Literal("owner"),
-		PI_OWNED_WORK_SLICE: Schema.String,
-	}),
-	Schema.Struct({
-		PI_OWNED_WORK_LEVEL: levelUpTo(levels + 1),
-		PI_OWNED_WORK_ROLE: Schema.Literal("leaf"),
-		PI_OWNED_WORK_SLICE: Schema.String,
-	}),
-]);
+const ChildEnv = Schema.Struct({
+	PI_OWNED_WORK_LEVEL: Schema.Literals(["2", "3"]),
+	PI_OWNED_WORK_ROLE: Schema.Literal("worker"),
+	PI_OWNED_WORK_SLICE: Schema.NonEmptyString,
+	[PI_OWNED_WORK_BRIEF]: Schema.NonEmptyString,
+});
 
 export type Self = Data.TaggedEnum<{
 	Root: { readonly role: "root"; readonly level: 1 };
-	Delegate: { readonly role: ChildRole; readonly level: number; readonly slice: string };
+	Delegate: { readonly role: "worker"; readonly level: 2 | 3; readonly slice: string };
 }>;
+
+export type Role = Self["role"];
 
 export const Self = Data.taggedEnum<Self>();
 
 export const selfFromEnv = Effect.fn("selfFromEnv")(function* (env: Readonly<Record<string, string | undefined>>) {
-	if (env["PI_OWNED_WORK_LEVEL"] === undefined) {
+	if (publishAllowed(env)) {
 		return Self.Root({ role: "root", level: 1 });
 	}
 
@@ -63,18 +40,17 @@ export const selfFromEnv = Effect.fn("selfFromEnv")(function* (env: Readonly<Rec
 
 	return Self.Delegate({
 		role: child.PI_OWNED_WORK_ROLE,
-		level: child.PI_OWNED_WORK_LEVEL,
+		level: child.PI_OWNED_WORK_LEVEL === "2" ? 2 : 3,
 		slice: child.PI_OWNED_WORK_SLICE,
 	});
 });
 
-const startable: Record<Role, ReadonlyArray<ChildRole>> = { root: ["owner", "leaf"], owner: ["leaf"], leaf: [] };
+export const canDelegate = ({ level, readOnly }: { readonly level: Self["level"]; readonly readOnly: boolean }) =>
+	level < levels && !readOnly;
 
-export const childRoles = (self: Pick<Self, "role">): ReadonlyArray<ChildRole> => startable[self.role];
-
-export const atLevel = ({ level, role }: { readonly level: number; readonly role: ChildRole }) => ({
+export const atLevel = (level: 2 | 3) => ({
 	oomScoreAdj: String(Math.round((1000 * (level - 1)) / levels)),
-	env: { PI_OWNED_WORK_LEVEL: String(level), PI_OWNED_WORK_ROLE: role },
+	env: { PI_OWNED_WORK_LEVEL: String(level), PI_OWNED_WORK_ROLE: "worker" },
 });
 
 export const inheritedEnv = (env: Readonly<Record<string, string | undefined>>): Readonly<Record<string, string>> =>
@@ -106,40 +82,9 @@ export const childExtensions: ReadonlyArray<string> = [
 	`${extensionsFolder}/agy/index.ts`,
 ];
 
-const stagedOf = (brief: Brief, session: ChildSession): StagedBrief => {
-	const common = {
-		goal: brief.goal,
-		state: brief.state,
-		facts: brief.facts,
-		destinationFile: brief.destinationFile,
-		sharedDocuments: brief.sharedDocuments,
-		instructions: Option.map(brief.instructions, ({ text }) => text),
-	};
-
-	if (brief.role === "owner") {
-		return {
-			role: "owner",
-			...common,
-			ownerRules: brief.ownerRules,
-			design: brief.design,
-			stepsFile: stepsFileOf(session),
-		};
-	}
-
-	const leaf = { role: "leaf" as const, ...common };
-
-	if (brief.review === undefined) {
-		return leaf;
-	}
-
-	const { repo, number, head } = brief.review;
-
-	return { ...leaf, review: { pr: `${repo}#${String(number)}`, head } };
-};
-
 export interface LaunchRequest {
 	readonly brief: Brief;
-	readonly level: number;
+	readonly level: 2 | 3;
 	readonly childSession: ChildSession;
 	readonly ref: string;
 	readonly passEnv: Readonly<Record<string, string>>;
@@ -147,29 +92,28 @@ export interface LaunchRequest {
 
 type PiCliService = (typeof PiCli)["Service"];
 
-const agyAgentOf = (brief: Brief): "pi-owner" | LeafAgent => {
-	if (brief.role === "owner") {
-		return "pi-owner";
-	}
-
-	return brief.readOnly || brief.review !== undefined ? "pi-read-only" : "pi-leaf";
-};
-
 const agyEnv = (brief: Brief, childSession: ChildSession) => {
 	if (!runsOnAgy(brief.model)) {
 		return {};
 	}
 
 	return {
-		[PI_OWNED_WORK_AGY_AGENT]: agyAgentOf(brief),
+		[PI_OWNED_WORK_AGY_AGENT]: brief.readOnly ? "pi-read-only" : "pi-worker",
 		[PI_OWNED_WORK_AGY_LOG]: agyLogOf(childSession),
 	};
 };
 
 export const launch = (cli: PiCliService) => (request: LaunchRequest) => {
 	const { brief, childSession, ref } = request;
-	const { oomScoreAdj, env } = atLevel({ level: request.level, role: brief.role });
-	const child: ChildPi = { ...brief, session: childSession, ref, brief: stagedOf(brief, childSession) };
+	const { oomScoreAdj, env } = atLevel(request.level);
+
+	const child: ChildPi = {
+		...brief,
+		session: childSession,
+		ref,
+		instructions: Option.map(brief.instructions, ({ text }) => text),
+	};
+
 	const briefPath = stagedBriefPath({ dir: childSession.dir, id: childSession.id, ref });
 
 	return Effect.map(cli.launch(child), (argv): Pick<RunSpec, "name" | "argv" | "env"> => ({

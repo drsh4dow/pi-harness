@@ -12,10 +12,10 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { scratchFolder, valueAfter } from "#devtools/testing/index.ts";
-import { PiCli, type StagedBrief, piCliLayer } from "#src/client/pi/index.ts";
+import { PiCli, piCliLayer } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
-import { modelNameOf, modelOf, modelTable } from "./models.ts";
+import { modelOf } from "./models.ts";
 
 const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
 
@@ -42,16 +42,6 @@ const staging = scratchFolder("child-provider-test");
 const cli = piCliLayer(["/entrypoint.ts"]).pipe(Layer.merge(sourceStampLayer), Layer.provideMerge(NodeServices.layer));
 
 const runtime = cli.pipe(Layer.merge(Layer.mock(ClaudeUsage)({})), ManagedRuntime.make);
-
-const leafBrief: StagedBrief = {
-	role: "leaf",
-	goal: "Review the retries.",
-	state: Option.none(),
-	facts: Option.none(),
-	destinationFile: Option.none(),
-	sharedDocuments: [],
-	instructions: Option.none(),
-};
 
 const modelFlagsOf = (argv: ReadonlyArray<string>) => ({
 	...Option.match(valueAfter(argv, "--provider"), { onNone: () => ({}), onSome: (cliProvider) => ({ cliProvider }) }),
@@ -101,7 +91,7 @@ const childResolves = (row: Row) =>
 			},
 		};
 
-		const placed = yield* modelOf(caller, modelTable, { name: modelNameOf(row.name), role: "leaf" });
+		const placed = yield* modelOf(caller, row.name);
 
 		const pi = yield* PiCli;
 
@@ -113,7 +103,7 @@ const childResolves = (row: Row) =>
 			model: placed,
 			thinking: Option.none(),
 			readOnly: false,
-			brief: leafBrief,
+			instructions: Option.none(),
 		});
 
 		const modelRuntime = yield* runtimeWith(row.logins);
@@ -135,7 +125,7 @@ const rows: ReadonlyArray<Row> = [
 	{
 		from: "an ent parent, with openai and openai-codex logged in,",
 		parent: onEnt,
-		name: "architect",
+		name: "astra",
 		logins: ["openai", "openai-codex"],
 		provider: "openai-codex",
 		id: "gpt-6.3-astra",

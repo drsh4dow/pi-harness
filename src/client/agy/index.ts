@@ -8,13 +8,13 @@ import * as Str from "effect/String";
 import { PI_OWNED_WORK_SOCK } from "#src/client/control-socket/index.ts";
 import { PI_OWNED_WORK_BRIEF } from "#src/client/pi/index.ts";
 import { pathWithFirst } from "#src/primitives/env.ts";
-import { LeafAgent } from "./plugin.ts";
+import { WorkerAgent } from "./plugin.ts";
 
 export { agyBaseModel, agyProvider, registerAcp } from "./acp.ts";
 
 export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "./hook.ts";
 
-export { LeafAgent, pluginFiles, syncPlugin } from "./plugin.ts";
+export { type WorkerAgent, pluginFiles, syncPlugin } from "./plugin.ts";
 
 export { syncSkillMask } from "./skill-mask.ts";
 
@@ -28,75 +28,61 @@ export const PI_OWNED_WORK_AGY_LOG = "PI_OWNED_WORK_AGY_LOG";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
+const NonBlank = Schema.String.pipe(Schema.check(Schema.isPattern(/\S/u)));
+
 export const AgySession = Schema.TaggedUnion({
 	Root: {},
-	Owner: { logFile: Schema.NonEmptyString },
-	Leaf: { agent: LeafAgent, logFile: Schema.NonEmptyString },
+	Worker: { agent: WorkerAgent, logFile: NonBlank },
 });
 
 export type AgySession = typeof AgySession.Type;
 
-const decodeLeafEnv = Schema.decodeUnknownOption(
+const decodeWorker = Schema.decodeUnknownOption(
 	Schema.Struct({
-		PI_OWNED_WORK_ROLE: Schema.Literal("leaf"),
-		[PI_OWNED_WORK_AGY_AGENT]: LeafAgent,
-		[PI_OWNED_WORK_AGY_LOG]: Schema.NonEmptyString,
+		PI_OWNED_WORK_ROLE: Schema.Literal("worker"),
+		PI_OWNED_WORK_LEVEL: Schema.Literals(["2", "3"]),
+		PI_OWNED_WORK_SLICE: NonBlank,
+		[PI_OWNED_WORK_BRIEF]: NonBlank,
+		[PI_OWNED_WORK_AGY_AGENT]: WorkerAgent,
+		[PI_OWNED_WORK_AGY_LOG]: NonBlank,
 	}),
 );
 
-const leafOf = (env: Env): Option.Option<AgySession> =>
-	Option.map(decodeLeafEnv(env), (leaf) =>
-		AgySession.cases.Leaf.make({ agent: leaf[PI_OWNED_WORK_AGY_AGENT], logFile: leaf[PI_OWNED_WORK_AGY_LOG] }),
+const workerOf = (env: Env): Option.Option<AgySession> =>
+	Option.map(decodeWorker(env), (worker) =>
+		AgySession.cases.Worker.make({ agent: worker[PI_OWNED_WORK_AGY_AGENT], logFile: worker[PI_OWNED_WORK_AGY_LOG] }),
 	);
 
-const decodeOwnerEnv = Schema.decodeUnknownOption(
-	Schema.Struct({
-		PI_OWNED_WORK_LEVEL: Schema.NonEmptyString,
-		PI_OWNED_WORK_ROLE: Schema.Literal("owner"),
-		[PI_OWNED_WORK_AGY_AGENT]: Schema.Literal("pi-owner"),
-		[PI_OWNED_WORK_AGY_LOG]: Schema.NonEmptyString,
-	}),
-);
+const root = Option.some(AgySession.cases.Root.make({}));
 
-const ownerOf = (env: Env): Option.Option<AgySession> =>
-	Option.map(decodeOwnerEnv(env), (owner) => AgySession.cases.Owner.make({ logFile: owner[PI_OWNED_WORK_AGY_LOG] }));
+const rootMarkers = ["PI_OWNED_WORK_ROLE", PI_OWNED_WORK_SOCK, "PI_OWNED_WORK_DRAFT"];
 
-const root = AgySession.cases.Root.make({});
-
-const hasNoLevel = (env: Env) => env["PI_OWNED_WORK_LEVEL"] === undefined;
-
-const workerMarkers = ["PI_OWNED_WORK_SLICE", PI_OWNED_WORK_BRIEF, "PI_OWNED_WORK_PUBLISH"];
-
-const claimsRoot = (env: Env) => {
-	const role = env["PI_OWNED_WORK_ROLE"];
-
-	return (
-		hasNoLevel(env) &&
-		(role === undefined || role === "root") &&
-		Arr.every(workerMarkers, (key) => env[key] === undefined)
+const hasWorkerMarker = (env: Env) =>
+	Arr.some(
+		Rec.toEntries(env),
+		([key, value]) => value !== undefined && Str.startsWith("PI_OWNED_WORK_")(key) && !Arr.contains(rootMarkers, key),
 	);
-};
+
+const hasControlSocket = Schema.is(NonBlank);
+
+const stampedRoot = (env: Env) =>
+	env["PI_OWNED_WORK_ROLE"] === "root" && hasControlSocket(env[PI_OWNED_WORK_SOCK]) && !hasWorkerMarker(env);
 
 export const agySessionInPi = (env: Env): Option.Option<AgySession> => {
-	if (claimsRoot(env)) {
-		return Option.some(root);
+	if (env[PI_OWNED_WORK_SOCK] !== undefined) {
+		return stampedRoot(env) ? root : Option.none();
 	}
 
-	return hasNoLevel(env) ? Option.none() : Option.orElse(ownerOf(env), () => leafOf(env));
+	return env["PI_OWNED_WORK_ROLE"] === undefined && !hasWorkerMarker(env) ? root : workerOf(env);
 };
 
-const hasControlSocket = (env: Env) => Str.isNonEmpty(Str.trim(env[PI_OWNED_WORK_SOCK] ?? ""));
-
-const orchestratorInAgy = (env: Env): Option.Option<AgySession> => {
-	if (!hasControlSocket(env)) {
+export const agySessionInAgy = (env: Env): Option.Option<AgySession> => {
+	if (!hasControlSocket(env[PI_OWNED_WORK_SOCK])) {
 		return Option.none();
 	}
 
-	return claimsRoot(env) && env["PI_OWNED_WORK_ROLE"] === "root" ? Option.some(root) : ownerOf(env);
+	return stampedRoot(env) ? root : workerOf(env);
 };
-
-export const agySessionInAgy = (env: Env): Option.Option<AgySession> =>
-	Option.orElse(orchestratorInAgy(env), () => leafOf(env));
 
 export const geminiDirOf = (cacheHome: string): string => `${cacheHome}/pi-agent/agy/gemini`;
 
@@ -124,16 +110,10 @@ interface AcpLaunch {
 	readonly env: Readonly<Record<string, string>>;
 }
 
-type Launched =
-	| { readonly agent: "pi-root" | "pi-owner"; readonly controlSocket: string }
-	| { readonly agent: LeafAgent };
-
-const orchestratorRole = { "pi-root": "root", "pi-owner": "owner" } as const;
-
-const roleEnvOf = (launched: Launched): Readonly<Record<string, string>> =>
-	launched.agent === "pi-root" || launched.agent === "pi-owner"
-		? { PI_OWNED_WORK_ROLE: orchestratorRole[launched.agent], [PI_OWNED_WORK_SOCK]: launched.controlSocket }
-		: { PI_OWNED_WORK_ROLE: "leaf" };
+interface Launched {
+	readonly agent: "pi-root" | WorkerAgent;
+	readonly controlSocket: string;
+}
 
 const notPassedOn = (key: string) => Str.startsWith("ANTIGRAVITY_")(key) || key === PI_OWNED_WORK_SOCK;
 
@@ -168,7 +148,8 @@ export const acpLaunch = ({
 		...Rec.filterMap(env, (value, key) =>
 			value === undefined || notPassedOn(key) ? Result.failVoid : Result.succeed(value),
 		),
-		...roleEnvOf(launched),
+		PI_OWNED_WORK_ROLE: launched.agent === "pi-root" ? "root" : "worker",
+		[PI_OWNED_WORK_SOCK]: launched.controlSocket,
 		PATH: pathWithFirst(binDir)(env["PATH"]),
 	},
 });

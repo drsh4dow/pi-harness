@@ -209,8 +209,8 @@ test("a session lists the principles, playbooks and skills its system prompt nam
 	]);
 });
 
-const started: ToolUse = ["delegate", { role: "leaf", group: "audit", message: "m" }];
-const continued: ToolUse = ["delegate", { role: "leaf", group: "audit", continues: "delegate-1" }];
+const started: ToolUse = ["delegate", { group: "audit", message: "m" }];
+const continued: ToolUse = ["delegate", { group: "audit", continues: "delegate-1" }];
 
 test("a continuation is not a new delegate", () => {
 	expect(eventsIn([calls(started, started, continued)])).toEqual([]);
@@ -223,7 +223,7 @@ test("delegates a codemode script started count as delegate calls and fire the s
 
 	expect([facts.delegateCalls.length, Arr.map([...facts.events], ({ name }) => name)]).toEqual([
 		3,
-		["group of 3+ leaves"],
+		["group of 3+ workers"],
 	]);
 });
 

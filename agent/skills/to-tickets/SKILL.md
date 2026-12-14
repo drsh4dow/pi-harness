@@ -1,7 +1,6 @@
 ---
 name: to-tickets
-description: Break a spec or a plan into tracer-bullet tickets, one owner's slice each, with their blocking edges, and publish them to the tracker.
-for: [root]
+description: Break a spec or a plan into tracer-bullet tickets, one independently verifiable slice each, with their blocking edges, and publish them to the tracker.
 ---
 
 # To Tickets
@@ -54,7 +53,7 @@ The granularity and the blocking edges are the approach, so they are yours to se
 
 Write each ticket's title and body with the **writing-good-tickets** skill. A snippet a prototype produced may stay in the body when it states a decision more precisely than prose, trimmed to the decision and marked as from the prototype.
 
-Publish the tickets per your role's publishing rule. **How** depends on the repo's tracker; the tickets are the same either way, only the shape of the blocking edges changes:
+Workers return the drafts and their blocking edges. The primary publishes the tickets. **How** depends on the repo's tracker; the tickets are the same either way, only the shape of the blocking edges changes:
 
 - For **local files**, write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered in dependency order (blockers first) after the highest `<NN>` already in that folder, from `01` in an empty one, with the title as its `# <NN>: <title>` line above the body. Its `## Context` section opens with a `Blocked by <NN>: <title> (imports <artifact>)` line per blocker, and a ticket with none starts immediately. One ticket per new file, never a single combined file.
 - For **a real issue tracker (GitHub, Linear, …)**, publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking relationship where it has one, and open its `## Context` section with a `Blocked by #<n> (imports <artifact>)` line per blocker either way. If the source was an existing issue, make each ticket its sub-issue. Apply the `ready-for-agent` triage label unless instructed otherwise; the tickets are agent-grabbable by construction.

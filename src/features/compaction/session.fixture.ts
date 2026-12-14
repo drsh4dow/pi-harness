@@ -22,22 +22,16 @@ type Handler = Parameters<Parameters<ReturnType<typeof compaction>>[0]["on"]>[1]
 
 type Caller = Parameters<Handler>[1];
 
-export type Ctx = Omit<Caller, "sessionManager">;
-
-export const sessionDir = `${Bun.env["TMPDIR"] ?? "/tmp"}/compaction-sessions-${String(process.pid)}`;
-
-export const stepsFile = `${sessionDir}/compaction-test-session.steps.md`;
-
-const testSession: Caller["sessionManager"] = {
-	getSessionId: () => "compaction-test-session",
-	getSessionDir: () => sessionDir,
-};
+export type Ctx = Caller;
 
 export const rootEnv = {};
 
-export const delegateEnv = { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_SLICE: "parser" };
-
-export const ownerEnv = { ...delegateEnv, PI_OWNED_WORK_ROLE: "owner" };
+export const delegateEnv = {
+	PI_OWNED_WORK_LEVEL: "2",
+	PI_OWNED_WORK_ROLE: "worker",
+	PI_OWNED_WORK_SLICE: "parser",
+	PI_OWNED_WORK_BRIEF: "/d/worker.delegate-1.brief.json",
+};
 
 export const task = "Fix the parser.";
 
@@ -161,9 +155,7 @@ export const handled = ({ env, event, ctx }: Compacting) => {
 		},
 	});
 
-	const caller: Caller = Object.assign(ctx, { sessionManager: testSession });
-
-	return Effect.forEach(handlers, (handler) => Effect.promise(() => handler(event, caller)));
+	return Effect.forEach(handlers, (handler) => Effect.promise(() => handler(event, ctx)));
 };
 
 export const compact = Effect.fn("compact")(function* (compacting: Compacting) {

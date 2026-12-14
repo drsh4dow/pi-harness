@@ -28,9 +28,11 @@ import {
 	type PiCli,
 	type PiHost,
 	type PiSessions,
+	checkSelection,
 	piCliLayer,
 	piHost,
 	piSessionsLayer,
+	readStagedBrief,
 	unwrapMessage,
 } from "#src/client/pi/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
@@ -47,6 +49,7 @@ import { Self, inheritedEnv, selfFromEnv, withAgentBin } from "#src/features/own
 import { Ledger, ledgerLayer } from "#src/features/owned-work/ledger/index.ts";
 import { firstRefAfter } from "#src/features/owned-work/recorded.ts";
 import type { Settled } from "#src/features/owned-work/work.ts";
+import { publishAllowed } from "#src/features/publish/index.ts";
 import { Bridge, type BridgeContext } from "./bridge.ts";
 import {
 	type ConfirmContext,
@@ -155,9 +158,9 @@ interface Start {
 }
 
 const sessionOf = (pi: SessionPi, start: Start) =>
-	Effect.flatMap(selfFromEnv(start.env), (self) => {
+	Effect.gen(function* () {
+		const self = yield* selfFromEnv(start.env);
 		const { ctx, env } = start;
-		const session: Session = runtimeOf(pi, start, self);
 
 		const ownSession = {
 			dir: ctx.sessionManager.getSessionDir(),
@@ -165,12 +168,14 @@ const sessionOf = (pi: SessionPi, start: Start) =>
 			briefPath: env[PI_OWNED_WORK_BRIEF],
 		};
 
-		const tools = Tools.register(pi, session.host, self, placeOf(self, ctx, env), ownSession);
+		const readOnly = Self.$is("Delegate")(self) && (yield* readStagedBrief(ownSession)).readOnly;
+		const session: Session = runtimeOf(pi, start, self);
+		const tools = Tools.register(pi, session.host, self, placeOf(self, ctx, env), readOnly);
 
-		const runsOw = Self.$is("Root")(self) || Option.exists(agySessionInPi(env), AgySession.guards.Owner);
+		const runsOw = Self.$is("Root")(self) || Option.exists(agySessionInPi(env), AgySession.guards.Worker);
 
 		if (!runsOw) {
-			return Effect.succeed(session);
+			return session;
 		}
 
 		const unbridged = ({ path, why }: ControlSocketError) =>
@@ -184,7 +189,7 @@ const sessionOf = (pi: SessionPi, start: Start) =>
 
 		const confirm = Self.$is("Root")(self) ? Option.some(confirmMergeIn({ runs: session.runs, ctx })) : Option.none();
 
-		return Bridge.opened({ host: session.host, path, ctx, tools, env, confirm }).pipe(
+		return yield* Bridge.opened({ host: session.host, path, ctx, tools, env, confirm }).pipe(
 			Effect.map(({ close }): Session => ({ ...session, closeBridge: close })),
 			Effect.catchTag("ControlSocketError", unbridged),
 		);
@@ -305,6 +310,24 @@ export const end = (current: Current) => (event: SessionShutdownEvent) => {
 	});
 };
 
+type InputContext = Pick<ExtensionContext, "shutdown" | "mode" | "model" | "thinkingLevel"> & {
+	readonly ui: Pick<ExtensionContext["ui"], "notify">;
+	readonly sessionManager: Pick<ExtensionContext["sessionManager"], "getSessionId" | "getSessionDir">;
+};
+
+const refusedInput = (ctx: InputContext, reason: string) => {
+	if (exitsWhenPromptResolves(ctx.mode)) {
+		process.stderr.write(`Worker launch refused: ${reason}\n`);
+		process.exitCode = 1;
+	} else {
+		ctx.ui.notify(reason, "error");
+	}
+
+	ctx.shutdown();
+
+	return { action: "handled" as const };
+};
+
 const hooksOf = (childExtensions: ReadonlyArray<string>) => (agentDir: string, processEnv: Env) => (pi: SessionPi) => {
 	const env: Env = withAgentBin(agentDir)(processEnv);
 	const host = sourceStampLayer.pipe(Layer.provideMerge(NodeServices.layer), piHost);
@@ -333,17 +356,40 @@ const hooksOf = (childExtensions: ReadonlyArray<string>) => (agentDir: string, p
 
 	return {
 		sessionStart: (event: SessionStartEvent, ctx: StartContext): Promise<void> => host.run(begin(load)(event, ctx)),
-		input: ({ text }: InputEvent, ctx: ExtensionContext) => {
+		input: ({ text }: InputEvent, ctx: InputContext) => {
+			if (publishAllowed(env)) {
+				return { action: "continue" as const };
+			}
+
+			if (Option.isNone(current.session)) {
+				return refusedInput(
+					ctx,
+					"No matching worker session. Start a worker with delegate, not a nested pi command.",
+				);
+			}
+
 			const staging = {
 				dir: ctx.sessionManager.getSessionDir(),
 				id: ctx.sessionManager.getSessionId(),
 				briefPath: env[PI_OWNED_WORK_BRIEF],
 			};
 
-			return Option.match(unwrapMessage(staging)(text), {
-				onNone: () => ({ action: "continue" as const }),
-				onSome: (message) => ({ action: "transform" as const, text: message }),
-			});
+			const message = unwrapMessage(staging)(text);
+
+			if (Option.isNone(message)) {
+				return { action: "continue" as const };
+			}
+
+			return host.run(
+				checkSelection(staging, ctx).pipe(
+					Effect.map((problem) =>
+						Option.isSome(problem)
+							? refusedInput(ctx, problem.value)
+							: { action: "transform" as const, text: message.value },
+					),
+					Effect.catchCause((cause) => Effect.succeed(refusedInput(ctx, Cause.pretty(cause)))),
+				),
+			);
 		},
 		agentStart: () => {
 			onRuns(runStarted);

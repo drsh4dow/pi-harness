@@ -1,7 +1,6 @@
 ---
 name: correct
 description: "The operator corrects a mistake, or asks to stop agents repeating a class of mistakes in this repo: make each impossible through architecture, then types, a lint, a test, and docs last."
-for: [root]
 disable-model-invocation: true
 ---
 

@@ -12,9 +12,9 @@ import * as Str from "effect/String";
 
 import { scratchFolder, spawned } from "#devtools/testing/index.ts";
 import { AgySession, agySessionInPi } from "#src/client/agy/index.ts";
-import { Design, PiCli, piCliLayer, readBriefFile, stageAgyContext } from "#src/client/pi/index.ts";
+import { PiCli, piCliLayer, readBriefFile, stageAgyContext } from "#src/client/pi/index.ts";
 import { agyPromptOf } from "#src/features/prompt/index.ts";
-import { type ChildRole, atLevel, childExtensions, inheritedEnv, launch, selfFromEnv, withAgentBin } from "./child.ts";
+import { atLevel, childExtensions, inheritedEnv, launch, selfFromEnv, withAgentBin } from "./child.ts";
 import { agentFolderEnv } from "./index.ts";
 import type { Brief } from "./work.ts";
 
@@ -200,15 +200,18 @@ test("a root started with no owner given gets the socket of the process that run
 const level2 = { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "pi-ow-1" };
 
 const notRoots = [
-	{ name: "a direct owner", env: { ...level2, PI_OWNED_WORK_ROLE: "owner" } },
-	{ name: "a direct leaf", env: { ...level2, PI_OWNED_WORK_ROLE: "leaf" } },
-	{ name: "an ACP owner", env: { ...level2, PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_SOCK: parentSock } },
-	{ name: "a watch or serve", env: { PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_LEVEL: "3" } },
+	{ name: "a legacy direct owner", env: { ...level2, PI_OWNED_WORK_ROLE: "owner" } },
+	{ name: "a direct worker", env: { ...level2, PI_OWNED_WORK_ROLE: "worker" } },
 	{
-		name: "an ACP leaf",
-		env: { PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_BRIEF: "/s/b.json", PI_OWNED_WORK_AGY_AGENT: "pi-leaf" },
+		name: "an ACP worker with a socket",
+		env: { ...level2, PI_OWNED_WORK_ROLE: "worker", PI_OWNED_WORK_SOCK: parentSock },
 	},
-	{ name: "a leaf with a publish grant", env: { PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_PUBLISH: "1" } },
+	{ name: "a watch or serve", env: { PI_OWNED_WORK_ROLE: "worker", PI_OWNED_WORK_LEVEL: "3" } },
+	{
+		name: "an ACP worker",
+		env: { PI_OWNED_WORK_ROLE: "worker", PI_OWNED_WORK_BRIEF: "/s/b.json", PI_OWNED_WORK_AGY_AGENT: "pi-worker" },
+	},
+	{ name: "a worker with a publish grant", env: { PI_OWNED_WORK_ROLE: "worker", PI_OWNED_WORK_PUBLISH: "1" } },
 	{ name: "a root with a level", env: { ...parentRoot, PI_OWNED_WORK_LEVEL: "2" } },
 	{ name: "a root with a slice", env: { ...parentRoot, PI_OWNED_WORK_SLICE: "s" } },
 	{ name: "a root with a brief", env: { ...parentRoot, PI_OWNED_WORK_BRIEF: "/b" } },
@@ -219,7 +222,7 @@ const notRoots = [
 	{ name: "a root role with a blank socket", env: { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: " " } },
 	{ name: "a socket without a role", env: { PI_OWNED_WORK_SOCK: parentSock } },
 	{ name: "an owner role alone", env: { PI_OWNED_WORK_ROLE: "owner" } },
-	{ name: "a leaf role alone", env: { PI_OWNED_WORK_ROLE: "leaf" } },
+	{ name: "a worker role alone", env: { PI_OWNED_WORK_ROLE: "worker" } },
 	{ name: "an empty role", env: { PI_OWNED_WORK_ROLE: "" } },
 	{ name: "an unknown role with a socket", env: { PI_OWNED_WORK_ROLE: "other", PI_OWNED_WORK_SOCK: parentSock } },
 	{ name: "a level alone", env: { PI_OWNED_WORK_LEVEL: "2" } },
@@ -241,50 +244,39 @@ test("a child inherits its starter's env without the unset variables, the termin
 	expect(env).toEqual({ HOME: "/h" });
 });
 
-const envRows: ReadonlyArray<{
-	name: string;
-	env: Readonly<Record<string, string>>;
-	reads: { role: ChildRole; level: number } | undefined;
-}> = [
-	{
-		name: "an owner's env runs at its level as an owner",
-		env: atLevel({ level: 2, role: "owner" }).env,
-		reads: { role: "owner", level: 2 },
-	},
-	{
-		name: "a leaf's env runs at its level as a leaf, down to level 4",
-		env: atLevel({ level: 4, role: "leaf" }).env,
-		reads: { role: "leaf", level: 4 },
-	},
-	{ name: "an env at level 1 is refused", env: atLevel({ level: 1, role: "owner" }).env, reads: undefined },
-	{ name: "an owner's env at level 4 is refused", env: atLevel({ level: 4, role: "owner" }).env, reads: undefined },
-	{ name: "a leaf's env at level 5 is refused", env: atLevel({ level: 5, role: "leaf" }).env, reads: undefined },
-	{ name: "an env with a level and no role is refused", env: { PI_OWNED_WORK_LEVEL: "2" }, reads: undefined },
-	{
-		name: "an env with the root's role is refused",
-		env: { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_ROLE: "root" },
-		reads: undefined,
-	},
-];
+const workerEnv = { ...atLevel(2).env, PI_OWNED_WORK_SLICE: "s", PI_OWNED_WORK_BRIEF: "/d/brief" };
 
-test.each(envRows)("$name", (row) =>
+test.each([2, 3] as const)("the worker at level %i knows its slice", (level) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const self = yield* Effect.option(selfFromEnv({ ...row.env, PI_OWNED_WORK_SLICE: "s" }));
+			const self = yield* selfFromEnv({ ...workerEnv, ...atLevel(level).env });
 
-			expect(
-				self.pipe(
-					Option.map(({ role, level }) => ({ role, level })),
-					Option.getOrUndefined,
-				),
-			).toEqual(row.reads);
+			expect(self).toMatchObject({ role: "worker", level, slice: "s" });
+		}),
+	),
+);
+
+test.each([
+	...Arr.map(["1", "2.5", "4", "5", "", undefined], (level) => ({ ...workerEnv, PI_OWNED_WORK_LEVEL: level })),
+	...Arr.map(["root", "owner", "leaf", "", undefined], (role) => ({ ...workerEnv, PI_OWNED_WORK_ROLE: role })),
+	{ ...workerEnv, PI_OWNED_WORK_SLICE: "" },
+	{ ...workerEnv, PI_OWNED_WORK_BRIEF: "" },
+	{ PI_OWNED_WORK_BRIEF: "/d/brief" },
+	{ PI_OWNED_WORK_SLICE: "s" },
+	atLevel(3).env,
+])("a malformed or incomplete worker never becomes the primary: %o", (env) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const self = yield* Effect.option(selfFromEnv(env));
+
+			expect(self).toEqual(Option.none());
 		}),
 	),
 );
 
 const levelsSeen = [{}, { PI_OWNED_WORK_LEVEL: "2", PI_OWNED_WORK_SLICE: "s" }];
 
-const rolesSeen = [{}, ...Arr.map(["root", "owner", "leaf"], (role) => ({ PI_OWNED_WORK_ROLE: role }))];
+const rolesSeen = [{}, ...Arr.map(["root", "worker", "owner", "leaf"], (role) => ({ PI_OWNED_WORK_ROLE: role }))];
 
 const socketsSeen = [{}, { PI_OWNED_WORK_SOCK: "/x" }];
 
@@ -292,20 +284,15 @@ const envsSeen = Arr.flatMap(levelsSeen, (level) =>
 	Arr.flatMap(rolesSeen, (role) => Arr.map(socketsSeen, (socket) => ({ ...level, ...role, ...socket }))),
 );
 
-const hasRootRole = (env: Readonly<Record<string, string>>) =>
-	env["PI_OWNED_WORK_ROLE"] === undefined || env["PI_OWNED_WORK_ROLE"] === "root";
+test.each(envsSeen)("the agy extension takes %o as a root pi only when owned work does", (env) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const self = yield* Effect.option(selfFromEnv(env));
+			const agyRoot = Option.exists(agySessionInPi(env), AgySession.guards.Root);
 
-test.each(envsSeen)(
-	"the agy extension takes %o as a root pi only when owned work does and no worker role is set",
-	(env) =>
-		Effect.runPromise(
-			Effect.gen(function* () {
-				const self = yield* Effect.option(selfFromEnv(env));
-				const agyRoot = Option.exists(agySessionInPi(env), AgySession.guards.Root);
-
-				expect(agyRoot).toBe(Option.exists(self, ({ role }) => role === "root") && hasRootRole(env));
-			}),
-		),
+			expect(agyRoot).toBe(Option.exists(self, ({ role }) => role === "root"));
+		}),
+	),
 );
 
 test("every child extension is an entrypoint pi can load", () => {
@@ -316,31 +303,12 @@ test("every child extension is an entrypoint pi can load", () => {
 
 const scratch = scratchFolder("owned-work-child");
 
-const briefDefaults = (provider: string) => ({
+const workerOn = (provider: string, fields: Partial<Brief>): Brief => ({
 	model: { provider, id: "gemini-4-neon" },
 	thinking: Option.some("xhigh"),
 	readOnly: false,
-	goal: "Cap the retries.",
-	state: Option.none(),
-	facts: Option.none(),
-	destinationFile: Option.none(),
-	sharedDocuments: [],
 	instructions: Option.none(),
-});
-
-const ownerOn = (provider: string, name: string): Brief => ({
-	...briefDefaults(provider),
-	name,
-	role: "owner",
-	message: "Own it.",
-	ownerRules: Option.none(),
-	design: Design.cases.Yours.make({}),
-});
-
-const leafOn = (provider: string, fields: Partial<Extract<Brief, { role: "leaf" }>> = {}): Brief => ({
-	...briefDefaults(provider),
 	name: "scout",
-	role: "leaf",
 	message: "Review it.",
 	...fields,
 });
@@ -358,7 +326,7 @@ const launchChild = ({
 	passEnv = {},
 }: {
 	readonly brief: Brief;
-	readonly level?: number;
+	readonly level?: 2 | 3;
 	readonly ref?: string;
 	readonly passEnv?: Readonly<Record<string, string>>;
 }) => Effect.flatMap(PiCli, (pi) => launch(pi)({ brief, level, childSession: sessionFor(brief.name), ref, passEnv }));
@@ -370,50 +338,33 @@ const launchedEnv = (brief: Brief) =>
 
 const briefOf = (name: string, ref = "delegate-1") => `${scratch}/${name}/child.${ref}.brief.json`;
 
-const agyEnv = (name: string, agent: string, role = "leaf") => ({
-	PI_OWNED_WORK_ROLE: role,
+const agyEnv = (name: string, agent: string) => ({
+	PI_OWNED_WORK_ROLE: "worker",
 	PI_OWNED_WORK_BRIEF: briefOf(name),
 	PI_OWNED_WORK_AGY_AGENT: agent,
 	PI_OWNED_WORK_AGY_LOG: `${scratch}/${name}/child.agy.log`,
 });
 
-const review = { repo: "o/r", number: 9, head: "h9", patchId: "p" };
-
 test.each([
 	{
-		name: "a writable leaf on antigravity starts as pi-leaf, with its staged brief and agy log beside its child session",
-		brief: leafOn("antigravity", { name: "writer" }),
-		env: agyEnv("writer", "pi-leaf"),
+		name: "a writable worker on antigravity starts as pi-worker, with its staged brief and agy log beside its child session",
+		brief: workerOn("antigravity", { name: "writer" }),
+		env: agyEnv("writer", "pi-worker"),
 	},
 	{
-		name: "a read-only leaf on antigravity starts as pi-read-only",
-		brief: leafOn("antigravity", { name: "reader", readOnly: true }),
+		name: "a read-only worker on antigravity starts as pi-read-only",
+		brief: workerOn("antigravity", { name: "reader", readOnly: true }),
 		env: agyEnv("reader", "pi-read-only"),
 	},
 	{
-		name: "a leaf on antigravity that reviews a PR starts as pi-read-only",
-		brief: leafOn("antigravity", { name: "verifier", review }),
-		env: agyEnv("verifier", "pi-read-only"),
+		name: "a worker on antigravity whose older brief still says allowPublish starts as pi-worker with no PI_OWNED_WORK_PUBLISH",
+		brief: Object.assign(workerOn("antigravity", { name: "pusher" }), { allowPublish: true }),
+		env: agyEnv("pusher", "pi-worker"),
 	},
 	{
-		name: "a leaf on antigravity whose older brief still says allowPublish starts as pi-leaf with no PI_OWNED_WORK_PUBLISH",
-		brief: Object.assign(leafOn("antigravity", { name: "pusher" }), { allowPublish: true }),
-		env: agyEnv("pusher", "pi-leaf"),
-	},
-	{
-		name: "a leaf on google-ai-ultra gets its staged brief and no agy variables",
-		brief: leafOn("google-ai-ultra", { name: "direct" }),
-		env: { PI_OWNED_WORK_ROLE: "leaf", PI_OWNED_WORK_BRIEF: briefOf("direct") },
-	},
-	{
-		name: "an owner on antigravity starts as pi-owner, with its staged brief and agy log beside its child session",
-		brief: ownerOn("antigravity", "acp-owner"),
-		env: agyEnv("acp-owner", "pi-owner", "owner"),
-	},
-	{
-		name: "an owner on google-ai-ultra gets its staged brief and no agy variables",
-		brief: ownerOn("google-ai-ultra", "direct-owner"),
-		env: { PI_OWNED_WORK_ROLE: "owner", PI_OWNED_WORK_BRIEF: briefOf("direct-owner") },
+		name: "a worker on google-ai-ultra gets its staged brief and no agy variables",
+		brief: workerOn("google-ai-ultra", { name: "direct" }),
+		env: { PI_OWNED_WORK_ROLE: "worker", PI_OWNED_WORK_BRIEF: briefOf("direct") },
 	},
 ])("$name", ({ brief, env }) =>
 	runtime.runPromise(
@@ -425,13 +376,18 @@ test.each([
 	),
 );
 
-test("the brief file an ACP leaf's env names is the brief its launch staged", () =>
+test("the brief file an ACP worker's env names is the brief its launch staged", () =>
 	runtime.runPromise(
 		Effect.gen(function* () {
-			const spec = yield* launchChild({ brief: leafOn("antigravity", { name: "staged" }) });
+			const spec = yield* launchChild({ brief: workerOn("antigravity", { name: "staged" }) });
 			const staged = yield* readBriefFile(spec.env["PI_OWNED_WORK_BRIEF"] ?? "");
 
-			expect({ role: staged.role, goal: staged.goal }).toEqual({ role: "leaf", goal: "Cap the retries." });
+			expect(staged).toEqual({
+				model: { provider: "antigravity", id: "gemini-4-neon" },
+				thinking: Option.some("xhigh"),
+				readOnly: false,
+				instructions: Option.none(),
+			});
 		}),
 	));
 
@@ -451,23 +407,23 @@ const staleOwnedWork = {
 
 test.each([
 	{
-		name: "an ACP owner's level-2 env, from a parent env with a stale socket, log, brief, agent and grant",
-		brief: ownerOn("antigravity", "stale-owner"),
+		name: "an ACP worker's level-2 env, from a parent env with a stale socket, log, brief, agent and grant",
+		brief: workerOn("antigravity", { name: "stale-worker" }),
 		level: 2,
-		env: { HOME: "/h", PI_OWNED_WORK_LEVEL: "2", ...agyEnv("stale-owner", "pi-owner", "owner") },
+		env: { HOME: "/h", PI_OWNED_WORK_LEVEL: "2", ...agyEnv("stale-worker", "pi-worker") },
 	},
 	{
-		name: "a direct leaf's level-3 env, from an ACP owner's env",
-		brief: leafOn("ultra-a", { name: "stale-leaf" }),
+		name: "a direct worker's level-3 env, from an ACP worker's env",
+		brief: workerOn("ultra-a", { name: "stale-leaf" }),
 		level: 3,
 		env: {
 			HOME: "/h",
 			PI_OWNED_WORK_BRIEF: briefOf("stale-leaf"),
 			PI_OWNED_WORK_LEVEL: "3",
-			PI_OWNED_WORK_ROLE: "leaf",
+			PI_OWNED_WORK_ROLE: "worker",
 		},
 	},
-])("$name keeps none of the inherited terminal or owned-work variables", ({ brief, level, env }) =>
+] as const)("$name keeps none of the inherited terminal or owned-work variables", ({ brief, level, env }) =>
 	runtime.runPromise(
 		Effect.gen(function* () {
 			const spec = yield* launchChild({ brief, level, passEnv: inheritedEnv(staleOwnedWork) });
@@ -479,20 +435,21 @@ test.each([
 
 const agentDir = `${scratch}/agent`;
 
-const agyLeafPrompt = (env: Readonly<Record<string, string>>) =>
-	Effect.map(agyPromptOf({ agentDir, cwd: "/", env, role: "leaf" }), ({ prompt }) => prompt);
+const agyWorkerPrompt = (env: Readonly<Record<string, string>>) =>
+	Effect.map(
+		agyPromptOf({ agentDir, cwd: "/", env: { ...env, PI_OWNED_WORK_SLICE: "s" }, role: "worker" }),
+		({ prompt }) => prompt,
+	);
 
-test("each launch of one ACP leaf session hands agy-hook its own brief, and unstaging the first launch leaves the second's prompt whole", () =>
+test("each launch of one ACP worker session hands agy-hook its own brief, and unstaging the first launch leaves the second's prompt whole", () =>
 	runtime.runPromise(
 		Effect.gen(function* () {
 			const pi = yield* PiCli;
 			const childSession = sessionFor("relaunched");
-			const first = leafOn("antigravity", { name: "relaunched" });
-			const second = { ...first, goal: "Cap the retries at three." };
+			const first = workerOn("antigravity", { name: "relaunched" });
+			const second = { ...first, instructions: Option.some({ file: "/p", text: "Cap the retries at three." }) };
 
 			const context = { cwd: "/", shared: "Shared.", contextFiles: [], appendSystemPrompt: "" };
-
-			yield* Effect.promise(() => Bun.write(`${agentDir}/roles/leaf.md`, "<role>\nleaf\n</role>"));
 
 			const firstSpec = yield* launchChild({ brief: first, ref: "delegate-1" });
 			const secondSpec = yield* launchChild({ brief: second, ref: "delegate-2" });
@@ -501,13 +458,13 @@ test("each launch of one ACP leaf session hands agy-hook its own brief, and unst
 			yield* stageAgyContext(briefOf("relaunched", "delegate-2"), context);
 			yield* pi.unstage({ dir: childSession.dir, id: childSession.id, ref: "delegate-1" });
 
-			const firstPrompt = yield* Effect.flip(agyLeafPrompt(firstSpec.env));
-			const secondPrompt = yield* agyLeafPrompt(secondSpec.env);
+			const firstPrompt = yield* Effect.flip(agyWorkerPrompt(firstSpec.env));
+			const secondPrompt = yield* agyWorkerPrompt(secondSpec.env);
 
 			expect({
 				briefs: [firstSpec.env["PI_OWNED_WORK_BRIEF"], secondSpec.env["PI_OWNED_WORK_BRIEF"]],
 				first: firstPrompt._tag,
-				second: Str.includes("The user's goal: Cap the retries at three.")(secondPrompt),
+				second: Str.includes("Cap the retries at three.")(secondPrompt),
 			}).toEqual({
 				briefs: [briefOf("relaunched", "delegate-1"), briefOf("relaunched", "delegate-2")],
 				first: "BriefUnreadable",

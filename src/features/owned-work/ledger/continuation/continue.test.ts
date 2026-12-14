@@ -15,13 +15,20 @@ import { Act, type Row, runRow } from "#src/features/owned-work/ledger/ledger.fi
 import { drained } from "#src/features/owned-work/ledger/settle.fixture.ts";
 import { type World, exit, killed, sessionRoot } from "#src/features/owned-work/ledger/world.fixture.ts";
 import type { LedgerState } from "#src/features/owned-work/step.ts";
-import { type LedgerError, type Settled, Work, WorkRef } from "#src/features/owned-work/work.ts";
+import {
+	type Brief,
+	type LedgerError,
+	type Settled,
+	StartRequest,
+	Work,
+	WorkRef,
+} from "#src/features/owned-work/work.ts";
 
 const { Hook, Start, Answer, End, Launched, AgyLaunched, TurnEnds, Delivered, SpawnLevels, Pause, Drive } = Act;
 
 const runs = Hook({ event: "run starts" });
 
-const brief = '{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[],"instructions":"Review."}';
+const brief = '{"model":{"provider":"a","id":"b"},"thinking":null,"readOnly":false,"instructions":"Review."}';
 
 const legacyBrief =
 	'{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[],"instructions":"Review.","allowPublish":true}';
@@ -44,14 +51,14 @@ const publishEnvOf = (terminal: string) =>
 				expect({
 					role: env["PI_OWNED_WORK_ROLE"],
 					granted: Rec.has(env, "PI_OWNED_WORK_PUBLISH"),
-				}).toEqual({ role: "leaf", granted: false });
+				}).toEqual({ role: "worker", granted: false });
 			}),
 	});
 
-const legacyGrant = { allowPublish: true };
+const legacyFields = { allowPublish: true, role: "leaf", goal: "Cap the retries.", state: "/state" };
 
 const withLegacyGrant = (work: Work): Work =>
-	Work.$is("Delegate")(work) ? { ...work, brief: { ...work.brief, ...legacyGrant } } : work;
+	Work.$is("Delegate")(work) ? { ...work, brief: { ...work.brief, ...legacyFields } } : work;
 
 const carriedWithLegacyGrants = Drive({
 	run: (world) =>
@@ -115,6 +122,75 @@ const continuedOnceSettledBy = (name: string, settle: (world: World) => Effect.E
 		End({ terminal: "t2", end: killed(9) }),
 		TurnEnds({ expect: "continue: delegate-2 failed: oom" }),
 	],
+});
+
+const worktree = `${sessionRoot}/worktree`;
+
+const selected: Brief = {
+	name: "reviewer",
+	message: "Review it.",
+	model: { provider: "a", id: "b" },
+	thinking: Option.some("low"),
+	readOnly: true,
+	instructions: Option.some({ file: "/r.md", text: "Review." }),
+};
+
+const startsSelected = Drive({
+	run: (world) => {
+		const childSession = { id: "selected", cwd: worktree, dir: `${sessionRoot}/delegates` };
+
+		return world.ledger.start(StartRequest.Delegate({ brief: selected, childSession, group: Option.none() })).pipe(
+			Effect.orDie,
+			Effect.flatMap(({ ref, terminal }) =>
+				Effect.sync(() => {
+					world.terminals.set(
+						ref,
+						Option.getOrElse(terminal, () => ""),
+					);
+					world.owed.push(ref);
+				}),
+			),
+		);
+	},
+});
+
+const valueAfter = (argv: ReadonlyArray<string>, flag: string) => {
+	const at = argv.indexOf(flag);
+
+	return at === -1 ? undefined : argv[at + 1];
+};
+
+const launchOf = (world: World, terminal: string) => {
+	const spec = world.specs.get(terminal);
+	const argv = spec?.argv ?? [];
+	const env = spec?.env ?? {};
+
+	return {
+		cwd: spec?.cwd,
+		session: valueAfter(argv, "--session-id"),
+		model: valueAfter(argv, "--model"),
+		thinking: valueAfter(argv, "--thinking"),
+		excluded: valueAfter(argv, "--exclude-tools"),
+		level: env["PI_OWNED_WORK_LEVEL"],
+		role: env["PI_OWNED_WORK_ROLE"],
+	};
+};
+
+const keptSelection = Drive({
+	run: (world) =>
+		Effect.sync(() => {
+			const kept = {
+				cwd: worktree,
+				session: "selected",
+				model: "a/b",
+				thinking: "low",
+				excluded: "edit,write",
+				level: "2",
+				role: "worker",
+			};
+
+			expect([launchOf(world, "t1"), launchOf(world, "t2")]).toEqual([kept, kept]);
+		}),
 });
 
 const rows: ReadonlyArray<Row> = [
@@ -210,7 +286,29 @@ const rows: ReadonlyArray<Row> = [
 		],
 	},
 	{
-		name: "a continued antigravity leaf starts again under its child session, with the same agy agent, staged brief and agy log, so agy loads its conversation",
+		name: "a continued worker runs in its own session and cwd with the same model, thinking level, read-only tools and instructions, under a new ref with the new message",
+		role: "root",
+		acts: [
+			runs,
+			startsSelected,
+			Answer({ terminal: "t1", text: "Which colour?", end: exit(0) }),
+			TurnEnds({ expect: "continue: delegate-1 done: Which colour?" }),
+			Start({ kind: "delegate", continues: "delegate-1", message: "Use blue." }),
+			Launched({
+				terminal: "t2",
+				expect: () => ({
+					session: "selected",
+					brief: '{"model":{"provider":"a","id":"b"},"thinking":"low","readOnly":true,"instructions":"Review."}',
+					message: "Use blue.",
+				}),
+			}),
+			keptSelection,
+			End({ terminal: "t2", end: killed(9) }),
+			TurnEnds({ expect: "continue: delegate-2 failed: oom" }),
+		],
+	},
+	{
+		name: "a continued antigravity worker starts again under its child session, with the same agy agent, staged brief and agy log, so agy loads its conversation",
 		role: "root",
 		acts: [
 			runs,
@@ -222,7 +320,7 @@ const rows: ReadonlyArray<Row> = [
 				terminal: "t2",
 				expect: (sessionIdOf) => ({
 					PI_OWNED_WORK_BRIEF: `${sessionRoot}/delegates/${sessionIdOf("t1")}.delegate-2.brief.json`,
-					PI_OWNED_WORK_AGY_AGENT: "pi-leaf",
+					PI_OWNED_WORK_AGY_AGENT: "pi-worker",
 					PI_OWNED_WORK_AGY_LOG: `${sessionRoot}/delegates/${sessionIdOf("t1")}.agy.log`,
 				}),
 			}),
@@ -231,7 +329,7 @@ const rows: ReadonlyArray<Row> = [
 		],
 	},
 	{
-		name: "a settled leaf whose staged brief on disk still says allowPublish continues with a brief that has no publish grant, and no PI_OWNED_WORK_PUBLISH",
+		name: "a settled worker whose staged brief on disk still has a legacy role, goal and allowPublish continues with the current brief, and no PI_OWNED_WORK_PUBLISH",
 		role: "root",
 		acts: [
 			runs,
@@ -250,7 +348,7 @@ const rows: ReadonlyArray<Row> = [
 		],
 	},
 	{
-		name: "a settled leaf that a reload carries with a brief that still says allowPublish continues with a staged brief that has no publish grant, as a leaf with no PI_OWNED_WORK_PUBLISH",
+		name: "a settled worker that a reload carries with a legacy role, goal, state folder and allowPublish continues with a staged brief that has none of them, as a worker with no PI_OWNED_WORK_PUBLISH",
 		role: "root",
 		acts: [
 			runs,
@@ -336,9 +434,9 @@ const refusedWith = (message: string) => ({
 	started: [],
 });
 
-const nameless = outcomeOf({ message: "m", role: "leaf", model: "quick", goal: "g" });
+const nameless = outcomeOf({ message: "m", model: "opus" });
 
-const messageless = outcomeOf({ name: "m", role: "leaf", model: "quick", goal: "g" });
+const messageless = outcomeOf({ name: "m", model: "opus" });
 
 test("a fresh call with no name or no message is a tool error that names the field, and starts nothing", () =>
 	runtime.runPromise(
@@ -356,14 +454,15 @@ test("a continuation that names a field of the brief it keeps is a tool error th
 			outcomeOf({
 				continues: "delegate-1",
 				name: "renamed",
-				goal: "Other goal.",
-				model: "deep",
-				reviews: "7",
+				instructionsFile: "~/other.md",
+				model: "astra",
+				thinking: "high",
+				cwd: "/elsewhere",
 			}),
 			(outcome) => {
 				expect(outcome).toEqual(
 					refusedWith(
-						"a continuation keeps the brief it started with: leave out `name`, `goal`, `model`, `reviews`",
+						"a continuation keeps the brief it started with: leave out `name`, `instructionsFile`, `model`, `thinking`, `cwd`",
 					),
 				);
 			},

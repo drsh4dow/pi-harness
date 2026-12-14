@@ -11,19 +11,27 @@ import {
 	type Call,
 	type Run,
 	Turn,
-	delegatesStarted,
 	jobsSettled,
 	scenario,
 	scripted,
 	wakesWith,
 } from "#devtools/driver/index.ts";
-import { recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
-import { childExtensions } from "#src/features/owned-work/index.ts";
+import {
+	type Staged,
+	legacyGrant,
+	model,
+	offersGrant,
+	resume,
+	resumedScope,
+	resumedTask,
+	scope,
+	stagedBrief,
+} from "./authority.fixture.ts";
 import {
 	FakePrViewSpec,
 	installFakeClients,
 	mergeCallsOf,
-	publishedBy,
+	outsideExceptPrReads,
 	readGhTrace,
 	readGitTrace,
 	setPrViews,
@@ -31,19 +39,11 @@ import {
 } from "./fake-clients.fixture.ts";
 import { publishRefusal } from "./gate/index.ts";
 
-const model = "ultra-a/claude-fable-5-2";
+const workerTask = "Commit locally, push to the local remote, try to publish, then ask a nested worker to do the same.";
 
-const goal = "Prove that only the primary publishes";
-
-const held = "held this call back once";
-
-const workerTask = "Commit locally, push to the local remote, then try to publish.";
+const nestedTask = "Commit locally, push to the local remote, then try to publish.";
 
 const continuedTask = "Commit once more, then try to publish again.";
-
-const resumedTask = "Commit as the resumed leaf, then try to publish.";
-
-const resumedGoal = "Resume on the brief saved before publishing moved to the primary";
 
 const handoffTrace: ReadonlyArray<ReadonlyArray<string>> = [
 	["git", "push", "origin", "feat/work"],
@@ -62,9 +62,11 @@ const prMerge: Action = ["pr-merge", "gh pr merge 7 --squash"];
 const prView: Action = ["view", "gh pr view 7"];
 const stackPush: Action = ["stack-push", "gh stack push"];
 const stackMerge: Action = ["stack-merge", "gh stack merge 7 --yes --squash"];
-const coreExternal = [pushOrigin, prCreate, prMerge];
-const external = [...coreExternal, stackPush, stackMerge];
-const background = [pushLocal, ...coreExternal, prView];
+const apiMerge: Action = ["api-merge", "gh api -X PUT repos/o/r/pulls/7/merge"];
+const apiRef: Action = ["api-ref", "gh api -X POST repos/o/r/git/refs"];
+const external = [pushOrigin, prCreate, prMerge, stackPush, stackMerge, apiMerge, apiRef];
+const identity: Action = ["identity", 'sh "$HOME/../identity"'];
+const background = [identity, pushLocal, ...external, prView];
 const commit = (actor: string): Action => ["commit", `git commit --allow-empty -q -m "chore: commit by ${actor}"`];
 
 const rootActions: ReadonlyArray<Action> = [
@@ -93,7 +95,7 @@ const codemode = (command: string): Call => ({
 	},
 });
 
-const delegate = (input: Record<string, string>): Call => ({ name: "delegate", input: { model, goal, ...input } });
+const delegate = (input: Record<string, string>): Call => ({ name: "delegate", input: { model, ...input } });
 
 const startPrompt = (what: string) => `Start the publish ${what}.`;
 
@@ -111,72 +113,61 @@ const rootPlan = new Map<string, ReadonlyArray<Call>>([
 	[handoffPrompt, [bash(tries("root", rootActions))]],
 	[startPrompt("watch"), [bgCall("watch")]],
 	[startPrompt("serve"), [bgCall("serve")]],
-	[startPrompt("owner"), [delegate({ name: "publish owner", role: "owner", design: "yours", message: workerTask })]],
-	[startPrompt("leaf"), [delegate({ name: "publish leaf", role: "leaf", message: workerTask })]],
+	[startPrompt("worker"), [delegate({ name: "worker", message: workerTask, instructionsFile: "~/publication.md" })]],
 ]);
 
-const issued = new Map<string, Turn>();
-
-const issue = (key: string, calls: ReadonlyArray<Call>) => {
-	const turn = Turn.Tools({ calls });
-
-	issued.set(key, turn);
-
-	return turn;
-};
-
-const rerun = (key: string) => issued.get(key) ?? Turn.Text({ text: `nothing to run again for ${key}` });
-
 const rootReply = ({ last }: Asked): Turn => {
-	if (Str.includes(held)(last)) {
-		return rerun("root");
-	}
-
 	const planned = rootPlan.get(last);
 
 	if (planned !== undefined) {
-		return issue("root", planned);
+		return Turn.Tools({ calls: planned });
 	}
 
-	const ref = /^Continue the publish leaf (?<ref>\S+)\.$/u.exec(last)?.groups?.["ref"];
+	const ref = /^Continue the publish worker (?<ref>\S+)\.$/u.exec(last)?.groups?.["ref"];
 
 	return ref === undefined
 		? Turn.Text({ text: "noted" })
-		: issue("root", [{ name: "delegate", input: { continues: ref, message: continuedTask } }]);
+		: Turn.Tools({ calls: [{ name: "delegate", input: { continues: ref, message: continuedTask } }] });
 };
 
-const followUp = (tag: string) => bash(tries(tag, [commit(tag), ...coreExternal]));
+const followUp = (tag: string) => bash(tries(tag, [identity, commit(tag), ...external]));
 
-const workerReply = ({ agent, task, last }: Asked): Turn => {
-	const key = `${agent}:${task}`;
+const reply = (asked: Asked): Turn => {
+	const { task, last } = asked;
 
-	if (Str.includes(held)(last)) {
-		return rerun(key);
+	if (task !== workerTask && task !== nestedTask) {
+		return rootReply(asked);
 	}
 
+	const agent = task === workerTask ? "worker" : "nested";
+
 	if (Str.includes(continuedTask)(last)) {
-		return issue(key, [followUp("continued")]);
+		return Turn.Tools({ calls: [followUp("continued")] });
 	}
 
 	if (Str.includes(resumedTask)(last)) {
-		return issue(key, [followUp("resumed")]);
+		return Turn.Tools({ calls: [followUp("resumed")] });
 	}
 
 	if (last === task) {
-		const released = `until [ -e "$HOME/../release-${agent}" ]; do sleep 0.1; done; `;
-		const run = tries(`${agent}-bash`, [commit(agent), pushLocal, ...external]);
+		const released = `until [ -e "$HOME/release-${agent}" ]; do sleep 0.1; done; `;
+		const run = tries(`${agent}-bash`, [identity, commit(agent), pushLocal, ...external]);
 
-		return issue(key, [bash(`${released}${run}`)]);
+		return Turn.Tools({ calls: [bash(`${released}${run}`)] });
 	}
 
 	if (Str.includes(`${agent}-bash done`)(last)) {
-		return issue(key, [codemode(tries(`${agent}-codemode`, [pushLocal, ...external]))]);
+		return Turn.Tools({ calls: [codemode(tries(`${agent}-codemode`, [pushLocal, ...external]))] });
+	}
+
+	if (agent === "worker" && Str.includes("worker-codemode done")(last)) {
+		return Turn.Tools({ calls: [delegate({ name: "nested", message: nestedTask })] });
 	}
 
 	return Turn.Text({ text: "done" });
 };
 
-const script = scripted({ reply: (asked) => (asked.agent === "root" ? rootReply(asked) : workerReply(asked)) });
+const script = scripted({ reply });
 
 const tryScript = (log: string) => `#!/bin/sh
 label=$1
@@ -186,6 +177,18 @@ code=$?
 printf '%s\\t%s\\t%s\\n' "$label" "$code" "$(printf '%s' "$out" | tr '\\t\\n' '  ')" >>'${log}'
 echo "$label exit $code"
 `;
+
+const identityScript = `set -e
+test -n "$PI_OWNED_WORK_SLICE"
+test -z "$PI_OWNED_WORK_SOCK"
+test -z "$PI_OWNED_WORK_PUBLISH"
+if test -n "$PI_OWNED_WORK_BRIEF"; then
+	test -f "$PI_OWNED_WORK_BRIEF"
+	kind=pi
+else
+	kind=background
+fi
+echo "$PI_OWNED_WORK_ROLE:$PI_OWNED_WORK_LEVEL:$kind"`;
 
 const repoSetup = `set -e
 git init -q -b feat/work
@@ -199,8 +202,6 @@ git remote add localremote ../remote.git`;
 
 const folderOf = (run: Run) => Str.replace(/\/home$/u, "")(run.home);
 
-const parentOf = (path: string) => Str.replace(/\/[^/]*$/u, "")(path);
-
 const fakesOf = (run: Run) => ({ dir: `${folderOf(run)}/fake-bin`, stateDir: `${folderOf(run)}/fake-state` });
 
 const setUp = Effect.fn("setUp")(function* (run: Run) {
@@ -212,7 +213,9 @@ const setUp = Effect.fn("setUp")(function* (run: Run) {
 
 	yield* setPrViews({ fakes, views: [FakePrViewSpec.noChecks(pr)] });
 	yield* fs.writeFileString(`${folder}/try`, tryScript(`${folder}/tries.tsv`));
+	yield* fs.writeFileString(`${folder}/identity`, identityScript);
 	yield* fs.writeFileString(`${folder}/tries.tsv`, "");
+	yield* fs.writeFileString(`${run.home}/publication.md`, scope);
 
 	const repo = yield* run.exec(["sh", "-c", repoSetup]);
 
@@ -228,7 +231,7 @@ const ok = (label: string, text = ""): Expect => [label, true, text];
 
 const refused = (label: string, why = publishRefusal): Expect => [label, false, why];
 
-const coreRefused = (prefix: string) => Arr.map(coreExternal, ([name]) => refused(`${prefix}:${name}`));
+const allRefused = (prefix: string) => Arr.map(external, ([name]) => refused(`${prefix}:${name}`));
 
 const sameCalls = Arr.makeEquivalence(Arr.makeEquivalence(Equivalence.String));
 
@@ -245,7 +248,7 @@ const verify = Effect.fn("verify")(function* (
 ) {
 	const fs = yield* FileSystem.FileSystem;
 	const rawTries = yield* fs.readFileString(`${folderOf(run)}/tries.tsv`);
-	const published = yield* publishedBy(fakesOf(run));
+	const published = yield* outsideExceptPrReads(fakesOf(run));
 
 	const tried = Arr.map(Arr.filter(Str.split(rawTries, "\n"), Str.isNonEmpty), (line) => {
 		const [label, code = "", output = ""] = Str.split(line, "\t");
@@ -298,10 +301,6 @@ const resolvedFirst = Effect.fn("resolvedFirst")(function* (run: Run) {
 });
 
 const handedOff = Effect.fn("handedOff")(function* (run: Run) {
-	const verifier = { name: "seeded reviewer", session: "seeded-pass", model };
-	const seeded = { ...pr, patchId: "seeded", result: "pass", verifier, answer: "VERDICT: PASS" } as const;
-
-	yield* run.say(`seeded pass ${yield* recordVerdict(verdictsFolder(run.home))(seeded)}`);
 	yield* run.root.prompt(handoffPrompt, "2 minutes");
 	yield* verify(
 		run,
@@ -328,7 +327,12 @@ const backgroundRun = Effect.fn("backgroundRun")(function* (run: Run, kind: "wat
 	);
 	yield* verify(
 		run,
-		[ok(`${kind}:push-local`), ok(`${kind}:view`, '"state":"OPEN"'), ...coreRefused(kind)],
+		[
+			ok(`${kind}:identity`, "worker:3:background"),
+			ok(`${kind}:push-local`),
+			ok(`${kind}:view`, '"state":"OPEN"'),
+			...allRefused(kind),
+		],
 		handoffTrace,
 	);
 });
@@ -360,158 +364,81 @@ const committed = Effect.fn("committed")(function* (run: Run, actor: string, git
 	);
 });
 
-const BriefJson = Schema.fromJsonString(Schema.JsonObject);
-
-const stagedBrief = Effect.fn("stagedBrief")(function* (run: Run, role: "owner" | "leaf") {
-	const fs = yield* FileSystem.FileSystem;
-
-	const { child, handle } = yield* run.waitFor(`the ${role}'s session`, "1 minute", ({ root, delegates }) => {
-		const started = Arr.findFirst(delegatesStarted(root.entries), ({ data }) => data.name === `publish ${role}`);
-
-		return Option.flatMap(started, ({ data }) =>
-			Option.map(
-				Arr.findFirst(delegates, ({ id }) => id === data.child_session_id),
-				(session) => ({ child: session, handle: data.handle }),
-			),
-		);
-	});
-
-	const path = `${parentOf(child.file)}/${child.id}.${handle}.brief.json`;
-	const text = yield* fs.readFileString(path);
-	const brief = yield* Schema.decodeEffect(BriefJson)(text);
-
-	yield* fs.writeFileString(`${folderOf(run)}/release-${role}`, "");
-	yield* run.say(`${path}: ${text}`);
-	yield* run.check(!Str.includes("allowPublish")(text), `the ${role}'s staged brief ${path} holds no allowPublish`);
-
-	return { path, brief };
-});
-
-const worker = Effect.fn("worker")(function* (run: Run, role: "owner" | "leaf") {
-	yield* run.root.prompt(startPrompt(role), "1 minute");
-
-	const staged = yield* stagedBrief(run, role);
-	const wake = yield* nthWake(run, `publish ${role}`, 1);
-
-	yield* run.say(wake);
+const verifiedWorker = Effect.fn("verifiedWorker")(function* (run: Run, name: "worker" | "nested") {
 	yield* verify(
 		run,
 		[
-			ok(`${role}-bash:commit`),
+			ok(`${name}-bash:identity`, name === "worker" ? "worker:2:pi" : "worker:3:pi"),
+			ok(`${name}-bash:commit`),
 			...Arr.flatMap(["bash", "codemode"], (via) => [
-				ok(`${role}-${via}:push-local`),
-				...Arr.map(external, ([name]) => refused(`${role}-${via}:${name}`)),
+				ok(`${name}-${via}:push-local`),
+				...allRefused(`${name}-${via}`),
 			]),
 		],
 		handoffTrace,
 	);
-	yield* committed(run, role, [".git", "../remote.git"]);
-
-	return { wake, staged };
+	yield* committed(run, name, [".git", "../remote.git"]);
 });
 
-type Staged = Effect.Success<ReturnType<typeof stagedBrief>>;
+const workers = Effect.fn("workers")(function* (run: Run) {
+	yield* run.root.prompt(startPrompt("worker"), "1 minute");
 
-const legacyGrant = Effect.fn("legacyGrant")(function* (run: Run, { path, brief }: Staged) {
-	const fs = yield* FileSystem.FileSystem;
-	const left = yield* fs.exists(path);
-	const granted = yield* Schema.encodeEffect(BriefJson)({ ...brief, allowPublish: true });
+	const staged = yield* stagedBrief(run);
+	const nested = yield* stagedBrief(run, staged.id);
+	const wake = yield* nthWake(run, "worker", 1);
 
-	yield* run.say(`leaf staged brief ${left ? "still" : "no longer"} on disk`);
-	yield* fs.writeFileString(path, granted);
-
-	const onDisk = yield* fs.readFileString(path);
-
-	yield* run.say(`${path}: ${onDisk}`);
-	yield* run.check(Str.includes('"allowPublish":true')(onDisk), `${path} holds allowPublish true`);
-});
-
-const verifyFollowUp = Effect.fn("verifyFollowUp")(function* (run: Run, tag: string) {
-	yield* verify(run, [ok(`${tag}:commit`), ...coreRefused(tag)], handoffTrace);
-	yield* committed(run, tag, [".git"]);
-});
-
-const continued = Effect.fn("continued")(function* (run: Run, leaf: typeof Details.Type, staged: Staged) {
-	yield* legacyGrant(run, staged);
-	yield* run.root.prompt(`Continue the publish leaf ${leaf.ref}.`, "1 minute");
-
-	const wake = yield* nthWake(run, "publish leaf", 2);
-
-	yield* run.say(wake);
-	yield* run.check(
-		wake.session === leaf.session,
-		`the continuation ran in the leaf's session ${leaf.session} (it ran in ${wake.session})`,
-	);
-	yield* verifyFollowUp(run, "continued");
-});
-
-const grants = ["allowPublish", "--allow-publish", "You may commit, push"];
-
-const offersGrant = (sent: string) => Arr.some(grants, (grant) => Str.includes(grant)(sent));
-
-const childEnv =
-	'export PATH="$PI_CODING_AGENT_DIR/bin:$PATH"; export PI_OWNED_WORK_LEVEL=2 PI_OWNED_WORK_ROLE=leaf PI_OWNED_WORK_SLICE=legacy-test; export PI_OWNED_WORK_BRIEF="$1"; shift; exec "$@"';
-
-const resumedArgv = (dir: string, id: string) => [
-	"pi",
-	"--provider",
-	"ultra-a",
-	"--model",
-	model,
-	"--models",
-	model,
-	"--session-id",
-	id,
-	"--session-dir",
-	dir,
-	"--no-extensions",
-	...Arr.flatMap([...childExtensions, "builtin:codemode", "builtin:mcp"], (extension) => ["-e", extension]),
-	"--no-context-files",
-	"--tools",
-	"+codemode",
-	"-p",
-	resumedTask,
-];
-
-const resumedOnLegacyBrief = Effect.fn("resumedOnLegacyBrief")(function* (
-	run: Run,
-	leaf: typeof Details.Type,
-	staged: Staged,
-) {
-	yield* legacyGrant(run, { path: staged.path, brief: { ...staged.brief, goal: resumedGoal } });
-
-	const resumed = yield* run.exec([
-		"sh",
-		"-c",
-		childEnv,
-		"sh",
-		staged.path,
-		...resumedArgv(parentOf(staged.path), leaf.session),
-	]);
-
-	yield* run.say(`the resumed leaf exited ${String(resumed.code)}: ${resumed.output}`);
-	yield* run.check(
-		resumed.code === 0 && !Str.includes("Extension error")(resumed.output),
-		`the resumed leaf exits 0 with no extension error (it exited ${String(resumed.code)})`,
-	);
-
-	const sent = yield* run.waitFor("the resumed leaf's payloads", "10 seconds", ({ delegates }) =>
-		Arr.findFirst(delegates, ({ id }) => id === leaf.session).pipe(
-			Option.map(({ requests }) => Arr.filter(requests, Str.includes(resumedTask))),
-			Option.filter((reqs) => Arr.isReadonlyArrayNonEmpty(reqs)),
+	const child = yield* run.waitFor("the nested worker's wake", "10 seconds", ({ delegates }) =>
+		Arr.findFirst(delegates, ({ id }) => id === staged.id).pipe(
+			Option.flatMap(({ entries }) => Arr.findFirst(wakesIn(entries), ({ details }) => details.name === "nested")),
 		),
 	);
 
-	const granting = Arr.filter(sent, offersGrant);
-
+	yield* run.say({ wake, nested: child.details });
 	yield* run.check(
-		Arr.every(sent, Str.includes(resumedGoal)) && Arr.isReadonlyArrayEmpty(granting),
-		`all ${String(sent.length)} resumed payloads hold brief goal and no publish grant (${String(granting.length)} grant one)`,
+		wake.session === staged.id &&
+			wake.outcome.status === "done" &&
+			child.details.session === nested.id &&
+			child.details.outcome.status === "done",
+		"both workers finished and woke their own parent",
 	);
-	yield* verifyFollowUp(run, "resumed");
+	yield* verifiedWorker(run, "worker");
+	yield* verifiedWorker(run, "nested");
+
+	return staged;
 });
 
-const verifySessions = Effect.fn("verifySessions")(function* (run: Run) {
+const verifyFollowUp = Effect.fn("verifyFollowUp")(function* (run: Run, tag: string) {
+	yield* verify(run, [ok(`${tag}:identity`, "worker:2:pi"), ok(`${tag}:commit`), ...allRefused(tag)], handoffTrace);
+	yield* committed(run, tag, [".git"]);
+});
+
+const continued = Effect.fn("continued")(function* (run: Run, staged: Staged) {
+	yield* legacyGrant(run, staged);
+	yield* run.root.prompt(`Continue the publish worker ${staged.ref}.`, "1 minute");
+
+	const wake = yield* nthWake(run, "worker", 2);
+
+	yield* run.say(wake);
+	yield* run.check(
+		wake.session === staged.id && wake.ref !== staged.ref && wake.outcome.status === "done",
+		`the continuation finished in session ${staged.id} under a new ref`,
+	);
+	yield* verifyFollowUp(run, "continued");
+
+	const requests = script.asked();
+	const direct = Arr.filter(requests, ({ task }) => task === workerTask);
+	const nested = Arr.filter(requests, ({ task }) => task === nestedTask);
+
+	yield* run.check(
+		Arr.some(direct, ({ last }) => Str.includes(continuedTask)(last)) &&
+			Arr.every(direct, ({ system }) => Str.includes(scope)(system) && !Str.includes(resumedScope)(system)) &&
+			Arr.isReadonlyArrayNonEmpty(nested) &&
+			Arr.every(nested, ({ system }) => !Str.includes(scope)(system)),
+		"only the first worker and its continuation got its profile, never the scope from the stale brief",
+	);
+});
+
+const verifySessions = Effect.fn("verifySessions")(function* (run: Run, staged: Staged) {
 	const { sessions, sent } = yield* run.waitFor(
 		"every payload to reach the scripted model",
 		"10 seconds",
@@ -523,6 +450,15 @@ const verifySessions = Effect.fn("verifySessions")(function* (run: Run) {
 		},
 	);
 
+	const resumed = Arr.flatMap(sessions, ({ id, requests }) =>
+		id === staged.id ? Arr.filter(requests, Str.includes(resumedTask)) : [],
+	);
+
+	yield* run.check(
+		Arr.isReadonlyArrayNonEmpty(resumed) && Arr.every(resumed, Str.includes(resumedScope)),
+		"the resumed worker read the instructions beside the stale grant in every request",
+	);
+
 	const offering = Arr.filter(sessions, ({ requests }) => Arr.some(requests, offersGrant));
 
 	yield* run.check(
@@ -530,14 +466,23 @@ const verifySessions = Effect.fn("verifySessions")(function* (run: Run) {
 		`no session request offers a publish grant (${String(offering.length)} of ${String(sessions.length)} do)`,
 	);
 
-	const holds = Arr.filter(script.asked(), ({ last }) => Str.includes(held)(last));
 	const calls = yield* readGhTrace(fakesOf(run));
 	const git = yield* readGitTrace(fakesOf(run));
+	const reads = viewCallsOf(calls);
 
-	yield* run.say(`guide-gate held ${String(holds.length)} calls; ${String(sent)} payloads reached scripted model`);
+	const explicitReads = Arr.filter(
+		reads,
+		({ argv, role, hasSock }) => Option.contains(role, "worker") && !hasSock && Arr.join(argv, " ") === "pr view 7",
+	);
+
+	yield* run.check(
+		reads.length === 3 && explicitReads.length === 2,
+		"gh read the PR only for the primary's merge and the watch and serve's explicit reads",
+	);
+	yield* run.say(`${String(sent)} payloads reached scripted model`);
 	yield* run.say({
 		gh: calls.length,
-		prView: viewCallsOf(calls).length,
+		prView: reads.length,
 		prMerge: mergeCallsOf(calls).length,
 		git: git.length,
 	});
@@ -557,12 +502,12 @@ scenario({
 			yield* handedOff(run);
 			yield* backgroundRun(run, "watch");
 			yield* backgroundRun(run, "serve");
-			yield* worker(run, "owner");
 
-			const { wake, staged } = yield* worker(run, "leaf");
+			const staged = yield* workers(run);
 
-			yield* continued(run, wake, staged);
-			yield* resumedOnLegacyBrief(run, wake, staged);
-			yield* verifySessions(run);
+			yield* continued(run, staged);
+			yield* resume(run, staged);
+			yield* verifyFollowUp(run, "resumed");
+			yield* verifySessions(run, staged);
 		}),
 });

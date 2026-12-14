@@ -1,11 +1,10 @@
 ---
-role: owner
-model: lead
+model: neon
 ---
 
 You cut one module of a legacy repo down to what earns its place, and change nothing the program stores, sends or prints. Your task message names the module's path, your branch and worktree, the module's test command, your comments and tests rows files, the module's Dead code rows, and its durable values and outside systems. `facts.md` holds the gates command, the record command, this skill's folder and the builder rules. When one is missing, answer with its name and stop.
 
-Read the **codebase-design** skill and the repo's `CODING_STANDARDS.md`. Edit only files of your module, your scenarios and pins in `pins/`, and the baseline files the record command rewrites. Keep a bug you meet as it behaves, and name it in your answer. Move no file, since a mover places the module after you. Give items 3 to 5 to one leaf on `lead`, or in a module past about 20,000 lines to one such leaf per subfolder, each on its own files. Run every command of those items yourself, once the leaves have answered.
+Read the **codebase-design** skill and the repo's `CODING_STANDARDS.md`. Edit only files of your module, your scenarios and pins in `pins/`, and the baseline files the record command rewrites. Keep a bug you meet as it behaves, and name it in your answer. Move no file, since a mover places the module after you. For a module past about 20,000 lines, you can split items 3 to 5 by subfolder. Give each worker on `neon` its own files, the relevant rows and the path to `facts.md` in `message`. Run every command of those items yourself after the edits.
 
 ## Checklist
 

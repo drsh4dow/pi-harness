@@ -2,7 +2,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import type * as Option from "effect/Option";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
@@ -32,9 +32,7 @@ export class BriefSources extends Context.Service<
 	{
 		readonly read: (file: string) => Effect.Effect<string, SourceRefused>;
 		readonly readIfPresent: (file: string) => Effect.Effect<Option.Option<string>, SourceRefused>;
-		readonly exists: (path: string) => Effect.Effect<boolean, SourceRefused>;
 		readonly list: (folder: string) => Effect.Effect<ReadonlyArray<string>, SourceRefused>;
-		readonly repoRoot: (folder: string) => Effect.Effect<Option.Option<string>, SourceRefused>;
 		readonly realFolder: (folder: string) => Effect.Effect<string, SourceRefused>;
 	}
 >()("pi-harness/client/brief-sources/BriefSources") {}
@@ -42,24 +40,32 @@ export class BriefSources extends Context.Service<
 const refused = (path: string, error: PlatformError.PlatformError): SourceRefused =>
 	SourceRefused.make({ path, why: error.reason._tag });
 
-export const briefSourcesLayer: Layer.Layer<BriefSources, never, FileSystem.FileSystem | Path.Path> = Layer.effect(
+export const repoRoot = Effect.fn("repoRoot")(function* (folder: string) {
+	const fs = yield* FileSystem.FileSystem;
+	const path = yield* Path.Path;
+	let dir = folder;
+
+	while (true) {
+		const found = yield* fs.exists(path.join(dir, ".git"));
+
+		if (found) {
+			return Option.some(dir);
+		}
+
+		const parent = path.dirname(dir);
+
+		if (parent === dir) {
+			return Option.none<string>();
+		}
+
+		dir = parent;
+	}
+});
+
+export const briefSourcesLayer: Layer.Layer<BriefSources, never, FileSystem.FileSystem> = Layer.effect(
 	BriefSources,
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
-		const path = yield* Path.Path;
-
-		const exists = (file: string) => Effect.mapError(fs.exists(file), (error) => refused(file, error));
-
-		const repoRoot = (folder: string): Effect.Effect<Option.Option<string>, SourceRefused> =>
-			Effect.flatMap(exists(path.join(folder, ".git")), (found) => {
-				const parent = path.dirname(folder);
-
-				if (found) {
-					return Effect.succeedSome(folder);
-				}
-
-				return parent === folder ? Effect.succeedNone : repoRoot(parent);
-			});
 
 		return BriefSources.of({
 			read: (file) => Effect.mapError(fs.readFileString(file), (error) => refused(file, error)),
@@ -69,9 +75,7 @@ export const briefSourcesLayer: Layer.Layer<BriefSources, never, FileSystem.File
 					Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
 					Effect.mapError((error) => refused(file, error)),
 				),
-			exists,
 			list: (folder) => Effect.mapError(fs.readDirectory(folder), (error) => refused(folder, error)),
-			repoRoot,
 			realFolder: (folder) =>
 				Effect.gen(function* () {
 					const real = yield* Effect.mapError(fs.realPath(folder), (error) => refused(folder, error));

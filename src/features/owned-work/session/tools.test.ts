@@ -12,13 +12,11 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
-import { Gh } from "#src/client/github/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
 import { ClaudeUsage } from "#src/client/providers/index.ts";
 import { SourceStamp } from "#src/client/source-stamp/index.ts";
-import { type ChildRole, Self } from "#src/features/owned-work/child.ts";
+import { Self } from "#src/features/owned-work/child.ts";
 import { Ledger } from "#src/features/owned-work/ledger/index.ts";
-import { modelTable } from "#src/features/owned-work/models.ts";
 import { type Handle, StartRequest, WorkRef } from "#src/features/owned-work/work.ts";
 import { Tools } from "./tools.ts";
 
@@ -26,13 +24,12 @@ const runtime = piHost(
 	Layer.mergeAll(
 		Layer.provideMerge(briefSourcesLayer, NodeServices.layer),
 		Layer.mock(Ledger)({}),
-		Layer.mock(Gh)({}),
 		Layer.mock(ClaudeUsage)({}),
 		Layer.mock(SourceStamp)({}),
 	),
 );
 
-const toolsOf = (self: Self) => {
+const toolsOf = (self: Self, readOnly = false) => {
 	const tools: Array<Pick<ToolDefinition, "name" | "description" | "parameters" | "promptGuidelines" | "execute">> =
 		[];
 
@@ -45,79 +42,26 @@ const toolsOf = (self: Self) => {
 		runtime,
 		self,
 		{ dir: "/d" },
-		{ dir: "/d", id: "self", briefPath: "/d/self.delegate-1.brief.json" },
+		readOnly,
 	);
 
 	return tools;
 };
 
-const levelRows = [
-	{
-		name: "the root",
-		self: Self.Root({ role: "root", level: 1 }),
-		expect: { roles: ["owner", "leaf"], delegateLines: true, lastLevelLine: false, ownerLine: true },
-	},
-	{
-		name: "a level-2 owner, told its delegates cannot delegate,",
-		self: Self.Delegate({ role: "owner", level: 2, slice: "s" }),
-		expect: { roles: ["leaf"], delegateLines: true, lastLevelLine: true, ownerLine: false },
-	},
-	{
-		name: "an owner at the last level, told its delegates cannot delegate,",
-		self: Self.Delegate({ role: "owner", level: 3, slice: "s" }),
-		expect: { roles: ["leaf"], delegateLines: true, lastLevelLine: true, ownerLine: false },
-	},
-	{
-		name: "a level-2 leaf",
-		self: Self.Delegate({ role: "leaf", level: 2, slice: "s" }),
-		expect: { roles: undefined, delegateLines: false, lastLevelLine: false, ownerLine: false },
-	},
-	{
-		name: "a level-4 leaf",
-		self: Self.Delegate({ role: "leaf", level: 4, slice: "s" }),
-		expect: { roles: undefined, delegateLines: false, lastLevelLine: false, ownerLine: false },
-	},
-];
+const worker = (level: 2 | 3) => Self.Delegate({ role: "worker", level, slice: "s" });
 
-const RoleParam = Schema.Struct({ enum: Schema.Array(Schema.String) });
+test.each([
+	{ level: 2, readOnly: false, delegate: true },
+	{ level: 2, readOnly: true, delegate: false },
+	{ level: 3, readOnly: false, delegate: false },
+	{ level: 3, readOnly: true, delegate: false },
+] as const)("level $level, readOnly=$readOnly: job tools stay, delegate=$delegate", ({ level, readOnly, delegate }) => {
+	const names = Arr.map(toolsOf(worker(level), readOnly), ({ name }) => name);
 
-const RoleEnum = Schema.Struct({ properties: Schema.Struct({ role: RoleParam }) });
+	expect(names).toEqual(["serve", "watch", "group", "cancel", "wait", ...(delegate ? ["delegate"] : [])]);
+});
 
-const decodeRoleEnum = Schema.decodeUnknownOption(RoleEnum);
-
-const startableRoles = (tools: ReturnType<typeof toolsOf>) =>
-	Arr.findFirst(tools, ({ name }) => name === "delegate").pipe(
-		Option.flatMap(({ parameters }) => decodeRoleEnum(parameters)),
-		Option.map(({ properties }) => properties.role.enum),
-		Option.getOrUndefined,
-	);
-
-const startsOf = ({ expect: { roles } }: (typeof levelRows)[number]): string =>
-	roles === undefined ? "no delegates" : Arr.join(roles, " or ");
-
-const guidelinesOf = (tools: ReturnType<typeof toolsOf>): Array<string> =>
-	Arr.flatMap(tools, ({ promptGuidelines }) => promptGuidelines ?? []);
-
-test.each(Arr.map(levelRows, (row) => ({ ...row, starts: startsOf(row) })))(
-	"$name starts $starts, and always gets the rest of the tools",
-	(row) => {
-		const tools = toolsOf(row.self);
-		const names = Arr.map(tools, ({ name }) => name);
-		const guidelines = guidelinesOf(tools);
-
-		expect({
-			rest: Arr.filter(names, (name) => name !== "delegate"),
-			roles: startableRoles(tools),
-			delegateLines: Arr.some(guidelines, Str.includes("self-contained task message")),
-			lastLevelLine: Arr.some(guidelines, Str.includes("cannot start delegates of their own")),
-			ownerLine: Arr.some(guidelines, Str.includes("An owner can start leaves of its own")),
-		}).toEqual({ rest: ["serve", "watch", "group", "cancel", "wait"], ...row.expect });
-	},
-);
-
-const ownSession = Option.some({ dir: "/d", id: "self", briefPath: "/d/self.delegate-1.brief.json" });
-
-const delegate = Tools.delegate(runtime, ["owner", "leaf"], { dir: "/d" }, modelTable, ownSession);
+const delegate = Tools.delegate(runtime, { dir: "/d" });
 
 const validated = (tool: Pick<ToolDefinition, "name" | "description" | "parameters">, args: JsonObject) => () => {
 	validateToolArguments(tool, { type: "toolCall", id: "c", name: tool.name, arguments: args });
@@ -129,39 +73,15 @@ test("pi refuses a delegate name or message of only spaces, tabs and newlines, a
 	expect(validated(delegate, { name: "review", message: "\n Review it. " })).not.toThrow();
 });
 
-test("pi refuses a delegate role other than owner or leaf", () => {
-	expect(validated(delegate, { name: "review", message: "Review it.", role: "delegate" })).toThrow();
-	expect(validated(delegate, { name: "review", message: "Review it.", role: "root" })).toThrow();
-	expect(validated(delegate, { name: "review", message: "Review it.", role: "owner" })).not.toThrow();
-	expect(validated(delegate, { name: "review", message: "Review it.", role: "leaf" })).not.toThrow();
+test.each(["role", "design", "goal", "state", "reviews"])("Pi refuses a retired %s field", (key) => {
+	expect(validated(delegate, { name: "review", message: "Review it.", model: "opus", [key]: "old" })).toThrow();
 });
 
-test("pi refuses an owner from an owner's delegate tool", () => {
-	const owners = Tools.delegate(runtime, ["leaf"], { dir: "/d" }, modelTable, ownSession);
+test("Pi accepts a separate thinking level and refuses unknown levels", () => {
+	const assignment = { name: "review", message: "Review it.", model: "opus" };
 
-	expect(validated(owners, { name: "review", message: "Review it.", role: "owner" })).toThrow();
-	expect(validated(owners, { name: "review", message: "Review it.", role: "leaf" })).not.toThrow();
-});
-
-const RoleDescription = Schema.Struct({
-	properties: Schema.Struct({ role: Schema.Struct({ description: Schema.String }) }),
-});
-
-const decodeRoleDescription = Schema.decodeUnknownOption(RoleDescription);
-
-const roleDescriptionOf = (roles: ReadonlyArray<ChildRole>) => {
-	const { parameters } = Tools.delegate(runtime, roles, { dir: "/d" }, modelTable, ownSession);
-
-	return decodeRoleDescription(parameters).pipe(
-		Option.map(({ properties }) => properties.role.description),
-		Option.getOrUndefined,
-	);
-};
-
-test("an owner's role parameter describes only the leaf role, and the root's both", () => {
-	expect(roleDescriptionOf(["leaf"])).not.toContain("`owner`");
-	expect(roleDescriptionOf(["leaf"])).toContain("`leaf` for one bounded task");
-	expect(roleDescriptionOf(["owner", "leaf"])).toContain("`owner` for a slice");
+	expect(validated(delegate, { ...assignment, thinking: "medium" })).not.toThrow();
+	expect(validated(delegate, { ...assignment, thinking: "unknown" })).toThrow();
 });
 
 const rootTools = toolsOf(Self.Root({ role: "root", level: 1 }));
@@ -213,7 +133,6 @@ const commandRuntime = piHost(
 			wait: (_scope, stop) => Effect.as(stop, { results: [], running: [WorkRef("watch-1")] }),
 			waitEnded: () => Effect.void,
 		}),
-		Layer.mock(Gh)({}),
 		Layer.mock(ClaudeUsage)({}),
 		Layer.mock(SourceStamp)({}),
 	),

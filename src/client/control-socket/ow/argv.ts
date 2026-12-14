@@ -23,7 +23,7 @@ export type Call = Data.TaggedEnum.Value<Asked, "Call">;
 export const owUsage = `usage: ow <command> [flags]
   ow watch --name <n> [--deadline <s>] -- <cmd...>
   ow serve --name <n> [--ready <text>] -- <cmd...>
-  ow delegate --name <n> --role <owner|leaf> --model <alias|provider/id> --goal <text> (--message <text> | --message-file <path|->) [--cwd <dir>] [--reviews <pr>] [--instructions-file <path>] [--design <path|yours>] [--state <dir>] [--group <name>]
+  ow delegate --name <n> [--model <alias|provider/id>] [--thinking <level>] (--message <text> | --message-file <path|->) [--cwd <dir>] [--instructions-file <path>] [--group <name>]
   ow delegate --continues <ref> [--message <text> | --message-file <path|->] [--group <name>]
   ow group --name <n> <ref>...
   ow cancel <ref>...
@@ -35,20 +35,7 @@ Exit 1 when pi answers with an error or cannot be reached, 2 on a usage error.`;
 
 const waitSeconds = 5;
 
-const delegateValued = [
-	"name",
-	"continues",
-	"role",
-	"model",
-	"goal",
-	"message",
-	"cwd",
-	"reviews",
-	"instructionsFile",
-	"design",
-	"state",
-	"group",
-];
+const delegateValued = ["name", "continues", "model", "thinking", "message", "cwd", "instructionsFile", "group"];
 
 export const owFlagOf = (key: string) => `--${Str.kebabCase(key)}`;
 

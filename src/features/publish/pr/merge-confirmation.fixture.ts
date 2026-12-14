@@ -1,12 +1,9 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Equivalence from "effect/Equivalence";
-import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import type { Run, TuiRoot } from "#devtools/driver/index.ts";
-import { type VerdictResult, recordVerdict, verdictsFolder } from "#src/client/github/index.ts";
 import {
 	type FakeClients,
 	mergeCallsOf,
@@ -120,33 +117,3 @@ export const counted = <Value, Failure, Services>({ run, name, expected, act }: 
 
 export const printTally = (run: Run) =>
 	Effect.forEach(["case | pr view | pr merge | other gh | git push", ...tally], (line) => run.say(line));
-
-export const seedVerdict = Effect.fn("seedVerdict")(function* (run: Run, result: VerdictResult) {
-	const diff = `${fakesOf(run).stateDir}/pr-diff.txt`;
-	const { code, output } = yield* run.exec(["sh", "-c", 'git patch-id --verbatim <"$1"', "sh", diff]);
-	const words = Str.split(Str.trim(output), " ");
-	const patchId = Option.getOrElse(Arr.head(words), () => "");
-
-	yield* run.check(code === 0 && Str.isNonEmpty(patchId), `git patch-id read the fake diff (${output})`);
-
-	const file = yield* recordVerdict(verdictsFolder(run.home))({
-		...pr42,
-		patchId,
-		result,
-		verifier: { name: "seeded reviewer", session: `seeded-${result}`, model: "ultra-a/claude-fable-5-2" },
-		answer: `VERDICT: ${Str.toUpperCase(result)}`,
-	});
-
-	yield* run.say(`seeded ${result} ${file} for patch ${patchId}`);
-});
-
-export const clearVerdicts = Effect.fn("clearVerdicts")(function* (run: Run) {
-	const fs = yield* FileSystem.FileSystem;
-	const folder = verdictsFolder(run.home);
-
-	yield* fs.remove(folder, { recursive: true, force: true });
-
-	const left = yield* fs.exists(folder);
-
-	yield* run.check(!left, `no verdict is left in ${folder}`);
-});

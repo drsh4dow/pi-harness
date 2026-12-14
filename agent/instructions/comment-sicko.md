@@ -1,6 +1,5 @@
 ---
-model: lead
-role: leaf
+model: neon
 ---
 
 # Comment Sicko

@@ -31,19 +31,21 @@ const whyOf = (block: Option.Option<Block>) =>
 		onSome: ({ body }) => (body.kind === "unreadable" ? body.why : `a ${body.kind} block`),
 	});
 
+const start = "Start the priced worker and wait for it.";
+
 const script = scripted({
 	usage: tokens,
-	reply: ({ agent, turn }) =>
-		agent === "root" && turn === 0
+	reply: ({ task, turn }) =>
+		task === start && turn === 0
 			? Turn.Tools({
 					calls: [
 						{
 							name: "delegate",
 							input: {
-								name: "priced leaf",
-								role: "leaf",
+								name: "priced worker",
+
 								model,
-								goal: "Record a delegate's reply in the usage ledger",
+
 								message: "Reply with the single word ok.",
 							},
 						},
@@ -112,7 +114,7 @@ const ledgerLines = (run: Run) =>
 
 const recordedReplies = (run: Run) =>
 	Effect.gen(function* () {
-		const { own, below } = yield* run.waitFor("the root's and the leaf's replies", "10 seconds", (sessions) => {
+		const { own, below } = yield* run.waitFor("the root's and the worker's replies", "10 seconds", (sessions) => {
 			const replies = { own: repliesIn(sessions.root), below: Arr.flatMap(sessions.delegates, repliesIn) };
 
 			return Arr.isReadonlyArrayNonEmpty(replies.below) ? Option.some(replies) : Option.none();
@@ -124,7 +126,7 @@ const recordedReplies = (run: Run) =>
 		yield* run.say(recorded);
 		yield* run.check(
 			Arr.isReadonlyArrayNonEmpty(own) && sorted(recorded) === sorted(Arr.map(replies, lineOf)),
-			`the ledger's day files hold one line for each of the root's ${String(own.length)} and the leaf's ${String(below.length)} ${provider} replies (they hold ${sorted(recorded)})`,
+			`the ledger's day files hold one line for each of the root's ${String(own.length)} and the worker's ${String(below.length)} ${provider} replies (they hold ${sorted(recorded)})`,
 		);
 		yield* run.check(
 			Arr.every(replies, ({ message }) => Math.abs(message.usage.cost.total - listPrice) < 1e-9),
@@ -197,7 +199,7 @@ scenario({
 	play: (run) =>
 		Effect.gen(function* () {
 			yield* offline(run);
-			yield* run.root.prompt("Start the priced leaf and wait for it.", "1 minute");
+			yield* run.root.prompt(start, "1 minute");
 
 			const replies = yield* recordedReplies(run);
 			const usd = Arr.reduce(replies, 0, (sum, { message }) => sum + message.usage.cost.total);

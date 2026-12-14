@@ -5,12 +5,9 @@ import {
 	type Skill,
 	createSyntheticSourceInfo,
 } from "@earendil-works/pi-coding-agent";
-import * as Arr from "effect/Array";
-import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
-import { Design } from "#src/client/pi/index.ts";
-import { type Layers, briefBlocks, compose } from "./compose.ts";
+import { compose } from "./compose.ts";
 
 const options = (overrides: Partial<NormalizedBuildSystemPromptOptions>): NormalizedBuildSystemPromptOptions => ({
 	customPrompt: "you are a coding agent.\n",
@@ -27,147 +24,22 @@ const options = (overrides: Partial<NormalizedBuildSystemPromptOptions>): Normal
 	...overrides,
 });
 
-const root: Layers = {
-	roleFile: Option.none(),
-	brief: Option.none(),
-	skillsForRole: [],
-};
+const composed = (overrides: Partial<NormalizedBuildSystemPromptOptions>) => {
+	const given = options(overrides);
 
-const composed = (given: NormalizedBuildSystemPromptOptions, layers: Layers) => {
-	compose(layers)({
-		type: "before_agent_start",
-		messageType: "user",
-		prompt: "hi",
-		systemPrompt: "",
-		systemPromptOptions: given,
-	});
+	compose(given);
 
 	return given;
 };
 
-const preambleRows: ReadonlyArray<{ name: string; shared: string; layers: Layers; expect: string }> = [
-	{
-		name: "the root reads SYSTEM.md alone",
-		shared: "you are a coding agent.\n",
-		layers: root,
-		expect: "you are a coding agent.",
-	},
-	{
-		name: "an owner reads SYSTEM.md, its role file, its goal, state folder, the sketch to build to and its steps file, then project facts, owner rules and instructions",
-		shared: "you are a coding agent.",
-		layers: {
-			...root,
-			roleFile: Option.some("<role>\nowner\n</role>\n"),
-			brief: Option.some({
-				role: "owner",
-				goal: "Cap the retries.\n",
-				state: Option.some("/state/work"),
-				facts: Option.some("Build with make.\n"),
-				destinationFile: Option.none(),
-				sharedDocuments: [],
-				ownerRules: Option.some("\nPush only to work branches.\n"),
-				design: Design.cases.Sketch.make({ path: "/state/work/sketch.md" }),
-				stepsFile: "/sessions/owner.steps.md",
-				instructions: Option.some("Review one diff.\n"),
-			}),
-		},
-		expect:
-			"you are a coding agent.\n\n<role>\nowner\n</role>\n\n<work>\nThe user's goal: Cap the retries.\nThe work's state folder: /state/work\nBuild to the sketch /state/work/sketch.md. Where the code shows a smaller shape that meets the same acceptance criteria, build that, and say in your answer what the sketch got wrong.\nYour steps file: /sessions/owner.steps.md.\n</work>\n\n<project-facts>\nBuild with make.\n</project-facts>\n\n<owner-rules>\nPush only to work branches.\n</owner-rules>\n\n<instructions>\nReview one diff.\n</instructions>",
-	},
-	{
-		name: "a leaf with project facts and no state folder reads its goal and the facts",
-		shared: "you are a coding agent.",
-		layers: {
-			...root,
-			roleFile: Option.some("<role>\nleaf\n</role>"),
-			brief: Option.some({
-				role: "leaf",
-				goal: "Cap the retries.",
-				state: Option.none(),
-				facts: Option.some("Build with make."),
-				destinationFile: Option.none(),
-				sharedDocuments: [],
-				instructions: Option.none(),
-			}),
-		},
-		expect:
-			"you are a coding agent.\n\n<role>\nleaf\n</role>\n\n<work>\nThe user's goal: Cap the retries.\n</work>\n\n<project-facts>\nBuild with make.\n</project-facts>",
-	},
-	{
-		name: "a verifier reads the pull request and head it reviews, and the verdict line its answer ends with",
-		shared: "",
-		layers: {
-			...root,
-			roleFile: Option.some("<role>\nleaf\n</role>"),
-			brief: Option.some({
-				role: "leaf",
-				goal: "Cap the retries.",
-				state: Option.none(),
-				facts: Option.none(),
-				destinationFile: Option.none(),
-				sharedDocuments: [],
-				instructions: Option.none(),
-				review: { pr: "o/r#7", head: "9c1e2a0" },
-			}),
-		},
-		expect:
-			"<role>\nleaf\n</role>\n\n<work>\nThe user's goal: Cap the retries.\n</work>\n\n<review>\nYou verify pull request o/r#7 at head 9c1e2a0. Review that commit. End your answer with one of these as its last line: `VERDICT: PASS`, `VERDICT: PASS+NOTES`, `VERDICT: FAIL`, or `VERDICT: INCOMPLETE` when you could not finish. Your parent's ledger records it for that head, and an answer without it records incomplete.\n</review>",
-	},
-	{
-		name: "with no SYSTEM.md the role layer comes first",
-		shared: "",
-		layers: { ...root, roleFile: Option.some("<role>\nleaf\n</role>") },
-		expect: "<role>\nleaf\n</role>",
-	},
-];
+test("Pi keeps the resolved system, project context and addendum", () => {
+	const context = {
+		customPrompt: "Personal preferences.",
+		contextFiles: [{ path: "/project/AGENTS.md", content: "Project instructions." }],
+		appendSystemPrompt: "More instructions.",
+	};
 
-test.each(preambleRows)("$name", (row) => {
-	expect(composed(options({ customPrompt: row.shared }), row.layers).customPrompt).toBe(row.expect);
-});
-
-test("an owner handed its own design reads that it settles the shape", () => {
-	const brief = {
-		role: "owner",
-		goal: "Cap the retries.",
-		state: Option.none(),
-		facts: Option.none(),
-		destinationFile: Option.none(),
-		sharedDocuments: [],
-		ownerRules: Option.none(),
-		design: Design.cases.Yours.make({}),
-		stepsFile: "/sessions/owner.steps.md",
-		instructions: Option.none(),
-	} as const;
-
-	expect(briefBlocks(brief)).toBe(
-		"<work>\nThe user's goal: Cap the retries.\nYour design is yours to settle as you build.\nYour steps file: /sessions/owner.steps.md.\n</work>",
-	);
-});
-
-test("a leaf whose older brief still says allowPublish reads no publish grant in <work>", () => {
-	const leaf = {
-		role: "leaf",
-		goal: "Cap the retries.",
-		state: Option.none(),
-		facts: Option.none(),
-		destinationFile: Option.none(),
-		sharedDocuments: ["/repo/GLOSSARY.md"],
-		instructions: Option.none(),
-		allowPublish: true,
-	} as const;
-
-	expect(briefBlocks(leaf)).toBe(
-		Arr.join(
-			[
-				"<work>",
-				"The user's goal: Cap the retries.",
-				"Your repo's shared documents: /repo/GLOSSARY.md",
-				"Read the parts of them that cover your area before you name a thing or write code.",
-				"</work>",
-			],
-			"\n",
-		),
-	);
+	expect(composed(context)).toMatchObject(context);
 });
 
 const ruleRows = [
@@ -195,7 +67,7 @@ const ruleRows = [
 ] satisfies ReadonlyArray<{ name: string; given: Partial<NormalizedBuildSystemPromptOptions>; rules: string }>;
 
 test.each(ruleRows)("the rules section $name", ({ given, rules }) => {
-	expect(composed(options(given), root).sections["rules"]).toBe(rules);
+	expect(composed(given).sections["rules"]).toBe(rules);
 });
 
 const skill = (
@@ -219,7 +91,7 @@ test("the skills section lists each skill the model may invoke as one line under
 		skill("tdd", "Red, then green."),
 	];
 
-	const section = composed(options({}), { ...root, skillsForRole: skills }).sections["skills"];
+	const section = composed({ skills }).sections["skills"];
 
 	expect(section).toStartWith("Use a listed skill when it fits the task, or when the user asks for it.");
 
@@ -234,7 +106,7 @@ test("a skill whose file is not <dir>/<name>/SKILL.md is listed with its path", 
 		skill("renamed", "Renamed.", { filePath: "/skills/old-name/SKILL.md" }),
 	];
 
-	expect(composed(options({}), { ...root, skillsForRole: skills }).sections["skills"]).toEndWith(
+	expect(composed({ skills }).sections["skills"]).toEndWith(
 		"\n\n<available_skills>\n- notes (/skills/notes.md): Take notes.\n- renamed (/skills/old-name/SKILL.md): Renamed.\n</available_skills>",
 	);
 });
@@ -242,12 +114,18 @@ test("a skill whose file is not <dir>/<name>/SKILL.md is listed with its path", 
 test("with no skill the model may invoke, the prompt gets no skills section", () => {
 	const skills = [skill("handoff", "Hand off.", { disableModelInvocation: true })];
 
-	expect(composed(options({}), { ...root, skillsForRole: skills }).sections).not.toHaveProperty("skills");
+	expect(composed({ skills }).sections).not.toHaveProperty("skills");
 });
 
-test("pi keeps only the skills the role may load, so its own list never brings back a hidden one", () => {
-	const loaded = [skill("grilling", "Grill the user's plan."), skill("handoff", "Hand off.")];
-	const fitting = [skill("handoff", "Hand off.")];
+test("Pi keeps hidden skills available for explicit invocation", () => {
+	const skills = [
+		skill("grilling", "Grill the user's plan."),
+		skill("handoff", "Hand off.", { disableModelInvocation: true }),
+	];
 
-	expect(composed(options({ skills: loaded }), { ...root, skillsForRole: fitting }).skills).toEqual(fitting);
+	const prompt = composed({ skills });
+
+	expect(prompt.skills).toEqual(skills);
+	expect(prompt.sections["skills"]).toContain("`/skill:<name>` or `/skills:<name>`");
+	expect(prompt.sections["skills"]).not.toContain("handoff");
 });

@@ -18,6 +18,7 @@ const user = "USER_CONTEXT_866";
 const repo = "TARGET_WORKTREE_016";
 const local = "LOCAL_CONTEXT_878";
 const shadowed = "SHADOWED_CONTEXT_064";
+const profile = "EXPLICIT_PROFILE_120";
 const system = "PROJECT_SYSTEM_809";
 const addendum = "PROJECT_APPEND_087";
 const skill = "PROJECT_SKILL_513";
@@ -30,9 +31,8 @@ const start = (name: string, model: string, cwd: string) => ({
 		name,
 		model,
 		cwd,
+		instructionsFile: "profile.md",
 		message: name === "sibling" ? "Prepare the sibling result." : task,
-		role: "leaf",
-		goal: "Check instructions.",
 	},
 });
 
@@ -113,6 +113,7 @@ const setup = Effect.fn("setup")(function* (run: Run) {
 
 	yield* run.check(worktree.code === 0, `the target is a nested linked worktree (${worktree.output})`);
 	yield* fs.writeFileString(`${run.home}/.pi/agent/AGENTS.md`, user);
+	yield* fs.writeFileString(`${project}/profile.md`, profile);
 	yield* fs.writeFileString(`${project}/AGENTS.override.md`, outside);
 	yield* fs.writeFileString(`${project}/linked/AGENTS.md`, repo);
 
@@ -160,8 +161,19 @@ const verify = Effect.fn("verify")(function* (
 	},
 ) {
 	const protectedText = [system, addendum, skill];
-	const expected = [personal, user, repo, local, ...(trusted ? protectedText : [])];
-	const forbidden = [outside, shadowed, parent, sibling, ...(trusted ? [] : protectedText)];
+	const expected = [personal, profile, user, repo, local, ...(trusted ? protectedText : [])];
+
+	const forbidden = [
+		outside,
+		shadowed,
+		parent,
+		sibling,
+		"<role>",
+		"<project-facts>",
+		"<owner-rules>",
+		...(trusted ? [] : protectedText),
+	];
+
 	const wrong = Arr.filter(expected, (text) => Str.split(prompt, text).length !== 2);
 	const leaked = Arr.filter(forbidden, (text) => Str.includes(text)(`${prompt}\n${input}`));
 	const order = Arr.getSomes(Arr.map([user, repo, local], (text) => Str.indexOf(text)(prompt)));
@@ -169,7 +181,7 @@ const verify = Effect.fn("verify")(function* (
 	yield* run.say({ name, wrong, leaked, order });
 	yield* run.check(
 		wrong.length === 0 && leaked.length === 0,
-		`${name} gets applicable instructions once and no private notes`,
+		`${name} gets the explicit profile and applicable instructions once and no private notes`,
 	);
 	yield* run.check(
 		Arr.every(order, (index, at) => index > (order[at - 1] ?? -1)),

@@ -162,7 +162,7 @@ as `compaction`.
   `agent/`. `run.home` is the scratch HOME: an agent's `~/.local/state/pi-agent/<project>/<work>` is
   `${run.home}/.local/state/pi-agent/<project>/<work>`.
 - `run.check(condition, claim)` fails the scenario with `claim` when `condition` is false. Write the claim as the
-  fact you expect, with the value you saw, as in `` `the leaf settled done (it settled ${status})` ``.
+  fact you expect, with the value you saw, as in `` `the worker settled done (it settled ${status})` ``.
 - `run.spawn({ name, providers })` starts another fresh pi on the scenario's model, in a scope, for a scenario that
   needs many clean sessions. It gets its own project, session and agent folders under `<run>/pis/<name>`, and
   `providers` replaces the run's `models` entries of those names, so each pi can talk to its own mock endpoints. It
@@ -189,7 +189,7 @@ The other two fields come from a probe extension the run's `pi` wrapper loads in
   An extension that registers its tools in its own `session_start` handler, such as owned-work, shows from the first
   prompt on.
 - `requests` holds the text of every provider payload the session built, oldest first: every string in the payload,
-  one per line. Search it with `includes`, as in a marker line of a brief or an owner rule. The probe loads first, so
+  one per line. Search it with `includes`, as in a marker line of a task or an instructions file. The probe loads first, so
   it records each payload before any other extension's `before_provider_request` handler, which may still change or
   drop text before it reaches the provider. A fact about what was sent after such a handler needs its own probe.
 
@@ -267,7 +267,7 @@ scenario({
 - `asked` has these fields:
    - `provider`: the `models` entry the request came through, such as `ultra-a`.
    - `model`: the model id pi asked for. The answer echoes it.
-   - `agent`: `"leaf"` or `"owner"` when the system prompt holds that role file's first line, else `"root"`.
+   - `tools`: the names of the tools pi offered on this request.
    - `task`: the text of the first user message, the root's prompt or a delegate's task message. Tell delegates apart
      by it.
    - `turn`: the number of assistant messages so far.
@@ -289,6 +289,6 @@ scenario({
 - `model.asked()` returns every request so far, oldest first.
 - A `reply` that throws answers 500 with its message, so a broken script shows in the session's error. A path other
   than `/<name>/v1/messages` answers 404.
-- A script that starts a delegate names a spelled model, such as `ultra-a/claude-fable-5-2`, never an alias such as
-  `mechanical`. For an alias, the root reads both accounts' quota from `api.anthropic.com` to pick one, and for
+- A script that starts a delegate names a spelled model, such as `ultra-a/claude-fable-5-2`, rather than
+  `opus`. For the `opus` alias, the root reads both accounts' quota from `api.anthropic.com` to pick one, and for
   ultra-b that read is a real model call.

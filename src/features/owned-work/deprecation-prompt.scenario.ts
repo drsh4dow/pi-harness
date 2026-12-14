@@ -5,19 +5,19 @@ import * as Schema from "effect/Schema";
 
 import { Turn, scenario, scripted, wakesWith } from "#devtools/driver/index.ts";
 
-const leafName = "tools leaf";
+const workerName = "tools worker";
 
-const start = "Start the leaf.";
+const start = "Start the worker.";
 
 const delegate = Turn.Tools({
 	calls: [
 		{
 			name: "delegate",
 			input: {
-				name: leafName,
-				role: "leaf",
+				name: workerName,
+
 				model: "ultra-a/claude-opus-5-5",
-				goal: "Prove a leaf starts in a project whose .pi/tools/ holds a custom tool",
+
 				message: "Reply with the single word done.",
 			},
 		},
@@ -25,8 +25,8 @@ const delegate = Turn.Tools({
 });
 
 const model = scripted({
-	reply: ({ agent, last }) => {
-		if (agent !== "root") {
+	reply: ({ task, last }) => {
+		if (task !== start) {
 			return Turn.Text({ text: "done" });
 		}
 
@@ -35,7 +35,7 @@ const model = scripted({
 });
 
 const Details = Schema.Struct({
-	name: Schema.Literal(leafName),
+	name: Schema.Literal(workerName),
 	outcome: Schema.Struct({ status: Schema.String, text: Schema.optionalKey(Schema.String) }),
 });
 
@@ -51,15 +51,15 @@ scenario({
 			yield* run.root.prompt(start, "1 minute");
 
 			const wake = yield* Effect.option(
-				run.waitFor(`the wake of ${leafName}`, "25 seconds", ({ root }) =>
+				run.waitFor(`the wake of ${workerName}`, "25 seconds", ({ root }) =>
 					Option.map(Arr.head(wakesIn(root.entries)), ({ details }) => details),
 				),
 			);
 
 			if (Option.isNone(wake)) {
-				const screen = yield* run.exec(["hc", "read", "tools-leaf"]);
+				const screen = yield* run.exec(["hc", "read", "tools-worker"]);
 
-				yield* run.say(`the leaf's screen:\n${screen.output}`);
+				yield* run.say(`the worker's screen:\n${screen.output}`);
 			}
 
 			yield* run.say(
@@ -70,7 +70,7 @@ scenario({
 			);
 			yield* run.check(
 				Option.exists(wake, ({ outcome }) => outcome.status === "done" && outcome.text === "done"),
-				"a leaf started in a project whose .pi/tools/ holds a custom tool wakes the root done, with no key pressed",
+				"a worker started in a project whose .pi/tools/ holds a custom tool wakes the root done, with no key pressed",
 			);
 		}),
 });

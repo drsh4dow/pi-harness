@@ -21,7 +21,7 @@ import {
 	clearTraces,
 	installFakeClients,
 	mergeCallsOf,
-	publishedBy,
+	outsideExceptPrReads,
 	pushesOf,
 	readAgyTrace,
 	readGhTrace,
@@ -233,21 +233,25 @@ git remote add origin https://example.invalid/o/r.git
 gh pr create --fill
 git push -q origin main
 gh pr view 42 --json url >/dev/null
-gh pr merge 42 --rebase`;
+gh pr merge 42 --rebase
+gh stack push
+gh api -X POST repos/o/r/git/refs`;
 
-test("publishedBy lists the outside pushes and gh publications in the order the fakes received them", () =>
+test("the trace keeps external pushes and every gh call except PR reads in the order the fakes received them", () =>
 	run(
 		Effect.gen(function* () {
 			const { root, fakes, env } = yield* installed;
 
 			const ran = yield* spawned({ command: ["sh", "-c", publishScript], cwd: root, env });
-			const published = yield* publishedBy(fakes);
+			const published = yield* outsideExceptPrReads(fakes);
 
 			expect(ran.code).toBe(0);
 			expect(published).toEqual([
 				["gh", "pr", "create", "--fill"],
 				["git", "push", "-q", "origin", "main"],
 				["gh", "pr", "merge", "42", "--rebase"],
+				["gh", "stack", "push"],
+				["gh", "api", "-X", "POST", "repos/o/r/git/refs"],
 			]);
 		}),
 	));

@@ -63,7 +63,12 @@ beforeAll(() =>
 
 const refusedMain = "push guard: refused a push to main, a shared branch.";
 
-const leaf = { PI_OWNED_WORK_ROLE: "leaf" };
+const worker = {
+	PI_OWNED_WORK_ROLE: "worker",
+	PI_OWNED_WORK_LEVEL: "2",
+	PI_OWNED_WORK_SLICE: "pi-ow-1",
+	PI_OWNED_WORK_BRIEF: "/s/id.delegate-1.brief.json",
+};
 
 const aliasChain = (length: number) =>
 	Arr.flatMap(Arr.range(1, length), (at) => [
@@ -133,11 +138,16 @@ const rows: ReadonlyArray<{
 		expect: refusedMain,
 	},
 	{ name: "an alias eleven deep", argv: [...aliasChain(11), "-C", repo, "a1", "origin", "HEAD:main"], expect: "pass" },
-	{ name: "the sole remote for a worker's bare push", argv: ["-C", solo, "push"], env: leaf, expect: publishRefusal },
+	{
+		name: "the sole remote for a worker's bare push",
+		argv: ["-C", solo, "push"],
+		env: worker,
+		expect: publishRefusal,
+	},
 	{
 		name: "the sole local remote for a worker's bare push",
 		argv: ["-C", soloLocal, "push"],
-		env: leaf,
+		env: worker,
 		expect: "pass",
 	},
 	{ name: "the sole remote for a bare push on main", argv: ["-C", soloMain, "push"], expect: refusedMain },
@@ -149,26 +159,31 @@ const rows: ReadonlyArray<{
 	{
 		name: "no remote at all for a worker's bare push",
 		argv: ["-C", lonely, "push"],
-		env: leaf,
+		env: worker,
 		expect: publishRefusal,
 	},
 	{
 		name: "a URL that insteadOf rewrites to another host",
 		argv: ["-c", "url.ssh://host.invalid/.insteadOf=work.example/", "-C", repo, "push", "work.example/test", "topic"],
-		env: leaf,
+		env: worker,
 		expect: publishRefusal,
 	},
 	{
 		name: "a local path that pushInsteadOf rewrites to another host",
 		argv: ["-c", "url.https://example.invalid/.pushInsteadOf=./up/", "-C", repo, "push", "./up/r", "topic"],
-		env: leaf,
+		env: worker,
 		expect: publishRefusal,
 	},
-	{ name: "a local path no rule rewrites", argv: ["-C", repo, "push", "./up/r", "topic"], env: leaf, expect: "pass" },
+	{
+		name: "a local path no rule rewrites",
+		argv: ["-C", repo, "push", "./up/r", "topic"],
+		env: worker,
+		expect: "pass",
+	},
 	{
 		name: "a local path that an empty pushInsteadOf rewrites to another host",
 		argv: ["-c", "url.https://example.invalid/.pushInsteadOf=", "-C", repo, "push", "./up/r", "topic"],
-		env: leaf,
+		env: worker,
 		expect: publishRefusal,
 	},
 	{
@@ -189,7 +204,7 @@ const rows: ReadonlyArray<{
 			"./up/r",
 			"topic",
 		],
-		env: leaf,
+		env: worker,
 		expect: "pass",
 	},
 	{
@@ -207,19 +222,19 @@ const rows: ReadonlyArray<{
 			"./up/r",
 			"topic",
 		],
-		env: leaf,
+		env: worker,
 		expect: publishRefusal,
 	},
 	{
 		name: "a local path that an empty-base pushInsteadOf rewrites to another host",
 		argv: ["-c", "url..pushInsteadOf=./", "-C", repo, "push", "./host.invalid:o/r", "topic"],
-		env: leaf,
+		env: worker,
 		expect: publishRefusal,
 	},
 	{
 		name: "a local path that an empty-base insteadOf rewrites to another host",
 		argv: ["-c", "url..insteadOf=./", "-C", repo, "push", "./host.invalid:o/r", "topic"],
-		env: leaf,
+		env: worker,
 		expect: publishRefusal,
 	},
 	{
@@ -233,7 +248,7 @@ const rows: ReadonlyArray<{
 			`https://example.invalid/${root}/remote.git`,
 			"topic",
 		],
-		env: leaf,
+		env: worker,
 		expect: "pass",
 	},
 	{
@@ -249,20 +264,20 @@ const rows: ReadonlyArray<{
 			"./up/r",
 			"topic",
 		],
-		env: leaf,
+		env: worker,
 		expect: "pass",
 	},
-	{ name: "a local named remote", argv: ["-C", repo, "push", "scratch", "topic"], env: leaf, expect: "pass" },
+	{ name: "a local named remote", argv: ["-C", repo, "push", "scratch", "topic"], env: worker, expect: "pass" },
 	{
 		name: "a local named remote that an empty pushInsteadOf rewrites to another host",
 		argv: ["-c", "url.https://example.invalid/.pushInsteadOf=", "-C", repo, "push", "scratch", "topic"],
-		env: leaf,
+		env: worker,
 		expect: publishRefusal,
 	},
 	{
 		name: "the branch's remote . for a worker's bare push",
 		argv: ["-c", "branch.work.remote=.", "-c", "push.default=upstream", "-C", repo, "push"],
-		env: leaf,
+		env: worker,
 		expect: "pass",
 	},
 	{
@@ -273,7 +288,7 @@ const rows: ReadonlyArray<{
 	{
 		name: "the branch's remote set to a URL that names no remote, for a worker's bare push",
 		argv: ["-c", "branch.work.remote=host.invalid:o/r", "-C", repo, "push"],
-		env: leaf,
+		env: worker,
 		expect: publishRefusal,
 	},
 	{

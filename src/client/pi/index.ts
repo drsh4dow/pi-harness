@@ -1,8 +1,8 @@
 export { agentFileText, markdownIn, skillFilesIn } from "./agent-files/index.ts";
 
 export {
+	checkSelection,
 	type ChildPi,
-	Design,
 	makeSessionFolder,
 	PiCli,
 	PI_OWNED_WORK_BRIEF,
@@ -29,7 +29,6 @@ export {
 	type SessionAddress,
 	sessionFileById,
 	type SessionUnwritable,
-	stepsFileOf,
 } from "./sessions/index.ts";
 
 export {

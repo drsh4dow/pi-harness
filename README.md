@@ -1,19 +1,18 @@
 # pi-harness
 
-**Agents that plan with you, work while you're away, and show every step.**
+**A coding agent that works directly and brings in help when useful.**
 
-pi-harness is a config folder for the [pi](https://github.com/earendil-works/pi) coding agent, plus panels for the [Herdr](https://herdr.dev/) terminal app. The agent picks a workflow, agrees the plan with you, builds it with helper agents, and proves it works before it calls the job done.
+pi-harness is a config folder for the [pi](https://github.com/earendil-works/pi) coding agent, plus panels for the [Herdr](https://herdr.dev/) terminal app. The primary agent can edit, check and commit changes itself. It can also ask workers for independent reviews or split up a larger project.
 
 > [!WARNING]
 > This repo is my personal agent setup, tested only on Linux. I do not guarantee compatibility with other systems or non-breaking changes.
 
 ![A finished run in Herdr. On the left, the agent's report names the steps it skipped and the rules that changed its decisions. On the right, the Trace panel shows every step of its workflow, checked or skipped with a reason.](docs/media/hero.png)
 
-- **Proof, not claims.** Done means a run: the tests, the app driven like a user, and a review by a model from another vendor.
-- **You keep the big calls.** It works alone when you tell it to, but force-pushes, deploys, deletions and messages to people always wait for you.
-- **The right guide before the act.** The first commit, pull request, TypeScript or test edit, or fan-out to three leaves in a session waits once, until the agent has read the guides written for it.
-- **Leads don't type the code.** The main agent and each slice's owner plan, brief and judge. The harness refuses their edits outside their own notes, so helper agents do every hands-on edit.
-- **Nothing lost.** Each task keeps its checklist, decisions and open questions on disk, so a new session picks up where the last one stopped.
+- **Direct work.** Astra is the default primary. Workers share its engineering preferences and get their own assignment and project instructions, not the parent's chat.
+- **Independent judgment.** Use `astra` for general engineering, `neon` for deletion and optimization, or `opus` for a fresh review. Choose thinking separately.
+- **Publication.** Workers commit locally. The primary can open a PR. Merging through pi requires you to confirm the exact PR number in the active terminal.
+- **Long projects.** Keep decisions, progress and open questions outside the repo. Follow them in Herdr's Trace and Actions panels.
 
 ## Install
 
@@ -23,7 +22,7 @@ You need Linux, because helper agents run in systemd user slices, plus [Herdr](h
 bun add -g @earendil-works/pi-coding-agent
 ```
 
-Install the Antigravity CLI (`agy`) on your `PATH` for Gemini 4 Neon, the default root and owner model. Zed's ACP registry can provide the root agent, but `lead` owners, `lead` leaves and Antigravity usage checks still need `agy` on `PATH`.
+For the `neon` alias, install the Antigravity CLI (`agy`) on your `PATH`. The harness runs Gemini 4 Neon through agy and checks usage before starting a worker.
 
 If you already have a `~/.pi`, move it aside with `mv ~/.pi ~/.pi.bak`. Then:
 
@@ -56,7 +55,7 @@ The agent restates your goal, suggests what an expert would add, and lists the c
 1. agree. 2. agree. Run autonomously until done, and dogfood it.
 ```
 
-"Dogfood it" means use the result like a real user would. The agent works in its own git worktree, hands parts to helper agents, checks each part, and opens one pull request for you. A question only you can answer becomes a card in the Actions panel, and the agent carries on with its best guess.
+"Dogfood it" means use the result like a real user would. The primary can isolate parallel edits in git worktrees, check the results and prepare a pull request. Permission to keep working doesn't authorize a merge or deployment.
 
 ### Review through pull requests
 
@@ -64,7 +63,7 @@ The agent restates your goal, suggests what an expert would add, and lists the c
 Open a PR against main and babysit it.
 ```
 
-"Babysit" means it fixes failing CI, merge conflicts and review comments until the PR is ready. Approve it, and the agent merges it, but only after a separate reviewer passes the exact commit.
+"Babysit" means it fixes failing CI, merge conflicts and review comments until the PR is ready. If you ask for a merge, confirm the PR number in pi. The wrapper checks readiness again and pins the merge to the reviewed head.
 
 ### Hand off to a fresh session
 
@@ -126,9 +125,8 @@ pi-harness took over the pi-setup repo with a new history. pi-setup's last commi
 
 ## Inside the repo
 
-- `agent/playbooks/` holds the workflows, one per kind of work.
-- `agent/skills/` holds the skills, and `agent/principles/` the hard rules.
-- `agent/SYSTEM.md` and `agent/roles/` make up the system prompt.
+- `agent/skills/` holds personal workflows and tools.
+- `agent/SYSTEM.md` supplies shared instructions. `agent/instructions/` holds optional worker profiles.
 - `agent/extensions/`, `agent/bin/` and `src/` hold the TypeScript extensions and commands.
 - `herdr/mods/` holds the Herdr panels, and `herdr/layouts/` the layout that places them.
 - `GLOSSARY.md` defines the terms, and `CODING_STANDARDS.md` holds the rules for working on this repo.
