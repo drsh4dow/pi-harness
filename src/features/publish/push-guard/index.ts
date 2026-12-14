@@ -61,10 +61,10 @@ const longestRewrite = (rewrites: ReadonlyArray<Rewrite>, url: string) =>
 	);
 
 const rewrittenFor = (settings: ReadonlyArray<Setting>) => (url: string) => {
-	const pushRewrite = longestRewrite(rewritesOf(settings, /^url\.(?<base>.+)\.pushinsteadof$/u), url);
+	const pushRewrite = longestRewrite(rewritesOf(settings, /^url\.(?<base>.*)\.pushinsteadof$/u), url);
 
 	const rewrite = Option.orElse(pushRewrite, () =>
-		longestRewrite(rewritesOf(settings, /^url\.(?<base>.+)\.insteadof$/u), url),
+		longestRewrite(rewritesOf(settings, /^url\.(?<base>.*)\.insteadof$/u), url),
 	);
 
 	return Option.match(rewrite, {
