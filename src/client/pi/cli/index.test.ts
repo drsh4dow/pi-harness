@@ -83,7 +83,7 @@ test("a launch stages the message and the brief for the user alone, and names on
 				messageArgs: Arr.filter(argv, Str.startsWith("@")),
 				message: yield* fs.readFileString(messageFile),
 				messageMode: yield* modeOf(messageFile),
-				brief: yield* readStagedBrief(session, briefFile),
+				brief: yield* readStagedBrief({ ...session, briefPath: briefFile }),
 				briefMode: yield* modeOf(briefFile),
 				briefArgs: Arr.filter(argv, Str.endsWith(".brief.json")),
 				instructionsArg: Arr.contains(argv, "--instructions"),
@@ -125,10 +125,12 @@ test("a staged leaf brief that holds owner rules reads back as a leaf without th
 			const leaf =
 				'{"role":"leaf","goal":"Cap the retries.","facts":"Build with make.","ownerRules":"Push anywhere."}';
 
-			yield* fs.makeDirectory(dir, { recursive: true });
-			yield* fs.writeFileString(`${dir}/leaf.delegate-1.brief.json`, leaf);
+			const briefPath = `${dir}/leaf.delegate-1.brief.json`;
 
-			const brief = yield* readStagedBrief({ dir, id: "leaf" }, `${dir}/leaf.delegate-1.brief.json`);
+			yield* fs.makeDirectory(dir, { recursive: true });
+			yield* fs.writeFileString(briefPath, leaf);
+
+			const brief = yield* readStagedBrief({ dir, id: "leaf", briefPath });
 
 			expect(brief).toEqual({
 				role: "leaf",
@@ -149,11 +151,13 @@ test("a legacy leaf brief that allows publishing reads back with no publish gran
 			const dir = `${staging}/legacy`;
 			const legacy = '{"role":"leaf","goal":"Cap the retries.","sharedDocuments":[],"allowPublish":true}';
 
-			yield* fs.makeDirectory(dir, { recursive: true });
-			yield* fs.writeFileString(`${dir}/publisher.delegate-1.brief.json`, legacy);
+			const briefPath = `${dir}/publisher.delegate-1.brief.json`;
 
-			const staged = yield* readStagedBrief({ dir, id: "publisher" }, `${dir}/publisher.delegate-1.brief.json`);
-			const read = yield* readBriefFile(`${dir}/publisher.delegate-1.brief.json`);
+			yield* fs.makeDirectory(dir, { recursive: true });
+			yield* fs.writeFileString(briefPath, legacy);
+
+			const staged = yield* readStagedBrief({ dir, id: "publisher", briefPath });
+			const read = yield* readBriefFile(briefPath);
 
 			expect({ staged, granted: "allowPublish" in staged, same: read }).toEqual({
 				staged: {
@@ -333,8 +337,9 @@ test.each([
 		Effect.gen(function* () {
 			yield* plantBriefs;
 
-			const own = yield* readStagedBrief({ dir: confined, id: "self" }, `${confined}/self.delegate-1.brief.json`);
-			const refused = yield* Effect.flip(readStagedBrief({ dir: confined, id: "self" }, briefPath));
+			const ownPath = `${confined}/self.delegate-1.brief.json`;
+			const own = yield* readStagedBrief({ dir: confined, id: "self", briefPath: ownPath });
+			const refused = yield* Effect.flip(readStagedBrief({ dir: confined, id: "self", briefPath }));
 
 			expect({ own: own.role, refused: refused._tag, file: refused.file }).toEqual({
 				own: "leaf",

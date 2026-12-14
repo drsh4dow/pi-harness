@@ -197,32 +197,28 @@ export const readBriefFile = Effect.fn("readBriefFile")(function* (file: string)
 	);
 });
 
+type StagedSession = Pick<SessionAddress, "dir" | "id"> & { readonly briefPath: string | undefined };
+
 const plainRef = /^[A-Za-z0-9_-]+$/u;
 
-const stagedTargetOf = (
-	session: Pick<SessionAddress, "dir" | "id">,
-	briefPath: string | undefined,
-): Option.Option<StagedTarget> => {
-	const prefix = `${session.dir}/${session.id}.`;
+const stagedTargetOf = ({ dir, id, briefPath }: StagedSession): Option.Option<StagedTarget> => {
+	const prefix = `${dir}/${id}.`;
 	const suffix = ".brief.json";
 
 	return Option.fromUndefinedOr(briefPath).pipe(
 		Option.filter((path) => Str.startsWith(prefix)(path) && Str.endsWith(suffix)(path)),
 		Option.map(Str.slice(prefix.length, -suffix.length)),
 		Option.filter((ref) => plainRef.test(ref)),
-		Option.map((ref) => ({ dir: session.dir, id: session.id, ref })),
+		Option.map((ref) => ({ dir, id, ref })),
 	);
 };
 
-export const readStagedBrief = Effect.fn("readStagedBrief")(function* (
-	session: Pick<SessionAddress, "dir" | "id">,
-	briefPath: string | undefined,
-) {
-	const target = stagedTargetOf(session, briefPath);
+export const readStagedBrief = Effect.fn("readStagedBrief")(function* (session: StagedSession) {
+	const target = stagedTargetOf(session);
 
 	if (Option.isNone(target)) {
 		return yield* BriefUnreadable.make({
-			file: briefPath ?? PI_OWNED_WORK_BRIEF,
+			file: session.briefPath ?? PI_OWNED_WORK_BRIEF,
 			why: `not ${session.dir}/${session.id}.<ref>.brief.json`,
 		});
 	}
@@ -231,9 +227,9 @@ export const readStagedBrief = Effect.fn("readStagedBrief")(function* (
 });
 
 export const unwrapMessage =
-	({ briefPath, ...session }: Pick<SessionAddress, "dir" | "id"> & { readonly briefPath: string | undefined }) =>
+	(session: StagedSession) =>
 	(input: string): Option.Option<string> =>
-		Option.flatMap(stagedTargetOf(session, briefPath), (target) => {
+		Option.flatMap(stagedTargetOf(session), (target) => {
 			const opening = `<file name="${stagedFiles(target).message}">\n`;
 			const closing = "\n</file>\n";
 
