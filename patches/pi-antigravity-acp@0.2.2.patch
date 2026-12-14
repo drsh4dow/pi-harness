@@ -233,6 +233,54 @@ index 432fabe26fdae5ee51bd12719cc73ad8e39ca024..d083d5f5aa2ba289a11cce6505dfdcfa
  	return {
  		removed: steps.flatMap(([op, line]) => (op === 1 ? [line] : [])),
  		added: steps.flatMap(([op, line]) => (op === -1 ? [line] : [])),
+diff --git a/src/stream.ts b/src/stream.ts
+index 9b17702c626151e6255f199fa677227d2059839c..c3d3f9b47e6830f6eebfb07d468017e8f6ffd82b 100644
+--- a/src/stream.ts
++++ b/src/stream.ts
+@@ -89,9 +89,9 @@ function plainText(content: string | readonly (TextContent | ImageContent)[]): s
+ 
+ export function renderHistory(messages: Message[]): string {
+ 	const lines = messages.flatMap((message) => {
+-		if (message.role === "user") return [`User: ${plainText(message.content)}`];
++		if (message.role === "user") return [{ label: "User", text: plainText(message.content) }];
+ 		if (message.role === "toolResult")
+-			return [`Tool result (${message.toolName}): ${plainText(message.content).slice(0, TOOL_RESULT_LIMIT)}`];
++			return [{ label: `Tool result (${message.toolName})`, text: plainText(message.content).slice(0, TOOL_RESULT_LIMIT) }];
+ 		if (message.role !== "assistant") return [];
+ 		const said = message.content
+ 			.flatMap((block) => {
+@@ -100,12 +100,27 @@ export function renderHistory(messages: Message[]): string {
+ 				return [];
+ 			})
+ 			.join("\n");
+-		return said ? [`Assistant: ${said}`] : [];
++		return said ? [{ label: "Assistant", text: said }] : [];
+ 	});
+ 	if (lines.length === 0) return "";
+-	const text = lines.join("\n\n");
+-	const kept = text.length > HISTORY_LIMIT ? `[earlier conversation omitted]\n${text.slice(-HISTORY_LIMIT)}` : text;
+-	return `Conversation so far, supplied by the client as context:\n\n${kept}`;
++	const separator = "\n\n";
++	const omitted = "[earlier output omitted]\n";
++	const size = lines.reduce((sum, { label, text }) => sum + `${label}: ${text}`.length + separator.length, -separator.length);
++	let excess = size - HISTORY_LIMIT;
++	const notice = excess > 0 ? omitted : "";
++	excess += notice.length;
++	const kept = lines.flatMap(({ label, text }) => {
++		if (excess <= 0 || label === "User") return [`${label}: ${text}`];
++		if (text.length > excess) {
++			const tail = text.slice(excess);
++			excess = 0;
++			return [`${label}: ${tail}`];
++		}
++		excess -= `${label}: ${text}`.length + separator.length;
++		return [];
++	});
++	if (excess > 0) throw new AcpError(`Antigravity cannot replay all prior inputs within ${HISTORY_LIMIT} characters. Nothing was sent. Start a fresh session with the current assignment.`);
++	return `Conversation so far, supplied by the client as context:\n\n${notice}${kept.join(separator)}`;
+ }
+ 
+ function validatePrompt(plan: TurnPlan, accepts: Conversation["accepts"]) {
 diff --git a/src/tool.ts b/src/tool.ts
 index 6968da2bf46bc2f1dc5d827cb9db59165f1f10e1..f3b4d4c26c4b78e950e870bd188cffb864167e39 100644
 --- a/src/tool.ts
