@@ -1,3 +1,4 @@
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -14,7 +15,7 @@ export const validFolder = (home: string) => (folder: string) => {
 	return (
 		Str.startsWith("/")(home) &&
 		Str.startsWith(prefix)(folder) &&
-		/^[^/\p{Cc}]+\/[^/\p{Cc}]+$/u.test(relative) &&
+		/^[^/\p{Cc}]+(?:\/[^/\p{Cc}]+)+$/u.test(relative) &&
 		!/(?:^|\/)\.{1,2}(?:\/|$)/u.test(relative)
 	);
 };
@@ -28,8 +29,7 @@ export const readState = Effect.fn("readState")(
 		const fs = yield* FileSystem.FileSystem;
 		const path = `${folder}/STATE.md`;
 		const root = stateRoot(home);
-		const [name] = Str.split("/")(Str.slice(root.length + 1)(folder));
-		const project = `${root}/${name}`;
+		const names = Str.split("/")(Str.slice(root.length + 1)(folder));
 
 		const infoAt = (target: string) =>
 			fs.lstat(target).pipe(
@@ -37,7 +37,9 @@ export const readState = Effect.fn("readState")(
 				Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
 			);
 
-		for (const dir of [root, project, folder]) {
+		const directories = Arr.scan(names, root, (parent, name) => `${parent}/${name}`);
+
+		for (const dir of directories) {
 			const info = yield* infoAt(dir);
 
 			if (Option.isNone(info)) {
