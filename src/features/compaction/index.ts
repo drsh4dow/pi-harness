@@ -201,6 +201,7 @@ const compact = Effect.fn("compact")(function* ({
 	}
 
 	const parts: Parts = {
+		switched: prior.switched === true,
 		narrative,
 		anchor,
 		files: filesOf({ prior: prior.files, fileOps: preparation.fileOps }),

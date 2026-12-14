@@ -21,8 +21,14 @@ const unrelated = "UNRELATED_PROJECT_5197";
 
 const commands = new Map<string, Call>();
 
+const leaks: Array<string> = [];
+
 const model = scripted({
-	reply: ({ last, tools }) => {
+	reply: ({ last, tools, turn }, body) => {
+		if (Str.includes(unrelated)(body)) {
+			leaks.push(String(turn));
+		}
+
 		if (tools.length === 0) {
 			return Turn.Failure({
 				status: 400,
@@ -268,11 +274,6 @@ scenario({
 				Equal.equals(before.mtime, after.mtime) && (yield* fs.readFileString(path)) === record,
 				"read-only pickup left STATE.md untouched",
 			);
-			yield* run.check(
-				!Arr.some(model.asked(), ({ task, last, system }) =>
-					Str.includes(unrelated)(`${system}\n${task}\n${last}`),
-				),
-				"the scripted provider never saw the unrelated project",
-			);
+			yield* run.check(leaks.length === 0, `foreign record reached the provider on turns: ${Arr.join(leaks, ", ")}`);
 		}),
 });
