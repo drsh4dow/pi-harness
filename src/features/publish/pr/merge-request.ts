@@ -70,19 +70,31 @@ const flagOf = (
 	rest: ReadonlyArray<string>,
 	valueFlags: ReadonlySet<string>,
 ): readonly [Flag, ReadonlyArray<string>] => {
-	const equals = Str.indexOf("=")(token);
+	if (Str.startsWith("--")(token)) {
+		const equals = Str.indexOf("=")(token);
 
-	if (Str.startsWith("--")(token) && Option.isSome(equals)) {
-		return [[Str.slice(0, equals.value)(token), Str.slice(equals.value + 1)(token)], rest];
+		if (Option.isSome(equals)) {
+			return [[Str.slice(0, equals.value)(token), Str.slice(equals.value + 1)(token)], rest];
+		}
+
+		return valueFlags.has(token) ? [[token, rest[0] ?? ""], Arr.drop(rest, 1)] : [[token, "true"], rest];
 	}
 
 	const short = Str.slice(0, 2)(token);
+	const attached = Str.slice(2)(token);
 
-	if (!Str.startsWith("--")(token) && token.length > 2 && valueFlags.has(short)) {
-		return [[short, Str.replace(/^=/u, "")(Str.slice(2)(token))], rest];
+	if (valueFlags.has(short)) {
+		return attached === ""
+			? [[short, rest[0] ?? ""], Arr.drop(rest, 1)]
+			: [[short, Str.replace(/^=/u, "")(attached)], rest];
 	}
 
-	return valueFlags.has(token) ? [[token, rest[0] ?? ""], Arr.drop(rest, 1)] : [[token, "true"], rest];
+	if (Str.startsWith("=")(attached)) {
+		return [[short, Str.slice(1)(attached)], rest];
+	}
+
+	// Like gh, read the rest of a bundle such as -iXPOST as more short options: -i, then -XPOST.
+	return [[short, "true"], attached === "" ? rest : [`-${attached}`, ...rest]];
 };
 
 const parsed = (argv: ReadonlyArray<string>, valueFlags: ReadonlySet<string>): Parsed => {
@@ -241,7 +253,7 @@ const readsQueryFromFile = (values: Values) =>
 const restMerge = /pulls\/[^/]+\/merge/u;
 
 const apiMergeOf = (argv: ReadonlyArray<string>): Option.Option<MergeRequest> => {
-	const { graphql, values } = apiRequestOf(argv);
+	const { endpoint, graphql, values } = apiRequestOf(argv);
 	const mentions = (mutation: string) => graphql && Arr.some(argv, Str.includes(mutation));
 
 	if (graphql && readsQueryFromFile(values)) {
@@ -257,7 +269,7 @@ const apiMergeOf = (argv: ReadonlyArray<string>): Option.Option<MergeRequest> =>
 		return Option.some(deferred("<number>"));
 	}
 
-	return Arr.some(argv, (arg) => restMerge.test(arg)) || mentions("mergePullRequest")
+	return restMerge.test(endpoint) || mentions("mergePullRequest")
 		? Option.some(
 				refuse([
 					"merge gate: the gate does not merge through `gh api`.",
