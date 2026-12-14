@@ -74,7 +74,7 @@ export const summaryOf = ({ narrative, anchor, files, switched }: Parts) =>
 		Arr.filter(
 			[
 				switched
-					? "Selected work changed. Recover session-wide instructions from the original user messages in this session before acting. Do not transfer permission from the previous work."
+					? "This branch covers more than one work folder. Recover session-wide instructions from the original user messages before acting. Do not transfer permission between tasks."
 					: "",
 				narrativeBlock(narrative),
 				anchorBlock(anchor),
@@ -99,7 +99,6 @@ const HarnessCompaction = Schema.Struct({ type: Schema.Literal("compaction"), de
 const decodeHarnessCompaction = Schema.decodeUnknownOption(HarnessCompaction);
 
 export interface Prior {
-	readonly switched?: true;
 	readonly narrative: Option.Option<string>;
 	readonly files: Files;
 }
@@ -115,7 +114,7 @@ export const priorOf = ({
 	const before = Option.flatMap(previous, (index) => lastFolder(Arr.take(branch, index)));
 
 	if (Option.isSome(before) && !Option.contains(lastFolder(branch), before.value)) {
-		return { switched: true, narrative: Option.none(), files: { readFiles: [], modifiedFiles: [] } };
+		return { narrative: Option.none(), files: { readFiles: [], modifiedFiles: [] } };
 	}
 
 	const ours = Arr.getSomes(Arr.map(branch, (entry) => decodeHarnessCompaction(entry)));

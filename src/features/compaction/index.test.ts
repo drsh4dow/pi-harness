@@ -104,6 +104,18 @@ test.each(["error", "stop"] as const)(
 				expect(second.summary).not.toContain("ALPHA_ONLY");
 				expect(second.summary).toContain("Use CSV.");
 				expect(second.summary).toContain("Recover session-wide instructions");
+
+				record({ session, entry: second });
+
+				const third = yield* compact({
+					env,
+					event: eventFor({ session, fileOps: ops({}) }),
+					ctx: answering(reply({ text: "", stopReason: "error" })).ctx,
+				});
+
+				expect(third.summary).toContain("Recover session-wide instructions");
+				expect(third.summary).not.toContain("ALPHA_ONLY");
+				expect(third.summary).not.toContain("src/a.ts");
 			}),
 		),
 );

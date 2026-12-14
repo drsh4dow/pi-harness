@@ -15,7 +15,7 @@ import { agyProvider } from "#src/client/agy/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
 import { readState } from "#src/client/state-folder/index.ts";
 import { selfFromEnv } from "#src/features/owned-work/index.ts";
-import { lastFolder } from "#src/features/state-folder/index.ts";
+import { changedWork, lastFolder } from "#src/features/state-folder/index.ts";
 import {
 	Anchor,
 	Narrative,
@@ -201,7 +201,7 @@ const compact = Effect.fn("compact")(function* ({
 	}
 
 	const parts: Parts = {
-		switched: prior.switched === true,
+		switched: changedWork(branchEntries),
 		narrative,
 		anchor,
 		files: filesOf({ prior: prior.files, fileOps: preparation.fileOps }),
