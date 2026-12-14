@@ -204,24 +204,6 @@ const prMergeOf = (target: string | undefined, values: Values): Option.Option<Me
 	);
 };
 
-const restMerge = /pulls\/[^/]+\/merge/u;
-
-const apiMergeOf = (argv: ReadonlyArray<string>): Option.Option<MergeRequest> => {
-	if (Arr.some(argv, Str.includes("enablePullRequestAutoMerge"))) {
-		return Option.some(deferred("<number>"));
-	}
-
-	return Arr.some(argv, (arg) => restMerge.test(arg) || Str.includes("mergePullRequest")(arg))
-		? Option.some(
-				refuse([
-					"merge gate: the gate does not merge through `gh api`.",
-					"Run `gh pr merge <number> --squash` instead. The gate pins it to the head it checked.",
-					"Read whether it merged with `gh pr view <number> --json state,mergedAt`.",
-				]),
-			)
-		: Option.none();
-};
-
 const withoutQuery = Str.replace(/[?#].*$/u, "");
 
 const withoutHost = Str.replace(/^(?:https?:\/\/[^/]+)?\/*/iu, "");
@@ -240,15 +222,60 @@ const methodOf = (values: Values) => {
 	return Arr.isReadonlyArrayNonEmpty(values("-f", "--raw-field", "-F", "--field", "--input")) ? "post" : "get";
 };
 
-const apiWritesPrOrRef = (argv: ReadonlyArray<string>) => {
-	if (Arr.some(argv, Str.includes("createPullRequest"))) {
-		return true;
+const graphqlEndpoint = /(?:^|\/)graphql\/?$/iu;
+
+const apiRequestOf = (argv: ReadonlyArray<string>) => {
+	const { positionals, flags } = parsed(argv, apiValueFlags);
+	const [target = ""] = withoutFirst(unwrapped(positionals), "api");
+	const endpoint = endpointOf(target);
+
+	return { endpoint, values: valuesOf(flags), graphql: graphqlEndpoint.test(endpoint) };
+};
+
+const readsFile = /^[^=]*=@/u;
+
+const readsQueryFromFile = (values: Values) =>
+	Arr.isReadonlyArrayNonEmpty(values("--input")) ||
+	Arr.some(values("-F", "--field"), (field) => readsFile.test(field));
+
+const restMerge = /pulls\/[^/]+\/merge/u;
+
+const apiMergeOf = (argv: ReadonlyArray<string>): Option.Option<MergeRequest> => {
+	const { graphql, values } = apiRequestOf(argv);
+	const mentions = (mutation: string) => graphql && Arr.some(argv, Str.includes(mutation));
+
+	if (graphql && readsQueryFromFile(values)) {
+		return Option.some(
+			refuse([
+				"merge gate: the gate cannot read a GraphQL query from a file or stdin.",
+				"Pass the query inline with `-f query=...`, so the gate can read the mutation it names.",
+			]),
+		);
 	}
 
-	const { positionals, flags } = parsed(argv, apiValueFlags);
-	const [endpoint = ""] = withoutFirst(unwrapped(positionals), "api");
+	if (mentions("enablePullRequestAutoMerge")) {
+		return Option.some(deferred("<number>"));
+	}
 
-	return methodOf(valuesOf(flags)) !== "get" && prOrRefEndpoint.test(endpointOf(endpoint));
+	return Arr.some(argv, (arg) => restMerge.test(arg)) || mentions("mergePullRequest")
+		? Option.some(
+				refuse([
+					"merge gate: the gate does not merge through `gh api`.",
+					"Run `gh pr merge <number> --squash` instead. The gate pins it to the head it checked.",
+					"Read whether it merged with `gh pr view <number> --json state,mergedAt`.",
+				]),
+			)
+		: Option.none();
+};
+
+const apiWritesPrOrRef = (argv: ReadonlyArray<string>) => {
+	const { endpoint, values, graphql } = apiRequestOf(argv);
+
+	if (graphql) {
+		return Arr.some(argv, Str.includes("createPullRequest"));
+	}
+
+	return methodOf(values) !== "get" && prOrRefEndpoint.test(endpoint);
 };
 
 const publishingPrCommands: ReadonlySet<string | undefined> = new Set(["create", "new", "merge"]);

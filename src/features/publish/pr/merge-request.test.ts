@@ -103,6 +103,28 @@ const rows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonly expec
 		argv: ["api", "graphql", "-f", "query=mutation { disablePullRequestAutoMerge(input: {}) { clientMutationId } }"],
 		expect: "passes through",
 	},
+	...Arr.map(
+		[
+			["api", "graphql", "--input", "payload.json"],
+			["api", "graphql", "--input=-"],
+			["api", "graphql", "-F", "query=@query.graphql"],
+			["api", "graphql", "-Fquery=@-"],
+			["api", "graphql", "--field=query=@query.graphql"],
+			["api", "/graphql", "--input", "payload.json"],
+			["api", "https://api.github.com/graphql", "--input", "payload.json"],
+			["api", "https://ghe.example/api/graphql", "-F", "query=@query.graphql"],
+		],
+		(argv) => ({
+			argv,
+			expect: "refuse: merge gate: the gate cannot read a GraphQL query from a file or stdin.",
+		}),
+	),
+	{ argv: ["api", "-X", "GET", "search/issues", "-f", "q=is:pr mergePullRequest"], expect: "passes through" },
+	{ argv: ["api", "search/issues", "-X", "GET", "-f", "q=enablePullRequestAutoMerge"], expect: "passes through" },
+	{
+		argv: ["api", "--method", "POST", "repos/o/r/pulls/5/comments/9/replies", "--input", "reply.json"],
+		expect: "passes through",
+	},
 	{
 		argv: [
 			"api",
@@ -218,6 +240,17 @@ const publishRows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonl
 	{ argv: ["stack", "list"], publishes: false },
 	{ argv: ["api", "repos/o/r/pulls/5"], publishes: false },
 	{ argv: ["api", "graphql", "-f", "query={ viewer { login } }"], publishes: false },
+	{
+		argv: ["api", "graphql", "-F", "pr=5", "-f", "query=query($pr: Int!) { viewer { login } }"],
+		publishes: false,
+	},
+	{ argv: ["api", "-X", "GET", "search/issues", "-f", "q=is:pr createPullRequest"], publishes: false },
+	{
+		argv: ["api", "--method", "POST", "repos/o/r/pulls/5/comments/9/replies", "--input", "reply.json"],
+		publishes: false,
+	},
+	{ argv: ["api", "graphql", "--input", "payload.json"], publishes: true },
+	{ argv: ["api", "graphql", "-F", "query=@query.graphql"], publishes: true },
 ];
 
 test.each(Arr.map(publishRows, (row) => ({ ...row, command: Arr.join(row.argv, " ") })))(
