@@ -14,6 +14,9 @@ import type { Static, TSchema } from "typebox";
 import { Check, Errors } from "typebox/value";
 
 import {
+	ConfirmMergeReply,
+	ConfirmMergeRequest,
+	type ConfirmMergeTarget,
 	ControlReply,
 	ControlRequest,
 	ControlSocketError,
@@ -25,6 +28,7 @@ import { wrapChecks } from "#src/features/checks/index.ts";
 import type { Caller } from "#src/features/owned-work/brief/index.ts";
 import { Ledger, Out, Waiting } from "#src/features/owned-work/ledger/index.ts";
 import { WorkRef } from "#src/features/owned-work/work.ts";
+import type { ConfirmMerge } from "./confirm-merge.ts";
 import { WaitParams, waitTimeout } from "./params.ts";
 import type { Registered } from "./tools.ts";
 
@@ -136,22 +140,46 @@ interface Bridged {
 	readonly ctx: BridgeContext;
 	readonly tools: Registered;
 	readonly env: Env;
+	readonly confirm: Option.Option<ConfirmMerge>;
 }
 
-const answer = ({ ctx, tools, env }: Bridged) => {
+const isDefect = <Failure>(cause: Cause.Cause<Failure>) => !Cause.hasInterruptsOnly(cause);
+
+const confirmed = (confirm: Option.Option<ConfirmMerge>, target: ConfirmMergeTarget, peerGone: AbortSignal) =>
+	Option.match(confirm, {
+		onNone: () =>
+			Effect.succeed<ConfirmMergeReply>({
+				kind: "confirm-merge",
+				decision: "denied",
+				why: "this session is no primary root, and only a primary root's human confirms a merge",
+			}),
+		onSome: (ask) => ask(target, peerGone),
+	}).pipe(
+		Effect.catchCauseIf(isDefect, (cause) =>
+			Effect.succeed<ConfirmMergeReply>({ kind: "confirm-merge", decision: "denied", why: Cause.pretty(cause) }),
+		),
+		Effect.flatMap((reply) => Effect.orDie(Schema.encodeEffect(ConfirmMergeReply)(reply))),
+	);
+
+const answer = ({ ctx, tools, env, confirm }: Bridged) => {
 	const routes = routesTo(tools, env);
 
-	return (line: string, signal: AbortSignal) =>
+	const controlled = (line: string, signal: AbortSignal) =>
 		Schema.decodeEffect(ControlRequest)(line).pipe(
 			Effect.matchEffect({
 				onFailure: ({ message }) => Effect.succeed(refused("BadRequest", message)),
 				onSuccess: ({ tool, params, cwd }) => routes[tool]({ params, signal, ctx: callerIn(ctx, cwd) }),
 			}),
-			Effect.catchCauseIf(
-				(cause) => !Cause.hasInterruptsOnly(cause),
-				(cause) => Effect.succeed(refused("Defect", Cause.pretty(cause))),
-			),
+			Effect.catchCauseIf(isDefect, (cause) => Effect.succeed(refused("Defect", Cause.pretty(cause)))),
 			Effect.flatMap((reply) => Effect.orDie(Schema.encodeEffect(ControlReply)(reply))),
+		);
+
+	return (line: string, signal: AbortSignal) =>
+		Schema.decodeEffect(ConfirmMergeRequest)(line).pipe(
+			Effect.matchEffect({
+				onFailure: () => controlled(line, signal),
+				onSuccess: ({ target }) => confirmed(confirm, target, signal),
+			}),
 		);
 };
 

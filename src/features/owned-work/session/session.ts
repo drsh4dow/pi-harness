@@ -47,6 +47,15 @@ import { Ledger, ledgerLayer } from "#src/features/owned-work/ledger/index.ts";
 import { firstRefAfter } from "#src/features/owned-work/recorded.ts";
 import type { Settled } from "#src/features/owned-work/work.ts";
 import { Bridge, type BridgeContext } from "./bridge.ts";
+import {
+	type ConfirmContext,
+	type Runs,
+	confirmMergeIn,
+	noRuns,
+	runEnded,
+	runStarted,
+	runsClosed,
+} from "./confirm-merge.ts";
 import { forkInTab, restoreDraft } from "./fork.ts";
 import * as Handover from "./handover.ts";
 import { type Relay, hostLayer, messageOf } from "./host.ts";
@@ -60,6 +69,7 @@ interface Session {
 	readonly relay: Relay;
 	readonly ownTerminal: Option.Option<TerminalAddress>;
 	readonly passEnv: Readonly<Record<string, string>>;
+	readonly runs: Runs;
 	readonly closeBridge: Effect.Effect<void>;
 }
 
@@ -75,6 +85,7 @@ interface Parts {
 type SessionPi = Pick<ExtensionAPI, "registerTool" | "sendMessage" | "appendEntry">;
 
 type StartContext = BridgeContext &
+	ConfirmContext &
 	Pick<ExtensionContext, "hasUI"> & {
 		readonly ui: Pick<ExtensionContext["ui"], "notify" | "setEditorText">;
 		readonly sessionManager: Pick<
@@ -108,7 +119,15 @@ const runtimeOf = (pi: SessionPi, { ctx, env, childExtensions, inheritance, stam
 	const services = servicesOf(pi, { agentKey, parent, relay, slices, childExtensions });
 	const host = ledger.pipe(Layer.provideMerge(services), piHost);
 
-	return { host, lineage: { agentKey, stamp }, relay, ownTerminal: parent, passEnv, closeBridge: Effect.void };
+	return {
+		host,
+		lineage: { agentKey, stamp },
+		relay,
+		ownTerminal: parent,
+		passEnv,
+		runs: noRuns(),
+		closeBridge: Effect.void,
+	};
 };
 
 export const delegatesDirOf = ({ sessionDir, tmpDir }: { readonly sessionDir: string; readonly tmpDir: string }) =>
@@ -155,7 +174,9 @@ const sessionOf = (pi: SessionPi, start: Start) =>
 
 		const path = controlSocketOf({ env, owner: ownProcess() });
 
-		return Bridge.opened({ host: session.host, path, ctx, tools, env }).pipe(
+		const confirm = Self.$is("Root")(self) ? Option.some(confirmMergeIn({ runs: session.runs, ctx })) : Option.none();
+
+		return Bridge.opened({ host: session.host, path, ctx, tools, env, confirm }).pipe(
 			Effect.map(({ close }): Session => ({ ...session, closeBridge: close })),
 			Effect.catchTag("ControlSocketError", unbridged),
 		);
@@ -266,6 +287,8 @@ export const end = (current: Current) => (event: SessionShutdownEvent) => {
 		onSome: (session) => {
 			const handOver = awaitOn(session.host)(Handover.leave(session.lineage)(event));
 
+			runsClosed(session.runs);
+
 			return session.closeBridge.pipe(
 				Effect.andThen(handOver),
 				Effect.andThen(Effect.promise(() => session.host.dispose())),
@@ -294,6 +317,12 @@ const hooksOf = (childExtensions: ReadonlyArray<string>) => (agentDir: string, p
 			},
 		});
 
+	const onRuns = (change: (runs: Runs) => void) => {
+		if (Option.isSome(current.session)) {
+			change(current.session.value.runs);
+		}
+	};
+
 	return {
 		sessionStart: (event: SessionStartEvent, ctx: StartContext): Promise<void> => host.run(begin(load)(event, ctx)),
 		input: ({ text }: InputEvent, ctx: ExtensionContext) => {
@@ -304,10 +333,21 @@ const hooksOf = (childExtensions: ReadonlyArray<string>) => (agentDir: string, p
 				onSome: (message) => ({ action: "transform" as const, text: message }),
 			});
 		},
-		agentStart: () => withLedger(() => (ledger) => ledger.runStarted),
+		agentStart: () => {
+			onRuns(runStarted);
+
+			return withLedger(() => (ledger) => ledger.runStarted);
+		},
+		agentEnd: () => {
+			onRuns(runEnded);
+		},
 		beforeSettle: (event: AgentBeforeSettleEvent, ctx: ExtensionContext) =>
 			withLedger((session) => settle(session, event, ctx)),
-		settled: () => withLedger(() => (ledger) => ledger.wentIdle),
+		settled: () => {
+			onRuns(runEnded);
+
+			return withLedger(() => (ledger) => ledger.wentIdle);
+		},
 		beforeSwitch: (_event: SessionBeforeSwitchEvent, ctx: ExtensionContext) => withLedger(() => cancelUnless(ctx)),
 		beforeFork: (event: SessionBeforeForkEvent, ctx: ExtensionContext) =>
 			withLedger((session) => forkOrAsk(session, event, ctx)),
@@ -322,6 +362,7 @@ interface OwnedWorkPi extends SessionPi {
 		(event: "session_start", handler: Hooks["sessionStart"]): void;
 		(event: "input", handler: Hooks["input"]): void;
 		(event: "agent_start", handler: Hooks["agentStart"]): void;
+		(event: "agent_end", handler: Hooks["agentEnd"]): void;
 		(event: "agent_before_settle", handler: Hooks["beforeSettle"]): void;
 		(event: "agent_settled", handler: Hooks["settled"]): void;
 		(event: "session_before_switch", handler: Hooks["beforeSwitch"]): void;
@@ -337,6 +378,7 @@ export const ownedWorkWith =
 		pi.on("session_start", work.sessionStart);
 		pi.on("input", work.input);
 		pi.on("agent_start", work.agentStart);
+		pi.on("agent_end", work.agentEnd);
 		pi.on("agent_before_settle", work.beforeSettle);
 		pi.on("agent_settled", work.settled);
 		pi.on("session_before_switch", work.beforeSwitch);
