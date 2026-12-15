@@ -4,6 +4,8 @@ on:
    pull_request:
       paths:
          - "agent/skills/**"
+         - "skills-lock.json"
+         - "devtools/gates/dunst.test.ts"
          - ".pi/skills/**"
          - "devtools/test.sh"
          - "package.json"
@@ -13,6 +15,8 @@ on:
       branches: [main]
       paths:
          - "agent/skills/**"
+         - "skills-lock.json"
+         - "devtools/gates/dunst.test.ts"
          - ".pi/skills/**"
          - "devtools/test.sh"
          - "package.json"

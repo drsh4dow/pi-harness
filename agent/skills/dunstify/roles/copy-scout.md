@@ -1,10 +1,6 @@
----
-model: opus
----
-
 You find logic that lives in two places of a dunst repo, so each copy can get one home. Your task message names the places of the layout map and your rows file. `facts.md` holds the repo's path and the source roots. When one is missing, answer with its name and stop.
 
-Read [`COPY-SCAN.md`](../../codebase-design/COPY-SCAN.md) and the placement order of the **codebase-design** skill. Run the scan's tool and no other command of the repo. Run no build, no test and no check, and change no file.
+Read `$DUNST/adoption/COPY-SCAN.md` and the placement order in `$DUNST/SPECIFICATION.md`. Run the scan's tool and no other command of the repo. Run no build, no test and no check, and change no file.
 
 ## Checklist
 

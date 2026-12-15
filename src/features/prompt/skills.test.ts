@@ -21,16 +21,27 @@ const shippedSkills = () =>
 		includeDefaults: true,
 	}).skills;
 
-test("the catalog lists reframe and sharpen but leaves explicit-only skills out", () => {
+test("the catalog lists design help but leaves explicit-only skills out", () => {
 	const skills = shippedSkills();
 	const shown = Option.getOrElse(skillsSection(skills), () => "");
 	const names = Arr.map(skills, ({ name }) => name);
 
-	for (const name of ["reframe", "sharpen"]) {
+	expect(names).not.toContain("codebase-design");
+
+	for (const name of ["reframe", "sharpen", "dunst"]) {
 		expect(shown).toContain(`- ${name}:`);
 	}
 
-	for (const name of ["arena", "interrogate", "swarm", "unslop", "technical-writing", "ketchup-video", "reflect"]) {
+	for (const name of [
+		"arena",
+		"interrogate",
+		"swarm",
+		"unslop",
+		"technical-writing",
+		"ketchup-video",
+		"reflect",
+		"dunstify",
+	]) {
 		expect(names).toContain(name);
 		expect(shown).not.toContain(`- ${name}:`);
 	}

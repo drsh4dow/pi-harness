@@ -40,6 +40,10 @@ Open a tab in Herdr, run `pi`, and type `/login` once to connect a subscription 
 
 Herdr doesn't reload a linked panel when its files change. After a `git pull` that changes one, relink it: `cd ~/.config/herdr-app/mods && ln -s ~/.pi/herdr/mods/<mod> .<mod>.new && mv -T .<mod>.new <mod>`.
 
+### Design with Dunst
+
+Pi ships [Dunst](https://github.com/drsh4dow/dunst) for everyday design, implementation and review, including in projects that haven't adopted Dunst. Ask a design question or use `/skill:dunst` to request it explicitly. Only `/skill:dunstify` starts whole-repo creation or migration. Both skills load from this checkout, with no setup, network fetch or global skills directory.
+
 ## Work with it
 
 ### Start with a plan
@@ -130,3 +134,23 @@ pi-harness took over the pi-setup repo with a new history. pi-setup's last commi
 - `agent/extensions/`, `agent/bin/` and `src/` hold the TypeScript extensions and commands.
 - `herdr/mods/` holds the Herdr panels, and `herdr/layouts/` the layout that places them.
 - `GLOSSARY.md` defines the terms, and `CODING_STANDARDS.md` holds the rules for working on this repo.
+
+### Refresh the installed Dunst skills
+
+Change the skills upstream in Dunst, never in `agent/skills/`. `skills-lock.json` records the Git commit and the [skills.sh](https://skills.sh/) content hashes. To update both from a reviewed 40-character commit, run from a clean Pi checkout with `sha` set to that commit:
+
+```sh
+set -eu
+stage=$(mktemp -d)
+(cd "$stage" && npx --yes skills@1.11.0 add "drsh4dow/dunst@$sha" --skill dunst dunstify --agent pi --copy --yes --no-config)
+for name in dunst dunstify; do
+  mv "agent/skills/$name" "$stage/old-$name"
+  mv "$stage/.agents/skills/$name" agent/skills/
+done
+cp "$stage/skills-lock.json" .
+bun run fmt skills-lock.json
+bun run test:skills
+bun run check
+```
+
+Review and commit both installed directories with the lock. Revert that commit to roll back. Pi's `devtools/{expiry,file-size,markdown,width}.sh` are adopted application files. Port changes to them separately.

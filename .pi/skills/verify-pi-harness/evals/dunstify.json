@@ -14,12 +14,11 @@
 				"agent/skills/dunstify/create.md",
 				"agent/skills/dunstify/roles/stack-scout.md",
 				"agent/skills/dunstify/roles/gate-scout.md",
-				"agent/skills/dunstify/references/gates.md",
-				"agent/skills/dunstify/references/typescript.md",
-				"agent/skills/dunstify/references/ui.md",
-				"agent/skills/dunstify/templates/typescript/**",
-				"agent/skills/codebase-design/SKILL.md",
-				"agent/skills/codebase-design/SHALLOW-SIGNALS.md"
+				"agent/skills/dunstify/framework/VERSION",
+				"agent/skills/dunstify/framework/SPECIFICATION.md",
+				"agent/skills/dunstify/framework/GLOSSARY.md",
+				"agent/skills/dunstify/framework/adoption/*.md",
+				"agent/skills/dunstify/framework/templates/**/*"
 			],
 			"doneLine": "step 2",
 			"next": "S4"
@@ -27,14 +26,12 @@
 		{
 			"name": "S4",
 			"reads": [
+				"agent/skills/dunstify/framework/PHILOSOPHY.md",
+				"agent/skills/dunstify/framework/scripts/*",
 				"agent/skills/dunstify/roles/base-builder.md",
 				"agent/skills/dunstify/roles/gate-builder.md",
 				"agent/skills/dunstify/roles/exemplar-builder.md",
-				"agent/skills/dunstify/roles/doc-builder.md",
-				"agent/skills/dunstify/scripts/kit.ts",
-				"agent/skills/dunstify/scripts/*.sh",
-				"agent/skills/dunstify/templates/collisions.test.ts",
-				"agent/skills/dunstify/templates/fixtures/**"
+				"agent/skills/dunstify/roles/doc-builder.md"
 			],
 			"doneLine": "step 4",
 			"next": "S5"

@@ -12,9 +12,7 @@ const copies: string[] = [];
 const copyOfRepo = () => {
 	const copy = mkdtempSync(join(tmpdir(), "snapshot-key-"));
 	copies.push(copy);
-	for (const path of ["agent/skills/dunstify", "agent/skills/codebase-design"]) {
-		cpSync(join(repo, path), join(copy, path), { recursive: true });
-	}
+	cpSync(join(repo, manifest.skill), join(copy, manifest.skill), { recursive: true });
 	return copy;
 };
 
@@ -29,23 +27,23 @@ afterEach(() => {
 	for (const copy of copies.splice(0)) rmSync(copy, { recursive: true, force: true });
 });
 
-test("S2's key changes when gates.md changes", () => {
-	const { before, after } = keyAfterEdit("S2", "agent/skills/dunstify/references/gates.md");
+test("S2's key changes when the installed Dunstify version changes", () => {
+	const { before, after } = keyAfterEdit("S2", "agent/skills/dunstify/framework/VERSION");
 	expect(after).not.toBe(before);
 });
 
-test("S2's key holds when only python.md changes", () => {
-	const { before, after } = keyAfterEdit("S2", "agent/skills/dunstify/references/python.md");
+test("S2's key holds when only migrate.md changes", () => {
+	const { before, after } = keyAfterEdit("S2", "agent/skills/dunstify/migrate.md");
 	expect(after).toBe(before);
 });
 
 test("S4's key changes when a file only S2 reads changes", () => {
-	const { before, after } = keyAfterEdit("S4", "agent/skills/codebase-design/SKILL.md");
+	const { before, after } = keyAfterEdit("S4", "agent/skills/dunstify/roles/stack-scout.md");
 	expect(after).not.toBe(before);
 });
 
 test("S2's key holds when a file only S4 reads changes", () => {
-	const { before, after } = keyAfterEdit("S2", "agent/skills/dunstify/scripts/kit.ts");
+	const { before, after } = keyAfterEdit("S2", "agent/skills/dunstify/roles/base-builder.md");
 	expect(after).toBe(before);
 });
 
@@ -53,14 +51,15 @@ test("a stage's files are every file its earlier stages read", () => {
 	const copy = copyOfRepo();
 	const s2 = Object.keys(stageKey(manifest, "S2", copy).files);
 	const s4 = Object.keys(stageKey(manifest, "S4", copy).files);
-	expect(s4).toEqual(expect.arrayContaining([...s2, "agent/skills/dunstify/scripts/kit.ts"]));
-	expect(s2).not.toContain("agent/skills/dunstify/scripts/kit.ts");
+	expect(s4).toEqual(expect.arrayContaining([...s2, "agent/skills/dunstify/roles/base-builder.md"]));
+	expect(s2).not.toContain("agent/skills/dunstify/roles/base-builder.md");
 });
 
 test("a read that matches no file fails instead of dropping out of the key", () => {
 	const copy = copyOfRepo();
-	rmSync(join(copy, "agent/skills/dunstify/references/gates.md"));
-	expect(() => stageKey(manifest, "S2", copy)).toThrow("agent/skills/dunstify/references/gates.md matches no file");
+	const path = "agent/skills/dunstify/framework/SPECIFICATION.md";
+	rmSync(join(copy, path));
+	expect(() => stageKey(manifest, "S2", copy)).toThrow(`${path} matches no file`);
 });
 
 test("an unknown stage fails with the stages there are", () => {

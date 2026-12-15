@@ -24,9 +24,10 @@
 		"agent/skills/unslop/SKILL.md",
 		"agent/skills/making-videos/scripts/**",
 		"agent/skills/making-videos/templates/**",
-		"agent/skills/dunstify/templates/**",
 		"agent/skills/writing-good-tickets/scripts/**",
 		"agent/skills/dumpfile/cli/**",
+		"agent/skills/dunst/framework/**",
+		"agent/skills/dunstify/framework/**",
 		"agent/skills/statechart/scripts/**",
 		"agent/skills/constraint-driven-development/scripts/**"
 	]

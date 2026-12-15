@@ -56,6 +56,8 @@ In its closing `exit <code>` line, `0` is a finished run and `124` is the deadli
 
 A staged run starts a headless root at a stage boundary of a multi-step skill, so it runs only the next stage. A snapshot is a folder holding `project.bundle` (the project's `main`), `state/` (the work's state folder), `prompt.txt` (the resume prompt, which stops at the next stage's done line) and `key.json`. The key hashes every file the stages up to that boundary read, listed per stage in a manifest such as [`evals/dunstify.json`](evals/dunstify.json), whose stages are the steps of dunstify's Create workflow on an empty project. A snapshot whose key differs from the checkout's is stale.
 
+Dunstify reads its own `framework/` in the pinned checkout. The key covers its version and bundled files. On resume, have the primary verify the version and refresh the absolute paths in `facts.md` for the new run folder.
+
 ```sh
 bun "$skill/scripts/snapshot-key.ts" "$skill/evals/dunstify.json" S2 --repo "$run/checkout"
 bun "$skill/scripts/snapshot.ts" save "$skill/evals/dunstify.json" S4 "$run/project" "$run/state/<project>/<work>" next-prompt.txt <snapshot-dir> --repo "$run/checkout"

@@ -1,16 +1,16 @@
 # Migrate
 
-Move a legacy repo to dunst in one run. The run ends with less code, fewer and faster tests, every gate of [`references/gates.md`](references/gates.md) on with no baseline, each module in its place on the layout map, and `AGENTS.md` and `CODING_STANDARDS.md` rewritten.
+Move a legacy repo to dunst in one run. The run ends with less code, fewer and faster tests, every required gate in `$DUNST/SPECIFICATION.md` on with no baseline, each module in its place on the layout map, and `AGENTS.md` and `CODING_STANDARDS.md` rewritten.
 
 ## 1. Survey
 
-Measure first, with one run of the build and one run of the tests. Run `bun <this skill>/scripts/measure.ts <repo> --root <source root>... --run '<build>' --run '<test>'`, with each test folder as a root too, `--ceiling <kit>` for the TypeScript kit, and the runner's timing report switched on in the test command where it has one. Keep its JSON in the state folder. It holds the numbers before: lines per module, test lines, the share of comment lines, import edges and cycles, files over the size cap, folders over the width cap, each command's exit code and seconds, and with the TypeScript kit each rule's count under it. This is the only run of the build or the tests in this step.
+Measure first, with one run of the build and one run of the tests. Run `bun "$DUNST/scripts/measure.ts" <repo> --root <source root>... --run '<build>' --run '<test>'`, with each test folder as a root too, `--ceiling <kit>` for the TypeScript kit, and the runner's timing report switched on in the test command where it has one. Keep its JSON in the state folder. It holds the numbers before: lines per module, test lines, the share of comment lines, import edges and cycles, files over the size cap, folders over the width cap, each command's exit code and seconds, and with the TypeScript kit each rule's count under it. This is the only run of the build or the tests in this step.
 
 End the run when the untouched build or tests fail, since no cut can be proven against a red tree. A green CI run of the same commit counts as a pass.
 
 A **module** is a top-level folder of a source root, or one package of the build tool. Modules in one import cycle of the JSON are one module. For this step only, split a module past about 20,000 lines by its subfolders.
 
-Write `facts.md` in the work's state folder. It holds the repo's path, the language, the source and test roots, the paths of the JSON and the timing report, the path of `templates/<language>/` when that kit exists, this skill's folder, the stack the repo's manifest names with its framework, a scratch folder outside the repo, and each module's path. Leave the build and test commands out, since no reader runs them.
+Write `facts.md` in the work's state folder. It holds the repo's path, the language, the source and test roots, the paths of the JSON and the timing report, the stack the repo's manifest names with its framework, a scratch folder outside the repo, and each module's path. Leave the build and test commands out, since no reader runs them.
 
 **Fan out.** Start every reader in one turn. A reader of this step runs no build, no test and no check. A gate scout runs its own gate's tool and nothing else.
 
@@ -33,9 +33,9 @@ Write `facts.md` in the work's state folder. It holds the repo's path, the langu
 
 ## 2. The stop
 
-Draft the design as `design.md` in the state folder, from the module readers' answers, the JSON, the gate scouts' counts, the totals the classifiers and scorers have returned so far, and the `Source root and edge file` section of the language reference, with its `Kit` section when the kit exists, since that section lists the rules the kit turns off. It holds ten items, each with your pick:
+Draft the design as `design.md` in the state folder, from the module readers' answers, the JSON, the gate scouts' counts, the totals the classifiers and scorers have returned so far, and the `Source root and edge file` section of the language reference, plus its `Kit` section and the kit's own ledger when a kit exists. It holds ten items, each with your pick:
 
-1. **The layout map.** One row per noun of codebase-design this repo uses and per noun of its own, with every module of today under a row.
+1. **The layout map.** One row per noun of `$DUNST/GLOSSARY.md` this repo uses and per noun of its own, with every module of today under a row.
 
    | Noun | Place | Holds | Writes | May import | Reserved file | Modules of today |
    | ---- | ----- | ----- | ------ | ---------- | ------------- | ---------------- |
@@ -47,14 +47,14 @@ Draft the design as `design.md` in the state folder, from the module readers' an
 4. **The rules off.** Each rule a scout or the kit wants off, with its count, what it flags here, whether its fix adds lines, and your pick. Name each rule whose two counts differ. It is never baselined, so your pick turns it off with both counts as its reason.
 5. **The kept values.** Each rule whose fix would change a value the program stores, sends or prints, such as a key order or a status, with the one file where the rule goes off to keep the value. Approving this list approves those exceptions, never a changed value.
 6. **The size exceptions.** Each file over the size cap or folder over the width cap that stays whole, such as test data, with its reason and a date at most 90 days out.
-7. **The cuts.** What the run deletes, in lines: every comment, each finding of the Dead code scout, each test of the classes Tautology, Mock echo, Text and Wiring, each Inner test once an interface test pins its value, each module the build leaves out, and each `.md` file the Markdown gate would reject. Give the source lines and test lines of today beside your estimate for the end of the run.
+7. **The cuts.** What the run deletes, in lines: every non-exempt comment, each finding of the Dead code scout, each test of the classes Tautology, Mock echo, Text and Wiring, each Inner test once an interface test pins its value, each module the build leaves out, and each `.md` file the Markdown gate would reject. Give the source lines and test lines of today beside your estimate for the end of the run.
 8. **The time budget.** The check's seconds today, the seconds you aim for, and each slow test or step that moves to CI to get there.
 9. **The gaps.** Each gate with no tool, and the script or rule you will build in its place.
 10.   **The landing.** One PR at the end or one per step, picked by how fast trunk moves, with each open PR a move would conflict with.
 
-For a repo with a web UI, add what [`references/ui.md`](references/ui.md) proposes for a legacy repo.
+For a repo with a web UI, add what `$DUNST/adoption/ui.md` proposes for a legacy repo.
 
-Check the draft against dunst's five rules. Each rule names the map row or the gate that holds it, and a rule that names none is one more gap.
+Check the draft against the five rules in `$DUNST/SPECIFICATION.md`. Each rule names the map row or the gate that holds it, and a rule that names none is one more gap.
 
 Send the design as one message, worded so one yes approves every pick, and end your turn. Classifiers and scorers keep running through this stop. Start no builder before the user answers.
 
@@ -64,7 +64,7 @@ Once the user answers, change `design.md` to match, and add its path to `facts.m
 
 ## 3. Gates and baseline
 
-Cut the run's branch from trunk. Every builder's branch is cut from the run's branch and folds back into it. Where the stop chose one PR per step, open a PR for the run's branch once each step from here on is done, each stacked on the one before.
+Cut the run's branch from trunk. Every builder's branch is cut from the run's branch and folds back into it. Where the stop chose one PR per step and the user authorized publication, open a PR for the run's branch once each step from here on is done, each stacked on the one before.
 
 **Fan out.** One `baseline-builder` ([`roles/baseline-builder.md`](roles/baseline-builder.md)), alone, since every later builder starts from its commits. No file moves in this step.
 
@@ -78,7 +78,7 @@ Cut the run's branch from trunk. Every builder's branch is cut from the run's br
 
 **Root checks.** Every checklist item carries its evidence. Run the full check on the tip of the run's branch. Set the **builder slots** to the core count divided by the cores one run of the gates command keeps busy, which is its CPU time over its wall time, rounded up. Add the build command, the check command, the gates command, the record command, the finish command, the path of `CODING_STANDARDS.md`, the base commit and the builder slots to `facts.md`. Name the builder check as the gates command followed by the module's own test command, and as the gates command alone for a builder with no module or with no test command of its own. Add these builder rules as written: commit work in progress on your own branch, since worktrees share one stash list; run tests with an empty config home and no paid service, and report a run that touched a real one; verify with the builder check only, and leave the full check to the root.
 
-When the stop approved the UI properties gate, start one `gate-builder` ([`roles/gate-builder.md`](roles/gate-builder.md)) once the baseline builder has folded. Send it its branch and worktree, the specification file of [`references/ui.md`](references/ui.md) as its config file, and the gate's name.
+When the stop approved the UI properties gate, start one `gate-builder` ([`roles/gate-builder.md`](roles/gate-builder.md)) once the baseline builder has folded. Send it its branch and worktree, the specification file of `$DUNST/adoption/ui.md` as its config file, and the gate's name.
 
 **Done when** the full check exits 0 on the tip of the run's branch with the baseline in place, and `facts.md` holds the builder check and the builder slots.
 
@@ -137,39 +137,4 @@ Send what step 5 sends, with one change:
 
 **Done when** every place has folded, no module of today is left outside a place, every baseline count is zero, and the full check exits 0 and every pin compares equal on the tip.
 
-## 7. Close
-
-**Fan out.** Start all three kinds in one turn, since no two write the same file.
-
-- One `copy-scout` ([`roles/copy-scout.md`](roles/copy-scout.md)) for the whole repo. It is a reader.
-- One `carry-builder` ([`roles/carry-builder.md`](roles/carry-builder.md)) for every carry file.
-- Three `doc-builder`s ([`roles/doc-builder.md`](roles/doc-builder.md)) in a row on one branch, each started once the one before has answered, with the passes `prune`, `disclose` and `gate`. Each is more radical than the last and commits alone.
-
-Then start one `mover` per place the copy scout names as the home of a real copy.
-
-| Role            | Send                                                                                            | Why                                                                                |
-| --------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `copy-scout`    | The places of the layout map, and `copies.tsv` in the state folder as its rows file             | A copy is logic in two places, so the places are the scan's modules                |
-| `carry-builder` | Its branch and worktree, and the path of every `cuts/<module>/carry.tsv`                        | It writes each term and issue once, however many modules carried it                |
-| `doc-builder`   | Its branch and worktree, its pass, and for `gate` each message a gate scout quoted with its fix | A reviewer can keep the passes they agree with, since each is one commit           |
-| `mover`         | What step 5 sends, with the copies its place receives as its parts                              | It points every caller at the one home with its move script, as it moved the place |
-
-**Returns.** Each role's Answer: the real copies with their homes, the terms and issue drafts written, three doc commits, and each home's branch.
-
-**Root checks.** Check each item's evidence. The primary publishes the carry builder's drafts with **writing-good-tickets** and records the URLs. Fold returning branches, following step 5 for movers. Run the full check on the final tip.
-
-**Done when** each real copy has one home, every carry row names what was written for it, the three doc passes have folded, and the full check exits 0 on the tip.
-
-## 8. Probe and hand back
-
-Probe the repo as [`references/probes.md`](references/probes.md) says. A fresh `mover` fixes a fault in an exemplar, and a fresh `doc-builder` on the `gate` pass a fault in a doc. A fault in a gate goes under `## Waiting on you` with the probe's diff when no builder's fix holds.
-
-Once every probe passes, run every pin's compare on the tip a last time. Then run the finish command and commit its result, so the check runs each tool with no baseline.
-
-Then measure again. Run step 1's measure command on a fresh clone of the tip, with the layout's roots and the check command as its one run. It is the last run of the full check, and its JSON holds the numbers after.
-
-Reply with the numbers before beside the numbers after, which are source lines, test lines, the share of comment lines, the check's seconds against the time budget, and each rule's count. Then the layout map as built, each exemplar's path, each gate with its message, each rule off and each kept value with its reason, each real copy with its home, each registry that stays, each issue filed, each bug a builder met and kept, each probe's prompt with its result, and the landing the stop chose.
-
-Then open the PR the landing calls for.
-
-**Done when** every prompt's latest probe passes all five points, the full check exits 0 on a fresh clone of the tip with no baseline file, the check's seconds are within the time budget or your reply names what still exceeds it, and your reply holds the list above.
+Continue with [Close, probe and hand back](finish.md).

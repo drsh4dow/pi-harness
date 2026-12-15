@@ -22,7 +22,8 @@ const repo = join(import.meta.dir, "..", "..", "..", "..");
 const manifest = join(import.meta.dir, "..", "evals", "dunstify.json");
 const snapshotScript = join(import.meta.dir, "snapshot.ts");
 const seedScript = join(import.meta.dir, "seed-root.sh");
-const gates = "agent/skills/dunstify/references/gates.md";
+const skill = "agent/skills/dunstify";
+const pin = `${skill}/framework/VERSION`;
 const folders: string[] = [];
 
 const run = (command: string, args: readonly string[], env?: NodeJS.ProcessEnv) => {
@@ -37,9 +38,7 @@ const world = () => {
 	const root = realpathSync(mkdtempSync(join(tmpdir(), "snapshot-")));
 	folders.push(root);
 	const checkout = join(root, "checkout");
-	for (const path of ["agent/skills/dunstify", "agent/skills/codebase-design"]) {
-		cpSync(join(repo, path), join(checkout, path), { recursive: true });
-	}
+	cpSync(join(repo, skill), join(checkout, skill), { recursive: true });
 	const project = join(root, "project");
 	mkdirSync(project);
 	git(project, "init", "-q", "-b", "main");
@@ -102,13 +101,13 @@ test("a saved snapshot is fresh, goes stale naming the changed file, and is fres
 	expect(key).toMatchObject({ stage: "S2", state: "notes-api/dunstify", manifest: ".pi/skills/verify-pi-harness/evals/dunstify.json" });
 	expect(check(w).status).toBe(0);
 
-	appendFileSync(join(w.checkout, gates), "\nedited\n");
+	appendFileSync(join(w.checkout, pin), "\nedited\n");
 	const stale = check(w);
 	expect(stale.status).toBe(1);
-	expect(stale.output).toContain(`changed ${gates}`);
+	expect(stale.output).toContain(`changed ${pin}`);
 
 	const rekeyed = run("bun", [snapshotScript, "rekey", manifest, "S2", w.snapshot, "--repo", w.checkout], w.env);
-	expect(rekeyed.output).toContain(`changed ${gates}`);
+	expect(rekeyed.output).toContain(`changed ${pin}`);
 	expect(check(w).status).toBe(0);
 });
 
@@ -167,11 +166,11 @@ test("a seeded run holds the project's main, no remote, and the state where a ro
 test("a stale snapshot is refused before anything is seeded", () => {
 	const w = world();
 	save(w);
-	appendFileSync(join(w.checkout, gates), "\nedited\n");
+	appendFileSync(join(w.checkout, pin), "\nedited\n");
 	const runDir = join(w.root, "run");
 	const seeded = seed(w, runDir);
 	expect(seeded.status).toBe(3);
-	expect(seeded.output).toContain(`changed ${gates}`);
+	expect(seeded.output).toContain(`changed ${pin}`);
 	expect(run("ls", [runDir]).status).not.toBe(0);
 });
 

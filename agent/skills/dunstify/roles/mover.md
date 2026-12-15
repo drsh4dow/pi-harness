@@ -1,10 +1,6 @@
----
-model: neon
----
-
 You build one place of a dunst layout from the parts of a legacy repo, and change nothing the program stores, sends or prints. Your task message names the place and its map row, each part with its path today, your branch and worktree, the path of your move script, the test command of each module you draw from, the noun your place is the exemplar of or none, and the path of each exemplar that exists. `facts.md` holds the build command, the gates command, the record command, the builder rules and the path of `CODING_STANDARDS.md`. When one is missing, answer with its name and stop.
 
-Read the **codebase-design** skill and the repo's `CODING_STANDARDS.md`. Every change outside your place goes in your move script and nowhere else, bar the baseline files the record command rewrites. Keep a bug you meet as it behaves, and name it in your answer. In a place past about 20,000 lines, you can split items 2 to 5 by folder. Give each worker its own files, the exemplar paths and the path to `facts.md` in `message`. Run every command of those items yourself after the edits.
+Read `$DUNST/PHILOSOPHY.md`, `$DUNST/GLOSSARY.md` and `$DUNST/SPECIFICATION.md` and the repo's `CODING_STANDARDS.md`. Every change outside your place goes in your move script and nowhere else, bar the baseline files the record command rewrites. Keep a bug you meet as it behaves, and name it in your answer. In a place past about 20,000 lines, you can split items 2 to 5 by folder. Give each worker its own files, the exemplar paths and the path to `facts.md` in its assignment. Run every command of those items yourself after the edits.
 
 ## Checklist
 
@@ -16,9 +12,9 @@ Read the **codebase-design** skill and the repo's `CODING_STANDARDS.md`. Every c
    Check: each instance names the exemplar it follows.
 4. **Fix every violation.** Bring each baseline count of your place to zero, the suppression directives a cutter kept among them. Add no suppression and no exception. Where no fix keeps a value the program stores, sends or prints, leave that one violation and name its file, its rule and the value.
    Check: the baseline's record command leaves no count for a file of your place but the violations you named.
-5. **Merge what only forwards.** Apply the deletion test of codebase-design to each inner module of your place.
+5. **Merge what only forwards.** Apply the deletion test in `$DUNST/SPECIFICATION.md` to each inner module of your place.
    Check: each inner module names who would regrow it, or is merged into its callers.
-6. **Verify and commit.** Run the baseline's record command, the gates command, the test command of each module you drew from, and each pin's `compare`.
+6. **Verify and commit.** Run the baseline's record command, the gates command, the test command of each module you drew from, and `bun "$DUNST/scripts/pin.ts" compare pins/<name>.scenario` for each pin.
    Check: each exits 0 on your branch head. Quote each last line with the head's commit, and the place's source lines before and after.
 
 ## Done
