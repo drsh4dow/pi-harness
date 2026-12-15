@@ -212,8 +212,8 @@ Terms for the work the human hands the agent.
 - **Debt.** Something that behaves correctly but costs us again at every change or run: a workaround, a duplicate, a layer that only forwards, a slow check, a design nobody can justify. Not a **known limit**, which costs nothing until its case occurs.
   _Avoid_: tech debt, cruft
 - **Known limit.** A finding that is not a **fault**: it fails no acceptance criterion, gate, or doc line, no user in good faith has a path to it, and it does no harm that cannot be undone. The work leaves its case unbuilt, and the code rejects it loudly rather than answer wrongly. Not a **cut**, and not **debt**.
-- **Cut.** A finding whose fix keeps behavior and removes more production code than it adds: **debt** paid by deletion, such as duplicated logic, a module that fails the deletion test, a guard for an impossible case, dead code, or an option nobody asked for.
-- **Cut pass.** One worker that applies cuts across a **wave**'s combined diff. Subtraction is its whole task.
+- **Cut.** A finding whose fix keeps behavior and removes more code than it adds: **debt** paid by deletion, such as duplicated logic, a module that fails the deletion test, a guard for an impossible case, dead code, or an option nobody asked for.
+- **Cut pass.** A search for **cuts** across the combined diff of a change or a **wave**.
 - **Frontier.** The tickets whose blockers are all done.
 - **Wave.** The slices that were on the frontier together and have landed.
 - **One-way door.** A shape that is costly to undo once other work builds on it: a schema, a wire format, or an interface another slice builds on.

@@ -47,12 +47,13 @@ const shown = Effect.promise(() => stagedOnce);
 
 const byName = Order.mapInput(Order.String, ({ name }: { readonly name: string }) => name);
 
-test("capture both worker levels and the direct profile, without launching agy", () =>
+test("capture both worker levels and the direct profiles, without launching agy", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const { launches } = yield* shown;
 
 			const onPi = [
+				{ name: "code-reviewer", level: 2 },
 				{ name: "cold-reader", level: 2 },
 				{ name: "nested-worker", level: 3 },
 				{ name: "worker", level: 2 },

@@ -88,8 +88,8 @@ test.each([
 		starts: { model: neon, thinking: "xhigh", readOnly: false },
 	},
 	{
-		name: "the code-reviewer profile starts a read-only worker on antigravity",
-		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md` },
+		name: "the code-reviewer profile called with model neon stays read-only on antigravity",
+		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md`, model: "neon" },
 		starts: { model: neon, thinking: undefined, readOnly: true },
 	},
 	{
@@ -118,8 +118,8 @@ test.each([
 		starts: { model: "openai-codex/gpt-6.3-astra", thinking: undefined, readOnly: true },
 	},
 	{
-		name: "the code-reviewer profile called with model opus stays read-only on ultra-a/claude-opus-5-5",
-		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md`, model: "opus" },
+		name: "the code-reviewer profile starts a read-only worker on ultra-a/claude-opus-5-5",
+		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md` },
 		starts: { model: "ultra-a/claude-opus-5-5", thinking: undefined, readOnly: true },
 	},
 	{
@@ -208,7 +208,7 @@ const agentOf = (call: DelegateCall, level: 2 | 3) =>
 test.each([
 	{
 		name: "the read-only code-reviewer profile on neon",
-		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md` },
+		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md`, model: "neon" },
 		agent: Option.some("pi-read-only"),
 	},
 	{
