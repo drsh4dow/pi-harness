@@ -11,8 +11,8 @@ import * as Str from "effect/String";
 
 import { isAlive } from "#devtools/testing/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
-import { modelIdentity } from "./claude.ts";
 import { askNeon, neonIdentity } from "./neon.ts";
+import { astraIdentity, opusIdentity } from "./pi.ts";
 import { type Ask, Outcome, type Row, runCases, standard, workingTree } from "./run.ts";
 
 const inTest = <Value, Failure>(
@@ -133,7 +133,7 @@ const lettersOf = (rows: ReadonlyArray<Row>) =>
 		Arr.map(outcomes, Outcome.$match({ Answer: ({ letter, source }) => `${letter} ${source}`, NoAnswer: () => "-" })),
 	);
 
-test("a Neon answer and an Opus answer to the same call sit under different cache keys", () =>
+test("Neon, Opus and Astra answers to the same call sit under different cache keys", () =>
 	inTest(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -153,13 +153,15 @@ test("a Neon answer and an Opus answer to the same call sit under different cach
 					cache: { dir, model, reads: true },
 				});
 
-			const opusFirst = yield* run(opus, modelIdentity);
+			const opusFirst = yield* run(opus, opusIdentity);
 			const neonAfter = yield* run(neon.ask, neonIdentity);
-			const opusAgain = yield* run(opus, modelIdentity);
+			const astraAfter = yield* run(() => Effect.succeed("C"), astraIdentity);
+			const opusAgain = yield* run(opus, opusIdentity);
 
-			expect([lettersOf(opusFirst), lettersOf(neonAfter), lettersOf(opusAgain)]).toEqual([
+			expect(Arr.map([opusFirst, neonAfter, astraAfter, opusAgain], lettersOf)).toEqual([
 				["A live", "A live", "A live"],
 				["B live", "B live", "B live"],
+				["C live", "C live", "C live"],
 				["A cache", "A cache", "A cache"],
 			]);
 		}),

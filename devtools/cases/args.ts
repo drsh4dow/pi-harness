@@ -7,18 +7,15 @@ import * as Str from "effect/String";
 import { UsageError } from "#devtools/harness/index.ts";
 import { type Selection, type Side, type TrialPolicy, standard, strict, workingTree } from "./run.ts";
 
-const usage =
-	"usage: bun run cases [--strict] [--fresh] [--model opus|neon|both] [--base <git-ref>] [--all | <prompt-file>...]";
+const models = ["opus", "neon", "astra"] as const;
 
-type Model = "opus" | "neon";
+type Model = (typeof models)[number];
 
-const modelsOf = {
-	opus: ["opus"],
-	neon: ["neon"],
-	both: ["opus", "neon"],
-} as const satisfies Record<string, ReadonlyArray<Model>>;
+const usage = `usage: bun run cases [--strict] [--fresh] [--model ${Arr.join(models, "|")}|both] [--base <git-ref>] [--all | <prompt-file>...]`;
 
-const decodeModelChoice = Schema.decodeUnknownOption(Schema.Literals(["opus", "neon", "both"]));
+const decodeModelChoice = Schema.decodeUnknownOption(Schema.Literals([...models, "both"]));
+
+const modelsOf = (choice: Model | "both"): ReadonlyArray<Model> => (choice === "both" ? ["opus", "neon"] : [choice]);
 
 interface Request {
 	readonly policy: TrialPolicy;
@@ -66,8 +63,8 @@ const parsedOf = (args: ReadonlyArray<string>, parsed: Parsed): Effect.Effect<Pa
 		}
 
 		return Option.match(decodeModelChoice(value), {
-			onNone: () => misused("--model takes opus, neon or both"),
-			onSome: (choice) => parsedOf(after, { ...parsed, models: Option.some(modelsOf[choice]) }),
+			onNone: () => misused(`--model takes ${Arr.join(models, ", ")} or both (opus and neon)`),
+			onSome: (choice) => parsedOf(after, { ...parsed, models: Option.some(modelsOf(choice)) }),
 		});
 	}
 

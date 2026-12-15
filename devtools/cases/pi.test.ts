@@ -12,9 +12,10 @@ import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 
+import { fakeFetch } from "#devtools/testing/index.ts";
 import { type AccountId, accounts } from "#src/features/claude-accounts/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
-import { askClaude } from "./claude.ts";
+import { askAstra, askClaude, astraIdentity } from "./pi.ts";
 
 type Reply = (signal: AbortSignal) => Promise<Response>;
 
@@ -26,17 +27,20 @@ interface Asked {
 
 const tokenOf = (account: AccountId) => `sk-ant-oat01-${account}`;
 
-const oauth = (account: AccountId) => ({
+const oauth = (access: string) => ({
 	type: "oauth",
-	access: tokenOf(account),
+	access,
 	refresh: "refresh",
 	expires: Number.MAX_SAFE_INTEGER,
 });
 
+const claims = btoa('{"https://api.openai.com/auth":{"chatgpt_account_id":"test"}}');
+
 const credentials = {
-	"ultra-a": oauth("ultra-a"),
+	"openai-codex": oauth(`fake.${claims}.jwt`),
+	"ultra-a": oauth(tokenOf("ultra-a")),
 	"ultra-b": { type: "api_key", key: tokenOf("ultra-b") },
-	ent: oauth("ent"),
+	ent: oauth(tokenOf("ent")),
 };
 
 const sse = (text: string) =>
@@ -112,7 +116,7 @@ const served = (replies: Readonly<Record<AccountId, ReadonlyArray<Reply>>>) => {
 	return { fetch, asked: () => Arr.copy(asked) };
 };
 
-const askWith = Effect.fn("askWith")(function* (fetch: typeof globalThis.fetch) {
+const testAuth = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
 	const folder = yield* fs.makeTempDirectoryScoped();
 	const authPath = `${folder}/auth.json`;
@@ -121,8 +125,11 @@ const askWith = Effect.fn("askWith")(function* (fetch: typeof globalThis.fetch) 
 
 	yield* fs.writeFileString(authPath, json);
 
-	return yield* askClaude({ authPath, fetch });
+	return authPath;
 });
+
+const askWith = (fetch: typeof globalThis.fetch) =>
+	Effect.flatMap(testAuth, (authPath) => askClaude({ authPath, fetch }));
 
 const inTest = <Value, Failure>(
 	effect: Effect.Effect<Value, Failure, FileSystem.FileSystem | Scope.Scope>,
@@ -132,6 +139,57 @@ const inTest = <Value, Failure>(
 const call = { systemPrompt: "Rules of the house.", question: "Which line? Answer with one letter only.", trial: 0 };
 
 const accountsOf = (asked: ReadonlyArray<Asked>) => Arr.map(asked, ({ account }) => account);
+
+test("Astra asks Codex at high effort with the case prompt and returns only answer text", () =>
+	inTest(
+		Effect.gen(function* () {
+			const events = Arr.join(
+				[
+					'data: {"type":"response.output_item.done","output_index":0,"item":{"type":"reasoning","id":"reasoning","summary":[{"text":"Considering A"}]}}',
+					'data: {"type":"response.output_item.done","output_index":1,"item":{"type":"message","id":"msg","role":"assistant","content":[{"type":"output_text","text":"B"}]}}',
+					'data: {"type":"response.completed","response":{"status":"completed"}}',
+					"",
+				],
+				"\n\n",
+			);
+
+			const { fetch, requests } = fakeFetch(
+				() => new Response(events, { headers: { "content-type": "text/event-stream" } }),
+			);
+
+			const ask = yield* askAstra({ authPath: yield* testAuth, fetch });
+			const reply = yield* ask(call);
+			const [url, init] = requests[0] ?? [];
+			const body = init?.body;
+
+			const json = Predicate.isUint8Array(body)
+				? (yield* Effect.promise(() => Bun.zstdDecompress(body))).toString()
+				: body;
+
+			expect(reply).toBe("B");
+			expect(url).toBe("https://chatgpt.com/backend-api/codex/responses");
+			expect(json).toContain('"model":"gpt-6.3-astra"');
+			expect(json).toContain('"effort":"high"');
+			expect(json).toContain(call.systemPrompt);
+			expect(json).toContain(call.question);
+			expect(astraIdentity).toContain("openai-codex/gpt-6.3-astra, reasoning high");
+		}),
+	));
+
+test("a Codex rejection fails the Astra call without trying another model", () =>
+	inTest(
+		Effect.gen(function* () {
+			const { fetch, requests } = fakeFetch(() =>
+				Response.json({ error: { message: "model unavailable" } }, { status: 400 }),
+			);
+
+			const ask = yield* askAstra({ authPath: yield* testAuth, fetch });
+			const failure = yield* Effect.flip(ask(call));
+
+			expect(failure.message).toContain("model unavailable");
+			expect(requests.length).toBe(1);
+		}),
+	));
 
 test("a reply streamed from the mechanical alias's account returns its text, asked with the prompt at low effort", () =>
 	inTest(

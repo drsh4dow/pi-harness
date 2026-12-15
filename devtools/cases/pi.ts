@@ -1,4 +1,4 @@
-import type { AssistantMessage, SimpleStreamOptions } from "@earendil-works/pi-ai";
+import { type AssistantMessage, type Provider, contentText } from "@earendil-works/pi-ai";
 import { type CreateModelRuntimeOptions, ModelRuntime } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
@@ -25,20 +25,27 @@ type Turn =
 	| { readonly kind: "send"; readonly account: AccountId }
 	| { readonly kind: "wait"; readonly until: DateTime.Utc };
 
-const { provider: home, id: modelId } = aliases.opus;
+type Connection = Pick<CreateModelRuntimeOptions, "authPath"> & { readonly fetch?: typeof globalThis.fetch };
+
+const opus = { ...aliases.opus, request: { maxTokens: 1024, reasoning: "low" } } as const;
+const astra = { ...aliases.astra, request: { reasoning: "high", transport: "sse" } } as const;
+
+type Model = typeof opus | typeof astra;
+
+const identityOf = ({ provider, id, request }: Model) => {
+	const options = Rec.toEntries<string, string | number>(request);
+
+	return Arr.join([`${provider}/${id}`, ...Arr.map(options, ([name, value]) => `${name} ${String(value)}`)], ", ");
+};
+
+export const opusIdentity = identityOf(opus);
+export const astraIdentity = identityOf(astra);
 
 const order = Arr.dedupe(
 	Arr.prepend(
 		Arr.map(accounts, ({ id }) => id),
-		home,
+		opus.provider,
 	),
-);
-
-const request = { maxTokens: 1024, reasoning: "low" } as const satisfies SimpleStreamOptions;
-
-export const modelIdentity = Arr.join(
-	[`${home}/${modelId}`, ...Arr.map(Rec.toEntries(request), ([name, value]) => `${name} ${String(value)}`)],
-	", ",
 );
 
 const turnOf = (limits: Limits, now: DateTime.Utc): Turn => {
@@ -59,37 +66,27 @@ const limitedSince = (limits: Limits, account: AccountId, sentAt: DateTime.Utc) 
 const answerOf = (reply: AssistantMessage) =>
 	reply.stopReason === "error" || reply.stopReason === "aborted"
 		? Effect.fail({ message: reply.errorMessage ?? reply.stopReason })
-		: Effect.succeed(
-				Arr.join(
-					Arr.flatMap(reply.content, (block) => (block.type === "text" ? [block.text] : [])),
-					"",
-				),
-			);
+		: Effect.succeed(contentText(reply.content, ""));
 
-export const askClaude = Effect.fn("askClaude")(function* ({
-	fetch = globalThis.fetch,
-	...auth
-}: Pick<CreateModelRuntimeOptions, "authPath"> & { readonly fetch?: typeof globalThis.fetch }) {
-	const limits = MutableRef.make<Limits>(new Map());
-
-	const limit = (account: AccountId, back: DateTime.Utc) => {
-		MutableRef.update(limits, (current) => new Map(current).set(account, back));
-	};
-
+const sender = Effect.fn("sender")(function* (
+	{ fetch = globalThis.fetch, ...auth }: Connection,
+	{ id, request }: Model,
+	providers: ReadonlyArray<Provider> = [],
+) {
 	const runtime = yield* Effect.acquireRelease(
 		Effect.promise(() => ModelRuntime.create({ ...auth, modelsPath: Function.constNull() })),
 		(created) => Effect.promise(() => created.settleCredentialWrites()),
 	);
 
-	for (const provider of accountProviders(limit)) {
+	for (const provider of providers) {
 		runtime.registerNativeProvider(provider);
 	}
 
 	yield* Effect.promise(() => runtime.listCredentials());
 
-	const send = Effect.fn("send")(function* (account: AccountId, { systemPrompt, question }: Call) {
-		const model = yield* Effect.mapError(Effect.fromNullishOr(runtime.getModel(account, modelId)), () => ({
-			message: `${account} has no ${modelId}`,
+	return Effect.fn("send")(function* (provider: string, { systemPrompt, question }: Call) {
+		const model = yield* Effect.mapError(Effect.fromNullishOr(runtime.getModel(provider, id)), () => ({
+			message: `${provider} has no ${id}`,
 		}));
 
 		const timestamp = yield* Clock.currentTimeMillis;
@@ -97,9 +94,26 @@ export const askClaude = Effect.fn("askClaude")(function* ({
 
 		return yield* Effect.tryPromise({
 			try: (signal) => runtime.completeSimple(model, context, { ...request, fetch, signal }),
-			catch: (cause) => ({ message: `${account}: ${String(cause)}` }),
+			catch: (cause) => ({ message: `${provider}: ${String(cause)}` }),
 		});
 	});
+});
+
+export const askAstra = Effect.fn("askAstra")(function* (connection: Connection) {
+	const send = yield* sender(connection, astra);
+	const ask: Ask<never> = (call) => Effect.flatMap(send(astra.provider, call), answerOf);
+
+	return ask;
+});
+
+export const askClaude = Effect.fn("askClaude")(function* (connection: Connection) {
+	const limits = MutableRef.make<Limits>(new Map());
+
+	const limit = (account: AccountId, back: DateTime.Utc) => {
+		MutableRef.update(limits, (current) => new Map(current).set(account, back));
+	};
+
+	const send = yield* sender(connection, opus, accountProviders(limit));
 
 	const ask: Ask<never> = (call) =>
 		Effect.gen(function* () {
