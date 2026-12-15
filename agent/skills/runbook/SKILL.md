@@ -7,7 +7,7 @@ description: "Write, check or execute a reproducible operational procedure."
 
 A **runbook** is a reproducible operational procedure for a person or an authorized agent. Review is not permission to execute. Check authority for the target and actions separately, then run only the version whose sha256 the reviewer's PASS names.
 
-Match preparation to risk. A routine read may need just one step: the command, its logged output and a stop condition. For writes, include read-back, recovery after interruption and how to undo the change or who decides if it cannot be undone. Rehearse consequential writes and their read-backs outside production when practical.
+Match preparation to risk. A routine read may need just one step: the command, its logged output and a stop condition. For writes, include read-back, recovery after interruption and how to undo the change or who decides if it cannot be undone.
 
 During execution, compare each result with the expected output. On a mismatch follow the matching `Else` branch or stop and report it. After an uncertain write, read back the state before retrying or undoing anything.
 
@@ -17,8 +17,8 @@ During execution, compare each result with the expected output. On a mismatch fo
 
 1. Copy [`templates/runbook.md`](templates/runbook.md) into the case folder as `runbook.md`. Keep every `##` heading and add none. Words after a heading's name are free, so `## Setup (every step)` counts as Setup.
 2. Write each helper, such as a read's SQL or a script, into the case folder. A read prints only id prefixes, enum words, staff logins, times, hashes, booleans and lengths.
-3. Record authorized reads on the target using read-only access. For a rehearsal, run the write and subsequent reads on a representative test stack, such as a container seeded like `scripts/example/local-stack.sql`. Use `rec <log> <command>` (Setup defines `rec`) to record each command and its output in `runs/` in the case folder.
-4. If rehearsal is impractical or disproportionate, cite a logged precedent for the same write path and read-back. Name the data it ran on and what differs. The log must show the step's command with Setup's variables pointing at that data. Without evidence, stop rather than guess the output.
+3. Record authorized reads on the target using read-only access. Rehearse consequential writes and subsequent reads outside production on a representative test stack, such as a container seeded like `scripts/example/local-stack.sql`. Use `rec <log> <command>` (Setup defines `rec`) to save each command and its output in `runs/`.
+4. If rehearsal is impractical or disproportionate, cite a logged precedent for the same write path and read-back, naming the data it ran on and what differs. The log must show the step's command with Setup's variables pointing at that data. Without evidence, stop rather than guess.
 5. Paste each expected output from its log into an `expect from=runs/<log>` block. Cite a different log from the one the step's `rec` line writes during execution (`runs/1-gate.log`, not `runs/1-gate.prod.log`), since `rec` overwrites its log. Write each value that will differ as a placeholder, `<name>` for one value and `…` for elided text. Every other character stays as the log has it.
 6. Paste `sha256sum` of every file in the case folder and its subfolders, `runbook.md` and `runs/` aside, into the Preconditions `sha256` block.
 7. Run `scripts/runbook-check --columns <map.json> runbook.md`, which needs Python 3.10 or later. Fix what each problem line names, redo step 6 for each file you changed, and run it again. `scripts/runbook-check --columns <map.json> <file>.sql` checks one SQL file alone. Done when it prints nothing and exits 0. Put that command, its `exit=0` and the runbook's sha256 in the review request.
