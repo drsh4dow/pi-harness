@@ -82,7 +82,7 @@ const listBlock = (tag: string, paths: ReadonlyArray<string>) => {
 	}
 
 	const omitted = paths.length - visible.length;
-	const note = omitted === 0 ? "" : `\n[${String(omitted)} paths omitted; full list in session compaction details]`;
+	const note = omitted === 0 ? "" : `\n[paths omitted: ${String(omitted)}; full list in session compaction details]`;
 
 	return `<${tag}>\n${Arr.join(Arr.sort(visible, Order.String), "\n")}${note}\n</${tag}>`;
 };
