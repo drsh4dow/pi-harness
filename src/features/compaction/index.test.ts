@@ -175,9 +175,36 @@ test.each(agySessions)(
 		),
 );
 
+test("long file histories keep whole recent paths in context and the full inventory in the session", () =>
+	run(
+		Effect.gen(function* () {
+			const session = sessionWithTask();
+			const paths = Arr.makeBy(700, (index) => `src/old/${String(index)}/component.ts`);
+			const written = Arr.map(paths, (path) => `${path}x`);
+			const { ctx } = answering(reply({ text: "Before." }), reply({ text: "Now." }));
+
+			const step = (fileOps: ReturnType<typeof ops>) =>
+				compact({ env: delegateEnv, event: eventFor({ session, fileOps }), ctx });
+
+			const entry = yield* step(ops({ read: paths, written }));
+
+			record({ session, entry });
+
+			const { summary, details } = yield* step(ops({ read: ["src/old/699/component.ts"], edited: ["z/new.ts"] }));
+
+			expect(summary.length).toBeLessThan(12_500);
+			expect(summary).toContain(task);
+			expect(summary).toContain("\nsrc/old/699/component.ts\n");
+			expect(summary).toContain("\nz/new.ts\n");
+			expect(summary).toContain("omitted");
+			expect(details.readFiles).toHaveLength(700);
+			expect(details.modifiedFiles).toHaveLength(701);
+		}),
+	));
+
 const fed = (narrative: string) => `<previous-narrative>\n${narrative}\n</previous-narrative>`;
 
-test("three compactions keep the union of their file lists and feed each narrative, alone, to the next", () =>
+test("three compactions keep all paths by most recent batch and feed each narrative, alone, to the next", () =>
 	run(
 		Effect.gen(function* () {
 			const session = sessionWithTask();
@@ -214,7 +241,7 @@ test("three compactions keep the union of their file lists and feed each narrati
 				),
 			}).toEqual({
 				narratives,
-				files: { readFiles: ["c.ts", "e.ts"], modifiedFiles: ["a.ts", "b.ts", "d.ts"] },
+				files: { readFiles: ["e.ts", "c.ts"], modifiedFiles: ["a.ts", "b.ts", "d.ts"] },
 				fedPrior: [
 					[false, false],
 					[true, false],
