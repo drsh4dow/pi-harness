@@ -15,6 +15,8 @@ const start = "Start the flaky worker.";
 
 const resumed = "The provider works again.";
 
+const followUp = "Check the new constraint.";
+
 const Outcome = Schema.Struct({ status: Schema.String, reason: Schema.optionalKey(Schema.String) });
 
 const Details = Schema.Struct({
@@ -46,7 +48,8 @@ const startWorker = delegate({
 const continued = (last: string) =>
 	Option.match(Option.fromNullishOr(/continues "(?<ref>[^"]+)"/u.exec(last)?.groups?.["ref"]), {
 		onNone: () => Turn.Text({ text: `no ref to continue in: ${last}` }),
-		onSome: (ref) => delegate({ continues: ref }),
+		onSome: (ref) =>
+			delegate(Str.startsWith(followUp)(last) ? { continues: ref, message: followUp } : { continues: ref }),
 	});
 
 const rootTurn = (last: string) => {
@@ -54,7 +57,9 @@ const rootTurn = (last: string) => {
 		return startWorker;
 	}
 
-	return Str.startsWith(resumed)(last) ? continued(last) : Turn.Text({ text: "noted" });
+	return Str.startsWith(resumed)(last) || Str.startsWith(followUp)(last)
+		? continued(last)
+		: Turn.Text({ text: "noted" });
 };
 
 const model = scripted({
@@ -63,7 +68,7 @@ const model = scripted({
 			return rootTurn(last);
 		}
 
-		return last === task ? providerDown : Turn.Text({ text: "ok" });
+		return last === task ? providerDown : Turn.Text({ text: last === followUp ? "" : "ok" });
 	},
 });
 
@@ -95,6 +100,8 @@ const continuedWake = (run: Run, failed: typeof Details.Type) =>
 			done.outcome.status === "done" && done.session === failed.session && done.ref !== failed.ref,
 			`the second wake is done under the same name and session ${failed.session} (it is ${done.outcome.status} on ${done.session})`,
 		);
+
+		return done;
 	});
 
 const bothRunsInOneFile = (run: Run, session: string) =>
@@ -138,7 +145,22 @@ scenario({
 			const failed = yield* failedWake(run);
 
 			yield* run.root.prompt(`${resumed} ${failed.next}`, "1 minute");
-			yield* continuedWake(run, failed);
+
+			const done = yield* continuedWake(run, failed);
+
 			yield* bothRunsInOneFile(run, failed.session);
+			yield* run.root.prompt(`${followUp} continues "${done.ref}"`, "1 minute");
+
+			const silent = yield* nthWake(run, 3);
+
+			yield* run.say(silent);
+			yield* run.check(
+				Arr.some(model.asked(), ({ task, last }) => task === workerTask && last === followUp),
+				"the worker received the follow-up and returned empty text",
+			);
+			yield* run.check(
+				silent.session === done.session && silent.outcome.status === "failed" && silent.outcome.reason === "exited",
+				"the empty follow-up fails instead of returning the previous answer",
+			);
 		}),
 });

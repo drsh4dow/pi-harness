@@ -23,7 +23,7 @@ import {
 	type LedgerError,
 	type LiveWork,
 	MonotonicNanos,
-	type NotContinuable,
+	NotContinuable,
 	type Settled,
 	type SpawnError,
 	type StartError,
@@ -288,10 +288,17 @@ export const ledgerLayer = (
 			return {
 				start: (request) => start(kit, request),
 				continuation: (request) =>
-					kit.state.pipe(
-						SubscriptionRef.get,
-						Effect.flatMap((state) => Effect.fromResult(continuationOf(state)(request))),
-					),
+					Effect.gen(function* () {
+						const state = yield* SubscriptionRef.get(kit.state);
+						const next = yield* Effect.fromResult(continuationOf(state)(request));
+
+						const childSession = yield* Effect.mapError(
+							kit.sessions.forContinuation(next.childSession),
+							({ why }) => NotContinuable.make({ ref: request.ref, why: `cannot read its session: ${why}` }),
+						);
+
+						return { ...next, childSession };
+					}),
 				group: (request) => attempt(kit, (current) => Transitions.group(current, request)),
 				cancel: (refs) => attempt(kit, (current) => Transitions.cancel(current, refs)),
 				runStarted: Effect.asVoid(apply(kit, Transitions.runStarted)),

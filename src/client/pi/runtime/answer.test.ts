@@ -106,6 +106,34 @@ test("an answer whose entry the child edited reads as edited, so the text it rep
 		}).pipe(Effect.provide(piSessions)),
 	));
 
+test("a continuation keeps its last visible answer across compaction and a wake, even when its prompt was compacted", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const sessions = yield* PiSessions;
+			const manager = SessionManager.create(scratch, scratch);
+			const id = manager.getSessionId();
+
+			manager.appendMessage({ role: "user", content: "Review it.", timestamp: 0 });
+			manager.appendMessage(assistantReply({ text: "old answer", stopReason: "stop" }));
+
+			const next = yield* sessions.forContinuation({ id, cwd: scratch, dir: scratch });
+
+			manager.appendMessage({ role: "user", content: "Review it again.", timestamp: 1 });
+
+			const answer = manager.appendMessage(assistantReply({ text: "new answer", stopReason: "stop" }));
+
+			manager.appendCompaction("Review in progress", answer, 5000);
+			manager.appendCustomMessageEntry("owned-work", "checks passed", true);
+			manager.appendMessage(assistantReply({ text: "", stopReason: "stop" }));
+
+			const reply = yield* sessions.readAnswer(next);
+
+			expect(reply).toEqual(
+				Option.some(ChildReply.Answered({ text: "new answer", file: `${scratch}/${id}.answer.md` })),
+			);
+		}).pipe(Effect.provide(piSessions)),
+	));
+
 test("a child whose last call ended on a provider error answers with that error", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {

@@ -193,9 +193,25 @@ const keptSelection = Drive({
 		}),
 });
 
+const silentContinuation = (output: string, ending: Act): Row => ({
+	name: `a continuation that exits cleanly with ${output} never delivers the previous run's answer`,
+	role: "root",
+	acts: [
+		runs,
+		Start({ kind: "delegate", name: "reviewer" }),
+		Answer({ terminal: "t1", text: "old checks passed", end: exit(0) }),
+		TurnEnds({ expect: "continue: delegate-1 done: old checks passed" }),
+		Start({ kind: "delegate", continues: "delegate-1", message: "Check new constraint" }),
+		ending,
+		TurnEnds({ expect: "continue: delegate-2 failed: exited" }),
+	],
+});
+
 const rows: ReadonlyArray<Row> = [
 	continuedOnceSettledBy("its wait", waited),
 	continuedOnceSettledBy("its cancel", cancelled),
+	silentContinuation("empty text", Answer({ terminal: "t2", text: "", end: exit(0) })),
+	silentContinuation("no new entries", End({ terminal: "t2", end: exit(0) })),
 	{
 		name: "a delegate that failed on a provider error wakes with a next that names its continuation, and nothing runs it again until the parent continues it, by default after checking its last tool call",
 		role: "root",

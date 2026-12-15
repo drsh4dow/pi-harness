@@ -7,7 +7,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { writeAtomic } from "#src/client/files/index.ts";
@@ -16,16 +15,9 @@ import {
 	ChildReply,
 	PiSessions,
 	type SessionAddress,
+	SessionUnreadable,
 	SessionUnwritable,
 } from "#src/client/pi/sessions/index.ts";
-
-class SessionUnreadable extends Schema.TaggedError<SessionUnreadable, { readonly brand: unique symbol }>()(
-	"SessionUnreadable",
-	{
-		id: Schema.String,
-		why: Schema.String,
-	},
-) {}
 
 const assistantOf = (message: AgentMessage) => (message.role === "assistant" ? Option.some(message) : Option.none());
 
@@ -40,18 +32,24 @@ const replyOf = (messages: ReadonlyArray<AssistantMessage>, file: string): Optio
 		),
 	);
 
-const assistantMessages = (file: string, dir: string) => {
-	const { messages } = SessionManager.open(file, dir).buildSessionProjection();
+const readSession = <Value>({ cwd, id, dir }: SessionAddress, read: (session: SessionManager | undefined) => Value) =>
+	Effect.try({
+		try: () => {
+			const file = SessionManager.findById(cwd, id, dir);
 
-	return Arr.getSomes(Arr.map(messages, assistantOf));
+			return read(file === undefined ? undefined : SessionManager.open(file, dir));
+		},
+		catch: (cause) => SessionUnreadable.make({ id, why: String(cause) }),
+	});
+
+const lastReply = ({ dir, id, previousEntries = 0 }: SessionAddress, session: SessionManager) => {
+	const appended = Arr.drop(session.getEntries(), previousEntries);
+	const current = new Set(Arr.map(appended, (entry) => entry.id));
+	const { entries } = session.buildSessionProjection();
+	const messages = Arr.flatMap(entries, (entry) => (current.has(entry.sourceEntry.id) ? entry.messages : []));
+
+	return replyOf(Arr.getSomes(Arr.map(messages, assistantOf)), `${dir}/${id}.answer.md`);
 };
-
-const answerFileOf = ({ dir, id }: Pick<SessionAddress, "dir" | "id">) => `${dir}/${id}.answer.md`;
-
-const lastReply = ({ cwd, id, dir }: SessionAddress) =>
-	Option.flatMap(Option.fromUndefinedOr(SessionManager.findById(cwd, id, dir)), (file) =>
-		replyOf(assistantMessages(file, dir), answerFileOf({ dir, id })),
-	);
 
 const branchOf = ({ source, dir, leaf, note }: BranchRequest) => {
 	const manager = SessionManager.open(source, dir);
@@ -90,11 +88,12 @@ export const piSessionsLayer = Layer.effect(
 					try: () => branchOf(request),
 					catch: (cause) => SessionUnwritable.make({ source: request.source, why: String(cause) }),
 				}),
+			forContinuation: (session) =>
+				readSession(session, (manager) => ({ ...session, previousEntries: manager?.getEntryCount() ?? 0 })),
 			readAnswer: (session) =>
-				Effect.try({
-					try: () => lastReply(session),
-					catch: (cause) => SessionUnreadable.make({ id: session.id, why: String(cause) }),
-				}).pipe(
+				readSession(session, (manager) =>
+					manager === undefined ? Option.none() : lastReply(session, manager),
+				).pipe(
 					Effect.tapError(Effect.logWarning),
 					Effect.orElseSucceed(Option.none),
 					Effect.tap((reply) => reply.pipe(Option.toArray, Effect.forEach(keep))),
