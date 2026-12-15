@@ -12,8 +12,8 @@ import * as Str from "effect/String";
 import { runMain, stopped } from "#devtools/harness/index.ts";
 import { requestOf } from "./args.ts";
 import { cases } from "./cases/index.ts";
-import { askClaude, modelIdentity } from "./claude.ts";
 import { askNeon, neonIdentity } from "./neon.ts";
+import { askAstra, askClaude, astraIdentity, opusIdentity } from "./pi.ts";
 import { type Ask, Outcome, type Row, type Selection, type Side, casesFor, exitCodeOf, runCases } from "./run.ts";
 
 const root = Str.replace(/\/devtools\/cases$/u, "")(import.meta.dirname);
@@ -93,7 +93,8 @@ const program = Effect.gen(function* () {
 	}) => runCases({ root, cases: chosen, sides, policy, ask, concurrency, cache: { dir, model, reads: !fresh } });
 
 	const runs = {
-		opus: Effect.flatMap(askClaude({}), (ask) => runOn({ ask, concurrency: 40, model: modelIdentity })),
+		astra: Effect.flatMap(askAstra({}), (ask) => runOn({ ask, concurrency: 6, model: astraIdentity })),
+		opus: Effect.flatMap(askClaude({}), (ask) => runOn({ ask, concurrency: 40, model: opusIdentity })),
 		neon: Effect.flatMap(askNeon({}), (ask) => runOn({ ask, concurrency: 6, model: neonIdentity })),
 	};
 

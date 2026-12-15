@@ -45,15 +45,27 @@ test("named files select by file, and --all selects every case", () =>
 		}),
 	));
 
-test("--model picks opus, neon or both, and opus alone by default", () =>
+test("--model picks astra, opus, neon or both opus and neon, and defaults to opus", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const requests = yield* Effect.forEach(
-				[[], ["--model", "opus"], ["--model", "neon", "a.md"], ["a.md", "--model", "both"]],
+				[
+					[],
+					["--model", "opus"],
+					["--model", "neon", "a.md"],
+					["a.md", "--model", "both"],
+					["--model", "astra", "--all"],
+				],
 				requestOf,
 			);
 
-			expect(Arr.map(requests, ({ models }) => models)).toEqual([["opus"], ["opus"], ["neon"], ["opus", "neon"]]);
+			expect(Arr.map(requests, ({ models }) => models)).toEqual([
+				["opus"],
+				["opus"],
+				["neon"],
+				["opus", "neon"],
+				["astra"],
+			]);
 		}),
 	));
 
@@ -61,7 +73,7 @@ test("--model with no value, an unknown value, or given twice is a usage error",
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const errors = yield* Effect.forEach(
-				[["--model"], ["--model", "astra"], ["--model", "--all"], ["--model", "opus", "--model", "neon"]],
+				[["--model"], ["--model", "unknown"], ["--model", "--all"], ["--model", "opus", "--model", "neon"]],
 				(argv) => Effect.flip(requestOf(argv)),
 			);
 
