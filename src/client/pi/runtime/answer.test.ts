@@ -106,6 +106,27 @@ test("an answer whose entry the child edited reads as edited, so the text it rep
 		}).pipe(Effect.provide(piSessions)),
 	));
 
+test("a late reply from a cancelled worker cannot answer its continuation", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const sessions = yield* PiSessions;
+			const manager = SessionManager.create(scratch, scratch);
+
+			manager.appendMessage({ role: "user", content: "Review it.", timestamp: 0 });
+			manager.appendMessage(assistantReply({ text: "Checking.", stopReason: "toolUse" }));
+
+			const next = yield* sessions.forContinuation({ id: manager.getSessionId(), cwd: scratch, dir: scratch });
+
+			manager.appendMessage(assistantReply({ text: "Incomplete finding", stopReason: "aborted" }));
+			manager.appendMessage({ role: "user", content: "Finish the review.", timestamp: 1 });
+			manager.appendMessage(assistantReply({ text: "", stopReason: "stop" }));
+
+			const reply = yield* sessions.readAnswer(next);
+
+			expect(reply).toEqual(Option.none());
+		}).pipe(Effect.provide(piSessions)),
+	));
+
 test("a continuation keeps its last visible answer across compaction and a wake, even when its prompt was compacted", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
