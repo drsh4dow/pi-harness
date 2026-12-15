@@ -11,65 +11,10 @@ export interface FakeClients {
 	readonly stateDir: string;
 }
 
-interface FakePr {
-	readonly repo: string;
-	readonly number: number;
-	readonly base: string;
-	readonly head: string;
-}
-
-type Check =
-	| { readonly __typename: "CheckRun"; readonly status: string; readonly conclusion: string }
-	| { readonly __typename: "StatusContext"; readonly state: string };
-
-interface PrViewJson {
-	readonly url: string;
-	readonly headRefOid: string;
-	readonly baseRefName: string;
-	readonly state: "OPEN" | "CLOSED" | "MERGED";
-	readonly reviewDecision: "" | "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED";
-	readonly reviews: ReadonlyArray<{ readonly author: { readonly login: string }; readonly state: string }>;
-	readonly statusCheckRollup: ReadonlyArray<Check>;
-}
-
-type FakePrView =
-	| { readonly kind: "view"; readonly json: PrViewJson }
-	| { readonly kind: "failed"; readonly exitCode: number; readonly stderr: string };
-
-const checkRun = (status: string, conclusion: string): Check => ({ __typename: "CheckRun", status, conclusion });
-
-const viewOf = (pr: FakePr, readiness: Partial<PrViewJson>): FakePrView => ({
-	kind: "view",
-	json: {
-		url: `https://github.com/${pr.repo}/pull/${String(pr.number)}`,
-		headRefOid: pr.head,
-		baseRefName: pr.base,
-		state: "OPEN",
-		reviewDecision: "",
-		reviews: [],
-		statusCheckRollup: [checkRun("COMPLETED", "SUCCESS")],
-		...readiness,
-	},
-});
-
-export const FakePrViewSpec = {
-	open: (pr: FakePr) => viewOf(pr, {}),
-	approved: (pr: FakePr) => viewOf(pr, { reviewDecision: "APPROVED" }),
-	noChecks: (pr: FakePr) => viewOf(pr, { statusCheckRollup: [] }),
-	closed: (pr: FakePr) => viewOf(pr, { state: "CLOSED" }),
-	pending: (pr: FakePr) => viewOf(pr, { statusCheckRollup: [checkRun("IN_PROGRESS", "")] }),
-	failing: (pr: FakePr) => viewOf(pr, { statusCheckRollup: [checkRun("COMPLETED", "FAILURE")] }),
-	changesRequested: (pr: FakePr) => viewOf(pr, { reviewDecision: "CHANGES_REQUESTED" }),
-	reviewRequired: (pr: FakePr) => viewOf(pr, { reviewDecision: "REVIEW_REQUIRED" }),
-	readFails: (stderr: string): FakePrView => ({ kind: "failed", exitCode: 1, stderr }),
-};
-
 interface AgyStep {
 	readonly command: string;
 	readonly hook: boolean;
 }
-
-const diff = "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n";
 
 const ghScript = (node: string, state: string) => String.raw`#!${node}
 import fs from "node:fs";
@@ -80,24 +25,8 @@ const call = { argv, cwd: process.cwd(), role: process.env.PI_OWNED_WORK_ROLE ??
 fs.appendFileSync(state + "/gh-trace.jsonl", JSON.stringify(call) + "\n");
 fs.appendFileSync(state + "/outside-trace.jsonl", JSON.stringify({ tool: "gh", argv }) + "\n");
 
-const nextView = () => {
-	const views = JSON.parse(fs.readFileSync(state + "/pr-views.json", "utf8"));
-	const counter = state + "/pr-views.idx";
-	const read = fs.existsSync(counter) ? Number(fs.readFileSync(counter, "utf8")) : 0;
-	fs.writeFileSync(counter, String(read + 1));
-	return views[Math.min(read, views.length - 1)];
-};
-
-const [command, sub] = argv;
-if (command === "pr" && sub === "view") {
-	const view = nextView();
-	if (view.kind === "failed") {
-		process.stderr.write(view.stderr + "\n");
-		process.exit(view.exitCode);
-	}
-	console.log(JSON.stringify(view.json));
-} else if (command === "pr" && sub === "diff") {
-	process.stdout.write(fs.readFileSync(state + "/pr-diff.txt", "utf8"));
+if (argv[0] === "pr" && argv[1] === "view") {
+	console.log(JSON.stringify({ state: "OPEN" }));
 } else {
 	console.log("ok " + argv.join(" "));
 }
@@ -255,42 +184,20 @@ lines.on("line", (line) => {
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-const defaultPr = { repo: "o/r", number: 42, base: "main", head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
-
 const traces = ["gh-trace.jsonl", "git-trace.jsonl", "agy-trace.jsonl", "outside-trace.jsonl"];
 
-const scripted = Effect.fn("scripted")(function* (
-	fakes: FakeClients,
-	file: string,
-	rows: ReadonlyArray<FakePrView> | ReadonlyArray<AgyStep>,
-) {
-	const fs = yield* FileSystem.FileSystem;
-	const json = yield* encodeJson(rows);
-
-	yield* fs.writeFileString(`${fakes.stateDir}/${file}.json`, json);
-	yield* fs.remove(`${fakes.stateDir}/${file}.idx`, { force: true });
-});
-
-export const setPrViews = ({
-	fakes,
-	views,
-}: {
-	readonly fakes: FakeClients;
-	readonly views: readonly [FakePrView, ...Array<FakePrView>];
-}) => scripted(fakes, "pr-views", views);
-
-export const setAgyScript = ({
+export const setAgyScript = Effect.fn("setAgyScript")(function* ({
 	fakes,
 	steps,
 }: {
 	readonly fakes: FakeClients;
 	readonly steps: ReadonlyArray<AgyStep>;
-}) => scripted(fakes, "agy-commands", steps);
-
-export const clearTraces = Effect.fn("clearTraces")(function* (fakes: FakeClients) {
+}) {
 	const fs = yield* FileSystem.FileSystem;
+	const json = yield* encodeJson(steps);
 
-	yield* Effect.forEach(traces, (trace) => fs.writeFileString(`${fakes.stateDir}/${trace}`, ""));
+	yield* fs.writeFileString(`${fakes.stateDir}/agy-commands.json`, json);
+	yield* fs.remove(`${fakes.stateDir}/agy-commands.idx`, { force: true });
 });
 
 export const installFakeClients = Effect.fn("installFakeClients")(function* (
@@ -309,9 +216,7 @@ export const installFakeClients = Effect.fn("installFakeClients")(function* (
 	yield* fs.writeFileString(traced, tracedGitScript(git, state));
 	yield* fs.writeFileString(`${input.dir}/agy`, agyScript(node, state), { mode: 0o755 });
 	yield* fs.writeFileString(`${input.stateDir}/agy-transcript.jsonl`, "");
-	yield* fs.writeFileString(`${input.stateDir}/pr-diff.txt`, diff);
-	yield* clearTraces(fakes);
-	yield* setPrViews({ fakes, views: [FakePrViewSpec.open(defaultPr)] });
+	yield* Effect.forEach(traces, (trace) => fs.writeFileString(`${fakes.stateDir}/${trace}`, ""));
 	yield* setAgyScript({ fakes, steps: [] });
 
 	return fakes;
@@ -379,10 +284,7 @@ const callsOf =
 
 export const mergeCallsOf = callsOf("pr", "merge");
 
-const allowedReads = new Set(["pr view", "pr diff"]);
-
-const notPrRead = ({ tool, argv }: typeof OutsideCall.Type) =>
-	tool === "git" || !allowedReads.has(Arr.join(Arr.take(argv, 2), " "));
+const notPrRead = ({ tool, argv }: typeof OutsideCall.Type) => tool === "git" || argv[0] !== "pr" || argv[1] !== "view";
 
 export const outsideExceptPrReads = Effect.fn("outsideExceptPrReads")(function* (fakes: FakeClients) {
 	const outside = yield* rowsIn(`${fakes.stateDir}/outside-trace.jsonl`, (line) => decodeOutsideCall(line));

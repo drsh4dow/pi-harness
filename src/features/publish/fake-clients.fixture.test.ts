@@ -17,8 +17,6 @@ import * as Str from "effect/String";
 import { run, spawned } from "#devtools/testing/index.ts";
 import { linesOf } from "#src/primitives/text.ts";
 import {
-	FakePrViewSpec,
-	clearTraces,
 	installFakeClients,
 	mergeCallsOf,
 	outsideExceptPrReads,
@@ -27,7 +25,6 @@ import {
 	readGhTrace,
 	readGitTrace,
 	setAgyScript,
-	setPrViews,
 	viewCallsOf,
 } from "./fake-clients.fixture.ts";
 
@@ -57,73 +54,23 @@ const installed = Effect.gen(function* () {
 
 const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
-test("fake gh answers each pr view with the next scripted view, repeats the last, and records every call", () =>
+test("fake gh records the caller and exact arguments for reads and merges", () =>
 	run(
 		Effect.gen(function* () {
 			const { root, fakes, env } = yield* installed;
 			const owned = { ...env, PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: "/run/ow.sock" };
-			const gh = (args: ReadonlyArray<string>) => spawned({ command: ["gh", ...args], cwd: root, env: owned });
-
-			yield* setPrViews({
-				fakes,
-				views: [
-					FakePrViewSpec.open({ repo: "o/r", number: 42, base: "main", head: "a1" }),
-					FakePrViewSpec.changesRequested({ repo: "x/y", number: 42, base: "release", head: "b2" }),
-					FakePrViewSpec.readFails("HTTP 502"),
-				],
-			});
-
-			const views = yield* Effect.forEach(Arr.range(1, 4), () => gh(["pr", "view", "42", "--json", "url"]));
-			const [first, second] = yield* Effect.forEach(Arr.take(views, 2), ({ stdout }) => decodeJson(stdout));
-			const failedReads = Arr.map(Arr.drop(views, 2), ({ code, stderr }) => ({ code, stderr }));
+			const view = yield* spawned({ command: ["gh", "pr", "view", "42"], cwd: root, env: owned });
 			const merged = yield* spawned({ command: ["gh", "pr", "merge", "42", "--rebase"], cwd: root, env });
-			const patch = yield* gh(["pr", "diff", "42"]);
 			const calls = yield* readGhTrace(fakes);
-			const readers = Arr.map(viewCallsOf(calls), ({ role, hasSock }) => ({ role, hasSock }));
 
-			expect(first).toEqual({
-				url: "https://github.com/o/r/pull/42",
-				headRefOid: "a1",
-				baseRefName: "main",
-				state: "OPEN",
-				reviewDecision: "",
-				reviews: [],
-				statusCheckRollup: [{ __typename: "CheckRun", status: "COMPLETED", conclusion: "SUCCESS" }],
-			});
-			expect(second).toMatchObject({
-				url: "https://github.com/x/y/pull/42",
-				headRefOid: "b2",
-				baseRefName: "release",
-				reviewDecision: "CHANGES_REQUESTED",
-			});
-			expect(failedReads).toEqual([
-				{ code: 1, stderr: "HTTP 502\n" },
-				{ code: 1, stderr: "HTTP 502\n" },
-			]);
+			expect(view.stdout).toBe('{"state":"OPEN"}\n');
 			expect(merged.stdout).toBe("ok pr merge 42 --rebase\n");
-			expect(patch.stdout).toStartWith("diff --git a/x b/x\n");
+			expect(viewCallsOf(calls)).toEqual([
+				{ argv: ["pr", "view", "42"], cwd: root, role: Option.some("root"), hasSock: true },
+			]);
 			expect(mergeCallsOf(calls)).toEqual([
 				{ argv: ["pr", "merge", "42", "--rebase"], cwd: root, role: Option.none(), hasSock: false },
 			]);
-			expect(readers).toEqual(Arr.replicate({ role: Option.some("root"), hasSock: true }, 4));
-
-			yield* setPrViews({
-				fakes,
-				views: [
-					FakePrViewSpec.open({ repo: "z/z", number: 42, base: "main", head: "c3" }),
-					FakePrViewSpec.open({ repo: "y/y", number: 42, base: "main", head: "d4" }),
-				],
-			});
-
-			const rescripted = yield* gh(["pr", "view", "42", "--json", "url"]);
-
-			expect(rescripted.stdout).toContain('"url":"https://github.com/z/z/pull/42"');
-
-			yield* clearTraces(fakes);
-
-			const cleared = yield* readGhTrace(fakes);
-
-			expect(cleared).toEqual([]);
 		}),
 	));
 

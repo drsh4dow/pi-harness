@@ -31,31 +31,28 @@ export class Gh extends Context.Service<
 	}
 >()("pi-harness/client/github/gh/Gh") {}
 
-const gh = (binary: string) => (args: ReadonlyArray<string>) =>
+const gh = (args: ReadonlyArray<string>) =>
 	stdoutOf({
-		command: ChildProcess.make(binary, args, { stdin: Stream.empty }),
+		command: ChildProcess.make("gh", args, { stdin: Stream.empty }),
 		failed: (why) => GhError.make({ args: ["gh", ...args], why }),
 	});
 
-const view = (binary: string) => (pr: string) =>
-	Effect.flatMap(gh(binary)(["pr", "view", pr, "--json", fields]), (stdout) =>
+const view = (pr: string) =>
+	Effect.flatMap(gh(["pr", "view", pr, "--json", fields]), (stdout) =>
 		viewOf(stdout).pipe(
 			Effect.fromResult,
 			Effect.mapError((why) => GhError.make({ args: ["gh", "pr", "view", pr], why })),
 		),
 	);
 
-export const ghLayerFor = (binary: string): Layer.Layer<Gh, never, ChildProcessSpawner.ChildProcessSpawner> =>
-	Effect.context<ChildProcessSpawner.ChildProcessSpawner>().pipe(
-		Effect.map((context) =>
-			Gh.of({
-				view: (pr) => Effect.provide(view(binary)(pr), context),
-			}),
-		),
-		Layer.effect(Gh),
-	);
-
-export const ghLayer = ghLayerFor("gh");
+export const ghLayer = Effect.context<ChildProcessSpawner.ChildProcessSpawner>().pipe(
+	Effect.map((context) =>
+		Gh.of({
+			view: (pr) => Effect.provide(view(pr), context),
+		}),
+	),
+	Layer.effect(Gh),
+);
 
 const tokenOf = (out: string) => Option.liftPredicate(Str.trim(out), Str.isNonEmpty).pipe(Option.map(Redacted.make));
 

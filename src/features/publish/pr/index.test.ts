@@ -13,11 +13,7 @@ import { Gh, GhError, type PrView } from "#src/client/github/index.ts";
 import { changes, prWait } from "./index.ts";
 
 const open: PrView = {
-	repo: "o/r",
-	number: 1,
 	ref: "o/r#1",
-	url: "https://github.com/o/r/pull/1",
-	base: "main",
 	head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 	reviewDecision: Option.none(),
 	reviews: [{ author: "bot", state: "COMMENTED", submittedAt: "2026-11-14T12:00:00Z" }],

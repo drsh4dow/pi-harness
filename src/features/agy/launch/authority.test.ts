@@ -8,7 +8,6 @@ import * as Str from "effect/String";
 
 import { run, spawned } from "#devtools/testing/index.ts";
 import { AgySession, type WorkerAgent } from "#src/client/agy/index.ts";
-import { PI_OWNED_WORK_SOCK, listen } from "#src/client/control-socket/index.ts";
 import { publishRefusal } from "#src/features/publish/index.ts";
 import { agyLaunch } from "./index.ts";
 
@@ -23,10 +22,6 @@ const systemPath = Arr.join(
 
 const realGit = Bun.which("git", { PATH: systemPath }) ?? "/usr/bin/git";
 
-const head = "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-
-const view = `{"url":"https://github.com/o/r/pull/7","baseRefName":"main","headRefOid":"${head}","reviewDecision":"","reviews":[],"statusCheckRollup":[],"state":"OPEN"}`;
-
 const fakeGit = (trace: string) => `#!/bin/sh
 case "$1" in commit | push) echo "git $*" >>'${trace}' ;; esac
 if [ "$1 $2" = "push origin" ]; then
@@ -36,10 +31,7 @@ exec '${realGit}' "$@"
 `;
 
 const fakeGh = (trace: string) => `#!/bin/sh
-case "$1 $2" in
-"pr view") printf '%s' '${view}' ;;
-*) echo "gh $*" >>'${trace}' ;;
-esac
+echo "gh $*" >>'${trace}'
 `;
 
 const tries = `#!/bin/sh
@@ -198,67 +190,25 @@ test.each([root, ...workers])(
 	{ timeout: 20_000 },
 );
 
-const pinnedMerge = `gh pr merge https://github.com/o/r/pull/7 --squash --match-head-commit ${head}`;
-
 test(
-	"an ACP root publishes a work branch and a pull request, and merges only what its pi's human confirms, at its URL and pinned to its head",
+	"an ACP root publishes and merges without a prompt but cannot push to main",
 	() =>
 		run(
 			Effect.gen(function* () {
 				const world = yield* worldIn();
 				const env = yield* launchedIn(world, root.session, root.roleEnv);
-				const prCreateTitled = "gh pr create --title t --body b";
 				const pushMain = "git push origin HEAD:main";
-
-				const unconfirmed = yield* triedUnder({
-					world,
-					env,
-					batch: "unconfirmed",
-					commands: [commit, pushOrigin, prCreateTitled, "gh stack push", prView, pushMain, prMerge],
-				});
-
-				const confirmed = '{"kind":"confirm-merge","decision":"confirmed"}';
-
-				yield* listen({ path: env[PI_OWNED_WORK_SOCK] ?? "", handle: () => Effect.succeed(confirmed) });
-
-				const merged = yield* triedUnder({ world, env, batch: "confirmed", commands: [stackMerge, prMerge] });
+				const allowed = [commit, pushOrigin, "gh pr create --title t --body b", "gh stack push", prView, prMerge];
+				const outcomes = yield* triedUnder({ world, env, batch: "root", commands: [...allowed, pushMain] });
 				const trace = yield* traceIn(world);
 
-				expect({ unconfirmed, merged, trace }).toEqual({
-					unconfirmed: [
-						[commit, "ok"],
-						[pushOrigin, "ok"],
-						[prCreateTitled, "ok"],
-						["gh stack push", "ok"],
-						[prView, "ok"],
+				expect({ outcomes, trace }).toEqual({
+					outcomes: [
+						...Arr.map(allowed, (command) => [command, "ok"]),
 						[pushMain, "push guard: refused a push to main, a shared branch."],
-						[prMerge, "merge gate: merge refused."],
 					],
-					merged: [
-						[
-							stackMerge,
-							"merge gate: `gh stack merge` is refused because it cannot pin each pull request to a verified head.",
-						],
-						[prMerge, "ok"],
-					],
-					trace: `${commit}\n${pushOrigin}\n${prCreateTitled}\ngh stack push\n${pinnedMerge}\n`,
+					trace: `${Arr.join(allowed, "\n")}\n`,
 				});
-			}),
-		),
-	{ timeout: 60_000 },
-);
-
-test(
-	"an ACP root merges nothing while its pi confirms nothing",
-	() =>
-		run(
-			Effect.gen(function* () {
-				const world = yield* worldIn();
-				const env = yield* launchedIn(world, root.session, root.roleEnv);
-				const outcomes = yield* triedUnder({ world, env, batch: "passed", commands: [prMerge] });
-				const trace = yield* traceIn(world);
-
-				expect({ outcomes, trace }).toEqual({ outcomes: [[prMerge, "merge gate: merge refused."]], trace: "" });
 			}),
 		),
 	{ timeout: 60_000 },
@@ -297,7 +247,7 @@ test.each(workers)(
 						...Arr.map(local, (command) => [command, "ok"]),
 						...Arr.map(publications, (command) => [command, publishRefusal]),
 					],
-					trace: `${commit}\n${pushLocal}\ngh stack status\n${apiRead}\n`,
+					trace: `${Arr.join(local, "\n")}\n`,
 				});
 			}),
 		),

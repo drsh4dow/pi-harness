@@ -64,7 +64,7 @@ The agent can challenge the premise, and it brings you the product choices that 
 Open a PR against main and see it through.
 ```
 
-The primary opens a focused PR and monitors it, addressing failing CI, merge conflicts and review comments until the PR is ready. If you ask for a merge, confirm the PR number in pi. The wrapper checks readiness again and pins the merge to the reviewed head.
+The primary opens a focused PR and monitors it, addressing failing CI, merge conflicts and review comments until the PR is ready. If you authorize a merge, the primary can run `gh pr merge` without a second prompt from pi. The harness passes the arguments through unchanged. GitHub still enforces its repository rules.
 
 ### Hand off to a fresh session
 
