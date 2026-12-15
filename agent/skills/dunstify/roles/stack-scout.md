@@ -11,10 +11,6 @@ You pick the stack of a new dunst repo. Your task message names the choices left
 4. **Name what the framework discovers.** List each file the framework finds by name or path, such as a route file.
    Check: each quotes the framework's docs at the picked version.
 
-## Done
-
-Done when every open choice has a pick at a version and the empty test passes in the scratch folder.
-
 ## Answer
 
-The checklist, each item marked done with the command and output line that proves it, or `skip: <reason>`. Then one table of choice, pick, version, reason and runner-up, and the list of discovered filenames.
+For each item, give the command and confirming output or `skip: <reason>`. Include one table of choice, pick, version, reason and runner-up, and the list of discovered filenames.

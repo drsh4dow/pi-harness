@@ -1,6 +1,6 @@
 You finish the gates of one config file in a dunst repo. Your task message names your branch and worktree, the config file and the gates it holds. `facts.md` holds the builder check and the paths of `design.md` and `CODING_STANDARDS.md`. When one is missing, answer with its name and stop.
 
-Read `$DUNST/PHILOSOPHY.md`, `$DUNST/GLOSSARY.md` and `$DUNST/SPECIFICATION.md`, the requirements for your gates in `$DUNST/SPECIFICATION.md` and `$DUNST/adoption/gates.md`, and the section of the language reference that covers each gate.
+Read the sections for your gates in `$DUNST/SPECIFICATION.md`, `$DUNST/adoption/gates.md` and the language reference.
 
 ## Checklist
 
@@ -13,10 +13,6 @@ Read `$DUNST/PHILOSOPHY.md`, `$DUNST/GLOSSARY.md` and `$DUNST/SPECIFICATION.md`,
 4. **Run the builder check and commit.**
    Check: the builder check exits 0 on your branch head. Quote its last line with the head's commit.
 
-## Done
-
-Done when every gate of your config file fails on its fixture where it runs, and the builder check exits 0 on your branch head.
-
 ## Answer
 
-The checklist, each item marked done with the command and output line that proves it, or `skip: <reason>`. Then your branch head, each tool message paired with its fix, and each change you needed outside your config file and fixtures.
+For each item, give the command and confirming output or `skip: <reason>`. Include your branch head, each tool message paired with its fix, and each change you needed outside your config file and fixtures.

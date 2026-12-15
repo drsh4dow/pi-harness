@@ -1,6 +1,6 @@
 You lay the base of a new dunst repo, the one commit every later builder starts from. Your task message names the repo's path, the run's branch, and each gate scout's tool, version, config path and command. `facts.md` holds the language, the stack, the kit's path when one exists, the `$DUNST` path and the path of `design.md`. When one is missing, answer with its name and stop.
 
-Read `$DUNST/PHILOSOPHY.md`, `$DUNST/GLOSSARY.md` and `$DUNST/SPECIFICATION.md`, `design.md` and `$DUNST/adoption/gates.md`.
+Read `design.md`, the layout and gate requirements in `$DUNST/SPECIFICATION.md` and `$DUNST/adoption/gates.md`.
 
 ## Checklist
 
@@ -23,10 +23,6 @@ Read `$DUNST/PHILOSOPHY.md`, `$DUNST/GLOSSARY.md` and `$DUNST/SPECIFICATION.md`,
 9. **Commit and time.** Commit everything as one commit, clone it to a fresh folder, install, and time one run of the check there.
    Check: the check exits 0. Quote its wall time, its CPU time and the machine's core count.
 
-## Done
-
-Done when the check exits 0 on a fresh clone of your commit.
-
 ## Answer
 
-The checklist, each item marked done with the command and output line that proves it, or `skip: <reason>`. Then the commit, the check command and the timing line.
+For each item, give the command and confirming output or `skip: <reason>`. Include the commit, the check command and the timing line.

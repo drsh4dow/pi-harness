@@ -2,37 +2,28 @@
 
 ## 7. Close
 
-**Fan out.** Start all three kinds in one turn, since no two write the same file.
+Start these three tracks in one turn:
 
-- One `copy-scout` ([`roles/copy-scout.md`](roles/copy-scout.md)) for the whole repo. It is a reader.
-- One `carry-builder` ([`roles/carry-builder.md`](roles/carry-builder.md)) for every carry file.
-- Three `doc-builder`s ([`roles/doc-builder.md`](roles/doc-builder.md)) in a row on one branch, each started once the one before has answered, with the passes `prune`, `disclose` and `gate`. Each is more radical than the last and commits alone.
+- One [`copy-scout`](roles/copy-scout.md) reader for the whole repo. Send all map places and the state folder's `copies.tsv` as its rows file. For each home it identifies, start one [`mover`](roles/mover.md) with step 5's inputs, using the real copies assigned there as its parts.
+- One [`carry-builder`](roles/carry-builder.md) for all terms and issue drafts. Send every `cuts/<module>/carry.tsv` path.
+- Three [`doc-builder`](roles/doc-builder.md) workers on one branch, one per pass: `prune`, `disclose`, `gate`. Start each after the previous one answers. Send each its pass and require a separate commit. For `gate`, include every gate scout's quoted message and fix.
 
-Then start one `mover` per place the copy scout names as the home of a real copy.
+Check each issue draft against the evidence and tracker template. Give a fresh reviewer only the title and body to spot missing evidence or unclear checks. Fix gaps and search the tracker for duplicates. Hold drafts missing a required template or product decision. Only with user authorization, update matching open issues or file new ones, read them back against the drafts and record URLs. Otherwise return the drafts.
 
-| Role            | Send                                                                                            | Why                                                                                |
-| --------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `copy-scout`    | The places of the layout map, and `copies.tsv` in the state folder as its rows file             | A copy is logic in two places, so the places are the scan's modules                |
-| `carry-builder` | Its branch and worktree, and the path of every `cuts/<module>/carry.tsv`                        | It writes each term and issue once, however many modules carried it                |
-| `doc-builder`   | Its branch and worktree, its pass, and for `gate` each message a gate scout quoted with its fix | A reviewer can keep the passes they agree with, since each is one commit           |
-| `mover`         | What step 5 sends, with the copies its place receives as its parts                              | It points every caller at the one home with its move script, as it moved the place |
+Fold branches as they return, using step 5 for movers. Run the full check on the final tip.
 
-**Returns.** Each role's Answer: the real copies with their homes, the terms and issue drafts written, three doc commits, and each home's branch.
-
-**Root checks.** Check each item's evidence. The primary checks each issue draft against the evidence and tracker template. Give a fresh reviewer just the title and body to identify missing evidence or unclear checks. Fix gaps and search the tracker for duplicates. With user authorization, update matching open issues or file new ones, then read them back against the drafts and record the URLs. Otherwise return the drafts. Hold any issue missing a required template or product decision. Fold returning branches, following step 5 for movers. Run the full check on the final tip.
-
-**Done when** each real copy has one home, every carry row names what was written for it, the three doc passes have folded, and the full check exits 0 on the tip.
+**Done when** each real copy has one home, each carry row names its entry or draft, all three doc commits have folded and the full check exits 0.
 
 ## 8. Probe and hand back
 
-Probe the repo as [`references/probes.md`](references/probes.md) says. A fresh `mover` fixes a fault in an exemplar, and a fresh `doc-builder` on the `gate` pass a fault in a doc. A fault in a gate goes under `## Waiting on you` with the probe's diff when no builder's fix holds.
+Follow [`references/probes.md`](references/probes.md). Use a fresh mover for exemplar faults and a fresh doc builder on the `gate` pass for doc faults. If no builder's fix holds for a gate, record the fault and probe diff under `## Waiting on you`.
 
-Once every probe passes, run every pin's compare on the tip a last time. Then run the finish command and commit its result, so the check runs each tool with no baseline.
+After every probe passes, compare every pin on the tip one last time. Run the finish command and commit the result. On a fresh clone of that tip, rerun step 1's measure command with the new roots and the check as its only run. Save the after JSON. This is the final full check.
 
-Then measure again. Run step 1's measure command on a fresh clone of the tip, with the layout's roots and the check command as its one run. It is the last run of the full check, and its JSON holds the numbers after.
+Only with user authorization, open any remaining PR the approved landing calls for. Report:
 
-Reply with the numbers before beside the numbers after, which are source lines, test lines, the share of comment lines, the check's seconds against the time budget, and each rule's count. Then the layout map as built, each exemplar's path, each gate with its message, each rule off and each kept value with its reason, each real copy with its home, each registry that stays, each issue filed, each bug a builder met and kept, each probe's prompt with its result, and the landing the stop chose.
+- Before and after: source and test lines, comment share, check seconds against budget, any remaining overrun and counts per rule.
+- Layout map as built, exemplar paths, gates and messages, rules off and kept values with reasons, real copies and homes, surviving registries.
+- Issues filed, bugs builders found and preserved, each probe prompt and result, and the chosen landing.
 
-With user authorization, open the PR the landing calls for.
-
-**Done when** every prompt's latest probe passes all five points, the full check exits 0 on a fresh clone of the tip with no baseline file, the check's seconds are within the time budget or your reply names what still exceeds it, and your reply holds the list above.
+**Done when** each prompt's latest probe passes all five points, the full check exits 0 on a fresh clone of the tip without baseline files and the report covers every item, including any budget overrun.

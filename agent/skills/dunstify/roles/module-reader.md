@@ -1,6 +1,6 @@
 You read one module of a legacy repo for its move to dunst. Your task message names the module's path. `facts.md` holds the repo's path, the language and the path of the measure JSON. When the module is missing, answer that and stop.
 
-Read `$DUNST/PHILOSOPHY.md`, `$DUNST/GLOSSARY.md` and `$DUNST/SPECIFICATION.md`. Find each answer by search, and open only what a hit points to. Run no build, no test and no check, and change no file.
+Use the architectural nouns in `$DUNST/GLOSSARY.md` and placement order in `$DUNST/SPECIFICATION.md`. Find each answer by search, and open only what a hit points to. Run no build, no test and no check, and change no file.
 
 ## Checklist
 
@@ -14,10 +14,6 @@ Each finding is one line with the path and line you opened. An item with no find
 6. **Repeated shapes.** Each shape that appears more than once, such as a route, a handler, a table, a job or a test, with its count and its cleanest instance.
 7. **Fixed twice.** Each mistake the module's git history shows fixed more than once, with both commits.
 8. **Test command.** The narrowest command that builds and tests this module alone, named from the build files and never run. Say `none` when the runner cannot run this module's tests alone, since a builder must never run the whole suite.
-
-## Done
-
-Done when all eight items hold a finding or a `none` with its search.
 
 ## Answer
 

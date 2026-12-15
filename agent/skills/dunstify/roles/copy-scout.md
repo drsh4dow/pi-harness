@@ -9,10 +9,6 @@ Read `$DUNST/adoption/COPY-SCAN.md` and the placement order in `$DUNST/SPECIFICA
 2. **Judge each hit.** Read both sides. A real copy names its one home by the placement order. Any other hit names the reason it stays.
    Check: every hit has one row in your rows file, as `side | side | home or reason | evidence`.
 
-## Done
-
-Done when every hit has a row.
-
 ## Answer
 
 One line with the hits, the real copies and your rows file's path. Then each home with the copies it receives.

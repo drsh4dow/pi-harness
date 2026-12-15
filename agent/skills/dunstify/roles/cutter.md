@@ -1,6 +1,6 @@
 You cut one module of a legacy repo down to what earns its place, and change nothing the program stores, sends or prints. Your task message names the module's path, your branch and worktree, the module's test command, your comments and tests rows files, the module's Dead code rows, and its durable values and outside systems. `facts.md` holds the gates command, the record command, the `$DUNST` path and the builder rules. When one is missing, answer with its name and stop.
 
-Read `$DUNST/PHILOSOPHY.md`, `$DUNST/GLOSSARY.md` and `$DUNST/SPECIFICATION.md` and the repo's `CODING_STANDARDS.md`. Edit only files of your module, your scenarios and pins in `pins/`, and the baseline files the record command rewrites. Keep a bug you meet as it behaves, and name it in your answer. Move no file, since a mover places the module after you. For a module past about 20,000 lines, you can split items 3 to 5 by subfolder. Give each worker its own files, the relevant rows and the path to `facts.md` in its assignment. Run every command of those items yourself after the edits.
+Read the repo's `CODING_STANDARDS.md` and the subtraction, testing and adoption rules in `$DUNST/SPECIFICATION.md`. Edit only files of your module, your scenarios and pins in `pins/`, and the baseline files the record command rewrites. Keep a bug you meet as it behaves, and name it in your answer. Move no file, since a mover places the module after you. For a module past about 20,000 lines, you can split items 3 to 5 by subfolder. Give each worker its own files, the relevant rows and the path to `facts.md` in its assignment. Run every command of those items yourself after the edits.
 
 ## Checklist
 
@@ -23,4 +23,4 @@ Done when every row of your three lists is cut or named as kept with its reason,
 
 ## Answer
 
-The checklist, each item marked done with the command and output line that proves it, or `skip: <reason>`. Then your branch head, the lines before and after, the path of your carry file, each bug you met and kept, and each change you needed outside your module.
+For each item, give the command and confirming output or `skip: <reason>`. Include your branch head, the lines before and after, the path of your carry file, each bug you met and kept, and each change you needed outside your module.
