@@ -66,8 +66,26 @@ const anchorBlock = (anchor: Option.Option<Anchor>) =>
 		}),
 	});
 
-const listBlock = (tag: string, paths: ReadonlyArray<string>) =>
-	Arr.isReadonlyArrayNonEmpty(paths) ? `<${tag}>\n${Arr.join(paths, "\n")}\n</${tag}>` : "";
+const listBlock = (tag: string, paths: ReadonlyArray<string>) => {
+	if (paths.length === 0) {
+		return "";
+	}
+
+	const visible: Array<string> = [];
+	let remaining = 6000;
+
+	for (const path of paths) {
+		if (path.length < remaining) {
+			visible.push(path);
+			remaining -= path.length + 1;
+		}
+	}
+
+	const omitted = paths.length - visible.length;
+	const note = omitted === 0 ? "" : `\n[${String(omitted)} paths omitted; full list in session compaction details]`;
+
+	return `<${tag}>\n${Arr.join(Arr.sort(visible, Order.String), "\n")}${note}\n</${tag}>`;
+};
 
 export const summaryOf = ({ narrative, anchor, files, switched }: Parts) =>
 	Arr.join(
@@ -126,15 +144,12 @@ export const priorOf = ({ branchEntries: branch, preparation }: SessionBeforeCom
 };
 
 export const filesOf = ({ prior, fileOps }: { readonly prior: Files; readonly fileOps: FileOperations }): Files => {
-	const modified = new Set([...prior.modifiedFiles, ...fileOps.edited, ...fileOps.written]);
-	const read = new Set([...prior.readFiles, ...fileOps.read]);
+	const modified = new Set([...fileOps.edited, ...fileOps.written, ...prior.modifiedFiles]);
+	const recentFirst = new Set([...fileOps.read, ...modified, ...prior.readFiles]);
 
 	return {
-		readFiles: Arr.sort(
-			Arr.filter([...read], (path) => !modified.has(path)),
-			Order.String,
-		),
-		modifiedFiles: Arr.sort(modified, Order.String),
+		readFiles: Arr.filter(recentFirst, (path) => !modified.has(path)),
+		modifiedFiles: Arr.filter(recentFirst, (path) => modified.has(path)),
 	};
 };
 
