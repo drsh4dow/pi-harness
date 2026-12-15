@@ -1,19 +1,25 @@
 ---
 name: runbook
-description: "Write or check a manual production procedure."
+description: "Write, check or execute a reproducible operational procedure."
 ---
 
 # Runbook
 
-A **runbook** is the procedure someone runs by hand against production, such as a one-off data fix. They run it only at the sha256 a reviewer's PASS names, so each fault the review finds costs a whole review round. Every expected output in it is pasted from the saved log of a real run, so the person who runs it compares against what the command printed, not against what its author remembered. `scripts/runbook-check` is a lint for an honest author's mistakes, run before the review. It reads SQL and Markdown with regular expressions, not a parser, so input it misreads can pass. Its exit 0 is no proof that a read is safe, and the reviewer judges every printed column and every step whatever it says. `scripts/example/runbook.md` is a filled-in runbook that passes it.
+A **runbook** is a reproducible operational procedure for a person or an authorized agent. Review is not permission to execute. Check authority for the target and actions separately, then run only the version whose sha256 the reviewer's PASS names.
+
+Match preparation to risk. A routine read may need just one step: the command, its logged output and a stop condition. For writes, include read-back, recovery after interruption and how to undo the change or who decides if it cannot be undone. Rehearse consequential writes and their read-backs outside production when practical.
+
+During execution, compare each result with the expected output. On a mismatch follow the matching `Else` branch or stop and report it. After an uncertain write, read back the state before retrying or undoing anything.
+
+`scripts/runbook-check` reads SQL and Markdown with regular expressions. Its exit 0 is no proof that a read is safe. The reviewer judges every printed column and every step. See [`scripts/example/runbook.md`](scripts/example/runbook.md) for a complete example.
 
 ## Fill it in
 
 1. Copy [`templates/runbook.md`](templates/runbook.md) into the case folder as `runbook.md`. Keep every `##` heading and add none. Words after a heading's name are free, so `## Setup (every step)` counts as Setup.
 2. Write each helper, such as a read's SQL or a script, into the case folder. A read prints only id prefixes, enum words, staff logins, times, hashes, booleans and lengths.
-3. Run every command before you write what it prints. A read runs on production, read-only. A write, and each read that follows a write, runs on a local stack, such as a test database or a container seeded like `scripts/example/local-stack.sql`. Run each one as `rec <log> <command>` (Setup defines `rec`) so its log records the command, and keep the logs in `runs/` in the case folder.
-4. Paste each expected output from its log into an `expect from=runs/<log>` block, a log other than the one the step's `rec` line writes in production (`runs/1-gate.log`, not `runs/1-gate.prod.log`), since `rec` overwrites its log. Write each value that will differ in production as a placeholder, `<name>` for one value and `…` for elided text. Every other character stays as the log has it. An expected line written from memory or from reading the code is a guess, and the person running the runbook stops at the first line that differs.
-5. A write that only production can make has no local run. Cite the log of the same write path run on other data, with Setup's variables pointed at that data so the log records this step's command. Call it a precedent in the step, and name the data it ran on.
+3. Record authorized reads on the target using read-only access. For a rehearsal, run the write and subsequent reads on a representative test stack, such as a container seeded like `scripts/example/local-stack.sql`. Use `rec <log> <command>` (Setup defines `rec`) to record each command and its output in `runs/` in the case folder.
+4. If rehearsal is impractical or disproportionate, cite a logged precedent for the same write path and read-back. Name the data it ran on and what differs. The log must show the step's command with Setup's variables pointing at that data. Without evidence, stop rather than guess the output.
+5. Paste each expected output from its log into an `expect from=runs/<log>` block. Cite a different log from the one the step's `rec` line writes during execution (`runs/1-gate.log`, not `runs/1-gate.prod.log`), since `rec` overwrites its log. Write each value that will differ as a placeholder, `<name>` for one value and `…` for elided text. Every other character stays as the log has it.
 6. Paste `sha256sum` of every file in the case folder and its subfolders, `runbook.md` and `runs/` aside, into the Preconditions `sha256` block.
 7. Run `scripts/runbook-check --columns <map.json> runbook.md`, which needs Python 3.10 or later. Fix what each problem line names, redo step 6 for each file you changed, and run it again. `scripts/runbook-check --columns <map.json> <file>.sql` checks one SQL file alone. Done when it prints nothing and exits 0. Put that command, its `exit=0` and the runbook's sha256 in the review request.
 
@@ -30,7 +36,7 @@ Each problem line reads `<file>:<line>: <rule>: <problem>` and names its fix. It
 `runbook-check` reads text. Settle these yourself before the review:
 
 - **What a view shows.** The code can filter a row out of a view, such as a queue whose default view leaves paused records out. Read the view's query for each row you expect, or save the page's text from a local run and cite it like any log.
-- **Which receipts a write leaves.** Each write path leaves its own rows. An automated write and a button in a console that change the same value can leave different audit rows. Take a write's expected rows from a local run of that write path.
+- **Which receipts a write leaves.** Each write path leaves its own rows. An automated write and a button in a console that change the same value can leave different audit rows. Take the expected rows from the rehearsal or precedent for that exact write path.
 - **What runbook-check misreads.** It lists only the files in the case folder, and judges SQL only in `.sql` files and in bash lines that name `psql`. Keep every file a step runs in the case folder, and run every query as `psql -f <file>.sql`. [`references/sql-reader.md`](references/sql-reader.md) names the SQL it misreads. In Markdown it misses a heading inside a blockquote or a list item, a fence line indented four or more spaces, an HTML comment, a step outside Steps, a repeated section, an empty expect block, expect lines out of the log's order, and expected output or a no-write conclusion written in a table row, in other quotes or in other words.
 - **That a log is the run it says.** `rec` records the command, so the reviewer can rerun it.
 - **What an expect block leaves out.** `expect-line` checks only that each line of the block is in its log. Compare each block with its whole log, the rows the block leaves out and the log's `exit=` line included.
