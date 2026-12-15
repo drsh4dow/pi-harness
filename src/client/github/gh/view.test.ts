@@ -3,17 +3,15 @@ import { expect, test } from "bun:test";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
 
 import { type Checks, type PrView, viewOf } from "./view.ts";
 
-const reviewed = `{"baseRefName":"main","headRefOid":"9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","reviewDecision":"CHANGES_REQUESTED","state":"OPEN","url":"https://github.com/o/r/pull/7","reviews":[{"id":"PRR_x","author":{"login":"review-bot"},"authorAssociation":"NONE","body":"...","submittedAt":"2026-11-14T12:07:09Z","includesCommitData":true,"state":"CHANGES_REQUESTED"},{"id":"PRR_y","author":{"login":"drsh4dow"},"submittedAt":"","state":"PENDING"}],"statusCheckRollup":[{"__typename":"CheckRun","completedAt":"2026-11-14T12:20:58Z","conclusion":"NEUTRAL","detailsUrl":"https://example.invalid","name":"lint","startedAt":"2026-11-14T12:20:58Z","status":"COMPLETED","workflowName":""}]}`;
+const reviewed = `{"headRefOid":"9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","reviewDecision":"CHANGES_REQUESTED","state":"OPEN","url":"https://github.com/o/r/pull/7","reviews":[{"id":"PRR_x","author":{"login":"review-bot"},"authorAssociation":"NONE","body":"...","submittedAt":"2026-11-14T12:07:09Z","includesCommitData":true,"state":"CHANGES_REQUESTED"},{"id":"PRR_y","author":{"login":"drsh4dow"},"submittedAt":"","state":"PENDING"}],"statusCheckRollup":[{"__typename":"CheckRun","completedAt":"2026-11-14T12:20:58Z","conclusion":"NEUTRAL","detailsUrl":"https://example.invalid","name":"lint","startedAt":"2026-11-14T12:20:58Z","status":"COMPLETED","workflowName":""}]}`;
 
 interface Bare {
 	readonly rollup?: ReadonlyArray<string>;
 	readonly state?: string;
 	readonly url?: string;
-	readonly base?: string;
 	readonly head?: string;
 }
 
@@ -21,18 +19,13 @@ const bare = ({
 	rollup = [],
 	state = "OPEN",
 	url = "https://github.com/drsh4dow/pi-gate-scratch/pull/1",
-	base = "main",
 	head = "02732a55f571c4f41c80be807b0e5f1bc21dc669",
 }: Bare) =>
-	`{"baseRefName":"${base}","headRefOid":"${head}","reviewDecision":"","reviews":[],"statusCheckRollup":[${Arr.join(rollup, ",")}],"state":"${state}","url":"${url}"}`;
+	`{"headRefOid":"${head}","reviewDecision":"","reviews":[],"statusCheckRollup":[${Arr.join(rollup, ",")}],"state":"${state}","url":"${url}"}`;
 
 test("a reviewed pull request reads with its ref, decision and submitted reviews only", () => {
 	const expected: PrView = {
-		repo: "o/r",
-		number: 7,
 		ref: "o/r#7",
-		url: "https://github.com/o/r/pull/7",
-		base: "main",
 		head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		reviewDecision: Option.some("CHANGES_REQUESTED"),
 		reviews: [{ author: "review-bot", state: "CHANGES_REQUESTED", submittedAt: "2026-11-14T12:07:09Z" }],
@@ -108,9 +101,6 @@ const unreadable = [
 	{ name: "a url that is not a pull request's", stdout: bare({ url: "https://github.com/o/r" }) },
 	{ name: "an empty head", stdout: bare({ head: "" }) },
 	{ name: "a blank head", stdout: bare({ head: " " }) },
-	{ name: "an empty base", stdout: bare({ base: "" }) },
-	{ name: "a blank base", stdout: bare({ base: String.raw`\t` }) },
-	{ name: "no base", stdout: Str.replace('"baseRefName":"main",', "")(bare({})) },
 ];
 
 test.each(unreadable)("$name does not read", (row) => {

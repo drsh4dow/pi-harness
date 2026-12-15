@@ -2,52 +2,25 @@ import { expect, test } from "bun:test";
 
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
-import * as Str from "effect/String";
 
-import { MergeRequest, mergeRequestOf, publishesPr } from "./merge-request.ts";
+import { publishRefusal } from "#src/features/publish/gate/index.ts";
+import { ghRefusal } from "./gh.ts";
 
-const summary = (argv: ReadonlyArray<string>) =>
-	Option.match(mergeRequestOf(argv), {
-		onNone: () => "passes through",
-		onSome: MergeRequest.$match({
-			Merge: ({ plan }) => `merge ${plan.selector}`,
-			Refuse: ({ why }) => `refuse: ${Arr.headNonEmpty(Str.split(why, "\n"))}`,
-		}),
-	});
+const passes = "passes through";
+const stackRefusal = "The harness refuses `gh stack merge`. Merge one pull request at a time with `gh pr merge`.";
+const apiMergeRefusal = "The harness refuses merges through `gh api`. Use `gh pr merge` instead.";
+const fileQueryRefusal = "Pass the GraphQL query inline with `-f query=...`, not from a file or stdin.";
 
-const scratchPr = "https://github.com/o/r/pull/5";
+const summary = (argv: ReadonlyArray<string>) => Option.getOrElse(ghRefusal({ argv, env: {} }), () => passes);
+
+const publishesPr = (argv: ReadonlyArray<string>) =>
+	Option.contains(ghRefusal({ argv, env: { PI_OWNED_WORK_ROLE: "worker" } }), publishRefusal);
 
 const rows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonly expect: string }> = [
-	{ argv: ["pr", "merge", "5", "--squash"], expect: "merge 5" },
-	{ argv: ["pr", "merge", "5", "-R", "o/r", "--squash"], expect: `merge ${scratchPr}` },
-	{ argv: ["-R", "o/r", "pr", "merge", "5", "--squash"], expect: `merge ${scratchPr}` },
-	{ argv: ["pr", "merge", "--repo=o/r", "5"], expect: `merge ${scratchPr}` },
-	{ argv: ["pr", "merge", "-R", "ghe.example/o/r", "5"], expect: "merge https://ghe.example/o/r/pull/5" },
-	{
-		argv: ["pr", "merge", "-b", "merge it", "5", "--admin"],
-		expect: "refuse: merge gate: an --admin merge is refused.",
-	},
-	{ argv: ["pr", "merge", scratchPr, "--squash"], expect: `merge ${scratchPr}` },
-	{ argv: ["pr", "merge", "-Ro/r", "5"], expect: `merge ${scratchPr}` },
-	{
-		argv: ["pr", "merge", "topic", "-R", "o/r", "--squash"],
-		expect:
-			"refuse: merge gate: with -R, name the pull request by number or URL, as in `gh pr merge <number> -R <owner/repo> --squash`.",
-	},
-	{ argv: ["pr", "merge", "5", "--squash", "--disable-auto=0"], expect: "merge 5" },
-	{
-		argv: ["pr", "merge", "--squash"],
-		expect: "refuse: merge gate: name the pull request, as in `gh pr merge <number> --squash`.",
-	},
-	{ argv: ["pr", "merge", "5", "--auto", "--squash"], expect: "refuse: merge gate: a deferred merge is refused." },
-	{ argv: ["pr", "merge", "5", "--auto=false", "--squash"], expect: "merge 5" },
-	{ argv: ["pr", "merge", "5", "--disable-auto"], expect: "passes through" },
-	{ argv: ["pr", "merge", "-m", "7"], expect: "merge 7" },
-	{ argv: ["pr", "merge", "-r", "7"], expect: "merge 7" },
-	{ argv: ["pr", "merge", "-d", "-s", "7"], expect: "merge 7" },
-	{ argv: ["pr", "-m", "7", "merge"], expect: "merge 7" },
-	{ argv: ["pr", "--squash", "7", "merge"], expect: "merge 7" },
-	{ argv: ["api", "-X", "POST", "repos/o/r/pulls", "-f", "title=t"], expect: "passes through" },
+	{ argv: ["pr", "merge", "5", "--squash"], expect: passes },
+	{ argv: ["pr", "merge", "--auto"], expect: passes },
+	{ argv: ["-R", "o/r", "pr", "merge", "5", "--admin"], expect: passes },
+	{ argv: ["api", "-X", "POST", "repos/o/r/pulls", "-f", "title=t"], expect: passes },
 	...Arr.map(
 		[
 			["stack", "merge", "7", "--yes", "--squash"],
@@ -61,8 +34,7 @@ const rows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonly expec
 		],
 		(argv) => ({
 			argv,
-			expect:
-				"refuse: merge gate: `gh stack merge` is refused because it cannot pin each pull request to a verified head.",
+			expect: stackRefusal,
 		}),
 	),
 	...Arr.map(
@@ -91,7 +63,7 @@ const rows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonly expec
 				"query=mutation { mergePullRequest(input: {}) { clientMutationId } }",
 			],
 		],
-		(argv) => ({ argv, expect: "refuse: merge gate: the gate does not merge through `gh api`." }),
+		(argv) => ({ argv, expect: apiMergeRefusal }),
 	),
 	{
 		argv: [
@@ -100,11 +72,11 @@ const rows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonly expec
 			"-F",
 			"query=mutation($id: ID!) { enablePullRequestAutoMerge(input: {pullRequestId: $id}) { clientMutationId } }",
 		],
-		expect: "refuse: merge gate: a deferred merge is refused.",
+		expect: apiMergeRefusal,
 	},
 	{
 		argv: ["api", "graphql", "-f", "query=mutation { disablePullRequestAutoMerge(input: {}) { clientMutationId } }"],
-		expect: "passes through",
+		expect: passes,
 	},
 	...Arr.map(
 		[
@@ -119,14 +91,14 @@ const rows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonly expec
 		],
 		(argv) => ({
 			argv,
-			expect: "refuse: merge gate: the gate cannot read a GraphQL query from a file or stdin.",
+			expect: fileQueryRefusal,
 		}),
 	),
-	{ argv: ["api", "-X", "GET", "search/issues", "-f", "q=is:pr mergePullRequest"], expect: "passes through" },
-	{ argv: ["api", "search/issues", "-X", "GET", "-f", "q=enablePullRequestAutoMerge"], expect: "passes through" },
+	{ argv: ["api", "-X", "GET", "search/issues", "-f", "q=is:pr mergePullRequest"], expect: passes },
+	{ argv: ["api", "search/issues", "-X", "GET", "-f", "q=enablePullRequestAutoMerge"], expect: passes },
 	{
 		argv: ["api", "--method", "POST", "repos/o/r/pulls/5/comments/9/replies", "--input", "reply.json"],
-		expect: "passes through",
+		expect: passes,
 	},
 	{
 		argv: [
@@ -135,38 +107,21 @@ const rows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonly expec
 			"-f",
 			'query={ repository(owner: "o", name: "r") { pullRequest(number: 5) { mergeable mergeStateStatus } } }',
 		],
-		expect: "passes through",
+		expect: passes,
 	},
-	{ argv: ["pr", "view", "5"], expect: "passes through" },
-	{ argv: ["pr", "view", "merge-fix"], expect: "passes through" },
-	{ argv: ["pr", "list", "--search", "merge"], expect: "passes through" },
-	{ argv: ["pr", "--head", "merge", "create"], expect: "passes through" },
-	{ argv: ["pr", "--title", "merge", "create"], expect: "passes through" },
-	{ argv: ["pr", "-l", "merge", "create"], expect: "passes through" },
-	{ argv: ["pr", "--search", "merge", "list"], expect: "passes through" },
+	{ argv: ["pr", "view", "5"], expect: passes },
+	{ argv: ["pr", "view", "merge-fix"], expect: passes },
+	{ argv: ["pr", "list", "--search", "merge"], expect: passes },
+	{ argv: ["pr", "--head", "merge", "create"], expect: passes },
+	{ argv: ["pr", "--title", "merge", "create"], expect: passes },
+	{ argv: ["pr", "-l", "merge", "create"], expect: passes },
+	{ argv: ["pr", "--search", "merge", "list"], expect: passes },
 ];
 
 const calls = Arr.map(rows, (row) => ({ ...row, command: Arr.join(row.argv, " ") }));
 
 test.each(calls)("gh $command $expect", (row) => {
 	expect(summary(row.argv)).toBe(row.expect);
-});
-
-test.each(["0", "f", "F", "FALSE", "False"])(
-	"gh pr merge 5 --auto=%s merges now, since gh reads it as false",
-	(value) => {
-		expect(summary(["pr", "merge", "5", `--auto=${value}`, "--squash"])).toBe("merge 5");
-	},
-);
-
-test("a deferred merge's refusal names a merge in the repository the call named", () => {
-	const why = Option.match(mergeRequestOf(["pr", "merge", "5", "-R", "o/r", "--auto", "--squash"]), {
-		onNone: () => "",
-		onSome: MergeRequest.$match({ Merge: () => "", Refuse: (refusal) => refusal.why }),
-	});
-
-	expect(why).toContain("`gh pr checks 5 -R o/r --watch`");
-	expect(why).toContain("`gh pr merge 5 -R o/r --squash`");
 });
 
 const publishRows: ReadonlyArray<{ readonly argv: ReadonlyArray<string>; readonly publishes: boolean }> = [
@@ -263,8 +218,6 @@ test.each(Arr.map(publishRows, (row) => ({ ...row, command: Arr.join(row.argv, "
 	},
 );
 
-const apiMergeRefusal = "refuse: merge gate: the gate does not merge through `gh api`.";
-const fileQueryRefusal = "refuse: merge gate: the gate cannot read a GraphQL query from a file or stdin.";
 const routeSearch = "q=repos/o/r/pulls/5/merge";
 const harmlessRead = "query=query($login: String!) { user(login: $login) { name } }";
 

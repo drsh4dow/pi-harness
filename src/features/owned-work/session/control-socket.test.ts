@@ -27,8 +27,7 @@ const startedIn = (dir: string, notify: Notify = Function.constVoid) => ({
 	cwd: dir,
 	hasUI: false,
 	mode: "tui" as const,
-	signal: undefined,
-	ui: { input: () => Promise.resolve(""), notify, setEditorText: Function.constVoid },
+	ui: { notify, setEditorText: Function.constVoid },
 	model: luna,
 	modelRegistry: {
 		getAll: () => [luna],
@@ -53,7 +52,6 @@ interface Hooks {
 		ctx: ReturnType<typeof startedIn> & { shutdown: () => void; thinkingLevel: "high" },
 	) => InputEventResult | Promise<InputEventResult>;
 	agent_start: Unused;
-	agent_end: Unused;
 	agent_before_settle: Unused;
 	agent_settled: Unused;
 	session_before_switch: Unused;

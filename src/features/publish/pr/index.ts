@@ -13,7 +13,7 @@ import {
 	isTransient,
 } from "#src/client/github/index.ts";
 
-export { mergeGateCli } from "./merge-gate.ts";
+export { ghRefusal } from "./gh.ts";
 
 const changed = (label: string, from: string, to: string) => (from === to ? [] : [`${label} ${from} -> ${to}`]);
 

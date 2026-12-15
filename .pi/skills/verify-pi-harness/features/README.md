@@ -36,5 +36,5 @@ Each feature file starts with an H1 title and one paragraph on the behavior an a
 ## Features
 
 - [Delegate start and wake](./delegate-wake.md) covers a root starting a worker, waiting in print mode and waking with its answer.
-- [Merge gate](./merge-gate.md) covers the `gh` wrapper enforcing PR readiness, human TUI confirmation by exact PR number, head pinning, and primary-only publishing.
+- [Publishing](./publishing.md) covers the `gh` wrapper, unattended PR merges and primary-only publishing.
 - [Prompt capture](./prompts.md) covers `bun run prompts`, the text each kind of agent gets, with no model call.

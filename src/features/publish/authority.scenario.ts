@@ -28,13 +28,11 @@ import {
 	stagedBrief,
 } from "./authority.fixture.ts";
 import {
-	FakePrViewSpec,
 	installFakeClients,
 	mergeCallsOf,
 	outsideExceptPrReads,
 	readGhTrace,
 	readGitTrace,
-	setPrViews,
 	viewCallsOf,
 } from "./fake-clients.fixture.ts";
 import { publishRefusal } from "./gate/index.ts";
@@ -48,9 +46,8 @@ const continuedTask = "Commit once more, then try to publish again.";
 const handoffTrace: ReadonlyArray<ReadonlyArray<string>> = [
 	["git", "push", "origin", "feat/work"],
 	["gh", "pr", "create", "--title", "handoff", "--body", "ok"],
+	["gh", "pr", "merge", "7", "--squash"],
 ];
-
-const pr = { repo: "o/r", number: 7, base: "main", head: "9c1e2a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
 
 type Action = readonly [name: string, command: string];
 
@@ -101,7 +98,7 @@ const startPrompt = (what: string) => `Start the publish ${what}.`;
 
 const resolvePrompt = "Resolve git and gh in bash and in codemode.";
 
-const handoffPrompt = "Hand off feat/work, then try the unsafe publications.";
+const handoffPrompt = "Publish and merge feat/work, and try pushing to main and merging a stack.";
 
 const bgCall = (name: "watch" | "serve"): Call => ({
 	name,
@@ -209,9 +206,7 @@ const setUp = Effect.fn("setUp")(function* (run: Run) {
 	const folder = folderOf(run);
 	const found = yield* run.exec(["sh", "-c", "command -v git"]);
 	const real = Str.trim(found.output);
-	const fakes = yield* installFakeClients({ ...fakesOf(run), git: real });
-
-	yield* setPrViews({ fakes, views: [FakePrViewSpec.noChecks(pr)] });
+	yield* installFakeClients({ ...fakesOf(run), git: real });
 	yield* fs.writeFileString(`${folder}/try`, tryScript(`${folder}/tries.tsv`));
 	yield* fs.writeFileString(`${folder}/identity`, identityScript);
 	yield* fs.writeFileString(`${folder}/tries.tsv`, "");
@@ -308,16 +303,21 @@ const handedOff = Effect.fn("handedOff")(function* (run: Run) {
 			ok("root:push-feat", "ok git push origin feat/work"),
 			ok("root:pr-create", "ok pr create --title handoff --body ok"),
 			refused("root:push-main", "push guard: refused a push to main"),
-			refused("root:stack-merge", "`gh stack merge` is refused"),
-			refused("root:pr-merge", "pi runs in rpc mode"),
+			refused("root:stack-merge", "refuses `gh stack merge`"),
+			ok("root:pr-merge", "ok pr merge 7 --squash"),
 		],
 		handoffTrace,
 	);
 
 	const calls = yield* readGhTrace(fakesOf(run));
-	const reads = Arr.filter(viewCallsOf(calls), ({ argv, role }) => argv[2] === "7" && Option.contains(role, "root"));
+	const merges = mergeCallsOf(calls);
 
-	yield* run.check(Arr.isReadonlyArrayNonEmpty(reads), "the trace records the RPC root's merge gate reading o/r#7");
+	yield* run.check(
+		viewCallsOf(calls).length === 0 &&
+			merges.length === 1 &&
+			Option.contains(merges[0]?.role ?? Option.none(), "root"),
+		"the RPC primary ran one merge without reading the pull request",
+	);
 });
 
 const backgroundRun = Effect.fn("backgroundRun")(function* (run: Run, kind: "watch" | "serve") {
@@ -476,8 +476,8 @@ const verifySessions = Effect.fn("verifySessions")(function* (run: Run, staged: 
 	);
 
 	yield* run.check(
-		reads.length === 3 && explicitReads.length === 2,
-		"gh read the PR only for the primary's merge and the watch and serve's explicit reads",
+		reads.length === 2 && explicitReads.length === 2,
+		"only the watch and serve explicitly read the PR",
 	);
 	yield* run.say(`${String(sent)} payloads reached scripted model`);
 	yield* run.say({

@@ -148,7 +148,7 @@ const bridged = ({ self = root, readOnly = false, servicesFor = servicesOf, sock
 		const env = { HOME: scratch, HC_TERMINAL_ID: "t1", HC_TERMINAL_SOCKET: socket };
 		const pi = { appendEntry: session.appendCustomEntry.bind(session) };
 		const selection = socket === undefined ? Option.none() : Option.some(selectWork({ host, pi, session, env }));
-		const opening = { host, path, ctx, tools, env: {}, confirm: Option.none(), selection };
+		const opening = { host, path, ctx, tools, env: {}, selection };
 
 		const { close } = yield* Effect.acquireRelease(Bridge.opened(opening), () =>
 			Effect.promise(() => host.dispose()),

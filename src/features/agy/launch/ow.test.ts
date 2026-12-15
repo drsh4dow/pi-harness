@@ -20,9 +20,7 @@ const luna = getBuiltinModel("openai", "gpt-6-luna");
 const startedIn = (dir: string) => ({
 	cwd: dir,
 	hasUI: false,
-	mode: "tui" as const,
-	signal: undefined,
-	ui: { input: () => Promise.resolve(""), notify: Function.constVoid, setEditorText: Function.constVoid },
+	ui: { notify: Function.constVoid, setEditorText: Function.constVoid },
 	model: luna,
 	modelRegistry: {
 		getAll: () => [luna],
@@ -44,7 +42,6 @@ interface Handlers {
 	session_start: (event: SessionStartEvent, ctx: ReturnType<typeof startedIn>) => Promise<void>;
 	input: Unused;
 	agent_start: Unused;
-	agent_end: Unused;
 	agent_before_settle: Unused;
 	agent_settled: Unused;
 	session_before_switch: Unused;

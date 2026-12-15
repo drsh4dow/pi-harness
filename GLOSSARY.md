@@ -50,7 +50,7 @@ Terms from the owned-work feature.
 - **ACP root.** A primary running agy over ACP.
 - **ACP routing.** Selecting `neon` or `antigravity/gemini-4-neon` sends the assignment to agy. An explicit `google-ai-ultra/gemini-4-neon` runs directly at either worker level.
 - **ow.** The command an agent in agy uses to reach its pi's owned work. `ow wait` leaves results for delivery at turn end or in a wake.
-- **Control socket.** A private connection to one pi's owned work. The primary and each ACP worker have their own. Only the primary's supports **merge confirmation**.
+- **Control socket.** A private connection to one pi's owned work. The primary and each ACP worker have their own.
 - **Serve.** A long-running command, such as a dev server, whose end wakes no one.
 - **Watch.** A command whose exit wakes the agent with its exit code and last lines.
 - **Watch log.** The file holding a watch's full output, once its command has started.
@@ -181,12 +181,9 @@ Terms for the cache feature. **Cache miss** is under Cost.
 - **Miss cause.** What a cache miss records as a reason it happened: idle past the cache lifetime, a model change, a compaction, a context edit, a changed prompt or changed tools. A miss with no cause is one none of these explains.
 - **Request head.** The system prompt and tool declarations a request sends ahead of the conversation. The cache feature compares it with the last head that reached the model, so it catches a prompt or tools change a hook makes only inside the request.
 
-## Merge
+## Publishing
 
-Terms for what lets an agent merge a pull request.
-
-- **Merge confirmation.** The one-shot prompt that an active primary root's TUI opens over the **control socket**, where the human enters the exact pull request number to authorize a single ready merge.
-- **Merge gate.** The check that requires pull request readiness: state `OPEN`, checks `pass` or `none`, and `APPROVED` or an absent review decision. For a primary root, it also requires an explicit merge method and a **merge confirmation** of the exact pull request number in the active TUI. It then reads the pull request a second time and refuses if the target changed. When the second read matches, it runs `gh pr merge` on the canonical pull request URL with `--match-head-commit`. It refuses `--admin`, `--auto`, `gh stack merge`, `gh api` merges, and external publishing by a **delegate**, **watch**, or **serve**. In a standalone outside human shell, it runs a ready merge in one read on the canonical URL with `--match-head-commit` while still refusing those prohibited forms.
+- **Publish gate.** The check that lets a primary or standalone shell publish externally but refuses a delegate, watch, serve or incomplete owned-work identity. It passes `gh pr merge` through unchanged for callers that can publish.
 - **Push guard.** The check that refuses a push to a **shared branch** on a remote that is not a local path, and refuses any external push by a **delegate**, **watch**, or **serve**.
 
 ## Work

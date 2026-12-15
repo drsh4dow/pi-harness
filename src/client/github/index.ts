@@ -3,7 +3,6 @@ export {
 	Gh,
 	GhError,
 	ghLayer,
-	ghLayerFor,
 	isTransient,
 	type PrView,
 	type Review,
