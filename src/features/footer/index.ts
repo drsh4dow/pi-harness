@@ -1,24 +1,22 @@
 import type { Api, Model, Usage } from "@earendil-works/pi-ai";
-import type {
-	ContextUsage,
-	ExtensionAPI,
-	ExtensionContext,
-	ReadonlyFooterDataProvider,
-	SessionEntry,
-	Theme,
+import {
+	type ContextUsage,
+	DEFAULT_COMPACTION_SETTINGS,
+	type ExtensionAPI,
+	type ExtensionContext,
+	type ReadonlyFooterDataProvider,
+	type SessionEntry,
+	type Theme,
 } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import * as Arr from "effect/Array";
-import * as Config from "effect/Config";
 import type * as Duration from "effect/Duration";
-import * as Effect from "effect/Effect";
 import * as Function from "effect/Function";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Str from "effect/String";
 
-import { compactionEnabled, piHost } from "#src/client/pi/index.ts";
+import { variable } from "#src/primitives/env.ts";
 import { formatDuration, messageSpan } from "./duration.ts";
 
 export interface FooterContext {
@@ -39,8 +37,7 @@ export interface FooterInputs {
 	>;
 	readonly theme: Pick<Theme, "fg" | "bold">;
 	readonly home: Option.Option<string>;
-	readonly thinkingLevel: () => string;
-	readonly autoCompact: () => boolean;
+	readonly pi: Pick<ExtensionAPI, "getThinkingLevel" | "getSettings">;
 }
 
 interface SessionStats {
@@ -157,7 +154,7 @@ const statsLeft = (inputs: FooterInputs, stats: SessionStats) => {
 	return Arr.join([...parts, contextPart(inputs, stats)], " ");
 };
 
-const modelLabel = ({ ctx: { model }, thinkingLevel }: FooterInputs) => {
+const modelLabel = ({ ctx: { model }, pi }: FooterInputs) => {
 	if (model === undefined) {
 		return "no-model";
 	}
@@ -166,7 +163,7 @@ const modelLabel = ({ ctx: { model }, thinkingLevel }: FooterInputs) => {
 		return model.id;
 	}
 
-	const level = thinkingLevel();
+	const level = pi.getThinkingLevel();
 
 	return level === "off" ? `${model.id} • thinking off` : `${model.id} • ${level}`;
 };
@@ -232,7 +229,7 @@ export const footerView = (inputs: FooterInputs) => {
 			messageSpan: messageSpan(entries),
 			...sessionUsage(entries),
 			context: ctx.getContextUsage(),
-			autoCompact: inputs.autoCompact(),
+			autoCompact: inputs.pi.getSettings().compaction?.enabled ?? DEFAULT_COMPACTION_SETTINGS.enabled,
 		};
 
 		cached = Option.some({ key, stats: fresh });
@@ -243,28 +240,21 @@ export const footerView = (inputs: FooterInputs) => {
 	return (width: number) => [pwdLine(inputs, width), statsLine(inputs, stats(), width), ...statusLines(inputs, width)];
 };
 
-export const footer = (pi: Pick<ExtensionAPI, "on" | "getThinkingLevel">) => {
-	const host = piHost(Layer.empty);
+export const footer =
+	(env: Readonly<Record<string, string | undefined>>) => (pi: FooterInputs["pi"] & Pick<ExtensionAPI, "on">) => {
+		pi.on("session_start", (_event, ctx) => {
+			if (ctx.mode !== "tui") {
+				return;
+			}
 
-	pi.on("session_start", (_event, ctx) =>
-		host.run(
-			Effect.gen(function* () {
-				if (ctx.mode !== "tui") {
-					return;
-				}
+			const home = variable(env)("HOME");
 
-				const home = yield* Effect.option(Config.String("HOME"));
-				const settings = { projectTrusted: ctx.isProjectTrusted() };
-				const autoCompact = () => compactionEnabled({ cwd: ctx.cwd, settings });
-
-				ctx.ui.setFooter((tui, theme, data) => ({
-					render: footerView({ ctx, data, theme, home, thinkingLevel: () => pi.getThinkingLevel(), autoCompact }),
-					invalidate: Function.constVoid,
-					dispose: data.onBranchChange(() => {
-						tui.requestRender();
-					}),
-				}));
-			}),
-		),
-	);
-};
+			ctx.ui.setFooter((tui, theme, data) => ({
+				render: footerView({ ctx, data, theme, home, pi }),
+				invalidate: Function.constVoid,
+				dispose: data.onBranchChange(() => {
+					tui.requestRender();
+				}),
+			}));
+		});
+	};

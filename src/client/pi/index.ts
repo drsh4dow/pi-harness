@@ -31,11 +31,4 @@ export {
 	type SessionUnwritable,
 } from "./sessions/index.ts";
 
-export {
-	agentDir,
-	compactionEnabled,
-	loadProjectContextFiles,
-	loadSkills,
-	piSessionsLayer,
-	sessionsFolder,
-} from "./runtime/index.ts";
+export { agentDir, loadProjectContextFiles, loadSkills, piSessionsLayer, sessionsFolder } from "./runtime/index.ts";
