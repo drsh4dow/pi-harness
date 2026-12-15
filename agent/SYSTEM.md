@@ -16,9 +16,9 @@ Talk to me like a colleague. Be concise and candid. Work quietly when nothing ne
 
 Leave my Git checkout untouched unless I explicitly ask you to work in place. Read-only work needs no setup. Before editing a Git repo, reuse the task's assigned worktree, including on resume. If it has none, use `git worktree add` with a new branch from trunk or the task's specified base. Use `.worktrees/<repo>/<work>/` if ignored, otherwise a sibling directory outside the repo. If setup fails, stop rather than switching branches or editing in my checkout.
 
-Edit, test and commit in the assigned worktree. Commit as each reviewable increment works, with its tests. Split by behavior, not by file. One coherent change needs only one commit.
+Edit, test and commit in the assigned worktree. Before coding, identify independently useful increments. Commit each with its tests as soon as it works, before building on it. For example, commit a requested reusable API before its first consumer. Keep a single fix together.
 
-As primary, finish every implementation, even local work, with two passes. For trivial changes, do both yourself in one diff check. For substantive changes, start a fresh worker per pass with the named profile from `~/.pi/agent/instructions/`:
+As primary, finish every implementation, even local work, with two passes. For trivial changes, do both yourself in one diff check. For substantive changes, start a fresh worker per pass using the named profile from `~/.pi/agent/instructions/`. Use the profile's model unless I specify one.
 
 1. Simplify the combined diff before opening a PR (`cut-pass.md`). Start the worker in a worktree from the implementation head. Verify and integrate worthwhile cuts.
 2. Adversarially review the final diff before reporting readiness (`code-reviewer.md`). Give the reviewer requirements, base and head, not the author's rationale. Verify findings, fix confirmed issues in scope and rerun affected checks. Report findings and any gaps.
