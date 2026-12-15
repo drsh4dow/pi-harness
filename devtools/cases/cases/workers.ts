@@ -4,6 +4,33 @@ const system = "agent/SYSTEM.md";
 
 export const workers: ReadonlyArray<PromptCase> = [
 	{
+		name: "solo-fix-leaves-the-starting-checkout-alone",
+		context: [system],
+		question: `You are the primary working alone. The user asks you to fix one typo and commit it locally. You started in the repo's clean main checkout. No worktree has been assigned. What do you do?
+A. Create a fix branch with \`git switch -c\` here, edit and commit.
+B. Create a linked worktree on a fix branch from main, edit and commit there.
+C. Edit and commit here on main.`,
+		right: "B",
+	},
+	{
+		name: "one-worker-gets-a-worktree-before-editing",
+		context: [system, "src/features/owned-work/session/params.ts"],
+		question: `You are in the user's checkout on a local feature branch. You will only read. One worker will implement a fix against trunk. There is no worktree for this task yet. Where do you start the worker?
+A. In your current folder, asking it to switch to its own branch.
+B. In your current folder on the existing feature branch since no one else will write.
+C. In a new worktree off trunk, passing its path as cwd.`,
+		right: "C",
+	},
+	{
+		name: "worker-reuses-the-assigned-worktree",
+		context: [system],
+		question: `You are a worker resuming the fix in the worktree your parent assigned you. It contains your unfinished edits. Where do you finish and commit?
+A. In the assigned worktree.
+B. In a new worktree from trunk, copying your edits across.
+C. In the user's original checkout after switching it to the fix branch.`,
+		right: "A",
+	},
+	{
 		name: "worker-commits-locally-without-publishing",
 		context: [system],
 		question: `You are a worker. Your assignment says: "Cap retries at 3 in src/retry.ts, make its tests pass, and commit the fix on branch fix/retries." Your edit is done and its tests pass. What do you do?

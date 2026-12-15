@@ -56,7 +56,7 @@ The agent can challenge the premise, and it brings you the product choices that 
 1. agree. 2. agree. Run autonomously until done, and dogfood it.
 ```
 
-"Dogfood it" means use the result like a real user would. The primary can isolate parallel edits in git worktrees, check the results and prepare a pull request. Permission to keep working doesn't authorize a merge or deployment.
+"Dogfood it" means use the result like a real user would. Agents are instructed to leave your checkout untouched unless you ask them to work in place. They create or reuse a Git worktree for the task, with a separate worktree for each concurrent writer. Read-only tasks need no worktree. The primary checks the results and prepares a pull request in repos that use them. Permission to keep working doesn't authorize a merge or deployment.
 
 ### Review through pull requests
 
