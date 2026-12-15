@@ -195,7 +195,7 @@ Terms for the work the human hands the agent.
   _Avoid_: DoD
 - **Approach.** How the work reaches the destination. The agent owns it, and it "is more malleable", because "things has to be adapted given the discoveries of unknowns".
 - **Spec.** The document holding the destination, its acceptance criteria and constraints, for work that spans sessions. It leaves the approach to the builder.
-- **Grant.** The human's words, such as "run until done", that let the agent work without stopping for the rest of the session. Permission to keep working never covers a merge, a deployment or a destructive action.
+- **Grant.** The human's authorization for an outcome and the steps it requires, subject to their conditions. "Continue" keeps the scope unchanged. Only explicit standing grants carry into another session. Production changes always need authorization in the current session.
 - **Shared documents.** The two documents a project can provide: the glossary for what a word means, and the coding standards for the mechanical rules. The **why** skill covers why the code is the way it is.
 - **Handoff PR.** A PR against trunk that the human reviews, one per independent slice of the work and one for the slices coupled in code. Not a handoff note, which one session writes for the next.
 - **Shared branch.** In the human's words, "a branch that is used by multiple people, for example staging or prod", or main. The agent's work reaches one only through PRs.
