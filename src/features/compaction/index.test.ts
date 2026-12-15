@@ -190,14 +190,20 @@ test("long file histories keep whole recent paths in context and the full invent
 
 			record({ session, entry });
 
-			const { summary, details } = yield* step(ops({ read: ["src/old/699/component.ts"], edited: ["z/new.ts"] }));
+			const oversized = Str.padEnd(6001, "x")("oversized/");
+
+			const { summary, details } = yield* step(
+				ops({ read: [oversized, "src/old/699/component.ts"], edited: ["z/new.ts"] }),
+			);
 
 			expect(summary.length).toBeLessThan(12_500);
 			expect(summary).toContain(task);
 			expect(summary).toContain("\nsrc/old/699/component.ts\n");
 			expect(summary).toContain("\nz/new.ts\n");
-			expect(summary).toContain("omitted");
-			expect(details.readFiles).toHaveLength(700);
+			expect(summary).not.toContain("oversized/");
+			expect(summary).toContain("paths omitted:");
+			expect(details.readFiles).toHaveLength(701);
+			expect(details.readFiles).toContain(oversized);
 			expect(details.modifiedFiles).toHaveLength(701);
 		}),
 	));
