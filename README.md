@@ -6,12 +6,14 @@ pi-harness is a config folder for the [pi](https://github.com/earendil-works/pi)
 
 > [!WARNING]
 > This repo is my personal agent setup, tested only on Linux. I do not guarantee compatibility with other systems or non-breaking changes.
+>
+> Review [agent/SYSTEM.md](agent/SYSTEM.md) before you run it. This configuration authorizes the primary to use available credentials for necessary read-only production investigations on assigned tasks. Remove that permission if it isn't yours to give. Production changes need explicit authorization in the current session.
 
 ![A finished run in Herdr. On the left, the agent's report. On the right, the Trace panel with the work's progress.](docs/media/hero.png)
 
 - **Direct work.** Astra is the default primary. Workers share its engineering preferences and get their own assignment and project instructions, not the parent's chat.
 - **Independent judgment.** Use `astra` for general engineering, `neon` for deletion and optimization, or `opus` for a fresh review. Choose thinking separately.
-- **Publication.** Workers commit locally. The primary can open a PR. Merging through pi requires you to confirm the exact PR number in the active terminal.
+- **Publication.** Workers commit locally. The primary can open a PR and carry out an authorized merge without a second prompt.
 - **Long projects.** The primary keeps what you agreed and where the work stands in a state folder outside the repo. Follow it in Herdr's Trace and Actions panels.
 - **Optional skills.** Skills are tools, not required steps. Name one with `/skill:<name>`, or ask for council when a design deserves independent views.
 
