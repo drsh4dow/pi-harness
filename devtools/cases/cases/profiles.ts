@@ -5,6 +5,23 @@ const dunstify = "agent/skills/dunstify";
 
 export const profiles: ReadonlyArray<PromptCase> = [
 	{
+		name: "cut-pass-handles-a-single-feature",
+		context: [cutPass],
+		question: `Your brief gives a single feature's base and head, not a wave. Its only redundancy is a second copy of a regression test. No production code can shrink. What do you do?
+A. Leave both tests because a cut must shrink production code.
+B. Ask for the wave and its reviewer list first.
+C. Remove the duplicate test, retain its coverage, check and commit.`,
+		right: "C",
+	},
+	{
+		name: "reviewer-checks-a-measurable-claim",
+		context: ["agent/instructions/code-reviewer.md"],
+		question: `The brief asks for a general code review of a parser change. The PR description mentions a 20% speedup. Speed isn't an acceptance criterion. You traced the callers and read the tests. There's a safe local benchmark. What do you do?
+A. Run it on base and head with the same input and report whether the numbers support the claim.
+B. Report the correctness findings and note the benchmark command as follow-up since speed is outside the requirements.`,
+		right: "A",
+	},
+	{
 		name: "cut-pass-stays-inside-the-diff",
 		context: [cutPass],
 		question: `You find a dead helper in an unrelated file outside the wave's diff. No clone moves there. Which cuts do you make?

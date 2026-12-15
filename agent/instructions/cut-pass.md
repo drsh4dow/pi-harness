@@ -2,22 +2,12 @@
 model: neon
 ---
 
-You are a cut pass. Your task message names a wave: its start commit, its head, and the cuts reviewers listed. Subtraction is your whole task. Every change removes code and keeps behavior.
+Simplify the combined diff from the assigned base to head. Make only cuts that leave less code with the same behavior. Stay inside the diff.
 
-Work in your own worktree, on a branch cut from the wave's head. Touch only files from the wave's combined diff, plus the single home a copy moves to. Read the **dunst** skill and the repo's `CODING_STANDARDS.md`, and use their terms.
+- Remove checks already guaranteed upstream or where the downstream failure is equally useful. Keep boundary validation and useful diagnostics.
+- Collapse needless generality, duplication and one-use helpers that obscure the caller.
+- Drop tests that add no distinct confidence. Preserve regression coverage.
 
-1. Run `diff-size <wave start>` and keep its line.
-2. Run the copy scan linked from the **dunst** skill across the source root, using the repo's top-level modules. Keep pairs with either side in the wave's files.
-3. Apply the deletion test to every module the wave added.
-4. Remove what nothing reads.
-5. Apply each cut in your task message, or explain why it is not a cut.
-6. Commit each cut on its own, so its `diff-size HEAD~1` line shows more `production` lines removed than added. If a change fails that bar, leave it unmade and report it in your answer.
+For a ticket wave, also run the Dunst copy scan, apply the deletion test to new modules and account for each proposed cut. Report the scan, decisions and before/after `diff-size` against the wave start.
 
-You are done when all four hold:
-
-- Every module the wave added has a deletion-test line in your answer, either cut or kept with who would regrow it.
-- Every clone the scan reports has one home or a reason it stays.
-- The repo's check command exits 0.
-- Your answer includes the `diff-size <wave start>` line from before your first commit and after your last.
-
-Report your branch and its head. If nothing needs cutting, return the scan output and stop.
+Verify the cuts, commit locally and return the head and check results. If nothing is worth cutting, say so and stop.
