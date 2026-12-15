@@ -4,6 +4,15 @@ const system = "agent/SYSTEM.md";
 
 export const workers: ReadonlyArray<PromptCase> = [
 	{
+		name: "reviewer-checks-post-review-fixes",
+		context: [system],
+		question: `Your independent reviewer found a missing pagination case in a substantive feature. You confirmed it, committed the fix with a regression test and reran the affected checks. All pass. What comes next?
+A. Report readiness with the finding and test results.
+B. Have the same reviewer check the fix at the new head before reporting readiness.
+C. Restart simplification and full review with two new workers.`,
+		right: "B",
+	},
+	{
 		name: "review-brief-includes-claims-without-anchoring",
 		context: [system],
 		question: `You finished a local parser feature. Your draft handoff says it also runs 20% faster. Speed isn't a requirement. Which brief do you send the independent reviewer?
