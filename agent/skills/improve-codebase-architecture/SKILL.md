@@ -10,7 +10,7 @@ Surface architectural friction and propose **deepening opportunities**: refactor
 
 This command is _informed_ by the project's domain model and built on a shared design vocabulary:
 
-- Use the [codebase-design](../codebase-design/SKILL.md) vocabulary (**module**, **interface**, **depth**, **seam**, **adapter**, **leverage**, **locality**) and its principles (the deletion test, "the interface is the test surface", "one adapter = hypothetical seam, two = real"). Use these terms exactly in every suggestion, and don't drift into "component," "service," "API," or "boundary."
+- Follow [Dunst](../dunst/SKILL.md). Use its architecture vocabulary and design rules in every suggestion, even where the project hasn't adopted Dunst.
 - The domain language in `GLOSSARY.md` gives names to good seams.
 
 ## Process
@@ -22,7 +22,7 @@ This command is _informed_ by the project's domain model and built on a shared d
 - If the user named a direction (a module, a subsystem, a pain point), take it, and skip the inference below.
 - Otherwise, walk back a good stretch of the commit history (`git log --oneline`) to find the codebase's hot spots, the files and areas that keep coming up, and let those paths pull your attention first. If the changes are scattered with no clear hot spot, widen the net.
 
-Read `GLOSSARY.md` and `.out-of-scope/*.md` when present. Check current behavior in code and past decisions in commits and PR discussions. Read [SHALLOW-SIGNALS.md](../codebase-design/SHALLOW-SIGNALS.md), run its signals on the area, and give their nominations to the delegate below. Without an import graph tool, such as dependency-cruiser or import-linter, run the two that read file names. Where `CODING_STANDARDS.md` holds a layout map, every candidate keeps to the map's rows, and an accepted candidate updates the map in the same change.
+Read `GLOSSARY.md` and `.out-of-scope/*.md` when present. Check current behavior in code and past decisions in commits and PR discussions. Read [Shallow signals](../dunst/framework/adoption/SHALLOW-SIGNALS.md), run them on the area, and give their nominations to the delegate below. Without an import graph tool, such as dependency-cruiser or import-linter, run the two that read file names. Where `CODING_STANDARDS.md` holds a layout map, every candidate keeps to the map's rows, and an accepted candidate updates the map in the same change.
 
 Then start a delegate to walk the codebase. Don't follow rigid heuristics; explore organically and note where you experience friction:
 
@@ -32,7 +32,7 @@ Then start a delegate to walk the codebase. Don't follow rigid heuristics; explo
 - Where do tightly-coupled modules leak across their seams?
 - Which parts of the codebase are untested, or hard to test through their current interface?
 
-Apply the **deletion test** to anything you suspect is shallow: would deleting it concentrate complexity, or just move it? A "yes, concentrates" is the signal you want.
+Apply the [deletion test](../dunst/framework/SPECIFICATION.md#deep-modules-locality-and-the-deletion-test) to anything you suspect is shallow.
 
 ### 2. Present candidates as an HTML report
 
@@ -51,7 +51,7 @@ For each candidate, render a card with:
 
 End the report with a **Top recommendation** section: which candidate you'd tackle first and why.
 
-**Use GLOSSARY.md vocabulary for the domain, and the `codebase-design` vocabulary for the architecture.** If `GLOSSARY.md` defines "Order," talk about "the Order intake module," not "the FooBarHandler," and not "the Order service."
+**Use GLOSSARY.md vocabulary for the domain, and the [Dunst glossary](../dunst/framework/GLOSSARY.md) for the architecture.** If `GLOSSARY.md` defines "Order," talk about "the Order intake module," not "the FooBarHandler," and not "the Order service."
 
 **Prior decision conflicts**: if a candidate reverses a past choice, include it only when the friction warrants reopening that choice. Mark it clearly in the card (for example, _"reverses `abc1234`, worth reopening because..."_).
 

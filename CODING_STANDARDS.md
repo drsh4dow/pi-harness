@@ -129,6 +129,7 @@ Markdown and everything that reaches the system prompt is code. Delete dead pros
 ### Vendored code, patches and Herdr
 
 - **Vendored code keeps its upstream.** `devtools/oxlint/anti-slop/` changes only by rerunning the upstream install script its `UPSTREAM.md` names, at the commit it records.
+- **Installed skills keep their upstream.** Refresh `agent/skills/dunst/` and `agent/skills/dunstify/` together [through skills.sh](README.md#refresh-the-installed-dunst-skills). Dunst generates their `framework/` trees. Keep their bytes intact, including kit fixtures. `bun run check` verifies both complete installations against `skills-lock.json`.
 - **A dependency patch changes only through `bun patch`.** Run `bun patch <name>@<version>`, edit the package under `node_modules/`, then run `bun patch --commit node_modules/<name>`, which rewrites `patches/` and `patchedDependencies`.
 - **The `pi-antigravity-acp` patch keeps `render.ts` upstream except how it reaches `util.diff`.** `render.ts` reads `util.diff` through `import * as util from "node:util"` at call time. bun 1.4.5 has no `util.diff`, and `agy-hook` runs under bun, where a named import of `diff` fails to link the package.
 - **Herdr-App and Herdr-Core** follow `~/.config/herdr-app/AGENTS.md`. Read it before you change them.

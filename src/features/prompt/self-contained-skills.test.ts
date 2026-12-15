@@ -9,7 +9,7 @@ import * as Str from "effect/String";
 
 const skills = Bun.fileURLToPath(new URL("../../../agent/skills/", import.meta.url));
 
-const selfContained = ["making-videos"];
+const selfContained = ["dunst", "dunstify", "making-videos"];
 
 const harnessOnly = /~\/\.pi\b|\.pi\/agent|~\/Projects\/|instructionsFile|\/reload\b|\*\*[a-z0-9-]+\*\* skill/u;
 

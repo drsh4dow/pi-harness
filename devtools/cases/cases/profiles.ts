@@ -48,12 +48,21 @@ C. Report that the check is unclear in the ticket.`,
 		right: "C",
 	},
 	{
+		name: "dunst-design-without-a-migration",
+		context: ["agent/skills/dunst/SKILL.md"],
+		question: `A repo has no Dunst layout. A CLI command must renew a subscription just as the nightly job does. The job writes directly to the database. There is no project rule requiring that pattern. What do you do?
+A. Copy the job's update logic into the command to match local convention.
+B. Put renewal behind one owner and route both callers through it. Leave unrelated modules alone.
+C. First migrate the whole repository to Dunst.`,
+		right: "B",
+	},
+	{
 		name: "dunstify-builder-gets-explicit-facts",
 		context: [`${dunstify}/SKILL.md`, `${dunstify}/roles/cutter.md`],
 		question: `You start a cutter in its own worktree. Its builder rules and commands live in facts.md outside that worktree. How does the worker learn where to find them?
-A. Give it the cutter profile as instructionsFile and include the facts.md path and the module assignment in message.
+A. Send the cutter's instructions, the absolute facts.md path and the module assignment.
 B. Send only the profile and the module path. All workers automatically inherit the parent's state folder.
-C. Put the facts.md path in cwd instead of the worktree.`,
+C. Start the worker in the facts.md folder instead of its worktree.`,
 		right: "A",
 	},
 	{

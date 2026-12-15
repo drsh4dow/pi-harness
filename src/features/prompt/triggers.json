@@ -96,6 +96,23 @@
 			}
 		]
 	},
+	"dunst": {
+		"positive": [
+			{
+				"prompt": "Design the module boundaries and state ownership for this feature",
+				"topK": 1
+			},
+			{
+				"prompt": "Refactor the interfaces in this repository"
+			}
+		],
+		"negative": [
+			{
+				"prompt": "Convene a council on this design",
+				"owner": "council"
+			}
+		]
+	},
 	"grilling": {
 		"positive": [
 			{

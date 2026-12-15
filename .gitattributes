@@ -1,1 +1,3 @@
 agent/**/*.md -linguist-documentation
+agent/skills/dunst/framework/** linguist-generated=true
+agent/skills/dunstify/framework/** linguist-generated=true
