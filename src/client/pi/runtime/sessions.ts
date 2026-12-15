@@ -1,4 +1,3 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { type AssistantMessage, contentText } from "@earendil-works/pi-ai";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
@@ -18,8 +17,6 @@ import {
 	SessionUnreadable,
 	SessionUnwritable,
 } from "#src/client/pi/sessions/index.ts";
-
-const assistantOf = (message: AgentMessage) => (message.role === "assistant" ? Option.some(message) : Option.none());
 
 const textOf = (message: AssistantMessage) => Option.liftPredicate(contentText(message.content, ""), Str.isNonEmpty);
 
@@ -42,13 +39,24 @@ const readSession = <Value>({ cwd, id, dir }: SessionAddress, read: (session: Se
 		catch: (cause) => SessionUnreadable.make({ id, why: String(cause) }),
 	});
 
-const lastReply = ({ dir, id, previousEntries = 0 }: SessionAddress, session: SessionManager) => {
-	const appended = Arr.drop(session.getEntries(), previousEntries);
-	const current = new Set(Arr.map(appended, (entry) => entry.id));
-	const { entries } = session.buildSessionProjection();
-	const messages = Arr.flatMap(entries, (entry) => (current.has(entry.sourceEntry.id) ? entry.messages : []));
+const currentMessages = (session: SessionManager, previousEntries?: number) => {
+	const projection = session.buildSessionProjection();
 
-	return replyOf(Arr.getSomes(Arr.map(messages, assistantOf)), `${dir}/${id}.answer.md`);
+	if (previousEntries === undefined) {
+		return projection.messages;
+	}
+
+	const appended = Arr.drop(session.getEntries(), previousEntries);
+	const run = Arr.dropWhile(appended, (entry) => entry.type !== "message" || entry.message.role !== "user");
+	const current = new Set(Arr.map(run, (entry) => entry.id));
+
+	return Arr.flatMap(projection.entries, (entry) => (current.has(entry.sourceEntry.id) ? entry.messages : []));
+};
+
+const lastReply = ({ dir, id, previousEntries }: SessionAddress, session: SessionManager) => {
+	const replies = Arr.filter(currentMessages(session, previousEntries), (message) => message.role === "assistant");
+
+	return replyOf(replies, `${dir}/${id}.answer.md`);
 };
 
 const branchOf = ({ source, dir, leaf, note }: BranchRequest) => {
@@ -89,7 +97,7 @@ export const piSessionsLayer = Layer.effect(
 					catch: (cause) => SessionUnwritable.make({ source: request.source, why: String(cause) }),
 				}),
 			forContinuation: (session) =>
-				readSession(session, (manager) => ({ ...session, previousEntries: manager?.getEntryCount() ?? 0 })),
+				readSession(session, (manager) => ({ ...session, previousEntries: manager?.getEntries().length ?? 0 })),
 			readAnswer: (session) =>
 				readSession(session, (manager) =>
 					manager === undefined ? Option.none() : lastReply(session, manager),
