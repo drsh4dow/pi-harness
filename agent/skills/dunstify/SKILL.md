@@ -1,35 +1,27 @@
 ---
 name: dunstify
-description: Create a new Dunst repo or migrate an existing one. Only when the user explicitly invokes Dunstify.
+description: Create a Dunst repository or migrate an existing one on explicit request.
 disable-model-invocation: true
 ---
 
 # Dunstify
 
-Run only on explicit user request. Convert the whole repo in one run. Preserve observable behavior unless the user approves a change. Finish with working exemplars, checks and no remaining baseline, not a cleanup plan.
+Preserve observable behavior unless the user approves a change. Finish with working exemplars, passing checks and no remaining baseline.
 
-## Resolve Dunst first
+## Set up
 
-Resolve this `SKILL.md` to its real path, following symlinks. Resolve workflows and roles from its containing directory. The `framework/` directory beside this file is `$DUNST`. Read its `VERSION` and use this absolute directory throughout the run. No separate checkout, environment variable or companion skill is needed.
+Resolve this file's real directory. Its read-only `framework/` is `$DUNST`. Exclude the installed skill from application scans and moves. Stop if files are missing, or if the host cannot isolate Git worktrees and run independent workers. Never fetch a replacement.
 
-Treat this installed skill as read-only. If installed in the project, exclude it from surveys, moves and gate scans of application code. If the bundle is incomplete, stop and report the missing path. Never fetch another copy during a task.
+Create a private state folder outside the worktrees. In `facts.md`, record the absolute `$DUNST` path, `$DUNST/VERSION` contents, language reference and kit path if present. On resume, resolve paths again and stop if the version changed.
 
-Read `$DUNST/SPECIFICATION.md` for the rules and placement order and `$DUNST/GLOSSARY.md` for the terms. Use `$DUNST/adoption/gates.md` and the language reference (`$DUNST/adoption/<language>.md` for TypeScript, Python or Rust, in lowercase; otherwise `$DUNST/adoption/other.md`). For Effect or web UI work, add `$DUNST/adoption/effect.md` or `$DUNST/adoption/ui.md` respectively. Use only `$DUNST/scripts/` and `$DUNST/templates/` for Dunst tools and kits.
+Use `$DUNST/SPECIFICATION.md` for requirements, `$DUNST/GLOSSARY.md` for terms and `$DUNST/adoption/gates.md` for checks. Read the matching adoption guide: `typescript.md`, `python.md`, `rust.md` or `other.md`. Add `effect.md` or `ui.md` when applicable. Use the bundled scripts and templates.
 
-## How a run works
+## Run one workflow
 
-The primary reads one workflow, then coordinates, judges and folds the workers' results. Use Git worktrees and independent workers, including fresh agents for cold probes. If the host cannot provide them, stop and report what's missing. Keep a private state folder for the run outside both trees.
+[Create](create.md) for a new or empty repo. [Migrate](migrate.md) for existing code.
 
-- **`facts.md`.** Record the absolute `$DUNST` path, the value in `$DUNST/VERSION`, the language reference and any kit path, alongside the workflow's facts. On resume, resolve again and refresh paths for the same version. Stop on a version change. Tell every reader and builder to read `facts.md` first and take `$DUNST` from it, not the environment. Cold probes get only what their own Send table names.
-- **Assignments.** Give each reader or builder a distinct name. Start it in its working directory with the instructions from the `roles/` file its step names. Send the assignment, the absolute path to `facts.md` and the values from the step's Send table.
-- **Readers and builders.** A **reader** reads and reports. It runs no build, no test and no check. Start in one turn every reader that waits on no other result. A **builder** edits and commits in its own worktree on its own branch, and verifies with the **builder check**, the command `facts.md` names for it. Run builders up to the **builder slots**, the number in `facts.md`, and start the next one the moment a slot frees.
-- **The full check.** Only you run it, one run at a time, on the tip of the run's branch once a step's branches have folded. The one exception is a new repo, where the check takes seconds and Create names it as the builder check. A failing test file names its module, and that module goes to a fresh builder with the output.
-- **The stop.** A run stops once, with one message that holds every design decision and your pick for each. Readers whose work no answer changes keep running through it. Builders start after the user approves. After the stop, a question no proof settles gets the pick that keeps every rule on, recorded under `## Waiting on you`. A rule goes off for one file only to keep a value the program stores, sends or prints.
-- **Publication.** Only the primary may publish, and only with the user's authorization. Without it, leave branches and drafts local and report them instead.
-
-## Pick the workflow
-
-- The repo holds no source yet, or the user asks for a new repo. Read [`create.md`](create.md).
-- The repo holds code. Read [`migrate.md`](migrate.md).
-
-Read only that one.
+- Give each reader and builder its role file, step inputs and the absolute path to `facts.md`. Have them read it first and resolve `$DUNST` from it. Send cold probes only their prescribed prompt.
+- Start independent readers together. Readers never run project builds, tests or checks. Verify the evidence for each checklist item before accepting work.
+- Present all design choices and recommendations together. Wait for approval before starting builders. After approval, keep rules on if uncertain and record unresolved choices under `## Waiting on you`. Allow a file-specific rule exception only to preserve a stored, sent or printed value.
+- Send each builder its branch and worktree. Isolate concurrent builders and fill available slots. Builders commit and run the builder check. Only the primary runs the full check, serially on the integrated tip, except when Create uses it as the builder check. Send failures and output to a fresh builder for the responsible module.
+- Only the primary may publish, with user authorization. Otherwise report local branches and drafts.

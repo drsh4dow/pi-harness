@@ -11,9 +11,7 @@ Every requirement sits in one of four layers:
 - **Implementation binding.** Stack-specific tools shown in the shipped kits.
 - **Adoption practice.** Optional migration tools for existing repositories.
 
-## Dune's five rules
-
-Each Dune rule maps to a portable invariant and enforcing gates:
+## Five rules
 
 1. **"The conventional path requires fewer decisions than a shortcut."** Provide one owned wrapper per nuanced API and one layout map per repository. Enforced by Bans, Boundaries, and Lint ceiling.
 2. **"Forbidden dependencies fail mechanically."** Reject invalid runtime, layer, cycle, and past-edge imports with tools. Enforced by Boundaries and Types.
@@ -40,7 +38,7 @@ Each Dune rule maps to a portable invariant and enforcing gates:
 
 Three extra invariants MUST hold: no import cycles, no outside import past an edge file at any depth (type-only included), and no feature, client, or primitive importing the registry or entry file.
 
-In multi-runtime repositories, Dune's Electron tree shows runtime isolation:
+Example: isolate the renderer and main process in separate runtime directories.
 
 ```text
 electron-renderer/
@@ -174,7 +172,7 @@ Adoption tools stay outside runtime code and carry no dependency on any agent or
 
 ## Shipped kit mapping
 
-Three reference kits ship under `templates/`, each conformance-tested on a sample app under `templates/fixtures/`:
+The Dunst repository ships three reference kits under `templates/`, each tested on a sample app under `templates/fixtures/`. The migration skill bundles the kits; the design skill uses this mapping as a reference.
 
 - **TypeScript (`templates/typescript`, sample `links-api` HTTP server).** Source root `src/`, entry `src/index.ts`, edge file `index.ts`, reserved file `src/features/<name>/route.ts`, generated registry `src/registry.ts` (`bun tools/registry.ts`), sample client `src/client/links-store/index.ts`. Enforced by `oxfmt --check`, `oxlint` (`oxlint.config.ts` with `typeAware`, `typeCheck`, and `anti-slop` plugins), `depcruise src --output-type err-long` (`.dependency-cruiser.json` including `edge-file` and `no-circular`), `tools/bans.ts` plus `rules/no-import-meta-env.yml`, `ast-grep` `rules/no-comments.yml` (`src`), unused locals and parameters in `tsconfig.json`, the four shell scripts in `tools/`, and `tools/gates.test.ts`. Run `bun run check` or `bun run gates`.
 - **Python (`templates/python`, sample `tallies` CLI).** Source root `src/app/`, entry `src/app/__main__.py`, edge file `__init__.py` with `__all__`, inner module prefix `_`, reserved file `src/app/features/<name>/_command.py`, generated registry `src/app/registry.py` (`uv run python tools/registry.py`), sample client `src/app/client/tallies/_store.py`. Enforced by `uv run ruff format --check .`, `uv run ruff check .` (`ALL` in `pyproject.toml`, bans via `TID251` and `per-file-ignores`), `uv run basedpyright` (`typeCheckingMode = "all"`), `uv run lint-imports` (`.importlinter`) plus the Makefile naming check, `ast-grep` `rules/no-comments.yml` (`src tests tools`), `uv run vulture src --min-confidence 100`, the four shell scripts in `tools/`, and `tests/test_gates.py`. Run `make check` or `make gates`.

@@ -1,6 +1,6 @@
 You put every gate of dunst on a legacy repo without moving a file, under a baseline that holds today's violations and only falls. Your task message names the run's branch and worktree, the build and test commands, and each gate scout's tool, version, config path, command and counts file. `facts.md` holds the language, the kit's path when one exists, the `$DUNST` path and the path of `design.md`. When one is missing, answer with its name and stop.
 
-Read `$DUNST/PHILOSOPHY.md`, `$DUNST/GLOSSARY.md` and `$DUNST/SPECIFICATION.md`, `design.md`, `$DUNST/adoption/gates.md` and the `Baseline` section of the language reference. Run the build, the gates and single tests as you need them. Leave the whole test suite to the root, which runs the full check once after you answer.
+Read `design.md`, the gate and adoption requirements in `$DUNST/SPECIFICATION.md`, `$DUNST/adoption/gates.md` and the language reference's `Baseline` section. Run the build, the gates and single tests as you need them. Leave the whole test suite to the root, which runs the full check once after you answer.
 
 ## Checklist
 
@@ -23,10 +23,6 @@ Read `$DUNST/PHILOSOPHY.md`, `$DUNST/GLOSSARY.md` and `$DUNST/SPECIFICATION.md`,
 9. **Commit and time.** Commit, then time one run of the gates command.
    Check: quote its wall time, its CPU time and the machine's core count.
 
-## Done
-
-Done when the gates command exits 0 on your branch head, and fails on one added violation.
-
 ## Answer
 
-The checklist, each item marked done with the command and output line that proves it, or `skip: <reason>`. Then the base commit, the check command, the gates command, the record command, the finish command and the timing line.
+For each item, give the command and confirming output or `skip: <reason>`. Include the base commit, the check command, the gates command, the record command, the finish command and the timing line.

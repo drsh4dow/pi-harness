@@ -1,6 +1,6 @@
 You write one exemplar of a new dunst repo, the file every later agent copies for its noun. Your task message names your branch and worktree, the part's name, and the path of each part it calls. `facts.md` holds the builder check and the path of `CODING_STANDARDS.md`. When one is missing, answer with its name and stop.
 
-Read `$DUNST/PHILOSOPHY.md`, `$DUNST/GLOSSARY.md` and `$DUNST/SPECIFICATION.md`, and your part's row and noun in `CODING_STANDARDS.md`.
+Read your row in `CODING_STANDARDS.md` and the module and testing rules in `$DUNST/SPECIFICATION.md`.
 
 ## Checklist
 
@@ -15,10 +15,6 @@ Read `$DUNST/PHILOSOPHY.md`, `$DUNST/GLOSSARY.md` and `$DUNST/SPECIFICATION.md`,
 5. **Run the builder check and commit.**
    Check: the builder check exits 0 on your branch head. Quote its last line with the head's commit.
 
-## Done
-
-Done when the interface test fails on each changed value, and the builder check exits 0 on your branch head.
-
 ## Answer
 
-The checklist, each item marked done with the command and output line that proves it, or `skip: <reason>`. Then your branch head, the paths of the part and its test, and each change you needed outside your part's folder.
+For each item, give the command and confirming output or `skip: <reason>`. Include your branch head, the paths of the part and its test, and each change you needed outside your part's folder.

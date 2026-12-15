@@ -23,4 +23,4 @@ Done when the tool rejects every breaking file with a message that names the fix
 
 ## Answer
 
-The checklist, each item marked done with the command and output line that proves it, or `skip: <reason>`. Then the tool, its version, the path of its config and of each breaking file, each message, the rules to turn off, and the count per rule.
+For each item, give the command and confirming output or `skip: <reason>`. Include the tool, its version, the path of its config and of each breaking file, each message, the rules to turn off, and the count per rule.

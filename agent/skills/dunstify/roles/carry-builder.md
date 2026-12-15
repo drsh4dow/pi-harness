@@ -19,4 +19,4 @@ Done when every group names its glossary entry or its draft, and the builder che
 
 ## Answer
 
-The checklist, each item marked done with the command and output line that proves it, or `skip: <reason>`. Then your branch head and each draft's title and path.
+For each item, give the command and confirming output or `skip: <reason>`. Include your branch head and each draft's title and path.
