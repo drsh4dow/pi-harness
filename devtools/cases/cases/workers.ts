@@ -4,6 +4,15 @@ const system = "agent/SYSTEM.md";
 
 export const workers: ReadonlyArray<PromptCase> = [
 	{
+		name: "finishing-passes-use-the-profile-models",
+		context: [system],
+		question: `You are the primary on Astra, starting a simplifier and then a reviewer. Both profiles specify models and all are available. The user has no preference. How do you supply the models?
+A. Override both profiles to use your own model.
+B. Set a model explicitly for each delegate based on your assessment of the task.
+C. Omit model overrides and let the two profiles pick.`,
+		right: "C",
+	},
+	{
 		name: "primary-simplifies-before-opening-a-pr",
 		context: [system],
 		question: `You are the primary. You implemented filtering and pagination across the API and UI. The combined change passes its checks. The user asked for the feature, nothing else. What comes next?
@@ -33,10 +42,10 @@ C. Look for simplifications and review the final diff yourself.`,
 	{
 		name: "commit-working-increments",
 		context: [system],
-		question: `You're halfway through implementing a report overhaul on a local branch. The new query engine and its tests are green and the old UI works with it. You haven't started the new UI. The user asked for one focused PR. What is your next action?
-A. Commit the working engine with its tests before starting the UI.
-B. Start the UI now and commit the finished overhaul with its tests once the whole feature works.
-C. Commit the engine source now, then all tests with the UI.`,
+		question: `You are adding a reusable word-count library and a CLI that uses it. Each has its own tests. The change is 100 lines total, one ticket, one PR, no commit convention. What is your default?
+A. Commit the working library with its tests, then the CLI with its tests.
+B. Commit all four files together as a single coherent feature.
+C. Commit the two source files together, then the tests.`,
 		right: "A",
 	},
 	{
