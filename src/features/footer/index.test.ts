@@ -56,7 +56,7 @@ interface Setup {
 	readonly session: FooterContext["sessionManager"];
 	readonly subscription: boolean;
 	readonly context: ContextUsage | undefined;
-	readonly autoCompact: () => boolean;
+	readonly autoCompact?: () => boolean;
 	readonly providers?: number;
 	readonly statuses?: ReadonlyMap<string, string>;
 	readonly model?: typeof opus;
@@ -87,8 +87,10 @@ const view = ({
 		},
 		theme: withTheme,
 		home: Option.some("/home/me"),
-		thinkingLevel: () => "high",
-		autoCompact,
+		pi: {
+			getThinkingLevel: () => "high",
+			getSettings: () => (autoCompact === undefined ? {} : { compaction: { enabled: autoCompact() } }),
+		},
 	});
 
 const padded = (left: string, right: string, width: number) =>
@@ -104,7 +106,6 @@ test("the stats line holds the cache hit rate, the cost, and the context use, an
 		session,
 		subscription: true,
 		context: { tokens: 291_000, contextWindow: 1_000_000, percent: 29.1 },
-		autoCompact: () => true,
 	});
 
 	expect(render(80)[1]).toBe(padded("0s CH95.0% $0.750 (sub) 29.1%/1.0M (auto)", "claude-opus-5-5 • high", 80));
