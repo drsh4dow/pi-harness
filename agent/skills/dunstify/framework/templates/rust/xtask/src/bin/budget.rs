@@ -257,17 +257,23 @@ fn audit() -> Result<Audit, Failure> {
     })
 }
 
-fn switch_gates(from: &str, to: &str) -> Result<(), Failure> {
+fn checked_justfile(expected: &str) -> Result<String, Failure> {
     let justfile = text_of(JUSTFILE)?;
-    if justfile.contains(to) {
-        return Ok(());
-    }
-    if !justfile.contains(from) {
+    if !justfile.contains(&format!("\n{expected}")) {
         return Err(Failure(format!(
-            "The gates recipe in {JUSTFILE} holds neither\n{from}nor\n{to}Put the first back."
+            "Restore the gate block in {JUSTFILE}:\n{expected}"
         )));
     }
-    fs::write(JUSTFILE, justfile.replace(from, to)).map_err(|error| failed(JUSTFILE, &error))
+    Ok(justfile)
+}
+
+fn switch_gates(from: &str, to: &str) -> Result<(), Failure> {
+    let justfile = checked_justfile(from)?;
+    fs::write(
+        JUSTFILE,
+        justfile.replace(&format!("\n{from}"), &format!("\n{to}")),
+    )
+    .map_err(|error| failed(JUSTFILE, &error))
 }
 
 fn check(audit: &Audit) -> Result<(), Failure> {
@@ -288,7 +294,10 @@ fn check(audit: &Audit) -> Result<(), Failure> {
 }
 
 fn record(audit: &Audit) -> Result<(), Failure> {
-    if Path::new(BUDGET).exists() && !audit.rises.is_empty() {
+    let has_baseline = Path::new(BUDGET).exists();
+    let expected = if has_baseline { BUDGET_STEP } else { RAW_STEPS };
+    drop(checked_justfile(expected)?);
+    if has_baseline && !audit.rises.is_empty() {
         return Err(Failure(report(
             &audit.rises,
             &format!(
@@ -320,7 +329,10 @@ fn record(audit: &Audit) -> Result<(), Failure> {
         )
         .collect();
     write_lines(LIMITS, &limits)?;
-    switch_gates(RAW_STEPS, BUDGET_STEP)
+    if !has_baseline {
+        switch_gates(RAW_STEPS, BUDGET_STEP)?;
+    }
+    Ok(())
 }
 
 fn remove(path: &str) -> Result<(), Failure> {

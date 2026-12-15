@@ -1,0 +1,22 @@
+{
+	"private": true,
+	"type": "module",
+	"devDependencies": {
+		"nx": "24.1.1"
+	},
+	"nx": {
+		"name": "app",
+		"includedScripts": [],
+		"targets": {
+			"gates": {
+				"command": "just native-gates"
+			},
+			"check": {
+				"command": "cargo test --workspace",
+				"dependsOn": [
+					"gates"
+				]
+			}
+		}
+	}
+}

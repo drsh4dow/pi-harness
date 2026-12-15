@@ -1,0 +1,58 @@
+{
+	"forbidden": [
+		{
+			"name": "web-through-api",
+			"severity": "error",
+			"comment": "Use the Shop API and its Effect UI client. Keep handlers and provider bindings on the server.",
+			"from": { "path": "^packages/web/" },
+			"to": {
+				"pathNot": [
+					"^packages/web/",
+					"^packages/domain/Shop\\.api\\.ts$",
+					"node_modules/effect/",
+					"node_modules/@alchemy\\.run/domain/lib/EffectUI\\.js$"
+				]
+			}
+		},
+		{
+			"name": "pure-domain",
+			"severity": "error",
+			"comment": "Keep runtime adapters in the server. The model declares contracts and decisions only.",
+			"from": { "path": "^packages/domain/", "pathNot": "\\.(test|verify)\\.ts$" },
+			"to": {
+				"pathNot": [
+					"^packages/domain/",
+					"node_modules/effect/dist/(Effect|Schema|rpc/RpcMiddleware)\\.js$",
+					"node_modules/@alchemy\\.run/domain/lib/index\\.js$"
+				]
+			}
+		},
+		{
+			"name": "server-imports",
+			"severity": "error",
+			"comment": "The server provides the model. Don't import the browser or stack.",
+			"from": { "path": "^packages/server/" },
+			"to": { "pathNot": ["^packages/(server|domain)/", "node_modules/", "^bun:test$"] }
+		},
+		{
+			"name": "stack-through-entry",
+			"severity": "error",
+			"comment": "Compose the Worker entry, not its implementation details.",
+			"from": { "path": "^alchemy\\.run\\.ts$" },
+			"to": { "pathNot": ["^packages/server/ShopWorker\\.ts$", "node_modules/"] }
+		},
+		{
+			"name": "no-circular",
+			"severity": "error",
+			"from": {},
+			"to": { "circular": true }
+		}
+	],
+	"options": {
+		"parser": "swc",
+		"tsPreCompilationDeps": true,
+		"tsConfig": { "fileName": "tsconfig.json" },
+		"doNotFollow": { "path": "node_modules" },
+		"enhancedResolveOptions": { "exportsFields": ["exports"], "conditionNames": ["import", "default"] }
+	}
+}

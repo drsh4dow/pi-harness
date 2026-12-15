@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 import subprocess
@@ -83,7 +84,15 @@ def program(name: str) -> str:
 
 
 def run(command: list[str]) -> Run:
-    done = subprocess.run(command, capture_output=True, text=True, check=False)
+    env = os.environ.copy()
+    _ = env.pop("FORCE_COLOR", None)
+    done = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
     return Run(code=done.returncode, output=f"{done.stdout}{done.stderr}")
 
 
@@ -293,16 +302,17 @@ def report(problems: tuple[str, ...], hint: str) -> bool:
     return bool(problems)
 
 
-def switch_steps(old: str, new: str) -> None:
+def checked_makefile(expected: str) -> str:
     makefile = MAKEFILE.read_text()
-    if new in makefile:
-        return
-    if old not in makefile:
-        message = (
-            f"The gates target in {MAKEFILE} holds neither step block. Put back:\n{old}"
-        )
+    if f"\n{expected}" not in makefile:
+        message = f"Restore the gate block in {MAKEFILE}:\n{expected}"
         raise ValueError(message)
-    _ = MAKEFILE.write_text(makefile.replace(old, new))
+    return makefile
+
+
+def switch_steps(old: str, new: str) -> None:
+    makefile = checked_makefile(old)
+    _ = MAKEFILE.write_text(makefile.replace(f"\n{old}", f"\n{new}"))
 
 
 def limits_after(measures: tuple[Measure, ...]) -> str:
@@ -329,8 +339,10 @@ def check() -> int:
 
 
 def record() -> int:
+    has_baseline = BUDGET.exists()
+    _ = checked_makefile(BUDGET_STEPS if has_baseline else RAW_STEPS)
     found = audit()
-    refused = BUDGET.exists() and report(
+    refused = has_baseline and report(
         found.drift.rises,
         f"{STEP} record only lowers the baseline, so it wrote nothing. "
         + "Fix each violation above, then run it again.",
@@ -340,7 +352,8 @@ def record() -> int:
     _ = tool("basedpyright", "--writebaseline")
     _ = CONTRACTS.write_text(ini(with_ignores(contracts(), found.links)))
     _ = LIMITS.write_text(limits_after(found.measures))
-    switch_steps(RAW_STEPS, BUDGET_STEPS)
+    if not has_baseline:
+        switch_steps(RAW_STEPS, BUDGET_STEPS)
     _ = BUDGET.write_text(
         "".join(f"{key} {count}\n" for key, count in sorted(found.counts.items())),
     )
@@ -361,6 +374,7 @@ def left() -> list[str]:
 
 
 def finish() -> int:
+    _ = checked_makefile(BUDGET_STEPS)
     found = audit()
     remaining = (
         *found.drift.rises,

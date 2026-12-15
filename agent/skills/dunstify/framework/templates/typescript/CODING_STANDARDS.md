@@ -1,66 +1,68 @@
 # Coding standards
 
-`bun run gates` holds every rule a tool can check, and `bun run check` runs it and then the tests. This file holds the layout, the gate behind each rule, and the rules that need judgment. The ledger `oxlint.config.ts` holds each rule that is off, with its reason, and each ban with its owner.
+`bun run check` runs gates then tests. `bun run gates` skips tests. `oxlint.config.ts` lists disabled rules with reasons and bans with owners.
+
+Both commands verify workspace coverage before running Nx. Raw Nx skips this check. For new projects or manifests, review `package.json` and `tools/workspace.ts` together. Run `node tools/workspace.ts` to verify without running tasks.
 
 ## Layout map
 
-One runtime, so `src/` is the runtime directory and no `src/shared/` contract exists.
+One runtime: `src/`, no `src/shared/`. Cross folders only through edge files, using `#src/*` with the `.ts` extension: `import { routes } from "#src/registry.ts"`.
 
-| Noun                        | Place                                                                  | Job                                                                     | Writer              | Imports                                                                 |
-| --------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------- |
-| Entry file                  | `src/index.ts`                                                         | starts the server with the registry                                     | none                | `src/registry.ts`, client edge files                                    |
-| Registry                    | `src/registry.ts`                                                      | the route list, written by `bun tools/registry.ts` from the route files | none                | feature edge files                                                      |
-| Feature                     | `src/features/<name>/`: <fill-features>                                | one owned folder of product work                                        | none                | its own files, edge files of features, `src/client/`, `src/primitives/` |
-| Reserved file               | `src/features/<name>/route.ts`                                         | exports `routes`, which the feature's `index.ts` re-exports             | as a feature        | as a feature                                                            |
-| Client `<fill-store-owner>` | `src/client/<fill-store-owner>/`                                       | the one writer of `<fill-store-file>`                                   | `<fill-store-file>` | its own files, client edge files, `src/primitives/`                     |
-| Primitives                  | `src/primitives/`                                                      | knows no feature and no outside system, owns no state                   | none                | its own files                                                           |
-| Edge file                   | `index.ts` in every folder of a feature, a client or `src/primitives/` | the one file outside code imports                                       | as its folder       | as its folder                                                           |
-| Inner module                | any folder inside a feature, a client or `src/primitives/`             | a concept with its own `index.ts`                                       | as its parent       | its own files and what its parent may import                            |
-| Tooling                     | `tools/`, `rules/`, root config files                                  | the gate scripts, the registry generator and `tools/gates.test.ts`      | none                | outside `src/`                                                          |
-
-Cross folders with the `#src/*` subpath import and write the `.ts` extension, as in `import { routes } from "#src/registry.ts"`.
+| Noun                        | Place                                                         | Job                                                     | Writes              | Allowed imports                          |
+| --------------------------- | ------------------------------------------------------------- | ------------------------------------------------------- | ------------------- | ---------------------------------------- |
+| Entry file                  | `src/index.ts`                                                | Start server with registry                              | none                | `src/registry.ts`, clients               |
+| Registry                    | `src/registry.ts`                                             | Generated route list                                    | none                | features                                 |
+| Feature                     | `src/features/<name>/`                                        | Product work: <fill-features>                           | none                | own files, features, clients, primitives |
+| Reserved file               | `src/features/<name>/route.ts`                                | Export `routes`                                         | as feature          | as feature                               |
+| Client `<fill-store-owner>` | `src/client/<fill-store-owner>/`                              | Sole writer                                             | `<fill-store-file>` | own files, clients, primitives           |
+| Primitives                  | `src/primitives/`                                             | Stateless, independent of features and external systems | none                | own files                                |
+| Edge file                   | `index.ts` at every depth in features, clients and primitives | Public interface                                        | as folder           | as folder                                |
+| Inner module                | Nested folder in those layers                                 | Concept with its own `index.ts`                         | as parent           | own files, parent's imports              |
+| Tooling                     | `tools/`, `rules/`, root configs                              | Gates, generator, `tools/gates.test.ts`                 | none                | outside `src/`                           |
 
 ## Placement order
 
-Place new or moved code by the first question that fits:
+First match for new or moved code:
 
-1. Does it know no feature and no outside system, and own no state? It goes in `src/primitives/`.
-2. Does it write a durable value or know an outside system? It goes in `src/client/`, in the client that already owns that value or system.
-3. Is it a concept with its own interface? It becomes its own module, with its tests inside.
+1. Stateless and independent of features and external systems: `src/primitives/`.
+2. Writes a durable value or knows an external system: its existing owner in `src/client/`.
+3. Concept with its own interface: a module with its tests inside.
 
-The rest stays in its feature, and what callers use sits in its edge file.
+Keep the rest in its feature. Export the public interface from the edge file.
 
 ## Folder rule
 
-A file holds at most 5,000 tokens, counted as its bytes divided by 4, and a folder at most 20 entries. A file over the cap becomes a folder named for its concept, with what callers use in its `index.ts` and its parts placed by the placement order, never a suffixed sibling such as `store-utils.ts`. A folder over the cap groups its entries into such folders. A file stays whole past the cap only with an exception.
+Unless exempt, turn oversized files into folders named for their concepts. Export through `index.ts` and apply placement order to the parts. Never add siblings like `store-utils.ts`. Group wide folders by concept the same way.
 
 ## Adding a feature
 
-Add `src/features/<name>/route.ts` exporting `routes`, and `src/features/<name>/index.ts` holding `export { routes } from "./route.ts";`. Run `bun tools/registry.ts`. Never edit `src/registry.ts` by hand.
+Export `routes` from `src/features/<name>/route.ts`. In `src/features/<name>/index.ts` write `export { routes } from "./route.ts";`. Run `bun tools/registry.ts`. Never edit `src/registry.ts` by hand.
 
 ## Rules and their gates
 
-| Rule                                                                                                                                  | Gate                                                                                                                                                               |
-| ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Code is formatted.                                                                                                                    | `oxfmt --check`                                                                                                                                                    |
-| Every stable lint rule of the ceiling holds.                                                                                          | `oxlint`, ledger `oxlint.config.ts`                                                                                                                                |
-| The code type-checks under the strictest compiler options.                                                                            | `oxlint` with `typeCheck`, as `typescript(TS…)` codes                                                                                                              |
-| A file holds at most 5,000 tokens, counted as its bytes divided by 4.                                                                 | `sh tools/file-size.sh size-limits.txt`                                                                                                                            |
-| A folder holds at most 20 entries.                                                                                                    | `sh tools/width.sh size-limits.txt src`                                                                                                                            |
-| `src/` holds only the rows of the map, each row imports only its Imports column, and outside code enters a folder through `index.ts`. | `depcruise src`, rules `folders-by-row`, `root-files`, `root-files-orphan`, `root-imports`, `feature-imports`, `client-imports`, `primitives-imports`, `edge-file` |
-| Each API in the bans table belongs to its owner.                                                                                      | `bans` in `tools/bans.ts`                                                                                                                                          |
-| `import.meta.env` belongs to `src/client/<fill-config-owner>/`.                                                                       | `ast-grep scan --rule rules/no-import-meta-env.yml src`                                                                                                            |
-| No comments in `src/`.                                                                                                                | `ast-grep scan --rule rules/no-comments.yml src`                                                                                                                   |
-| The registry matches the reserved files.                                                                                              | `bun tools/registry.ts --check`                                                                                                                                    |
-| An exception ends by its `until` date.                                                                                                | `sh tools/expiry.sh size-limits.txt oxlint.config.ts`                                                                                                              |
-| Markdown lives only in the paths of `markdown-paths.txt`.                                                                             | `sh tools/markdown.sh markdown-paths.txt`                                                                                                                          |
-| No import closes a cycle.                                                                                                             | `depcruise src`, rule `no-circular`                                                                                                                                |
-| Each gate fails on its fixture with its message.                                                                                      | `tools/gates.test.ts` in `bun test`                                                                                                                                |
+| Rule                                                        | Gate                                                    |
+| ----------------------------------------------------------- | ------------------------------------------------------- |
+| Formatting                                                  | `oxfmt --check`                                         |
+| All stable ceiling rules                                    | `oxlint`, ledger `oxlint.config.ts`                     |
+| Strictest compiler options                                  | `oxlint` with `typeCheck`, codes `typescript(TS…)`      |
+| ≤5,000 tokens/file (`ceil(bytes / 4)`)                      | `sh tools/file-size.sh size-limits.txt`                 |
+| ≤20 entries/folder                                          | `sh tools/width.sh size-limits.txt src`                 |
+| Only mapped paths, imports and edge access in `src/`        | `depcruise src`                                         |
+| Banned APIs only in owners                                  | `bans` in `tools/bans.ts`                               |
+| `import.meta.env` only in `src/client/<fill-config-owner>/` | `ast-grep scan --rule rules/no-import-meta-env.yml src` |
+| No source comments                                          | `ast-grep scan --rule rules/no-comments.yml src`        |
+| Registry matches reserved files                             | `bun tools/registry.ts --check`                         |
+| No expired exceptions                                       | `sh tools/expiry.sh size-limits.txt oxlint.config.ts`   |
+| Markdown only in `markdown-paths.txt` paths                 | `sh tools/markdown.sh markdown-paths.txt`               |
+| No import cycles                                            | `depcruise src`: `no-circular`                          |
+| Each fixture fails with the expected message                | `tools/gates.test.ts` in `bun test`                     |
+
+Dependency-cruiser enforces the map with `folders-by-row`, `root-files`, `root-files-orphan`, `root-imports`, `feature-imports`, `client-imports`, `primitives-imports` and `edge-file`.
 
 ## Rules that need judgment
 
-- Parse data where it crosses into the program with a schema, and trust the type inside.
-- A new outside system or durable value gets its own client with a named function, and a ban in `tools/bans.ts` that names it.
-- Tests assert what a caller sees through the program's interface or a client's.
-- `React Hook "use"` on an Effect service means: get the service with `yield* <Service>` inside `Effect.gen`.
-- An exception carries its reason and an `until` date at most 90 days out.
+- Parse incoming data with a schema. Trust the type inside.
+- Give each new external system or durable value a client. Name its function in the `tools/bans.ts` ban.
+- Test observable behavior through program or client interfaces.
+- For `React Hook "use"` on an Effect service, use `yield* <Service>` inside `Effect.gen`.
+- Give exceptions a reason and an `until` date at most 90 days out.

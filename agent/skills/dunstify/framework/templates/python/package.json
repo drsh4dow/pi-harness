@@ -1,0 +1,22 @@
+{
+	"private": true,
+	"type": "module",
+	"devDependencies": {
+		"nx": "24.1.1"
+	},
+	"nx": {
+		"name": "app",
+		"includedScripts": [],
+		"targets": {
+			"gates": {
+				"command": "make native-gates"
+			},
+			"check": {
+				"command": "uv run pytest -q",
+				"dependsOn": [
+					"gates"
+				]
+			}
+		}
+	}
+}

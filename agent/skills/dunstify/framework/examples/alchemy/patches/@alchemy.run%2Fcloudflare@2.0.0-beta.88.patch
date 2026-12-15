@@ -1,0 +1,248 @@
+diff --git a/lib/AI/LanguageModel.d.ts b/lib/AI/LanguageModel.d.ts
+index d9e68ccdd9930efe8cded05b9d84f69536ef8585..b62443d586e8b31a2e48c5067ce65d185a9b8507 100644
+--- a/lib/AI/LanguageModel.d.ts
++++ b/lib/AI/LanguageModel.d.ts
+@@ -1,3 +1,4 @@
++import type { Ai } from "@cloudflare/workers-types";
+ import type { RuntimeContext } from "alchemy/RuntimeContext";
+ import { LanguageModel as AiLanguageModel, Response } from "effect/ai";
+ import * as Effect from "effect/Effect";
+diff --git a/lib/AI/QueryGateway.d.ts b/lib/AI/QueryGateway.d.ts
+index 3c45eb86f8c43da6c02d57d4eaf82eba0aadfd7f..4cfb8c7209fa7bb94bccc6bfef720d687112252f 100644
+--- a/lib/AI/QueryGateway.d.ts
++++ b/lib/AI/QueryGateway.d.ts
+@@ -1,3 +1,4 @@
++import type { Ai, AiGateway, AiGatewayLog } from "@cloudflare/workers-types";
+ import * as Binding from "alchemy/Binding";
+ import type { RuntimeContext } from "alchemy/RuntimeContext";
+ import type { LanguageModel } from "effect/ai/LanguageModel";
+diff --git a/lib/Artifacts/ReadWriteNamespace.d.ts b/lib/Artifacts/ReadWriteNamespace.d.ts
+index a9408eb1217db9dde2c76591ea55c84e3429df5d..51aefe9418b7d9bad0f58bfdc0bc4cdf254e45fa 100644
+--- a/lib/Artifacts/ReadWriteNamespace.d.ts
++++ b/lib/Artifacts/ReadWriteNamespace.d.ts
+@@ -1,7 +1,8 @@
++import type { Artifacts, ArtifactsCommitMetadata, ArtifactsCreateRepoResult, ArtifactsCreateTokenResult, ArtifactsRepo, ArtifactsRepoInfo, ArtifactsRepoListResult, ArtifactsTokenListResult, ArtifactsTreeEntry, ArtifactsTreeEntryType } from "@cloudflare/workers-types";
+ import * as Binding from "alchemy/Binding";
+ import type { RuntimeContext } from "alchemy/RuntimeContext";
+ import * as Effect from "effect/Effect";
+-import type * as Artifacts from "./Namespace.ts";
++import type * as ArtifactsNs from "./Namespace.ts";
+ /**
+  * Bind a Cloudflare Artifacts namespace ({@link Namespace}) to a Worker and
+  * obtain the Effect-native {@link ReadWriteNamespaceClient} (read + write:
+@@ -62,14 +63,14 @@ import type * as Artifacts from "./Namespace.ts";
+  * @product Artifacts
+  * @category Developer Platform
+  */
+-export interface ReadWriteNamespace extends Binding.Service<ReadWriteNamespace, "Cloudflare.Artifacts.ReadWriteNamespace", (namespace: Artifacts.Namespace) => Effect.Effect<ReadWriteNamespaceClient>> {
++export interface ReadWriteNamespace extends Binding.Service<ReadWriteNamespace, "Cloudflare.Artifacts.ReadWriteNamespace", (namespace: ArtifactsNs.Namespace) => Effect.Effect<ReadWriteNamespaceClient>> {
+ }
+ export declare const ReadWriteNamespace: ReadWriteNamespace;
+ /**
+  * Error codes the Artifacts binding attaches to a thrown error as `.code`.
+  * See the {@link https://developers.cloudflare.com/artifacts/api/errors/ | Artifacts errors reference}.
+  */
+-export type ArtifactsErrorCode = globalThis.ArtifactsErrorCode;
++export type ArtifactsErrorCode = import("@cloudflare/workers-types").ArtifactsErrorCode;
+ declare const ArtifactsError_base: new <A extends Record<string, any> = {}>(args: import("effect/Types").VoidIfEmpty<{ readonly [P in keyof A as P extends "_tag" ? never : P]: A[P]; }>) => import("effect/Cause").YieldableError & {
+     readonly _tag: "ArtifactsError";
+ } & Readonly<A>;
+@@ -265,7 +266,7 @@ export interface ReadWriteNamespaceClient extends ReadNamespaceClient, WriteName
+  * @product Artifacts
+  * @category Developer Platform
+  */
+-export interface ReadNamespace extends Binding.Service<ReadNamespace, "Cloudflare.Artifacts.ReadNamespace", (namespace: Artifacts.Namespace) => Effect.Effect<ReadNamespaceClient>> {
++export interface ReadNamespace extends Binding.Service<ReadNamespace, "Cloudflare.Artifacts.ReadNamespace", (namespace: ArtifactsNs.Namespace) => Effect.Effect<ReadNamespaceClient>> {
+ }
+ export declare const ReadNamespace: ReadNamespace;
+ /**
+@@ -276,7 +277,7 @@ export declare const ReadNamespace: ReadNamespace;
+  * @product Artifacts
+  * @category Developer Platform
+  */
+-export interface WriteNamespace extends Binding.Service<WriteNamespace, "Cloudflare.Artifacts.WriteNamespace", (namespace: Artifacts.Namespace) => Effect.Effect<WriteNamespaceClient>> {
++export interface WriteNamespace extends Binding.Service<WriteNamespace, "Cloudflare.Artifacts.WriteNamespace", (namespace: ArtifactsNs.Namespace) => Effect.Effect<WriteNamespaceClient>> {
+ }
+ export declare const WriteNamespace: WriteNamespace;
+ export {};
+diff --git a/lib/Containers/ContainerApplication.d.ts b/lib/Containers/ContainerApplication.d.ts
+index 7570b77f732ae89a3952e8fd72fbfc34f69df740..4090f9c8afee87570fe1ebf1b28c26a3bcb0a53a 100644
+--- a/lib/Containers/ContainerApplication.d.ts
++++ b/lib/Containers/ContainerApplication.d.ts
+@@ -440,7 +440,7 @@ export interface DurableObjectContainerPropsBase extends DurableObjectApplicatio
+      */
+     env?: Record<string, any>;
+     /** Image publication configuration. */
+-    publish?: ContainerApplicationPropsBase["publish"];
++    publish?: NonNullable<ContainerApplicationPropsBase["publish"]>;
+     /**
+      * Maximum wait for Cloudflare to prepare the published image, including API calls.
+      * Accepts an Effect duration such as "45 minutes". Must be finite and positive.
+diff --git a/lib/Fetcher.d.ts b/lib/Fetcher.d.ts
+index aa594cca1632c78dde707187ba90e93a26d0c272..b4ab58fe3bb766b1cc4ceb6eaed14045a317b2e2 100644
+--- a/lib/Fetcher.d.ts
++++ b/lib/Fetcher.d.ts
+@@ -21,7 +21,7 @@ export declare const toCloudflareFetcher: (fetcher: Fetcher) => Effect.Effect<{
+     fetch: (input: cf.URL | cf.RequestInfo<unknown, cf.CfProperties<unknown>>, init: cf.RequestInit<cf.CfProperties<unknown>> | undefined) => Promise<cf.Response>;
+     connect(): never;
+ }, never, never>;
+-export declare const fromCloudflareFetcher: (fetcher: cf.Fetcher | globalThis.Fetcher) => Fetcher;
++export declare const fromCloudflareFetcher: (fetcher: cf.Fetcher) => Fetcher;
+ export declare const toHttpClient: (fetcher: {
+     fetch: (request: HttpServerRequest.HttpServerRequest) => Effect.Effect<HttpServerResponse.HttpServerResponse, HttpServerError>;
+ }) => HttpClient.HttpClient;
+@@ -29,5 +29,5 @@ export declare const toHttpClient: (fetcher: {
+  * Wrap a workerd `Socket` as an Effect socket that keeps the native one on
+  * `raw`. See {@link TcpSocket}.
+  */
+-export declare const fromCloudflareSocket: (cfSocket: globalThis.Socket | cf.Socket) => TcpSocket;
++export declare const fromCloudflareSocket: (cfSocket: cf.Socket) => TcpSocket;
+ //# sourceMappingURL=Fetcher.d.ts.map
+\ No newline at end of file
+diff --git a/lib/KV/InstantNamespaceTypes.d.ts b/lib/KV/InstantNamespaceTypes.d.ts
+index 64de39ff3798b47fa5e49499ddbfbf6e25a6bcbf..7a7e8dc283d0d54f8aaa6c52ce14f5cb9607d45a 100644
+--- a/lib/KV/InstantNamespaceTypes.d.ts
++++ b/lib/KV/InstantNamespaceTypes.d.ts
+@@ -1,3 +1,4 @@
++import type { KVNamespaceListResult, KVNamespacePutOptions } from "@cloudflare/workers-types";
+ import type * as runtime from "@cloudflare/workers-types";
+ import type { RuntimeContext } from "alchemy/RuntimeContext";
+ import type * as Effect from "effect/Effect";
+diff --git a/lib/KV/ReadNamespace.d.ts b/lib/KV/ReadNamespace.d.ts
+index 88d63a76da28746e12272a262e9ceb7d6790f7e1..3c7351f5dcfb545ce8ccee247ed811e8e6183ebe 100644
+--- a/lib/KV/ReadNamespace.d.ts
++++ b/lib/KV/ReadNamespace.d.ts
+@@ -1,3 +1,4 @@
++import type { KVNamespaceGetOptions, KVNamespaceGetWithMetadataResult, KVNamespaceListOptions, KVNamespaceListResult } from "@cloudflare/workers-types";
+ import type * as runtime from "@cloudflare/workers-types";
+ import * as Binding from "alchemy/Binding";
+ import type { Input } from "alchemy/Input";
+diff --git a/lib/KV/WriteNamespace.d.ts b/lib/KV/WriteNamespace.d.ts
+index 961fc6c77dccf7ca80266d663989294b38917097..4dee03aadb9cc0ab5d5345cedd04c770328edb9a 100644
+--- a/lib/KV/WriteNamespace.d.ts
++++ b/lib/KV/WriteNamespace.d.ts
+@@ -1,3 +1,4 @@
++import type { KVNamespacePutOptions } from "@cloudflare/workers-types";
+ import * as Binding from "alchemy/Binding";
+ import type { Input } from "alchemy/Input";
+ import type { RuntimeContext } from "alchemy/RuntimeContext";
+diff --git a/lib/Pipelines/Binding.d.ts b/lib/Pipelines/Binding.d.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..657ff5ffe8fe47469294585653f856f9dc027d3f
+--- /dev/null
++++ b/lib/Pipelines/Binding.d.ts
+@@ -0,0 +1,4 @@
++export type PipelineRecord = Record<string, unknown>;
++export interface Pipeline<T extends PipelineRecord = PipelineRecord> {
++    send(records: T[]): Promise<void>;
++}
+diff --git a/lib/Pipelines/StreamSink.d.ts b/lib/Pipelines/StreamSink.d.ts
+index 87f1f18f6c4e6d36d26ea4490ed9306184071ee4..e4997a0ad7b973d88196e4edf3b61e603fe5beb1 100644
+--- a/lib/Pipelines/StreamSink.d.ts
++++ b/lib/Pipelines/StreamSink.d.ts
+@@ -1,6 +1,6 @@
+ import * as Binding from "alchemy/Binding";
+ import type { RuntimeContext } from "alchemy/RuntimeContext";
+-import type { PipelineRecord } from "cloudflare:pipelines";
++import type { PipelineRecord } from "./Binding.ts";
+ import type * as Effect from "effect/Effect";
+ import type * as Sink from "effect/Sink";
+ import type { Stream, StreamRecord } from "./Stream.ts";
+diff --git a/lib/Pipelines/WriteStream.d.ts b/lib/Pipelines/WriteStream.d.ts
+index 7ef63bad1562b4fc9fcf7596c568583469cfcf7a..b4b36599553b75f1df42748226686191072d0790 100644
+--- a/lib/Pipelines/WriteStream.d.ts
++++ b/lib/Pipelines/WriteStream.d.ts
+@@ -1,6 +1,6 @@
+ import * as Binding from "alchemy/Binding";
+ import type { RuntimeContext } from "alchemy/RuntimeContext";
+-import type { Pipeline, PipelineRecord } from "cloudflare:pipelines";
++import type { Pipeline, PipelineRecord } from "./Binding.ts";
+ import type * as Effect from "effect/Effect";
+ import type { LegacyPipeline } from "./LegacyPipeline.ts";
+ import type { Stream, StreamRecord } from "./Stream.ts";
+diff --git a/lib/Workers/AI.d.ts b/lib/Workers/AI.d.ts
+index 2449c40b1ab97f5cf0ca276f463f336d331acf92..b5ebd0f618eee63e42f1722faa39ccb6dc170599 100644
+--- a/lib/Workers/AI.d.ts
++++ b/lib/Workers/AI.d.ts
+@@ -1,3 +1,4 @@
++import type { Ai, AiModels, AiModelsSearchObject, AiModelsSearchParams, AiOptions } from "@cloudflare/workers-types";
+ import type { RuntimeContext } from "alchemy/RuntimeContext";
+ import type { LanguageModel } from "effect/ai/LanguageModel";
+ import type * as Effect from "effect/Effect";
+diff --git a/lib/Workers/DurableObjectBridge.d.ts b/lib/Workers/DurableObjectBridge.d.ts
+index 0ac5aee14c46151d79d06791d43bd21be433e220..4d95ac6c593dd669d2d0a1e70237ae87df7122ac 100644
+--- a/lib/Workers/DurableObjectBridge.d.ts
++++ b/lib/Workers/DurableObjectBridge.d.ts
+@@ -1,10 +1,10 @@
+-import type { DurableObject as DurableObjectClass } from "cloudflare:workers";
++import type { CloudflareWorkersModule } from "@cloudflare/workers-types";
+ import type * as Effect from "effect/Effect";
+ /**
+  * Create a DurableObjectBridge class that proxies RPC method calls through
+  * the Effect runtime, encoding success/fail/stream results as RPC envelopes.
+  */
+-export declare const makeDurableObjectBridge: (DurableObject: typeof DurableObjectClass, options: {
++export declare const makeDurableObjectBridge: (DurableObject: typeof CloudflareWorkersModule.DurableObject, options: {
+     entrypoint: Effect.Effect<Record<string, any>>;
+     stack: {
+         name: string;
+diff --git a/lib/Workers/InferEnv.d.ts b/lib/Workers/InferEnv.d.ts
+index b261f9534ba483cf259ba155599141506e9635b2..39b1f31b251a9b487fd5d1ea281c78968ef681dc 100644
+--- a/lib/Workers/InferEnv.d.ts
++++ b/lib/Workers/InferEnv.d.ts
+@@ -1,6 +1,7 @@
++import type { Ai, AiSearchInstance, AiSearchNamespace, AnalyticsEngineDataset, Artifacts, BrowserRun, D1Database, DispatchNamespace, DurableObjectNamespace, Fetcher, Flagship, Hyperdrive, ImagesBinding, KVNamespace, Queue, R2Bucket, RateLimit, Rpc, SendEmail, Service, StreamBinding, WorkerLoader, WorkerVersionMetadata, Workflow } from "@cloudflare/workers-types";
+ import type { Output } from "alchemy/Output";
+ import type { Rpc as AlchemyRpc } from "alchemy/Rpc";
+-import type { Pipeline } from "cloudflare:pipelines";
++import type { Pipeline } from "../Pipelines/Binding.ts";
+ import type * as Effect from "effect/Effect";
+ import type { Redacted } from "effect/Redacted";
+ import type * as Stream from "effect/Stream";
+diff --git a/lib/Workers/RpcAsync.d.ts b/lib/Workers/RpcAsync.d.ts
+index cba29c45fe955ea36bf971da096f35b9b66546c6..66c8916c1dd1a16a62264d80a3036c0d6333ec2b 100644
+--- a/lib/Workers/RpcAsync.d.ts
++++ b/lib/Workers/RpcAsync.d.ts
+@@ -1,3 +1,4 @@
++import type { Service } from "@cloudflare/workers-types";
+ import type { Rpc } from "alchemy/Rpc";
+ import type * as Effect from "effect/Effect";
+ import type * as Stream from "effect/Stream";
+diff --git a/lib/Workers/WorkerBridge.d.ts b/lib/Workers/WorkerBridge.d.ts
+index 2a7f689c88e50c99ce33c53dbe651c86b4be99d2..f8b28762c28ce52ad0612bcfb0e7aa264e222368 100644
+--- a/lib/Workers/WorkerBridge.d.ts
++++ b/lib/Workers/WorkerBridge.d.ts
+@@ -1,5 +1,5 @@
+ import { type Pin, type WorkerBuild as SharedWorkerBuild } from "alchemy/Workers/Worker";
+-import type { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
++import type { CloudflareWorkersModule } from "@cloudflare/workers-types";
+ import * as Effect from "effect/Effect";
+ import type { WorkerRuntimeContext } from "./WorkerRuntimeContext.ts";
+ export { handleRpcExit } from "alchemy/Workers/Worker";
+@@ -14,7 +14,7 @@ export type WorkerBuild<Export = any> = SharedWorkerBuild<Export, WorkerRuntimeC
+ /**
+  * Makes the WorkerEntrypoint class and bridges to Effect fetch and RPC calls.
+  */
+-export declare const makeWorkerBridge: (Base: typeof WorkerEntrypoint | typeof DurableObject, { stack, entrypoint }: {
++export declare const makeWorkerBridge: (Base: typeof CloudflareWorkersModule.WorkerEntrypoint | typeof CloudflareWorkersModule.DurableObject, { stack, entrypoint }: {
+     stack: {
+         name: string;
+         stage: string;
+diff --git a/lib/Workers/WorkerLoader.d.ts b/lib/Workers/WorkerLoader.d.ts
+index 1f98fb658eb5c87fb454b256e1d5df6d3b32b56d..ec197a574aaf1dd880fd080ced2ebe380e0c01f6 100644
+--- a/lib/Workers/WorkerLoader.d.ts
++++ b/lib/Workers/WorkerLoader.d.ts
+@@ -1,3 +1,4 @@
++import type { WorkerLoaderModule, workerdResourceLimits } from "@cloudflare/workers-types";
+ import type { RuntimeContext } from "alchemy/RuntimeContext";
+ import * as Context from "effect/Context";
+ import * as Effect from "effect/Effect";
+diff --git a/lib/WorkersForPlatforms/Get.d.ts b/lib/WorkersForPlatforms/Get.d.ts
+index 2e1ee0a1dce8cd104d82b98b87dab24f01c61b89..1216eb4bfb884610dd70f96f8fd90fc13e7b5a44 100644
+--- a/lib/WorkersForPlatforms/Get.d.ts
++++ b/lib/WorkersForPlatforms/Get.d.ts
+@@ -1,3 +1,4 @@
++import type { DispatchNamespace, DynamicDispatchOptions, Fetcher } from "@cloudflare/workers-types";
+ import * as Binding from "alchemy/Binding";
+ import type { RuntimeContext } from "alchemy/RuntimeContext";
+ import type * as Context from "effect/Context";

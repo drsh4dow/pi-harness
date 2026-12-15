@@ -79,7 +79,12 @@ if (!existsSync(join(repo, ".git"))) fail(`${repo} is not the root of a git repo
 
 const kitFiles = [...new Bun.Glob("**/*").scanSync({ cwd: templates, dot: true })].toSorted();
 const gates = gateScripts.map((script) => ({ source: join(root, "scripts", script), file: `tools/${script}` }));
-const entries = [...kitFiles.map((file) => ({ source: join(templates, file), file })), ...gates];
+const entries = [
+	...kitFiles.map((file) => ({ source: join(templates, file), file })),
+	...gates,
+	{ source: join(root, "nx.json"), file: "nx.json" },
+	{ source: join(root, "tools/verify-workspace.ts"), file: "tools/verify-workspace.ts" },
+];
 for (const { file } of entries) {
 	const destination = join(repo, file);
 	let target = repo;
@@ -90,6 +95,6 @@ for (const { file } of entries) {
 		if (target === destination ? !entry.isFile() : !entry.isDirectory()) fail(`unsafe kit target: ${target}`);
 	}
 }
-const hasKitFiles = entries.some(({ file }) => !mergedFiles.has(file) && !generatedFiles.has(file) && existsSync(join(repo, file)));
+const hasKitFiles = entries.some(({ file }) => file !== ".gitignore" && !mergedFiles.has(file) && !generatedFiles.has(file) && existsSync(join(repo, file)));
 const report = entries.map(({ source, file }) => place(source, join(repo, file), file));
 process.stdout.write(`${report.join("\n")}\n`);

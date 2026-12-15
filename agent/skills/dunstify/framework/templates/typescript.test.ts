@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { driftFixture } from "./budget-drift.ts";
 
 const fixtures = join(import.meta.dir, "fixtures", "typescript");
 const sample = join(fixtures, "sample");
@@ -15,7 +16,7 @@ const built = join(scratch, "built");
 
 const run = (command: string[], cwd: string) => {
 	const done = Bun.spawnSync(command, { cwd, env: { ...process.env, XDG_CONFIG_HOME: cwd }, stderr: "pipe", stdout: "pipe" });
-	return { code: done.exitCode, output: `${done.stdout.toString()}${done.stderr.toString()}` };
+	return { code: done.exitCode, output: Bun.stripANSI(`${done.stdout.toString()}${done.stderr.toString()}`) };
 };
 
 const keptLines = (output: string) => output.split("\n").filter((line) => line.startsWith("kept "));
@@ -95,16 +96,19 @@ test(
 		const gates = () => run(["bun", "run", "gates"], repo);
 		const budget = (...verb: string[]) => run(["bun", "tools/budget.ts", ...verb], repo);
 		const rawManifest = read("package.json");
+		const rejectDrift = driftFixture(repo, "package.json", [...baselineFiles, "size-limits.txt", "pins/links.scenario", "tools/budget.ts"], budget);
 		const rawLimits = read("size-limits.txt");
 		plant("src/planted.ts", '// planted\nexport * from "#src/features/links/route.ts";\n\ndebugger;\n');
 		mkdirSync(join(repo, "data"));
 		writeFileSync(join(repo, "data/huge.txt"), "x".repeat(20_001));
 
+		rejectDrift("record", rawManifest.replace("ast-grep scan", "ast-grep changed"));
 		expect(budget("record").code).toBe(0);
 		const { scripts } = JSON.parse(read("package.json"));
-		expect(scripts.check).toBe("bun run gates && bun test");
-		expect(scripts.gates).toEndWith("&& bun tools/registry.ts --check && bun tools/budget.ts");
-		expect(scripts.gates).not.toContain("depcruise");
+		expect(scripts.check).toBe("node tools/workspace.ts check");
+		expect(scripts.gates).toBe("node tools/workspace.ts gates");
+		expect(scripts["native-gates"]).toEndWith("&& bun tools/registry.ts --check && bun tools/budget.ts");
+		expect(scripts["native-gates"]).not.toContain("depcruise");
 		expect(read("size-limits.txt")).toBe(`${rawLimits}data/huge.txt 5001 baseline\n`);
 		expect(read("budget.txt")).toBe("src/planted.ts no-comments 1\n");
 		expect(read("oxlint-suppressions.json")).toContain('"no-debugger"');
@@ -119,6 +123,8 @@ test(
 
 		rmSync(join(repo, "src/planted.ts"));
 		rmSync(join(repo, "src/planted-two.ts"));
+		const edited = read("package.json").replace("bun tools/budget.ts", "bun tools/budget.ts --changed");
+		rejectDrift("record", edited);
 		expect(gates()).toMatchObject({ code: 1, output: expect.stringContaining("Run bun tools/budget.ts record") });
 		expect(budget("record").code).toBe(0);
 		expect(baselineFiles.map((file) => read(file).trim())).toEqual(["", "{}", "[]"]);
@@ -131,6 +137,8 @@ test(
 		rmSync(join(repo, "data"), { recursive: true });
 		expect(budget("record").code).toBe(0);
 		expect(read("size-limits.txt")).toBe(rawLimits);
+		rejectDrift("finish", edited);
+		rejectDrift("finish", rawManifest);
 		expect(budget("finish").code).toBe(0);
 		expect([...baselineFiles, "pins", "tools/budget.ts"].filter((file) => existsSync(join(repo, file)))).toEqual([]);
 		expect(read("package.json")).toBe(rawManifest);

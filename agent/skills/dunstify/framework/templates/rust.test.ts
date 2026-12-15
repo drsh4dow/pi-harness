@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { driftFixture } from "./budget-drift.ts";
 
 const fixtures = join(import.meta.dir, "fixtures", "rust");
 const sample = join(fixtures, "sample");
@@ -40,7 +41,7 @@ const gateCases = [
 
 const run = (command: string[], cwd: string) => {
 	const done = Bun.spawnSync(command, { cwd, env, stderr: "pipe", stdout: "pipe" });
-	return { code: done.exitCode, output: `${done.stdout.toString()}${done.stderr.toString()}` };
+	return { code: done.exitCode, output: Bun.stripANSI(`${done.stdout.toString()}${done.stderr.toString()}`) };
 };
 
 const keptLines = (output: string) => output.split("\n").filter((line) => line.startsWith("kept "));
@@ -80,6 +81,7 @@ const kitOnSample = () => {
 		writeFileSync(join(repo, file), text);
 	}
 	expect(holding()).toEqual([]);
+	expect(run(["bun", "install", "--ignore-scripts"], repo)).toMatchObject({ code: 0 });
 	expect(run(["cargo", "deny", "fetch"], repo)).toMatchObject({ code: 0 });
 	run(["git", "add", "-A"], repo);
 };
@@ -103,7 +105,7 @@ test(
 	() => {
 		const { code, output } = run(["just", "check"], repo);
 		const failing = gateCases.filter((name) => !output.includes(`test cases::${name} ... ok`));
-		expect({ code, failing }).toEqual({ code: 0, failing: [] });
+		expect({ code, failing }, output).toEqual({ code: 0, failing: [] });
 	},
 	{ timeout: 600_000 },
 );
@@ -116,6 +118,7 @@ test(
 		const budget = (...verb: string[]) => run(["cargo", "run", "--quiet", "--package", "xtask", "--bin", "budget", "--", ...verb], repo);
 		const planted = "src/primitives/text.rs";
 		const rawJustfile = read("justfile");
+		const rejectDrift = driftFixture(repo, "justfile", ["budget.txt", "size-limits.txt", "pins/notes.scenario", "xtask/Cargo.toml", "xtask/src/bin/budget.rs"], budget);
 		const rawLimits = read("size-limits.txt");
 		const rawXtask = read("xtask/Cargo.toml");
 		const rawPlanted = read(planted);
@@ -123,6 +126,7 @@ test(
 		mkdirSync(join(repo, "data"));
 		writeFileSync(join(repo, "data/huge.txt"), "x".repeat(20_001));
 
+		rejectDrift("record", rawJustfile.replace("ast-grep scan", "ast-grep changed"));
 		expect(budget("record").code).toBe(0);
 		expect(read("justfile")).toBe(rawJustfile.replace(rawSteps, budgetStep));
 		expect(read("size-limits.txt")).toBe(`${rawLimits}data/huge.txt 5001 baseline\n`);
@@ -138,6 +142,8 @@ test(
 		expect(read("budget.txt")).toBe(recorded);
 
 		writeFileSync(join(repo, planted), rawPlanted);
+		const edited = read("justfile").replace("cargo run --quiet --package xtask --bin budget", "cargo run --quiet --package xtask --bin budget --changed");
+		rejectDrift("record", edited);
 		expect(gates()).toMatchObject({
 			code: 1,
 			output: expect.stringContaining("Run cargo run --quiet --package xtask --bin budget -- record and commit the lower baseline."),
@@ -153,6 +159,8 @@ test(
 		rmSync(join(repo, "data"), { recursive: true });
 		expect(budget("record").code).toBe(0);
 		expect(read("size-limits.txt")).toBe(rawLimits);
+		rejectDrift("finish", edited);
+		rejectDrift("finish", rawJustfile);
 		expect(budget("finish").code).toBe(0);
 		expect(["budget.txt", "pins", "xtask/src/bin/budget.rs"].filter((file) => existsSync(join(repo, file)))).toEqual([]);
 		expect(read("justfile")).toBe(rawJustfile);

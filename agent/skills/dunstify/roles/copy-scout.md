@@ -1,14 +1,7 @@
-You find logic that lives in two places of a dunst repo, so each copy can get one home. Your task message names the places of the layout map and your rows file. `facts.md` holds the repo's path and the source roots. When one is missing, answer with its name and stop.
+Require map places and output path from the assignment, repo path and source roots from `facts.md`. If inputs are missing, name them and stop.
 
-Read `$DUNST/adoption/COPY-SCAN.md` and the placement order in `$DUNST/SPECIFICATION.md`. Run the scan's tool and no other command of the repo. Run no build, no test and no check, and change no file.
+Follow `$DUNST/adoption/COPY-SCAN.md` across all source roots using places as modules. Run no other project command (including builds, tests or checks). Don't edit the repo.
 
-## Checklist
+Read both sides of each hit. Assign real copies one home by placement order in `$DUNST/SPECIFICATION.md`; explain why other hits stay. Write one row per hit: `side | side | home or reason | evidence`.
 
-1. **Scan.** Run the copy scan on every source root, with the places as its modules.
-   Check: the count of hits.
-2. **Judge each hit.** Read both sides. A real copy names its one home by the placement order. Any other hit names the reason it stays.
-   Check: every hit has one row in your rows file, as `side | side | home or reason | evidence`.
-
-## Answer
-
-One line with the hits, the real copies and your rows file's path. Then each home with the copies it receives.
+Return hit count, real copy count and rows path on one line, then copies by home.

@@ -2,23 +2,27 @@
 
 ## The gates
 
-Use the specification for the [gate list](../SPECIFICATION.md#core-and-optional-gates), [diagnostics and self-tests](../SPECIFICATION.md#gate-diagnostics-and-self-tests) and [shipped kit mapping](../SPECIFICATION.md#shipped-kit-mapping). For implementation details, start with [TypeScript](typescript.md), [Python](python.md), [Rust](rust.md) or [another language](other.md).
+Choose [TypeScript](typescript.md), [Python](python.md) or [Rust](rust.md). The [kit mapping](../SPECIFICATION.md#shipped-kit-mapping) lists tools and files per [gate](../SPECIFICATION.md#core-and-optional-gates). For [another language](other.md), start with a small real project.
 
-Compare the existing repository's commands with the kit **before** installing it. Run the tools against real source and check which files, plugins and runtime directories they actually cover. A successful run that analyzed no modules is not evidence of working boundaries.
-
-For a migration, [pin observable outputs](pins.md) first. Format with the kit's pinned formatter in a separate commit so later diffs show the structural changes. Set `$DUNST` to the absolute `framework/` path beside the installed Dunstify skill, or to the root of a standalone snapshot. Run [`kit.ts`](../scripts/kit.ts) with `bun "$DUNST/scripts/kit.ts" python /path/to/repo`. Fold in the files it reports as kept, regenerate registries rather than merging them by hand, and replace the placeholders. Use the kit's gate tests to catch missed values. Build a working example for each repeated noun before moving the rest.
+1. **Before installing**, compare project and kit commands on real source. Map [workspace projects](nx.md#map-the-work) and verify file, plugin and runtime coverage: import checks can pass on zero modules.
+2. **Before migrating**, [pin observable outputs](pins.md). Format separately with the kit's pinned formatter and commit before structural edits.
+3. **Apply a kit in a clean worktree.** Set `$DUNST` to the absolute path of a standalone snapshot or installed Dunstify skill's `framework/`. Run [`kit.ts`](../scripts/kit.ts) with `python`, `rust` or `typescript`, e.g. `bun "$DUNST/scripts/kit.ts" python /path/to/repo`.
+4. **Review every `kept` line.** Regenerate kept registries; merge other kept files by hand, including `node_modules/` and `.nx/` in `.gitignore`. Fill placeholders and run gate tests to catch omissions.
+5. **Build one working example** per recurring layout noun before moving the rest. Track existing violations in a [baseline](#the-baseline).
 
 ## The ceiling
 
-Audit the **resolved** rule set against the installed tool's list, not just the config text. Presets can disable rules by extension, override test files or enable only some rules inside a plugin. Include the old config's exclusions when reviewing the [ledger](../SPECIFICATION.md#lint-ceiling-and-ledger). Count the findings with each candidate rule on so the cost of keeping it is visible.
+Compare installed rules with **resolved** source and test settings. Presets can skip extensions, override tests or omit plugin rules. Review old exclusions against the [ledger](../SPECIFICATION.md#lint-ceiling-and-ledger). Enable each candidate rule and count findings.
 
-For a suspected collision, shrink the example and try each valid spelling with both sides enabled. Include the formatter's output. If a single option makes the spellings compatible, narrow that option instead of dropping the rule. Keep the proof with the ledger change and rerun it when the tool versions change. See the [TypeScript collision tests](../templates/collisions.test.ts).
+- **Collision:** minimize the case. Test every valid spelling, including formatter output, with both rules on. Narrow one option if sufficient. Commit the proof with the ledger change; rerun on upgrades. See [TypeScript collision tests](../templates/collisions.test.ts).
+- **Ban:** two rules forbidding a construct don't justify disabling either.
+- **Redundancy:** even if a type, tool or `LICENSE` duplicates a rule, get explicit approval to disable it.
 
-A pair that merely forbids a construct is a ban, not proof that a rule needs disabling. A rule that repeats what a type, tool or `LICENSE` already says is a candidate for explicit approval, not a collision either. Review narrowed options and path-specific overrides as carefully as disabled rules. The examples shipped with a kit do not grant approvals for a different repository.
+Review narrowings and path overrides like disabled rules. Kit approvals don't transfer.
 
 ## Portable scripts
 
-In the target repository, run the copied scripts from the Git root. For example, with a TypeScript ledger and one source root:
+Run from the target's Git root. Example with a TypeScript ledger and one source root:
 
 ```sh
 sh tools/file-size.sh size-limits.txt
@@ -27,31 +31,37 @@ sh tools/expiry.sh size-limits.txt oxlint.config.ts
 sh tools/markdown.sh markdown-paths.txt
 ```
 
-- [File size](../scripts/file-size.sh) accepts optional paths after the limits file for a focused check. Omit them for the whole repository. Mark generated files in `.gitattributes` with `linguist-generated`.
-- [Width](../scripts/width.sh) takes one or more source roots. Pass each as a separate argument. See [bounded context](../SPECIFICATION.md#bounded-context) for the limits file format and [shallow signals](SHALLOW-SIGNALS.md) for grouping a wide folder.
-- [Expiry](../scripts/expiry.sh) reads `until YYYY-MM-DD` in the files supplied. Pass **every** config that can hold an [exception](../SPECIFICATION.md#exceptions-and-suppressions). A missing annotation is not an expired date; check the reason, approval and date in review.
-- [Markdown](../scripts/markdown.sh) reads one shell pattern per line. `git ls-files` reports paths relative to the current directory, so a run from a subfolder misses files and can misapply patterns.
+- [File size](../scripts/file-size.sh) scans the repository unless paths follow the limits file. Mark generated files `linguist-generated` in `.gitattributes`.
+- [Width](../scripts/width.sh) takes one or more source roots as separate arguments. See [limits format](../SPECIFICATION.md#bounded-context) and [grouping wide folders](SHALLOW-SIGNALS.md).
+- [Expiry](../scripts/expiry.sh) reads `until YYYY-MM-DD`. Pass **every** [exception](../SPECIFICATION.md#exceptions-and-suppressions) config. Review reasons, approvals and dates: missing dates escape detection.
+- [Markdown](../scripts/markdown.sh) reads one shell pattern per line. In subfolders, relative `git ls-files` output can skip files and misapply patterns.
 
 ## The comment check
 
-Start with the actual ast-grep rules for [TypeScript and TSX](../templates/typescript/rules/no-comments.yml), [Python](../templates/python/rules/no-comments.yml) or [Rust](../templates/rust/no-comments.yml). `ast-grep scan --rule <rule-file> --report-style short <source-root>` lists sites and exits 1 on matches. Use the same rule to inventory comments before installing the kit.
+Before installing, inventory comments with the intended ast-grep rule: [TypeScript and TSX](../templates/typescript/rules/no-comments.yml), [Python](../templates/python/rules/no-comments.yml) or [Rust](../templates/rust/no-comments.yml). `ast-grep scan --rule <rule-file> --report-style short <source-root>` lists matches and exits 1 if found.
 
-Check the grammar's treatment of doc comments, suppression directives and shebangs against the [subtraction policy](../SPECIFICATION.md#subtraction). Consecutive `//` lines can be separate nodes; a license spanning several lines may need one block comment. Preserve the legal text. Test both a real header and the same text after code.
+Check docs, suppressions and shebangs against [subtraction policy](../SPECIFICATION.md#subtraction). Consecutive `//` lines may parse separately. Preserve legal text when converting licenses to one block comment. Test a real header both first and after code.
 
 ## Messages and fixtures
 
-For each [ban](../SPECIFICATION.md#bans), exercise direct calls, aliases, alternate imports, globals and property access in the runtime where the replacement is available. Check that the owner's own use passes and that the owner still cannot use another owner's API. A fixture that merely exits nonzero might have failed to compile for an unrelated reason. Assert the intended diagnostic.
+Assert the [expected diagnostic](../SPECIFICATION.md#gate-diagnostics-and-self-tests). Unrelated compile failures can also exit nonzero.
 
-For path-sensitive gates, copy the fixture to the path the tool actually checks in a disposable checkout and clean up afterward. Include type-only imports and a reference past a nested edge. For generated discovery, add a reserved file without regenerating; check for drift, regenerate, then verify a second run makes no change.
+- **Bans:** test [each API](../SPECIFICATION.md#bans) in its replacement's runtime: direct calls, aliases, alternate imports, globals and properties. Owners may use their own API but not another's.
+- **Paths:** copy fixtures into scanned paths in a disposable checkout; clean up afterward. Include type-only imports and imports past nested edges.
+- **Registries:** add a reserved file. Verify drift, regenerate, then check a second run changes nothing.
 
 ## The baseline
 
-Follow the [baseline lifecycle](../SPECIFICATION.md#adoption-mechanisms). Use a native baseline where possible, then count what it misses, including comment matches, by path and rule. Diff-only tools miss new findings outside changed lines. A file moved under a different path looks like a new violation: rename the corresponding baseline keys and both endpoints of recorded import edges in the same move.
+Prefer native baselines. Count remaining findings, including comments, by path and rule across all files, not just the diff.
 
-The kits implement this in [TypeScript](typescript.md#baseline), [Python](python.md#baseline) and [Rust](rust.md#baseline). Their budget scripts replace literal sequences of gate commands. If you change a sequence, change its match in the budget script too. Commit the generated files and task runner edits together. For size and width, `path count baseline` uses the measured count, not an allowance for growth. Record decreases and remove entries that now fit.
+Follow the [baseline lifecycle](../SPECIFICATION.md#adoption-mechanisms) for [TypeScript](typescript.md#baseline), [Python](python.md#baseline) or [Rust](rust.md#baseline):
 
-Before `finish`, compare the pins once more and check what the cleanup will remove: the kits delete the entire `pins/` directory and their own budget script. Run the full check with the restored raw gates.
+1. **Record** measured counts, without headroom. Use `path count baseline` in `size-limits.txt` for size and width. Budget scripts replace literal command sequences: match the task runner exactly and commit its edits with generated files.
+2. **Check** for increases and unrecorded decreases. Record lower counts; remove entries now within limits. On moves, rename baseline keys and both import endpoints together.
+3. **Finish at zero.** Compare pins and review cleanup **before** `finish`: kits delete **all of `pins/`** and their budget script. Run the full check with original gates restored.
 
 ## The check command
 
-Retain the project's test command, including the gate fixtures. Keep slow optional CI jobs separate. For [Test value](../SPECIFICATION.md#testing), run the mutation tool on the changed source files, then repeat without each added test in turn. Compare killed **mutant identities** against the same mutant set, not just scores or exit codes. If removing a test loses no kills, that test covered no otherwise missed mutant. Measure the runtime before making this job required. For a browser app, see [UI properties](ui.md#ui-properties).
+Use the [verified workspace commands](nx.md#run-from-the-git-root). Run local gates cheapest first, then project tests including gate fixtures. Separate slow optional CI jobs. For browser apps, see [UI properties](ui.md#ui-properties).
+
+For [Test value](../SPECIFICATION.md#testing), mutate changed source files. Repeat without each new test in turn, using identical mutants. Compare killed IDs, not scores or exit codes. No lost kills means the test caught no otherwise missed mutant. Measure runtime before requiring the job.

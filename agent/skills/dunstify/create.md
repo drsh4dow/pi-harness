@@ -1,61 +1,54 @@
 # Create
 
-If the prompt omits the language, ask for it and end your turn. This missing input is not the design stop.
+If the user omitted the language, ask and wait. Step 2 still requires approval.
 
 ## 1. Scout
 
-In `facts.md`, record the language, purpose in the user's words, specified stack choices, target folder (default: current) and a scratch folder outside the repo.
+Record in `facts.md`: language, purpose in the user's words, specified stack, target folder (default: current) and scratch folder outside the repo.
 
-- One [`stack-scout`](roles/stack-scout.md) for all open choices needed for the first feature, including the test runner. Send that list. Skip if empty.
-- Without a kit, one [`gate-scout`](roles/gate-scout.md) per gate: Format, Lint ceiling, Types, Boundaries, Bans, Comments, Reserved files and optional Dead code. Send the gate name. For Reserved files and Lint ceiling, also send the framework, waiting for the stack scout's pick if needed.
+- Send one [`stack-scout`](roles/stack-scout.md) all open choices for the first feature, including test runner. For new Effect apps, require the [Alchemy probe](framework/adoption/alchemy.md#run-the-reference) unless the user chose another stack. Otherwise skip if none.
+- Without a kit, assign one [`gate-scout`](roles/gate-scout.md) per gate: Format, Lint ceiling, Types, Boundaries, Bans, Comments, Reserved files and optional Dead code. For Reserved files and Lint ceiling include the framework; wait for the stack pick if needed.
 
-Rerun each gate scout's tool on its breaking files yourself. Read the messages and check compatibility with the stack picks.
+Pin the latest compatible versions. Rerun each scout's gate on its breaking files, read the diagnostics and verify stack compatibility. Each stack-dependent gate must reject its fixtures or have a named gap for review.
 
-**Done when** every open choice has a versioned pick and every stack-dependent gate rejects its breaking files or has a named gap for the stop.
+## 2. Get design approval
 
-## 2. The stop
+Draft `design.md` in the state folder from the purpose, scout reports, language guide's `Source root and edge file` and any `Kit` guidance and ledger. Recommend:
 
-Draft `design.md` in the state folder from the purpose, scout reports and the language reference's `Source root and edge file`. With a kit, include its `Kit` guidance and ledger. Recommend a pick for each decision:
+1. **Stack:** user choices, scout picks with versions, reasons and runners-up, CI host or none.
+2. **Layout:** one row per noun used from `$DUNST/GLOSSARY.md` or the repo: `Noun | Place | Holds | Writes | May import | Reserved file`. List durable writes or none. Identify the filename the stack discovers for new product work or justify keeping a registry.
+3. **First feature:** smallest serving the purpose and touching every repeated noun. Name it, describe it in one sentence and place each part as its noun's exemplar.
+4. **Bans:** each nuanced API it calls, owner and function named in the diagnostic.
+5. **Rules off:** what each scout or kit proposal flags and whether fixing it adds lines. Mark proven collisions settled.
+6. **Gaps:** script or rule to build for each gate lacking a tool.
+7. **[Workspace](framework/adoption/nx.md):** Nx as a dev dependency even for one app. Name each independently checkable project, dependencies, native gates and tests. Require explicit approval and equivalent coverage for native-only.
 
-1. **Stack.** Prompt choices, scout picks with versions, reasons and runners-up, CI host or none.
-2. **Layout map.** One row per noun used from `$DUNST/GLOSSARY.md` or the repo itself: `Noun | Place | Holds | Writes | May import | Reserved file`. List durable writes or none. For new product work, name the filename the stack discovers or the registry that stays and why.
-3. **First feature.** Pick the smallest feature serving the purpose that touches every repeated noun. Name it, describe it in one sentence and place each part as its noun's **exemplar**.
-4. **Bans.** Each nuanced API the feature calls, its owner and the function the ban message names.
-5. **Rules off.** For each scout or kit proposal, say what it flags and whether fixing it adds lines. Mark proven collisions settled.
-6. **Gaps.** Each gate without a tool and the script or rule you'll build instead.
+For Alchemy, map [runtime roles](framework/adoption/alchemy.md#map-the-application), API exposure and provider choice. Include any preview or patch approvals. For web apps, include the matching lint setup and optional UI properties from `$DUNST/adoption/ui.md`. Map the five rules in `$DUNST/SPECIFICATION.md` to rows or gates; list misses as gaps.
 
-For web UI, add the properties from `$DUNST/adoption/ui.md`. Match each of the five rules in `$DUNST/SPECIFICATION.md` to a map row or gate. List unmatched rules as gaps.
-
-Send the design in one message so a single yes approves every pick. End your turn. Nothing runs through this stop.
-
-**Done when** the user approves every item, `design.md` reflects that approval and `facts.md` includes its path and the approved stack.
+Present the whole design. Stop all work until the user approves every item. Update `design.md`; add its path and approved stack to `facts.md`.
 
 ## 3. Base
 
-Initialize the default branch with one empty commit. Cut the run branch from it. Start each builder from the run tip and fold its branch back there.
+Initialize the default branch with one empty commit. Cut the run branch there. Start builders from the latest run tip and fold back there.
 
-Run one [`base-builder`](roles/base-builder.md) alone. Send the repo path, run branch and each gate scout's tool, version, config path and command.
+Run one [`base-builder`](roles/base-builder.md) alone. Send repo path, run branch and each gate scout's tool, version, config path and command.
 
-Clone the returned base commit into a fresh folder, install and run the returned check. From the builder's timing, compute cores per check as CPU time divided by wall time, rounded up. Set **builder slots** to machine core count divided by cores per check. Record slots, base commit, `CODING_STANDARDS.md` path and check command in `facts.md`. Use that same command as the builder check.
-
-**Done when** the fresh clone's check exits 0 and `facts.md` holds the builder slots.
+Clone the base commit into a fresh folder, install and require the returned check to exit 0. From builder timings, divide machine core count by `ceil(CPU time / wall time)` for **builder slots**. Record slots, base commit, `CODING_STANDARDS.md` path and check command in `facts.md`. Use that command as the builder check.
 
 ## 4. Gates and exemplars
 
 Start gates and independent parts together:
 
-- Without a kit, one [`gate-builder`](roles/gate-builder.md) per config file holding stack-dependent gates. Send the file and all its gates. If approved, add a UI properties builder even with a kit. Send the gate name and the specification file from `$DUNST/adoption/ui.md` as its config.
-- One [`exemplar-builder`](roles/exemplar-builder.md) per first-feature part. Send its name and the paths of parts it calls. A part that calls others waits for them and all gates to fold.
-- After all gates and parts fold, one [`doc-builder`](roles/doc-builder.md) for `AGENTS.md` and `CODING_STANDARDS.md` only. Send the `gate` pass and each gate builder's tool message and fix, or none with a kit.
+- Without a kit, one [`gate-builder`](roles/gate-builder.md) per stack-dependent config file. Send the file and all its gates. Even with a kit, add a builder for approved UI properties; send the gate name and specification file from `$DUNST/adoption/ui.md` as config.
+- One [`exemplar-builder`](roles/exemplar-builder.md) per feature part. Send its name and paths of parts it calls. Dependent parts wait for callees and all gates to fold.
+- After all folds, one [`doc-builder`](roles/doc-builder.md) for `AGENTS.md` and `CODING_STANDARDS.md` only. Send the `gate` pass and each gate builder's tool message and fix, or none with a kit.
 
-Fold each passing branch as it returns and run the check on each new tip. Read every exemplar in full. Send anything unfit to copy to a fresh exemplar builder for that part. For failed checks or changes needed outside assigned files, send the output to a fresh builder of the same role.
+Fold passing branches as they return. Require the check to exit 0 on each tip. Read every exemplar in full. For poor examples, failures or changes needed outside assigned files, send findings and output to a fresh builder of the same role.
 
-**Done when** each required gate rejects its fixture in the check's test run, each optional gate rejects its fixture where it runs, every part has an interface test, both docs are complete and the check exits 0 on the run tip.
+Verify both docs are complete, every part has an interface test and each gate rejects its fixture in the check's test run (optional gates where they run). [Prove workspace coverage](framework/adoption/nx.md#prove-coverage) on the integrated tip.
 
 ## 5. Probe and hand back
 
-Follow [`references/probes.md`](references/probes.md). Assign each fault to a fresh step 4 builder. Run the check on a fresh clone of the final tip.
+Run [cold probes](references/probes.md) to completion, assigning faults to fresh step 4 builders. Require the check to exit 0 on a fresh clone of the final tip.
 
-Report the layout map as built, each gate and message, exemplar paths, rules off and reasons, each probe prompt and result, and the run branch.
-
-**Done when** every prompt's latest probe passes all five points on the run tip, the check exits 0 on a fresh clone of that tip and you've reported the results.
+Report the layout map as built, gates and messages, exemplar paths, rules off and reasons, each probe prompt and result, and the run branch.

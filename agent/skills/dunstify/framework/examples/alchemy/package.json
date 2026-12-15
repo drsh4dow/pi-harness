@@ -1,0 +1,55 @@
+{
+	"name": "dunst-alchemy",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#domain/*": "./packages/domain/*",
+		"#server/*": "./packages/server/*",
+		"#web/*": "./packages/web/*"
+	},
+	"scripts": {
+		"verify-workspace": "node tools/workspace.ts",
+		"gates": "node tools/workspace.ts gates",
+		"check": "node tools/workspace.ts check"
+	},
+	"dependencies": {
+		"@alchemy.run/ai": "2.0.0-beta.88",
+		"@alchemy.run/cloudflare": "2.0.0-beta.88",
+		"@alchemy.run/domain": "2.0.0-beta.88",
+		"@effect/platform-node": "4.2.1",
+		"alchemy": "2.0.0-beta.88",
+		"effect": "4.2.1"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "5.20261214.1",
+		"@swc/core": "1.16.31",
+		"@tailwindcss/cli": "4.3.5",
+		"@types/bun": "1.4.5",
+		"@types/pg": "8.23.1",
+		"@types/react": "19.3.4",
+		"dependency-cruiser": "18.9.1",
+		"mysql2": "3.27.0",
+		"nx": "24.1.1",
+		"tailwindcss": "4.3.5",
+		"typescript": "7.0.2"
+	},
+	"nx": {
+		"includedScripts": [],
+		"targets": {
+			"gates": {
+				"command": "tsc && depcruise packages alchemy.run.ts --output-type err-long"
+			},
+			"check": {
+				"command": "bun test ./packages ./test",
+				"dependsOn": [
+					"gates"
+				]
+			}
+		}
+	},
+	"patchedDependencies": {
+		"@alchemy.run/domain@2.0.0-beta.88": "patches/@alchemy.run%2Fdomain@2.0.0-beta.88.patch",
+		"@alchemy.run/cloudflare@2.0.0-beta.88": "patches/@alchemy.run%2Fcloudflare@2.0.0-beta.88.patch",
+		"capnp-es@0.0.17": "patches/capnp-es@0.0.17.patch"
+	}
+}

@@ -4,8 +4,9 @@
 		"#src/*": "./src/*"
 	},
 	"scripts": {
-		"check": "bun run gates && bun test",
-		"gates": "sh tools/width.sh size-limits.txt src && sh tools/file-size.sh size-limits.txt && sh tools/expiry.sh size-limits.txt oxlint.config.ts && sh tools/markdown.sh markdown-paths.txt && oxfmt --check && bun tools/registry.ts --check && ast-grep scan --rule rules/no-comments.yml src && ast-grep scan --rule rules/no-import-meta-env.yml src && depcruise src --output-type err-long && oxlint"
+		"check": "node tools/workspace.ts check",
+		"gates": "node tools/workspace.ts gates",
+		"native-gates": "sh tools/width.sh size-limits.txt src && sh tools/file-size.sh size-limits.txt && sh tools/expiry.sh size-limits.txt oxlint.config.ts && sh tools/markdown.sh markdown-paths.txt && oxfmt --check && bun tools/registry.ts --check && ast-grep scan --rule rules/no-comments.yml src && ast-grep scan --rule rules/no-import-meta-env.yml src && depcruise src --output-type err-long && oxlint"
 	},
 	"devDependencies": {
 		"@ast-grep/cli": "0.51.3",
@@ -14,10 +15,26 @@
 		"@swc/core": "1.16.22",
 		"@types/bun": "1.4.5",
 		"dependency-cruiser": "18.9.0",
+		"nx": "24.1.1",
 		"oxfmt": "0.81.0",
 		"oxlint": "1.96.0",
 		"oxlint-tsgolint": "7.0.2009",
 		"typescript": "7.0.2"
+	},
+	"nx": {
+		"name": "app",
+		"includedScripts": [],
+		"targets": {
+			"gates": {
+				"command": "bun run native-gates"
+			},
+			"check": {
+				"command": "bun test",
+				"dependsOn": [
+					"gates"
+				]
+			}
+		}
 	},
 	"trustedDependencies": [
 		"@ast-grep/cli",

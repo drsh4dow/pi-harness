@@ -1,74 +1,74 @@
 # Coding standards
 
-`just gates` holds every rule a tool can check, and `just check` runs it and then the tests. This file holds the layout, the gate behind each rule, and the rules that need judgment. The ledger, `[workspace.lints]` in `Cargo.toml`, holds each lint that is off with its reason. `clippy.toml` holds each ban with the function to call.
+`just check` runs gates then tests. `just gates` skips tests. `[workspace.lints]` in `Cargo.toml` lists disabled lints with reasons.
+
+Both commands verify workspace coverage before running Nx. Raw Nx skips this check. For new projects or manifests, review `package.json` and `tools/workspace.ts` together. Run `node tools/workspace.ts` to verify without running tasks.
 
 ## Layout map
 
-One runtime, so the crate's `src/` is the runtime directory and no `shared` crate exists.
+One runtime: `src/`, no `shared` crate. Cross folders only through edge files: `use crate::client::<fill-store-owner>::<fill-store-function>;`.
 
-| Noun | Place | Job | Writer | Imports |
+| Noun | Place | Job | Writes | Allowed imports |
 | --- | --- | --- | --- | --- |
-| Entry file | `src/main.rs` | declares `client`, `features` and `primitives`, and calls features | none | edge files |
-| Registry | `src/features/mod.rs` | one `pub(crate) mod` line per feature folder, written by `cargo run --quiet --package xtask --bin registry` | none | feature folders |
-| Feature | `src/features/<name>/`: <fill-features> | one owned folder of product work | none | its own files, edge files of features, `crate::client`, `crate::primitives` |
-| Reserved file | `src/features/<name>/mod.rs` | the feature's edge file | as a feature | as a feature |
-| Client `<fill-store-owner>` | `src/client/<fill-store-owner>/` | the one writer of <fill-store-file> | <fill-store-file> | its own files, client edge files, `crate::primitives` |
-| Primitives | `src/primitives/` | knows no feature and no outside system, owns no state | none | its own files |
-| Edge file | `mod.rs` in every folder of a feature, a client or `src/primitives/` | the one file outside code reaches: `mod` lines and `pub(crate) use` re-exports | as its folder | as its folder |
-| Inner module | any file or folder inside a feature, a client or `src/primitives/` | a concept, declared with plain `mod` | as its parent | its own files and what its parent may import |
-| Tooling | `xtask/`, `tools/`, `gates/fixtures/`, root config files | the registry generator, the budget script, the gate scripts, the gate test `xtask/tests/gates/` and its fixtures | none | outside `src/` |
+| Entry file | `src/main.rs` | Declare `client`, `features` and `primitives`; call features | none | edge files |
+| Registry | `src/features/mod.rs` | One generated `pub(crate) mod` per feature folder | none | feature folders |
+| Feature | `src/features/<name>/` | Product work: <fill-features> | none | own files, features, `crate::client`, `crate::primitives` |
+| Reserved file | `src/features/<name>/mod.rs` | Feature edge file | as feature | as feature |
+| Client `<fill-store-owner>` | `src/client/<fill-store-owner>/` | Sole writer | <fill-store-file> | own files, clients, `crate::primitives` |
+| Primitives | `src/primitives/` | Stateless, independent of features and external systems | none | own files |
+| Edge file | `mod.rs` at every depth in features, clients and primitives | Declarations and re-exports | as folder | as folder |
+| Inner module | Nested file or folder in those layers | Private concept | as parent | own files, parent's imports |
+| Tooling | `xtask/`, `tools/`, `gates/fixtures/`, root configs | Generator, budget, gates, `xtask/tests/gates/` and fixtures | none | outside `src/` |
 
-`src/features/mod.rs`, `src/client/mod.rs` and `src/primitives/mod.rs` declare each child with `pub(crate) mod`. Every folder below them declares its inner modules with plain `mod` and re-exports what callers use with `pub(crate) use`. Items in inner files are `pub(crate)`. Reach another folder through its edge file, as in `use crate::client::<fill-store-owner>::<fill-store-function>;`.
+Declare children with `pub(crate) mod` in `src/features/mod.rs`, `src/client/mod.rs` and `src/primitives/mod.rs`. Below those, use plain `mod`, mark inner items `pub(crate)` and re-export public names with `pub(crate) use`.
 
 ## Placement order
 
-Place new or moved code by the first question that fits:
+First match for new or moved code:
 
-1. Does it know no feature and no outside system, and own no state? It goes in `src/primitives/`.
-2. Does it write a durable value or know an outside system? It goes in `src/client/`, in the client that already owns that value or system.
-3. Is it a concept with its own interface? It becomes its own module, with its tests inside.
+1. Stateless and independent of features and external systems: `src/primitives/`.
+2. Writes a durable value or knows an external system: its existing owner in `src/client/`.
+3. Concept with its own interface: a module with its tests inside.
 
-The rest stays in its feature, and what callers use sits in its edge file.
+Keep the rest in its feature. Export the public interface from the edge file.
 
 ## Folder rule
 
-A file holds at most 5,000 tokens, counted as its bytes divided by 4, and a folder at most 20 entries. A file over the cap becomes a folder named for its concept, with what callers use re-exported from its `mod.rs` and its parts placed by the placement order, never a suffixed sibling such as `store_utils.rs`. A folder over the cap groups its entries into such folders. A file stays whole past the cap only with an exception.
+Unless exempt, turn oversized files into folders named for their concepts. Re-export through `mod.rs` and apply placement order to the parts. Never add siblings like `store_utils.rs`. Group wide folders by concept the same way.
 
 ## Adding a feature
 
-Add `src/features/<name>/mod.rs` with its `mod` lines and re-exports, then run `cargo run --quiet --package xtask --bin registry`. Never edit `src/features/mod.rs` by hand.
+Add `src/features/<name>/mod.rs` with declarations and re-exports. Run `cargo run --quiet --package xtask --bin registry`. Never edit `src/features/mod.rs` by hand.
 
 ## Bans
 
-`clippy.toml` bans each API that takes judgment, and each reason names the function to call. The owner's one file starts with `#![expect(clippy::disallowed_types, reason = "...")]`, or `disallowed_methods` or `disallowed_macros`, and is listed under `ignores` of `lint-levels-live-in-cargo-toml` in `boundaries.yml`. The attribute exempts its file from every entry of that lint, so each owner gets a file of its own. `xtask/clippy.toml` holds no bans, since xtask runs commands and writes files by design.
+Each `clippy.toml` ban names a replacement function. Give each owner one file: `#![expect(clippy::disallowed_types, reason = "...")]` (or `disallowed_methods` or `disallowed_macros`) exempts the whole file from **every** ban of that lint. Put the attribute first and list the file under `ignores` for `lint-levels-live-in-cargo-toml` in `boundaries.yml`. `xtask/clippy.toml` omits bans because tooling runs commands and writes files.
 
 ## Rules and their gates
 
-The Fix column pairs a tool's own text with its fix where the message names none.
-
 | Rule | Gate | Fix |
 | --- | --- | --- |
-| Code is formatted. | `cargo fmt --all --check` | on `Diff in`, run `cargo fmt --all` |
-| Every lint of the ceiling holds, and a block nests at most 5 deep. | `cargo clippy --workspace --all-targets -- -D warnings`, ledger `[workspace.lints]` in `Cargo.toml`, `clippy.toml` | follow the lint's `help:` line. A lint that is wrong for this repo goes to the user |
-| The code type-checks. | the same clippy run | on `error[E…]`, fix the type. `rustc --explain <code>` explains each one |
-| Code outside a folder reaches it only through its `mod.rs`. | rustc visibility | on `E0603`, import what the folder's `mod.rs` re-exports, or add the `pub(crate) use` there |
-| `src/` holds the rows of the map, and each row imports only its Imports column. | `ast-grep scan --rule boundaries.yml src xtask` | |
-| Each API in `clippy.toml` belongs to its owner. | the same clippy run | |
-| No comments in `src/` or `xtask/`. | `ast-grep scan --rule no-comments.yml src xtask` | |
-| A file holds at most 5,000 tokens, counted as its bytes divided by 4. | `sh tools/file-size.sh size-limits.txt` | |
-| A folder holds at most 20 entries. | `sh tools/width.sh size-limits.txt src xtask/src` | |
-| The registry matches the feature folders. | `cargo run --quiet --package xtask --bin registry -- --check` | |
-| An exception ends by its `until` date. | `sh tools/expiry.sh size-limits.txt boundaries.yml` | |
-| Markdown lives only in the paths of `markdown-paths.txt`. | `sh tools/markdown.sh markdown-paths.txt` | |
-| No dependency goes unused. | `cargo machete` | delete the dependency from the manifest |
-| Each dependency has an allowed license, a known source and no advisory. | `cargo deny --offline check`, `deny.toml` | upgrade the crate, or take the license or advisory to the user |
-| Tests pass. | `cargo test --workspace` | fix the code, or the test when the behavior changed on purpose |
-| Each gate fails on its fixture with its message. | `xtask/tests/gates/` in `cargo test` | |
+| Formatting | `cargo fmt --all --check` | `Diff in`: run `cargo fmt --all` |
+| All ceiling lints; nesting ≤5 | `cargo clippy --workspace --all-targets -- -D warnings`, `[workspace.lints]` in `Cargo.toml`, `clippy.toml` | Follow `help:`. Ask the user about unsuitable lints |
+| Types | Same Clippy run | `error[E…]`: use `rustc --explain <code>` and fix the type |
+| Enter through `mod.rs` | rustc visibility | `E0603`: import the re-export or add `pub(crate) use` in `mod.rs` |
+| Only mapped paths and imports in `src/` | `ast-grep scan --rule boundaries.yml src xtask` | |
+| Banned APIs only in owners | Same Clippy run | |
+| No source comments | `ast-grep scan --rule no-comments.yml src xtask` | |
+| ≤5,000 tokens/file (`ceil(bytes / 4)`) | `sh tools/file-size.sh size-limits.txt` | |
+| ≤20 entries/folder | `sh tools/width.sh size-limits.txt src xtask/src` | |
+| Registry matches feature folders | `cargo run --quiet --package xtask --bin registry -- --check` | |
+| No expired exceptions | `sh tools/expiry.sh size-limits.txt boundaries.yml` | |
+| Markdown only in `markdown-paths.txt` paths | `sh tools/markdown.sh markdown-paths.txt` | |
+| No unused dependencies | `cargo machete` | Delete from manifest |
+| Allowed licenses, known sources, no advisories | `cargo deny --offline check`, `deny.toml` | Upgrade or ask the user about licenses or advisories |
+| Passing tests | `cargo test --workspace` | Fix code; change tests only for intended behavior changes |
+| Each fixture fails with the expected message | `xtask/tests/gates/` in `cargo test` | |
 
 ## Rules that need judgment
 
-- Parse data where it crosses into the program into a type, and trust the type inside.
-- A new outside system or durable value gets its own client with a named function, and a ban in `clippy.toml` whose reason names it.
-- Tests assert what a caller sees through a module's edge file.
-- An exception carries its reason and an `until` date at most 90 days out: a line of `size-limits.txt`, or an owner-style `#![expect]` with its `ignores` line in `boundaries.yml` ending `# <reason>, until <date>`.
-- `rust-toolchain.toml` pins rustc, clippy and rustfmt, and `just tools` pins ast-grep, cargo-deny and cargo-machete and fetches the advisory database that `cargo deny --offline check` reads. A new toolchain changes the lint list, so upgrade it in a commit of its own with the ledger lines its check asks for.
+- Parse incoming data into a type. Trust it inside.
+- Give each new external system or durable value a client. Name its function in the `clippy.toml` ban.
+- Test observable behavior through module edge files.
+- Give exceptions a reason and an `until` date at most 90 days out. Use `size-limits.txt` or an owner-style `#![expect]` whose `ignores` line in `boundaries.yml` ends `# <reason>, until <date>`.
+- `rust-toolchain.toml` pins rustc, Clippy and rustfmt. Upgrade separately with the required ledger changes. `just tools` installs pinned ast-grep, cargo-deny and cargo-machete and fetches the database for `cargo deny --offline check`.

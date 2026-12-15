@@ -1,0 +1,56 @@
+diff --git a/dist/shared/capnp-es.BUH3VZqq.d.mts b/dist/shared/capnp-es.BUH3VZqq.d.mts
+index 93c609bd28923adfa9c5eb43a57ecfa22233f595..ad86afe930829c3b3e7f05794afa81e226f0b779 100644
+--- a/dist/shared/capnp-es.BUH3VZqq.d.mts
++++ b/dist/shared/capnp-es.BUH3VZqq.d.mts
+@@ -123,50 +123,7 @@ declare class List<T> extends Pointer implements Array<T> {
+     unshift(..._items: T[]): number;
+     splice(_start: unknown, _deleteCount?: unknown, ..._rest: unknown[]): T[];
+     sort(_fn?: ((a: T, b: T) => number) | undefined): this;
+-    get [Symbol.unscopables](): {
+-        [x: number]: boolean | undefined;
+-        length?: boolean | undefined;
+-        toString?: boolean | undefined;
+-        toLocaleString?: boolean | undefined;
+-        pop?: boolean | undefined;
+-        push?: boolean | undefined;
+-        concat?: boolean | undefined;
+-        join?: boolean | undefined;
+-        reverse?: boolean | undefined;
+-        shift?: boolean | undefined;
+-        slice?: boolean | undefined;
+-        sort?: boolean | undefined;
+-        splice?: boolean | undefined;
+-        unshift?: boolean | undefined;
+-        indexOf?: boolean | undefined;
+-        lastIndexOf?: boolean | undefined;
+-        every?: boolean | undefined;
+-        some?: boolean | undefined;
+-        forEach?: boolean | undefined;
+-        map?: boolean | undefined;
+-        filter?: boolean | undefined;
+-        reduce?: boolean | undefined;
+-        reduceRight?: boolean | undefined;
+-        find?: boolean | undefined;
+-        findIndex?: boolean | undefined;
+-        fill?: boolean | undefined;
+-        copyWithin?: boolean | undefined;
+-        entries?: boolean | undefined;
+-        keys?: boolean | undefined;
+-        values?: boolean | undefined;
+-        includes?: boolean | undefined;
+-        flatMap?: boolean | undefined;
+-        flat?: boolean | undefined;
+-        at?: boolean | undefined;
+-        findLast?: boolean | undefined;
+-        findLastIndex?: boolean | undefined;
+-        toReversed?: boolean | undefined;
+-        toSorted?: boolean | undefined;
+-        toSpliced?: boolean | undefined;
+-        with?: boolean | undefined;
+-        [Symbol.iterator]?: boolean | undefined;
+-        readonly [Symbol.unscopables]?: boolean | undefined;
+-    };
++    get [Symbol.unscopables](): T[][typeof Symbol.unscopables];
+     [Symbol.iterator](): ArrayIterator<T>;
+     toJSON(): unknown;
+     toString(): string;
