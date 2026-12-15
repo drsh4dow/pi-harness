@@ -1,4 +1,4 @@
-import { type Api, type Model, type Usage, uuidv7 } from "@earendil-works/pi-ai";
+import { type Api, type Context, type Model, type Usage, uuidv7 } from "@earendil-works/pi-ai";
 import {
 	type ExtensionContext,
 	type SessionBeforeCompactEvent,
@@ -90,46 +90,7 @@ interface Attempt {
 	readonly usage: ReadonlyArray<Usage>;
 }
 
-const attempt = Effect.fn("attempt")(function* ({
-	ctx,
-	model,
-	signal,
-	text,
-}: {
-	readonly ctx: Caller;
-	readonly model: Model<Api>;
-	readonly signal: AbortSignal;
-	readonly text: string;
-}) {
-	const timestamp = yield* Clock.currentTimeMillis;
-
-	const call = Effect.tryPromise({
-		try: () =>
-			ctx.modelRegistry
-				.streamSimple(
-					model,
-					{
-						systemPrompt,
-						messages: [{ role: "user", content: [{ type: "text", text }], timestamp }],
-					},
-					{
-						signal,
-						cacheRetention: "none",
-						sessionId: uuidv7(),
-					},
-				)
-				.result(),
-		catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
-	});
-
-	return yield* Effect.match(call, {
-		onFailure: (error): Attempt => ({
-			reply: Reply.Failed({ reason: `the model call failed: ${error}` }),
-			usage: [],
-		}),
-		onSuccess: (message): Attempt => ({ reply: replyOf(message), usage: [message.usage] }),
-	});
-});
+const failed = (reason: string): Attempt => ({ reply: Reply.Failed({ reason }), usage: [] });
 
 const retryingOver = Effect.fn("retryingOver")(function* (
 	ask: (overrun: Option.Option<number>) => Effect.Effect<Attempt>,
@@ -160,25 +121,40 @@ const narrativeCall = Effect.fn("narrativeCall")(
 		const { model } = ctx;
 
 		if (model === undefined) {
-			return { reply: Reply.Failed({ reason: "the session has no model" }), usage: [] };
+			return failed("the session has no model");
 		}
 
 		const { messagesToSummarize, turnPrefixMessages } = event.preparation;
 		const conversation = serializeConversation(convertToLlm([...messagesToSummarize, ...turnPrefixMessages]));
 		const customInstructions = Option.fromNullishOr(event.customInstructions);
 
-		return yield* retryingOver((overrun) =>
-			attempt({
-				ctx,
-				model,
-				signal: event.signal,
-				text: promptOf({ prior: prior.narrative, conversation, anchor, customInstructions, overrun }),
-			}),
-		);
+		const ask = Effect.fn("ask")(function* (overrun: Option.Option<number>) {
+			const text = promptOf({ prior: prior.narrative, conversation, anchor, customInstructions, overrun });
+			const timestamp = yield* Clock.currentTimeMillis;
+
+			const context: Context = {
+				systemPrompt,
+				messages: [{ role: "user", content: [{ type: "text", text }], timestamp }],
+			};
+
+			const call = Effect.tryPromise({
+				try: () => {
+					const options = { signal: event.signal, cacheRetention: "none" as const, sessionId: uuidv7() };
+
+					return ctx.modelRegistry.streamSimple(model, context, options).result();
+				},
+				catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
+			});
+
+			return yield* Effect.match(call, {
+				onFailure: (error) => failed(`the model call failed: ${error}`),
+				onSuccess: (message) => ({ reply: replyOf(message), usage: [message.usage] }),
+			});
+		});
+
+		return yield* retryingOver(ask);
 	},
-	Effect.catchCause((cause) =>
-		Effect.succeed<Attempt>({ reply: Reply.Failed({ reason: `writing it failed: ${String(cause)}` }), usage: [] }),
-	),
+	Effect.catchCause((cause) => Effect.succeed(failed(`writing it failed: ${String(cause)}`))),
 );
 
 const compact = Effect.fn("compact")(function* ({
@@ -191,7 +167,7 @@ const compact = Effect.fn("compact")(function* ({
 	readonly ctx: Caller;
 }) {
 	const { preparation, branchEntries } = event;
-	const prior = priorOf({ branch: branchEntries, previousSummary: preparation.previousSummary });
+	const prior = priorOf(event);
 	const anchor = yield* anchorOf(env, event);
 	const { reply, usage } = yield* narrativeCall({ event, ctx, prior, anchor });
 	const narrative = narrativeFrom({ reply, prior: prior.narrative });

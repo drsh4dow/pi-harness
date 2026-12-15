@@ -131,10 +131,17 @@ test("a reply over the cap gets one retry, and the entry counts the usage of bot
 		}),
 	));
 
-test("a reply cut off at the length limit gets one retry", () =>
+test("after a length stop, the retry keeps only the text blocks in order", () =>
 	run(
 		Effect.gen(function* () {
-			const { ctx } = answering(reply({ text: "Half a narr", stopReason: "length" }), reply({ text: "Whole." }));
+			const { ctx } = answering(reply({ text: "Half a narr", stopReason: "length" }), {
+				...reply({ text: "" }),
+				content: [
+					{ type: "text", text: "  Goal." },
+					{ type: "thinking", thinking: "Not part of the narrative." },
+					{ type: "text", text: "Next step.  " },
+				],
+			});
 
 			const { details } = yield* compact({
 				env: delegateEnv,
@@ -142,7 +149,7 @@ test("a reply cut off at the length limit gets one retry", () =>
 				ctx,
 			});
 
-			expect(details.narrative).toBe("Whole.");
+			expect(details.narrative).toBe("Goal.\nNext step.");
 		}),
 	));
 

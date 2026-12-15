@@ -1,5 +1,5 @@
 import { type AssistantMessage, type Usage, contentText } from "@earendil-works/pi-ai";
-import type { FileOperations, SessionBeforeCompactEvent, SessionEntry } from "@earendil-works/pi-coding-agent";
+import type { FileOperations, SessionBeforeCompactEvent } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
 import * as Option from "effect/Option";
@@ -103,13 +103,7 @@ export interface Prior {
 	readonly files: Files;
 }
 
-export const priorOf = ({
-	branch,
-	previousSummary,
-}: {
-	readonly branch: ReadonlyArray<SessionEntry>;
-	readonly previousSummary: string | undefined;
-}): Prior => {
+export const priorOf = ({ branchEntries: branch, preparation }: SessionBeforeCompactEvent): Prior => {
 	const previous = Arr.findLastIndex(branch, (entry) => entry.type === "compaction");
 	const before = Option.flatMap(previous, (index) => lastFolder(Arr.take(branch, index)));
 
@@ -117,11 +111,11 @@ export const priorOf = ({
 		return { narrative: Option.none(), files: { readFiles: [], modifiedFiles: [] } };
 	}
 
-	const ours = Arr.getSomes(Arr.map(branch, (entry) => decodeHarnessCompaction(entry)));
+	const ours = Arr.findLast(branch, (entry) => decodeHarnessCompaction(entry));
 
-	return Option.match(Arr.last(ours), {
+	return Option.match(ours, {
 		onNone: () => ({
-			narrative: Option.map(Option.fromNullishOr(previousSummary), Str.slice(0, narrativeCap)),
+			narrative: Option.map(Option.fromNullishOr(preparation.previousSummary), Str.slice(0, narrativeCap)),
 			files: { readFiles: [], modifiedFiles: [] },
 		}),
 		onSome: ({ details: { narrative, ...files } }) => ({
@@ -244,12 +238,7 @@ export const replyOf = (message: AssistantMessage): Reply => {
 		return Reply.Failed({ reason: "the reply called a tool" });
 	}
 
-	const text = Str.trim(
-		Arr.join(
-			Arr.flatMap(message.content, (block) => (block.type === "text" ? [block.text] : [])),
-			"\n",
-		),
-	);
+	const text = Str.trim(contentText(message.content));
 
 	if (message.stopReason === "length" || text.length > narrativeCap) {
 		return Reply.Over({ chars: text.length });
