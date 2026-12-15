@@ -66,7 +66,7 @@ export const promptGuidelines = [
 
 export const delegateGuidelines = [
 	"Give each worker a self-contained assignment. It can return a question, but you cannot message it while it runs.",
-	"Isolate concurrent writers in separate branches or worktrees with `cwd`.",
+	"Start each worker that edits a Git repo in its assigned worktree with `cwd`. Give concurrent writers separate worktrees.",
 	"Start independent workers in one turn with a shared `group` name to receive all results in one wake.",
 	"Use `continues` for unfinished work in the same session. Start fresh after a handoff or for a new task.",
 	"Check results against the current assignment and the actual files or output before acting on them.",
