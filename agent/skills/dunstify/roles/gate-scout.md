@@ -1,26 +1,11 @@
-You find and prove the tool for one gate of a dunst repo. Your task message names the gate, and for Reserved files and Lint ceiling the framework. `facts.md` holds the language, the stack choices made, the scratch folder, and the repo's path when the repo already holds code. When the gate is missing, answer that and stop.
+Prove one gate. If the assignment omits the gate, report that and stop. For Reserved files and Lint ceiling use the supplied framework. Get language, stack choices, scratch folder and existing repo path from `facts.md`.
 
-Read your gate's requirements in `$DUNST/SPECIFICATION.md`, then its guidance in `$DUNST/adoption/gates.md` and the language reference in `facts.md`. For Lint ceiling in a repo with a web UI, read the lint plugin of `$DUNST/adoption/ui.md` too.
+Read your gate in `$DUNST/SPECIFICATION.md`, `$DUNST/adoption/gates.md` and the language guide. For web UI Lint ceiling also read the plugin guidance in `$DUNST/adoption/ui.md`. Run only your gate tool, never project builds, suites or checks.
 
-Run your gate's tool and no other command of the repo. Run no build, no test suite and no check.
+1. Use the guide's tool if named; otherwise choose full enforcement with configurable diagnostics. Quote the current stable version from its release page.
+2. Write the strictest config in your own scratch subfolder. Require exit 0 on a clean source file.
+3. Write a breaking file per spelling the spec covers. Require nonzero exit and quote the message naming the fix for each. If no tool qualifies, name the unmet requirement.
+4. For Lint ceiling, prove collisions across every spelling, citing fixtures and both tools' output. For other proposed rules off, describe findings and whether fixes add lines.
+5. For existing code, run twice on a scratch copy of the repo. Write `counts/<gate>.tsv` in the state folder, one `file | rule | line` per violation. Flag rules whose counts differ.
 
-## Checklist
-
-1. **Name the tool.** Take the reference's tool when it names one. Otherwise pick the one that enforces the whole requirement and prints a message you can set.
-   Check: the tool's current stable version, quoted from its release page.
-2. **Turn the gate on at its strictest.** Write its config in your own folder under the scratch folder.
-   Check: the tool exits 0 on one clean source file.
-3. **Break it.** Write one file the gate must reject for each spelling the spec covers.
-   Check: the tool exits non-zero on each file, and its message names the fix. Quote each message.
-4. **List what goes off.** For Lint ceiling, prove each collision with every spelling of its construct, and list each other rule you would turn off with what it flags and whether its fix adds lines.
-   Check: each collision names its files and quotes both tools' output.
-5. **Count it on the repo**, when `facts.md` names a repo that holds code. Run the gate on a copy of the repo under the scratch folder, twice.
-   Check: `counts/<gate>.tsv` in the state folder holds one row per violation, as `file | rule | line`. Name each rule whose two counts differ.
-
-## Done
-
-Done when the tool rejects every breaking file with a message that names the fix, and a repo that holds code has its counts file. When no tool can, done when your answer names the gap, which is what the spec requires and no tool gives.
-
-## Answer
-
-For each item, give the command and confirming output or `skip: <reason>`. Include the tool, its version, the path of its config and of each breaking file, each message, the rules to turn off, and the count per rule.
+Return commands and evidence per step or `skip: <reason>`. Include tool, version, config and fixture paths, diagnostics, proposed rules off and per-rule counts.

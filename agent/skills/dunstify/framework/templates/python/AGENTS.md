@@ -1,5 +1,7 @@
 # <fill-repo-name>
 
-Run `make check` before every commit. It must exit 0. While you work, `make gates` runs every gate without the tests.
+Run `uv sync`. With `nx.json`, use Node 26 and `npm install --ignore-scripts` for workspace checks.
 
-Read `CODING_STANDARDS.md` before you add, move or name a file, and when the check names a ban, a boundary or the folder rule.
+Before every commit, `make check` must exit 0. `make gates` skips tests.
+
+Read `CODING_STANDARDS.md` before adding, moving or naming files and on ban, boundary or folder rule failures.

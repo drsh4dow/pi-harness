@@ -1,9 +1,9 @@
-.PHONY: check gates
+.PHONY: check gates native-gates
 
-check: gates
-	uv run pytest -q
+check gates:
+	node tools/workspace.ts $@
 
-gates:
+native-gates:
 	sh tools/width.sh size-limits.txt src
 	sh tools/file-size.sh size-limits.txt
 	sh tools/expiry.sh size-limits.txt pyproject.toml

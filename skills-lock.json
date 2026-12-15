@@ -1,19 +1,19 @@
 {
 	"skills": {
 		"dunst": {
-			"commit": "c2935104efe832a3403dec19772c109a96e9d71f",
-			"computedHash": "7fb45aa8c616509e49cde470cac806b40053174c6fffd76071e6403d3e6254b3",
+			"commit": "0a01f8a1db6ceb03086d2334f691c52f407753c6",
+			"computedHash": "9eeb066b3c4f38da85247e105cdfe328d656e307d5e29ed91d7f08b544dd5123",
 			"installMode": "copy",
-			"ref": "c2935104efe832a3403dec19772c109a96e9d71f",
+			"ref": "0a01f8a1db6ceb03086d2334f691c52f407753c6",
 			"skillPath": "skills/dunst/SKILL.md",
 			"source": "drsh4dow/dunst",
 			"sourceType": "github"
 		},
 		"dunstify": {
-			"commit": "c2935104efe832a3403dec19772c109a96e9d71f",
-			"computedHash": "ec81eb24d89c97d8e36a12cd6d483510cc26d4c2e3d900a68084420a543e4d3d",
+			"commit": "0a01f8a1db6ceb03086d2334f691c52f407753c6",
+			"computedHash": "ba89701fbee38f20ede67f6091ccfbee33ce3b07ed5c6e2c98194e54d1b6d469",
 			"installMode": "copy",
-			"ref": "c2935104efe832a3403dec19772c109a96e9d71f",
+			"ref": "0a01f8a1db6ceb03086d2334f691c52f407753c6",
 			"skillPath": "skills/dunstify/SKILL.md",
 			"source": "drsh4dow/dunst",
 			"sourceType": "github"

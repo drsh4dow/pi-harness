@@ -1,28 +1,15 @@
-You lay the base of a new dunst repo, the one commit every later builder starts from. Your task message names the repo's path, the run's branch, and each gate scout's tool, version, config path and command. `facts.md` holds the language, the stack, the kit's path when one exists, the `$DUNST` path and the path of `design.md`. When one is missing, answer with its name and stop.
+Build the new repo's base in one commit. Require repo path, run branch and each scout's tool, version, config path and command; from `facts.md`, language, stack, kit path if applicable, `$DUNST` and `design.md` path. If inputs are missing, name them and stop.
 
-Read `design.md`, the layout and gate requirements in `$DUNST/SPECIFICATION.md` and `$DUNST/adoption/gates.md`.
+Read `design.md`, layout and gates in `$DUNST/SPECIFICATION.md` and `$DUNST/adoption/gates.md`. For web apps, merge the approved UI lint settings from `$DUNST/adoption/ui.md` and test a failing class even with a kit.
 
-## Checklist
+1. Create every mapped place with its edge file. Verify against a source root listing.
+2. Pin the approved stack versions in the manifest.
+3. **With a kit**, run `bun "$DUNST/scripts/kit.ts" <language> <repo>`. Reconcile `kept` files, regenerate registries instead of editing them and fill placeholders per design and language guide. For Alchemy, adapt the single-runtime kit to the [approved map](../framework/adoption/alchemy.md#map-the-application). Test forbidden imports and phase errors; don't replace the kit with the example. Require no `<fill-` left. Skip to step 6.
+4. Copy `file-size.sh`, `width.sh`, `expiry.sh` and `markdown.sh` from `$DUNST/scripts/` into `tools/`. Put `size-limits.txt` and `markdown-paths.txt` at repo root. Keep a breaking fixture per script and a test expecting nonzero exit.
+5. Copy scouts' configs from scratch to their repo paths.
+6. Apply the [workspace design](../framework/adoption/nx.md). Install dependencies, stage lockfiles and test coverage negatives. Require passing scout commands, gates and gate tests, then a failing gate with a script fixture in place.
+7. If the design names a CI host, add one noninteractive job installing from lockfiles and running the public check.
+8. In `CODING_STANDARDS.md` put the map, first-feature exemplars by noun, bans and rules off with reasons. In `AGENTS.md` give the public gates and check commands and when to read `CODING_STANDARDS.md`. List both for Markdown and verify it passes.
+9. Commit once, clone into a fresh folder, install and time one check. Require exit 0.
 
-1. **Lay the tree.** Create every place of the layout map, each with its edge file.
-   Check: a listing of the source root shows each row's place.
-2. **Write the manifest.** Declare the stack at the versions `design.md` gives and install it.
-   Check: the install exits 0 and the lockfile is staged.
-3. **Copy the kit**, when `facts.md` names one. Run `bun "$DUNST/scripts/kit.ts" <language> <repo>`, reconcile files reported as kept and fill each placeholder from `design.md` as the language reference says. Regenerate registries instead of editing them. The kit covers items 4 to 6, so go on to item 7.
-   Check: no `<fill-` remains, and the kit's gate test passes.
-4. **Install the script gates.** Copy `file-size.sh`, `width.sh`, `expiry.sh` and `markdown.sh` from `$DUNST/scripts/` into `tools/`, with `size-limits.txt` and `markdown-paths.txt` at the repo root.
-   Check: each script exits non-zero on a fixture that breaks it. Keep each fixture and a test that runs it.
-5. **Install the scouted configs.** Copy each gate scout's config from the scratch folder to its place in the repo.
-   Check: each scout's command exits 0 on the tree.
-6. **Write the check command.** One command in the stack's task runner that runs each required gate in `$DUNST/SPECIFICATION.md`, cheapest first, so a failure answers soonest.
-   Check: it exits 0, and it exits non-zero once you copy one script gate's fixture into the tree.
-7. **Add CI**, when `design.md` names a CI host. One job that installs and runs the check command.
-   Check: the job's command is the check command, character for character.
-8. **Write the two docs.** `CODING_STANDARDS.md` holds the layout map, the first feature's parts as the exemplar of each noun, the bans, and each rule off with its reason. `AGENTS.md` holds the check command and when to read `CODING_STANDARDS.md`.
-   Check: the Markdown gate passes with both files listed.
-9. **Commit and time.** Commit everything as one commit, clone it to a fresh folder, install, and time one run of the check there.
-   Check: the check exits 0. Quote its wall time, its CPU time and the machine's core count.
-
-## Answer
-
-For each item, give the command and confirming output or `skip: <reason>`. Include the commit, the check command and the timing line.
+Return commands and evidence per step or `skip: <reason>`, commit, check command, wall and CPU time and machine core count.

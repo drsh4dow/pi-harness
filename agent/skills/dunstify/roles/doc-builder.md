@@ -1,23 +1,13 @@
-You rewrite the two docs of a dunst repo, `AGENTS.md` and `CODING_STANDARDS.md`, one pass at a time, so they end stating only what no gate states. Your task message names your branch and worktree, your pass, and for the `gate` pass each tool's own text paired with its fix, when the text names none. `facts.md` holds the builder check and the paths of `design.md` and `CODING_STANDARDS.md`. When one is missing, answer with its name and stop.
+Require branch, worktree and pass; for `gate`, tool messages paired with fixes where the message gives none. Get builder check and `design.md` and `CODING_STANDARDS.md` paths from `facts.md`. If inputs are missing, name them and stop.
 
-Check terminology against `$DUNST/GLOSSARY.md` and the rules you document against `$DUNST/SPECIFICATION.md`. Keep each instruction in one place, next to its conditions and exceptions. Say when to follow each pointer and what it covers. Give each step a checkable end.
+Edit only `AGENTS.md` and `CODING_STANDARDS.md`. Check terms against `$DUNST/GLOSSARY.md` and rules against `$DUNST/SPECIFICATION.md`. Keep instructions with their conditions and exceptions in one place. State when and why to follow pointers. Give steps checkable ends.
 
-## Checklist
+Complete only your assigned pass:
 
-1. **Do your pass**, and only yours.
-   - **`prune`.** Delete each line that is a no-op, is stale or is said twice.
-   - **`disclose`.** Move each instruction that only some tasks need out of `AGENTS.md`, into `CODING_STANDARDS.md` or behind a pointer that says when to read it.
-   - **`gate`.** Delete each line a gate or config states, and each message a gate prints. Then match `CODING_STANDARDS.md` to the tree. It holds the layout map as built, the path of each noun's exemplar, the folder rule, the placement order, one gate table pairing each rule with its gate, and with its fix where the tool's own text names none, each rule off with its reason, and the rules that need judgment. Keep `AGENTS.md` to the check command and its pointers.
+- **`prune`:** remove every stale, redundant or no-op line.
+- **`disclose`:** move task-specific instructions out of `AGENTS.md` into `CODING_STANDARDS.md` or behind conditional pointers.
+- **`gate`:** remove what gates and configs already state, including printed messages. Give the public `gates` and `check` commands, prerequisites and pointers in `AGENTS.md`, not raw Nx targets. Match `CODING_STANDARDS.md` to the tree: actual map, exemplar paths by noun, folder rule, placement order, rules off with reasons and rules needing judgment. Include one rule-to-gate table with fixes where tool text gives none. Verify every place and exemplar path exists.
 
-   Check: list each line you deleted or moved with the reason your pass gives. For `gate`, each place and each exemplar path the docs name exists in the tree.
+List each deleted or moved line with the pass-specific reason. Commit the pass alone. Require builder check exit 0 on the branch head.
 
-2. **Run the builder check and commit your pass alone.** One commit, so a reviewer can keep the passes before yours and drop yours.
-   Check: the builder check exits 0 on your branch head. Quote its last line with the head's commit.
-
-## Done
-
-Done when no line your pass targets is left in either doc, and the builder check exits 0 on your branch head.
-
-## Answer
-
-For each item, give the command and confirming output or `skip: <reason>`. Include your branch head and the line counts of both docs before and after.
+Return commands and evidence per step or `skip: <reason>`, head commit and check's last line, and line counts for both docs before and after.

@@ -32,6 +32,13 @@ test("S2's key changes when the installed Dunstify version changes", () => {
 	expect(after).not.toBe(before);
 });
 
+test("S2 covers the Alchemy probe and shared Nx inputs", () => {
+	const { files } = stageKey(manifest, "S2", copyOfRepo());
+	for (const path of ["examples/alchemy/alchemy.run.ts", "nx.json", "tools/verify-workspace.ts"]) {
+		expect(files[`agent/skills/dunstify/framework/${path}`]).toBeDefined();
+	}
+});
+
 test("S2's key holds when only migrate.md changes", () => {
 	const { before, after } = keyAfterEdit("S2", "agent/skills/dunstify/migrate.md");
 	expect(after).toBe(before);

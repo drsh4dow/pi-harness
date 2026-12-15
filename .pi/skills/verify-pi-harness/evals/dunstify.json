@@ -18,7 +18,10 @@
 				"agent/skills/dunstify/framework/SPECIFICATION.md",
 				"agent/skills/dunstify/framework/GLOSSARY.md",
 				"agent/skills/dunstify/framework/adoption/*.md",
-				"agent/skills/dunstify/framework/templates/**/*"
+				"agent/skills/dunstify/framework/examples/alchemy/**/*",
+				"agent/skills/dunstify/framework/nx.json",
+				"agent/skills/dunstify/framework/templates/**/*",
+				"agent/skills/dunstify/framework/tools/verify-workspace.ts"
 			],
 			"doneLine": "step 2",
 			"next": "S4"

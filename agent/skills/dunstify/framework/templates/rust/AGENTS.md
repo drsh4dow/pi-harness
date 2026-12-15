@@ -1,5 +1,7 @@
 # <fill-repo-name>
 
-Run `just check` before every commit. It must exit 0. While you work, `just gates` runs every gate without the tests. Run `just tools` once to install the pinned ast-grep, cargo-deny and cargo-machete and to fetch the advisory database, and again to refresh it.
+Use Node 26 and `npm install --ignore-scripts` for workspace checks. Run `just tools` to install pinned ast-grep, cargo-deny and cargo-machete. Rerun to refresh the advisory database.
 
-Read `CODING_STANDARDS.md` before you add, move or name a file, and when the check names a ban, a boundary or the folder rule.
+Before every commit, `just check` must exit 0. `just gates` skips tests.
+
+Read `CODING_STANDARDS.md` before adding, moving or naming files and on ban, boundary or folder rule failures.

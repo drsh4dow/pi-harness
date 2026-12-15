@@ -1,7 +1,10 @@
-check: gates
-    cargo test --workspace
+check:
+    node tools/workspace.ts check
 
 gates:
+    node tools/workspace.ts gates
+
+native-gates:
     sh tools/width.sh size-limits.txt src xtask/src
     sh tools/file-size.sh size-limits.txt
     sh tools/expiry.sh size-limits.txt boundaries.yml

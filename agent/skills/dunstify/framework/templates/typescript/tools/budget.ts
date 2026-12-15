@@ -294,20 +294,22 @@ const report = (problems: ReadonlyArray<string>, hint: string): boolean => {
 	return true;
 };
 
-const switchGates = async (from: string, to: string): Promise<void> => {
+const gateBlock = (steps: string): string => ` && ${steps}"`;
+
+const checkedManifest = async (expected: string): Promise<string> => {
 	const manifest = await textOf("package.json");
 
-	if (manifest.includes(to)) {
-		return;
+	if (!manifest.includes(gateBlock(expected))) {
+		throw new Error(`Restore the gate block in package.json: ${expected}`);
 	}
 
-	if (!manifest.includes(from)) {
-		throw new Error(
-			`The gates script in package.json holds neither "${from}" nor "${to}". Put "${from}" back.`,
-		);
-	}
+	return manifest;
+};
 
-	await Bun.write("package.json", manifest.replace(from, to));
+const switchGates = async (from: string, to: string): Promise<void> => {
+	const manifest = await checkedManifest(from);
+
+	await Bun.write("package.json", manifest.replace(gateBlock(from), gateBlock(to)));
 };
 
 const limitsAfter = async (measures: ReadonlyArray<Measure>): Promise<string> => {
@@ -345,15 +347,19 @@ const record = async (): Promise<void> => {
 	const found = await audit();
 	const hasBaseline = await Bun.file(budgetPath).exists();
 
-	const refused =
-		hasBaseline &&
-		report(
+	if (hasBaseline) {
+		await checkedManifest(budgetStep);
+
+		const refused = report(
 			found.rises,
 			`${budgetStep} record only lowers the baseline, so it wrote nothing. Fix each violation above, then run it again.`,
 		);
 
-	if (refused) {
-		return;
+		if (refused) {
+			return;
+		}
+	} else {
+		await checkedManifest(rawSteps);
 	}
 
 	await runOrThrow([bin("oxlint"), "--suppress-all"]);
@@ -369,7 +375,9 @@ const record = async (): Promise<void> => {
 			.join(""),
 	);
 
-	await switchGates(rawSteps, budgetStep);
+	if (!hasBaseline) {
+		await switchGates(rawSteps, budgetStep);
+	}
 };
 
 const left = async (path: string, empty: string): Promise<Array<string>> => {

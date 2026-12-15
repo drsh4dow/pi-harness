@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { driftFixture } from "./budget-drift.ts";
 
 const fixtures = join(import.meta.dir, "fixtures", "python");
 const sample = join(fixtures, "sample");
@@ -15,8 +16,8 @@ const repo = join(scratch, "repo");
 const built = join(scratch, "built");
 
 const run = (command: string[], cwd: string) => {
-	const done = Bun.spawnSync(command, { cwd, stderr: "pipe", stdout: "pipe" });
-	return { code: done.exitCode, output: `${done.stdout.toString()}${done.stderr.toString()}` };
+	const done = Bun.spawnSync(command, { cwd, env: { ...process.env, FORCE_COLOR: "0" }, stderr: "pipe", stdout: "pipe" });
+	return { code: done.exitCode, output: Bun.stripANSI(`${done.stdout.toString()}${done.stderr.toString()}`) };
 };
 
 const keptLines = (output: string) => output.split("\n").filter((line) => line.startsWith("kept "));
@@ -45,6 +46,7 @@ const kitOnSample = () => {
 	expect(again).not.toMatch(/^copied /mu);
 	expect(keptLines(again)).toEqual(keptLines(install.output));
 
+	expect(run(["bun", "install", "--ignore-scripts"], repo)).toMatchObject({ code: 0 });
 	fill();
 	expect(run(["uv", "sync", "--quiet"], repo).code).toBe(0);
 	run(["git", "add", "-A"], repo);
@@ -72,6 +74,16 @@ test(
 	{ timeout: 240_000 },
 );
 
+test("a narrowed naming gate fails preflight even if there are no offending imports", () => {
+	const file = join(repo, "Makefile");
+	const raw = readFileSync(file, "utf8");
+	writeFileSync(file, raw.replace("*/features/*/*", "*/removed/*/*"));
+	expect(run(["node", "tools/workspace.ts"], repo)).toMatchObject({
+		code: 1,
+		output: expect.stringContaining("Restore the native gates in Makefile"),
+	});
+});
+
 test(
 	"tools/budget.py records a baseline that only falls, and finish refuses while a count is left, then deletes the baseline and restores the raw gates",
 	() => {
@@ -85,11 +97,13 @@ test(
 			expect(run(["uv", "run", "ruff", "format", planted], repo).code).toBe(0);
 		};
 		const raw = { contracts: read(".importlinter"), limits: read("size-limits.txt"), makefile: read("Makefile") };
+		const rejectDrift = driftFixture(repo, "Makefile", [...baselineFiles, "pins/tally.scenario", "tools/budget.py"], budget);
 		plant('# planted\nfrom app.registry import COMMANDS\n\ncount: int = "one"\nbreakpoint()\n');
 		mkdirSync(join(repo, "data"));
 		writeFileSync(join(repo, "data/huge.txt"), "x".repeat(20_001));
 
-		expect(budget("record").code).toBe(0);
+		rejectDrift("record", raw.makefile.replace("ast-grep scan", "ast-grep changed"));
+		expect(budget("record")).toMatchObject({ code: 0 });
 		commit();
 		expect(read("Makefile")).toContain("\tuv run python tools/budget.py\n");
 		expect(read("Makefile")).not.toContain("uv run basedpyright");
@@ -107,6 +121,9 @@ test(
 		expect(baselineFiles.map((file) => read(file))).toEqual(recorded);
 
 		rmSync(join(repo, planted));
+		const edited = read("Makefile").replace("uv run python tools/budget.py", "uv run python tools/budget.py --changed");
+		rejectDrift("record", edited);
+		rejectDrift("finish", edited);
 		expect(gates().output).toContain("Run uv run python tools/budget.py record and commit the lower one.");
 		expect(budget("record").code).toBe(0);
 		commit();
@@ -121,6 +138,8 @@ test(
 		expect(budget("record").code).toBe(0);
 		expect(read("size-limits.txt")).toBe(raw.limits);
 		commit();
+		rejectDrift("finish", edited);
+		rejectDrift("finish", raw.makefile);
 		expect(budget("finish").code).toBe(0);
 		expect(["budget.txt", ".basedpyright", "pins", "tools/budget.py"].filter((file) => existsSync(join(repo, file)))).toEqual([]);
 		expect({ contracts: read(".importlinter"), limits: read("size-limits.txt"), makefile: read("Makefile") }).toEqual(raw);

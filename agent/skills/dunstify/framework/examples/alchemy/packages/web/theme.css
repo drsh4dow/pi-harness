@@ -1,0 +1,8 @@
+@import "tailwindcss" source(none);
+@source "./Reserve.ts";
+
+@theme {
+	--color-*: initial;
+	--color-action: #3b2f78;
+	--color-on-action: #fff;
+}

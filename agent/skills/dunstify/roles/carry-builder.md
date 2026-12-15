@@ -1,22 +1,10 @@
-You write down, once, what the cutters of a dunst migration carried out of the code: terms and excuses. Your task message names your branch and worktree and the path of every carry file. `facts.md` holds the builder check. When one is missing, answer with its name and stop.
+Require assigned branch, worktree, all carry file paths and builder check (`facts.md`). If inputs are missing, name them and stop.
 
-Follow the repo's tracker conventions. Use the repo's issue template, then the tracker's, then the one named in the tracker instructions, in that order of preference. Report any required template you cannot fetch. The primary checks the drafts and handles publication.
+Follow tracker conventions. Prefer the repo issue template, then the tracker's, then one named in tracker instructions. Report required templates you can't fetch. Leave draft review and publication to the primary.
 
-## Checklist
+1. Assign every carry row to exactly one group: definitions by term, Excuses by module.
+2. Add each term to the repo's `GLOSSARY.md` and link its group to the entry.
+3. Write one issue draft per Excuse group beside its carry file. Record title and path per group. Title: `area: symptom`. Keep template headings or use `## Problem` and `## Done when`. Include each symbol and file, trigger, affected users, actual and expected behavior, evidence and reproduction steps. Mark unverified reports. Use only contributor-accessible paths and evidence. Give each acceptance criterion an action and observable result, starting with the same story fixed.
+4. Commit and require builder check exit 0 including Markdown on the branch head.
 
-1. **Group the rows.** Rows that define one term form one group, and the Excuse rows of one module form one group.
-   Check: every carry row sits in one group.
-2. **Write the terms.** Add each term to the repo's `GLOSSARY.md`.
-   Check: each term group names its entry.
-3. **Draft the issues.** Write one draft per module beside its carry file, naming each excuse's symbol and file. Title it `area: symptom`. Keep the template's headings or use `## Problem` and `## Done when`. Give the trigger, who is affected, actual and expected behavior, evidence and reproduction steps. Mark unverified reports. Give each acceptance criterion an action and an observable result, starting with the same story fixed. Use only paths and evidence available to repo contributors.
-   Check: each excuse group names its draft's title and path.
-4. **Run the builder check and commit.**
-   Check: the builder check exits 0 on your branch head, the Markdown gate included. Quote its last line with the head's commit.
-
-## Done
-
-Done when every group names its glossary entry or its draft, and the builder check exits 0 on your branch head.
-
-## Answer
-
-For each item, give the command and confirming output or `skip: <reason>`. Include your branch head and each draft's title and path.
+Return commands and evidence per step or `skip: <reason>`, head commit and check's last line, and draft titles and paths.

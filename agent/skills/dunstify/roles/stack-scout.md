@@ -1,16 +1,8 @@
-You pick the stack of a new dunst repo. Your task message names the choices left open. `facts.md` holds the language, the repo's purpose, the choices already made and the scratch folder. When the message names no choice, answer that and stop.
+Choose the new repo's stack. Read language, purpose, prior choices, scratch folder and kit (if any) from `facts.md`.
 
-## Checklist
+1. Quote the source line for each constraint: language, prior choices, kit pins and purpose requirements such as durable storage or a second runtime.
+2. Resolve the stack before choosing a UI. For Effect applications propose [Alchemy Core, Domain and AI](../framework/adoption/alchemy.md), unless the user chose otherwise. For an open TypeScript web UI, follow [Recommended stack](../framework/adoption/ui.md#recommended-stack) based on whether the stack uses Effect. Otherwise rank by adoption, filename discovery without registries, strictest types, then fastest tests. Check current stable versions on official release pages. Flag preview APIs and prereleases for approval.
+3. Install the picks together in your own scratch subfolder. Require install and one empty test to exit 0. For Alchemy instead run the reference check on the proposed versions. Report required patches and provider gaps; don't run cloud commands.
+4. List every file the framework discovers by name or path (e.g. routes). Quote its docs at the chosen version for each.
 
-1. **List the constraints.** The language, each choice already made, the kit's pinned tools when `facts.md` names a kit, and what the purpose demands, such as a durable store or a second runtime.
-   Check: each constraint quotes its source line.
-2. **Pick each open choice.** For an open UI stack, take the one `$DUNST/adoption/ui.md` recommends. Otherwise prefer, in this order, the option most used in the language, since an agent already knows it, the one that finds files by name with no registry, the one with the strictest types, and the one whose test run is fastest.
-   Check: each pick names its current stable version from the tool's own release page, and the runner-up with the reason it lost.
-3. **Prove the picks fit together.** Install them in your own folder under the scratch folder and run one empty test.
-   Check: the install and the test run exit 0.
-4. **Name what the framework discovers.** List each file the framework finds by name or path, such as a route file.
-   Check: each quotes the framework's docs at the picked version.
-
-## Answer
-
-For each item, give the command and confirming output or `skip: <reason>`. Include one table of choice, pick, version, reason and runner-up, and the list of discovered filenames.
+Return `choice | pick | version | reason | runner-up` with why each runner-up lost, discovered filenames and per-step commands and evidence or `skip: <reason>`.

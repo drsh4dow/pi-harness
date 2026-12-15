@@ -42,7 +42,7 @@ Herdr doesn't reload a linked panel when its files change. After a `git pull` th
 
 ### Design with Dunst
 
-Pi ships [Dunst](https://github.com/drsh4dow/dunst) for everyday design, implementation and review, including in projects that haven't adopted Dunst. Ask a design question or use `/skill:dunst` to request it explicitly. Only `/skill:dunstify` starts whole-repo creation or migration. Both skills load from this checkout, with no setup, network fetch or global skills directory.
+Pi ships [Dunst](https://github.com/drsh4dow/dunst) for everyday design, implementation and review, including in projects that haven't adopted Dunst. Ask a design question or use `/skill:dunst` to request it explicitly. Use `/skill:dunstify` to create or migrate a repo. For a repo that already follows Dunst, use `/skill:dunstify maintain` to check for drift or review upstream changes. Both skills load from this checkout, with no setup, network fetch or global skills directory.
 
 ## Work with it
 
