@@ -12,6 +12,7 @@ export interface SessionAddress {
 	readonly id: string;
 	readonly cwd: string;
 	readonly dir: string;
+	readonly previousEntries?: number;
 }
 
 export type ChildReply = Data.TaggedEnum<{
@@ -31,10 +32,19 @@ export interface BranchRequest {
 export class PiSessions extends Context.Service<
 	PiSessions,
 	{
+		readonly forContinuation: (session: SessionAddress) => Effect.Effect<SessionAddress, SessionUnreadable>;
 		readonly readAnswer: (session: SessionAddress) => Effect.Effect<Option.Option<ChildReply>>;
 		readonly branch: (request: BranchRequest) => Effect.Effect<string, SessionUnwritable>;
 	}
 >()("pi-harness/client/pi/sessions/PiSessions") {}
+
+export class SessionUnreadable extends Schema.TaggedError<SessionUnreadable, { readonly brand: unique symbol }>()(
+	"SessionUnreadable",
+	{
+		id: Schema.String,
+		why: Schema.String,
+	},
+) {}
 
 export class SessionUnwritable extends Schema.TaggedError<SessionUnwritable, { readonly brand: unique symbol }>()(
 	"SessionUnwritable",
