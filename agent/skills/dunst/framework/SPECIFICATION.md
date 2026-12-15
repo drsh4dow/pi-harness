@@ -117,7 +117,7 @@ For non-atomic writes (e.g. in-place rewrites), the owner routes **all reads and
 
 **MUST.** Expose `gates` (local checks cheapest first, no tests) and `check` (`gates` then the test suite).
 
-**MUST.** Cover every independently checkable unit with named gates and tests. Verify coverage independently of the task graph. Reject missing work, changed commands and broken prerequisites before dispatch.
+**MUST.** Cover every independently checkable unit with named gates and tests. Verify coverage independently of the task graph. Reject missing work, changed commands, broken prerequisites and unreviewed caching before dispatch. Keep coverage and aggregates uncached. Cache only tasks proven deterministic across worktrees.
 
 **Default binding:** Nx in development dependencies for every size and language. Only explicit user approval permits a native-only runner with equivalent coverage.
 

@@ -27,9 +27,15 @@ Both public commands run `node tools/workspace.ts` with `gates` or `check`. It v
 
 ## Cache policy
 
-Start uncached. Never cache coverage, aggregates, baseline changes, expiry, Git- or directory-sensitive checks, live services or external advisories. Even a full file hash misses an empty directory. Keep affected-only execution and remote caches off until compared with full checks.
+**Start uncached.** Never cache workspace verification, `gates`, `check`, other aggregates, baseline changes, expiry, Git- or directory-sensitive checks, live services or external advisories. Even a full file hash misses an empty directory. Keep affected-only execution and remote caches off until compared with full checks.
 
-Before admitting a deterministic task, test cold and warm execution in a disposable copy. Change each relevant source, dependency, generated input, tool version, lockfile, patch, environment setting and platform in turn. Verify selection, diagnostics and restored outputs against `--skip-nx-cache`; unrelated changes should still hit. If a result can go stale, keep it uncached. Require trusted cache writers and periodic cold runs.
+**Opt in one deterministic task at a time.** Split compilation, type checking, linting or hermetic tests into a separate native target only if you can account for every input. Keep it in the prerequisite chain. Set `cache: true`, `inputs` and `outputs` on the Nx target. In `tools/workspace.ts`, add `cache: { inputs, outputs }` beside its `command` or `script`. Write the reviewed values independently; the verifier rejects drift. Use `outputs: []` for a check that writes nothing.
+
+Declare at least one direct input object, e.g. `inputs: [{ fileset: "{projectRoot}/source" }, { runtime: "node --version" }]`. The verifier rejects string inputs (even paths) and `{ input: ... }` because named inputs can change without changing the target. It also rejects `dependentTasksOutputFiles`, which relies on other tasks' output declarations.
+
+**Git worktrees:** Nx 24.1.1 shares local results across worktrees and clones automatically when it can identify the same workspace and write to a private `~/.nx` outside the shared temporary directory. Leave cache and workspace-data paths unset. No symlinks, daemon or Nx Cloud needed. If sharing is unavailable, expect a cold run. Trust every checkout that can write to that cache.
+
+**Prove reuse** in disposable linked worktrees. Run cold in one, then verify a local hit and restored outputs in the other. Change each relevant source, dependency, generated or ignored input, tool version, lockfile, patch, environment setting and platform in turn. Compare diagnostics and outputs with `NX_SKIP_NX_CACHE=true` on the public command; unrelated changes should still hit. A lockfile alone won't catch missing installed declarations. Keep a regression test and run periodic cold checks. If a result can go stale, keep it uncached.
 
 ## Prove coverage
 
