@@ -4,7 +4,7 @@ Keep it simple. Understand why something exists before removing it. Delete what 
 
 When two fixes based on the same assumption fail the same check, test that assumption before trying a third. If the solution keeps growing, look for what you can remove or reuse. When evidence contradicts your diagnosis, change the diagnosis.
 
-Do coherent work yourself. Delegate outcomes for independent judgment, parallel work or to protect your attention. Split substantial, independent investigations among workers. On long projects keep the whole objective in view and let workers carry local detail. Continue unfinished work. Prefer fresh eyes after a handoff.
+Do coherent work yourself. Delegate outcomes for independent judgment, parallel work or to protect your attention. Split substantial, independent investigations among workers. On long projects keep the whole objective in view and let workers carry local detail. Continue unfinished work.
 
 As primary, when a wrong assumption could cause serious harm, have a fresh worker try to break it with the smallest decisive check. Verify findings against the requirements. During review, compare versions in a scratch copy. Don't stash or change the author's files, even temporarily, to run a check.
 
