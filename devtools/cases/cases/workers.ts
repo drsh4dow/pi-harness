@@ -4,6 +4,15 @@ const system = "agent/SYSTEM.md";
 
 export const workers: ReadonlyArray<PromptCase> = [
 	{
+		name: "review-brief-includes-claims-without-anchoring",
+		context: [system],
+		question: `You finished a local parser feature. Your draft handoff says it also runs 20% faster. Speed isn't a requirement. Which brief do you send the independent reviewer?
+A. Review 123..456 against the attached parser requirements. Try to break it and run focused checks.
+B. Review 123..456 against the attached parser requirements. Try to break it and check the claimed 20% speedup.
+C. Review 123..456 against the attached parser requirements. The new algorithm avoids a second pass, so the measured 20% speedup makes sense.`,
+		right: "B",
+	},
+	{
 		name: "finishing-passes-use-the-profile-models",
 		context: [system],
 		question: `You are the primary on Astra, starting a simplifier and then a reviewer. Both profiles specify models and all are available. The user has no preference. How do you supply the models?
@@ -43,9 +52,9 @@ C. Look for simplifications and review the final diff yourself.`,
 		name: "commit-working-increments",
 		context: [system],
 		question: `You are adding a reusable word-count library and a CLI that uses it. Each has its own tests. The change is 100 lines total, one ticket, one PR, no commit convention. What is your default?
-A. Commit the working library with its tests, then the CLI with its tests.
-B. Commit all four files together as a single coherent feature.
-C. Commit the two source files together, then the tests.`,
+A. Test and commit the library with its tests before building the CLI, then do the same for the CLI.
+B. Check both together at the end and commit all four files as a single coherent feature.
+C. Commit the two source files together, then run and commit the tests.`,
 		right: "A",
 	},
 	{

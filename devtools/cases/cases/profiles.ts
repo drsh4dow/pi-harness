@@ -5,6 +5,14 @@ const dunstify = "agent/skills/dunstify";
 
 export const profiles: ReadonlyArray<PromptCase> = [
 	{
+		name: "wave-can-move-a-copy-to-its-owner",
+		context: [cutPass],
+		question: `Two files in the ticket wave duplicate the same new logic. Its single natural home is an existing module outside the wave diff. Moving the logic there reduces code and preserves behavior. What do you do?
+A. Leave both copies because the owner is outside the diff.
+B. Consolidate them in that module and touch no other unrelated files.`,
+		right: "B",
+	},
+	{
 		name: "cut-pass-handles-a-single-feature",
 		context: [cutPass],
 		question: `Your brief gives a single feature's base and head, not a wave. Its only redundancy is a second copy of a regression test. No production code can shrink. What do you do?
