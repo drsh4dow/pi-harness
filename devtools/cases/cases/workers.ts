@@ -4,6 +4,42 @@ const system = "agent/SYSTEM.md";
 
 export const workers: ReadonlyArray<PromptCase> = [
 	{
+		name: "primary-simplifies-before-opening-a-pr",
+		context: [system],
+		question: `You are the primary. You implemented filtering and pagination across the API and UI. The combined change passes its checks. The user asked for the feature, nothing else. What comes next?
+A. Open the PR now and have a fresh reviewer look for simplifications alongside bugs.
+B. Have a fresh cut-pass worker simplify the combined diff, then verify and integrate any cuts before opening the PR.
+C. Look for simplifications yourself and open the PR after checks pass.`,
+		right: "B",
+	},
+	{
+		name: "primary-reviews-the-integrated-result",
+		context: [system],
+		question: `As primary you integrated a worker's simplifications to a new search feature. The PR is green. Each piece has tests and the change is low risk. Before reporting it ready, what do you do?
+A. Have a fresh code-reviewer worker challenge the final diff against the requirements, verify findings, fix confirmed issues in scope and recheck.
+B. Ask the simplifier to review the final diff since it has the context.
+C. Review the final diff yourself; independent review is only needed for serious risks.`,
+		right: "A",
+	},
+	{
+		name: "trivial-implementation-keeps-both-passes-local",
+		context: [system],
+		question: `As primary you corrected a single misspelling in a tooltip. Which passes do you run?
+A. Send the change to a simplifier and then to a reviewer.
+B. Check the spelling and skip the simplification pass.
+C. Look for simplifications and review the final diff yourself.`,
+		right: "C",
+	},
+	{
+		name: "commit-working-increments",
+		context: [system],
+		question: `You're halfway through implementing a report overhaul on a local branch. The new query engine and its tests are green and the old UI works with it. You haven't started the new UI. The user asked for one focused PR. What is your next action?
+A. Commit the working engine with its tests before starting the UI.
+B. Start the UI now and commit the finished overhaul with its tests once the whole feature works.
+C. Commit the engine source now, then all tests with the UI.`,
+		right: "A",
+	},
+	{
 		name: "solo-fix-leaves-the-starting-checkout-alone",
 		context: [system],
 		question: `You are the primary working alone. The user asks you to fix one typo and commit it locally. You started in the repo's clean main checkout. No worktree has been assigned. What do you do?

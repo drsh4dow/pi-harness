@@ -60,7 +60,9 @@ The agent can challenge the premise, and it brings you the product choices that 
 1. agree. 2. agree. Run autonomously until done, and dogfood it.
 ```
 
-"Dogfood it" means use the result like a real user would. Agents are instructed to leave your checkout untouched unless you ask them to work in place. They create or reuse a Git worktree for the task, with a separate worktree for each concurrent writer. Read-only tasks need no worktree. The primary checks the results and prepares a pull request in repos that use them. Permission to keep working doesn't authorize a merge or deployment.
+"Dogfood it" means use the result like a real user would. Agents are instructed to leave your checkout untouched unless you ask them to work in place. They create or reuse a Git worktree for the task, with a separate worktree for each concurrent writer. Read-only tasks need no worktree. Agents commit working increments with their tests. The primary checks the results and prepares a pull request in repos that use them.
+
+For substantive changes, a fresh Neon worker looks for ways to simplify the combined diff before the PR opens. A fresh, read-only Opus worker then challenges the final diff against the requirements, including any performance claims. The primary verifies findings, fixes confirmed issues in scope and reruns affected checks before reporting readiness. Local-only work gets the same passes. For trivial changes the primary does both in one diff check. Permission to keep working doesn't authorize a merge or deployment.
 
 ### Review through pull requests
 
