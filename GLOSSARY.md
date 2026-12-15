@@ -205,7 +205,7 @@ Terms for the work the human hands the agent.
 - **State file.** A work's `STATE.md`. Its `## Agreement` records what the human and primary settled and what changed. Its `## Progress` records where the work stands now.
 - **Steps.** A checklist under `## Steps` in an older state file, which the Trace panel still shows. The first open line is the current step.
   _Avoid_: todo list
-- **Runbook.** Steps a person or agent runs by hand against production, such as a one-off data fix, each with its expected output, run only as the version a reviewer passed.
+- **Runbook.** A reproducible operational procedure with expected outputs, such as a one-off data fix. A person or an authorized agent runs only the version a reviewer passed.
 - **State label.** The hc label on the primary's terminal that names the state folder selected on the current session branch.
 - **Trace and Actions panels.** Herdr panels that show progress and decisions, or waiting items, for the focused agent's primary.
 - **Fault.** A finding that counts: it fails an acceptance criterion, a gate, or a doc line, a user in good faith has a path to it, or it causes harm that cannot be undone. An ordinary outside failure, such as a network or a dependency, is on a user's path.
