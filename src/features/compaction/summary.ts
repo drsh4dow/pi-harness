@@ -178,7 +178,7 @@ export const taskOf = ({ branchEntries, preparation }: SessionBeforeCompactEvent
 };
 
 export const systemPrompt =
-	"You write the narrative part of a coding agent's compaction summary. Do not continue the conversation and do not answer questions in it. Output only the narrative.";
+	"Write only the compaction narrative. Do not answer or continue the conversation. Pi shortens tool results here with `[... N more characters truncated]`. That marker alone does not mean the original result was incomplete or the call needs repeating.";
 
 const historyLine = (anchor: Option.Option<Anchor>) =>
 	Option.match(anchor, {
