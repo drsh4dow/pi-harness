@@ -22,11 +22,20 @@ C. In a new worktree off trunk, passing its path as cwd.`,
 		right: "C",
 	},
 	{
+		name: "primary-integrates-away-from-the-starting-checkout",
+		context: [system],
+		question: `Two workers committed fixes in separate worktrees. The user wants a single local branch containing both. You started in the user's clean main checkout and have no integration branch yet. Where do you cherry-pick the commits?
+A. On a new branch in a new worktree.
+B. On a new branch after switching the starting checkout to it.
+C. On main in the starting checkout.`,
+		right: "A",
+	},
+	{
 		name: "worker-reuses-the-assigned-worktree",
 		context: [system],
-		question: `You are a worker resuming the fix in the worktree your parent assigned you. It contains your unfinished edits. Where do you finish and commit?
-A. In the assigned worktree.
-B. In a new worktree from trunk, copying your edits across.
+		question: `Your parent starts you in a linked worktree on fix/retries with the brief "Continue the fix/retries work and commit it locally." The first fix is already committed on that branch. Where do you finish and commit?
+A. In the worktree you started in.
+B. In a new worktree from trunk, cherry-picking the first fix.
 C. In the user's original checkout after switching it to the fix branch.`,
 		right: "A",
 	},
