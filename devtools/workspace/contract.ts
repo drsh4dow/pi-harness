@@ -32,7 +32,7 @@ const roots = "src devtools agent/extensions agent/bin";
 export const scripts = {
 	gates: "node devtools/workspace/index.ts gates",
 	check: "node devtools/workspace/index.ts check",
-	"native-gates": "bun run --parallel expiry fmt:check markdown registry sg file-size width knip lint boundaries",
+	"native-gates": "bun run --parallel expiry fmt:check markdown registry sg file-size width knip lint",
 	expiry: "sh devtools/expiry.sh size-limits.txt oxlint.config.ts",
 	"fmt:check": "oxfmt --check",
 	markdown: "sh devtools/markdown.sh markdown-paths.txt",
@@ -43,6 +43,7 @@ export const scripts = {
 	knip: "knip --no-progress",
 	lint: `oxlint ${roots}`,
 	boundaries: `depcruise ${roots} --output-type err-long`,
+	"boundary-inputs": `bash devtools/boundaries.sh inputs ${roots}`,
 	test: "sh devtools/test.sh",
 };
 
@@ -56,6 +57,19 @@ const target = (command: string) => ({
 });
 
 export const targets = {
-	gates: target("bun run native-gates"),
+	"native-gates": target("bun run native-gates"),
+	boundaries: {
+		...target("bash devtools/boundaries.sh verify"),
+		cache: true,
+		inputs: [{ env: "PI_BOUNDARY_INPUTS" }, { env: "NAPI_RS_FORCE_WASI" }, { env: "NODE_ENV" }, { env: "CI" }],
+		outputs: [],
+	},
+	gates: {
+		executor: "nx:noop",
+		options: {},
+		configurations: {},
+		parallelism: true,
+		dependsOn: ["native-gates", "boundaries"],
+	},
 	check: { ...target("bun run test"), dependsOn: ["gates"] },
 };

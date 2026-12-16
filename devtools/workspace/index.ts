@@ -1,4 +1,5 @@
 import * as Arr from "effect/Array";
+import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as FileSystem from "effect/FileSystem";
@@ -98,6 +99,26 @@ const resolved = Effect.gen(function* () {
 	}
 });
 
+const taskEnv = stdoutOf({
+	command: ChildProcess.make("bun", ["run", "boundary-inputs"]),
+	failed: (why) => why,
+}).pipe(
+	Effect.map(Str.trim),
+	Effect.filterOrFail(
+		(digest) => /^[a-f0-9]{64}$/u.test(digest),
+		() => "invalid boundary input digest",
+	),
+	Effect.matchEffect({
+		onFailure: (why) =>
+			Effect.as(Console.error(`Running boundaries uncached: ${why}`), {
+				...env,
+				NX_SKIP_NX_CACHE: "true",
+				PI_BOUNDARY_INPUTS: "uncached",
+			}),
+		onSuccess: (digest) => Effect.succeed({ ...env, PI_BOUNDARY_INPUTS: digest }),
+	}),
+);
+
 const program = Effect.gen(function* () {
 	const [task, ...rest] = Arr.drop(process.argv, 2);
 
@@ -113,10 +134,11 @@ const program = Effect.gen(function* () {
 	}
 
 	const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+	const environment = yield* taskEnv;
 
 	return yield* spawner.exitCode(
 		ChildProcess.make(process.execPath, [nx, "run", `${project}:${task}`, "--outputStyle=static"], {
-			env,
+			env: environment,
 			extendEnv: true,
 			stdin: "inherit",
 			stdout: "inherit",

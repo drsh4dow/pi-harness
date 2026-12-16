@@ -6,7 +6,9 @@ The pi harness, built on pi and Herdr-Core. This repo is also pi's live config f
 
 Both commands run `node devtools/workspace/index.ts` first. It checks Git-visible manifests, gate scripts and the resolved Nx graph against `devtools/workspace/contract.ts`. The harness is one project; the manifests shipped in skills are not projects. Review the contract when a manifest, command, prerequisite or cache policy changes. Run the verifier without arguments to check coverage alone. Direct native scripts and raw Nx commands skip verification.
 
-Nx runs locally with no daemon, Cloud or analytics. The wrappers disable Nx's native binary file cache, not its task cache. Verification, gates and tests run uncached. The harness opts out of outer check receipts so they cannot skip verification.
+Nx runs locally with no daemon, Cloud or analytics. The wrappers disable Nx's native binary file cache, not its task cache. The harness opts out of outer check receipts so they cannot skip verification. Only `boundaries` can reuse a local result. Leave cache paths unset for sharing between trusted worktrees. Run `NX_SKIP_NX_CACHE=true bun run gates` for a cold comparison.
+
+`devtools/boundaries.sh` hashes the actual source roots (even ignored files), install, patches, manifest, lock, configs, platform and runtimes into `PI_BOUNDARY_INPUTS` before dispatch. Failure to fingerprint runs cold. The target rejects a missing SWC parser or empty graph even when dependency-cruiser exits zero. Keep the inputs and the independent contract current when changing what the tool reads. Lint and ast-grep remain uncached: their file selection also depends on Git excludes or parent ignore files.
 
 ## Layout map
 
