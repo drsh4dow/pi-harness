@@ -81,6 +81,30 @@ test.concurrent(
 );
 
 test.concurrent(
+	"the root opt-out bypasses an existing receipt from a subdirectory even when Git ignores package.json",
+	() =>
+		run(
+			Effect.gen(function* () {
+				const { fs, repo, check, runs } = yield* world("opt-out");
+				const sub = `${repo}/sub`;
+
+				yield* fs.writeFileString(`${repo}/.gitignore`, "/package.json\n");
+
+				const first = yield* check(passing, [], sub);
+
+				yield* fs.writeFileString(`${repo}/package.json`, '{"checkReceipts":false}');
+
+				const second = yield* check(passing, [], sub);
+				const count = yield* runs;
+
+				expect(first.stderr).toContain("check: receipt");
+				expect({ count, stderr: second.stderr }).toEqual({ count: 2, stderr: "" });
+			}),
+		),
+	spawnLimit,
+);
+
+test.concurrent(
 	"an untracked file, an edit to a tracked file, or --fresh runs it again",
 	() =>
 		run(

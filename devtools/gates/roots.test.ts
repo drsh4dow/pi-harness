@@ -19,7 +19,8 @@ const Paths = Schema.Array(Schema.String);
 
 const PackageJson = Schema.Struct({
 	scripts: Schema.Record(Schema.String, Schema.String),
-	checkInputs: Schema.Record(Schema.String, Paths),
+	checkReceipts: Schema.Boolean,
+	checkInputs: Schema.optionalKey(Schema.Unknown),
 });
 
 const Tsconfig = Schema.Struct({ include: Paths, exclude: Paths });
@@ -93,20 +94,13 @@ test("every package.json script that names a source root names the tsconfig root
 		}),
 	));
 
-test("every checkInputs list that watches a source root watches all of them", () =>
+test("the harness opts out of check receipts and declares no check inputs", () =>
 	passes(
 		Effect.gen(function* () {
-			const roots = yield* sourceRoots;
-			const { checkInputs } = yield* packageJson;
+			const manifest = yield* packageJson;
 
-			const watching = Arr.filter(Rec.toEntries(checkInputs), ([, paths]) => namesARoot(roots)(paths));
-			const gates = Arr.map(watching, ([gate]) => gate);
-
-			expect(Arr.difference(["boundaries", "knip", "lint", "sg", "width"], gates)).toEqual([]);
-
-			for (const [gate, paths] of watching) {
-				expect({ gate, missing: Arr.difference(roots, sorted(paths)) }).toEqual({ gate, missing: [] });
-			}
+			expect(manifest.checkReceipts).toBe(false);
+			expect(manifest.checkInputs).toBeUndefined();
 		}),
 	));
 

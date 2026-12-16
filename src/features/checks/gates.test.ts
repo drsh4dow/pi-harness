@@ -175,6 +175,32 @@ test.concurrent(
 	spawnLimit,
 );
 
+test.concurrent(
+	"opting out runs the original parallel check and env commands without splitting or recording receipts",
+	() =>
+		run(
+			Effect.gen(function* () {
+				const optedOut = Str.replace("{", '{"checkReceipts":false,')(gatesJson);
+				const { fs, repo, check: checked, runsOf } = yield* world("opt-out", optedOut);
+
+				yield* fs.writeFileString(`${repo}/fixed`, "");
+
+				for (const command of [check, ["env", "CI=1", ...lint], ["env", "CI=1", ...lint]]) {
+					const result = yield* checked(command);
+
+					expect(result.code).toBe(0);
+					expect(result.stderr).not.toContain("==>");
+					expect(result.stderr).not.toContain("check: receipt");
+				}
+
+				const runs = yield* runsOf("lint");
+
+				expect(runs).toBe(3);
+			}),
+		),
+	spawnLimit,
+);
+
 const chainedCheckJson =
 	'{"scripts":{"check":"bun run --parallel lint types && echo done","lint":"echo lint >> $RUNS","types":"echo types >> $RUNS"}}';
 
