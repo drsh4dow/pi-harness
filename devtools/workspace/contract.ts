@@ -27,7 +27,7 @@ export const manifests = [
 	`${rust}/gates/fixtures/types/Cargo.toml`,
 ];
 
-const roots = "src devtools agent/extensions agent/bin";
+export const roots = "src devtools agent/extensions agent/bin";
 
 export const scripts = {
 	gates: "node devtools/workspace/index.ts gates",

@@ -19,8 +19,10 @@ const files = [
 	"tsconfig.json",
 	"devtools/boundaries.sh",
 	"devtools/workspace/index.ts",
+	"devtools/workspace/closure.ts",
 	"devtools/workspace/contract.ts",
 	"devtools/harness/index.ts",
+	"src/primitives/hash.ts",
 	"src/client/git/index.ts",
 	"src/client/child-process/index.ts",
 ];
@@ -145,7 +147,8 @@ test("only boundaries hits; ignored source changes surface the same violation wa
 			const { cwd, fs, execute, expectRuns } = yield* fixture("reuse");
 			const first = yield* execute("gates");
 
-			expect(first.code).toBe(0);
+			expect(first.code, first.stderr).toBe(0);
+			expect(first.stderr).not.toContain("Running boundaries uncached");
 			expect(first.stdout).toContain("no dependency violations found");
 			expect(first.stdout).not.toContain(hit);
 
@@ -175,6 +178,45 @@ test("only boundaries hits; ignored source changes surface the same violation wa
 			yield* expectRuns("native-gates\nnative-gates\nnative-gates\nnative-gates\n");
 		}),
 	));
+
+test.each([
+	{ name: "alias", specifier: "#outside" },
+	{ name: "relative", specifier: "../../../outside.ts" },
+])("$name imports outside the fingerprint run cold even when only the dependency changes", ({ name, specifier }) =>
+	run(
+		Effect.gen(function* () {
+			const { cwd, fs, execute } = yield* fixture(name);
+
+			if (name === "alias") {
+				const manifest = `${cwd}/package.json`;
+				const contents = yield* fs.readFileString(manifest);
+
+				yield* fs.writeFileString(
+					manifest,
+					Str.replace('"imports": {', '"imports": { "#outside": "./outside.ts",')(contents),
+				);
+			}
+
+			yield* fs.writeFileString(`${cwd}/src/features/sample/index.ts`, `import "${specifier}";\n`);
+			yield* fs.writeFileString(`${cwd}/outside.ts`, "export {};\n");
+			yield* fs.writeFileString(`${cwd}/outside.scenario.ts`, "export {};\n");
+
+			const first = yield* execute("gates");
+
+			expect(first.code, first.stderr).toBe(0);
+			expect(first.stderr).toContain("outside boundary inputs");
+
+			yield* fs.writeFileString(`${cwd}/outside.ts`, 'import "./outside.scenario.ts";\n');
+
+			for (const skip of [false, true]) {
+				const failed = yield* execute("gates", "", skip);
+
+				expect(failed.code).not.toBe(0);
+				expect(failed.stdout).toContain("error no-scenario-imports: outside.ts → outside.scenario.ts");
+			}
+		}),
+	),
+);
 
 test("install, config, patch and lock drift invalidate the result; a failed fingerprint runs cold", () =>
 	run(
