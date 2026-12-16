@@ -152,7 +152,7 @@ test("Knip names an unused source file", () =>
 test("lint reports the type mismatch and the patched Effect diagnostic", () =>
 	rejects({
 		setup: diagnosticFixture("lint"),
-		command: [`${bin}/oxlint`, "src"],
+		command: [`${bin}/oxlint`, "--format", "agent", "src"],
 		messages: [
 			"src/unused.ts:3:14: error typescript(TS2322)",
 			"src/unused.ts:5:21: error effecttsgo(async-function)",
