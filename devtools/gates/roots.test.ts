@@ -86,7 +86,7 @@ test("every package.json script that names a source root names the tsconfig root
 			const naming = Arr.filter(folders, ({ named }) => namesARoot(roots)(named));
 			const names = Arr.map(naming, ({ name }) => name);
 
-			expect(Arr.difference(["boundaries", "lint", "sg", "width"], names)).toEqual([]);
+			expect(Arr.difference(["boundaries", "boundary-inputs", "lint", "sg", "width"], names)).toEqual([]);
 
 			for (const { name, named } of naming) {
 				expect({ name, named }).toEqual({ name, named: roots });
