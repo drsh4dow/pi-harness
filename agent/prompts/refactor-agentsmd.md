@@ -2,7 +2,7 @@
 description: Improve AGENTS.md
 ---
 
-Use writing-for-agents. My AGENTS.md is a hot mess, propose a series of restructurings that:
+Propose a series of changes to my AGENTS.md that:
 
 - Remove no-ops
 - Use progressive disclosure
