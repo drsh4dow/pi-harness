@@ -2,7 +2,11 @@
 
 The pi harness, built on pi and Herdr-Core. This repo is also pi's live config folder, `~/.pi`, so `.gitignore` is an allowlist for `agent/`.
 
-`bun run gates` runs every gate in the table below in parallel, and `bun run check` adds the tests. The ledger `oxlint.config.ts` holds each rule that is off, narrowed or exempt, with its reason, and each exemption's `until` date. `devtools/gates/bans.ts` holds the oxlint bans with their owners, and `devtools/ast-grep/rules/` the rest.
+`bun run gates` runs the native gates in parallel. `bun run check` runs the same gates, then `devtools/test.sh` only if they pass. The ledger `oxlint.config.ts` holds each rule that is off, narrowed or exempt, with its reason, and each exemption's `until` date. `devtools/gates/bans.ts` holds the oxlint bans with their owners, and `devtools/ast-grep/rules/` the rest.
+
+Both commands run `node devtools/workspace/index.ts` first. It checks Git-visible manifests, gate scripts and the resolved Nx graph against `devtools/workspace/contract.ts`. The harness is one project; the manifests shipped in skills are not projects. Review the contract when a manifest, command, prerequisite or cache policy changes. Run the verifier without arguments to check coverage alone. Direct native scripts and raw Nx commands skip verification.
+
+Nx runs locally with no daemon, Cloud or analytics. The wrappers disable Nx's native binary file cache, not its task cache. Verification, gates and tests run uncached. The harness opts out of outer check receipts so they cannot skip verification.
 
 ## Layout map
 

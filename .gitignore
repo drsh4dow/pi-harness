@@ -16,6 +16,7 @@
 
 .worktrees
 node_modules/
+/.nx/
 /.worktrees/
 __pycache__/
 .env*
