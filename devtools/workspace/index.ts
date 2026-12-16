@@ -65,6 +65,7 @@ const coverage = Effect.gen(function* () {
 
 const env = {
 	FORCE_COLOR: "0",
+	NX_CACHE_FAILURES: "false",
 	NX_CACHE_PROJECT_GRAPH: "false",
 	NX_DAEMON: "false",
 	NX_INTERACTIVE: "false",

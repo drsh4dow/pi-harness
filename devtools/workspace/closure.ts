@@ -47,7 +47,7 @@ export const closedInputs = Effect.fn("closedInputs")(function* (digest: string)
 		return yield* Effect.fail("missing boundary inputs");
 	}
 
-	const paths = [digest];
+	const paths: Array<string> = [];
 
 	for (const { source, dependencies } of output.modules) {
 		for (const { coreModule, couldNotResolve, resolved } of dependencies) {
@@ -59,5 +59,7 @@ export const closedInputs = Effect.fn("closedInputs")(function* (digest: string)
 		}
 	}
 
-	return yield* sha256Hex(Arr.join(paths, "\0"));
+	const resolution = yield* sha256Hex(Arr.join(paths, "\0"));
+
+	return `${digest}:${resolution}`;
 });

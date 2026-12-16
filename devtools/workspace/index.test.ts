@@ -266,6 +266,23 @@ test("install, config, patch and lock drift invalidate the result; a failed fing
 		}),
 	));
 
+test("a source edit during boundary validation cannot publish a pass under the old inputs", () =>
+	run(
+		Effect.gen(function* () {
+			const { cwd, fs, execute } = yield* fixture("mid-run");
+
+			yield* fs.writeFileString(
+				`${cwd}/node_modules/.bin/depcruise`,
+				"#!/bin/sh\necho 'export {};' > src/features/sample/index.ts\necho '(2 modules, 1 dependencies cruised)'\n",
+			);
+
+			const result = yield* execute("gates");
+
+			expect(result.code).not.toBe(0);
+			expect(result.stdout + result.stderr).toContain("boundary inputs changed");
+		}),
+	));
+
 test("the public commands propagate failures and never run tests before gates succeed", () =>
 	run(
 		Effect.gen(function* () {
