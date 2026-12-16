@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import { bin, copyOf, rejects, repo, run } from "./scratch.fixture.ts";
+import { bin, copyOf, rejects, repo, run, workspaceOf } from "./scratch.fixture.ts";
 
 const scratch = scratchFolder("gates-test");
 
@@ -121,6 +121,43 @@ const wideFolder = (entries: number): Effect.Effect<string> =>
 
 		return dir;
 	});
+
+const diagnosticFixture = (gate: string) =>
+	Effect.tap(workspaceOf(`${scratch}/${gate}`), (dir) =>
+		Effect.gen(function* () {
+			yield* Effect.promise(() => Bun.$`cp ${repo}/knip.jsonc ${repo}/.oxfmtrc.json ${dir}/`);
+			yield* Effect.promise(() =>
+				Bun.write(
+					`${dir}/src/unused.ts`,
+					`import * as Effect from "effect/Effect";\n\nexport const count:number="0";\n\nexport const read = async () => Effect.succeed(0);\n`,
+				),
+			);
+		}),
+	);
+
+test("the formatter names the unformatted file", () =>
+	rejects({
+		setup: diagnosticFixture("format"),
+		command: [`${bin}/oxfmt`, "--check", "src"],
+		messages: ["src/unused.ts", "Format issues found"],
+	}));
+
+test("Knip names an unused source file", () =>
+	rejects({
+		setup: diagnosticFixture("knip"),
+		command: [`${bin}/knip`, "--no-progress"],
+		messages: ["Unused files", "src/unused.ts"],
+	}));
+
+test("lint reports the type mismatch and the patched Effect diagnostic", () =>
+	rejects({
+		setup: diagnosticFixture("lint"),
+		command: [`${bin}/oxlint`, "src"],
+		messages: [
+			"src/unused.ts:3:14: error typescript(TS2322)",
+			"src/unused.ts:5:21: error effecttsgo(async-function)",
+		],
+	}));
 
 test("the boundary gate rejects a client that imports a type from a feature", () =>
 	failsWith({
