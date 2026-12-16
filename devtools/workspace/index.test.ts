@@ -218,7 +218,7 @@ test.concurrent.each([
 	),
 );
 
-test("install, config, patch and lock drift invalidate the result; a failed fingerprint runs cold", () =>
+test("install, config, patch and lock drift each change the boundary fingerprint", () =>
 	run(
 		Effect.gen(function* () {
 			const { cwd, fs, execute } = yield* fixture("drift");
@@ -231,19 +231,49 @@ test("install, config, patch and lock drift invalidate the result; a failed fing
 				"bun.lock",
 			];
 
+			const fingerprint = Effect.map(execute("boundary-inputs"), ({ code, stdout, stderr }) => {
+				expect(code, stderr).toBe(0);
+
+				return stdout;
+			});
+
+			let previous = yield* fingerprint;
+
 			for (const file of filesToChange) {
-				const before = yield* execute("gates");
-
-				expect(before.code).toBe(0);
-				expect(before.stdout).not.toContain(hit);
-
 				yield* fs.writeFileString(`${cwd}/${file}`, "\n", { flag: "a" });
+
+				const changed = yield* fingerprint;
+
+				expect(changed, file).not.toBe(previous);
+
+				previous = changed;
 			}
+		}),
+	));
+
+test("an install change invalidates the cached boundary result", () =>
+	run(
+		Effect.gen(function* () {
+			const { cwd, fs, execute } = yield* fixture("install");
+			const first = yield* execute("gates");
+
+			expect(first.code, first.stderr).toBe(0);
+			expect(first.stderr).not.toContain("Running boundaries uncached");
+
+			yield* fs.writeFileString(`${cwd}/node_modules/tool.js`, "export {};\n");
 
 			const changed = yield* execute("gates");
 
-			expect(changed.code).toBe(0);
+			expect(changed.code, changed.stderr).toBe(0);
+			expect(changed.stderr).not.toContain("Running boundaries uncached");
 			expect(changed.stdout).not.toContain(hit);
+		}),
+	));
+
+test("a failed fingerprint runs cold", () =>
+	run(
+		Effect.gen(function* () {
+			const { cwd, fs, execute } = yield* fixture("fallback");
 
 			yield* fs.remove(`${cwd}/patches`, { recursive: true });
 
@@ -252,8 +282,14 @@ test("install, config, patch and lock drift invalidate the result; a failed fing
 			expect(fallback.code).toBe(0);
 			expect(fallback.stderr).toContain("Running boundaries uncached");
 			expect(fallback.stdout).toContain("Skipped (--skip-nx-cache)");
+		}),
+	));
 
-			yield* fs.makeDirectory(`${cwd}/patches`);
+test("the boundary gate rejects an empty dependency graph", () =>
+	run(
+		Effect.gen(function* () {
+			const { cwd, fs, execute } = yield* fixture("empty");
+
 			yield* fs.writeFileString(
 				`${cwd}/node_modules/.bin/depcruise`,
 				"#!/bin/sh\necho 'no dependency violations found (0 modules, 0 dependencies cruised)'\n",
