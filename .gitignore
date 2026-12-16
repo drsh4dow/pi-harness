@@ -3,6 +3,8 @@
 !/agent/extensions/
 !/agent/instructions/
 !/agent/skills/
+!/agent/worker.md
+!/agent/pstack
 !/agent/themes/
 !/agent/references/
 !/agent/prompts/
