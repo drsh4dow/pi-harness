@@ -37,7 +37,10 @@ const path = Arr.join(
 	":",
 );
 
-test("in pi on node, the primary sends only SYSTEM.md and Pi rules alongside the tools and task", () =>
+test.each([
+	{ source: "present", prompt: "Custom instructions.", expectedText: `Custom instructions.\n\n${nativeRules}` },
+	{ source: "absent", prompt: "", expectedText: nativeRules },
+])("in pi on node, the primary sends Pi rules with SYSTEM.md $source", ({ prompt, expectedText }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -53,7 +56,11 @@ test("in pi on node, the primary sends only SYSTEM.md and Pi rules alongside the
 			const baseUrl = `http://127.0.0.1:${String(server.port)}/v1`;
 
 			yield* fs.makeDirectory(`${folder}/extensions`);
-			yield* fs.writeFileString(`${folder}/SYSTEM.md`, "Custom instructions.");
+
+			if (Str.isNonEmpty(prompt)) {
+				yield* fs.writeFileString(`${folder}/SYSTEM.md`, prompt);
+			}
+
 			yield* fs.writeFileString(`${folder}/AGENTS.md`, "Project instructions.");
 			yield* Effect.forEach(linked, (name) => fs.symlink(`${repo}/agent/${name}`, `${folder}/${name}`));
 			yield* Effect.forEach(extensions, (name) =>
@@ -85,9 +92,7 @@ test("in pi on node, the primary sends only SYSTEM.md and Pi rules alongside the
 
 			const [body = ""] = bodies;
 
-			const expected = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.String))(
-				`Custom instructions.\n\n${nativeRules}`,
-			);
+			const expected = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.String))(expectedText);
 
 			expect(stderr).not.toMatch(/Extension error|Bun is not defined|left out of the prompt/u);
 			expect(code).toBe(0);
@@ -96,4 +101,5 @@ test("in pi on node, the primary sends only SYSTEM.md and Pi rules alongside the
 			expect(body).toContain(expected);
 			expect(body).not.toMatch(/Project instructions\.|Appended instructions\.|<available_skills/u);
 		}).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-	));
+	),
+);
