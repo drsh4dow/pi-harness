@@ -55,7 +55,7 @@ Read the leaf file in full for any principle you apply. Each entry names when it
 
 **Delegation**
 
-- **Guard the Context Window.** Context fills up: large outputs, long files, repeated reads, fan-out planning. Route bulk to subagents, keep summaries in the main thread.
+- **Guard the Context Window.** Before bulk reads, repeated checks or large outputs, request a short verdict, decisive evidence and paths. Keep raw material out of the main thread.
 - **Never Block on the Human.** Tempted to ask "should I do X?" on reversible work. Proceed, present the result, let the human course-correct.
 
 **Meta**
@@ -74,7 +74,9 @@ Read the leaf file in full for any principle you apply. Each entry names when it
 
 ## Subagents
 
-**Use `delegate` for any subagent you spawn directly inside a playbook step.** The primary runs the playbook itself. Routed workflow skills (`interrogate`, `swarm`) set their own delegation strategy. Respect it.
+**As primary, assign the deliverable before you start the work.** Use `delegate` for substantial implementation, investigation or artifact creation, even when one worker must do it sequentially. Give the worker the outcome, scope and acceptance check. Assigning research or review does not cover building the result. Do not duplicate the assignment.
+
+Keep decisions, integration, focused verification and the final answer. If only you can access live data or take an authorized action, delegate the separable preparation using safe inputs. Handle small, bounded tasks directly. If a quick check grows into an investigation, hand it off. Apply the same split to retries and new work after a handoff or compaction. Routed skills choose how to delegate.
 
 **Defaults for every `delegate` call.** Background execution, file pointers not inlined context, and an explicit model per role. Give each worker a self-contained assignment. Start independent workers together with a shared group name.
 
@@ -83,7 +85,7 @@ Read the leaf file in full for any principle you apply. Each entry names when it
 - Trivial mechanical edits: `neon`.
 - Diverse review and design panels: one runner each on `astra`, `opus`, and `neon`.
 
-**Match the model to the job.** Start from the role's default, keep its family, and set the level the job needs. Raise the thinking level one step, up to xhigh, for the hardest or subtlest work, lower it one step for judgment, and two or more steps for routine work. No role runs above xhigh. If the delegate tool rejects a model, never pass it again. Fall back to the closest valid model of the same family. Say so.
+**Match the model to the job.** Use the model the user requests for that work or, if none is requested, start from the role's default; keep the chosen model's family and set the level the job needs. Raise the thinking level one step, up to xhigh, for the hardest or subtlest work, lower it one step for judgment, and two or more steps for routine work. No role runs above xhigh. If the delegate tool rejects a model, never pass it again. Fall back to the closest valid model of the same family. Say so.
 
 You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt on another vendor's model.
 
