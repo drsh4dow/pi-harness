@@ -8,13 +8,27 @@ import * as Str from "effect/String";
 import { type Asked, askedOf } from "./asked.ts";
 import { type Turn, type Usage, responseOf } from "./turn.ts";
 
-export const claudeCodeIdentity = "You are Claude Code, Anthropic's official CLI for Claude.";
+const claudeCodeIdentity = "You are Claude Code, Anthropic's official CLI for Claude.";
+
+export const nativeRules = `<rules>
+- Use bash for file operations like ls, rg, find
+- Use read to examine files instead of cat or sed.
+- You can inspect PI_* environment variables for current model and session details.
+- Use edit for targeted changes. Batch changes to one file in a single call.
+- Each edits[].oldText must exactly and uniquely match the original file. Keep matches short and non-overlapping; merge nearby changes without including large unchanged regions.
+- Use write only for new files or complete rewrites.
+- Be concise in your responses
+- Show file paths clearly when working with files
+- Prefer codemode over multiple tool calls
+</rules>`;
+
+export const claudeWorkerPrompt = `${claudeCodeIdentity}\n${nativeRules}`;
 
 export const claudePrimaryPrompt = Effect.fn("claudePrimaryPrompt")(function* (agentDir: string) {
 	const fs = yield* FileSystem.FileSystem;
 	const prompt = yield* fs.readFileString(`${agentDir}/SYSTEM.md`);
 
-	return `${claudeCodeIdentity}\n${Str.trim(prompt)}`;
+	return `${claudeCodeIdentity}\n${Str.trim(prompt)}\n\n${nativeRules}`;
 });
 
 export type { Asked } from "./asked.ts";

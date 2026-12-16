@@ -42,32 +42,39 @@ test("Pi keeps the resolved system, project context and addendum", () => {
 	expect(composed(context)).toMatchObject(context);
 });
 
-const ruleRows = [
-	{
-		name: "gathers tool and prompt guidelines, trimmed and once each",
-		given: {
-			toolGuidelines: { read: [" Use read, not cat. "], bash: ["Quote paths."] },
-			promptGuidelines: ["Quote paths.", " "],
+test("stock Pi rules use the declared core tools and prefer codemode without harness guidelines", () => {
+	const { sections } = composed({
+		selectedTools: ["read", "bash", "edit", "write", "codemode", "delegate", "select_work"],
+		toolGuidelines: {
+			read: ["Use read."],
+			edit: ["Use edit."],
+			write: ["Use write."],
+			codemode: ["Other advice."],
+			delegate: ["Delegate advice."],
+			select_work: ["Session metadata."],
 		},
-		rules: "- Use read, not cat.\n- Quote paths.",
-	},
-	{
-		name: "drops the guidelines of edit and codemode, which restate their own schema",
-		given: {
-			selectedTools: ["read", "edit", "codemode"],
-			toolGuidelines: { read: ["Use read."], edit: ["Use edit."], codemode: ["Use codemode."] },
-		},
-		rules: "- Use read.",
-	},
-	{
-		name: "drops the guidelines of a hidden tool",
-		given: { hiddenTools: ["read"], toolGuidelines: { read: ["Use read."], bash: ["Quote paths."] } },
-		rules: "- Quote paths.",
-	},
-] satisfies ReadonlyArray<{ name: string; given: Partial<NormalizedBuildSystemPromptOptions>; rules: string }>;
+		promptGuidelines: ["Extra advice."],
+	});
 
-test.each(ruleRows)("the rules section $name", ({ given, rules }) => {
-	expect(composed(given).sections["rules"]).toBe(rules);
+	expect(sections["rules"]).toBe(`- Use bash for file operations like ls, rg, find
+- Use read.
+- Use edit.
+- Use write.
+- Be concise in your responses
+- Show file paths clearly when working with files
+- Prefer codemode over multiple tool calls`);
+});
+
+test("stock rules omit hidden, unavailable and superseded tool advice", () => {
+	const { sections } = composed({
+		selectedTools: ["read", "bash", "find", "edit", "codemode"],
+		hiddenTools: ["edit", "codemode"],
+		toolGuidelines: { read: ["Use read."], edit: ["Use edit."], write: ["Use write."] },
+	});
+
+	expect(sections["rules"]).toBe(
+		"- Use read.\n- Be concise in your responses\n- Show file paths clearly when working with files",
+	);
 });
 
 const skill = (
