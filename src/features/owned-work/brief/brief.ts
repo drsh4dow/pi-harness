@@ -16,26 +16,20 @@ const words = (description: string) => Type.Optional(Type.String({ pattern: Stri
 const thinking = Type.Union(
 	Arr.map(thinkingLevels, (level) => Type.Literal(level)),
 	{
-		description: "Thinking level for this worker. Overrides the profile. Omit both to use Pi's default.",
+		description: "Thinking level (overrides the profile)",
 	},
 );
 
 export const delegateParams = Type.Object(
 	{
-		name: words("A short name for this worker. Required for a new assignment."),
-		message: words(
-			"Give the worker its objective, constraints and relevant facts. It has its own session. Required for a new assignment.",
-		),
-		continues: words(
-			"Resume a settled worker by ref. Only message and group can change. Without a message it checks what its last tool call did before continuing.",
-		),
-		instructionsFile: words(
-			"A profile with instructions for this worker. Paths can start with ~/ or be relative to your working directory.",
-		),
-		model: words(`Choose ${modelChoices}. Required unless the profile names one. Overrides the profile.`),
+		name: words("Worker name (required for new workers)"),
+		message: words("Self-contained task or follow-up (required for new workers)"),
+		continues: words("Ref of a finished worker to resume. Only message and group may change."),
+		instructionsFile: words("Worker profile path (relative, absolute or starting with ~/)"),
+		model: words(`Use ${modelChoices}. Required unless set in the profile.`),
 		thinking: Type.Optional(thinking),
-		cwd: words("Working directory for this worker, such as its git worktree. Defaults to yours."),
-		group: words("Workers started with the same group name while the group runs wake you together."),
+		cwd: words("Worker directory (defaults to the current directory)"),
+		group: words("Group name for workers whose results should arrive together"),
 	},
 	{ additionalProperties: false },
 );

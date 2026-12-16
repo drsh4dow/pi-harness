@@ -13,15 +13,17 @@ import { fetchReply, hitsJson } from "./view.ts";
 const Host = Type.String({ minLength: 1 });
 
 const SearchParams = Type.Object({
-	query: Type.String({ minLength: 1, description: "What you want to find, in plain words." }),
-	limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 10, description: "Results to return. Default 5." })),
-	domains: Type.Optional(Type.Array(Host, { description: 'Only these hosts, such as ["bun.sh"].' })),
+	query: Type.String({ minLength: 1, description: "Search query" }),
+	limit: Type.Optional(
+		Type.Integer({ minimum: 1, maximum: 10, description: "Maximum number of results (default: 5)" }),
+	),
+	domains: Type.Optional(Type.Array(Host, { description: 'Limit results to these hosts, e.g. ["bun.sh"]' })),
 	since: Type.Optional(
-		Type.String({ format: "date", description: "Only pages published on or after this date, YYYY-MM-DD." }),
+		Type.String({ format: "date", description: "Earliest publication date (YYYY-MM-DD, inclusive)" }),
 	),
 });
 
-const FetchParams = Type.Object({ url: Type.String({ minLength: 1, description: "An http or https URL." }) });
+const FetchParams = Type.Object({ url: Type.String({ minLength: 1, description: "HTTP or HTTPS URL to fetch" }) });
 
 const annotations = { readOnlyHint: true, openWorldHint: true };
 
@@ -77,7 +79,7 @@ export const webTools = (runtime: Runtime) => [
 		name: "web_search",
 		label: "web search",
 		description:
-			"Search the web. Returns up to 10 results, each with its title, URL, date and a short excerpt. Read a result with web_fetch.",
+			"Search the web. Returns titles, URLs, excerpts and publication dates when available. Use web_fetch to read a result.\n\nCodemode: `JSON.parse(await tools.web_search(args)).results` returns the matches.",
 		annotations,
 		parameters: SearchParams,
 		execute: (_id, params, signal) => runtime.run(replyOf(searchCall(params)), { signal }),
@@ -86,7 +88,7 @@ export const webTools = (runtime: Runtime) => [
 		name: "web_fetch",
 		label: "web fetch",
 		description:
-			"Read one URL. Web pages, GitHub files, issues and trees, npm, Hacker News and Reddit come back as markdown, a PDF as a saved file plus its markdown, other files as a saved path. The whole result is saved to disk and its start is shown.",
+			"Fetch a URL and save the full result to disk. Returns saved paths and a Markdown preview when available.\n\nCodemode: `tools.web_fetch(args)` resolves to a string.",
 		annotations,
 		parameters: FetchParams,
 		execute: (_id, params, signal) => runtime.run(replyOf(fetchCall(params)), { signal }),

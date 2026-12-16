@@ -75,9 +75,9 @@ const publish = (env: Env, folder: string) =>
 type Session = Pick<ExtensionContext["sessionManager"], "getBranch" | "getSessionId">;
 
 const Selection = Type.Object({
-	folder: Type.String({ description: "project/work under ~/.local/state/pi-agent, e.g. ledger/export." }),
+	folder: Type.String({ description: "Work folder under ~/.local/state/pi-agent (project/work)" }),
 	mode: Type.Union([Type.Literal("start"), Type.Literal("resume")], {
-		description: "Resume requires an existing STATE.md. Start allows a new one. Neither writes the file.",
+		description: "Only resume requires an existing STATE.md",
 	}),
 });
 
@@ -129,7 +129,8 @@ export const selectWork = (
 	({
 		name: "select_work",
 		label: "Select work",
-		description: "Select long-running work for this session branch and read its STATE.md for compaction and Herdr.",
+		description:
+			"Select a work folder for this session branch and read STATE.md without modifying it.\n\nCodemode: `tools.select_work(args)` resolves to a string.",
 		promptGuidelines: [`Current session: ${context.session.getSessionId()}`, ...workGuidelines],
 		executionMode: "sequential",
 		parameters: Selection,
