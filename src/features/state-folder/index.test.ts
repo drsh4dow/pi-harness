@@ -34,7 +34,7 @@ const selection = (session: SessionManager, env?: ReturnType<typeof attached>) =
 		Effect.promise(() => tool.execute("select", { folder: name, mode }, new AbortController().signal));
 };
 
-test("start selects without writing; opening a legacy record twice reads the latest text without rebinding", () =>
+test("start offers a checklist without writing; existing records replace the template without rebinding", () =>
 	run(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -47,15 +47,25 @@ test("start selects without writing; opening a legacy record twice reads the lat
 
 			expect(started.isError).toBeFalse();
 			expect(created).toBeFalse();
+			expect(started.content[0]?.text).toMatch(/## Agreement\n.+## Progress\n- \[ \] .+### Waiting on you/su);
+			expect(started.details).toHaveProperty("template");
 
 			yield* fs.makeDirectory(folder("c++"), { recursive: true });
 
 			for (const record of ["## Destination\nKeep this\n", "## Agreement\nKeep this too\n"]) {
 				yield* fs.writeFileString(path, record);
-				const reply = yield* choose(".pi/c++", "resume");
+
+				for (const mode of ["start", "resume"] as const) {
+					const reply = yield* choose(".pi/c++", mode);
+
+					expect(reply.content[0]?.text).toBe(
+						`Selected in session: ${session.getSessionId()}\n${path}\n${record}`,
+					);
+					expect(reply.details).toEqual({ session: session.getSessionId(), folder: folder("c++"), record });
+				}
+
 				const disk = yield* fs.readFileString(path);
 
-				expect(reply.details).toEqual({ session: session.getSessionId(), folder: folder("c++"), record });
 				expect(disk).toBe(record);
 			}
 

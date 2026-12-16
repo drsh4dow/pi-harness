@@ -88,6 +88,15 @@ export const workGuidelines = [
 	"Edit ## Progress separately: evidence, stale assumptions, unfinished work and next action. List decisions I owe you as bullets under ### Waiting on you there.",
 ];
 
+const template = `## Agreement
+<Goal, constraints and definition of done>
+
+## Progress
+- [ ] <One verifiable step per item>
+
+### Waiting on you
+`;
+
 interface SelectionContext {
 	readonly env: Env;
 	readonly pi: Pick<ExtensionAPI, "appendEntry">;
@@ -112,8 +121,10 @@ const select = Effect.fn("select")(function* ({ env, pi, session }: SelectionCon
 	const published = yield* publish(env, folder);
 	const current = session.getSessionId();
 	const record = Option.getOrNull(text);
-	const selected = `Selected in session: ${current}\n${folder}/STATE.md\n${record ?? "New work. Write the agreement and progress here."}`;
-	const details = { folder, session: current, record };
+	const body = record ?? `Fill in STATE.md and keep the checklist current:\n\n${template}`;
+	const selected = `Selected in session: ${current}\n${folder}/STATE.md\n${body}`;
+	const state = { folder, session: current, record };
+	const details = record === null ? { ...state, template } : state;
 	const warning = "Herdr may still show the previous work. Select the same folder again to retry the label update.";
 
 	return toolResult({
