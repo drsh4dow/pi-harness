@@ -6,7 +6,7 @@ The worker instructions in agent/worker.md and the 22 playbooks and 24
 principles in docs/pstack are verbatim from pstack/skills at that revision.
 The prompt in agent/SYSTEM.md is adapted from poteto-mode/SKILL.md.
 
-- Lauren Tan, pstack/skills: architect, arena, benchmark-checklist, figure-it-out, interrogate, no-comments, show-me-your-work, swarm, technical-writing, unslop.
+- Lauren Tan, pstack/skills: all workflows in docs/pstack/skills, linked from agent/skills, and the principles in docs/pstack/principles.
 - Cursor, cursor-team-kit/skills: control-cli, control-ui, deslop.
 
 MIT License
