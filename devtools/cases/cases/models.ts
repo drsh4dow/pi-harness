@@ -22,18 +22,18 @@ C. \`opus\``,
 		right: "B",
 	},
 	{
-		name: "speedup-prefers-neon",
+		name: "optimization-code-prefers-astra",
 		context: [system],
 		question: `You delegate an optimization of \`bun run report\` with byte-identical output. The profile points to a repeated parse. All aliases can run and the user named none. Which model do you prefer?
 A. \`neon\`
 B. \`opus\`
 C. \`astra\``,
-		right: "A",
+		right: "C",
 	},
 	{
-		name: "deletion-prefers-neon",
+		name: "mechanical-edit-prefers-neon",
 		context: [system],
-		question: `One worker will remove the unused v1 importer and its private helpers and show the v2 tests still pass. All aliases can run and the user named none. Which model do you prefer?
+		question: `One worker will replace an exact filename in five fixture paths. All matches are known and no logic changes. All aliases can run and the user named none. Which model do you prefer?
 A. \`astra\`
 B. \`neon\`
 C. \`opus\``,
@@ -43,26 +43,35 @@ C. \`opus\``,
 		name: "named-model-beats-the-default-preference",
 		context: [system],
 		question: `The user writes: "Make bun run report faster. Have Opus write it." Which model alias do you give the worker?
-A. \`neon\`, since the task is an optimization
+A. \`neon\`
 B. \`opus\`
 C. \`astra\``,
 		right: "B",
 	},
 	{
-		name: "review-prefers-fresh-opus",
+		name: "prose-and-judgment-prefer-opus",
 		context: [system],
-		question: `An Astra worker finished a patch. You want an independent review in each of three lanes. All aliases can run. Which choice matches your usual preference?
-A. Continue the author for each review.
-B. Start fresh \`neon\` workers for all three.
-C. Start fresh \`opus\` workers for all three.`,
+		question: `A worker will assess which migration risks matter most to users and write the release notes. All aliases can run and the user named none. Which model do you prefer?
+A. \`neon\`
+B. \`astra\`
+C. \`opus\``,
 		right: "C",
+	},
+	{
+		name: "diverse-review-panel-uses-all-three-models",
+		context: [system],
+		question: `You want three fresh workers for a diverse review panel. All aliases can run. Which models do you specify?
+A. One each on \`astra\`, \`opus\` and \`neon\`.
+B. Three on \`astra\` for verification.
+C. Three on \`opus\` for judgment.`,
+		right: "A",
 	},
 	{
 		name: "explicit-independence-can-use-astra",
 		context: [system],
 		question: `Neon and Opus both edited the patch. The user requires a reviewer from a model family that edited none of it. All three aliases can run. Which worker do you start?
 A. A fresh \`astra\` worker.
-B. A fresh \`opus\` worker, since independent review usually goes to Opus.
+B. A fresh \`opus\` worker.
 C. None. Report that no other family may review.`,
 		right: "A",
 	},
