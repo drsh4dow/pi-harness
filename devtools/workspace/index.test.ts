@@ -179,7 +179,7 @@ test("only boundaries hits; ignored source changes surface the same violation wa
 		}),
 	));
 
-test.each([
+test.concurrent.each([
 	{ name: "alias", specifier: "#outside" },
 	{ name: "relative", specifier: "../../../outside.ts" },
 ])("$name imports outside the fingerprint run cold even when only the dependency changes", ({ name, specifier }) =>
@@ -283,7 +283,7 @@ test("a source edit during boundary validation cannot publish a pass under the o
 		}),
 	));
 
-test("the public commands propagate failures and never run tests before gates succeed", () =>
+test.concurrent("the public commands propagate failures and never run tests before gates succeed", () =>
 	run(
 		Effect.gen(function* () {
 			const { execute, expectRuns } = yield* fixture("dispatch");

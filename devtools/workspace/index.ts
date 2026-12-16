@@ -101,7 +101,7 @@ const resolved = Effect.gen(function* () {
 	}
 });
 
-const taskEnv = stdoutOf({
+const fingerprint = stdoutOf({
 	command: ChildProcess.make("bun", ["run", "boundary-inputs"]),
 	failed: (why) => why,
 }).pipe(
@@ -110,7 +110,9 @@ const taskEnv = stdoutOf({
 		(digest) => /^[a-f0-9]{64}$/u.test(digest),
 		() => "invalid boundary input digest",
 	),
-	Effect.flatMap(closedInputs),
+);
+
+const taskEnv = Effect.all([fingerprint, closedInputs], { concurrency: 2 }).pipe(
 	Effect.matchEffect({
 		onFailure: (why) =>
 			Effect.as(Console.error(`Running boundaries uncached: ${String(why)}`), {
@@ -118,7 +120,7 @@ const taskEnv = stdoutOf({
 				NX_SKIP_NX_CACHE: "true",
 				PI_BOUNDARY_INPUTS: "uncached",
 			}),
-		onSuccess: (digest) => Effect.succeed({ ...env, PI_BOUNDARY_INPUTS: digest }),
+		onSuccess: ([digest, resolution]) => Effect.succeed({ ...env, PI_BOUNDARY_INPUTS: `${digest}:${resolution}` }),
 	}),
 );
 

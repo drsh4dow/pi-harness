@@ -24,7 +24,7 @@ const read = Schema.decodeEffect(Schema.fromJsonString(Schema.Record(Schema.Stri
 
 const inSource = (file: string) => Arr.some(sources, (source) => Str.startsWith(`${source}/`)(file));
 
-export const closedInputs = Effect.fn("closedInputs")(function* (digest: string) {
+export const closedInputs = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
 	const config = yield* fs.readFileString(".dependency-cruiser.json").pipe(Effect.flatMap(read));
 	const ts = yield* fs.readFileString("tsconfig.json").pipe(Effect.flatMap(read));
@@ -59,7 +59,5 @@ export const closedInputs = Effect.fn("closedInputs")(function* (digest: string)
 		}
 	}
 
-	const resolution = yield* sha256Hex(Arr.join(paths, "\0"));
-
-	return `${digest}:${resolution}`;
+	return yield* sha256Hex(Arr.join(paths, "\0"));
 });
