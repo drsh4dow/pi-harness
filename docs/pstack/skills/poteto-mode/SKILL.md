@@ -85,14 +85,14 @@ Read the leaf file in full for any principle you apply. Each entry names when it
 
 **Use `delegate` for any subagent you spawn directly inside a playbook step.** The chat that receives `/skill:poteto-mode` runs the playbook itself. Routed workflow skills (`interrogate`, `swarm`) set their own delegation strategy. Respect it.
 
-**Defaults for every `delegate` call.** Background execution, file pointers not inlined context, and an explicit model per role. `/skill:setup-pstack` writes `~/.pi/agent/pstack-models.md`. Read it if present. Its per-role lines override the defaults below and the role models in the routed skills (`arena`, `swarm`, `interrogate`). A role with no line keeps its default. For `inherit-parent` or `auto`, pass the parent's model explicitly. Each code playbook reads its own line (`feature, refactoring`, `bug-fix`, `perf-issue`, or `hillclimb`), prose and judgment read `judgment and prose`, and trivial mechanical edits read `mechanical work`. Verification always runs on the `swarm workers` model, `astra` by default.
+**Defaults for every `delegate` call.** Background execution, file pointers not inlined context, and an explicit model per role. Verification uses `astra` by default.
 
 - Code: `astra` with `thinking: xhigh`.
 - Prose and judgment: `opus` with `thinking: xhigh`.
 - Trivial mechanical edits: `neon` with `thinking: high`.
 - Diverse review and design panels: one runner each on `astra` (high), `opus` (high), and `neon` (xhigh).
 
-**Match the model to the job.** Start from the role's line or default, keep its family, and set `thinking` to the level the job needs. The `/skill:setup-pstack` budget sets each role's starting level. Panel seats keep their listed level. Raise any other role one step, up to xhigh, for the hardest or subtlest work, lower it one step for judgment, and two or more steps for routine work. No role runs above xhigh. If `delegate` rejects a model, never pass it again. Fall back to the role's line or default, then the calling skill's fallback, then the closest valid model of the same family. Say so.
+**Match the model to the job.** Start from the role's default, keep its family, and set `thinking` to the level the job needs. Panel seats keep their listed level. Raise any other role one step, up to xhigh, for the hardest or subtlest work, lower it one step for judgment, and two or more steps for routine work. No role runs above xhigh. If `delegate` rejects a model, never pass it again. Fall back to the role's default, then the calling skill's fallback, then the closest valid model of the same family. Say so.
 
 You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt on another vendor's model.
 

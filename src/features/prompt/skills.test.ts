@@ -20,21 +20,12 @@ const shippedSkills = () =>
 		includeDefaults: true,
 	}).skills;
 
-test("Pi lists only setup-pstack from pstack, loads its workflows by command and leaves the principles file-only", () => {
+test("Pi loads pstack workflows by command, lists none and leaves the principles file-only", () => {
 	const skills = shippedSkills();
 	const shown = Option.getOrElse(skillsSection(skills), () => "");
 	const names = Arr.map(skills, ({ name }) => name);
 
-	const listed = [
-		"agent-browser",
-		"control-cli",
-		"control-ui",
-		"deslop",
-		"dunst",
-		"grilling",
-		"setup-pstack",
-		"writing-good-tickets",
-	];
+	const listed = ["agent-browser", "control-cli", "control-ui", "deslop", "dunst", "grilling", "writing-good-tickets"];
 
 	const workflows = [
 		"architect",

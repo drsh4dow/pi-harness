@@ -25,7 +25,7 @@ const looseFiles = ["agent/SYSTEM.md", "AGENTS.md", "CODING_STANDARDS.md", "GLOS
 
 const skillFolders = ["agent/skills", "src/features/web"];
 
-const isRuntimePath = (path: string) => path === "agent/pstack-models.md" || Str.startsWith("agent/sessions/")(path);
+const isRuntimePath = Str.startsWith("agent/sessions/");
 
 type Reference = { readonly at: string } & (
 	| { readonly kind: "skill"; readonly name: string; readonly form: "mention" | "command" | "bareName" }
