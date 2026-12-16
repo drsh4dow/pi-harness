@@ -4,7 +4,9 @@ usage='usage: markdown.sh <paths file>'
 git rev-parse 2>/dev/null || { echo "run inside a git repo. $usage" >&2; exit 2; }
 paths=$1
 bad=0
-git ls-files -co --exclude-standard '*.md' >"${TMPDIR:-/tmp}/markdown.$$"
+listing=$(mktemp "${TMPDIR:-/tmp}/markdown.XXXXXXXX") || exit 2
+trap 'rm -f "$listing"' EXIT
+git ls-files -co --exclude-standard '*.md' >"$listing" || exit 2
 while IFS= read -r file; do
 	allowed=
 	while IFS= read -r pattern; do
@@ -12,6 +14,5 @@ while IFS= read -r file; do
 		case $file in $pattern) allowed=1 ;; esac
 	done <"$paths"
 	[ "$allowed" ] || { echo "$file is markdown outside $paths. Say it in a name, a type, an assertion, a test or a commit message, or list the path in $paths as an architecture change."; bad=1; }
-done <"${TMPDIR:-/tmp}/markdown.$$"
-rm -f "${TMPDIR:-/tmp}/markdown.$$"
+done <"$listing" || exit 2
 exit $bad

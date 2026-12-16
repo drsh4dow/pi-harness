@@ -77,6 +77,20 @@ test("the markdown gate rejects a markdown file outside markdown-paths.txt", () 
 		],
 	}));
 
+test("the markdown gate fails if it cannot create the listing", () =>
+	rejects({
+		setup: repoWith("markdown-temp", { "markdown-paths.txt": "", "stray.md": "# Stray\n" }),
+		command: ["env", "TMPDIR=missing-dir", "sh", `${repo}/devtools/markdown.sh`, "markdown-paths.txt"],
+		messages: ["missing-dir"],
+	}));
+
+test("the markdown gate fails if Git cannot list files", () =>
+	rejects({
+		setup: repoWith("markdown-index", { "markdown-paths.txt": "", ".git/index": "invalid" }),
+		command: ["sh", `${repo}/devtools/markdown.sh`, "markdown-paths.txt"],
+		messages: ["index"],
+	}));
+
 const casesCopy: Effect.Effect<string> = Effect.gen(function* () {
 	const dir = `${scratch}/registry`;
 
