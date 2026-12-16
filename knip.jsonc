@@ -25,8 +25,6 @@
 	"ignoreDependencies": [
 		// the tsconfig plugin name that @effect/tsgo answers to; no package by that name exists
 		"@effect/language-service",
-		// dependency-cruiser loads it for "parser": "swc" in .dependency-cruiser.json
-		"@swc/core",
 	],
 	"includeEntryExports": true,
 	"includeSubpathExports": true,
