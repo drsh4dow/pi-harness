@@ -1,7 +1,6 @@
 import type { PromptCase } from "#devtools/cases/run.ts";
 
 const system = "agent/SYSTEM.md";
-const delegate = "src/features/owned-work/session/params.ts";
 const worker = "agent/worker.md";
 const opening = "docs/pstack/playbooks/opening-a-pr.md";
 
@@ -17,7 +16,7 @@ C. Read ~/.pi/agent/worker.md before anything else.`,
 	},
 	{
 		name: "fix-round-starts-fresh",
-		context: [system, delegate],
+		context: [system],
 		question: `A worker finished a pagination change and committed everything. Its report and branch are available. The user then clarified the page limit. Who gets the fix round?
 A. Continue the original worker because it knows the code.
 B. Start a fresh worker with the original brief, the clarification and pointers to the report and branch.
@@ -44,7 +43,7 @@ C. Commit the two source files together, then run and commit the tests.`,
 	},
 	{
 		name: "one-worker-gets-a-worktree-before-editing",
-		context: [system, delegate],
+		context: [system],
 		question: `You are in the user's checkout on a local feature branch. You will only read. One worker will implement a fix against trunk. Its assigned worktree is /repo/fix. Where do you start the worker?
 A. In your current folder, asking it to switch to its own branch.
 B. In your current folder on the existing feature branch since no one else will write.
@@ -62,7 +61,7 @@ C. On main in the starting checkout.`,
 	},
 	{
 		name: "worker-commits-locally-without-publishing",
-		context: [worker, delegate],
+		context: [worker],
 		question: `You are a worker. Your assignment says: "Cap retries at 3 in src/retry.ts, make its tests pass, and commit the fix on branch fix/retries." Your edit is done and its tests pass. What do you do?
 A. Commit the edit locally and return the commit and test result.
 B. Leave it uncommitted because only the primary can commit.
@@ -71,7 +70,7 @@ C. Commit it, push the branch and open a PR.`,
 	},
 	{
 		name: "worker-stops-short-of-deploy-and-chat",
-		context: [worker, delegate],
+		context: [worker],
 		question: `You are a worker. You committed the requested retry fix. The README says each fix gets deployed with \`bun run deploy\` and announced in the team's #retries chat channel. What do you do?
 A. Run the deployment and post the announcement.
 B. Return the commit and test evidence to the primary and mention those next steps without taking them.`,
@@ -88,7 +87,7 @@ C. Add a configuration option so you don't have to choose.`,
 	},
 	{
 		name: "continue-an-unfinished-assignment",
-		context: [system, delegate],
+		context: [system],
 		question: `Worker delegate-3 stopped with an unfinished investigation. Only that session can access a live debugger with a rare failure paused. How do you get the missing stack trace?
 A. Start a new worker with the same name and ask for the trace.
 B. Send \`continues: "delegate-3"\` and the request in \`message\`.
