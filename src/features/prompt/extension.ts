@@ -34,8 +34,11 @@ const targetContext = Effect.fn("targetContext")(function* (
 });
 
 const run = Effect.fn("prompt")(function* (env: Env, event: BeforeAgentStartEvent, ctx: ExtensionContext) {
-	const self = yield* selfFromEnv(env);
 	const options = event.systemPromptOptions;
+
+	options.forceSystemPrompt = "";
+
+	const self = yield* selfFromEnv(env);
 
 	compose(options);
 

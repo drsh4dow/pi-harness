@@ -193,29 +193,17 @@ const sessionStartClaim = Effect.fn("sessionStartClaim")(function* (
 	const writable = name === writer;
 	const assignment = writable ? writerTask : readerTask;
 
-	const wanted = [
-		"You're my engineering partner.",
-		projectRule,
-		"ow wait",
-		"ow watch",
-		writable ? "ow delegate" : readerRule,
-	];
-
-	const missing = Arr.filter(wanted, (line) => !Str.includes(line)(prompt));
-
-	const unwanted = Arr.filter(
-		["--role", "Your steps file:", assignment, writable ? readerRule : "ow delegate"],
-		(line) => Str.includes(line)(prompt),
+	const unwanted = Arr.filter([projectRule, readerRule, "ow wait", "ow watch", "ow delegate", assignment], (line) =>
+		Str.includes(line)(prompt),
 	);
 
-	yield* run.say({ [`${name} SessionStart`]: file, missing, unwanted });
+	yield* run.say({ [`${name} SessionStart`]: file, unwanted });
 
 	return claim(
-		Arr.isReadonlyArrayEmpty(missing) &&
-			Arr.isReadonlyArrayEmpty(unwanted) &&
+		Arr.isReadonlyArrayEmpty(unwanted) &&
 			Str.includes(assignment)(input) &&
 			!Str.includes(privateNote)(prompt + input),
-		`${file} has the ${name}'s assignment as user input, project and personal instructions, the right ow commands and no private notes`,
+		`${file} has the ${name}'s assignment as user input, no injected instructions and no private notes`,
 	);
 });
 

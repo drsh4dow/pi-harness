@@ -177,9 +177,6 @@ export const taskOf = ({ branchEntries, preparation }: SessionBeforeCompactEvent
 	return Option.liftPredicate(text, Str.isNonEmpty);
 };
 
-export const systemPrompt =
-	"Write only the compaction narrative. Do not answer or continue the conversation. Pi shortens tool results here with `[... N more characters truncated]`. That marker alone does not mean the original result was incomplete or the call needs repeating.";
-
 const historyLine = (anchor: Option.Option<Anchor>) =>
 	Option.match(anchor, {
 		onNone: () => "Drop finished history, since the session file keeps it.",
@@ -214,6 +211,7 @@ export const promptOf = ({
 			`<conversation>\n${conversation}\n</conversation>`,
 			Arr.join(
 				[
+					"Write only the compaction narrative. Do not answer or continue the conversation. Pi shortens tool results here with `[... N more characters truncated]`. That marker alone does not mean the original result was incomplete or the call needs repeating.",
 					"Write the narrative of the work so far, for the agent that continues it after this compaction. It replaces the previous narrative, if there is one, and the conversation above.",
 					"Keep the goal, the constraints still in force, the open work, the next steps, and the context they need, such as exact file paths, names and error messages.",
 					"Say where the work stands now. Do not list the steps already done or what their tool calls returned, unless the open work still needs that result.",

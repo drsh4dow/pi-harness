@@ -289,55 +289,24 @@ test("an agy root's check commands run through agent/bin/check, not niced, as a 
 const decodeStart = Schema.decodeEffect(Schema.fromJsonString(HookOutput.SessionStart));
 
 test.each([
-	{ level: "2", readOnly: false, delegates: true },
-	{ level: "3", readOnly: false, delegates: false },
-	{ level: "2", readOnly: true, delegates: false },
-])(
-	"SessionStart injects one worker prompt with the project, profile and ow tools for level $level, read-only $readOnly",
-	({ level, readOnly, delegates }) =>
-		runTest(
-			Effect.gen(function* () {
-				const world = yield* worldOf(`start-${level}-${String(readOnly)}`, readOnly);
+	{ level: "2", readOnly: false },
+	{ level: "3", readOnly: false },
+	{ level: "2", readOnly: true },
+])("SessionStart injects nothing for level $level, read-only $readOnly", ({ level, readOnly }) =>
+	runTest(
+		Effect.gen(function* () {
+			const world = yield* worldOf(`start-${level}-${String(readOnly)}`, readOnly);
 
-				const answer = yield* workerOf(world, {
-					PI_OWNED_WORK_LEVEL: level,
-					PI_OWNED_WORK_AGY_AGENT: readOnly ? "pi-read-only" : "pi-worker",
-				}).start;
+			const answer = yield* workerOf(world, {
+				PI_OWNED_WORK_LEVEL: level,
+				PI_OWNED_WORK_AGY_AGENT: readOnly ? "pi-read-only" : "pi-worker",
+			}).start;
 
-				const { injectSteps = [] } = yield* decodeStart(answer);
+			const { injectSteps = [] } = yield* decodeStart(answer);
 
-				const prompt = Arr.join(
-					Arr.map(injectSteps, ({ systemMessage }) => systemMessage.systemMessage),
-					"\n",
-				);
-
-				const wanted = [
-					"You operate inside the harness.",
-					"Build with make.",
-					"Use the retry profile.",
-					"run_command",
-					"ow cancel",
-					"ow watch",
-					"ow wait",
-				];
-
-				const unwanted = [
-					"--role",
-					"--goal",
-					"--design",
-					"--state",
-					"Your steps file:",
-					recordedPayloads.SessionStart.lastUserInput,
-				];
-
-				expect({
-					steps: injectSteps.length,
-					missing: Arr.filter(wanted, (text) => !Str.includes(text)(prompt)),
-					unexpected: Arr.filter(unwanted, (text) => Str.includes(text)(prompt)),
-					delegates: Str.includes("ow delegate")(prompt),
-				}).toEqual({ steps: 1, missing: [], unexpected: [], delegates });
-			}),
-		),
+			expect(injectSteps).toEqual([]);
+		}),
+	),
 );
 
 test("SessionStart refuses a writable worker agent for a read-only brief", () =>
@@ -351,7 +320,7 @@ test("SessionStart refuses a writable worker agent for a read-only brief", () =>
 		}),
 	));
 
-test("SessionStart injects an agy root's prompt, with SYSTEM.md, no role block, and ow in place of pi's owned-work tools", () =>
+test("SessionStart injects nothing for an agy root", () =>
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("start-root");
@@ -359,18 +328,7 @@ test("SessionStart injects an agy root's prompt, with SYSTEM.md, no role block, 
 			const answer = yield* rootOf(world, skills).start;
 			const { injectSteps = [] } = yield* decodeStart(answer);
 
-			const prompt = Arr.join(
-				Arr.map(injectSteps, ({ systemMessage }) => systemMessage.systemMessage),
-				"\n",
-			);
-
-			expect({
-				steps: injectSteps.length,
-				system: Str.includes(agentFiles["SYSTEM.md"])(prompt),
-				ow: Str.includes("ow cancel")(prompt),
-				delegates: Str.includes("ow delegate")(prompt),
-				role: Str.includes("<role>")(prompt),
-			}).toEqual({ steps: 1, system: true, ow: true, delegates: true, role: false });
+			expect(injectSteps).toEqual([]);
 		}),
 	));
 

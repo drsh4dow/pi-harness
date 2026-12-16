@@ -12,7 +12,7 @@
 
 ## Prompt
 
-Terms from the prompt feature, which builds every agent's system prompt.
+Terms from the prompt builders. The harness keeps the inputs and composition code but sends none of the resulting text.
 
 - **Shared layer.** The first part of every agent's system prompt, the same for all: how to operate inside this harness.
 - **Instructions.** Directions for one worker, such as how to review a change, from the body of the instructions file its parent names.
@@ -37,7 +37,7 @@ Terms from the owned-work feature.
 - **Primary.** The root pi that works directly with the human. It can publish a change. Its workers cannot.
 - **Worker.** A child pi its parent starts with the `delegate` tool or **ow**. Also called a **delegate**. It works in its own session and returns an **answer**, which can include a question.
 - **Level.** An agent's depth in the session tree. The primary is level 1. Its workers run at level 2 and can start workers at level 3. No worker can start a fourth level.
-- **Brief.** The assignment a parent gives a worker: one task message and any explicit **instructions**. The worker gets its own **project context**, not the parent's conversation.
+- **Brief.** The assignment a parent gives a worker: one task message and any explicit **instructions**. Only the task message reaches the worker, not the profile body, **project context** or parent's conversation.
 - **Continuation.** Another run of a delegate, started by its parent with a new message. Not a new delegate: it keeps its name and child session.
 - **Answer.** A delegate's reply to its parent: the last assistant text of its run.
 - **Answer cap.** The most of an answer one wake carries, the same for every delegate.
@@ -84,7 +84,7 @@ Terms from the agy client and feature, which run each **ACP root** and **ACP wor
 - **Agy session.** One **ACP root** or **ACP worker** running agy with its own **control socket**.
 - **Gemini dir.** The folder where every agy the harness starts keeps its config and conversations, in place of `~/.gemini`. The harness never touches `~/.gemini`, so an agy the human starts in a shell stays plain.
 - **Harness agy plugin.** The `pi-harness` plugin in the **gemini dir**: the root, worker and read-only agents and the hooks that run **agy-hook**. It holds no checkout path, so worktrees sharing one gemini dir write the same files.
-- **agy-hook.** The command agy runs, from the starting pi's checkout, for each hook of the **harness agy plugin**. On `SessionStart`, it supplies the agent's prompt, including **ow** usage and any worker instructions. On `PreToolUse`, it denies calls for an unknown **agy session** or on its own failure and wraps check commands through `wrapChecks`. On `PostToolUse`, it updates the **context label**.
+- **agy-hook.** The command agy runs, from the starting pi's checkout, for each hook of the **harness agy plugin**. On `SessionStart`, it injects nothing. On `PreToolUse`, it denies calls for an unknown **agy session** or on its own failure and wraps check commands through `wrapChecks`. On `PostToolUse`, it updates the **context label**.
 - **Skill mask.** A folder of disabled stub skills, one per skill in `~/.agents/skills`, that keeps those skills out of agy's prompt as pi does. agy reads it as a workspace, whose skills win over same-named user skills.
 
 ## Skill menu

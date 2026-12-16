@@ -4,7 +4,15 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
-import { type Asked, type Run, type TuiRoot, Turn, scenario, scripted } from "#devtools/driver/index.ts";
+import {
+	type Asked,
+	type Run,
+	type TuiRoot,
+	Turn,
+	claudeCodeIdentity,
+	scenario,
+	scripted,
+} from "#devtools/driver/index.ts";
 
 const watchPrompt = "Watch the gate at ";
 
@@ -61,20 +69,8 @@ const reloaded = Effect.fn("reloaded")(function* (run: Run, tui: TuiRoot) {
 	);
 });
 
-const forbidden = ["<principles", "<playbooks", "<guides>", "<state-file-rules>"];
-
 const promptChecked = Effect.fn("promptChecked")(function* (run: Run, { system }: Asked) {
-	const found = Arr.filter(forbidden, (tag) => Str.includes(tag)(system));
-
-	yield* run.check(
-		Str.includes("You're my engineering partner.")(system),
-		"the reloaded root's request holds SYSTEM.md",
-	);
-	yield* run.check(Str.includes("<available_skills")(system), "the reloaded root's request lists the skills");
-	yield* run.check(
-		found.length === 0,
-		`the reloaded root's request holds no guides (it holds ${Arr.join(found, ", ")})`,
-	);
+	yield* run.check(system === claudeCodeIdentity, "reloading leaves only the Claude OAuth identity");
 });
 
 const rootSliceOf = (last: string) =>

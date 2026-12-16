@@ -10,14 +10,7 @@ import { conversationOf, failedTools, transcriptOf } from "#src/features/agy/acp
 import { type Spawn, geminiDirOfRun, installShim, socketOf, spawnsOf } from "#src/features/agy/agy.fixture.ts";
 import { promptTexts, sentCount, sh } from "./frames.fixture.ts";
 
-const quotePrompt =
-	"Use no tool. Quote the full line in your instructions that shows how to start an ow watch command. Keep all punctuation and Markdown. Reply with only that line.";
-
-const partnerLine = "You're my engineering partner.";
-
-const oldRootLine = "You work for the human at this terminal";
-
-const codemodeLine = "make them in one codemode script";
+const firstPrompt = "Use no tool. Reply with just ok.";
 
 const schemaKeys = ['"parameters"', '"inputSchema"', '"input_schema"'];
 
@@ -87,36 +80,6 @@ const launchClaims = Effect.fn("launchClaims")(function* (run: Run, spawns: Read
 	];
 });
 
-const promptClaims = Effect.fn("promptClaims")(function* (
-	run: Run,
-	{ spawn, quoted }: { readonly spawn: Spawn; readonly quoted: Option.Option<string> },
-) {
-	const conversation = Option.getOrElse(Arr.head(conversationOf(spawn).opened), () => "none");
-	const { file, system } = yield* transcriptOf(run, conversation);
-	const prompt = Arr.join(system, "\n");
-	const wanted = [partnerLine, "ow watch", "ow delegate"];
-	const missing = Arr.filter(wanted, (line) => !Str.includes(line)(prompt));
-
-	const unwanted = Arr.filter(["--role", "You are a leaf.", oldRootLine, codemodeLine], (line) =>
-		Str.includes(line)(prompt),
-	);
-
-	const reply = Option.getOrElse(quoted, () => "nothing");
-
-	yield* run.say({ "Gemini quoted": reply, "root SessionStart": file, head: Str.slice(0, 300)(prompt) });
-
-	return [
-		claim(
-			Str.includes("ow watch --name")(reply) && Str.includes(Str.trim(reply))(prompt),
-			`Gemini quotes the root prompt's ow watch command (it replied ${reply})`,
-		),
-		claim(
-			Arr.isReadonlyArrayEmpty(missing) && Arr.isReadonlyArrayEmpty(unwanted),
-			`${file} holds the root's SessionStart prompt with the shared prompt and the ow text, and no leaf, old root role or codemode text (missing: ${listed(missing)}; unwanted: ${listed(unwanted)})`,
-		),
-	];
-});
-
 const hookClaims = Effect.fn("hookClaims")(function* (
 	run: Run,
 	{ spawn, readme }: { readonly spawn: Spawn; readonly readme: string },
@@ -126,7 +89,9 @@ const hookClaims = Effect.fn("hookClaims")(function* (
 	const after = yield* fs.readFileString(readme);
 	const subjects = yield* sh(run, "git log --format=%s");
 	const conversation = Option.getOrElse(Arr.head(conversationOf(spawn).opened), () => "none");
-	const { toolCalls } = yield* transcriptOf(run, conversation);
+	const { toolCalls, system } = yield* transcriptOf(run, conversation);
+
+	const injected = Arr.filter(system, Str.includes("ow watch"));
 
 	const writes = Arr.filter(toolCalls, ({ name, args }) => name === "write_file" && isReadme(decodePath(args)));
 
@@ -142,6 +107,7 @@ const hookClaims = Effect.fn("hookClaims")(function* (
 	yield* run.say({ failed: Arr.map(failed, ({ name, rawOutput }) => `${name}: ${Str.slice(0, 400)(rawOutput)}`) });
 
 	return [
+		claim(Arr.isReadonlyArrayEmpty(injected), "SessionStart did not inject the harness ow instructions"),
 		claim(
 			Arr.isReadonlyArrayEmpty(blocked),
 			`agy-hook neither held nor refused agy's git commit or write_file of README.md (${String(blocked.length)} failed: ${listed(Arr.map(blocked, ({ name, rawOutput }) => `${name}: ${Str.slice(0, 200)(rawOutput)}`))})`,
@@ -157,24 +123,22 @@ const hookClaims = Effect.fn("hookClaims")(function* (
 	];
 });
 
-const framesClaims = Effect.fn("framesClaims")(function* (run: Run, spawn: Spawn) {
-	const fs = yield* FileSystem.FileSystem;
-	const system = yield* fs.readFileString(`${run.agentDir}/SYSTEM.md`);
+const framesClaims = (spawn: Spawn) => {
 	const { sent } = spawn;
-	const hits = Arr.filter([partnerLine, ...schemaKeys], (text) => Arr.some(sent, Str.includes(text)));
+	const hits = Arr.filter(["<rules>", "<skills>", ...schemaKeys], (text) => Arr.some(sent, Str.includes(text)));
 	const prompts = promptTexts([spawn]);
 
 	return [
 		claim(
-			Str.includes(partnerLine)(system) && Arr.some(prompts, Str.includes(quotePrompt)),
-			`pi's SYSTEM.md holds the lines the scan looks for, and the scan reads the prompts this run sent (${String(sent.length)} frames sent)`,
+			Arr.some(prompts, Str.includes(firstPrompt)),
+			`the scan reads the prompts this run sent (${String(sent.length)} frames sent)`,
 		),
 		claim(
 			Arr.isReadonlyArrayEmpty(hits),
 			`no ACP frame pi sent holds pi's own system prompt or a tool schema (found: ${listed(hits)})`,
 		),
 	];
-});
+};
 
 const compactionClaims = Effect.fn("compactionClaims")(function* (run: Run) {
 	const promptsSent = Effect.map(spawnsOf(run), sentCount("session/prompt"));
@@ -209,7 +173,7 @@ const play = Effect.fn("play")(function* (run: Run) {
 	yield* fs.writeFileString(readme, readmeText);
 	yield* installShim(run);
 
-	const quoted = yield* run.root.prompt(quotePrompt, "5 minutes");
+	yield* run.root.prompt(firstPrompt, "5 minutes");
 	const firstSpawns = yield* spawnsOf(run);
 	const launch = yield* launchClaims(run, firstSpawns);
 
@@ -221,10 +185,9 @@ const play = Effect.fn("play")(function* (run: Run) {
 
 	const claims: ReadonlyArray<Claim> = [
 		...launch,
-		...(yield* promptClaims(run, { spawn, quoted })),
 		...(yield* hookClaims(run, { spawn, readme })),
 		...compaction,
-		...(yield* framesClaims(run, spawn)),
+		...framesClaims(spawn),
 	];
 
 	yield* Effect.forEach(claims, ({ ok, said }) => run.say(`${ok ? "holds" : "FAILS"} ${said}`));

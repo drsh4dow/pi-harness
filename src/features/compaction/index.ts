@@ -30,7 +30,6 @@ import {
 	promptOf,
 	replyOf,
 	summaryOf,
-	systemPrompt,
 	taskOf,
 	totalUsage,
 } from "./summary.ts";
@@ -133,7 +132,6 @@ const narrativeCall = Effect.fn("narrativeCall")(
 			const timestamp = yield* Clock.currentTimeMillis;
 
 			const context: Context = {
-				systemPrompt,
 				messages: [{ role: "user", content: [{ type: "text", text }], timestamp }],
 			};
 

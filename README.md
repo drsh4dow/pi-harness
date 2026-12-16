@@ -7,14 +7,14 @@ pi-harness is a config folder for the [pi](https://github.com/earendil-works/pi)
 > [!WARNING]
 > This repo is my personal agent setup, tested only on Linux. I do not guarantee compatibility with other systems or non-breaking changes.
 >
-> Review [agent/SYSTEM.md](agent/SYSTEM.md) before you run it. This configuration authorizes the primary to use available credentials for necessary read-only production investigations on assigned tasks. Remove that permission if it isn't yours to give. Production changes need explicit authorization in the current session.
+> The harness sends no system instructions. Put constraints in the task itself. Tools and credentials remain available; an empty prompt is not a sandbox.
 
 ![A finished run in Herdr. On the left, the agent's report. On the right, the Trace panel with the work's progress.](docs/media/hero.png)
 
-- **Direct work.** Astra is the default primary. Workers share its engineering preferences and get their own assignment and project instructions, not the parent's chat.
+- **Direct work.** Astra is the default primary. Workers get their assignment, not the parent’s chat or automatic project instructions.
 - **Independent judgment.** Use `astra` for general engineering, `neon` for deletion and optimization, or `opus` for a fresh review. Choose thinking separately.
 - **Publication.** Workers commit locally. The primary can open a PR and carry out an authorized merge without a second prompt.
-- **Long projects.** The primary keeps what you agreed and where the work stands in a state folder outside the repo. Follow it in Herdr's Trace and Actions panels.
+- **Long projects.** The primary can keep what you agreed and where the work stands in a state folder outside the repo. Follow it in Herdr's Trace and Actions panels.
 - **Optional skills.** Skills are tools, not required steps. Name one with `/skill:<name>`, or ask for council when a design deserves independent views.
 
 ## Install
@@ -46,6 +46,10 @@ Herdr doesn't reload a linked panel when its files change. After a `git pull` th
 
 Pi ships [Dunst](https://github.com/drsh4dow/dunst) for everyday design, implementation and review, including in projects that haven't adopted Dunst. Ask a design question or use `/skill:dunst` to request it explicitly. Use `/skill:dunstify` to create or migrate a repo. For a repo that already follows Dunst, use `/skill:dunstify maintain` to check for drift or review upstream changes. Both skills load from this checkout, with no setup, network fetch or global skills directory.
 
+## What reaches the model
+
+Pi sends tool definitions separately from system text. It still records structured prompt sections locally, including project context, skills and tool guidelines. These aren’t the outgoing prompt. Run `bun run prompts` to inspect `system-prompts.md` in this checkout. Claude subscription requests retain the provider’s required Claude Code identity. For agy the report covers the harness hook, not the provider’s internal prompt.
+
 ## Work with it
 
 ### Start with a plan
@@ -62,9 +66,7 @@ The agent can challenge the premise, and it brings you the product choices that 
 1. agree. 2. agree. Run autonomously until done, and dogfood it.
 ```
 
-"Dogfood it" means use the result like a real user would. Agents are instructed to leave your checkout untouched unless you ask them to work in place. They create or reuse a Git worktree for the task, with a separate worktree for each concurrent writer. Read-only tasks need no worktree. Agents commit working increments with their tests. The primary checks the results and prepares a pull request in repos that use them.
-
-For substantive changes, a fresh Neon worker looks for ways to simplify the combined diff before the PR opens. A fresh, read-only Opus worker then challenges the final diff against the requirements, including any performance claims. The primary verifies findings, fixes confirmed issues in scope and reruns affected checks before reporting readiness. Local-only work gets the same passes. For trivial changes the primary does both in one diff check. Permission to keep working doesn't authorize a merge or deployment.
+The harness does not automatically request a worktree, commits, checks or review passes. Ask for the steps you want. Workers still have separate sessions, and the harness restricts their tools by level and read-only status.
 
 ### Review through pull requests
 
@@ -76,7 +78,7 @@ The primary opens a focused PR and monitors it, addressing failing CI, merge con
 
 ### Hand off to a fresh session
 
-For long work, the primary selects a state folder under `~/.local/state/pi-agent/<project>/<work>/` with `select_work`, or `ow select_work` on an ACP root. Its `STATE.md` keeps `## Agreement`, what you settled and amended, apart from `## Progress`, where the work stands. In a new session, say "Continue the work in `<project>/<work>`." The primary selects it again in resume mode and rereads `STATE.md` before it reports or acts.
+For long work, ask the primary to select a state folder under `~/.local/state/pi-agent/<project>/<work>/` with `select_work`, or `ow select_work` on an ACP root. Its `STATE.md` keeps `## Agreement`, what you settled and amended, apart from `## Progress`, where the work stands. To resume, ask it to select the same folder in resume mode and read the record.
 
 ### Make it explain itself
 
@@ -134,7 +136,7 @@ pi-harness took over the pi-setup repo with a new history. pi-setup's last commi
 ## Inside the repo
 
 - `agent/skills/` holds optional skills.
-- `agent/SYSTEM.md` supplies shared instructions. `agent/instructions/` holds optional worker profiles.
+- `agent/SYSTEM.md` is empty. The prompt builders remain available, but Pi overrides their output with an empty string and the agy hook injects nothing. Worker profiles still select the model, thinking level and read-only status; their prose is not sent.
 - `agent/extensions/`, `agent/bin/` and `src/` hold the TypeScript extensions and commands.
 - `herdr/mods/` holds the Herdr panels, and `herdr/layouts/` the layout that places them.
 - `GLOSSARY.md` defines the terms, and `CODING_STANDARDS.md` holds the rules for working on this repo.

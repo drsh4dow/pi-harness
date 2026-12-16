@@ -6,6 +6,8 @@ import * as Schema from "effect/Schema";
 import { type Asked, askedOf } from "./asked.ts";
 import { type Turn, type Usage, responseOf } from "./turn.ts";
 
+export const claudeCodeIdentity = "You are Claude Code, Anthropic's official CLI for Claude.";
+
 export type { Asked } from "./asked.ts";
 
 export { fakeServer } from "./server.ts";

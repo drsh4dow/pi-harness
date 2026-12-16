@@ -175,16 +175,14 @@ const atLevel = Effect.fn("atLevel")(function* (
 	const conversation = Option.getOrThrow(Arr.head(conversationOf(spawn).opened));
 	const { file, system, toolCalls } = yield* transcriptOf(run, conversation);
 	const prompt = Arr.join(system, "\n");
-	const wanted = ["You're my engineering partner.", "ow wait", "ow watch", projectRule];
-	const missing = Arr.filter(wanted, (part) => !Str.includes(part)(prompt));
+
+	const leaked = Arr.filter([projectRule, profile, "ow wait", "ow watch", "<tools>"], (part) =>
+		Str.includes(part)(prompt),
+	);
 
 	yield* run.check(
-		Arr.isReadonlyArrayEmpty(missing) && Str.includes("ow delegate")(prompt) === (level !== "3"),
-		`${file} has the applicable ow commands and instructions for level ${level}, missing: ${Arr.join(missing, ", ")}`,
-	);
-	yield* run.check(
-		Str.includes(profile)(prompt) === (level === "2") && !Str.includes("--role")(prompt),
-		`only the worker assigned the profile receives it, with no role choice, at level ${level}`,
+		Arr.isReadonlyArrayEmpty(leaked),
+		`${file} has no harness instructions at level ${level}, leaked: ${Arr.join(leaked, ", ")}`,
 	);
 
 	const target = `level${level}.txt`;
