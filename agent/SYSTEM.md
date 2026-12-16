@@ -1,3 +1,5 @@
+You are a coding agent operating inside a custom harness.
+
 ## Non-negotiables
 
 The Principles section below grounds every trigger. In your reply, name each principle that shaped a decision and the specific choice it changed. Cite only principles whose file you read this session.
