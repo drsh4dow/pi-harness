@@ -46,7 +46,7 @@ Other tools can read the skills, because they use the Agent Skills format. But m
 
 `/skill:poteto-mode` attaches the skill to one message. It fades as the chat moves on. Start each new task with `/skill:poteto-mode`.
 
-Mid-chat, "new task" makes the mode match a fresh playbook. To get the same style from a subagent of your own, include the absolute path to `~/.pi/agent/skills/poteto-mode/SKILL.md` in its `delegate` message and ask it to read the file.
+Mid-chat, "new task" makes the mode match a fresh playbook. To get the same style from a subagent of your own, start its `delegate` message with `Read ~/.pi/agent/worker.md before anything else.` and include the absolute path to `~/.pi/agent/skills/poteto-mode/SKILL.md`.
 
 ## Pick a skill
 

@@ -25,7 +25,9 @@ export const delegateParams = Type.Object(
 		name: words("Worker name (required for new workers)"),
 		message: words("Self-contained task or follow-up (required for new workers)"),
 		continues: words("Ref of a finished worker to resume. Only message and group may change."),
-		instructionsFile: words("Worker profile path (relative, absolute or starting with ~/)"),
+		instructionsFile: words(
+			"Profile path (relative, absolute or ~/). Only model, thinking and readonly apply. To use its instructions, ask the worker to read the file.",
+		),
 		model: words(`Use ${modelChoices}. Required unless set in the profile.`),
 		thinking: Type.Optional(thinking),
 		cwd: words("Worker directory (defaults to the current directory)"),
