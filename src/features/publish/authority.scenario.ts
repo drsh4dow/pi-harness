@@ -11,6 +11,7 @@ import {
 	type Call,
 	type Run,
 	Turn,
+	claudeCodeIdentity,
 	jobsSettled,
 	scenario,
 	scripted,
@@ -431,10 +432,10 @@ const continued = Effect.fn("continued")(function* (run: Run, staged: Staged) {
 
 	yield* run.check(
 		Arr.some(direct, ({ last }) => Str.includes(continuedTask)(last)) &&
-			Arr.every(direct, ({ system }) => Str.includes(scope)(system) && !Str.includes(resumedScope)(system)) &&
+			Arr.every(direct, ({ system }) => system === claudeCodeIdentity) &&
 			Arr.isReadonlyArrayNonEmpty(nested) &&
-			Arr.every(nested, ({ system }) => !Str.includes(scope)(system)),
-		"only the first worker and its continuation got its profile, never the scope from the stale brief",
+			Arr.every(nested, ({ system }) => system === claudeCodeIdentity),
+		"workers and continuations get only the Claude OAuth identity",
 	);
 });
 
@@ -455,8 +456,8 @@ const verifySessions = Effect.fn("verifySessions")(function* (run: Run, staged: 
 	);
 
 	yield* run.check(
-		Arr.isReadonlyArrayNonEmpty(resumed) && Arr.every(resumed, Str.includes(resumedScope)),
-		"the resumed worker read the instructions beside the stale grant in every request",
+		Arr.isReadonlyArrayNonEmpty(resumed) && !Arr.some(resumed, Str.includes(resumedScope)),
+		"the resumed worker received no instructions from the stale grant",
 	);
 
 	const offering = Arr.filter(sessions, ({ requests }) => Arr.some(requests, offersGrant));

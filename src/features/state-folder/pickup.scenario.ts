@@ -8,7 +8,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Call, type Run, Turn, scenario, scripted } from "#devtools/driver/index.ts";
+import { type Call, type Run, Turn, claudeCodeIdentity, scenario, scripted } from "#devtools/driver/index.ts";
 import { entryKind } from "./index.ts";
 
 const terminal = "pickup-root";
@@ -159,8 +159,8 @@ const resume = Effect.fn("resume")(function* (run: Run, work: typeof folder | ty
 	const request = Arr.last(model.asked());
 
 	yield* run.check(
-		Option.exists(request, ({ system }) => Str.includes(`Current session: ${id}`)(system)),
-		`the system prompt identifies ${id} independently of the record`,
+		Option.exists(request, ({ system }) => system === claudeCodeIdentity),
+		`resuming ${id} sends only the Claude OAuth identity`,
 	);
 
 	yield* run.check(
@@ -192,8 +192,8 @@ const compact = Effect.fn("compact")(function* (run: Run, record: string) {
 		const { id } = yield* session(run);
 
 		yield* run.check(
-			Option.exists(next, ({ system }) => Str.includes(`Current session: ${id}`)(system)),
-			`compaction preserves current session identity ${id}`,
+			Option.exists(next, ({ system }) => system === claudeCodeIdentity),
+			`compacting ${id} does not restore the system prompt`,
 		);
 
 		yield* run.check(

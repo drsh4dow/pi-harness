@@ -1,11 +1,10 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Run, Turn, scenario, scripted, wakesWith } from "#devtools/driver/index.ts";
+import { type Run, Turn, claudeCodeIdentity, scenario, scripted, wakesWith } from "#devtools/driver/index.ts";
 import { HookOutput } from "#src/client/agy/index.ts";
 
 const direct = "ultra-a/claude-fable-5-2";
@@ -137,25 +136,9 @@ const setup = Effect.fn("setup")(function* (run: Run) {
 
 const decodeStart = Schema.decodeEffect(Schema.fromJsonString(HookOutput.SessionStart));
 
-const primarySkills = Effect.fn("primarySkills")(function* (run: Run, cwd: string, trusted: boolean) {
+const primary = Effect.fn("primary")(function* (run: Run, cwd: string) {
 	const fs = yield* FileSystem.FileSystem;
-	const override = `${cwd}/.pi/skills/grilling`;
-	const hidden = `${cwd}/.pi/skills/hidden`;
-	const ancestor = `${cwd}/../.agents/skills/ancestor`;
-	const selected = `${cwd}/.pi/extra/selected`;
 
-	yield* fs.makeDirectory(override, { recursive: true });
-	yield* fs.makeDirectory(selected, { recursive: true });
-	yield* fs.writeFileString(`${cwd}/.pi/settings.json`, '{"skills":["./extra"]}');
-	yield* fs.writeFileString(`${selected}/SKILL.md`, "---\nname: selected\ndescription: Project setting.\n---\nCheck.");
-	yield* fs.makeDirectory(hidden, { recursive: true });
-	yield* fs.makeDirectory(ancestor, { recursive: true });
-	yield* fs.writeFileString(`${override}/SKILL.md`, "---\nname: grilling\ndescription: Target override.\n---\nCheck.");
-	yield* fs.writeFileString(
-		`${hidden}/SKILL.md`,
-		"---\nname: hidden\ndescription: Hidden skill.\ndisable-model-invocation: true\n---\nCheck.",
-	);
-	yield* fs.writeFileString(`${ancestor}/SKILL.md`, "---\nname: ancestor\ndescription: Repo skill.\n---\nCheck.");
 	yield* fs.writeFileString(`${cwd}/extra.md`, "---\nname: extra\ndescription: CLI skill.\n---\nCheck.");
 
 	const started = yield* run.exec([
@@ -170,19 +153,7 @@ const primarySkills = Effect.fn("primarySkills")(function* (run: Run, cwd: strin
 	yield* run.check(started.code === 0, `the agy primary started in ${cwd} (${started.output})`);
 
 	const hook = yield* Effect.flatMap(fs.readFileString(`${cwd}/primary-hook.json`), decodeStart);
-	const prompt = hook.injectSteps?.[0]?.systemMessage.systemMessage ?? "";
-
-	yield* run.check(
-		Str.includes("- grilling: Target override.")(prompt) === trusted &&
-			Str.split(prompt, "- grilling:").length === 2 &&
-			!Str.includes("- hidden:")(prompt) &&
-			Str.includes("- ancestor: Repo skill.")(prompt) === trusted &&
-			Str.includes("- selected: Project setting.")(prompt) === trusted &&
-			Str.includes(skill)(prompt) === trusted &&
-			Str.includes("CLI skill.")(prompt) &&
-			Str.includes("- web-docs:")(prompt),
-		`the agy primary uses Pi's project decision (${String(trusted)}), hides explicit-only skills, and keeps CLI and web skills in ${cwd}`,
-	);
+	yield* run.check(hook.injectSteps === undefined, `the agy primary receives no injection in ${cwd}`);
 });
 
 const wakes = wakesWith(Schema.Struct({ name: Schema.String, outcome: Schema.Struct({ status: Schema.String }) }));
@@ -193,55 +164,6 @@ const settled = Effect.fn("settled")(function* (run: Run, name: string) {
 	);
 
 	yield* run.check(wake.details.outcome.status === "done", `${name} settled done (${wake.details.outcome.status})`);
-});
-
-const verify = Effect.fn("verify")(function* (
-	run: Run,
-	{
-		name,
-		trusted,
-		personal,
-		prompt,
-		input,
-	}: {
-		readonly name: string;
-		readonly trusted: boolean;
-		readonly personal: string;
-		readonly prompt: string;
-		readonly input: string;
-	},
-) {
-	const protectedText = [system, addendum, skill];
-	const expected = [personal, profile, user, repo, local, ...(trusted ? protectedText : [])];
-
-	const forbidden = [
-		outside,
-		shadowed,
-		parent,
-		sibling,
-		"<role>",
-		"<project-facts>",
-		"<owner-rules>",
-		...(trusted ? [] : protectedText),
-	];
-
-	const wrong = Arr.filter(expected, (text) => Str.split(prompt, text).length !== 2);
-	const leaked = Arr.filter(forbidden, (text) => Str.includes(text)(`${prompt}\n${input}`));
-	const order = Arr.getSomes(Arr.map([user, repo, local], (text) => Str.indexOf(text)(prompt)));
-
-	yield* run.say({ name, wrong, leaked, order });
-	yield* run.check(
-		wrong.length === 0 && leaked.length === 0,
-		`${name} gets the explicit profile and applicable instructions once and no private notes`,
-	);
-	yield* run.check(
-		Arr.every(order, (index, at) => index > (order[at - 1] ?? -1)),
-		`${name} gets user, repo and local instructions in order`,
-	);
-	yield* run.check(
-		Str.split(input, task).length === 2 && !Str.includes(task)(prompt),
-		`${name} gets the assignment once as input`,
-	);
 });
 
 scenario({
@@ -256,7 +178,6 @@ scenario({
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 			const project = yield* setup(run);
-			const personal = yield* fs.readFileString(`${run.agentDir}/SYSTEM.md`);
 
 			yield* run.root.prompt(parent);
 			yield* settled(run, "sibling");
@@ -266,40 +187,32 @@ scenario({
 
 			for (const target of targets) {
 				const cwd = `${project}/linked/${target}`;
-				const trusted = target === "trusted";
+				const before = script.asked().length;
 
 				yield* run.root.prompt(target);
 				yield* settled(run, `pi ${target}`);
 				yield* settled(run, `acp ${target}`);
 
-				const request = Arr.findLast(
-					script.asked(),
-					({ task: sent, system: text }) => sent === task && Str.includes(cwd)(text),
-				);
-
+				const requests = Arr.drop(script.asked(), before);
+				const workers = Arr.filter(requests, ({ task: sent }) => sent === task);
 				const hook = yield* Effect.flatMap(fs.readFileString(`${cwd}/hook.json`), decodeStart);
-
-				const prompt = Arr.join(
-					Arr.map(hook.injectSteps ?? [], (step) => step.systemMessage.systemMessage),
-					"\n",
-				);
-
 				const input = yield* fs.readFileString(`${cwd}/request.json`);
-				const common = { trusted, personal: Str.trim(personal) };
 
-				yield* run.check(Option.isSome(request), `Pi sent a request in ${cwd}`);
-
-				if (Option.isSome(request)) {
-					yield* verify(run, {
-						...common,
-						name: `pi ${target}`,
-						prompt: request.value.system,
-						input: request.value.task,
-					});
-				}
-
-				yield* verify(run, { ...common, name: `acp ${target}`, prompt, input });
-				yield* primarySkills(run, cwd, trusted);
+				yield* run.check(workers.length === 1, `one direct worker got just the assignment in ${cwd}`);
+				yield* run.check(
+					Arr.every(requests, ({ system: text }) => text === claudeCodeIdentity),
+					`the primary and direct worker sent only the Claude OAuth identity in ${cwd}`,
+				);
+				yield* run.check(hook.injectSteps === undefined, `no ACP worker injection in ${cwd}`);
+				yield* run.check(
+					Str.split(input, task).length === 2 &&
+						!Arr.some(
+							[system, addendum, profile, user, repo, local, outside, shadowed, parent, sibling, skill],
+							(marker) => Str.includes(marker)(input),
+						),
+					`the ACP worker got the assignment once without context in ${cwd}`,
+				);
+				yield* primary(run, cwd);
 			}
 		}),
 });

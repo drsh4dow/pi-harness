@@ -57,14 +57,13 @@ name: ${name}
 description: ${description}
 mainAgent: true
 subagent: false
+excludeDefaultComponents: true
 tools:
 ${Arr.join(
 	Arr.map(tools, (tool) => `  - ${tool}`),
 	"\n",
 )}
 ---
-
-The pi harness injects this agent's instructions when the session starts.
 `,
 });
 

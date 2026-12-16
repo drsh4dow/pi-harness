@@ -6,7 +6,6 @@ import * as Str from "effect/String";
 
 import { type Run, Turn, scenario, scripted, wakesWith } from "#devtools/driver/index.ts";
 import { compactionsIn } from "./session.fixture.ts";
-import { systemPrompt } from "./summary.ts";
 
 const assignment = "Set the alert colour. Ask which one first.";
 const question = "Which colour should I use?";
@@ -16,8 +15,8 @@ const checkpoint = "The work is in progress.";
 
 const worker = scripted({
 	usage: { input: 1_100_000, output: 10 },
-	reply: ({ system, last }) => {
-		if (Str.includes(systemPrompt)(system)) {
+	reply: ({ tools, last }) => {
+		if (tools.length === 0) {
 			return Turn.Text({ text: checkpoint });
 		}
 
@@ -94,6 +93,10 @@ scenario({
 
 			yield* run.say(Arr.map(summaries, ({ summary }) => summary));
 			yield* run.check(summaries.length >= 2, "Pi compacted the worker twice");
+			yield* run.check(
+				Arr.every(worker.asked(), ({ system }) => system === ""),
+				"no worker or compaction system prompt",
+			);
 
 			const received = Arr.findFirst(worker.asked(), ({ last }) => last === verify);
 

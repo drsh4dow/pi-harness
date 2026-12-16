@@ -13,7 +13,7 @@ const repo = `${import.meta.dirname}/../../..`;
 
 const pi = `${repo}/node_modules/.bin/pi`;
 
-const linked = ["skills", "prompts", "instructions", "references", "SYSTEM.md", "bin"];
+const linked = ["skills", "prompts", "instructions", "references", "bin"];
 
 const extensions = ["prompt", "loaded"];
 
@@ -36,7 +36,7 @@ const path = Arr.join(
 	":",
 );
 
-test("in pi on node, the prompt and loaded extensions load, and the request holds SYSTEM.md and the skills list but no guides", () =>
+test("in pi on node, the agent sends tools and the task without system or developer text", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -52,6 +52,8 @@ test("in pi on node, the prompt and loaded extensions load, and the request hold
 			const baseUrl = `http://127.0.0.1:${String(server.port)}/v1`;
 
 			yield* fs.makeDirectory(`${folder}/extensions`);
+			yield* fs.writeFileString(`${folder}/SYSTEM.md`, "Custom instructions.");
+			yield* fs.writeFileString(`${folder}/AGENTS.md`, "Project instructions.");
 			yield* Effect.forEach(linked, (name) => fs.symlink(`${repo}/agent/${name}`, `${folder}/${name}`));
 			yield* Effect.forEach(extensions, (name) =>
 				fs.symlink(`${repo}/agent/extensions/${name}`, `${folder}/extensions/${name}`),
@@ -66,7 +68,16 @@ test("in pi on node, the prompt and loaded extensions load, and the request hold
 			);
 
 			const { code, stderr } = yield* spawned({
-				command: [pi, "--no-session", "--model", "fake/m", "-p", "hi"],
+				command: [
+					pi,
+					"--no-session",
+					"--model",
+					"fake/m",
+					"--append-system-prompt",
+					"Appended instructions.",
+					"-p",
+					"hi",
+				],
 				cwd: folder,
 				env: { PATH: path, HOME: folder, PI_CODING_AGENT_DIR: folder },
 			});
@@ -75,13 +86,8 @@ test("in pi on node, the prompt and loaded extensions load, and the request hold
 
 			expect(stderr).not.toMatch(/Extension error|Bun is not defined|left out of the prompt/u);
 			expect(code).toBe(0);
-			expect(body).toContain("You're my engineering partner.");
-			expect(body).not.toContain("- unslop:");
-			expect(body).toMatch(/<available_skills[^>]*>[\s\S]*\bcouncil\b[\s\S]*<\/available_skills>/u);
-			expect(
-				Arr.filter(["<principles", "<playbooks", "<guides", "<state-file-rules>"], (tag) =>
-					Str.includes(tag)(body),
-				),
-			).toEqual([]);
+			expect(body).toContain('"role":"user"');
+			expect(body).toContain('"name":"read"');
+			expect(body).not.toMatch(/"role":"(?:system|developer)"|instructions\.|<available_skills/u);
 		}).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 	));

@@ -77,10 +77,11 @@ test.each(agentRows)("$name is a main agent, never a subagent, with exactly $hol
 		`name: ${name}`,
 		"mainAgent: true",
 		"subagent: false",
+		"excludeDefaultComponents: true",
 		"",
 	]);
 	expect(Str.split(Str.trimEnd(tools), "\n")).toEqual(Arr.map(listed, (tool) => `  - ${tool}`));
-	expect(body).toContain("injects");
+	expect(body).toBe("");
 });
 
 test("hooks.json runs agy-hook from PATH at session start, before a command, edit or write, and after a read or command", () => {
