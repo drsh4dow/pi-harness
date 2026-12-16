@@ -19,6 +19,8 @@
 		".roo/**",
 		".windsurf/**",
 		"devtools/oxlint/anti-slop/**",
+		"docs/pstack/**",
+		"agent/pstack/**",
 		"herdr/**",
 		"agent/settings.json",
 		"agent/skills/writing-good-tickets/scripts/**",

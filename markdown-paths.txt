@@ -3,6 +3,9 @@ AGENTS.md
 CODING_STANDARDS.md
 GLOSSARY.md
 agent/SYSTEM.md
+agent/worker.md
+docs/pstack/principles/*.md
+docs/pstack/playbooks/*.md
 agent/instructions/*.md
 agent/prompts/*.md
 agent/references/*.md
