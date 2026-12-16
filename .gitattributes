@@ -1,3 +1,5 @@
 agent/**/*.md -linguist-documentation
 agent/skills/dunst/framework/** linguist-generated=true
 agent/skills/dunstify/framework/** linguist-generated=true
+docs/pstack/skills/statechart/scripts/test/**/*.out linguist-generated=true
+docs/pstack/skills/statechart/scripts/test/corpus/*/graph.dot linguist-generated=true
