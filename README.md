@@ -34,10 +34,12 @@ After pulling panel changes, relink each changed mod to reload it. From `~/.conf
 
 ## What reaches the model
 
-| Harness system text | Primary                                                     | Worker                                                |
-| ------------------- | ----------------------------------------------------------- | ----------------------------------------------------- |
-| Native Pi           | `SYSTEM.md`, stock Pi rules and a preference for `codemode` | Stock Pi rules for the tools available to that worker |
-| agy                 | `SYSTEM.md`                                                 | None                                                  |
+| Harness system text | Primary                    | Worker     |
+| ------------------- | -------------------------- | ---------- |
+| Native Pi           | `SYSTEM.md` and tool rules | Tool rules |
+| agy                 | `SYSTEM.md`                | None       |
+
+Native Pi uses stock rules for the available tools and adds “Prefer codemode over multiple tool calls” when `codemode` is available.
 
 Workers get their assignment, not the parent's chat. The primary points workers to [worker.md](agent/worker.md) in the assignment. The harness doesn't inject project instructions, a skills index or worker profile prose. Profile frontmatter selects model, thinking level and read-only status.
 
