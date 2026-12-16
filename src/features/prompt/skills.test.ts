@@ -20,11 +20,31 @@ const shippedSkills = () =>
 		includeDefaults: true,
 	}).skills;
 
-test("the harness ships six skills and the browser fallback, with three explicit-only commands", () => {
+test("the Poteto workflows are available to the model and the three explicit-only commands stay unlisted", () => {
 	const skills = shippedSkills();
 	const shown = Option.getOrElse(skillsSection(skills), () => "");
 	const names = Arr.map(skills, ({ name }) => name);
-	const listed = ["agent-browser", "dunst", "grilling", "writing-good-tickets"];
+
+	const listed = [
+		"agent-browser",
+		"architect",
+		"arena",
+		"benchmark-checklist",
+		"control-cli",
+		"control-ui",
+		"deslop",
+		"dunst",
+		"figure-it-out",
+		"grilling",
+		"interrogate",
+		"no-comments",
+		"show-me-your-work",
+		"swarm",
+		"technical-writing",
+		"unslop",
+		"writing-good-tickets",
+	];
+
 	const explicit = ["dunstify", "grill-with-docs", "writing-good-commits"];
 
 	expect(Arr.sort(names, Str.Order)).toEqual(Arr.sort([...listed, ...explicit], Str.Order));
