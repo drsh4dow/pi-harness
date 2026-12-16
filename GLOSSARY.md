@@ -73,7 +73,6 @@ For entrypoints, features, clients and primitives, see the [layout map](CODING_S
 - **State folder.** `~/.local/state/pi-agent/<project>/<work>/`, selected by the primary only. Its `STATE.md` separates `## Agreement` and amendments from `## Progress`. A **waiting item** is a bullet under `### Waiting on you` in Progress that names what only the human can do.
 - **Steps.** Legacy `## Steps` checklist still shown in Trace. The first open line is current. Avoid “todo list”.
 - **Decision trail.** Decisions with reasons, evidence and results.
-- **Runbook.** Reproducible operational procedure with expected outputs. A person or authorized agent runs only the version a reviewer passed.
 - **Fault.** Fails an acceptance criterion, gate or documented guarantee, lies on a good-faith user's path, or causes irreversible harm. Ordinary outside failures such as network or dependency failures count as user paths.
 - **Known limit.** None of the fault conditions apply. Leave the case unbuilt and reject it loudly rather than answer wrongly.
 - **Debt.** Correct behavior that costs us again at every change or run. A known limit costs nothing until its case occurs. Avoid “tech debt” and “cruft”.
