@@ -44,7 +44,7 @@ const control = "claude control";
 
 const answers = { [writer]: "WRITER-DONE", [reader]: "READER-DONE", [control]: "CONTROL-DONE" };
 
-const skill = "council";
+const skill = "grilling";
 
 const writerTask = Arr.join(
 	[

@@ -84,7 +84,7 @@ Optional, and never binding: the implementer owns the how. Give it when you hold
 
 - The cause you suspect, marked `Hypothesis` with what you saw that points to it.
 - A possible approach and the alternative you would rule out, with the reason.
-- A visual when it shows the idea faster than prose. See [show-me](../show-me/SKILL.md) for examples.
+- A visual when it shows the idea faster than prose.
 
 Name behavior and symbols, not file paths. Finding where a symbol lives is one search.
 

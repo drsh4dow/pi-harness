@@ -15,7 +15,7 @@ pi-harness is a config folder for the [pi](https://github.com/earendil-works/pi)
 - **Independent judgment.** Use `astra` for general engineering, `neon` for deletion and optimization, or `opus` for a fresh review. Choose thinking separately.
 - **Publication.** Workers commit locally. The primary can open a PR and carry out an authorized merge without a second prompt.
 - **Long projects.** The primary can keep what you agreed and where the work stands in a state folder outside the repo. Follow it in Herdr's Trace and Actions panels.
-- **Optional skills.** Skills are tools, not required steps. Name one with `/skill:<name>`, or ask for council when a design deserves independent views.
+- **Optional skills.** Skills are tools, not required steps. Name one with `/skill:<name>`, such as `/skill:grilling` for a planning interview.
 
 ## Install
 
@@ -80,10 +80,6 @@ The primary opens a focused PR and monitors it, addressing failing CI, merge con
 
 For long work, ask the primary to select a state folder under `~/.local/state/pi-agent/<project>/<work>/` with `select_work`, or `ow select_work` on an ACP root. Its `STATE.md` keeps `## Agreement`, what you settled and amended, apart from `## Progress`, where the work stands. To resume, ask it to select the same folder in resume mode and read the record.
 
-### Make it explain itself
-
-`/skill:wait-what` restates the last reply in plain words. `/skill:unslop` rewrites any text so it stops reading like a machine wrote it.
-
 ## What you see
 
 ### Every helper agent, and what it read
@@ -117,7 +113,6 @@ Each card is one bullet under `### Waiting on you` in the `## Progress` section 
 | "How does the retry queue work?"                              | Answers from the code, and changes nothing                                  |
 | "Why does checkout retry three times?"                        | Answers from git history and the other evidence it can reach                |
 | "Review PR #123"                                              | Reports what it finds, or that it found nothing                             |
-| "/skill:council Should export be CSV or a report link?"       | Fresh astra, neon and opus workers answer alone, then the primary decides   |
 | "/skill:grill-with-docs I want to add team billing"           | Interviews you, and updates the glossary as terms settle                    |
 | "Build tickets #43 to #47. I'm going to bed, run until done." | Drives the tickets to pull requests, and merges none without you            |
 | "Catch me up"                                                 | What changed since your last message, and every call that waits on you      |

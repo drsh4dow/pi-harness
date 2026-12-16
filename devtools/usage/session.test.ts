@@ -5,7 +5,6 @@ import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 
-import type { GuideEvent } from "./events.ts";
 import { type GuideOnDisk, libraryOf } from "./guides.ts";
 import { factsOf, startOf } from "./session.ts";
 
@@ -109,15 +108,6 @@ const loadedIn = (entries: ReadonlyArray<Entry>) => {
 	return Arr.map([...loaded], ([guide, by]) => `${guide.name} by ${by}`);
 };
 
-const eventsIn = (entries: ReadonlyArray<Entry>) => {
-	const events = Option.match(factsFor(entries), {
-		onNone: () => new Set<GuideEvent>(),
-		onSome: (facts) => facts.events,
-	});
-
-	return Arr.map([...events], ({ name }) => name);
-};
-
 const joined = (lines: ReadonlyArray<string>) => Arr.join(lines, "\n");
 const first = (lines: ReadonlyArray<string>, count: number) => joined(Arr.take(lines, count));
 const after = (lines: ReadonlyArray<string>, count: number) => joined(Arr.drop(lines, count));
@@ -209,22 +199,15 @@ test("a session lists the principles, playbooks and skills its system prompt nam
 	]);
 });
 
-const started: ToolUse = ["delegate", { group: "audit", message: "m" }];
-const continued: ToolUse = ["delegate", { group: "audit", continues: "delegate-1" }];
+test("delegate calls in codemode keep starts distinct from continuations", () => {
+	const started: ToolUse = ["delegate", { message: "m" }];
+	const continued: ToolUse = ["delegate", { continues: "delegate-1" }];
 
-test("a continuation is not a new delegate", () => {
-	expect(eventsIn([calls(started, started, continued)])).toEqual([]);
-});
-
-test("delegates a codemode script started count as delegate calls and fire the swarm event", () => {
 	const facts = Option.getOrThrow(
-		factsFor([calls(["codemode", { code: "fan out" }]), codemodeResult(started, started, started)]),
+		factsFor([calls(["codemode", { code: "fan out" }]), codemodeResult(started, continued)]),
 	);
 
-	expect([facts.delegateCalls.length, Arr.map([...facts.events], ({ name }) => name)]).toEqual([
-		3,
-		["group of 3+ workers"],
-	]);
+	expect(Arr.map(facts.delegateCalls, ({ continues }) => continues)).toEqual([false, true]);
 });
 
 test("a session file's name, as pi writes it, gives the time the session started", () => {

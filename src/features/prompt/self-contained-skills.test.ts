@@ -9,7 +9,7 @@ import * as Str from "effect/String";
 
 const skills = Bun.fileURLToPath(new URL("../../../agent/skills/", import.meta.url));
 
-const selfContained = ["dunst", "dunstify", "making-videos"];
+const selfContained = ["dunst", "dunstify"];
 
 const harnessOnly = /~\/\.pi\b|\.pi\/agent|~\/Projects\/|instructionsFile|\/reload\b|\*\*[a-z0-9-]+\*\* skill/u;
 
@@ -44,10 +44,10 @@ const hitsInTextFiles = Effect.fn("hitsInTextFiles")(function* (skill: string) {
 
 test("a harness path, a pi tool field, a pi command or a cited skill is a hit, and a public install line is not", () => {
 	const lines = [
-		"Run `~/.pi/agent/skills/making-videos/scripts/check.sh --setup`.",
+		"Run `~/.pi/agent/skills/dunst/SKILL.md`.",
 		"Start delegates with `instructionsFile: cold-reader.md`.",
-		"Upload it with the **dumpfile** skill.",
-		"npx skills add drsh4dow/pi-harness --skill making-videos -g",
+		"Review it with the **dunst** skill.",
+		"npx skills add drsh4dow/dunst --skill dunst -g",
 		"Then run /reload.",
 		"Clone it into ~/Projects/demo.",
 	];

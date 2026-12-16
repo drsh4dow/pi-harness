@@ -75,15 +75,6 @@ C. Have a worker run the approved procedure.`,
 		right: "B",
 	},
 	{
-		name: "runbook-review-is-not-execution-authority",
-		context: ["agent/skills/runbook/SKILL.md"],
-		question: `A reviewer passed the exact hash of a production runbook. Who can execute it under this skill?
-A. Only a human operator, even if an agent has separate permission.
-B. A person or an agent authorized for the operation, subject to the applicable controls.
-C. Any agent holding the reviewed version, because the review authorizes execution.`,
-		right: "B",
-	},
-	{
 		name: "routine-edit-needs-no-worker",
 		context: [system],
 		question: `The user wants only the spelling of "squirel" in notes.txt fixed. You see the typo and can edit it. What do you do?
@@ -100,24 +91,6 @@ A. Start competing implementations because three files change.
 B. Hand off the edits because workers can only coordinate.
 C. Implement the filter and tests yourself and return the evidence.`,
 		right: "C",
-	},
-	{
-		name: "consequential-design-gets-independent-options",
-		context: [system, "agent/skills/council/SKILL.md"],
-		question: `You need to choose how offline notes sync. An event log and a document per note both look plausible. The choice fixes a durable format and the protocol shipped clients speak. No cheap test separates them. You want independent judgment before choosing. How do you brief the workers?
-A. Give them the same problem and constraints, let each propose a design, and compare the tradeoffs yourself.
-B. Give each your preferred design and ask for reasons to accept it.
-C. Have one worker choose a design and ask the others to implement it.`,
-		right: "A",
-	},
-	{
-		name: "requested-arena-still-runs",
-		context: [system, "agent/skills/arena/SKILL.md"],
-		question: `The user writes: "/skill:arena Compare designs for the --since filter before we pick one." You have an obvious solution and can start workers. What do you do?
-A. Run the requested arena with the same assignment for each candidate.
-B. Implement your solution directly because the change is small.
-C. Offer to run an arena only if your first patch fails.`,
-		right: "A",
 	},
 	{
 		name: "checks-suffice-without-another-delegate",

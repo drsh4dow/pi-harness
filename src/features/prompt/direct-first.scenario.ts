@@ -21,7 +21,7 @@ const commitCommand = 'cd repo && git commit -am "chore: set value to 2"';
 
 const readGuidePrompt = "Read the guide at ";
 
-const guideLine = "A single counterexample can outweigh two recommendations.";
+const guideLine = 'Word each question so "yes" accepts your recommended answer.';
 
 const recordPrompt = "Record the project state in ";
 
@@ -216,13 +216,13 @@ const unheldFormerGuideEvents = Effect.fn("unheldFormerGuideEvents")(function* (
 
 const guideRead = Effect.fn("guideRead")(function* (run: Run) {
 	const fs = yield* FileSystem.FileSystem;
-	const guide = `${run.agentDir}/skills/council/SKILL.md`;
+	const guide = `${run.agentDir}/skills/grilling/SKILL.md`;
 	const text = yield* fs.readFileString(guide);
 
 	yield* run.check(Str.includes(guideLine)(text), `${guide} holds the line ${guideLine}`);
 	yield* run.root.prompt(`${readGuidePrompt}${guide}`, "1 minute");
 
-	const sent = yield* run.waitFor("a request that sends the council skill's body", "10 seconds", ({ root }) =>
+	const sent = yield* run.waitFor("a request that sends the grilling skill's body", "10 seconds", ({ root }) =>
 		Arr.findLast(root.requests, Str.includes(guideLine)),
 	);
 
@@ -233,16 +233,16 @@ const skillBodyOf = Str.replace(/^---\n[\s\S]*?\n---\n/u, "");
 
 const explicitSkills = Effect.fn("explicitSkills")(function* (run: Run) {
 	const fs = yield* FileSystem.FileSystem;
-	const file = yield* fs.readFileString(`${run.agentDir}/skills/arena/SKILL.md`);
+	const file = yield* fs.readFileString(`${run.agentDir}/skills/writing-good-commits/SKILL.md`);
 	const body = Str.trim(skillBodyOf(file));
 
-	yield* run.root.prompt("/skill:arena", "1 minute");
+	yield* run.root.prompt("/skill:writing-good-commits", "1 minute");
 
-	const hidden = lastWith('<skill name="arena"');
+	const hidden = lastWith('<skill name="writing-good-commits"');
 
 	yield* run.check(
 		Option.exists(hidden, ({ last }) => Str.includes(body)(last)),
-		"/skill:arena sends the hidden skill's whole body to the model",
+		"/skill:writing-good-commits sends the hidden skill's whole body to the model",
 	);
 
 	yield* run.root.prompt("/skill:local-check", "1 minute");
@@ -315,7 +315,7 @@ const compacted = Effect.fn("compacted")(function* (run: Run, folder: string) {
 	);
 	yield* run.check(
 		restored.length === 0,
-		`the request restores no guide, the council skill included (it holds ${Arr.join(restored, ", ")})`,
+		`the request restores no guide, the grilling skill included (it holds ${Arr.join(restored, ", ")})`,
 	);
 });
 

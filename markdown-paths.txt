@@ -7,8 +7,7 @@ agent/instructions/*.md
 agent/prompts/*.md
 agent/references/*.md
 agent/skills/*
-.pi/skills/*
-src/features/web/*/SKILL.md
+src/features/web/agent-browser/SKILL.md
 src/features/web/agent-browser/UPSTREAM.md
 src/features/prompt/agy/*.md
 src/features/prompt/references-fixture/*

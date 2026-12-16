@@ -378,7 +378,7 @@ test("PostToolUse labels user, project and web skills from the transcript and su
 			const read = { name: "read_file", args: { Path: skill } };
 			const skillRead = numbered(agentFiles["skills/tdd/SKILL.md"]);
 			const webFolder = yield* Effect.fromOption(Arr.head(webSkillPaths));
-			const webSkill = `${webFolder}/web-docs/SKILL.md`;
+			const webSkill = `${webFolder}/agent-browser/SKILL.md`;
 			const webSkillText = yield* fs.readFileString(webSkill);
 			const webSkillRead = numbered(webSkillText);
 
@@ -397,11 +397,11 @@ test("PostToolUse labels user, project and web skills from the transcript and su
 				(text) => decodeContext(text),
 			);
 
-			const available = { skill: 5, principle: 0, playbook: 0 };
+			const available = { skill: 3, principle: 0, playbook: 0 };
 			const user: Loaded = { kind: "skill", name: "verify", path: project, state: "full", by: "person" };
 			const loaded: Loaded = { kind: "skill", name: "tdd", path: skill, state: "full", by: "agent" };
 
-			const webLoaded: Loaded = { kind: "skill", name: "web-docs", path: webSkill, state: "full", by: "agent" };
+			const webLoaded: Loaded = { kind: "skill", name: "agent-browser", path: webSkill, state: "full", by: "agent" };
 
 			expect({ answers, targets }).toEqual({ answers: ["{}", "{}", "{}", "{}"], targets: ["terminal.label t1"] });
 			expect(contexts).toEqual([

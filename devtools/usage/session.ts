@@ -3,20 +3,11 @@ import { type ToolCall, contentText } from "@earendil-works/pi-ai";
 import { type FileEntry, parseSessionEntries } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { unescaped } from "#src/primitives/text.ts";
-import {
-	type Call,
-	type DelegateCall as GateDelegateCall,
-	type GuideEvent,
-	callOf,
-	delegateCallOf,
-	editedPaths,
-	firedBy,
-	firedByDelegates,
-	stringArg,
-} from "./events.ts";
+import { type Call, type GuideEvent, callOf, editedPaths, firedBy, stringArg } from "./events.ts";
 import type { GuideOnDisk, Library } from "./guides.ts";
 import { type Offer, type Role, noOffer, offerOf } from "./offer.ts";
 
@@ -24,7 +15,9 @@ export type Scope = "product" | "harness" | "trial";
 
 type LoadedBy = "lines" | "path";
 
-interface DelegateCall extends GateDelegateCall {
+interface DelegateCall {
+	readonly role: string | undefined;
+	readonly continues: boolean;
 	readonly model: string | undefined;
 	readonly instructionsFile: string | undefined;
 }
@@ -133,11 +126,17 @@ const see = (scan: Scan, shown: string) => {
 	}
 };
 
+const roleOf = stringArg("role");
+const continuesOf = Schema.decodeUnknownOption(Schema.Struct({ continues: Schema.optional(Schema.Unknown) }));
 const modelOf = stringArg("model");
 const instructionsFileOf = stringArg("instructionsFile");
 
 const delegateOf = (args: ToolCall["arguments"]): DelegateCall => ({
-	...delegateCallOf(args),
+	role: roleOf(args),
+	continues: Option.exists(
+		continuesOf(args),
+		({ continues }) => continues !== undefined && continues !== null && continues !== "",
+	),
 	model: modelOf(args),
 	instructionsFile: instructionsFileOf(args),
 });
@@ -244,7 +243,7 @@ const factsFrom = (scan: Scan): SessionFacts => {
 		scope: scopeOf(scan.header.cwd),
 		listed,
 		loaded: loadedOf(scan),
-		events: new Set([...scan.events, ...firedByDelegates(scan.delegateCalls)]),
+		events: scan.events,
 		delegateCalls: scan.delegateCalls,
 	};
 };

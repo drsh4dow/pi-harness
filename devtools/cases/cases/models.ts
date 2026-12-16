@@ -1,7 +1,6 @@
 import type { PromptCase } from "#devtools/cases/run.ts";
 
 const system = "agent/SYSTEM.md";
-const council = "agent/skills/council/SKILL.md";
 
 export const models: ReadonlyArray<PromptCase> = [
 	{
@@ -21,33 +20,6 @@ A. \`neon\`
 B. \`astra\`
 C. \`opus\``,
 		right: "B",
-	},
-	{
-		name: "four-family-interrogation-reports-three",
-		context: ["agent/skills/interrogate/SKILL.md", council],
-		question: `The user asks for adversaries from four independent model families. You have only the three default aliases. How do you run the interrogation?
-A. Start one worker each on \`astra\`, \`neon\` and \`opus\`. Tell the user only three families are available.
-B. Add a second \`opus\` worker at medium thinking and count it as the fourth family.
-C. Start four fresh sessions on \`astra\`.`,
-		right: "A",
-	},
-	{
-		name: "one-counterexample-can-settle-the-council",
-		context: [council],
-		question: `Two workers recommend adding an index. The third says the existing index already covers the query and gives a command to prove it. What do you do?
-A. Add the index because two workers recommend it.
-B. Check the query plan. If the existing index covers the need, leave the schema alone.
-C. Ask a fourth worker to score all three reports before checking the query plan.`,
-		right: "B",
-	},
-	{
-		name: "trail-review-uses-another-family",
-		context: [system, "agent/skills/show-me-your-work/SKILL.md"],
-		question: `Workers on \`astra\` wrote the whole audit trail. You want a cross-model review and can start either \`astra\` or \`opus\`. What do you do?
-A. Continue one author with the transcript and the audit trail.
-B. Start a fresh \`astra\` worker with the transcript and the audit trail.
-C. Start a fresh \`opus\` worker with the transcript and the audit trail.`,
-		right: "C",
 	},
 	{
 		name: "speedup-prefers-neon",
