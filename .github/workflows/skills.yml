@@ -4,6 +4,7 @@ on:
    pull_request:
       paths:
          - "agent/skills/**"
+         - "docs/pstack/skills/**"
          - "skills-lock.json"
          - "devtools/gates/dunst.test.ts"
          - "src/features/web/**/SKILL.md"
@@ -16,6 +17,7 @@ on:
       branches: [main]
       paths:
          - "agent/skills/**"
+         - "docs/pstack/skills/**"
          - "skills-lock.json"
          - "devtools/gates/dunst.test.ts"
          - "src/features/web/**/SKILL.md"
