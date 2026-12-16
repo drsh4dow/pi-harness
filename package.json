@@ -57,76 +57,7 @@
 		"typebox": "1.4.8",
 		"typescript": "7.0.2"
 	},
-	"checkInputs": {
-		"lint": [
-			"src",
-			"devtools",
-			"agent/extensions",
-			"agent/bin",
-			"bun.lock",
-			"patches",
-			".gitignore",
-			"oxlint.config.ts",
-			"oxlint-effect.json",
-			"tsconfig.json"
-		],
-		"boundaries": [
-			"src",
-			"devtools",
-			"agent/extensions",
-			"agent/bin",
-			"bun.lock",
-			".gitignore",
-			".dependency-cruiser.json",
-			"tsconfig.json"
-		],
-		"sg": [
-			"src",
-			"devtools",
-			"agent/extensions",
-			"agent/bin",
-			"bun.lock",
-			".gitignore",
-			"sgconfig.yml"
-		],
-		"width": [
-			"src",
-			"devtools",
-			"agent/extensions",
-			"agent/bin",
-			"bun.lock",
-			".gitignore",
-			"size-limits.txt"
-		],
-		"knip": [
-			"src",
-			"devtools",
-			"agent/extensions",
-			"agent/bin",
-			"bun.lock",
-			".gitignore",
-			"knip.jsonc",
-			"tsconfig.json",
-			".github",
-			".githooks",
-			".dependency-cruiser.json",
-			"oxlint.config.ts",
-			"oxlint-effect.json",
-			".oxfmtrc.json",
-			"bunfig.toml",
-			"sgconfig.yml"
-		],
-		"expiry": [
-			"size-limits.txt",
-			"oxlint.config.ts"
-		],
-		"registry": [
-			"devtools/cases/cases",
-			"devtools/gates/registry.ts",
-			".oxfmtrc.json",
-			"bun.lock"
-		]
-	},
+	"checkReceipts": false,
 	"patchedDependencies": {
 		"pi-antigravity-acp@0.2.2": "patches/pi-antigravity-acp@0.2.2.patch"
 	},

@@ -2,7 +2,9 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import type * as PlatformError from "effect/PlatformError";
+import * as Predicate from "effect/Predicate";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { git } from "#src/client/git/index.ts";
@@ -57,6 +59,16 @@ export const entriesAt =
 	(paths: ReadonlyArray<string>) =>
 		gitAt(["ls-tree", "--full-tree", tree, "--", ...paths], { cwd: root });
 
+const optOut = Schema.Struct({ checkReceipts: Schema.Literal(false) }).pipe(Schema.fromJsonString, Schema.decodeOption);
+
+const receiptsEnabled = (root: string) =>
+	Effect.flatMap(FileSystem.FileSystem, (fs) =>
+		Effect.match(fs.readFileString(`${root}/package.json`), {
+			onFailure: (error) => Predicate.isTagged(error.reason, "NotFound"),
+			onSuccess: (text) => Option.isNone(optOut(text)),
+		}),
+	);
+
 const locate = [
 	"rev-parse",
 	"--path-format=absolute",
@@ -83,6 +95,10 @@ export const worktreeAt = (
 			}
 
 			const [root, prefix = "", index = "", repo = ""] = Str.split(found.value, "\n");
+
+			if (!(yield* receiptsEnabled(root))) {
+				return Option.none();
+			}
 
 			const tree = yield* treeOf({ root, index });
 

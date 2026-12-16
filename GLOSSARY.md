@@ -163,7 +163,7 @@ Terms for what an agent keeps when pi compacts its session.
 
 Terms for the check and queue commands.
 
-- **Receipt.** The record of a check that passed on one tree, with what it printed, which the same command on the same tree prints instead of running again. A check with **check inputs** keys its receipt on those inputs, so an edit outside them reuses it.
+- **Receipt.** The record of a check that passed on one tree, with what it printed, which the same command on the same tree prints instead of running again. A check with **check inputs** keys its receipt on those inputs, so an edit outside them reuses it. `"checkReceipts": false` in the worktree root's `package.json` opts the whole repo out of splitting checks, reading receipts and recording them. Checks still take slots and workers still run them at lower priority.
 - **Check inputs.** The paths a gate reads, listed for its script in `package.json`, which always counts too. A script with no list keys on the whole tree.
 - **Worktree.** Where a check ran: one checkout of a repository, and the tree it would commit with every tracked, edited and untracked file added. Worktrees of one repository share receipts, and separate clones do not.
 - **Caller in line.** A process in a queue, waiting for one of its places or holding one, known by its pid, its command and its folder. The code calls it `Holder`, which is not the owned-work **Holder**.

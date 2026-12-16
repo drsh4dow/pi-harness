@@ -69,6 +69,7 @@ const rootCalls: ReadonlyArray<Call> = [
 	bash("make test"),
 	bash("make test"),
 	bash(concurrent),
+	bash('cd "$HOME/no-receipts" && make test && make test'),
 	bash(probe),
 	codemode,
 	{ name: "watch", input: { name: receiptWatch, command: "make test" } },
@@ -153,6 +154,12 @@ const seeded = (run: Run) =>
 
 		yield* run.exec(["git", "init", "-q"]);
 		yield* fs.writeFileString(`${Str.trim(output)}/Makefile`, makefile);
+
+		const optedOut = `${run.home}/no-receipts`;
+
+		yield* run.exec(["git", "init", "-q", optedOut]);
+		yield* fs.writeFileString(`${optedOut}/package.json`, '{"checkReceipts":false}');
+		yield* fs.writeFileString(`${optedOut}/Makefile`, 'test:\n\t@echo run >> "$(HOME)/fresh"\n');
 	});
 
 const settled = (run: Run) =>
@@ -237,6 +244,9 @@ scenario({
 			const [first = "", second = "", together = ""] = outputsOf(root.entries, "bash");
 			const runs = yield* fs.readFileString(`${run.home}/runs`);
 			const workerRuns = outputsOf(worker.entries, "bash");
+			const fresh = yield* fs.readFileString(`${run.home}/fresh`);
+
+			yield* run.check(fresh === "run\nrun\n", "both make tests ran in the repo that opted out of receipts");
 
 			yield* judged(run, {
 				first,
