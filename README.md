@@ -1,35 +1,16 @@
 # pi-harness
 
-**A coding agent that works directly and brings in help when useful.**
-
-pi-harness is a config folder for the [pi](https://github.com/earendil-works/pi) coding agent, plus panels for the [Herdr](https://herdr.dev/) terminal app. The primary agent can edit, check and commit changes itself. It can also ask workers for independent reviews or split up a larger project.
+A personal [Pi](https://github.com/earendil-works/pi) configuration with worker sessions and [Herdr](https://herdr.dev/) panels. Tested only on Linux. Changes may break existing setups.
 
 > [!WARNING]
-> This repo is my personal agent setup, tested only on Linux. I do not guarantee compatibility with other systems or non-breaking changes.
->
-> The primary follows [SYSTEM.md](agent/SYSTEM.md), which permits reversible external actions without asking. Review it before connecting tools or credentials.
-
-![A finished run in Herdr. On the left, the agent's report. On the right, the Trace panel with the work's progress.](docs/media/hero.png)
-
-- **Direct work.** Astra is the default primary. Workers get their assignment, not the parent’s chat or automatic project instructions.
-- **Independent judgment.** Use `astra` for general engineering, `neon` for deletion and optimization, or `opus` for a fresh review. Choose thinking separately.
-- **Publication.** Workers commit locally. The primary can open a PR and carry out an authorized merge without a second prompt.
-- **Long projects.** The primary can keep what you agreed and where the work stands in a state folder outside the repo. Follow it in Herdr's Trace and Actions panels.
-- **Skills.** The primary routes tasks to the workflows in its prompt. Request a skill with `/skill:<name>`, such as `/skill:grilling` for a planning interview.
+> [Settings](agent/settings.json) trust projects by default. [SYSTEM.md](agent/SYSTEM.md) lets the primary take reversible external actions without asking. Review both before connecting tools or credentials. Read-only workers lose edit, write and delegation tools, but their shell can still write.
 
 ## Install
 
-You need Linux, because helper agents run in systemd user slices, plus [Herdr](https://herdr.dev/), [bun](https://bun.sh/) and pi:
+You need Linux with systemd user slices, Herdr and [Bun](https://bun.sh/). Quit Pi and back up any existing `~/.pi` first (`mv -T ~/.pi ~/.pi.bak` with an unused backup name).
 
 ```bash
 bun add -g @earendil-works/pi-coding-agent
-```
-
-For the `neon` alias, install the Antigravity CLI (`agy`) on your `PATH`. The harness runs Gemini 4 Neon through agy and checks usage before starting a worker.
-
-If you already have a `~/.pi`, move it aside with `mv ~/.pi ~/.pi.bak`. Then:
-
-```bash
 git clone https://github.com/drsh4dow/pi-harness.git ~/.pi
 cd ~/.pi && bun install
 mkdir -p ~/.config/herdr-app/mods ~/.config/herdr-app/layouts
@@ -38,103 +19,33 @@ cp ~/.pi/herdr/layouts/pi-harness.json ~/.config/herdr-app/layouts/
 herdr-app do layout.switch --name pi-harness  # with Herdr open
 ```
 
-Open a tab in Herdr, run `pi`, and type `/login` once to connect a subscription or an API key.
+In a Herdr tab, run `pi` and use `/login`. Astra is the default. Worker aliases are `astra`, `opus` and `neon`. For `neon`, install the Antigravity CLI (`agy`) on your `PATH` and log in. The harness checks agy usage before starting a Neon worker.
 
-Herdr doesn't reload a linked panel when its files change. After a `git pull` that changes one, relink it: `cd ~/.config/herdr-app/mods && ln -s ~/.pi/herdr/mods/<mod> .<mod>.new && mv -T .<mod>.new <mod>`.
+After pulling panel changes, relink each changed mod to reload it. From `~/.config/herdr-app/mods`, run `ln -s ~/.pi/herdr/mods/<mod> .<mod>.new && mv -T .<mod>.new <mod>`, replacing `<mod>` with the directory name.
 
-### Design with Dunst
+**Migrating from pi-setup?** The old history ends at `v1-final`. To stay on it, run `git remote set-branches --add origin v1 && git fetch origin && git branch -u origin/v1 main` in the old checkout before pulling. To switch, remove the old `~/.config/mise/conf.d/pi-setup-*` links and follow Install. Restore `agent/auth.json` and `agent/sessions/` from your backup to keep logins and history.
 
-Pi ships [Dunst](https://github.com/drsh4dow/dunst) for everyday design, implementation and review, including in projects that haven't adopted Dunst. Ask a design question or use `/skill:dunst` to request it explicitly. Use `/skill:dunstify` to create or migrate a repo. For a repo that already follows Dunst, use `/skill:dunstify maintain` to check for drift or review upstream changes. Both skills load from this checkout, with no setup, network fetch or global skills directory.
+## Using the harness
+
+- **Workers.** Click a worker, server or watch in Herdr to see its terminal. Skills shows what each agent loaded. Workers commit locally. The primary can open PRs and run an authorized `gh pr merge` without a second Pi prompt. The harness passes merge arguments through unchanged. GitHub repository rules still apply.
+- **Sessions.** `/fork` and `/clone` open a copy in a new tab without stopping the original. `/usage` shows account usage. `/account <name>` switches Claude accounts. Hover over the status bar cost for a breakdown including workers, at model list prices plus Exa charges.
+- **Long tasks.** Ask the primary to select `<project>/<work>` with `select_work` (`ow select_work` on agy). To pick up in another session, resume the same folder. `~/.local/state/pi-agent/<project>/<work>/STATE.md` separates `## Agreement` from `## Progress`. Trace shows progress and any `decisions.tsv` entries. Actions shows one card per bullet under `### Waiting on you` in Progress.
+- **Skills.** Request a skill with `/skill:<name>`. Use `/skill:dunst` for design, implementation or review, `/skill:dunstify` to adopt [Dunst](https://github.com/drsh4dow/dunst), or `/skill:dunstify maintain` to check for drift. Both ship locally. The 35 [pstack workflows](docs/pstack/skills) link into `agent/skills/` with `disable-model-invocation: true`. The [principles](docs/pstack/principles) and [playbooks](docs/pstack/playbooks) are files under `~/.pi/agent/pstack/`, not skills.
 
 ## What reaches the model
 
-Pi sends tool definitions separately from system text. It still records structured prompt sections locally, including project context, skills and tool guidelines. These aren’t the outgoing prompt. Run `bun run prompts` to inspect `system-prompts.md` in this checkout. Claude subscription requests retain the provider’s required Claude Code identity. For agy the report covers the harness hook, not the provider’s internal prompt.
+| Harness system text | Primary                                                     | Worker                                                |
+| ------------------- | ----------------------------------------------------------- | ----------------------------------------------------- |
+| Native Pi           | `SYSTEM.md`, stock Pi rules and a preference for `codemode` | Stock Pi rules for the tools available to that worker |
+| agy                 | `SYSTEM.md`                                                 | None                                                  |
 
-## Work with it
+Workers get their assignment, not the parent's chat. The primary points workers to [worker.md](agent/worker.md) in the assignment. The harness doesn't inject project instructions, a skills index or worker profile prose. Profile frontmatter selects model, thinking level and read-only status.
 
-### Start with a plan
+Pi sends tool definitions separately. Claude subscriptions retain the provider's required Claude Code identity. Run `bun run prompts` to inspect `system-prompts.md` without calling a model. For agy, this captures only the harness hook, not agy's internal prompt.
 
-```text
-Add rate limiting to POST /links. Sharpen the premise and propose a plan.
-```
+## Contributing
 
-The agent can challenge the premise, and it brings you the product choices that are yours, each with its recommendation.
-
-### Let it run
-
-```text
-1. agree. 2. agree. Run autonomously until done, and dogfood it.
-```
-
-Workers have separate sessions. The primary points each worker to [worker.md](agent/worker.md) in its assignment. The harness restricts worker tools by level and read-only status.
-
-### Review through pull requests
-
-```text
-Open a PR against main and see it through.
-```
-
-The primary opens a focused PR and monitors it, addressing failing CI, merge conflicts and review comments until the PR is ready. If you authorize a merge, the primary can run `gh pr merge` without a second prompt from pi. The harness passes the arguments through unchanged. GitHub still enforces its repository rules.
-
-### Hand off to a fresh session
-
-For long work, ask the primary to select a state folder under `~/.local/state/pi-agent/<project>/<work>/` with `select_work`, or `ow select_work` on an ACP root. Its `STATE.md` keeps `## Agreement`, what you settled and amended, apart from `## Progress`, where the work stands. To resume, ask it to select the same folder in resume mode and read the record.
-
-## What you see
-
-### Every helper agent, and what it read
-
-![The Agents list nests two helper agents under the main one. The Skills panel lists what each one read.](docs/media/skills.png)
-
-Each helper agent, dev server and test run gets its own terminal, listed under the agent that started it. Click one to watch it work. The Skills panel shows which skills each agent loaded, in the order it read them. Sessions from before the guide retirement also show the principles and playbooks they loaded.
-
-### Progress and the decision trail
-
-The Trace panel, in the screenshot at the top, shows `## Progress` from the work's `STATE.md`. When the work keeps a `decisions.tsv`, each decision shows below with its reason and evidence.
-
-### What waits on you
-
-![The Actions panel shows one card: the call, the agent's pick, what it changes, and what you could say instead.](docs/media/actions.png)
-
-Each card is one bullet under `### Waiting on you` in the `## Progress` section of the work's `STATE.md`, titled with its bold lead or its first line. The badge on the Actions button counts the cards.
-
-### Commands
-
-- The status bar shows what the tab spent, helper agents included: models at API list prices, Exa at what it billed. Hover it for each one's share.
-- `/fork` and `/clone` copy the session into a new tab, and the original keeps running.
-- `/usage` shows each account's usage, and `/account <name>` moves the session to another account.
-
-## Ask for anything
-
-| Say                                                           | What happens                                                                |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| "Fix this bug: splitCents(100, 3) loses a cent"               | Fixes it and runs a check that tells the broken behavior from the fixed one |
-| "Add CSV export to the invoices page"                         | Builds it, and splits it among workers only when that helps                 |
-| "How does the retry queue work?"                              | Answers from the code, and changes nothing                                  |
-| "Why does checkout retry three times?"                        | Answers from git history and the other evidence it can reach                |
-| "Review PR #123"                                              | Reports what it finds, or that it found nothing                             |
-| "/skill:grill-with-docs I want to add team billing"           | Interviews you, and updates the glossary as terms settle                    |
-| "Build tickets #43 to #47. I'm going to bed, run until done." | Drives the tickets to pull requests, and merges none without you            |
-| "Catch me up"                                                 | What changed since your last message, and every call that waits on you      |
-
-For a small change, just say it: "rename `fetchUser` to `loadUser`".
-
-## Coming from pi-setup
-
-pi-harness took over the pi-setup repo with a new history. pi-setup's last commit lives on as the `v1` branch and the `v1-final` tag. A fork of pi-setup is unaffected.
-
-- **Stay on pi-setup.** In `~/.pi`, run `git remote set-branches --add origin v1 && git fetch origin && git branch -u origin/v1 main` before you pull again. Your checkout and your commits stay as they are, and later pulls on `main` follow `v1`.
-- **Switch to pi-harness.** Quit pi, move the old folder aside with `mv -T ~/.pi ~/.pi-setup`, then follow Install. After the clone, keep your logins and history with `cp -r ~/.pi-setup/agent/{auth.json,sessions} ~/.pi/agent/`. To keep your old settings in place of the tracked `agent/settings.json`, copy `~/.pi-setup/agent/settings.json` too. pi-setup ran pi through mise links into the old folder, so delete them with `rm ~/.config/mise/conf.d/pi-setup-*` and install pi again.
-
-`mv -T` stops when `~/.pi-setup` already holds files. Pick another name and use it in the copy commands too. If a pull already moved `~/.pi` to pi-harness, `git reflog` shows the commit it left.
-
-## Inside the repo
-
-- `agent/skills/` holds optional skills.
-- `agent/SYSTEM.md` is the primary's only harness system text, including on agy. The [pstack references](docs/pstack) are available under `~/.pi/agent/pstack/` by file path, not as skills. Worker profiles select the model, thinking level and read-only status; their prose is not sent.
-- `agent/extensions/`, `agent/bin/` and `src/` hold the TypeScript extensions and commands.
-- `herdr/mods/` holds the Herdr panels, and `herdr/layouts/` the layout that places them.
-- `GLOSSARY.md` defines the terms, and `CODING_STANDARDS.md` holds the rules for working on this repo.
+Read [AGENTS.md](AGENTS.md), [coding standards](CODING_STANDARDS.md) and the [glossary](GLOSSARY.md). Run `bun run check` before every push.
 
 ### Refresh the installed Dunst skills
 
