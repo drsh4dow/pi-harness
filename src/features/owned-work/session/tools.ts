@@ -78,7 +78,8 @@ const delegateTool = (runtime: Runtime, place: Place) =>
 	({
 		name: "delegate",
 		label: "delegate",
-		description: "Start a worker on one task. It wakes you with its answer.",
+		description:
+			"Start or resume a worker in a separate session. Returns a handle immediately. The answer arrives when the worker finishes.",
 		promptGuidelines: delegateGuidelines,
 		parameters: delegateParams,
 		outputSchema: HandleOut,
@@ -111,7 +112,7 @@ const serveTool = (runtime: Runtime) =>
 		name: "serve",
 		label: "serve",
 		description:
-			"Start a long-running command, such as a dev server. It runs until you cancel it, or until the group holding it settles. Its pane is the human's live view of the command.",
+			"Run a background service until cancelled or its group finishes. Unlike watch, it sends no result on exit.",
 		promptGuidelines,
 		parameters: ServeParams,
 		outputSchema: HandleOut,
@@ -127,7 +128,7 @@ const watchTool = (runtime: Runtime, place: Place) =>
 		name: "watch",
 		label: "watch",
 		description:
-			"Start a command that wakes you once it exits, with its exit code, last lines, and log path. Copy the log after the wake when you need it as evidence. Its pane is the human's live view of the command.",
+			"Run a command in the background. Returns a handle immediately. On exit, reports the exit code, last lines and log path.",
 		parameters: WatchParams,
 		outputSchema: HandleOut,
 		execute: (_id, { name, command, deadline }, signal, _update, { cwd }: Pick<ModelCaller, "cwd">) => {
@@ -146,7 +147,7 @@ const groupTool = (runtime: Runtime) =>
 	({
 		name: "group",
 		label: "group",
-		description: "Move work you hold into one group, which wakes you instead of its members.",
+		description: "Group jobs to receive their results together. Services in the group stop when the jobs finish.",
 		executionMode: "sequential",
 		parameters: GroupParams,
 		outputSchema: HandleOut,
@@ -158,8 +159,7 @@ const cancelTool = (runtime: Runtime) =>
 	({
 		name: "cancel",
 		label: "cancel",
-		description:
-			"Cancel work and everything a group holds, killing its processes. Returns results not yet woken to you.",
+		description: "Cancel jobs or services, including all members of a group. Returns undelivered results.",
 		parameters: RefsParams,
 		outputSchema: ResultsOut,
 		execute: (_id, { of }, signal) =>
@@ -174,7 +174,7 @@ const waitTool = (runtime: Runtime) =>
 		name: "wait",
 		label: "wait",
 		description:
-			"Wait in this turn for jobs you hold to settle. Each result comes back in the reply as its wake would bring it, and does not wake you again. It returns at once when a result already waits or nothing you hold runs, early when the human sends a message or presses Escape, and on timeout with the jobs that still run.",
+			"Wait for the next job result instead of receiving it after this turn. On timeout, returns the jobs still running.\n\nCodemode: Not available.",
 		exposure: "model-only",
 		executionMode: "sequential",
 		parameters: WaitParams,
