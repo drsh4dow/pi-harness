@@ -10,6 +10,7 @@ import { PI_OWNED_WORK_AGY_AGENT } from "#src/client/agy/index.ts";
 import { BriefSources, briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import {
 	PI_OWNED_WORK_BRIEF,
+	agentFileText,
 	piHost,
 	readStagedBrief,
 	stageAgyContext,
@@ -43,6 +44,8 @@ const run = Effect.fn("prompt")(function* (env: Env, event: BeforeAgentStartEven
 	compose(options);
 
 	if (self.role === "root") {
+		options.forceSystemPrompt = yield* Effect.map(agentFileText(`${userAgentDir()}/SYSTEM.md`), Str.trim);
+
 		return;
 	}
 

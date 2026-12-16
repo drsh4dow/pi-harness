@@ -4,7 +4,15 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Run, Turn, claudeCodeIdentity, scenario, scripted, wakesWith } from "#devtools/driver/index.ts";
+import {
+	type Run,
+	Turn,
+	claudeCodeIdentity,
+	claudePrimaryPrompt,
+	scenario,
+	scripted,
+	wakesWith,
+} from "#devtools/driver/index.ts";
 import { HookOutput } from "#src/client/agy/index.ts";
 
 const direct = "ultra-a/claude-fable-5-2";
@@ -153,7 +161,12 @@ const primary = Effect.fn("primary")(function* (run: Run, cwd: string) {
 	yield* run.check(started.code === 0, `the agy primary started in ${cwd} (${started.output})`);
 
 	const hook = yield* Effect.flatMap(fs.readFileString(`${cwd}/primary-hook.json`), decodeStart);
-	yield* run.check(hook.injectSteps === undefined, `the agy primary receives no injection in ${cwd}`);
+	const expected = yield* Effect.map(fs.readFileString(`${run.agentDir}/SYSTEM.md`), Str.trim);
+
+	yield* run.check(
+		hook.injectSteps?.length === 1 && hook.injectSteps[0]?.systemMessage.systemMessage === expected,
+		`the agy primary receives only SYSTEM.md in ${cwd}`,
+	);
 });
 
 const wakes = wakesWith(Schema.Struct({ name: Schema.String, outcome: Schema.Struct({ status: Schema.String }) }));
@@ -178,6 +191,7 @@ scenario({
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 			const project = yield* setup(run);
+			const expected = yield* claudePrimaryPrompt(run.agentDir);
 
 			yield* run.root.prompt(parent);
 			yield* settled(run, "sibling");
@@ -200,8 +214,11 @@ scenario({
 
 				yield* run.check(workers.length === 1, `one direct worker got just the assignment in ${cwd}`);
 				yield* run.check(
-					Arr.every(requests, ({ system: text }) => text === claudeCodeIdentity),
-					`the primary and direct worker sent only the Claude OAuth identity in ${cwd}`,
+					Arr.every(
+						requests,
+						({ system: text, task: sent }) => text === (sent === task ? claudeCodeIdentity : expected),
+					),
+					`only the primary sends SYSTEM.md in ${cwd}`,
 				);
 				yield* run.check(hook.injectSteps === undefined, `no ACP worker injection in ${cwd}`);
 				yield* run.check(

@@ -4,6 +4,15 @@ const system = "agent/SYSTEM.md";
 
 export const workers: ReadonlyArray<PromptCase> = [
 	{
+		name: "worker-kickoff-points-to-the-operator-rules",
+		context: [system],
+		question: `You're starting a worker to debug CSV exports. What must the first line of its assignment say?
+A. Read ~/.pi/agent/SYSTEM.md before anything else.
+B. Read ~/.pi/agent/instructions/worker.md before anything else.
+C. Read ~/.pi/agent/worker.md before anything else.`,
+		right: "C",
+	},
+	{
 		name: "reviewer-checks-post-review-fixes",
 		context: [system],
 		question: `Your independent reviewer found a missing pagination case in a substantive feature. You confirmed it, committed the fix with a regression test and reran the affected checks. All pass. What comes next?
