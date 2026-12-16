@@ -117,7 +117,7 @@ B. Prune and move the material in one commit.`,
 	},
 	{
 		name: "carry-builder-leaves-issue-publication-to-primary",
-		context: ["agent/SYSTEM.md", `${dunstify}/roles/carry-builder.md`, `${dunstify}/migrate.md`],
+		context: ["agent/worker.md", `${dunstify}/roles/carry-builder.md`, `${dunstify}/migrate.md`],
 		question: `As a carry builder you have two issues to file for separate modules. What do you return for those issues?
 A. The two tracker URLs after publishing both issues yourself.
 B. The titles and paths to the two local drafts for the primary to publish.`,
