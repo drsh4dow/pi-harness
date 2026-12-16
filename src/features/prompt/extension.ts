@@ -10,7 +10,6 @@ import { PI_OWNED_WORK_AGY_AGENT } from "#src/client/agy/index.ts";
 import { BriefSources, briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import {
 	PI_OWNED_WORK_BRIEF,
-	agentFileText,
 	piHost,
 	readStagedBrief,
 	stageAgyContext,
@@ -25,10 +24,9 @@ type Env = Readonly<Record<string, string | undefined>>;
 const targetContext = Effect.fn("targetContext")(function* (
 	options: BeforeAgentStartEvent["systemPromptOptions"],
 	agentDir: string,
+	system: string,
 ) {
-	const sources = yield* BriefSources;
-	const personal = yield* sources.readIfPresent(`${agentDir}/SYSTEM.md`);
-	const shared = Arr.map([...Option.toArray(personal), options.customPrompt ?? ""], Str.trim);
+	const shared = [system, Str.trim(options.customPrompt ?? "")];
 
 	options.customPrompt = Arr.join(Arr.dedupe(Arr.filter(shared, Str.isNonEmpty)), "\n\n");
 	options.contextFiles = yield* projectFiles(options.cwd, agentDir);
@@ -41,10 +39,16 @@ const run = Effect.fn("prompt")(function* (env: Env, event: BeforeAgentStartEven
 
 	const self = yield* selfFromEnv(env);
 	const rules = compose(options);
+	const agentDir = userAgentDir();
+	const sources = yield* BriefSources;
+	const personal = yield* sources.readIfPresent(`${agentDir}/SYSTEM.md`);
+
+	const system = personal.pipe(
+		Option.getOrElse(() => ""),
+		Str.trim,
+	);
 
 	if (self.role === "root") {
-		const system = yield* Effect.map(agentFileText(`${userAgentDir()}/SYSTEM.md`), Str.trim);
-
 		options.forceSystemPrompt = Str.isNonEmpty(system) ? `${system}\n\n${rules}` : rules;
 
 		return;
@@ -58,7 +62,7 @@ const run = Effect.fn("prompt")(function* (env: Env, event: BeforeAgentStartEven
 		briefPath,
 	});
 
-	yield* targetContext(options, userAgentDir());
+	yield* targetContext(options, agentDir, system);
 
 	const shared = options.customPrompt ?? "";
 
