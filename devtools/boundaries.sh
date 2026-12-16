@@ -10,6 +10,13 @@ if [[ $1 == verify ]]; then
 		echo 'boundaries: expected a nonempty SWC dependency graph. Check the install and .dependency-cruiser.json.' >&2
 		exit 1
 	fi
+	if [[ $PI_BOUNDARY_INPUTS != uncached ]]; then
+		after=$(bun run boundary-inputs)
+		if [[ $after != "${PI_BOUNDARY_INPUTS%%:*}" ]]; then
+			echo 'boundary inputs changed during validation. Run the check again.' >&2
+			exit 1
+		fi
+	fi
 	exit 0
 fi
 
