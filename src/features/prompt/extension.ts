@@ -40,11 +40,12 @@ const run = Effect.fn("prompt")(function* (env: Env, event: BeforeAgentStartEven
 	options.forceSystemPrompt = "";
 
 	const self = yield* selfFromEnv(env);
-
-	compose(options);
+	const rules = compose(options);
 
 	if (self.role === "root") {
-		options.forceSystemPrompt = yield* Effect.map(agentFileText(`${userAgentDir()}/SYSTEM.md`), Str.trim);
+		const system = yield* Effect.map(agentFileText(`${userAgentDir()}/SYSTEM.md`), Str.trim);
+
+		options.forceSystemPrompt = Str.isNonEmpty(system) ? `${system}\n\n${rules}` : rules;
 
 		return;
 	}
@@ -62,6 +63,7 @@ const run = Effect.fn("prompt")(function* (env: Env, event: BeforeAgentStartEven
 	const shared = options.customPrompt ?? "";
 
 	options.customPrompt = workerPrompt({ shared, brief });
+	options.forceSystemPrompt = rules;
 
 	if (briefPath !== undefined && env[PI_OWNED_WORK_AGY_AGENT] !== undefined) {
 		yield* stageAgyContext(briefPath, {

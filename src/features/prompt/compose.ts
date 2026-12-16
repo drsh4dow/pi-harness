@@ -12,21 +12,19 @@ export const bullets = (lines: ReadonlyArray<string>) =>
 		"\n",
 	);
 
-const restating = ["edit", "codemode"];
-
 const rulesSection = (options: NormalizedBuildSystemPromptOptions) => {
 	const declared = Arr.difference(options.selectedTools, options.hiddenTools);
-	const guided = Arr.difference(declared, restating);
+	const has = (name: string) => Arr.contains(declared, name);
+	const shell = has("bash") && !Arr.some(["grep", "find", "ls"], has);
+	const core = Arr.filter(["read", "bash", "edit", "write"], has);
 
-	const guidelines = [
-		...Arr.flatMap(guided, (name) => options.toolGuidelines[name] ?? []),
-		...options.promptGuidelines,
-	];
-
-	const trimmed = Arr.map(guidelines, Str.trim);
-	const rules = Arr.dedupe(Arr.filter(trimmed, Str.isNonEmpty));
-
-	return bullets(rules);
+	return bullets([
+		...(shell ? ["Use bash for file operations like ls, rg, find"] : []),
+		...Arr.flatMap(core, (name) => options.toolGuidelines[name] ?? []),
+		"Be concise in your responses",
+		"Show file paths clearly when working with files",
+		...(has("codemode") ? ["Prefer codemode over multiple tool calls"] : []),
+	]);
 };
 
 export const workerPrompt = ({ shared, brief }: { readonly shared: string; readonly brief: StagedBrief }) => {
@@ -44,11 +42,15 @@ export const workerPrompt = ({ shared, brief }: { readonly shared: string; reado
 };
 
 export const compose = (options: NormalizedBuildSystemPromptOptions) => {
-	options.sections["rules"] = rulesSection(options);
+	const rules = rulesSection(options);
+
+	options.sections["rules"] = rules;
 
 	const skills = skillsSection(options.skills);
 
 	if (Option.isSome(skills)) {
 		options.sections["skills"] = skills.value;
 	}
+
+	return `<rules>\n${rules}\n</rules>`;
 };

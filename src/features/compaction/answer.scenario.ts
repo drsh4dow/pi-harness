@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Run, Turn, scenario, scripted, wakesWith } from "#devtools/driver/index.ts";
+import { type Run, Turn, nativeRules, scenario, scripted, wakesWith } from "#devtools/driver/index.ts";
 import { compactionsIn } from "./session.fixture.ts";
 
 const assignment = "Set the alert colour. Ask which one first.";
@@ -94,8 +94,8 @@ scenario({
 			yield* run.say(Arr.map(summaries, ({ summary }) => summary));
 			yield* run.check(summaries.length >= 2, "Pi compacted the worker twice");
 			yield* run.check(
-				Arr.every(worker.asked(), ({ system }) => system === ""),
-				"no worker or compaction system prompt",
+				Arr.every(worker.asked(), ({ system, tools }) => system === (tools.length === 0 ? "" : nativeRules)),
+				"only Pi rules for workers and no compaction system prompt",
 			);
 
 			const received = Arr.findFirst(worker.asked(), ({ last }) => last === verify);

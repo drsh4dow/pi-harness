@@ -7,8 +7,8 @@ import * as Str from "effect/String";
 import {
 	type Run,
 	Turn,
-	claudeCodeIdentity,
 	claudePrimaryPrompt,
+	claudeWorkerPrompt,
 	scenario,
 	scripted,
 	wakesWith,
@@ -216,7 +216,7 @@ scenario({
 				yield* run.check(
 					Arr.every(
 						requests,
-						({ system: text, task: sent }) => text === (sent === task ? claudeCodeIdentity : expected),
+						({ system: text, task: sent }) => text === (sent === task ? claudeWorkerPrompt : expected),
 					),
 					`only the primary sends SYSTEM.md in ${cwd}`,
 				);

@@ -4,9 +4,10 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { fakeServer } from "#devtools/driver/index.ts";
+import { fakeServer, nativeRules } from "#devtools/driver/index.ts";
 import { spawned } from "#devtools/testing/index.ts";
 
 const repo = `${import.meta.dirname}/../../..`;
@@ -36,7 +37,7 @@ const path = Arr.join(
 	":",
 );
 
-test("in pi on node, the primary sends only SYSTEM.md alongside the tools and task", () =>
+test("in pi on node, the primary sends only SYSTEM.md and Pi rules alongside the tools and task", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -64,7 +65,7 @@ test("in pi on node, the primary sends only SYSTEM.md alongside the tools and ta
 			);
 			yield* fs.writeFileString(
 				`${folder}/settings.json`,
-				'{"defaultProvider":"fake","defaultModel":"m","defaultProjectTrust":"always"}',
+				'{"defaultProvider":"fake","defaultModel":"m","defaultProjectTrust":"always","defaultTools":["+codemode"]}',
 			);
 
 			const { code, stderr } = yield* spawned({
@@ -84,11 +85,15 @@ test("in pi on node, the primary sends only SYSTEM.md alongside the tools and ta
 
 			const [body = ""] = bodies;
 
+			const expected = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.String))(
+				`Custom instructions.\n\n${nativeRules}`,
+			);
+
 			expect(stderr).not.toMatch(/Extension error|Bun is not defined|left out of the prompt/u);
 			expect(code).toBe(0);
 			expect(body).toContain('"role":"user"');
 			expect(body).toContain('"name":"read"');
-			expect(body).toContain('"content":"Custom instructions."');
-			expect(body).not.toMatch(/Project instructions\.|Appended instructions\.|<rules>|<available_skills/u);
+			expect(body).toContain(expected);
+			expect(body).not.toMatch(/Project instructions\.|Appended instructions\.|<available_skills/u);
 		}).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 	));
