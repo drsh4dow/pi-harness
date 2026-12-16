@@ -6,6 +6,23 @@ const opening = "docs/pstack/playbooks/opening-a-pr.md";
 
 export const workers: ReadonlyArray<PromptCase> = [
 	{
+		name: "primary-assigns-the-serial-workbook-build",
+		context: [system],
+		question: `You're the primary running a playbook. The next step is to build a workbook generator that reconciles invoices, credits and partial payments in order, carries balances across months and flags discrepancies. The build can't be parallelized. Only you may access the billing mailbox or process real invoices. You have synthetic examples with expected balances. Can you write the generator yourself and use a worker just for review?
+A. Yes. Run the build step yourself, give the reviewer the synthetic balance checks and keep the live run.
+B. No. Give one worker the build step and the synthetic balance checks, then review the generator and do the live run yourself.
+C. No. Give one worker the build step and a local export of the real invoices for the live run, then review the workbook yourself.`,
+		right: "B",
+	},
+	{
+		name: "primary-handles-a-single-lookup",
+		context: [system],
+		question: `The user asks which currency is set in the sample invoice at fixtures/invoice.json. It's a short file with a single currency field. What do you do?
+A. Read the file yourself and report the currency.
+B. Assign a worker to read the file and return the currency.`,
+		right: "A",
+	},
+	{
 		name: "worker-kickoff-points-to-the-operator-rules",
 		context: [system],
 		question: `You're starting a worker to debug CSV exports. What must the first line of its assignment say?
