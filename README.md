@@ -7,7 +7,7 @@ pi-harness is a config folder for the [pi](https://github.com/earendil-works/pi)
 > [!WARNING]
 > This repo is my personal agent setup, tested only on Linux. I do not guarantee compatibility with other systems or non-breaking changes.
 >
-> The harness sends no system instructions. Put constraints in the task itself. Tools and credentials remain available; an empty prompt is not a sandbox.
+> The primary follows [SYSTEM.md](agent/SYSTEM.md), which permits reversible external actions without asking. Review it before connecting tools or credentials.
 
 ![A finished run in Herdr. On the left, the agent's report. On the right, the Trace panel with the work's progress.](docs/media/hero.png)
 
@@ -15,7 +15,7 @@ pi-harness is a config folder for the [pi](https://github.com/earendil-works/pi)
 - **Independent judgment.** Use `astra` for general engineering, `neon` for deletion and optimization, or `opus` for a fresh review. Choose thinking separately.
 - **Publication.** Workers commit locally. The primary can open a PR and carry out an authorized merge without a second prompt.
 - **Long projects.** The primary can keep what you agreed and where the work stands in a state folder outside the repo. Follow it in Herdr's Trace and Actions panels.
-- **Optional skills.** Skills are tools, not required steps. Name one with `/skill:<name>`, such as `/skill:grilling` for a planning interview.
+- **Skills.** The primary routes tasks to the workflows in its prompt. Request a skill with `/skill:<name>`, such as `/skill:grilling` for a planning interview.
 
 ## Install
 
@@ -66,7 +66,7 @@ The agent can challenge the premise, and it brings you the product choices that 
 1. agree. 2. agree. Run autonomously until done, and dogfood it.
 ```
 
-The harness does not automatically request a worktree, commits, checks or review passes. Ask for the steps you want. Workers still have separate sessions, and the harness restricts their tools by level and read-only status.
+Workers have separate sessions. The primary points each worker to [worker.md](agent/worker.md) in its assignment. The harness restricts worker tools by level and read-only status.
 
 ### Review through pull requests
 
@@ -131,7 +131,7 @@ pi-harness took over the pi-setup repo with a new history. pi-setup's last commi
 ## Inside the repo
 
 - `agent/skills/` holds optional skills.
-- `agent/SYSTEM.md` is empty. The prompt builders remain available, but Pi overrides their output with an empty string and the agy hook injects nothing. Worker profiles still select the model, thinking level and read-only status; their prose is not sent.
+- `agent/SYSTEM.md` is the primary's only harness system text, including on agy. The [pstack references](docs/pstack) are available under `~/.pi/agent/pstack/` by file path, not as skills. Worker profiles select the model, thinking level and read-only status; their prose is not sent.
 - `agent/extensions/`, `agent/bin/` and `src/` hold the TypeScript extensions and commands.
 - `herdr/mods/` holds the Herdr panels, and `herdr/layouts/` the layout that places them.
 - `GLOSSARY.md` defines the terms, and `CODING_STANDARDS.md` holds the rules for working on this repo.

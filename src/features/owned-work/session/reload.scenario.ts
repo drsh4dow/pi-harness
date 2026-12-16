@@ -9,7 +9,7 @@ import {
 	type Run,
 	type TuiRoot,
 	Turn,
-	claudeCodeIdentity,
+	claudePrimaryPrompt,
 	scenario,
 	scripted,
 } from "#devtools/driver/index.ts";
@@ -70,7 +70,10 @@ const reloaded = Effect.fn("reloaded")(function* (run: Run, tui: TuiRoot) {
 });
 
 const promptChecked = Effect.fn("promptChecked")(function* (run: Run, { system }: Asked) {
-	yield* run.check(system === claudeCodeIdentity, "reloading leaves only the Claude OAuth identity");
+	yield* run.check(
+		system === (yield* claudePrimaryPrompt(run.agentDir)),
+		"reloading preserves SYSTEM.md without extra instructions",
+	);
 });
 
 const rootSliceOf = (last: string) =>

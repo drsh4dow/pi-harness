@@ -12,7 +12,7 @@
 
 ## Prompt
 
-Terms from the prompt builders. The harness keeps the inputs and composition code but sends none of the resulting text.
+Terms from the prompt builders. Only the primary receives `agent/SYSTEM.md`. The other sections stay local.
 
 - **Shared layer.** The first part of every agent's system prompt, the same for all: how to operate inside this harness.
 - **Instructions.** Directions for one worker, such as how to review a change, from the body of the instructions file its parent names.
@@ -144,8 +144,8 @@ Terms from the claude-accounts feature, which makes each **Claude account** a pi
 
 Terms from the loaded feature and herdr-app's Skills panel.
 
-- **Guide.** A file of instructions an agent read into its context: a skill, or in a session from before their retirement, a principle or a playbook. The loaded feature records guides for observability. A record never starts a workflow.
-- **Guide name.** A retired principle's or playbook's file name without `.md`, as older records name it.
+- **Guide.** A skill, principle or playbook an agent read into its context. The loaded feature records skills and can show earlier records for principles and playbooks. A record never starts a workflow.
+- **Guide name.** A principle's or playbook's file name without `.md`, as older records name it.
 - **In context.** A guide is in context when enough of its body lines that no other guide shares appear in text the model sees now: **full** when nearly all appear, and **partial** otherwise.
 - **Context label.** The hc label on an agent's own terminal that lists the guides in its context.
 - **Marker.** A guide and one line of its body whose presence in a session shows the guide reached it.

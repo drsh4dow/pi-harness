@@ -1,12 +1,21 @@
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 
 import { type Asked, askedOf } from "./asked.ts";
 import { type Turn, type Usage, responseOf } from "./turn.ts";
 
 export const claudeCodeIdentity = "You are Claude Code, Anthropic's official CLI for Claude.";
+
+export const claudePrimaryPrompt = Effect.fn("claudePrimaryPrompt")(function* (agentDir: string) {
+	const fs = yield* FileSystem.FileSystem;
+	const prompt = yield* fs.readFileString(`${agentDir}/SYSTEM.md`);
+
+	return `${claudeCodeIdentity}\n${Str.trim(prompt)}`;
+});
 
 export type { Asked } from "./asked.ts";
 

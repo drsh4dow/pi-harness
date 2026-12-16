@@ -320,7 +320,7 @@ test("SessionStart refuses a writable worker agent for a read-only brief", () =>
 		}),
 	));
 
-test("SessionStart injects nothing for an agy root", () =>
+test("SessionStart injects only SYSTEM.md for an agy root", () =>
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("start-root");
@@ -328,7 +328,7 @@ test("SessionStart injects nothing for an agy root", () =>
 			const answer = yield* rootOf(world, skills).start;
 			const { injectSteps = [] } = yield* decodeStart(answer);
 
-			expect(injectSteps).toEqual([]);
+			expect(injectSteps).toEqual([{ systemMessage: { systemMessage: "You operate inside the harness." } }]);
 		}),
 	));
 

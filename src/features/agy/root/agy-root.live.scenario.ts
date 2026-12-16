@@ -91,7 +91,7 @@ const hookClaims = Effect.fn("hookClaims")(function* (
 	const conversation = Option.getOrElse(Arr.head(conversationOf(spawn).opened), () => "none");
 	const { toolCalls, system } = yield* transcriptOf(run, conversation);
 
-	const injected = Arr.filter(system, Str.includes("ow watch"));
+	const injected = Arr.filter(system, Str.includes("## Non-negotiables"));
 
 	const writes = Arr.filter(toolCalls, ({ name, args }) => name === "write_file" && isReadme(decodePath(args)));
 
@@ -107,7 +107,10 @@ const hookClaims = Effect.fn("hookClaims")(function* (
 	yield* run.say({ failed: Arr.map(failed, ({ name, rawOutput }) => `${name}: ${Str.slice(0, 400)(rawOutput)}`) });
 
 	return [
-		claim(Arr.isReadonlyArrayEmpty(injected), "SessionStart did not inject the harness ow instructions"),
+		claim(
+			injected.length === 1 && !Arr.some(system, Str.includes("ow watch")),
+			"SessionStart sends SYSTEM.md once without the old ow instructions",
+		),
 		claim(
 			Arr.isReadonlyArrayEmpty(blocked),
 			`agy-hook neither held nor refused agy's git commit or write_file of README.md (${String(blocked.length)} failed: ${listed(Arr.map(blocked, ({ name, rawOutput }) => `${name}: ${Str.slice(0, 200)(rawOutput)}`))})`,

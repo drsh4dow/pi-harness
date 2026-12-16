@@ -36,7 +36,7 @@ const path = Arr.join(
 	":",
 );
 
-test("in pi on node, the agent sends tools and the task without system or developer text", () =>
+test("in pi on node, the primary sends only SYSTEM.md alongside the tools and task", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -88,6 +88,7 @@ test("in pi on node, the agent sends tools and the task without system or develo
 			expect(code).toBe(0);
 			expect(body).toContain('"role":"user"');
 			expect(body).toContain('"name":"read"');
-			expect(body).not.toMatch(/"role":"(?:system|developer)"|instructions\.|<available_skills/u);
+			expect(body).toContain('"content":"Custom instructions."');
+			expect(body).not.toMatch(/Project instructions\.|Appended instructions\.|<rules>|<available_skills/u);
 		}).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 	));

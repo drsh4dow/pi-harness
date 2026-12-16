@@ -181,8 +181,8 @@ const atLevel = Effect.fn("atLevel")(function* (
 	);
 
 	yield* run.check(
-		Arr.isReadonlyArrayEmpty(leaked),
-		`${file} has no harness instructions at level ${level}, leaked: ${Arr.join(leaked, ", ")}`,
+		Arr.isReadonlyArrayEmpty(leaked) && Str.includes("## Non-negotiables")(prompt) === (level === "1"),
+		`${file} has the expected prompt at level ${level}, leaked: ${Arr.join(leaked, ", ")}`,
 	);
 
 	const target = `level${level}.txt`;

@@ -92,7 +92,7 @@ const skillsOf = Effect.fn("skillsOf")(function* (cwd: string, resolved: string 
 	return selected.section;
 });
 
-export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({
+const prompts = Effect.fn("agyPromptOf")(function* ({
 	agentDir,
 	cwd,
 	env,
@@ -110,15 +110,15 @@ export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({
 	}
 
 	if (self.role === "root") {
-		const shared = yield* agentFileText(`${agentDir}/SYSTEM.md`);
+		const shared = yield* Effect.map(agentFileText(`${agentDir}/SYSTEM.md`), Str.trim);
 		const tools = yield* toolsBlock(self.level, false);
 		const files = yield* projectFiles(cwd, agentDir);
 		const resolved = yield* skillsOf(cwd, env["PI_AGY_PRIMARY_SKILLS"]);
 		const section = resolved.pipe(Option.map(skillsBlock), Option.toArray);
 
-		const parts = [Str.trim(shared), tools, ...Arr.map(files, instructions), ...section];
+		const parts = [shared, tools, ...Arr.map(files, instructions), ...section];
 
-		return Arr.join(parts, "\n\n");
+		return { system: shared, composed: Arr.join(parts, "\n\n") };
 	}
 
 	const file = yield* Schema.decodeUnknownEffect(Schema.NonEmptyString)(env[PI_OWNED_WORK_BRIEF]);
@@ -141,5 +141,11 @@ export const agyPromptOf = Effect.fn("agyPromptOf")(function* ({
 		...(skills === undefined ? [] : [skillsBlock(skills)]),
 	];
 
-	return Arr.join(parts, "\n\n");
+	return { system: "", composed: Arr.join(parts, "\n\n") };
 });
+
+type Input = Parameters<typeof prompts>[0];
+
+export const agyPromptOf = (input: Input) => Effect.map(prompts(input), ({ composed }) => composed);
+
+export const agySystemPrompt = (input: Input) => Effect.map(prompts(input), ({ system }) => system);
