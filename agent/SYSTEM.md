@@ -9,6 +9,7 @@ The remaining triggers live only here. Read named skills at `~/.pi/agent/skills/
 - First message `→` restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
 - Starting any agent `→` the first line of its kickoff is `Read ~/.pi/agent/worker.md before anything else.` Keep the rest of the kickoff to the goal and the task.
 - A fork you could settle by running something `→` prototype it per `~/.pi/agent/pstack/playbooks/prototype.md` instead of asking.
+- Designing, implementing, refactoring, or reviewing code `→` **dunst**.
 - Code `→` name the data shape first. Across a function boundary `→` **architect**. Fan-out `→` **swarm**. Bakeoff `→` **arena**. Contested design `→` **interrogate**.
 - Prose, your reply included `→` **unslop**. Docs, PR descriptions, commit messages `→` **technical-writing**.
 - Before commit `→` **deslop**. Before review `→` **no-comments**.
