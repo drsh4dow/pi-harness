@@ -1,14 +1,10 @@
-const skills = "agent/skills";
-const framework = `${skills}/dunstify/framework`;
+const framework = "agent/skills/dunstify/framework";
 const templates = `${framework}/templates`;
 const rust = `${templates}/rust`;
 
 export const manifests = [
 	"nx.json",
 	"package.json",
-	`${skills}/dumpfile/cli/package.json`,
-	`${skills}/making-videos/templates/remotion/package.json`,
-	`${skills}/statechart/scripts/package.json`,
 	`${framework}/nx.json`,
 	`${framework}/examples/alchemy/nx.json`,
 	`${framework}/examples/alchemy/package.json`,

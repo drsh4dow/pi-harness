@@ -34,16 +34,16 @@ const registered = () => {
 	return { handlerOf, tools };
 };
 
-test("the web entry gives pi web_search, web_fetch and the folder holding both skills", () =>
+test("the web entry gives pi web_search, web_fetch and the folder holding the browser fallback", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 			const { handlerOf, tools } = registered();
 
-			const skillFiles = Arr.flatMap(handlerOf("resources_discover")().skillPaths, (path) => [
-				`${path}/web-docs/SKILL.md`,
-				`${path}/deep-research/SKILL.md`,
-			]);
+			const skillFiles = Arr.map(
+				handlerOf("resources_discover")().skillPaths,
+				(path) => `${path}/agent-browser/SKILL.md`,
+			);
 
 			const present = yield* Effect.forEach(skillFiles, (file) => fs.exists(file));
 
@@ -51,7 +51,7 @@ test("the web entry gives pi web_search, web_fetch and the folder holding both s
 
 			expect({ names: Arr.map(tools, (tool) => tool.name), present }).toEqual({
 				names: ["web_search", "web_fetch"],
-				present: [true, true],
+				present: [true],
 			});
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));

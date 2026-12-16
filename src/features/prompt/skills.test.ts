@@ -6,43 +6,34 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
-import { run, scratchFolder } from "#devtools/testing/index.ts";
+import { run } from "#devtools/testing/index.ts";
 import { loadSkills } from "#src/client/pi/index.ts";
 import { skillsSection } from "./skills.ts";
 
-const scratch = scratchFolder("skills-test");
 const harness = `${import.meta.dirname}/../../..`;
 
 const shippedSkills = () =>
 	loadSkills({
-		cwd: scratch,
+		cwd: harness,
 		agentDir: `${harness}/agent`,
 		skillPaths: [`${harness}/src/features/web`],
 		includeDefaults: true,
 	}).skills;
 
-test("the catalog lists design help but leaves explicit-only skills out", () => {
+test("the harness ships six skills and the browser fallback, with three explicit-only commands", () => {
 	const skills = shippedSkills();
 	const shown = Option.getOrElse(skillsSection(skills), () => "");
 	const names = Arr.map(skills, ({ name }) => name);
+	const listed = ["agent-browser", "dunst", "grilling", "writing-good-tickets"];
+	const explicit = ["dunstify", "grill-with-docs", "writing-good-commits"];
 
-	expect(names).not.toContain("codebase-design");
+	expect(Arr.sort(names, Str.Order)).toEqual(Arr.sort([...listed, ...explicit], Str.Order));
 
-	for (const name of ["reframe", "sharpen", "dunst"]) {
+	for (const name of listed) {
 		expect(shown).toContain(`- ${name}:`);
 	}
 
-	for (const name of [
-		"arena",
-		"interrogate",
-		"swarm",
-		"unslop",
-		"technical-writing",
-		"ketchup-video",
-		"reflect",
-		"dunstify",
-	]) {
-		expect(names).toContain(name);
+	for (const name of explicit) {
 		expect(shown).not.toContain(`- ${name}:`);
 	}
 });

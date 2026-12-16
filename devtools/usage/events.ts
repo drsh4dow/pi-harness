@@ -4,15 +4,10 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-type Trigger =
-	| { readonly kind: "call"; readonly pattern: RegExp }
-	| { readonly kind: "edit"; readonly pattern: RegExp }
-	| { readonly kind: "group"; readonly size: number };
-
 export interface GuideEvent {
 	readonly name: string;
 	readonly guide: string;
-	readonly trigger: Trigger;
+	readonly pattern: RegExp;
 }
 
 export interface Call {
@@ -21,41 +16,18 @@ export interface Call {
 	readonly path: string | undefined;
 }
 
-export interface DelegateCall {
-	readonly role: string | undefined;
-	readonly group: string | undefined;
-	readonly continues: boolean;
-}
-
 type Args = ToolCall["arguments"];
-
-const call = (pattern: RegExp): Trigger => ({ kind: "call", pattern });
-const edit = (pattern: RegExp): Trigger => ({ kind: "edit", pattern });
 
 export const guideEvents: ReadonlyArray<GuideEvent> = [
 	{
 		name: "git commit",
 		guide: "writing-good-commits",
-		trigger: call(/git (?:-C \S+ )?commit\b/u),
+		pattern: /git (?:-C \S+ )?commit\b/u,
 	},
 	{
 		name: "create a ticket",
 		guide: "writing-good-tickets",
-		trigger: call(/gh issue create\b|(?:create|save)_issue\b/u),
-	},
-	{
-		name: "edit a migration or schema",
-		guide: "blast-radius",
-		trigger: edit(/\/migrations?\/|\.sql$|schema\.(?:ts|prisma)$/u),
-	},
-	{ name: "edit GLOSSARY", guide: "domain-modeling", trigger: edit(/GLOSSARY[^/]*\.md$/u) },
-	{ name: "group of 3+ workers", guide: "swarm", trigger: { kind: "group", size: 3 } },
-	{
-		name: "local media in a PR or issue",
-		guide: "dumpfile",
-		trigger: call(
-			/gh (?:pr|issue) (?:create|comment|edit)\b[\s\S]*?(?:!\[[^\]]*\]\(|<(?:img|video)\b[^>]*?\bsrc=\\*["']?)(?!https?:|\/\/)[^\s"'()<>\\]+\.(?:png|gif|jpe?g|webp|mp4|webm|mov)\b/iu,
-		),
+		pattern: /gh issue create\b|(?:create|save)_issue\b/u,
 	},
 ];
 
@@ -76,23 +48,11 @@ export const stringArg = (key: string) => {
 };
 
 const pathOf = stringArg("path");
-const roleOf = stringArg("role");
-const groupOf = stringArg("group");
-const continuesOf = Schema.decodeUnknownOption(Schema.Struct({ continues: Schema.optional(Schema.Unknown) }));
 
 export const callOf = ({ tool, args }: { readonly tool: string; readonly args: Args }): Call => ({
 	tool,
 	argsJson: Option.getOrElse(jsonOf(args), () => "{}"),
 	path: pathOf(args),
-});
-
-export const delegateCallOf = (args: Args): DelegateCall => ({
-	role: roleOf(args),
-	group: groupOf(args),
-	continues: Option.exists(
-		continuesOf(args),
-		({ continues }) => continues !== undefined && continues !== null && continues !== "",
-	),
 });
 
 export const editedPaths = ({ tool, argsJson, path }: Call) => {
@@ -105,33 +65,5 @@ export const editedPaths = ({ tool, argsJson, path }: Call) => {
 		: [];
 };
 
-const fires = (trigger: Trigger, each: Call, paths: ReadonlyArray<string>) => {
-	if (trigger.kind === "call") {
-		return callTools.has(each.tool) && trigger.pattern.test(each.argsJson);
-	}
-
-	return trigger.kind === "edit" && Arr.some(paths, (path) => trigger.pattern.test(path));
-};
-
-export const firedBy = (each: Call): ReadonlyArray<GuideEvent> => {
-	const paths = editedPaths(each);
-
-	return Arr.filter(guideEvents, ({ trigger }) => fires(trigger, each, paths));
-};
-
-const startedGroup = ({ role, group, continues }: DelegateCall) =>
-	(role === undefined || role === "leaf") && !continues && group !== undefined && group !== ""
-		? Option.some(group)
-		: Option.none<string>();
-
-export const firedByDelegates = (calls: ReadonlyArray<DelegateCall>): ReadonlyArray<GuideEvent> => {
-	const sizes = new Map<string, number>();
-
-	for (const group of Arr.getSomes(Arr.map(calls, startedGroup))) {
-		sizes.set(group, (sizes.get(group) ?? 0) + 1);
-	}
-
-	const largest = Math.max(0, ...sizes.values());
-
-	return Arr.filter(guideEvents, ({ trigger }) => trigger.kind === "group" && largest >= trigger.size);
-};
+export const firedBy = ({ tool, argsJson }: Call): ReadonlyArray<GuideEvent> =>
+	callTools.has(tool) ? Arr.filter(guideEvents, ({ pattern }) => pattern.test(argsJson)) : [];

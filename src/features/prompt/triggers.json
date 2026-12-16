@@ -1,100 +1,11 @@
 {
-	"blast-radius": {
+	"agent-browser": {
 		"positive": [
 			{
-				"prompt": "What's the blast radius of this change?"
-			},
-			{
-				"prompt": "What could this break beyond the diff?"
-			},
-			{
-				"prompt": "Before I open the PR: this changes stored data and the schema"
-			},
-			{
-				"prompt": "This changes a wire format that another module calls, get it ready to open as a PR"
+				"prompt": "Interact with a browser and fill out the form"
 			}
 		],
-		"negative": [
-			{
-				"prompt": "Review this pull request before I merge it"
-			}
-		]
-	},
-	"council": {
-		"positive": [
-			{
-				"prompt": "Convene a council on this design"
-			},
-			{
-				"prompt": "Adversarial review of this design: try to break it"
-			},
-			{
-				"prompt": "Have three models write competing designs and graft the best parts into one"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Review this pull request before I merge it"
-			}
-		]
-	},
-	"create-formal-verification-skill": {
-		"positive": [
-			{
-				"prompt": "Prove the lock-free queue never loses an item"
-			},
-			{
-				"prompt": "Tests are not enough for the retry and cancellation logic, set up formal verification for it"
-			},
-			{
-				"prompt": "Model-check this parser so the check reruns when the code changes"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Draw the checkout flow as a statechart",
-				"owner": "statechart"
-			},
-			{
-				"prompt": "Add a regression test for the off-by-one bug in pagination",
-				"owner": "tdd"
-			}
-		]
-	},
-	"create-verification-skill": {
-		"positive": [
-			{
-				"prompt": "I drove the CLI by hand because this project has no verify skill, make one"
-			},
-			{
-				"prompt": "Write a verification skill that drives our web app the way a user does"
-			},
-			{
-				"prompt": "We keep checking the service by hand, script that as a skill"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Audit the verify-web skill against the live app",
-				"owner": "maintain-verification-skill"
-			},
-			{
-				"prompt": "Model-check the retry state machine and keep the check in the project",
-				"owner": "create-formal-verification-skill"
-			}
-		]
-	},
-	"deep-research": {
-		"positive": [
-			{
-				"prompt": "Research the Stripe webhooks docs and save the findings as a cited markdown file"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "How does the extractor model work?"
-			}
-		]
+		"negative": []
 	},
 	"dunst": {
 		"positive": [
@@ -108,8 +19,8 @@
 		],
 		"negative": [
 			{
-				"prompt": "Convene a council on this design",
-				"owner": "council"
+				"prompt": "Grill me on the requirements, the ask is fuzzy",
+				"owner": "grilling"
 			}
 		]
 	},
@@ -127,154 +38,12 @@
 		],
 		"negative": []
 	},
-	"ketchup": {
+	"writing-good-tickets": {
 		"positive": [
 			{
-				"prompt": "ketchup"
-			},
-			{
-				"prompt": "Catch me up on what changed since my last message"
-			},
-			{
-				"prompt": "What waits on me? Catch me up"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "What was I working on last week?",
-				"owner": "recall"
-			}
-		]
-	},
-	"prototyping": {
-		"positive": [
-			{
-				"prompt": "Build a throwaway logic demo to check the state model feels right",
-				"topK": 3
-			},
-			{
-				"prompt": "Prototype the new settings layout so we can decide"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Compare designs for syncing offline notes without building anything",
-				"owner": "council"
-			}
-		]
-	},
-	"recall": {
-		"positive": [
-			{
-				"prompt": "What was I working on last week?"
-			},
-			{
-				"prompt": "Where did I leave off on the dealflow project?"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Catch me up on what changed since my last message",
-				"owner": "ketchup"
-			},
-			{
-				"prompt": "Continue the work described in /tmp/handoff.md"
-			}
-		]
-	},
-	"sharpen": {
-		"positive": [
-			{
-				"prompt": "I want a deeper version of this task, not a bigger one. Don't start it yet."
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Restate in your own words what you think my goals are"
-			}
-		]
-	},
-	"show-me-your-work": {
-		"positive": [
-			{
-				"prompt": "Keep a decision trail while you work, I'm stepping away"
-			},
-			{
-				"prompt": "Log every decision with its evidence so I can review it later"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Catch me up on what changed in this session",
-				"owner": "ketchup"
-			}
-		]
-	},
-	"tdd": {
-		"positive": [
-			{
-				"prompt": "Write a failing test for the bug before fixing it"
-			},
-			{
-				"prompt": "Use TDD for this fix"
-			},
-			{
-				"prompt": "Add a regression test that fails before the fix"
+				"prompt": "File a bug ticket for the crash on save"
 			}
 		],
 		"negative": []
-	},
-	"to-spec": {
-		"positive": [
-			{
-				"prompt": "Write up what we settled as a spec before anyone builds it"
-			},
-			{
-				"prompt": "Turn this into a PRD with acceptance criteria"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Break this spec into tickets",
-				"owner": "to-tickets"
-			}
-		]
-	},
-	"to-tickets": {
-		"positive": [
-			{
-				"prompt": "Break this spec into tickets with their blocking edges"
-			},
-			{
-				"prompt": "Slice the plan into tracer-bullet tickets, one per owner"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "File a bug ticket for the crash on save",
-				"owner": "writing-good-tickets"
-			}
-		]
-	},
-	"wizard": {
-		"positive": [
-			{
-				"prompt": "I have to add the Stripe keys and the CI secrets myself, walk me through it"
-			},
-			{
-				"prompt": "Provisioning the database needs my credentials, write me a guided script for it"
-			},
-			{
-				"prompt": "The cutover needs me to click through the Cloudflare dashboard, guide me step by step"
-			},
-			{
-				"prompt": "Add the access item for the production deploy key under Waiting on you"
-			}
-		],
-		"negative": [
-			{
-				"prompt": "Add a timeout option to the config loader"
-			}
-		]
 	}
 }

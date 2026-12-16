@@ -9,7 +9,6 @@ import * as Str from "effect/String";
 import { linesOf } from "#src/primitives/text.ts";
 
 const repo = `${import.meta.dirname}/../..`;
-const exempt = new Set(["agent/skills/unslop/SKILL.md"]);
 
 interface Rule {
 	readonly name: string;
@@ -77,10 +76,7 @@ const linted = Effect.gen(function* () {
 
 	const kept = Arr.filter(
 		files,
-		(file) =>
-			!exempt.has(file) &&
-			!Str.endsWith("/UPSTREAM.md")(file) &&
-			!Arr.some(ignored, (path) => Str.startsWith(path)(file)),
+		(file) => !Str.endsWith("/UPSTREAM.md")(file) && !Arr.some(ignored, (path) => Str.startsWith(path)(file)),
 	);
 
 	return Arr.sort(kept, Order.String);
@@ -129,7 +125,8 @@ test("agent markdown has no unslop tells outside code", () =>
 				{ concurrency: 16 },
 			);
 
-			expect(files.length).toBeGreaterThan(100);
+			expect(files).toContain("agent/skills/grilling/SKILL.md");
+			expect(files).toContain("agent/instructions/code-reviewer.md");
 			expect(Arr.flatten(violations)).toEqual([]);
 		}),
 	));
