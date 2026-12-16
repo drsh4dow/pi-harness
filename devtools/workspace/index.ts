@@ -13,6 +13,7 @@ import nxPackage from "nx/package.json" with { type: "json" };
 import { UsageError, runMain, stopped } from "#devtools/harness/index.ts";
 import { stdoutOf } from "#src/client/child-process/index.ts";
 import { git } from "#src/client/git/index.ts";
+import { closedInputs } from "./closure.ts";
 import { manifests, project, scripts, targets } from "./contract.ts";
 
 const manifest = /(?:^|\/)(?:package\.json|Cargo\.toml|pyproject\.toml|project\.json|nx\.json)$/u;
@@ -108,9 +109,10 @@ const taskEnv = stdoutOf({
 		(digest) => /^[a-f0-9]{64}$/u.test(digest),
 		() => "invalid boundary input digest",
 	),
+	Effect.flatMap(closedInputs),
 	Effect.matchEffect({
 		onFailure: (why) =>
-			Effect.as(Console.error(`Running boundaries uncached: ${why}`), {
+			Effect.as(Console.error(`Running boundaries uncached: ${String(why)}`), {
 				...env,
 				NX_SKIP_NX_CACHE: "true",
 				PI_BOUNDARY_INPUTS: "uncached",
