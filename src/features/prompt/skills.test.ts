@@ -20,32 +20,61 @@ const shippedSkills = () =>
 		includeDefaults: true,
 	}).skills;
 
-test("the Poteto workflows are available to the model and the three explicit-only commands stay unlisted", () => {
+test("Pi lists only setup-pstack from pstack, loads its workflows by command and leaves the principles file-only", () => {
 	const skills = shippedSkills();
 	const shown = Option.getOrElse(skillsSection(skills), () => "");
 	const names = Arr.map(skills, ({ name }) => name);
 
 	const listed = [
 		"agent-browser",
-		"architect",
-		"arena",
-		"benchmark-checklist",
 		"control-cli",
 		"control-ui",
 		"deslop",
 		"dunst",
-		"figure-it-out",
 		"grilling",
-		"interrogate",
-		"no-comments",
-		"show-me-your-work",
-		"swarm",
-		"technical-writing",
-		"unslop",
+		"setup-pstack",
 		"writing-good-tickets",
 	];
 
-	const explicit = ["dunstify", "grill-with-docs", "writing-good-commits"];
+	const workflows = [
+		"architect",
+		"arena",
+		"automate-me",
+		"benchmark-checklist",
+		"blast-radius",
+		"bro",
+		"correct",
+		"create-formal-verification-skill",
+		"create-verification-skill",
+		"figure-it-out",
+		"how",
+		"interrogate",
+		"in-your-own-words",
+		"ketchup",
+		"ketchup-video",
+		"maintain-formal-verification-skill",
+		"maintain-verification-skill",
+		"make-bot-ui",
+		"no-comments",
+		"no-prose",
+		"poteto-help",
+		"poteto-mode",
+		"recall",
+		"reflect",
+		"reframe",
+		"sharpen",
+		"show-me-your-work",
+		"statechart",
+		"swarm",
+		"tdd",
+		"teach",
+		"technical-writing",
+		"typescript-best-practices",
+		"unslop",
+		"why",
+	];
+
+	const explicit = [...workflows, "dunstify", "grill-with-docs", "writing-good-commits"];
 
 	expect(Arr.sort(names, Str.Order)).toEqual(Arr.sort([...listed, ...explicit], Str.Order));
 

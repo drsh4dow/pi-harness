@@ -12,24 +12,25 @@ import { scratchFolder } from "#devtools/testing/index.ts";
 const harness = Bun.fileURLToPath(new URL("../../..", import.meta.url));
 
 const foreign =
-	/subagent_type|run_in_background|generalPurpose|cloud_base_branch|environment: "|\bTask (?:tool|subagent)|`Task`|AskQuestion|todolist|\b(?:Ask|agent) mode\b|pstack|poteto|\bCursor\b|\.cursor\b|\.mdc\b|principle skill/u;
+	/subagent_type|run_in_background|generalPurpose|cloud_base_branch|environment: "|\bTask (?:tool|subagent)|`Task`|AskQuestion|todolist|\b(?:Ask|agent) mode\b|\bCursor\b|\.cursor\b|\.mdc\b|principle skill/u;
 
 const hitsIn = (file: string, text: string) =>
 	Arr.flatMap(Str.split("\n")(text), (line, index) =>
 		foreign.test(line) ? [`${file}:${String(index + 1)}: ${Str.slice(0, 80)(Str.trim(line))}`] : [],
 	);
 
-test("a line that names Cursor's Task tool, a pstack skill or a .cursor path is a hit, and a pi line is not", () => {
+test("Cursor tools and paths are foreign, but installed pstack workflows are not", () => {
 	const lines = [
 		"Spawn a Task subagent with `subagent_type: generalPurpose`.",
 		"Start one delegate per angle and group them.",
+		"Read the **poteto-mode** skill from pstack.",
 		"Write `.cursor/skills/verify-app/SKILL.md`.",
 		"Per the **prove-it-works** principle skill.",
 	];
 
 	const text = Arr.join(lines, "\n");
 
-	expect(Arr.map(hitsIn("f.md", text), Str.slice(0, 7))).toEqual(["f.md:1:", "f.md:3:", "f.md:4:"]);
+	expect(Arr.map(hitsIn("f.md", text), Str.slice(0, 7))).toEqual(["f.md:1:", "f.md:4:", "f.md:5:"]);
 });
 
 const promptFolders = ["agent/skills", "agent/instructions", "agent/references", "features"];

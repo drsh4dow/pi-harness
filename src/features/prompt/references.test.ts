@@ -25,7 +25,7 @@ const looseFiles = ["agent/SYSTEM.md", "AGENTS.md", "CODING_STANDARDS.md", "GLOS
 
 const skillFolders = ["agent/skills", "src/features/web"];
 
-const untrackedRuntimePaths = ["agent/sessions/"];
+const isRuntimePath = (path: string) => path === "agent/pstack-models.md" || Str.startsWith("agent/sessions/")(path);
 
 type Reference = { readonly at: string } & (
 	| { readonly kind: "skill"; readonly name: string; readonly form: "mention" | "command" | "bareName" }
@@ -36,7 +36,7 @@ type Reference = { readonly at: string } & (
 
 type Cited<Kind extends Reference["kind"]> = Extract<Reference, { kind: Kind }>;
 
-type Audience = "model" | "human";
+type Access = "index" | "file";
 
 interface Skill {
 	readonly dir: string;
@@ -64,7 +64,7 @@ const skillMention = new RegExp(
 	"gu",
 );
 
-const command = new RegExp(`/skill:(?<name>${word})`, "gu");
+const command = new RegExp(`/skill:(?<name>${word})(?![a-z0-9-])`, "gu");
 
 const principle = new RegExp(`\\bprinciple-(?<name>${word})`, "gu");
 
@@ -208,22 +208,21 @@ const listAdrs = Effect.fn("listAdrs")(function* (root: string) {
 	return new Set(Arr.flatMap(names, (name) => (/^\d{4}-.+\.md$/u.test(name) ? [Str.slice(0, 4)(name)] : [])));
 });
 
-const skillProblems = (skills: ReadonlyMap<string, Skill>, audience: Audience, { at, name, form }: Cited<"skill">) => {
+const skillProblems = (skills: ReadonlyMap<string, Skill>, access: Access, { at, name, form }: Cited<"skill">) => {
 	const skill = skills.get(name);
 
 	if (skill === undefined) {
 		return form === "bareName" ? [] : [`${at}: no skill ${name}`];
 	}
 
-	return audience === "model" && form !== "command" && skill.hidden
+	return access === "index" && form !== "command" && skill.hidden
 		? [`${at}: routes to ${name}, which the model never sees`]
 		: [];
 };
 
 const pathProblems = Effect.fn("pathProblems")(function* (root: string, { at, path }: Cited<"path">) {
 	const fs = yield* FileSystem.FileSystem;
-	const runtime = Arr.some(untrackedRuntimePaths, (prefix) => Str.startsWith(prefix)(path));
-	const found = runtime || (yield* fs.exists(`${root}${path}`));
+	const found = isRuntimePath(path) || (yield* fs.exists(`${root}${path}`));
 
 	return found ? [] : [`${at}: no file ${path}`];
 });
@@ -243,10 +242,10 @@ const sectionProblems = Effect.fn("sectionProblems")(function* (root: string, { 
 const adrProblems = (adrs: ReadonlySet<string>, { at, number }: Cited<"adr">) =>
 	adrs.has(number) ? [] : [`${at}: no ADR ${number}`];
 
-const problemsOf = (root: string, { skills, adrs }: Known, audience: Audience) =>
+const problemsOf = (root: string, { skills, adrs }: Known, access: Access) =>
 	Match.type<Reference>().pipe(
 		Match.discriminatorsExhaustive("kind")({
-			skill: (reference) => Effect.succeed(skillProblems(skills, audience, reference)),
+			skill: (reference) => Effect.succeed(skillProblems(skills, access, reference)),
 			path: (reference) => pathProblems(root, reference),
 			section: (reference) => sectionProblems(root, reference),
 			adr: (reference) => Effect.succeed(adrProblems(adrs, reference)),
@@ -263,9 +262,15 @@ const brokenReferences = Effect.fn("brokenReferences")(function* (root: string) 
 	const broken = yield* Effect.forEach(files, (file) =>
 		Effect.gen(function* () {
 			const text = yield* fs.readFileString(`${root}${file}`);
-			const audience: Audience = Arr.some(hiddenDirs, (dir) => Str.startsWith(dir)(file)) ? "human" : "model";
 
-			return yield* Effect.forEach(referencesIn(file, text), problemsOf(root, { skills, adrs }, audience));
+			const byPath =
+				Str.includes("~/.pi/agent/skills/<name>/SKILL.md")(text) ||
+				Arr.some(hiddenDirs, (dir) => Str.startsWith(dir)(file));
+
+			return yield* Effect.forEach(
+				referencesIn(file, text),
+				problemsOf(root, { skills, adrs }, byPath ? "file" : "index"),
+			);
 		}),
 	);
 
@@ -293,7 +298,7 @@ test("a missing skill, principle, path, section or ADR is a hit, and so is a vis
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
-test("every skill, principle, path, section and ADR a prompt file cites exists, and no visible file routes to a hidden skill", () =>
+test("every skill, principle, path, section and ADR a prompt file cites exists, and no index-only route points to a hidden skill", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const found = yield* brokenReferences(harness);

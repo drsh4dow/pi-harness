@@ -21,6 +21,8 @@
 		"devtools/oxlint/anti-slop/**",
 		"docs/pstack/**",
 		"agent/pstack/**",
+		"agent/skills/{arena,automate-me,how,interrogate,make-bot-ui,poteto-help,poteto-mode,statechart,typescript-best-practices,unslop}/**",
+		"agent/skills/{create,maintain}-{formal-verification,verification}-skill/**",
 		"herdr/**",
 		"agent/settings.json",
 		"agent/skills/writing-good-tickets/scripts/**",
