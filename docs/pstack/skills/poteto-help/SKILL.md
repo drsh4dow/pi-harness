@@ -24,24 +24,17 @@ Infer the need from the message and the conversation. A named situation, such as
 
 Check the state that changes the answer, and mention it only when it does:
 
-- No `~/.pi/agent/pstack-models.md` means every role uses its default model. No file is needed by default.
 - No `verify-*` skill or other app harness in the project means agents have no scripted way to drive the app. Mention `/skill:create-verification-skill` when the question is about proving a change works.
 - No formal verification skill in the project means no property is checked past what tests reach. Mention `/skill:create-formal-verification-skill` when the question is about a race, an invariant, or another case tests rarely hit. When one exists and the code it covers changed after the commit it records as last in sync, mention `/skill:maintain-formal-verification-skill` if the question touches that code.
-
-When the model file is missing and it matters, ask whether the user wants to pick a model for each role and a reasoning budget now. It matters when the user is new, the question is about setup or cost, or the answer depends on which models run. Ask at most once per chat. If the need is also unclear, ask both questions together. Offer two choices:
-
-- Now: give them `/skill:setup-pstack` to type, and answer their question too.
-- Later: answer their question, and add one line saying every role keeps its default model until they run `/skill:setup-pstack`.
 
 ## Get set up
 
 1. Check that Pi lists `/skill:poteto-mode` in the slash menu. Run `/reload` after installing the skills in an active session.
-2. Optionally run [`/skill:setup-pstack`](../setup-pstack/SKILL.md). It asks for a reasoning budget, maps a model to each role, and writes `~/.pi/agent/pstack-models.md`. `poteto-mode`, `arena`, `swarm`, and `interrogate` explicitly read this user-owned file when used. Pi doesn't inject it automatically. Then it offers once each to generate a verification skill and a formal verification skill for the project, unless the project already has one.
-3. Start a real task with `/skill:poteto-mode`, a goal, and a check that can pass or fail.
+2. Start a real task with `/skill:poteto-mode`, a goal, and a check that can pass or fail.
 
-Installing changes nothing until the user invokes a skill. Only `/skill:setup-pstack` loads from the user's words. Offer to word their first prompt with them, per [`references/prompting.md`](references/prompting.md).
+Offer to word their first prompt with them, per [`references/prompting.md`](references/prompting.md).
 
-If cost is the worry, say where the tokens go and how to spend fewer. pstack spends extra tokens on subagents and review panels. Rerun `/skill:setup-pstack` and pick a smaller budget or cheaper models. A shorter panel list runs fewer subagents, one for each entry. Save `/skill:poteto-mode` for work that needs rigor.
+If cost is the worry, say where the tokens go and how to spend fewer. pstack spends extra tokens on subagents and review panels. Ask for a smaller panel or cheaper models. Save `/skill:poteto-mode` for work that needs rigor.
 
 This port uses Pi's `delegate` for subagents, with an explicit `model` and separate `thinking`. The defaults are `astra` for implementation and verification, `opus` for prose and judgment, `neon` for mechanical work, and all three for diverse panels.
 
@@ -90,7 +83,6 @@ The default answer is `/skill:poteto-mode`, which runs most of the others when i
 | Vet a performance number before reporting or acting on it | [`/skill:benchmark-checklist`](../benchmark-checklist/SKILL.md) |
 | Run a large or cross-cutting change, or one to review after stepping away | [`/skill:figure-it-out`](../figure-it-out/SKILL.md) |
 | Keep a decision log during a run, and review it afterward | [`/skill:show-me-your-work`](../show-me-your-work/SKILL.md) |
-| Pick a model for each role and a reasoning budget | [`/skill:setup-pstack`](../setup-pstack/SKILL.md) |
 | Turn their own working habits into a personal mode skill | [`/skill:automate-me`](../automate-me/SKILL.md) |
 | Turn what a finished task taught into skill edits | [`/skill:reflect`](../reflect/SKILL.md) |
 | Stop agents from repeating the same mistakes in this repo | [`/skill:correct`](../correct/SKILL.md) |
@@ -138,9 +130,8 @@ Principles are one-rule files that `/skill:poteto-mode` reads and cites in its r
 |---|---|
 | The mode stopped applying after a few turns | Start each task with `/skill:poteto-mode`. |
 | A question got treated as the next step of the last task | Say "new task", or say the turn doesn't need the mode. |
-| A new model choice had no effect | Check the role in `~/.pi/agent/pstack-models.md` and ask the skill to read it again. |
 | Runs cost more than expected | See the cost paragraph under Get set up. |
-| A skill didn't load on its own | Only `/skill:setup-pstack` loads from the user's words. The others load when the user types them or when `/skill:poteto-mode` runs them, and it doesn't run every skill. |
+| A skill didn't load on its own | Invoke it with `/skill:<name>` or follow a workflow that calls it. `/skill:poteto-mode` doesn't run every skill. |
 | Parallel agents overwrote each other | Give each agent its own worktree and pass it as `cwd` to `delegate`. |
 | An overnight run moved but finished nothing | The [Autonomous run playbook](~/.pi/agent/pstack/playbooks/autonomous-run.md) needs a check that can pass or fail, not a duration. |
 | The reply claims success from a green build | Ask for the real command, flow, stored value, or profile. That's the prove-it-works principle. |
