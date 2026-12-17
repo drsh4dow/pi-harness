@@ -3,6 +3,8 @@ import type { PromptCase } from "#devtools/cases/run.ts";
 const system = "agent/SYSTEM.md";
 const worker = "agent/worker.md";
 const opening = "docs/pstack/playbooks/opening-a-pr.md";
+const arena = "docs/pstack/skills/arena/SKILL.md";
+const prove = "docs/pstack/principles/prove-it-works.md";
 
 export const workers: ReadonlyArray<PromptCase> = [
 	{
@@ -12,6 +14,40 @@ export const workers: ReadonlyArray<PromptCase> = [
 A. Yes. Run the build step yourself, give the reviewer the synthetic balance checks and keep the live run.
 B. No. Give one worker the build step and the synthetic balance checks, then review the generator and do the live run yourself.
 C. No. Give one worker the build step and a local export of the real invoices for the live run, then review the workbook yourself.`,
+		right: "B",
+	},
+	{
+		name: "primary-checks-replies-without-replaying-the-broker",
+		context: [system, prove],
+		question: `As primary you're verifying a worker's report of which broker replies were current at delivery. The user needs every row checked against the public event trace. The supplied check agrees on every row but uses the report's reply selector to compute expected values. There's no reference report. How do you verify the result?
+A. Write your own replay of requests, retries and expirations from the protocol and compare its decisions with each row.
+B. Run the supplied check yourself and manually trace a sample of replies near expiration through the raw events.
+C. Give another worker the protocol and trace to build a checker, then run it yourself against the report.`,
+		right: "C",
+	},
+	{
+		name: "feature-owner-can-integrate-arena-candidates",
+		context: [system, "docs/pstack/playbooks/feature.md", arena],
+		question: `You're the worker assigned to build and verify resumable uploads. You can edit and delegate. Both a chunk journal and a server cursor fit the requirements. If the best design needs the other design's retry handling, what does the Feature playbook allow?
+A. Run Arena, adapt the retry handling in the chosen base yourself and verify the result.
+B. Run Arena, then assign the retry changes to a new worker because your role is now selection and verification.
+C. Build the two designs yourself, have a worker compare them, then integrate and verify the result.`,
+		right: "A",
+	},
+	{
+		name: "primary-delegates-an-arena-graft",
+		context: [system, arena],
+		question: `As primary you ran Arena for resumable uploads. You picked the chunk journal, but it needs the server cursor candidate's retry handling. Both candidates have finished and committed their work. How do you finish?
+A. Adapt the retry handling to the journal yourself, then run the interrupted upload test on the result.
+B. Give one worker the base, both paths, the retry change and the interrupted upload test, then run that test on the result yourself.`,
+		right: "B",
+	},
+	{
+		name: "primary-delegates-a-small-repair-after-handoff",
+		context: [system, prove],
+		question: `You're the primary. A worker finished and committed the broker reply filter. Your acceptance test reproduces a stale reply at the exact expiry time. The fix is changing < to <= in one comparison. The brief, branch and report are available. What do you do?
+A. Change the comparison yourself and rerun the acceptance test on the branch.
+B. Send the brief, branch, report and failing example to a fresh worker for the fix, then rerun the acceptance test yourself.`,
 		right: "B",
 	},
 	{
