@@ -8,6 +8,8 @@ disable-model-invocation: true
 
 Keep the original checkout and index read-only. Use `GIT_OPTIONAL_LOCKS=0` there.
 
+If the user requests a solo review or delegation is unavailable, start no workers. Stop and explain why the comment check and independent reviews could not run. Mark the review incomplete if any required worker fails or returns no report.
+
 ## Pin the scope
 
 Resolve the supplied ref with `git rev-parse --verify --end-of-options "$ref^{commit}"`. Record `HEAD` and set `base` to the output of `git merge-base <commit> HEAD`. Use the requested paths throughout, or the whole repo by default.
@@ -16,10 +18,13 @@ Review `git diff "$base" -- <paths>` against that merge base, including staged a
 
 ## Run the comment check first
 
-1. Make a disposable clone outside the checkout with `git clone --no-local`. Detach at the recorded HEAD. In the clone, replay the original's `git diff --cached --binary HEAD` with `git apply --index`, then `git diff --binary` with `git apply`. Skip empty patches. Copy scoped untracked files by relative path. Preserve modes and symlinks. Never follow links outside the clone.
-2. Verify the merge base, HEAD, both diffs and untracked contents match the original. Stop on a mismatch.
-3. Read and run `~/.pi/agent/skills/no-comments/SKILL.md` only in the clone. Set each delegate's `cwd` to the clone and pass the pinned scope, including untracked files. Keep all fixes there. If the check fails, stop and report why.
-4. Report the check and its patch against the pre-check files separately. Never apply it to the original. Discard the clone even on failure.
+Use only the supplied `TMPDIR` for scratch files. Never hardcode a temp path. Resolve `TMPDIR` and the checkout root with `realpath`. Stop before writing if `TMPDIR` is missing, equals the checkout or lies inside it.
+
+1. Create `scratch=$(mktemp -d "$TMPDIR/review.XXXXXXXX")`. Verify its resolved path is strictly under `TMPDIR` and outside the checkout. Run `git clone --no-local` into `"$scratch/repo"`. Verify the resolved clone is inside that scratch directory before using it as a delegate's `cwd`. Stop and report any failed check.
+2. Detach at the recorded HEAD. In the clone, replay the original's `git diff --cached --binary HEAD` with `git apply --index`, then `git diff --binary` with `git apply`. Skip empty patches. Copy scoped untracked files by relative path. Preserve modes and symlinks. Never follow links outside the clone.
+3. Verify the merge base, HEAD, both diffs and untracked contents match the original. Stop on a mismatch.
+4. Read and run `~/.pi/agent/skills/no-comments/SKILL.md` only in the clone. Set each delegate's `cwd` to the clone and pass the pinned scope, including untracked files. Keep all fixes there. If the check fails, stop and report why.
+5. Report the check and its patch against the pre-check files separately. Never apply it to the original. Remove the verified scratch directory even on failure.
 
 ## Review the original
 
