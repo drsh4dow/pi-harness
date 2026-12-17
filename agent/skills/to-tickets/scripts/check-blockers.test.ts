@@ -4,15 +4,27 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const skills = join(import.meta.dir, "../..");
-const template = join(skills, "to-spec/SPEC-TEMPLATE.md");
+const template = join(skills, "to-spec/SKILL.md");
 const title = "exports: rows lack store names";
-const spec = `## Destination
-A clerk needs the store name on each exported order.
+const spec = `## Problem Statement
+A clerk sees only the store ID on each exported order.
+## Solution
+A clerk sees the store name on each exported order.
+## User Stories
+1. As a clerk, I want store names so that I can identify orders.
 ## Acceptance criteria
 - [ ] **The CSV names each store.** Check: export a North order and read North in the store column.
 ## Constraints
 Keep the store ID.
+## Implementation Decisions
+Use the order's store ID.
+## Testing Decisions
+Check exported rows through the public exporter.
+## Out of Scope
+Filtering by store.
 ## Open decisions
+None.
+## Further Notes
 None.
 `;
 const body = `## Problem
@@ -54,6 +66,9 @@ test("the spec needs its own template, while child tickets use the local body ru
 	drafts({ spec, "01-column": ticket("none"), upstream }, (parent, child, other) => {
 		expect(checkBody(parent)).toBe(1);
 		expect(checkBody(parent, "--template", template)).toBe(0);
+		drafts({ incomplete: spec.replace("## User Stories", "") }, (missing) => {
+			expect(checkBody(missing, "--template", template)).toBe(1);
+		});
 		expect(checkBody(child)).toBe(0);
 		expect(checkBody(other)).toBe(1);
 	});
