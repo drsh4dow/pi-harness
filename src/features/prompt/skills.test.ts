@@ -72,6 +72,9 @@ test("Pi loads pstack workflows by command, lists none and leaves the principles
 		"grill-with-docs",
 		"improve-codebase-architecture",
 		"prototype",
+		"retro",
+		"wait-what",
+		"writing-for-agents",
 		"writing-good-commits",
 	];
 
