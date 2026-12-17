@@ -1,9 +1,7 @@
 ---
 name: wait-what
-description: Explain how we got here and restate the last point in project terms.
+description: "Stop. That last message did not land: re-pitch it."
 disable-model-invocation: true
 ---
 
-Follow `GLOSSARY-MAP.md` to the relevant glossary, or use the root `GLOSSARY.md` if there is no map. Use its terms where they fit. If there is no glossary, use the user's words. Leave files untouched.
-
-Start with the problem and the fact or decision that led to your last reply. Then explain the point again and why it matters. Use short, plain sentences.
+Wait, I don't understand where you've got to here. Re-pitch that: give me a little bit of context, talk in ASD-STE100 Simplified Technical English, and use the ubiquitous language from `GLOSSARY.md` (follow `GLOSSARY-MAP.md` to the right one if the repo has more than one).
