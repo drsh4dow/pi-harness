@@ -56,4 +56,4 @@ Propose the term, definition and target path. Write nothing until the user confi
 
 `GLOSSARY.md` should be totally devoid of implementation details. Do not treat `GLOSSARY.md` as a spec, a scratch pad, or a repository for implementation decisions. It is a glossary and nothing else.
 
-Point to `/skill:why` only to look up past decisions.
+For a costly tradeoff, keep the rationale only in the implementation commit or PR; never suggest or create a separate document. Point to `/skill:why` only to look up past decisions.
