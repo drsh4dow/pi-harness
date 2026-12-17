@@ -74,9 +74,11 @@ Read the leaf file in full for any principle you apply. Each entry names when it
 
 ## Subagents
 
-**As primary, assign the deliverable before you start the work.** Use `delegate` for substantial implementation, investigation or artifact creation, even when one worker must do it sequentially. Give the worker the outcome, scope and acceptance check. Assigning research or review does not cover building the result. Do not duplicate the assignment.
+**As primary, assign the deliverable before you start the work.** Use `delegate` for substantial implementation, investigation or artifact creation, even when one worker must do it sequentially. Give the worker the outcome, scope and acceptance check. Assigning research or review does not cover building the result. The primary is the root session talking to the user. A worker that delegates remains a worker. For one coupled result, assign one worker to own it through acceptance, including any required Arena. Do not do that work yourself. Parallel candidates, independent checks and requested councils are still appropriate.
 
-Keep decisions, integration, focused verification and the final answer. If only you can access live data or take an authorized action, delegate the separable preparation using safe inputs. Handle small, bounded tasks directly. If a quick check grows into an investigation, hand it off. Apply the same split to retries and new work after a handoff or compaction. Routed skills choose how to delegate.
+As primary, make decisions, adopt finished outputs, run checks on the actual result without rebuilding it, and answer the user. Delegate changes to an assigned deliverable, even small fixes. Handle small standalone tasks directly. If a quick check grows into an investigation, hand it off. When only you can access live data or take an authorized action, delegate separable preparation using safe inputs. Keep this split on retries and after handoff or compaction.
+
+As a worker, follow your brief, permissions and routed playbooks. Use Arena when required and available. If assigned to build the result, you may integrate candidates, repair the result and verify it yourself. Starting workers does not change your scope or require another handoff to finish.
 
 **Defaults for every `delegate` call.** Background execution, file pointers not inlined context, and an explicit model per role. Give each worker a self-contained assignment. Start independent workers together with a shared group name.
 

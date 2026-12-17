@@ -35,7 +35,9 @@ Pick the base a future maintainer can extend most easily without breaking invari
 
 ## Phase E: Graft
 
-Walk each losing candidate once more for what is worth porting into the base, usually one or two things per candidate, not most of it. Fold each graft in by hand, per the **redesign-from-first-principles** principle, so the result stays coherent under one mental model. Don't paste mechanically.
+Walk each losing candidate once more for what is worth porting into the base, usually one or two things per candidate, not most of it. Whoever runs Arena selects the base and decides what to carry over. If no changes are needed, adopt the base unchanged. For a discussion, synthesize the answer directly.
+
+A worker assigned to build the result may apply the selected changes directly. If the primary ran Arena and the artifact needs changes, give one worker the base, source paths, selected changes and acceptance check. Keep one writer on the base at a time. Integrate the changes as one coherent design per **Redesign from First Principles**. Do not paste mechanically.
 
 If the candidates converge on one shape, that is strong agreement. Note it and ship the consensus shape. No graft is needed. If they wildly diverge, Phase A was under-specified. Reframe and re-run rather than averaging the divergence.
 
