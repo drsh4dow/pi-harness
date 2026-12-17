@@ -14,9 +14,7 @@ import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { ControlRequest, listen, ow } from "#src/client/control-socket/index.ts";
 
 const scratch = scratchFolder("agy-ow-example");
-const message = "Check the retry patch.\n";
-const stdin = Stdio.layerTest({ stdin: Stream.make(new TextEncoder().encode(message)) });
-const services = Layer.mergeAll(Layer.provideMerge(briefSourcesLayer, NodeServices.layer), stdin);
+const services = Layer.provideMerge(briefSourcesLayer, NodeServices.layer);
 
 test("the shared ow example sends the assignment on stdin with a separate model and thinking level", () =>
 	Effect.runPromise(
@@ -25,9 +23,15 @@ test("the shared ow example sends the assignment on stdin with a separate model 
 			const text = yield* fs.readFileString(`${import.meta.dirname}/root.md`);
 
 			const example = yield* Effect.fromOption(
-				Str.match(/```sh\now (?<line>delegate [^\n]+) <<'EOF'\n/u)(text),
+				Str.match(/```sh\now (?<line>delegate [^\n]+) <<'EOF'\n(?<message>[^`]+)EOF\n/u)(text),
 				() => "Missing ow delegate example in root.md",
 			);
+
+			const message = example.groups?.["message"] ?? "";
+			const input = Stream.make(new TextEncoder().encode(message));
+			const stdin = yield* Layer.build(Stdio.layerTest({ stdin: input }));
+
+			expect(message).toStartWith("Read ~/.pi/agent/worker.md before anything else.\n");
 
 			const line = example.groups?.["line"] ?? "";
 			const path = `${scratch}/private/pi.sock`;
@@ -50,11 +54,11 @@ test("the shared ow example sends the assignment on stdin with a separate model 
 				argv: Str.split(line, " "),
 				env: { PI_OWNED_WORK_SOCK: path },
 				cwd: scratch,
-			});
+			}).pipe(Effect.provideContext(stdin));
 
 			expect(result.exitCode).toBe(0);
 			expect(sent).toEqual([
-				{ tool: "delegate", params: { name: "review", model: "opus", thinking: "medium", message }, cwd: scratch },
+				{ tool: "delegate", params: { name: "verify", model: "astra", thinking: "medium", message }, cwd: scratch },
 			]);
 		}).pipe(Effect.scoped, Effect.provide(services)),
 	));

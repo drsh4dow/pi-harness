@@ -80,14 +80,27 @@ As primary, make decisions, adopt finished outputs, run checks on the actual res
 
 As a worker, follow your brief, permissions and routed playbooks. Use Arena when required and available. If assigned to build the result, you may integrate candidates, repair the result and verify it yourself. Starting workers does not change your scope or require another handoff to finish.
 
-**Defaults for every `delegate` call.** Background execution, file pointers not inlined context, and an explicit model per role. Give each worker a self-contained assignment. Start independent workers together with a shared group name.
+For every new `delegate`, including nested calls, pass `model` and `thinking` for the child's assignment (`ow delegate --model … --thinking …` on agy). Choose each field in order: explicit user override, explicit race arm, named workflow role, task role, profile default. Keep profile permissions. Never adjust thinking for difficulty.
 
-- Code and verification: `astra`.
-- Prose and judgment: `opus`.
-- Trivial mechanical edits: `neon`.
-- Diverse review and design panels: one runner each on `astra`, `opus`, and `neon`.
+| Role                   | Model and thinking, in order                          |
+| ---------------------- | ----------------------------------------------------- |
+| Feature, refactoring   | `astra` high                                          |
+| Bug fix                | `astra` high                                          |
+| Perf issue             | `neon` xhigh                                          |
+| Hillclimb              | `neon` xhigh                                          |
+| Judgment and prose     | `neon` xhigh                                          |
+| Arena runners          | `fable` high, `opus` high, `neon` xhigh, `astra` high |
+| Arena cross-judge pool | `astra` high, `neon` xhigh                            |
+| Swarm workers          | `astra` medium                                        |
+| Interrogate reviewers  | `fable` high, `astra` high, `neon` xhigh              |
 
-**Match the model to the job.** Use the model the user requests for that work or, if none is requested, start from the role's default; keep the chosen model's family and set the level the job needs. Raise the thinking level one step, up to xhigh, for the hardest or subtlest work, lower it one step for judgment, and two or more steps for routine work. No role runs above xhigh. If the delegate tool rejects a model, never pass it again. Fall back to the closest valid model of the same family. Say so.
+Use Swarm for verification and trivial mechanical edits, judgment for reviews and design decisions.
+
+Arena runs all four plus one read-only judge, the first available pool entry outside the parent's vendor. Interrogate runs all three without a judge.
+
+For independent opinions, if the default vendor is excluded, use the first eligible cross-judge pair. `fable` and `opus` are different families from one vendor. Report missing seats, substitutions and any family or thinking changes.
+
+Run workers in the background. Give each a self-contained assignment with file pointers, not inlined context. Start independent workers together with a shared group name.
 
 You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt on another vendor's model.
 

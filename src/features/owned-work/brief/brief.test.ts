@@ -22,7 +22,7 @@ import {
 afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${fixtures}`.quiet())));
 
 const choices =
-	"a `provider/id` or an alias: `astra` (openai-codex/gpt-6.3-astra), `neon` (antigravity/gemini-4-neon), `opus` (ultra-a/claude-opus-5-5)";
+	"a `provider/id` or an alias: `astra` (openai-codex/gpt-6.3-astra), `neon` (antigravity/gemini-4-neon), `opus` (ultra-a/claude-opus-5-5), `fable` (ultra-a/claude-fable-5-2)";
 
 const Described = Schema.Struct({ description: Schema.String });
 
@@ -64,6 +64,16 @@ const briefRows: ReadonlyArray<BriefRow> = [
 		name: "a model whose provider id holds a slash is found whole",
 		call: { ...plain, model: "proxy/openai/gpt-6-luna" },
 		expect: handed({ model: "proxy/openai/gpt-6-luna" }),
+	},
+	{
+		name: "a routed pair overrides both profile defaults without dropping read-only tools",
+		call: { ...plain, model: "fable", thinking: "high", instructionsFile: "../profiled.md" },
+		expect: handed({
+			model: "ultra-a/claude-fable-5-2",
+			thinking: "high",
+			readOnly: true,
+			instructions: fileOf("profiled"),
+		}),
 	},
 	{
 		name: "the opus alias runs ultra-a/claude-opus-5-5",

@@ -1,5 +1,6 @@
 ---
-model: opus
+model: neon
+thinking: xhigh
 readonly: true
 ---
 

@@ -34,6 +34,7 @@ export const aliases = {
 	astra: { provider: "openai-codex", id: "gpt-6.3-astra" },
 	neon: { provider: agyProvider, id: agyBaseModel },
 	opus: { provider: "ultra-a", id: "claude-opus-5-5" },
+	fable: { provider: "ultra-a", id: "claude-fable-5-2" },
 } as const satisfies Record<string, RegistryEntry>;
 
 export const thinkingLevels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;

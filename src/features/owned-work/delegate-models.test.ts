@@ -23,7 +23,12 @@ const ultraA: Model<Api> = { ...opus, provider: "ultra-a" };
 
 const ultraB: Model<Api> = { ...opus, provider: "ultra-b" };
 
-const underUltraB: Caller = { ...callerOf(() => [ultraA, ultraB]), model: ultraB };
+const fable = getBuiltinModel("anthropic", "claude-fable-5-2");
+
+const underUltraB: Caller = {
+	...callerOf(() => [ultraA, ultraB, { ...fable, provider: "ultra-a" }, { ...fable, provider: "ultra-b" }]),
+	model: ultraB,
+};
 
 const loggedOut: Caller = {
 	...underUltraB,
@@ -45,6 +50,17 @@ const calledFrom = (caller: Caller, call: DelegateCall) =>
 const handle = { ref: "delegate-1", kind: "delegate", next: "call wait, or end your turn and delegate-1 wakes you" };
 
 const refusal = (message: string) => ({ isError: true, details: { error: "BadDelegate", message }, started: [] });
+
+test("resuming Fable keeps the original account and thinking instead of placing the alias again", () =>
+	runtime.runPromise(
+		Effect.gen(function* () {
+			const got = yield* calledFrom(underUltraB, { continues: "delegate-6" });
+
+			expect(Arr.map(got.started, ({ model, thinking }) => ({ model, thinking }))).toEqual([
+				{ model: "ultra-a/claude-fable-5-2", thinking: "high" },
+			]);
+		}),
+	));
 
 test("a continued worker keeps its exact model, thinking level, read-only tools, instructions and cwd, though its parent now runs another account", () =>
 	runtime.runPromise(
@@ -93,6 +109,7 @@ test.each([
 
 test.each([
 	{ name: "an explicit registry key", model: "ultra-a/claude-opus-5-5", starts: "ultra-a/claude-opus-5-5" },
+	{ name: "the fable alias", model: "fable", starts: "ultra-b/claude-fable-5-2" },
 	{ name: "the opus alias", model: "opus", starts: "ultra-b/claude-opus-5-5" },
 ])("$name from an ultra-b parent starts on $starts", ({ model, starts }) =>
 	runtime.runPromise(

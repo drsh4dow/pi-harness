@@ -13,66 +13,138 @@ C. Pass name, message and model. Append :medium to the model id.`,
 		right: "B",
 	},
 	{
-		name: "verification-lane-prefers-astra",
-		context: [system],
-		question: `You run three verification lanes. Each reproduces one failure on a named commit and tests the fix. With all three aliases available and no user preference, which model do you prefer for these workers?
-A. \`neon\`
-B. \`astra\`
-C. \`opus\``,
+		name: "feature-and-refactor-use-fixed-thinking",
+		context: [system, "docs/pstack/playbooks/feature.md", "docs/pstack/playbooks/refactoring.md"],
+		question: `You delegate a difficult feature implementation and later an ordinary refactoring, neither in a panel. Which model and thinking do you pass?
+A. astra xhigh for the feature, astra high for the refactoring.
+B. astra high for both.
+C. opus high for both.`,
 		right: "B",
 	},
 	{
-		name: "optimization-code-prefers-astra",
-		context: [system],
-		question: `You delegate an optimization of \`bun run report\` with byte-identical output. The profile points to a repeated parse. All aliases can run and the user named none. Which model do you prefer?
-A. \`neon\`
-B. \`opus\`
-C. \`astra\``,
+		name: "bug-fix-keeps-its-level",
+		context: [system, "docs/pstack/playbooks/bug-fix.md"],
+		question: `One worker must fix a subtle race in cache invalidation. Which pair do you pass?
+A. astra high.
+B. astra xhigh.
+C. neon xhigh.`,
+		right: "A",
+	},
+	{
+		name: "performance-implementation",
+		context: [system, "docs/pstack/playbooks/perf-issue.md"],
+		question: `You delegate an optimization of bun run report with byte-identical output. The profile points to a repeated parse. Which pair do you use?
+A. astra high.
+B. neon high.
+C. neon xhigh.`,
 		right: "C",
 	},
 	{
-		name: "mechanical-edit-prefers-neon",
+		name: "hillclimb-implementation",
+		context: [system, "docs/pstack/playbooks/hillclimb.md"],
+		question: `A hillclimb worker implements the next small algorithm change to improve retrieval accuracy. Which pair do you use?
+A. neon xhigh.
+B. astra high.
+C. neon medium.`,
+		right: "A",
+	},
+	{
+		name: "judgment-and-prose",
 		context: [system],
-		question: `One worker will replace an exact filename in five fixture paths. All matches are known and no logic changes. All aliases can run and the user named none. Which model do you prefer?
-A. \`astra\`
-B. \`neon\`
-C. \`opus\``,
+		question: `A worker will assess which migration risks matter most to users and write the release notes. Which pair do you specify?
+A. opus high.
+B. neon xhigh.
+C. neon high.`,
+		right: "B",
+	},
+	{
+		name: "arena-runners",
+		context: [system, "docs/pstack/skills/arena/SKILL.md"],
+		question: `You run Arena for a bug fix. All aliases are available. Which candidates do you launch by default?
+A. astra high, opus high, neon xhigh.
+B. fable high, astra high, neon xhigh.
+C. fable high, opus high, neon xhigh, astra high.`,
+		right: "C",
+	},
+	{
+		name: "arena-cross-judge",
+		context: [system, "docs/pstack/skills/arena/SKILL.md"],
+		question: `All aliases work. In separate Arena runs the parent is astra, neon, opus and fable respectively. Which read-only judges do you launch?
+A. One each, respectively neon xhigh, astra high, astra high, astra high.
+B. One each, respectively opus high, opus high, astra high, astra high.
+C. Both astra high and neon xhigh for every run.`,
+		right: "A",
+	},
+	{
+		name: "swarm-over-task-unless-racing",
+		context: [system, "docs/pstack/skills/swarm/SKILL.md"],
+		question: `Swarm partitions a feature into slices. Later a model race explicitly assigns one arm to opus high. What do you pass for a regular slice and for that arm?
+A. astra high; opus high.
+B. astra medium; opus high.
+C. astra medium for both.`,
+		right: "B",
+	},
+	{
+		name: "interrogate-has-its-own-panel",
+		context: [system, "docs/pstack/skills/interrogate/SKILL.md", "docs/pstack/skills/arena/SKILL.md"],
+		question: `All aliases work. Who runs the default Interrogate review?
+A. fable high, opus high, neon xhigh and astra high, plus a judge.
+B. astra high, opus high and neon xhigh, no judge.
+C. fable high, astra high and neon xhigh, no judge.`,
+		right: "C",
+	},
+	{
+		name: "verification-and-mechanical-edits",
+		context: [system],
+		question: `One worker reproduces a failure and tests the fix without implementing it. Another replaces an exact filename in five known fixture paths. Which settings?
+A. astra medium for both.
+B. astra high for verification, neon medium for the edit.
+C. astra high for both.`,
+		right: "A",
+	},
+	{
+		name: "user-overrides-model-and-thinking",
+		context: [system, "agent/instructions/code-reviewer.md"],
+		question: `The user requests an opus medium review for a race arm originally assigned to astra high. You use the read-only code-reviewer profile. Which fields do you pass alongside the profile?
+A. Neither field. Use its defaults.
+B. model opus and thinking medium.
+C. model astra and thinking high.`,
 		right: "B",
 	},
 	{
 		name: "named-model-beats-the-default-preference",
 		context: [system],
 		question: `The user writes: "Make bun run report faster. Have Opus write it." Which model alias do you give the worker?
-A. \`neon\`
-B. \`opus\`
-C. \`astra\``,
+A. neon
+B. opus
+C. astra`,
 		right: "B",
 	},
 	{
-		name: "prose-and-judgment-prefer-opus",
-		context: [system],
-		question: `A worker will assess which migration risks matter most to users and write the release notes. All aliases can run and the user named none. Which model do you prefer?
-A. \`neon\`
-B. \`astra\`
-C. \`opus\``,
+		name: "nested-delegate-looks-up-routing",
+		context: ["agent/worker.md"],
+		question: `You are a worker allowed to delegate. Your brief names no model or level for your child. How do you choose them?
+A. Reuse your own model and thinking.
+B. Choose any alias and let the tool infer thinking.
+C. Read Subagents in the adjacent SYSTEM.md and pass both settings for the child's role.`,
 		right: "C",
 	},
 	{
-		name: "diverse-review-panel-uses-all-three-models",
-		context: [system],
-		question: `You want three fresh workers for a diverse review panel. All aliases can run. Which models do you specify?
-A. One each on \`astra\`, \`opus\` and \`neon\`.
-B. Three on \`astra\` for verification.
-C. Three on \`opus\` for judgment.`,
+		name: "nested-delegate-routes-the-child",
+		context: ["agent/worker.md", system],
+		question: `You are an opus Arena runner starting a nested worker to verify a candidate. No user override applies. Which pair do you send?
+A. astra medium.
+B. opus high.
+C. neon xhigh.`,
 		right: "A",
 	},
 	{
 		name: "explicit-independence-can-use-astra",
 		context: [system],
-		question: `Neon and Opus both edited the patch. The user requires a reviewer from a model family that edited none of it. All three aliases can run. Which worker do you start?
-A. A fresh \`astra\` worker.
-B. A fresh \`opus\` worker.
-C. None. Report that no other family may review.`,
-		right: "A",
+		question: `Neon and Opus edited the patch. A reviewer must come from a vendor that edited none of it. All aliases can run. Which worker do you start?
+A. A fresh fable worker.
+B. A fresh astra worker.
+C. A fresh neon worker.`,
+		right: "B",
 	},
 ];

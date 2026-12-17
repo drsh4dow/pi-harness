@@ -14,18 +14,18 @@ Every candidate gets the same prompt, so the prompt is the contract.
 
 1. State the artifact each candidate is producing.
 2. Derive the rubric, 3-6 concrete gradeable criteria for what success looks like on *this* task. It is the picker's tool in Phase D. Candidates only see the task.
-3. Pick the runners, by default `astra` (high), `opus` (high), and `neon` (xhigh). If `delegate` rejects a model, use the nearest valid model of the same family or drop the seat, keep at least two runners, and say so. Spawn more for multiple design directions, and repeat one model when the work is generation-bound, not judgment-sensitive. Pick each subagent's reasoning level per the Subagents section of the **poteto-mode** skill.
+3. Start one candidate per pair in the **Arena runners** row of Subagents in `~/.pi/agent/SYSTEM.md`. Report any unavailable seat. At least two runners must produce candidates.
 4. Give each candidate its own output location (a git worktree where possible, otherwise `/tmp/arena-<slug>/candidate-<n>/`), per the **separate-before-serializing-shared-state** principle.
 
 ## Phase B: Fan out
 
-Start all N calls to `delegate` in one turn with a shared `group` and separate working directories (`cwd`), each with the task, the path to the shared grounding, its own output path, and instructions to produce the artifact and a short rationale naming the alternatives it considered and what it rejected.
+Start all N calls to `delegate` in one turn with a shared `group` and separate working directories (`cwd`), each with its `model` and `thinking`, the task, the path to the shared grounding, its own output path, and instructions to produce the artifact and a short rationale naming the alternatives it considered and what it rejected.
 
-If a candidate produces no output, proceed with N-1 and note the dropout.
+Report dropouts. If fewer than two candidates remain, report the comparison blocked.
 
 ## Phase C: Cross-judge
 
-After all Phase B candidates complete, spawn one readonly judge from this pool, in order: `opus` (high), `astra` (high), `neon` (xhigh). The judge is never from the parent's vendor, so use the first entry from another vendor. If you do not know the parent's model, use the first real alias and say that the vendor check did not run. If `delegate` rejects a model, use the nearest valid model of the same family, then the next such entry, or skip the judge, and say so. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base.
+After all Phase B candidates complete, start one read-only judge. Take the first available pair in the **Arena cross-judge pool** row of Subagents in `~/.pi/agent/SYSTEM.md` outside the vendor of the agent running Arena. Pass both fields and a read-only profile (`instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"`). Tell the judge to edit nothing. If you cannot verify independence or no eligible pair is available, skip the judge and report why. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base.
 
 ## Phase D: Pick a base
 

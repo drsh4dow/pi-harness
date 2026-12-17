@@ -53,8 +53,7 @@ test("capture both worker levels and the direct profiles, without launching agy"
 			const { launches } = yield* shown;
 
 			const onPi = [
-				{ name: "code-reviewer", level: 2 },
-				{ name: "cold-reader", level: 2 },
+				{ name: "cut-pass", level: 2 },
 				{ name: "nested-worker", level: 3 },
 				{ name: "worker", level: 2 },
 			] as const;

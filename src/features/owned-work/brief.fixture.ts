@@ -32,7 +32,7 @@ export const proxied = { ...luna, provider: "proxy/openai" };
 
 const parentModel = on("ultra-a", opus.id);
 
-const registry = [luna, proxied, parentModel, on("openai-codex", "gpt-6.3-astra")];
+const registry = [luna, proxied, parentModel, on("ultra-a", "claude-fable-5-2"), on("openai-codex", "gpt-6.3-astra")];
 
 export const fixtures = `${Bun.env["TMPDIR"] ?? "/tmp"}/owned-work-tools-test-${String(process.pid)}`;
 
@@ -116,6 +116,19 @@ const settledOn = new Map<string, Settled>([
 	["delegate-3", plainOn("antigravity", "gemini-4-neon")],
 	["delegate-4", plainOn("google-ai-ultra", "gemini-4-neon")],
 	["delegate-5", plainOn("anthropic", "claude-retired")],
+	[
+		"delegate-6",
+		{
+			brief: {
+				name: "runner",
+				model: { provider: "ultra-a", id: "claude-fable-5-2" },
+				thinking: Option.some("high"),
+				readOnly: false,
+				instructions: Option.none(),
+			},
+			cwd: "/",
+		},
+	],
 ]);
 
 const ledger = Layer.mock(Ledger)({

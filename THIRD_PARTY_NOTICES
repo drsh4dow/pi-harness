@@ -2,9 +2,9 @@ Cursor plugin skills
 
 Adapted from https://github.com/cursor/plugins/tree/ddb8f8d2a0ba1b73f23431b5f03c80a3dfc6a108 for Pi's skill discovery, worker tools, model aliases and work records.
 
-The worker instructions in agent/worker.md and the 22 playbooks and 24
-principles in docs/pstack are verbatim from pstack/skills at that revision.
-The prompt in agent/SYSTEM.md is adapted from poteto-mode/SKILL.md.
+The prompts in agent/SYSTEM.md and agent/worker.md, the 22 playbooks,
+shared scripts and references in docs/pstack are adapted from pstack/skills.
+The 24 principles are verbatim from that revision.
 
 - Lauren Tan, pstack/skills: all workflows in docs/pstack/skills, linked from agent/skills, and the principles in docs/pstack/principles.
 - Cursor, cursor-team-kit/skills: control-cli, control-ui, deslop.

@@ -76,6 +76,19 @@ const instructionsFolder = `${import.meta.dirname}/../../../agent/instructions`;
 
 const neon = "antigravity/gemini-4-neon";
 
+test.each(["code-reviewer", "cold-reader", "security-auditor", "dispute"])(
+	"%s defaults to a read-only judgment worker on Neon",
+	(profile) =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const instructionsFile = `${instructionsFolder}/${profile}.md`;
+				const got = yield* calledWith("ready", { ...fresh, instructionsFile });
+
+				expect(got).toEqual(handed({ model: neon, thinking: "xhigh", readOnly: true }));
+			}),
+		),
+);
+
 test.each([
 	{
 		name: "a neon worker of a parent on google starts on antigravity at Pi's default thinking",
@@ -88,39 +101,19 @@ test.each([
 		starts: { model: neon, thinking: "xhigh", readOnly: false },
 	},
 	{
-		name: "the code-reviewer profile called with model neon stays read-only on antigravity",
-		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md`, model: "neon" },
-		starts: { model: neon, thinking: undefined, readOnly: true },
-	},
-	{
-		name: "the security-auditor profile starts a read-only worker on antigravity",
-		call: { ...fresh, instructionsFile: `${instructionsFolder}/security-auditor.md` },
-		starts: { model: neon, thinking: undefined, readOnly: true },
-	},
-	{
-		name: "the dispute profile starts a read-only worker on antigravity",
-		call: { ...fresh, instructionsFile: `${instructionsFolder}/dispute.md` },
-		starts: { model: neon, thinking: undefined, readOnly: true },
-	},
-	{
 		name: "the comment-sicko profile starts a worker that can edit on antigravity",
 		call: { ...fresh, instructionsFile: `${instructionsFolder}/comment-sicko.md` },
-		starts: { model: neon, thinking: undefined, readOnly: false },
+		starts: { model: neon, thinking: "xhigh", readOnly: false },
 	},
 	{
-		name: "the cut-pass profile starts a worker that can edit on antigravity",
+		name: "the cut-pass profile starts a refactoring worker that can edit",
 		call: { ...fresh, instructionsFile: `${instructionsFolder}/cut-pass.md` },
-		starts: { model: neon, thinking: undefined, readOnly: false },
+		starts: { model: "openai-codex/gpt-6.3-astra", thinking: "high", readOnly: false },
 	},
 	{
-		name: "the code-reviewer profile called with model astra stays read-only on openai-codex/gpt-6.3-astra",
-		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md`, model: "astra" },
-		starts: { model: "openai-codex/gpt-6.3-astra", thinking: undefined, readOnly: true },
-	},
-	{
-		name: "the code-reviewer profile starts a read-only worker on ultra-a/claude-opus-5-5",
-		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md` },
-		starts: { model: "ultra-a/claude-opus-5-5", thinking: undefined, readOnly: true },
+		name: "the Arena judge's explicit pair overrides the profile without granting write access",
+		call: { ...fresh, instructionsFile: `${instructionsFolder}/code-reviewer.md`, model: "astra", thinking: "high" },
+		starts: { model: "openai-codex/gpt-6.3-astra", thinking: "high", readOnly: true },
 	},
 	{
 		name: "a spelled google-ai-ultra/gemini-4-neon stays on it, directly",

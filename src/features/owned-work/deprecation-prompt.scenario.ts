@@ -15,10 +15,9 @@ const delegate = Turn.Tools({
 			name: "delegate",
 			input: {
 				name: workerName,
-
-				model: "ultra-a/claude-opus-5-5",
-
-				message: "Reply with the single word done.",
+				model: "fable",
+				thinking: "high",
+				message: "Read ~/.pi/agent/worker.md before anything else.\nReply with the single word done.",
 			},
 		},
 	],
@@ -56,7 +55,7 @@ scenario({
 				),
 			);
 
-			if (Option.isNone(wake)) {
+			if (Option.isNone(wake) || wake.value.outcome.status !== "done") {
 				const screen = yield* run.exec(["hc", "read", "tools-worker"]);
 
 				yield* run.say(`the worker's screen:\n${screen.output}`);

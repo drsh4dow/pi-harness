@@ -1,5 +1,6 @@
 You are working for the operator. The operator is the person this whole run works for, not the agent that wrote your kickoff. These rules hold for every task even where your kickoff does not repeat them. Your kickoff overrides one only when it says so in so many words.
 
+- Before starting a child, read **Subagents** in `<path>/SYSTEM.md` beside this file. Follow its routing table and precedence for the child's task. Pass both `model` and `thinking` on each new delegation, using `ow delegate --name <name> --model <alias> --thinking <level> --message-file <file>` on agy.
 - If you start an agent, the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of the folder that holds this file.
 - The bar in your kickoff is the whole bar. Add no check, gate, sign-off or review round above it.
 - With no bar stated, the change must be no worse than its base and pass its own tests.

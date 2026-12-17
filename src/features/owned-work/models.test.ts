@@ -39,6 +39,8 @@ const host = hostWith(fakeAgy("ready"));
 const registered = [
 	onAccount("ultra-a"),
 	onAccount("ultra-b"),
+	onAccount("ultra-a", "claude-fable-5-2"),
+	onAccount("ultra-b", "claude-fable-5-2"),
 	onAccount("ent"),
 	onAccount("openai-codex", "gpt-6.3-astra"),
 	onAccount("openai", "gpt-6.3-astra"),
@@ -83,6 +85,12 @@ const startsUnder =
 
 test.each([
 	{ parent: "ultra-a", name: "opus", starts: "ultra-b/claude-opus-5-5" },
+	{ parent: "ultra-a", name: "fable", starts: "ultra-b/claude-fable-5-2" },
+	{
+		parent: "ultra-a",
+		name: "ent/claude-fable-5-2",
+		starts: "refused: model ent/claude-fable-5-2 is not in the model registry",
+	},
 	{ parent: "ultra-a", name: "ultra-a/claude-opus-5-5", starts: "ultra-a/claude-opus-5-5" },
 	{ parent: "google-ai-ultra", name: "opus", starts: "ultra-b/claude-opus-5-5" },
 	{
@@ -109,7 +117,7 @@ test.each(["lead", "architect", "code", "mechanical"])(
 		startsUnder(host)({
 			parent: "ultra-a",
 			name,
-			starts: `refused: ${name} is not an alias: name a \`provider/id\` or an alias: \`astra\` (openai-codex/gpt-6.3-astra), \`neon\` (antigravity/gemini-4-neon), \`opus\` (ultra-a/claude-opus-5-5)`,
+			starts: `refused: ${name} is not an alias: name a \`provider/id\` or an alias: \`astra\` (openai-codex/gpt-6.3-astra), \`neon\` (antigravity/gemini-4-neon), \`opus\` (ultra-a/claude-opus-5-5), \`fable\` (ultra-a/claude-fable-5-2)`,
 		}),
 );
 
@@ -133,6 +141,7 @@ test.each([
 const agyRoot = { parent: "antigravity", parentId: "gemini-4-neon" };
 
 test.each([
+	{ ...agyRoot, name: "fable", starts: "ultra-b/claude-fable-5-2" },
 	{ ...agyRoot, name: "opus", starts: "ultra-b/claude-opus-5-5" },
 	{ ...agyRoot, name: "astra", starts: "openai-codex/gpt-6.3-astra" },
 	{ ...agyRoot, name: "neon", starts: "antigravity/gemini-4-neon" },

@@ -23,7 +23,7 @@ test("Cursor tools and paths are foreign, but installed pstack workflows are not
 	const lines = [
 		"Spawn a Task subagent with `subagent_type: generalPurpose`.",
 		"Start one delegate per angle and group them.",
-		"Read the **poteto-mode** skill from pstack.",
+		"Read the **swarm** skill from pstack.",
 		"Write `.cursor/skills/verify-app/SKILL.md`.",
 		"Per the **prove-it-works** principle skill.",
 	];

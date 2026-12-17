@@ -166,7 +166,7 @@ test.each([root, worker])("the $PI_OWNED_WORK_ROLE gets the native delegate guid
 				expect(prompt).toContain(`- \`--${name}\`:`);
 			}
 
-			for (const alias of ["astra", "neon", "opus"]) {
+			for (const alias of ["astra", "neon", "opus", "fable"]) {
 				expect(prompt).toContain(`\`${alias}\``);
 			}
 

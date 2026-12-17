@@ -48,8 +48,6 @@ test("Pi loads pstack workflows by command, lists none and leaves the principles
 		"make-bot-ui",
 		"no-comments",
 		"no-prose",
-		"poteto-help",
-		"poteto-mode",
 		"recall",
 		"reflect",
 		"reframe",

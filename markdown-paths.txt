@@ -6,6 +6,7 @@ agent/SYSTEM.md
 agent/worker.md
 docs/pstack/principles/*.md
 docs/pstack/playbooks/*.md
+docs/pstack/references/*.md
 docs/pstack/skills/*
 agent/instructions/*.md
 agent/prompts/*.md

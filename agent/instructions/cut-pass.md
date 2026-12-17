@@ -1,5 +1,6 @@
 ---
-model: neon
+model: astra
+thinking: high
 ---
 
 Simplify the combined diff from the assigned base to head. Make only cuts that leave less code with the same behavior. Stay inside the diff.
