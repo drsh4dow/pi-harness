@@ -18,7 +18,7 @@ A wizard is ephemeral by default: built for one run, saved to a scratch or `scri
 
 Work out every manual step the human must take and every value that gets captured along the way. Read the repo first, don't ask cold:
 
-- For setup: public instructions in `README` and key names in `.github/workflows/*` (`secrets.*` / `vars.*` references). Never read `.env*`, logs, secret stores or credential variables. Never request, copy or print a credential. For Stripe, default to test keys and local setup.
+- For setup: public instructions in `README` and key names in `.github/workflows/*` (`secrets.*` / `vars.*` references). Never read `.env*`, logs, secret stores or credential variables. Never request, copy or print a credential.
 - For a migration or transition: the current state, the target state, and the irreversible actions between them.
 
 Then show the user the ordered list of stages and the values each produces, and confirm: they may add, drop, or reorder. If a destination is unclear, leave that step manual.
