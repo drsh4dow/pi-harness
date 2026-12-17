@@ -65,7 +65,15 @@ test("Pi loads pstack workflows by command, lists none and leaves the principles
 		"why",
 	];
 
-	const explicit = [...workflows, "domain-modeling", "dunstify", "grill-with-docs", "writing-good-commits"];
+	const explicit = [
+		...workflows,
+		"domain-modeling",
+		"dunstify",
+		"grill-with-docs",
+		"improve-codebase-architecture",
+		"prototype",
+		"writing-good-commits",
+	];
 
 	expect(Arr.sort(names, Str.Order)).toEqual(Arr.sort([...listed, ...explicit], Str.Order));
 
