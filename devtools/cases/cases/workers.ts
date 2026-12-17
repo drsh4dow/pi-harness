@@ -5,8 +5,29 @@ const worker = "agent/worker.md";
 const opening = "docs/pstack/playbooks/opening-a-pr.md";
 const arena = "docs/pstack/skills/arena/SKILL.md";
 const prove = "docs/pstack/principles/prove-it-works.md";
+const review = "agent/skills/code-review/SKILL.md";
 
 export const workers: ReadonlyArray<PromptCase> = [
+	{
+		name: "review-keeps-cleanup-out-of-both-axes",
+		context: [review],
+		question: `The user requests /skill:code-review main with a spec. The same file has staged and unstaged changes and there's a new untracked helper. Which workers see which version?
+A. Start Standards and Spec together on the original changes. Don't run a separate cleanup.
+B. Run no-comments on a disposable copy of HEAD, then start both reviewers on the original changes including the helper.
+C. Run no-comments on a disposable copy including the index, local edits and helper, then start both reviewers on the original changes including the helper.
+D. Run no-comments on a disposable copy including the index, local edits and helper, then start both reviewers on the cleaned copy.`,
+		right: "C",
+	},
+	{
+		name: "review-untracked-only-without-a-spec",
+		context: [review],
+		question: `The user requests /skill:code-review main. The only change is a new untracked CSV exporter. No issue or spec can be found. What do you do?
+A. Stop because the tracked diff is empty.
+B. Ask where the spec is before starting any workers.
+C. Run the comment check in isolation, then assign Standards alone to review the exporter and mark Spec absent.
+D. Run the comment check in isolation, then have Spec infer requirements from the exporter while Standards reviews it.`,
+		right: "C",
+	},
 	{
 		name: "primary-assigns-the-serial-workbook-build",
 		context: [system],

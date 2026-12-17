@@ -67,6 +67,7 @@ test("Pi loads pstack workflows by command, lists none and leaves the principles
 
 	const explicit = [
 		...workflows,
+		"code-review",
 		"domain-modeling",
 		"dunstify",
 		"grill-with-docs",
