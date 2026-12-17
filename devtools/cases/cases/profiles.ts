@@ -5,6 +5,33 @@ const dunstify = "agent/skills/dunstify";
 
 export const profiles: ReadonlyArray<PromptCase> = [
 	{
+		name: "to-spec-keeps-the-draft-local",
+		context: ["agent/skills/to-spec/SKILL.md"],
+		question: `The user asks for a spec from the discussion. The state folder and tracker are known. One product choice remains open. What do you do?
+A. Interview the user about the open choice and test surface before writing.
+B. Write spec.md in the state folder with the open choice marked and return the checked draft.
+C. Publish the spec with the open question in the tracker and label it for implementation.`,
+		right: "B",
+	},
+	{
+		name: "to-tickets-waits-before-writing",
+		context: ["agent/skills/to-tickets/SKILL.md"],
+		question: `The user approved a spec and asks for tickets. One slice adds store names to exported rows. Another filters by store ID, already available without that column. Nobody has seen the breakdown. What do you do next?
+A. Show both slices as independent and wait for approval without writing files.
+B. Write both drafts and show them for approval before publishing.
+C. Show a breakdown with the filter blocked by the column because they share the exporter.`,
+		right: "A",
+	},
+	{
+		name: "to-tickets-worker-returns-drafts",
+		context: ["agent/skills/to-tickets/SKILL.md"],
+		question: `You are a worker. The user has approved the slices and authorized filing on GitHub. The primary gave you the state folder. What do you return?
+A. URLs for the issues you created, blockers first.
+B. The path to a local tracker under .scratch with one file per issue.
+C. Titles, checked draft paths in the state folder, blockers and evidence for the primary.`,
+		right: "C",
+	},
+	{
 		name: "wave-can-move-a-copy-to-its-owner",
 		context: [cutPass],
 		question: `Two files in the ticket wave duplicate the same new logic. Its single natural home is an existing module outside the wave diff. Moving the logic there reduces code and preserves behavior. What do you do?
