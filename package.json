@@ -13,7 +13,7 @@
 		"fmt:check": "oxfmt --check",
 		"lint": "oxlint src devtools agent/extensions agent/bin",
 		"test": "sh devtools/test.sh",
-		"test:skills": "sh devtools/test.sh ./agent/skills/writing-good-tickets ./devtools/gates/dunst.test.ts ./src/features/prompt/skills.test.ts",
+		"test:skills": "sh devtools/test.sh ./agent/skills/to-tickets ./agent/skills/writing-good-tickets ./devtools/gates/dunst.test.ts ./src/features/prompt/skills.test.ts",
 		"test:affected": "bun devtools/affected/index.ts",
 		"prompts": "bun devtools/prompts/index.ts",
 		"cases": "bun devtools/cases/index.ts",
