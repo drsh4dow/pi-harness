@@ -55,7 +55,6 @@ stage() {
   fi
 }
 
-# STAGES
 run_wizard() {
   local index=0 TOTAL_STAGES=2
   stage 'Stripe test publishable key' \
