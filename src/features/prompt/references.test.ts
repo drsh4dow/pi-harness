@@ -308,7 +308,7 @@ test("the guide indexes list each principle and playbook once by filename with i
 
 			expect(system).not.toMatch(/<principles |<playbooks |\*\*|^#|`/mu);
 			expect(system).toContain(
-				"Code → Name the data shape before writing code. Across a function boundary → <skill>architect</skill>",
+				"Before writing code, name the data shape. Across a function boundary, read <skill>architect</skill>",
 			);
 			expect(principles).toHaveLength(24);
 			expect(playbooks).toHaveLength(22);
