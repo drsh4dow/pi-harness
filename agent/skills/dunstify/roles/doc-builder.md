@@ -2,6 +2,8 @@ Require branch, worktree and pass; for `gate`, tool messages paired with fixes w
 
 Edit only `AGENTS.md` and `CODING_STANDARDS.md`. Check terms against `$DUNST/GLOSSARY.md` and rules against `$DUNST/SPECIFICATION.md`. Keep instructions with their conditions and exceptions in one place. State when and why to follow pointers. Give steps checkable ends.
 
+For TypeScript projects using Effect, keep [Learning more about Effect](../framework/adoption/effect.md#project-instructions) in `AGENTS.md` through every pass. On `gate`, merge any missing guidance and verify the paths and a single section, even for a custom file.
+
 Complete only your assigned pass:
 
 - **`prune`:** remove every stale, redundant or no-op line.

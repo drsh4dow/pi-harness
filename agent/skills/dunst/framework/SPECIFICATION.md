@@ -145,11 +145,13 @@ Portable scripts: [`file-size.sh`](scripts/file-size.sh), [`width.sh`](scripts/w
 
 **MUST.** Limit each exception to one file or folder. Record a concrete reason, maintainer approval and `until YYYY-MM-DD` in `size-limits.txt` or the ledger. Reject disguised suppressions (`const oneNote = 1`, `Bun.env` for banned `process.env`).
 
+Review aliases, extra layers, obscure expressions and reordered work introduced solely to satisfy lint. A style fix isn't a suppression. Prefer a clear, compliant fix. If none fits, keep the rule on, report the code and diagnostic, and seek explicit approval for the narrowest [ledger change](#lint-ceiling-and-ledger).
+
 **SHOULD.** Limit exceptions to 90 days. [`scripts/expiry.sh`](scripts/expiry.sh) rejects expired dates and dates over 90 days ahead. The Comments gate rejects inline suppressions.
 
 ### Gate diagnostics and self-tests
 
-**MUST.** Each failing gate exits non-zero and names the rule and site. Test each with negative fixtures outside scanned paths.
+**MUST.** Each failing gate exits non-zero and names the rule and site. Test each with negative fixtures outside scanned paths. For a new, changed or problematic gate, pair the targeted failure with an idiomatic example that must pass.
 
 **SHOULD.** Name the remedy: owner, edge file, folder rule, command or replacement function. Map fixed compiler codes (e.g. rustc `E0603`) to remedies in `CODING_STANDARDS.md`. The paired pilot compares these diagnostics with terse rejections.
 
@@ -177,7 +179,7 @@ Keep adoption tools outside runtime code and independent of agent orchestrators.
 2. Exemplar followed, interface test included.
 3. No manual shared-file edits.
 4. Gates and new tests pass without suppressions or exceptions.
-5. Gate failures fixed at the cause, no workarounds.
+5. Gate failures fixed at the cause, no workarounds. Review whether lint alone prompted an unnecessary alias, layer, obscure expression or change in execution order.
 
 ## Shipped kit mapping
 

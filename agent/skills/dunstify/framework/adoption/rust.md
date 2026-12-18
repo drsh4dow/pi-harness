@@ -43,9 +43,9 @@ rustc -W help | awk '$2 == "allow" && $1 !~ /^(missing-docs|unused-crate-depende
 
 The [proof test](../templates/rust-collisions.test.ts) re-enables disabled lints on [spelling fixtures](../templates/fixtures/rust/collisions/) and checks diagnostics and ledger reasons. Don't claim these as collisions:
 
-- `separated_literal_suffix` and `unseparated_literal_suffix` accept `let n: u32 = 1` or `show::<u32>(1)`. For `default_numeric_fallback`, type a meaningful binding: `const FOUND_EXIT: i32 = 1;`. Opposing fixes can leave `1u32` after `cargo clippy --fix`. Run `cargo fmt` and review manually.
-- `dead_code_pub_in_binary` can accept functions called by the library's `#[cfg(test)]` tests. `use <dep> as _;` in integration tests can satisfy `unused_crate_dependencies`; overlap with `cargo machete` warrants review.
-- `mod_module_files` and `self_named_module_files` can accept `#[path = "edge/edge.rs"] mod edge;`. Using `mod.rs` is a layout choice.
+- `separated_literal_suffix` and `unseparated_literal_suffix` accept `let n: u32 = 1` or `show::<u32>(1)`. For `default_numeric_fallback`, type a meaningful binding: `const FOUND_EXIT: i32 = 1;`. Opposing fixes can leave `1u32` after `cargo clippy --fix`. Run `cargo fmt` and recheck both lints before accepting the edit.
+- `dead_code_pub_in_binary` can accept functions called by the library's `#[cfg(test)]` tests. An integration test can use `use <dep> as _;` to link a crate for its side effects. That satisfies `unused_crate_dependencies`, but don't add a dummy import just to silence it. Review overlap with `cargo machete`.
+- `mod_module_files` and `self_named_module_files` can accept `#[path = "edge/edge.rs"] mod edge;`. Use `#[path]` when the layout requires it, not just to appease both lints. Using `mod.rs` is a layout choice.
 - `question_mark_used` silences `question_mark`. `single_call_fn` can flag deliberately hidden helpers. Seek approval.
 - With comments banned, `missing_errors_doc`, `missing_panics_doc`, `missing_safety_doc` and `undocumented_unsafe_blocks` can forbid particular public signatures or unsafe blocks. Distinguish construct bans from mandatory crate documentation in [collision review](gates.md#the-ceiling).
 

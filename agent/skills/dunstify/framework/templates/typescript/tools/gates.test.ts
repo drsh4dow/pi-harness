@@ -11,7 +11,7 @@ const reservedFile = "src/features/gate-fixture/route.ts";
 interface Gate {
 	readonly command: ReadonlyArray<string>;
 	readonly files: Readonly<Record<string, string>>;
-	readonly messages: ReadonlyArray<string>;
+	readonly messages: ReadonlyArray<string> | "pass";
 	readonly name: string;
 }
 
@@ -25,6 +25,15 @@ const singleFile = "src/gate-fixture.ts";
 const repo = path.join(import.meta.dir, "..");
 const bin = (name: string): string => path.join(repo, "node_modules", ".bin", name);
 const oxlint = [bin("oxlint"), "--format=agent", singleFile];
+const testFile = "src/gate-fixture.test.ts";
+const lintBoth = [...oxlint, testFile];
+
+const adjacent =
+	'const base = new URL("https://example.org");\nconst page = new URL("page", base);\n\nexport { base, page };\n';
+
+const joined =
+	'const base = URL("https://example.org"), page = new URL("page", base);\n\nexport { base, page };\n';
+
 const listed = await $`git ls-files -z -co --exclude-standard`.cwd(repo).text();
 const repoFiles = listed.split("\0").filter((file) => file !== "");
 
@@ -132,6 +141,23 @@ const gates: ReadonlyArray<Gate> = [
 		files: { [singleFile]: 'export const widen = (value: "a" | "b") => value as string;\n' },
 		messages: ["anti-slop(require-safety-comment-for-type-assertion)"],
 		name: "the cast ban rejects an as",
+	},
+	{
+		command: lintBoth,
+		files: { [singleFile]: adjacent, [testFile]: adjacent },
+		messages: "pass",
+		name: "source and tests accept adjacent declarations and constructor calls with new",
+	},
+	{
+		command: lintBoth,
+		files: { [singleFile]: joined, [testFile]: joined },
+		messages: [
+			`${singleFile}:1:1: error eslint(one-var)`,
+			`${singleFile}:1:14: error eslint(new-cap)`,
+			`${testFile}:1:1: error eslint(one-var)`,
+			`${testFile}:1:14: error eslint(new-cap)`,
+		],
+		name: "source and tests reject joined declarations and a missing new",
 	},
 	...bans.map((ban) => banGate(ban)),
 	{
@@ -274,6 +300,12 @@ test.concurrent.each(gates)(
 	"$name",
 	async (gate: Gate) => {
 		const { code, output } = await runInCopy(gate.files, gate.command);
+
+		if (gate.messages === "pass") {
+			expect({ code, output }).toEqual({ code: exitSuccess, output: "" });
+
+			return;
+		}
 
 		expect(code).not.toBe(exitSuccess);
 

@@ -9,7 +9,7 @@ Read `design.md`, layout and gates in `$DUNST/SPECIFICATION.md` and `$DUNST/adop
 5. Copy scouts' configs from scratch to their repo paths.
 6. Apply the [workspace design](../framework/adoption/nx.md). Install dependencies, stage lockfiles and test coverage negatives. Require passing scout commands, gates and gate tests, then a failing gate with a script fixture in place.
 7. If the design names a CI host, add one noninteractive job installing from lockfiles and running the public check.
-8. In `CODING_STANDARDS.md` put the map, first-feature exemplars by noun, bans and rules off with reasons. In `AGENTS.md` give the public gates and check commands and when to read `CODING_STANDARDS.md`. List both for Markdown and verify it passes.
+8. In `CODING_STANDARDS.md` put the map, first-feature exemplars by noun, bans and rules off with reasons. In `AGENTS.md` give the public gates and check commands and when to read `CODING_STANDARDS.md`. For TypeScript with Effect, include and verify the [Effect project instructions](../framework/adoption/effect.md#project-instructions). List both for Markdown and verify it passes.
 9. Commit once, clone into a fresh folder, install and time one check. Require exit 0.
 
 Return commands and evidence per step or `skip: <reason>`, commit, check command, wall and CPU time and machine core count.

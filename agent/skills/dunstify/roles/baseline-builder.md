@@ -8,7 +8,7 @@ Read `design.md`, gates and adoption in `$DUNST/SPECIFICATION.md`, `$DUNST/adopt
 4. Baseline violations by file and rule using native tools or the budget script. Keep the literal `native-gates` blocks; never baseline workspace drift. Add a `size-limits.txt` line per oversized file and over-wide folder. Provide one **record** command regenerating all baselines from tools, only lowering counts. Compare gate totals to scout counts files; report differences.
 5. Preserve the public commands and verify coverage before dispatch. **Gates** runs every gate without tests. **Check** runs gates then tests. **Finish** exits 1 while any count remains; at zero it deletes all baselines, the budget script, pins and itself and restores raw tools in check. Verify gates exits 0, then nonzero with one added violation of a baselined rule. Undo it. Verify finish exits 1 now.
 6. Keep a negative fixture per gate, including [workspace negatives](../framework/adoption/nx.md#prove-coverage), and test for expected rejection. Run those tests alone; require passing results.
-7. Prepend map, exemplars by noun, bans, folder rule, placement order and rules off with reasons to `CODING_STANDARDS.md`. Leave `AGENTS.md` untouched. Require Markdown to pass.
+7. Prepend map, exemplars by noun, bans, folder rule, placement order and rules off with reasons to `CODING_STANDARDS.md`. Leave existing `AGENTS.md` untouched; defer its `kept` reconciliation to the final doc builder. Require Markdown to pass.
 8. If CI exists, install from lockfiles and run the exact public check noninteractively.
 9. Commit and time one gates run.
 
