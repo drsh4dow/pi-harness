@@ -9,7 +9,7 @@ import * as Str from "effect/String";
 import { unescaped } from "#src/primitives/text.ts";
 import { type GuideEvent, callOf, editedPaths, firedBy, stringArg } from "./events.ts";
 import { type GuideOnDisk, type Library, keyOf } from "./guides.ts";
-import { type Offer, type Role, noOffer, offerOf } from "./offer.ts";
+import { type Offer, offersIn } from "./offer.ts";
 
 export type Scope = "product" | "harness" | "trial";
 
@@ -22,11 +22,9 @@ interface DelegateCall {
 	readonly instructionsFile: string | undefined;
 }
 
-export interface SessionFacts {
+export interface SessionFacts extends Offer {
 	readonly started: string;
-	readonly role: Role;
 	readonly scope: Scope;
-	readonly listed: ReadonlySet<string>;
 	readonly loaded: ReadonlyMap<GuideOnDisk, LoadedBy>;
 	readonly events: ReadonlySet<GuideEvent>;
 	readonly delegateCalls: ReadonlyArray<DelegateCall>;
@@ -42,7 +40,6 @@ interface Scan {
 	readonly events: Set<GuideEvent>;
 	readonly delegateCalls: Array<DelegateCall>;
 	header: { readonly started: string; readonly cwd: string };
-	offer: Option.Option<Offer>;
 	turns: number;
 }
 
@@ -215,10 +212,6 @@ const step = (scan: Scan, entry: FileEntry) => {
 		scan.header = { started: entry.timestamp, cwd: entry.cwd };
 	}
 
-	if (entry.type === "message" && entry.message.role === "system" && Option.isNone(scan.offer)) {
-		scan.offer = Option.some(offerOf(entry.message));
-	}
-
 	if (entry.type === "message" && entry.message.role === "assistant") {
 		scan.turns += 1;
 	}
@@ -242,19 +235,14 @@ const loadedOf = ({ seen, read, edited }: Scan) => {
 	return loaded;
 };
 
-const factsFrom = (scan: Scan): SessionFacts => {
-	const { listed, role } = Option.getOrElse(scan.offer, () => noOffer);
-
-	return {
-		started: scan.header.started,
-		role,
-		scope: scopeOf(scan.header.cwd),
-		listed,
-		loaded: loadedOf(scan),
-		events: scan.events,
-		delegateCalls: scan.delegateCalls,
-	};
-};
+const factsFrom = (scan: Scan, offer: Offer): SessionFacts => ({
+	...offer,
+	started: scan.header.started,
+	scope: scopeOf(scan.header.cwd),
+	loaded: loadedOf(scan),
+	events: scan.events,
+	delegateCalls: scan.delegateCalls,
+});
 
 export const startOf = (file: string) => {
 	const groups = startedName.exec(file)?.groups;
@@ -277,13 +265,14 @@ export const factsOf = ({ library, text }: { readonly library: Library; readonly
 		events: new Set(),
 		delegateCalls: [],
 		header: { started: "", cwd: "" },
-		offer: Option.none(),
 		turns: 0,
 	};
 
-	for (const entry of parseSessionEntries(text)) {
+	const entries = parseSessionEntries(text);
+
+	for (const entry of entries) {
 		step(scan, entry);
 	}
 
-	return scan.turns === 0 ? Option.none<SessionFacts>() : Option.some(factsFrom(scan));
+	return scan.turns === 0 ? Option.none<SessionFacts>() : Option.some(factsFrom(scan, offersIn(entries)));
 };

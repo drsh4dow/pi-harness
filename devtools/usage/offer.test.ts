@@ -21,6 +21,14 @@ test("historical owner and leaf sessions keep their recorded roles", () => {
 	expect(roleOf("<role>\nYou are a leaf.\n</role>")).toBe("leaf");
 });
 
+test("the current harness preamble identifies a primary even without a verified offer", () => {
+	const preamble = "You are a coding agent operating inside a custom harness.";
+	const skills = "<available_skills>\n- stale: not sent\n</available_skills>";
+	const offer = offerOf({ role: "system", content: "", timestamp: 0, sections: { preamble, skills } });
+
+	expect(offer).toEqual({ role: "root", listed: "unknown" });
+});
+
 test("an unrecognized preamble reads as none", () => {
 	expect(roleOf("You are a helpful assistant.")).toBe("none");
 });

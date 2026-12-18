@@ -5,7 +5,7 @@ import * as Str from "effect/String";
 
 import type { GuideKind } from "#src/features/loaded/index.ts";
 import { guideEvents } from "./events.ts";
-import type { GuideOnDisk, Library } from "./guides.ts";
+import { type GuideOnDisk, type Library, keyOf } from "./guides.ts";
 import type { Role } from "./offer.ts";
 import type { Scope, SessionFacts } from "./session.ts";
 
@@ -24,7 +24,7 @@ const section = (parts: ReadonlyArray<string>) => Arr.join(parts, "\n\n");
 const count = <Item>(items: ReadonlyArray<Item>, keep: (item: Item) => boolean) => Arr.length(Arr.filter(items, keep));
 
 interface Usage {
-	readonly listed: number;
+	readonly listed: number | "unknown";
 	readonly loaded: number;
 	readonly loadedWhereListed: number;
 	readonly byScope: Readonly<Record<Scope, number>>;
@@ -33,11 +33,13 @@ interface Usage {
 
 const usageOf = (guide: GuideOnDisk, real: ReadonlyArray<SessionFacts>, trials: ReadonlyArray<SessionFacts>): Usage => {
 	const loading = Arr.filter(real, (session) => session.loaded.has(guide));
+	const key = keyOf(guide);
+	const offered = (session: SessionFacts) => session.listed !== "unknown" && session.listed.has(key);
 
 	return {
-		listed: count(real, (session) => session.listed.has(guide.name)),
+		listed: Arr.some(real, ({ listed }) => listed !== "unknown") ? count(real, offered) : "unknown",
 		loaded: loading.length,
-		loadedWhereListed: count(loading, (session) => session.listed.has(guide.name)),
+		loadedWhereListed: count(loading, offered),
 		byScope: {
 			product: count(loading, (session) => session.scope === "product"),
 			harness: count(loading, (session) => session.scope === "harness"),
@@ -49,12 +51,12 @@ const usageOf = (guide: GuideOnDisk, real: ReadonlyArray<SessionFacts>, trials: 
 
 const guideRow = (guide: GuideOnDisk, usage: Usage, total: number) =>
 	row([
-		guide.hidden ? `${guide.name} (hidden)` : guide.name,
+		guide.hidden ? `${keyOf(guide)} (hidden)` : keyOf(guide),
 		usage.listed,
 		usage.loaded,
 		total === 0 ? "0.0%" : `${((100 * usage.loaded) / total).toFixed(1)}%`,
 		usage.loadedWhereListed,
-		percent(usage.loadedWhereListed, usage.listed),
+		usage.listed === "unknown" ? "n/a" : percent(usage.loadedWhereListed, usage.listed),
 		`${usage.byScope.product} / ${usage.byScope.harness}`,
 		usage.byScope.trial,
 	]);
@@ -75,7 +77,7 @@ const kindSection = (kind: GuideKind, usage: ReadonlyArray<readonly [GuideOnDisk
 
 	const never = Arr.map(
 		Arr.filter(ranked, ([, { loaded }]) => loaded === 0),
-		([{ name }]) => name,
+		([guide]) => keyOf(guide),
 	);
 
 	return section([
@@ -98,19 +100,20 @@ const kindSection = (kind: GuideKind, usage: ReadonlyArray<readonly [GuideOnDisk
 	]);
 };
 
-const loadedByName = (session: SessionFacts, name: string) =>
-	Arr.some([...session.loaded.keys()], (guide) => guide.name === name);
+const loadedByKey = (session: SessionFacts, key: string) =>
+	Arr.some([...session.loaded.keys()], (guide) => keyOf(guide) === key);
 
 const eventSection = (real: ReadonlyArray<SessionFacts>) => {
 	const rows = Arr.map(guideEvents, (event) => {
 		const fired = Arr.filter(real, (session) => session.events.has(event));
-		const there = Arr.filter(fired, (session) => session.listed.has(event.guide));
-		const loaded = count(there, (session) => loadedByName(session, event.guide));
+		const key = `skill:${event.guide}`;
+		const there = Arr.filter(fired, (session) => session.listed !== "unknown" && session.listed.has(key));
+		const loaded = count(there, (session) => loadedByKey(session, key));
 
 		return row([
 			event.name,
 			fired.length,
-			event.guide,
+			key,
 			there.length,
 			loaded,
 			percent(loaded, there.length),
@@ -194,6 +197,7 @@ export const reportOf = ({
 	const first = Option.getOrElse(Arr.head(starts), () => "n/a");
 	const last = Option.getOrElse(Arr.last(starts), () => "n/a");
 	const harness = count(real, (session) => session.scope === "harness");
+	const unknown = count(real, (session) => session.listed === "unknown");
 	const roleCounts = Arr.map(roles, (role) => `${role} ${count(real, (session) => session.role === role)}`);
 
 	return section([
@@ -202,6 +206,7 @@ export const reportOf = ({
 			[
 				`Sessions: ${sessions.length} with a model turn, ${real.length} real (${harness} harness work, ${real.length - harness} product work), ${trials.length} trials under /tmp.`,
 				`Started: ${first} to ${last}.`,
+				`Offers in real sessions: ${real.length - unknown} verified, ${unknown} unknown. Rates use verified offers only.`,
 				`Roles of the real sessions: ${Arr.join(roleCounts, ", ")}.`,
 			],
 			"\n",

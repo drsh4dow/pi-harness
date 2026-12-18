@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
-import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 
 import { type GuideOnDisk, libraryOf } from "./guides.ts";
@@ -30,6 +29,8 @@ const library = libraryOf({
 	],
 });
 
+const marker = "<!-- pi-routing:v1 -->";
+
 const prompt = {
 	type: "message",
 	message: {
@@ -38,7 +39,7 @@ const prompt = {
 		timestamp: 0,
 		sections: {
 			preamble:
-				'<role>\nYou are a leaf.\n</role>\n<principles dir="/p">\n- small: when it fits\n</principles>\n<playbooks dir="/b">\n- shared: when it fits\n</playbooks>',
+				'<role>\nYou are a leaf.\n</role>\n<principles dir="/p">\n- small: when it fits\n</principles>\n<playbooks dir="/b">\n- shared: when it fits\n</playbooks>\n<!-- pi-routing:v1 -->',
 			skills: "<available_skills>\n- big: when it fits\n</available_skills>",
 		},
 	},
@@ -61,6 +62,8 @@ const calls = (...uses: ReadonlyArray<ToolUse>) => ({
 	type: "message",
 	message: {
 		role: "assistant",
+		provider: "openai",
+		usage: { input: 0, cacheRead: 1, cacheWrite: 0 },
 		content: Arr.map(uses, ([name, args]) => ({ type: "toolCall", id: "t", name, arguments: args })),
 	},
 });
@@ -83,23 +86,16 @@ const codemodeResult = (...made: ReadonlyArray<ToolUse>) => ({
 const reply = calls();
 const header = { type: "session", id: "s", timestamp: "2026-11-10T09:00:00.000Z", cwd: "/home/u/app" };
 
-type Entry =
-	| typeof header
-	| typeof prompt
-	| ReturnType<typeof shown>
-	| ReturnType<typeof calls>
-	| ReturnType<typeof codemodeResult>;
-
 const encodeJson = Schema.encodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
-const jsonLine = (value: Entry | { readonly text: string }) => Option.getOrElse(encodeJson(value), () => "");
+const jsonLine = (value: Schema.Json) => Option.getOrElse(encodeJson(value), () => "");
 
-const factsFor = (entries: ReadonlyArray<Entry>) => {
+const factsFor = (entries: ReadonlyArray<Schema.Json>) => {
 	const text = Arr.join(Arr.map([header, prompt, ...entries], jsonLine), "\n");
 
 	return factsOf({ library, text });
 };
 
-const loadedIn = (entries: ReadonlyArray<Entry>) => {
+const loadedIn = (entries: ReadonlyArray<Schema.Json>) => {
 	const loaded = Option.match(factsFor(entries), {
 		onNone: () => new Map<GuideOnDisk, string>(),
 		onSome: (facts) => facts.loaded,
@@ -212,8 +208,8 @@ test("a session the model never answered has no facts", () => {
 test("a session lists the principles, playbooks and skills its system prompt names, under its role", () => {
 	const facts = Option.getOrThrow(factsFor([reply]));
 
-	expect([Arr.sort([...facts.listed], Order.String), facts.role, facts.scope]).toEqual([
-		["big", "shared", "small"],
+	expect([facts.listed, facts.role, facts.scope]).toEqual([
+		new Set(["skill:big", "playbook:shared", "principle:small"]),
 		"leaf",
 		"product",
 	]);
@@ -234,22 +230,56 @@ test("a session file's name, as pi writes it, gives the time the session started
 	expect(startOf("--home-u-app--/2026-11-08T13-53-21-192Z_0f3c9a.jsonl")).toBe(Date.parse("2026-11-08T13:53:21.192Z"));
 });
 
-test("a later system message changes neither the listed guides nor the role", () => {
-	const later = {
-		...prompt,
-		message: {
-			...prompt.message,
-			sections: {
-				preamble:
-					'<role>\nYou work for the user.\n</role>\n<principles dir="/p">\n- small: when it fits\n</principles>',
-				skills: "",
-			},
-		},
+const patch = (sections: Readonly<Record<string, string | null>>) => ({
+	type: "message",
+	message: { role: "system", sections },
+});
+
+const aborted = {
+	...reply,
+	message: { ...reply.message, usage: { input: 0, cacheRead: 0, cacheWrite: 0 }, stopReason: "aborted" },
+};
+
+const offered = (entries: ReadonlyArray<Schema.Json>) => Option.getOrThrow(factsFor(entries)).listed;
+
+test("prepared projections, unversioned sessions and output-only usage are unknown", () => {
+	expect(offered([aborted])).toBe("unknown");
+	expect(offered([patch({ preamble: "You're my engineering partner." }), reply])).toBe("unknown");
+	expect(
+		offered([{ ...reply, message: { ...reply.message, usage: { ...aborted.message.usage, output: 100 } } }]),
+	).toBe("unknown");
+});
+
+test("only delivered projection updates contribute to the union", () => {
+	const removed = Option.getOrNull(Option.none<string>());
+	const withoutSkills = patch({ skills: removed });
+
+	const second = patch({
+		preamble: `## Playbooks\n- prototype: explore\n${marker}`,
+		skills: "<available_skills>\n- extra: guide\n</available_skills>",
+	});
+
+	const third = patch({ skills: "<available_skills>\n- stale: nope\n</available_skills>" });
+
+	expect(offered([withoutSkills, reply, second, reply, third, aborted])).toEqual(
+		new Set(["playbook:shared", "principle:small", "playbook:prototype", "skill:extra"]),
+	);
+	expect(offered([second, reply])).toEqual(new Set(["playbook:prototype", "skill:extra"]));
+	expect(offered([patch({ preamble: marker, skills: removed }), reply])).toEqual(new Set());
+});
+
+test("a sibling branch cannot verify an abandoned projection", () => {
+	const fork = { ...prompt, id: "fork", parentId: "root" };
+
+	const stale = {
+		...patch({ skills: "<available_skills>\n- stale: no\n</available_skills>" }),
+		id: "stale",
+		parentId: "fork",
 	};
 
-	const facts = Option.getOrThrow(factsFor([later, reply]));
-
-	expect([Arr.sort([...facts.listed], Order.String), facts.role]).toEqual([["big", "shared", "small"], "leaf"]);
+	expect(offered([fork, stale, { ...reply, id: "answer", parentId: "fork" }])).toEqual(
+		new Set(["skill:big", "playbook:shared", "principle:small"]),
+	);
 });
 
 const scopeIn = (cwd: string) => {
