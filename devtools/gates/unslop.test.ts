@@ -56,27 +56,46 @@ const step = (fence: Option.Option<string>, line: string, index: number) => {
 const proseLines = (text: string): ReadonlyArray<Line> =>
 	Arr.flatten(Arr.mapAccum(Str.split(text, "\n"), Option.none<string>(), step)[1]);
 
+const unslop = "docs/pstack/skills/unslop/SKILL.md";
+
 const violationsIn = (file: string, text: string): ReadonlyArray<string> =>
-	Arr.flatMap(proseLines(text), ({ number, prose }) =>
-		Arr.flatMap(rules, ({ name, pattern }) =>
+	Arr.flatMap(proseLines(text), ({ number, prose }) => {
+		if (file === unslop && Str.startsWith("7. No AI vocabulary: ")(prose)) {
+			return [];
+		}
+
+		return Arr.flatMap(rules, ({ name, pattern }) =>
 			Arr.map(Arr.fromIterable(Str.matchAll(pattern)(prose)), ([match]) => `${file}:${number}: ${name}: ${match}`),
-		),
-	);
+		);
+	});
+
+const corpus = "docs/pstack/skills/statechart/scripts/test/lean-corpus";
+
+const verbatim = new Set([
+	"docs/pstack/references/bugbot-triage.md",
+	`${corpus}/Clean/report.md`,
+	`${corpus}/ErrorTactic/report.md`,
+	`${corpus}/Mutual/report.md`,
+	`${corpus}/WithSorry/report.md`,
+]);
 
 const ignoredPaths = Effect.promise(() =>
-	Bun.$`git -C ${repo} ls-files --others --ignored --exclude-standard --directory agent`.text(),
+	Bun.$`git -C ${repo} ls-files --others --ignored --exclude-standard --directory agent docs/pstack`.text(),
 ).pipe(Effect.map(linesOf));
 
 const linted = Effect.gen(function* () {
 	const ignored = yield* ignoredPaths;
 
-	const files = yield* Effect.promise(() =>
-		Array.fromAsync(new Bun.Glob("agent/**/*.md").scan({ cwd: repo, onlyFiles: true })),
+	const files = yield* Effect.forEach(["agent", "docs/pstack"], (folder) =>
+		Effect.promise(() => Array.fromAsync(new Bun.Glob(`${folder}/**/*.md`).scan({ cwd: repo, onlyFiles: true }))),
 	);
 
 	const kept = Arr.filter(
-		files,
-		(file) => !Str.endsWith("/UPSTREAM.md")(file) && !Arr.some(ignored, (path) => Str.startsWith(path)(file)),
+		Arr.flatten(files),
+		(file) =>
+			!verbatim.has(file) &&
+			!/^agent\/.*\/UPSTREAM\.md$/u.test(file) &&
+			!Arr.some(ignored, (path) => Str.startsWith(path)(file)),
 	);
 
 	return Arr.sort(kept, Order.String);
@@ -111,7 +130,14 @@ test("the unslop lint flags each tell in prose and skips fenced and inline code"
 	]);
 });
 
-test("agent markdown has no unslop tells outside code", () =>
+test("only unslop's vocabulary list can name the banned words", () => {
+	const list = "7. No AI vocabulary: enhance.";
+
+	expect(violationsIn(unslop, `${list}\nEnhance the prose.`)).toEqual([`${unslop}:2: AI word: Enhance`]);
+	expect(violationsIn("other.md", list)).toEqual(["other.md:1: AI word: enhance"]);
+});
+
+test("agent and pstack markdown have no unslop tells outside code", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const files = yield* linted;
@@ -127,6 +153,8 @@ test("agent markdown has no unslop tells outside code", () =>
 
 			expect(files).toContain("agent/skills/grilling/SKILL.md");
 			expect(files).toContain("agent/instructions/code-reviewer.md");
+			expect(files).toContain(unslop);
+			expect(files).toContain(`${corpus}/BranchFold/report.md`);
 			expect(Arr.flatten(violations)).toEqual([]);
 		}),
 	));
