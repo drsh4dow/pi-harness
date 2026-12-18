@@ -33,6 +33,8 @@ Write `area: symptom`, with no trailing period: the trigger and what the reader 
 
 ## Body
 
+Keep the title separate, even in a local draft. Return it in the reply. Start the body file with the first heading.
+
 ```markdown
 ## Problem
 
