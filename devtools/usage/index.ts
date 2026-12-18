@@ -5,25 +5,16 @@ import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
-import * as Str from "effect/String";
 
 import { UsageError } from "#devtools/harness/index.ts";
-import { git } from "#src/client/git/index.ts";
-import { sessionsFolder, skillFilesIn } from "#src/client/pi/index.ts";
-import { readGuides } from "#src/features/loaded/index.ts";
-import { libraryOf } from "./guides.ts";
+import { sessionsFolder } from "#src/client/pi/index.ts";
+import { libraryOnDisk } from "./client.ts";
 import { reportOf } from "./report.ts";
 import { factsOf, startOf } from "./session.ts";
 
-const root = Str.replace(/\/devtools\/usage$/u, "")(import.meta.dirname);
 const week = 7 * 24 * 60 * 60 * 1000;
 const usage = "usage: bun run usage [--since <date>] [--until <date>] [--sessions <dir>]";
 const flagNames = ["--since", "--until", "--sessions"];
-const guideFolders = ["agent/skills", "agent/playbooks", "agent/principles", "src/features/web"];
-
-const guidePath =
-	/^(?:agent\/skills\/(?<skill>[^/]+)\/SKILL\.md|src\/features\/web\/(?<web>[^/]+)\/SKILL\.md|agent\/(?:playbooks|principles)\/(?<file>[^/]+)\.md)$/u;
 
 interface Window {
 	readonly since: number;
@@ -56,49 +47,6 @@ const windowOf = Effect.fn("windowOf")(function* (argv: ReadonlyArray<string>) {
 	} satisfies Window;
 });
 
-const gitInRoot = (args: ReadonlyArray<string>) => Effect.option(git({ args: ["-C", root, ...args] }));
-
-const touched = (log: string) => {
-	let commit = "";
-
-	return Arr.flatMap(Str.split(log, "\n"), (line) => {
-		const groups = guidePath.exec(line)?.groups;
-		const name = groups?.["skill"] ?? groups?.["web"] ?? groups?.["file"];
-
-		if (Str.startsWith("@")(line)) {
-			commit = Str.slice(1)(line);
-		}
-
-		return name === undefined ? [] : [{ name, object: `${commit}:${line}` }];
-	});
-};
-
-const pastGuides = Effect.gen(function* () {
-	const log = yield* gitInRoot(["log", "--format=@%H", "--name-only", "--", ...guideFolders]);
-
-	const versions = yield* log.pipe(
-		Option.getOrElse(() => ""),
-		touched,
-		Effect.forEach(
-			({ name, object }) =>
-				Effect.map(
-					gitInRoot(["show", object]),
-					Option.map((text) => ({ name, text })),
-				),
-			{ concurrency: 16 },
-		),
-	);
-
-	return Arr.getSomes(versions);
-});
-
-const todayGuides = Effect.gen(function* () {
-	const skills = yield* Effect.forEach([`${root}/agent/skills`, `${root}/src/features/web`], skillFilesIn);
-	const files = yield* readGuides(Arr.flatten(skills));
-
-	return Arr.map(files, (file) => ({ ...file, kind: "skill" as const }));
-});
-
 const sessionFiles = Effect.fn("sessionFiles")(function* ({ since, until, sessions }: Window) {
 	const fs = yield* FileSystem.FileSystem;
 	const listed = yield* fs.readDirectory(sessions, { recursive: true });
@@ -115,8 +63,7 @@ const sessionFiles = Effect.fn("sessionFiles")(function* ({ since, until, sessio
 const program = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
 	const window = yield* windowOf(Arr.drop(process.argv, 2));
-	const [today, past] = yield* Effect.all([todayGuides, pastGuides], { concurrency: 2 });
-	const library = libraryOf({ today, past });
+	const library = yield* libraryOnDisk;
 	const files = yield* sessionFiles(window);
 	const readFacts = (file: string) => Effect.map(fs.readFileString(file), (text) => factsOf({ library, text }));
 	const facts = yield* Effect.forEach(files, readFacts, { concurrency: 8 });

@@ -21,13 +21,26 @@ test("a guide whose frontmatter turns off model invocation is hidden", () => {
 	]);
 });
 
-test("a line only an older version of a guide held still marks it, though it was a skill then and is a playbook now", () => {
+test("past versions mark only the matching kind, even when names coincide", () => {
 	const older = "The wording this guide had as a skill, long enough to mark it.";
 
 	const { guideByMarker } = libraryOf({
-		today: [{ kind: "playbook", name: "swarm", text: file("name: swarm", "The wording this playbook has today.") }],
-		past: [{ name: "swarm", text: file("name: swarm", older) }],
+		today: [
+			{ kind: "skill", name: "prototype", text: "Some wording the two guides share." },
+			{ kind: "playbook", name: "prototype", text: "Some wording the two guides share." },
+		],
+		past: [{ kind: "skill", name: "prototype", text: file("name: prototype", older) }],
 	});
 
-	expect(guideByMarker.get(older)?.name).toBe("swarm");
+	expect(guideByMarker.get(older)?.kind).toBe("skill");
+	expect(guideByMarker.has("Some wording the two guides share.")).toBe(false);
+});
+
+test("a principle is not a hidden skill", () => {
+	const { guides } = libraryOf({
+		today: [{ kind: "principle", name: "check", text: file("disable-model-invocation: true", "body") }],
+		past: [],
+	});
+
+	expect(guides[0]?.hidden).toBe(false);
 });
