@@ -2,11 +2,14 @@ import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
+import * as TestClock from "effect/testing/TestClock";
 
 import { fakeHc, labelRequests, scratchFolder } from "#devtools/testing/index.ts";
 import { type HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "#src/client/agy/index.ts";
@@ -14,6 +17,7 @@ import { stageAgyContext } from "#src/client/pi/index.ts";
 import { ContextLabel, type Loaded } from "#src/features/loaded/index.ts";
 import { agySkillEnv } from "#src/features/prompt/index.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
+import { eventually } from "#src/primitives/eventually.ts";
 import { agyHook } from "./index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
 
@@ -434,17 +438,42 @@ test("PostToolUse labels user, project and web skills and pstack guides, ignorin
 		}).pipe(Effect.scoped),
 	));
 
-test("PostToolUse answers without a label when the session has no hc terminal or its socket is gone", () =>
+test("PostToolUse skips work outside hc and gives publication 250 ms even after a slow transcript read", () =>
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("post-no-hc");
-			const read = { name: "read_file", args: { Path: `${world.agentDir}/skills/tdd/SKILL.md` } };
+			const fs = yield* FileSystem.FileSystem;
+			const clock = yield* TestClock.make();
 
-			const answers = yield* Effect.all([
-				workerOf(world).post(read, "text"),
-				workerOf(world, { HC_TERMINAL_ID: "t1", HC_TERMINAL_SOCKET: `${scratch}/missing.sock` }).post(read, "text"),
-			]);
+			const slow: FileSystem.FileSystem = {
+				...fs,
+				readFileString: (path, encoding) =>
+					path === world.transcript ? Effect.as(clock.adjust("1 second"), "") : fs.readFileString(path, encoding),
+			};
 
-			expect(answers).toEqual(["{}", "{}"]);
-		}),
+			const post = (env: Env) =>
+				workerOf(world, env)
+					.post(commandOf("pwd"), world.root)
+					.pipe(Effect.provideService(FileSystem.FileSystem, slow), Effect.provideService(Clock.Clock, clock));
+
+			const skipped = yield* post({});
+
+			expect(skipped).toBe("{}");
+			expect(clock.currentTimeMillisUnsafe()).toBe(0);
+
+			const missing = post({ HC_TERMINAL_ID: "t1", HC_TERMINAL_SOCKET: `${scratch}/missing.sock` });
+			const fiber = yield* Effect.forkChild(missing);
+
+			yield* Effect.sync(() => clock.stateUnsafe().sleeps.length > 0).pipe(eventually("5 seconds"));
+			yield* clock.adjust("249 millis");
+
+			expect(fiber.pollUnsafe()).toBeUndefined();
+
+			yield* clock.adjust("1 millis");
+
+			const answer = yield* Fiber.join(fiber).pipe(Effect.timeout("5 seconds"));
+
+			expect(answer).toBe("{}");
+			expect(clock.currentTimeMillisUnsafe()).toBe(1250);
+		}).pipe(Effect.scoped),
 	));
