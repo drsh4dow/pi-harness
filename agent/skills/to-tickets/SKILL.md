@@ -7,7 +7,7 @@ description: Break a plan, spec, or the current conversation into a set of trace
 
 Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.
 
-Follow [writing good tickets](../writing-good-tickets/SKILL.md) for tracker conventions, template selection and checks.
+Read [writing good tickets](../writing-good-tickets/SKILL.md) before proposing the split. Each ticket needs a standalone outcome and a way to verify it. Follow that guide for tracker conventions, template selection and checks.
 
 ## Process
 

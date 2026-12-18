@@ -1,6 +1,6 @@
 ---
 name: typescript-best-practices
-description: TypeScript best practices. Use when reading or editing any .ts or .tsx file.
+description: "Use for TypeScript design, edits and code review in .ts or .tsx files, including discriminated unions. Skip for simple value lookups."
 paths: ["**/*.ts", "**/*.tsx"]
 ---
 
