@@ -41,7 +41,7 @@ After pulling panel changes, relink each changed mod to reload it. From `~/.conf
 | Native Pi   | Personal `SYSTEM.md`, tool rules, skills index | Worker identity, shared routing, tool rules, skills index |
 | agy         | Personal `SYSTEM.md`, agy tools, skills index  | Worker identity, shared routing, agy tools, skills index  |
 
-Native Pi records the same prompt sections it sends. The index includes trusted project skills and omits skill bodies. Without `read` or `bash`, Pi omits the index. Shared routing covers triggers, principles and playbooks. Workers also get a read-only notice when applicable.
+Native Pi records the same prompt sections it sends. The index includes trusted project skills and omits skill bodies. Native Pi omits the index without `read` or `bash`. The agy hook uses its own readers, independent of Pi's tool selection. Shared routing covers triggers, principles and playbooks. Workers also get a read-only notice when applicable.
 
 Workers get their assignment, not the parent's chat. Each assignment starts by pointing the worker to [worker.md](agent/worker.md). Before delegating, workers read the same [Subagents table](agent/SYSTEM.md#subagents) as the primary. The harness doesn't inject ambient project instructions or worker profile prose. Profile frontmatter sets read-only status and supplies defaults. Explicit model and thinking fields override those defaults.
 
@@ -55,14 +55,19 @@ Read [AGENTS.md](AGENTS.md), [coding standards](CODING_STANDARDS.md) and the [gl
 
 ### Run guide routing scenarios
 
-From the checkout root, list the slots and run a subset with the managed `pi`:
+Live calls spend provider quota. Run from the checkout root with the managed `~/.pi/agent/bin/pi`. The [scenario matrix](docs/guide-routing.md#scenario-matrix-20-starters-and-3-parity) defines the checks.
 
 ```sh
-python3 -B devtools/guide-routing/run.py --list
-python3 -B devtools/guide-routing/run.py --model astra --out "$(mktemp -d)/results" A1 B2
+bun test --timeout=30000 ./devtools/guide-routing
+bun devtools/guide-routing/index.ts --list
+bun devtools/guide-routing/index.ts --model astra --out "$(mktemp -d)/results" A1 B2
 ```
 
-The runner uses `git archive HEAD`, not uncommitted changes. Live calls spend provider quota. Each slot gets a disposable home and project, not an OS sandbox. Keep the results private and use a fresh output path for each batch. A nonzero exit can mean a failed check, an interrupted session or an `inspect` verdict. For `inspect`, check the calls, reply and file changes in `evidence.json` against the matrix. P3 needs an `agy` sign-in available in isolation. Never point a trial at your live runtime directory.
+The first command runs offline tests. Fixtures use Python 3 and the E3 replay uses Chromium or Google Chrome. The runner installs `git archive HEAD` in a disposable home on `/dev/shm` for each trial. It runs trusted fixtures, not an OS sandbox. It needs Git, tar, Node, Bun and an executable temporary filesystem.
+
+Choose one of `astra`, `opus` or `neon` and slots from its `--list` line. Astra and Opus use current Pi logins without refreshing them. If Opus OAuth has expired, the runner can use Pi's personal Claude setup-token provider. P1 uses offline credentials. P3 needs `agy`, `herdr-core`, `hc` and an independent agy login available inside each trial. Without that login, report P3 as blocked. Never connect the trial to a live runtime directory or keyring.
+
+Give `--out` a new absolute directory under an existing parent outside the checkout and live configuration. Keep the results private. Each slot gets a `verdict.json`. For `inspect`, check the replies, calls and file changes in the trial's `evidence.json` against the matrix. Exit 0 means all selected slots passed or the runner printed the list. Exit 1 means at least one slot failed, needs inspection or was interrupted. Exit 2 means a usage or runner error.
 
 ### Refresh the installed Dunst skills
 
