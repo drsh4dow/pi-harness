@@ -7,13 +7,7 @@ import * as Str from "effect/String";
 
 const text = <Failure>(stream: Stream.Stream<Uint8Array, Failure>) => stream.pipe(Stream.decodeText, Stream.mkString);
 
-export const stdoutOf = <Failure>({
-	command,
-	failed,
-}: {
-	readonly command: ChildProcess.Command;
-	readonly failed: (why: string, stdout: string) => Failure;
-}): Effect.Effect<string, Failure, ChildProcessSpawner.ChildProcessSpawner> =>
+export const exitAndStreamsOf = (command: ChildProcess.Command) =>
 	Effect.flatMap(ChildProcessSpawner.ChildProcessSpawner, (spawner) =>
 		spawner.spawn(command).pipe(
 			Effect.flatMap((handle) =>
@@ -23,13 +17,23 @@ export const stdoutOf = <Failure>({
 				),
 			),
 			Effect.scoped,
-			Effect.mapError((error) => failed(error.message, "")),
-			Effect.filterOrFail(
-				({ code }) => code === 0,
-				({ stdout, stderr }) => failed(Str.trim(stderr), stdout),
-			),
-			Effect.map(({ stdout }) => stdout),
 		),
+	);
+
+export const stdoutOf = <Failure>({
+	command,
+	failed,
+}: {
+	readonly command: ChildProcess.Command;
+	readonly failed: (why: string, stdout: string) => Failure;
+}): Effect.Effect<string, Failure, ChildProcessSpawner.ChildProcessSpawner> =>
+	exitAndStreamsOf(command).pipe(
+		Effect.mapError((error) => failed(error.message, "")),
+		Effect.filterOrFail(
+			({ code }) => code === 0,
+			({ stdout, stderr }) => failed(Str.trim(stderr), stdout),
+		),
+		Effect.map(({ stdout }) => stdout),
 	);
 
 export const exitAndOutputOf = (
