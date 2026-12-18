@@ -7,8 +7,8 @@ import * as Str from "effect/String";
 import {
 	type Run,
 	Turn,
+	isWorkerPrompt,
 	matchesClaudePrimaryPrompt,
-	matchesClaudeWorkerPrompt,
 	scenario,
 	scripted,
 	wakesWith,
@@ -233,7 +233,7 @@ scenario({
 				yield* run.check(workers.length === 1, `one direct worker got just the assignment in ${cwd}`);
 				yield* run.check(
 					Arr.every(requests, ({ system: text, task: sent }) =>
-						sent === task ? matchesClaudeWorkerPrompt(text) && scoped(text, cwd) : isPrimary(text),
+						sent === task ? isWorkerPrompt(text) && scoped(text, cwd) : isPrimary(text),
 					),
 					`the native worker sees only shared routing and trusted skills in ${cwd}`,
 				);

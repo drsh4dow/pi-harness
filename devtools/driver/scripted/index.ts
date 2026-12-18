@@ -37,8 +37,6 @@ export const isWorkerPrompt = (system: string) =>
 	!Str.includes("<primary>")(system) &&
 	!Str.includes("<subagents>")(system);
 
-export const matchesClaudeWorkerPrompt = isWorkerPrompt;
-
 export const matchesClaudePrimaryPrompt = Effect.fn("matchesClaudePrimaryPrompt")(function* (agentDir: string) {
 	const fs = yield* FileSystem.FileSystem;
 	const prompt = yield* fs.readFileString(`${agentDir}/SYSTEM.md`);

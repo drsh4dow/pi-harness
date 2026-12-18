@@ -40,7 +40,6 @@ export {
 	fakeServer,
 	isWorkerPrompt,
 	matchesClaudePrimaryPrompt,
-	matchesClaudeWorkerPrompt,
 	nativeRules,
 	scripted,
 	Turn,
