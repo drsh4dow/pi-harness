@@ -32,7 +32,7 @@ For entrypoints, features, clients and primitives, see the [layout map](CODING_S
 - **ACP root** and **ACP worker.** A primary or worker running Google's Antigravity CLI (`agy`) over ACP. `neon` and `antigravity/gemini-4-neon` route to agy. An explicit `google-ai-ultra/gemini-4-neon` runs directly at either worker level.
 - **ow.** Command for reaching Pi's owned work from agy. The primary and each ACP worker have separate private **control sockets**. `ow wait` leaves results for turn end or a wake.
 - **Gemini dir.** Config and conversations for harness-launched agy processes. The harness leaves `~/.gemini` alone. The shared `pi-harness` plugin stores no checkout path.
-- **agy-hook.** Plugin command from the launching checkout. `SessionStart` injects `SYSTEM.md` only for a root. `PreToolUse` wraps check commands and denies calls on failure or unknown sessions. `PostToolUse` updates the terminal's context label.
+- **agy-hook.** Plugin command from the launching checkout. `SessionStart` injects the role's routing text and agy tools, and records the offered guide keys beside the ACP log. `PreToolUse` wraps check commands and denies calls on failure or unknown sessions. `PostToolUse` updates the terminal's context label.
 - **Skill mask.** Workspace of disabled stubs that shadow same-named user skills in `~/.agents/skills`.
 
 ## Context
@@ -40,7 +40,8 @@ For entrypoints, features, clients and primitives, see the [layout map](CODING_S
 - **Prompt case.** A question with a known answer, repeated under a prompt to measure how the text steers a model. Not a Claude usage **probe**.
 - **Self-contained skill.** A skill published on skills.sh that runs from its own folder in any agent without reaching into this harness.
 - **User-invocable.** Whether a skill appears in the `/` menu. Separate from `disable-model-invocation`.
-- **Guide.** A skill, or a principle or playbook in older records. The Skills panel reports context, not workflow execution. A **marker** is a body line unique to a guide. The **context label** reports full or partial matches based on markers in model-visible text.
+- **Routing snapshot.** The preamble, visible skill references and skills section for a role, level, read-only status and working directory. Pi reuses it until the session, role, model, tools or directory changes, or extensions reload.
+- **Guide.** A skill, principle or playbook identified by kind and name. The Skills panel reports context, not workflow execution. A **marker** is a body line unique to a guide. The **context label** reports full or partial matches based on markers in model-visible text.
 - **Compaction summary.** Replaces dropped turns. The **anchor** carries the primary's state file when present, or a worker's task and follow-ups, whole. The **narrative** summarizes the goal, constraints, open work and next steps.
 - **Request head.** System text and tool declarations ahead of the conversation. The cache feature compares the heads that actually reached the model, including request-time hook changes.
 - **Cache miss.** A reply that rewrote much of the previous prompt at full price after the session had used the cache. Recorded causes include idle expiry, model changes, compaction, context edits and changed prompts or tools. An unexplained miss has no cause recorded.

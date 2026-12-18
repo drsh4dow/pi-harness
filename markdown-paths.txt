@@ -4,6 +4,7 @@ CODING_STANDARDS.md
 GLOSSARY.md
 agent/SYSTEM.md
 agent/worker.md
+docs/guide-routing.md
 docs/pstack/principles/*.md
 docs/pstack/playbooks/*.md
 docs/pstack/references/*.md
