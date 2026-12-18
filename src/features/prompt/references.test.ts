@@ -6,9 +6,14 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Match from "effect/Match";
+import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
+
+import { listedIn } from "#src/primitives/guides.ts";
+import { linesOf } from "#src/primitives/text.ts";
+import { sharedSlice } from "./index.ts";
 
 const harness = Bun.fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -281,28 +286,7 @@ const brokenReferences = Effect.fn("brokenReferences")(function* (root: string) 
 	return Arr.flatten(Arr.flatten(broken));
 });
 
-const principleFile = (entry: string) => {
-	if (Str.startsWith("- **Sequence Work into Verifiable Units**")(entry)) {
-		expect(entry).toContain("~/.pi/agent/pstack/principles/sequence-verifiable-units.md");
-
-		return "sequence-verifiable-units.md";
-	}
-
-	const title = /^- \*\*(?<title>[^*]+)\.\*\* \S/u.exec(entry)?.groups?.["title"] ?? "";
-	const words = Str.replaceAll(/[^a-z -]/gu, "")(Str.toLowerCase(title));
-
-	return `${Str.replaceAll(" ", "-")(words)}.md`;
-};
-
-const playbookFile = (entry: string) => `${/^- (?<slug>[a-z-]+): \S/u.exec(entry)?.groups?.["slug"] ?? ""}.md`;
-
-const entriesIn = (text: string, heading: string) => {
-	const lines = Str.split("\n")(text);
-	const sectionLines = Arr.dropWhile(lines, (line) => line !== heading);
-	const body = Arr.takeWhile(Arr.drop(sectionLines, 1), (line) => !/^###? /u.test(line));
-
-	return Arr.filter(body, Str.startsWith("- "));
-};
+const guideKey = (kind: string) => (file: string) => `${kind}:${Str.replace(/\.md$/u, "")(file)}`;
 
 test("SYSTEM.md gives every principle and playbook one trigger under its shared heading", () =>
 	Effect.runPromise(
@@ -312,16 +296,34 @@ test("SYSTEM.md gives every principle and playbook one trigger under its shared 
 			const principles = yield* fs.readDirectory(`${harness}docs/pstack/principles`);
 			const playbooks = yield* fs.readDirectory(`${harness}docs/pstack/playbooks`);
 
-			const listedPrinciples = Arr.map(entriesIn(system, "## Principles"), principleFile);
-			const listedPlaybooks = Arr.map(entriesIn(system, "## Playbooks"), playbookFile);
-			const headings = Arr.filter(Str.split("\n")(system), (line) => /^###? /u.test(line));
+			const slice = Option.getOrThrow(sharedSlice(system));
+			const lists = Arr.dropWhile(linesOf(slice), (line) => line !== "## Principles");
+			const entries = Arr.filter(lists, Str.startsWith("- "));
+
+			const expected = new Set([
+				...Arr.map(principles, guideKey("principle")),
+				...Arr.map(playbooks, guideKey("playbook")),
+			]);
+
+			const headings = Arr.filter(linesOf(system), (line) => /^###? /u.test(line));
 			const shared = Arr.dropWhile(headings, (line) => line !== "### Shared triggers");
 
 			expect(Arr.take(shared, 3)).toEqual(["### Shared triggers", "## Principles", "## Playbooks"]);
 			expect(principles).toHaveLength(24);
 			expect(playbooks).toHaveLength(22);
-			expect(Arr.sort(listedPrinciples, Order.String)).toEqual(Arr.sort(principles, Order.String));
-			expect(Arr.sort(listedPlaybooks, Order.String)).toEqual(Arr.sort(playbooks, Order.String));
+			expect(listedIn(slice)).toEqual(expected);
+			expect(entries).toHaveLength(expected.size);
+			expect(slice).toContain(
+				"- **Sequence Work into Verifiable Units** (`~/.pi/agent/pstack/principles/sequence-verifiable-units.md`)",
+			);
+
+			for (const entry of Arr.take(entries, principles.length)) {
+				expect(entry).toMatch(/^- \*\*[^*]+\*\* \S/u);
+			}
+
+			for (const entry of Arr.drop(entries, principles.length)) {
+				expect(entry).toMatch(/^- [^:]+: \S/u);
+			}
 
 			for (const file of playbooks) {
 				const text = yield* fs.readFileString(`${harness}docs/pstack/playbooks/${file}`);

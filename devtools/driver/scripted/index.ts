@@ -5,6 +5,7 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { workerIdentity } from "#src/features/prompt/index.ts";
 import { type Asked, askedOf } from "./asked.ts";
 import { type Turn, type Usage, responseOf } from "./turn.ts";
 
@@ -29,19 +30,19 @@ const routed = (system: string) =>
 	Str.includes("- writing-for-agents:")(system) &&
 	!Str.includes("- writing-good-commits:")(system);
 
-export const workerPrompt = (system: string) =>
+export const isWorkerPrompt = (system: string) =>
 	routed(system) &&
-	Str.includes("You are a worker. Your final reply goes to your parent.")(system) &&
+	Str.includes(workerIdentity)(system) &&
 	Str.includes("### Shared triggers")(system) &&
 	Str.includes("## Principles")(system) &&
 	Str.includes("## Playbooks")(system) &&
 	!Str.includes("### Primary framing")(system) &&
 	!Str.includes("## Subagents")(system);
 
-export const claudeWorkerPrompt = (system: string) =>
-	Str.startsWith(`${claudeCodeIdentity}\nYou are a worker.`)(system) && workerPrompt(system);
+export const matchesClaudeWorkerPrompt = (system: string) =>
+	Str.startsWith(`${claudeCodeIdentity}\n${workerIdentity}`)(system) && isWorkerPrompt(system);
 
-export const claudePrimaryPrompt = Effect.fn("claudePrimaryPrompt")(function* (agentDir: string) {
+export const matchesClaudePrimaryPrompt = Effect.fn("matchesClaudePrimaryPrompt")(function* (agentDir: string) {
 	const fs = yield* FileSystem.FileSystem;
 	const prompt = yield* fs.readFileString(`${agentDir}/SYSTEM.md`);
 
