@@ -11,8 +11,8 @@ import {
 	type Call,
 	type Run,
 	Turn,
+	isWorkerPrompt,
 	jobsSettled,
-	matchesClaudeWorkerPrompt,
 	scenario,
 	scripted,
 	wakesWith,
@@ -432,9 +432,9 @@ const continued = Effect.fn("continued")(function* (run: Run, staged: Staged) {
 
 	yield* run.check(
 		Arr.some(direct, ({ last }) => Str.includes(continuedTask)(last)) &&
-			Arr.every(direct, ({ system }) => matchesClaudeWorkerPrompt(system)) &&
+			Arr.every(direct, ({ system }) => isWorkerPrompt(system)) &&
 			Arr.isReadonlyArrayNonEmpty(nested) &&
-			Arr.every(nested, ({ system }) => matchesClaudeWorkerPrompt(system)),
+			Arr.every(nested, ({ system }) => isWorkerPrompt(system)),
 		"workers and continuations get the Claude OAuth identity, shared guides and Pi rules",
 	);
 });
