@@ -13,39 +13,21 @@ import { skillsSection } from "./skills.ts";
 
 const explicit = [
 	"automate-me",
-	"blast-radius",
 	"bro",
-	"code-review",
 	"correct",
-	"create-formal-verification-skill",
-	"create-verification-skill",
-	"domain-modeling",
 	"dunstify",
 	"grill-with-docs",
-	"how",
 	"improve-codebase-architecture",
 	"in-your-own-words",
-	"ketchup",
 	"ketchup-video",
-	"maintain-formal-verification-skill",
 	"maintain-verification-skill",
 	"make-bot-ui",
 	"no-prose",
 	"prototype",
 	"recall",
 	"reflect",
-	"reframe",
 	"retro",
-	"sharpen",
-	"statechart",
-	"tdd",
-	"teach",
-	"to-spec",
-	"to-tickets",
-	"typescript-best-practices",
 	"wait-what",
-	"why",
-	"wizard",
 	"writing-good-commits",
 ];
 
@@ -62,7 +44,7 @@ test("Pi discovers all 53 skills and lists exactly the skills with trigger cases
 
 			expect(diagnostics).toEqual([]);
 			expect(skills).toHaveLength(53);
-			expect(listed).toHaveLength(18);
+			expect(listed).toHaveLength(36);
 			expect(Arr.sort(names, Str.Order)).toEqual(Arr.sort([...listed, ...explicit], Str.Order));
 			expect(Arr.sort(shown, Str.Order)).toEqual(listed);
 		}),

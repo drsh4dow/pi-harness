@@ -51,6 +51,11 @@ test("a trigger fails when its skill falls outside its top K, 3 unless set, or s
 });
 
 const closePairs = [
+	["create-formal-verification-skill", "create-verification-skill"],
+	["create-formal-verification-skill", "maintain-formal-verification-skill"],
+	["create-verification-skill", "maintain-formal-verification-skill"],
+	["writing-good-tickets", "to-tickets"],
+	["how", "why"],
 	["writing-for-agents", "agent-browser"],
 	["control-cli", "control-ui"],
 	["technical-writing", "writing-for-agents"],

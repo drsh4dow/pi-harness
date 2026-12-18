@@ -36,6 +36,22 @@
 		],
 		"negative": []
 	},
+	"blast-radius": {
+		"positive": [
+			{
+				"prompt": "What could renaming parse_date break outside this diff?"
+			}
+		],
+		"negative": []
+	},
+	"code-review": {
+		"positive": [
+			{
+				"prompt": "Review the changes since main against our coding standards and the original spec"
+			}
+		],
+		"negative": []
+	},
 	"control-cli": {
 		"positive": [
 			{
@@ -62,10 +78,52 @@
 			}
 		]
 	},
+	"create-formal-verification-skill": {
+		"positive": [
+			{
+				"prompt": "Create a formal verification skill to model-check a race between retries"
+			}
+		],
+		"negative": [
+			{
+				"prompt": "Create a verification skill that drives our app like a user",
+				"owner": "create-verification-skill"
+			},
+			{
+				"prompt": "After the refactor, update the formal verification model and rerun its properties",
+				"owner": "maintain-formal-verification-skill"
+			}
+		]
+	},
+	"create-verification-skill": {
+		"positive": [
+			{
+				"prompt": "Create a verification skill that drives our app like a user"
+			}
+		],
+		"negative": [
+			{
+				"prompt": "Create a formal verification skill to model-check a race between retries",
+				"owner": "create-formal-verification-skill"
+			},
+			{
+				"prompt": "After the refactor, update the formal verification model and rerun its properties",
+				"owner": "maintain-formal-verification-skill"
+			}
+		]
+	},
 	"deslop": {
 		"positive": [
 			{
 				"prompt": "Remove AI-generated slop from the code in this diff"
+			}
+		],
+		"negative": []
+	},
+	"domain-modeling": {
+		"positive": [
+			{
+				"prompt": "Settle the domain terminology for returns and update GLOSSARY.md"
 			}
 		],
 		"negative": []
@@ -109,6 +167,19 @@
 		],
 		"negative": []
 	},
+	"how": {
+		"positive": [
+			{
+				"prompt": "Which package owns retries? Walk me through the runtime flow"
+			}
+		],
+		"negative": [
+			{
+				"prompt": "Why did we pick a queue? Explain the design rationale and tradeoffs",
+				"owner": "why"
+			}
+		]
+	},
 	"interrogate": {
 		"positive": [
 			{
@@ -117,10 +188,51 @@
 		],
 		"negative": []
 	},
+	"ketchup": {
+		"positive": [
+			{
+				"prompt": "Catch me up on what changed in this chat and list what is waiting on me"
+			}
+		],
+		"negative": []
+	},
+	"maintain-formal-verification-skill": {
+		"positive": [
+			{
+				"prompt": "After the refactor, update the formal verification model and rerun its properties"
+			}
+		],
+		"negative": [
+			{
+				"prompt": "Create a formal verification skill to model-check a race between retries",
+				"owner": "create-formal-verification-skill"
+			},
+			{
+				"prompt": "Create a verification skill that drives our app like a user",
+				"owner": "create-verification-skill"
+			}
+		]
+	},
 	"no-comments": {
 		"positive": [
 			{
 				"prompt": "Check these comments and replace their claims with enforceable constraints"
+			}
+		],
+		"negative": []
+	},
+	"reframe": {
+		"positive": [
+			{
+				"prompt": "Rewrite my description using expert terms borrowed from neighboring fields"
+			}
+		],
+		"negative": []
+	},
+	"sharpen": {
+		"positive": [
+			{
+				"prompt": "Rewrite this prompt to make the task deeper without expanding its scope"
 			}
 		],
 		"negative": []
@@ -133,10 +245,34 @@
 		],
 		"negative": []
 	},
+	"statechart": {
+		"positive": [
+			{
+				"prompt": "Check this TLA+ model with TLC and draw the shortest bug path in Mermaid"
+			}
+		],
+		"negative": []
+	},
 	"swarm": {
 		"positive": [
 			{
 				"prompt": "Fan out workers across separate packages and return one report"
+			}
+		],
+		"negative": []
+	},
+	"tdd": {
+		"positive": [
+			{
+				"prompt": "Start with a failing regression check for the zero fee bug"
+			}
+		],
+		"negative": []
+	},
+	"teach": {
+		"positive": [
+			{
+				"prompt": "Teach me this subsystem so I can explain it to another person"
 			}
 		],
 		"negative": []
@@ -154,10 +290,60 @@
 			}
 		]
 	},
+	"to-spec": {
+		"positive": [
+			{
+				"prompt": "Turn this conversation into a draft spec"
+			}
+		],
+		"negative": []
+	},
+	"to-tickets": {
+		"positive": [
+			{
+				"prompt": "Break this plan into tickets and show the blocking edges"
+			}
+		],
+		"negative": [
+			{
+				"prompt": "File a bug ticket for the crash on save",
+				"owner": "writing-good-tickets"
+			}
+		]
+	},
+	"typescript-best-practices": {
+		"positive": [
+			{
+				"prompt": "Use a discriminated union for the payment status in this TypeScript file"
+			}
+		],
+		"negative": []
+	},
 	"unslop": {
 		"positive": [
 			{
 				"prompt": "Cut the AI tells from this paragraph"
+			}
+		],
+		"negative": []
+	},
+	"why": {
+		"positive": [
+			{
+				"prompt": "Why did we pick a queue? Explain the design rationale and tradeoffs"
+			}
+		],
+		"negative": [
+			{
+				"prompt": "Which package owns retries? Walk me through the runtime flow",
+				"owner": "how"
+			}
+		]
+	},
+	"wizard": {
+		"positive": [
+			{
+				"prompt": "Generate an interactive bash wizard to walk me through the dashboard setup"
 			}
 		],
 		"negative": []
@@ -185,6 +371,11 @@
 				"prompt": "File a bug ticket for the crash on save"
 			}
 		],
-		"negative": []
+		"negative": [
+			{
+				"prompt": "Break this plan into tickets and show the blocking edges",
+				"owner": "to-tickets"
+			}
+		]
 	}
 }
