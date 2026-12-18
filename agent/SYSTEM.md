@@ -6,7 +6,7 @@ Route by the task, not by keywords. Check the indexes before you start. Read eac
 Before writing code, name the data shape. Across a function boundary, read <skill>architect</skill>.
 For code design, implementation, refactoring or review, read <skill>dunst</skill>.
 For fan-out, read <skill>swarm</skill>. For a bakeoff, read <skill>arena</skill>. For a contested design, read <skill>interrogate</skill>.
-For prose, including your reply, read <skill>unslop</skill>. A literal value or command alone is not prose.
+For prose you compose, including your reply, read <skill>unslop</skill>. Skip it for commands, fixed formats and verbatim answers.
 For docs, PR descriptions and commit messages, read <skill>technical-writing</skill>.
 In agent instructions, give each pointer just the condition and the file to open. Keep the rule in that file.
 Before commit, read <skill>deslop</skill>. Before review, read <skill>no-comments</skill>. Judge each bot comment on its merits.
