@@ -13,6 +13,7 @@
 !/agent/APPEND_SYSTEM.md
 !/agent/keybindings.json
 !/agent/settings.json
+!/agent/models.json
 
 /agent/bin/pi
 

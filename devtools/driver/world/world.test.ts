@@ -377,6 +377,7 @@ test("openWorld: the setup's settings and models land in the run's agent folder"
 						settings: readJson(`${agent}/settings.json`),
 						models: readJson(`${agent}/models.json`),
 						settingsLink: Effect.option(fs.readLink(`${agent}/settings.json`)),
+						modelsLink: Effect.option(fs.readLink(`${agent}/models.json`)),
 					}),
 			});
 
@@ -384,6 +385,7 @@ test("openWorld: the setup's settings and models land in the run's agent folder"
 				settings: { compaction: { enabled: false } },
 				models: { providers: { "ultra-a": override } },
 				settingsLink: Option.none(),
+				modelsLink: Option.none(),
 			});
 		}),
 	));
