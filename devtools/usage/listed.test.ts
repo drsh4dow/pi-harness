@@ -5,6 +5,34 @@ import * as Order from "effect/Order";
 
 import { listedIn } from "./listed.ts";
 
+test("markdown sections stop before other headings and skill lists", () => {
+	const prompt = Arr.join(
+		[
+			"## Principles",
+			"**Core**",
+			"- **Test Behavior, Not Implementation.** Check",
+			"- **Sequence Work into Verifiable Units** (`sequence-verifiable-units.md`).",
+			"## More",
+			"- skip: not listed",
+			"## Playbooks",
+			"- prototype: explore",
+			"<skills>",
+			"<available_skills>",
+			"- example: example",
+			"</available_skills>",
+			"</skills>",
+		],
+		"\n",
+	);
+
+	expect(Arr.sort([...listedIn(prompt)], Order.String)).toEqual([
+		"playbook:prototype",
+		"principle:sequence-verifiable-units",
+		"principle:test-behavior-not-implementation",
+		"skill:example",
+	]);
+});
+
 test("the listed guides are the names in the principles, playbooks and skills lists of a prompt", () => {
 	const prompt = Arr.join(
 		[
@@ -18,10 +46,10 @@ test("the listed guides are the names in the principles, playbooks and skills li
 	);
 
 	expect(Arr.sort([...listedIn(prompt)], Order.String)).toEqual([
-		"feature",
-		"prove-it-works",
-		"swarm",
-		"verify-x",
-		"web-docs",
+		"playbook:feature",
+		"principle:prove-it-works",
+		"skill:swarm",
+		"skill:verify-x",
+		"skill:web-docs",
 	]);
 });
