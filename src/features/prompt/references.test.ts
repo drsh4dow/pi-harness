@@ -24,12 +24,11 @@ const promptFolders = [
 	"agent/instructions",
 	"agent/references",
 	"agent/prompts",
-	"src/features/web",
 ];
 
 const looseFiles = ["agent/SYSTEM.md", "AGENTS.md", "CODING_STANDARDS.md", "GLOSSARY.md"];
 
-const skillFolders = ["agent/skills", "src/features/web"];
+const skillFolders = ["agent/skills"];
 
 const isRuntimePath = Str.startsWith("agent/sessions/");
 

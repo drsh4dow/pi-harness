@@ -18,7 +18,6 @@ import { skillFilesIn } from "#src/client/pi/index.ts";
 import { wrapChecks } from "#src/features/checks/index.ts";
 import { contextLabelOf, loadGuideIndex, loadedFrom, publishContext } from "#src/features/loaded/index.ts";
 import { agyPromptOf } from "#src/features/prompt/index.ts";
-import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
 import { variable } from "#src/primitives/env.ts";
 import type { Call, Handlers } from "./dispatch.ts";
 
@@ -66,7 +65,7 @@ export const preToolUse: Handlers<HookServices>["PreToolUse"] = (event) =>
 	}).pipe(Effect.orDie);
 
 const contextLabel = Effect.fn("contextLabel")(function* (event: Call<"PostToolUse">) {
-	const folders = [`${event.agentDir}/skills`, `${event.input.cwd}/.pi/skills`, ...webSkillPaths];
+	const folders = [`${event.agentDir}/skills`, `${event.input.cwd}/.pi/skills`];
 	const files = yield* Effect.forEach(folders, skillFilesIn, { concurrency: "unbounded" });
 	const index = yield* loadGuideIndex({ agentDir: event.agentDir, skills: Arr.flatten(files) });
 	const transcript = yield* transcriptTexts(event.input.transcriptPath);

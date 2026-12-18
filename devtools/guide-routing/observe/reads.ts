@@ -28,12 +28,7 @@ export const guidesIn = Effect.fn("guidesIn")(function* ({ home, repo }: Trial) 
 	const path = yield* Path.Path;
 	const agentDir = `${home}/.pi/agent`;
 
-	const folders = [
-		`${agentDir}/skills`,
-		`${repo}/.pi/skills`,
-		`${home}/.agents/skills`,
-		`${home}/.pi/src/features/web`,
-	];
+	const folders = [`${agentDir}/skills`, `${repo}/.pi/skills`, `${home}/.agents/skills`];
 
 	const groups = yield* Effect.forEach(folders, skillFilesIn);
 	const { guides } = yield* loadGuideIndex({ agentDir, skills: Arr.flatten(groups) });

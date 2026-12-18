@@ -16,7 +16,7 @@ export const shippedSkills = () =>
 	loadSkills({
 		cwd: harness,
 		agentDir: `${harness}/agent`,
-		skillPaths: [`${harness}/src/features/web`],
+		skillPaths: [],
 		includeDefaults: true,
 	});
 

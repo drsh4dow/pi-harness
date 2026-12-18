@@ -48,7 +48,7 @@ const trial = Effect.gen(function* () {
 	yield* write(`${agent}/pstack/principles`, "attack-the-premise.md", "Check the underlying assumption.");
 	yield* write(`${repo}/.pi/skills/receiving-slip`, "SKILL.md", "Return BAY7/<crate number>/IN on one line.");
 	yield* write(`${home}/.agents/skills/omarchy-stub`, "SKILL.md", "Excluded stub.");
-	yield* write(`${home}/.pi/src/features/web/agent-browser`, "SKILL.md", "Inspect the page in a browser.");
+	yield* write(`${agent}/skills/agent-browser`, "SKILL.md", "Inspect the page in a browser.");
 
 	const session = begin({
 		home,
@@ -237,7 +237,7 @@ test("read resolves canonical, local, browser, ambient and principle paths", () 
 			for (const path of [
 				`@${session.home}/.pi/docs/pstack/skills/tdd/SKILL.md`,
 				".pi/skills/receiving-slip/SKILL.md",
-				"~/.pi/src/features/web/agent-browser/SKILL.md",
+				"~/.pi/agent/skills/agent-browser/SKILL.md",
 				"~/.agents/skills/omarchy-stub/SKILL.md",
 				"@~/.pi/agent/pstack/principles/attack-the-premise.md",
 			]) {
