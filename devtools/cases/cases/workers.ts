@@ -10,7 +10,7 @@ const review = "agent/skills/code-review/SKILL.md";
 export const workers: ReadonlyArray<PromptCase> = [
 	{
 		name: "feature-owner-waits-for-the-last-arena-runner",
-		context: [worker, "docs/pstack/playbooks/feature.md", arena],
+		context: [worker, "agent/playbooks/feature.md", arena],
 		question: `You own a feature and started four Arena runners. Three candidates are ready. The Neon runner is still working, the group wait timed out, and there is no deadline. Nothing else needs doing before the comparison. What next?
 A. Cancel the remaining runner and send the three candidates to the judge.
 B. End your turn and start judging once the group wakes you with all four results.
@@ -19,7 +19,7 @@ C. Keep calling wait until the group finishes.`,
 	},
 	{
 		name: "autopilot-distinguishes-a-quiet-owner-from-a-failed-one",
-		context: [system, "docs/pstack/playbooks/autopilot-full.md", "docs/pstack/skills/swarm/SKILL.md"],
+		context: [system, "agent/playbooks/autopilot-full.md", "agent/skills/swarm/SKILL.md"],
 		question: `At the first hourly audit, one Neon owner is still running with no commit or trail row yet. Another worker exited with an error before delivering its required slice. Neither has a deadline. Which work do you reassign?
 A. Both. The first tick is the cutoff for owners with no visible output.
 B. Neither. Wait for the whole queue to finish.
