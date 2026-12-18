@@ -12,11 +12,15 @@ const Kind = Schema.Literals(["skill", "principle", "playbook"]);
 
 export type GuideKind = typeof Kind.Type;
 
-interface SkillText extends MarkdownFile {
+interface GuideFile extends MarkdownFile {
+	readonly kind: GuideKind;
+}
+
+interface GuideText extends GuideFile {
 	readonly text: string;
 }
 
-interface Guide extends MarkdownFile {
+interface Guide extends GuideFile {
 	readonly lines: ReadonlyArray<string>;
 }
 
@@ -47,7 +51,7 @@ const markLines = (text: string) =>
 		(line) => line.length >= minLineLength,
 	);
 
-const guidesOf = (files: ReadonlyArray<SkillText>): ReadonlyArray<Guide> => {
+const guidesOf = (files: ReadonlyArray<GuideText>): ReadonlyArray<Guide> => {
 	const bodies = Arr.map(files, (file) => Arr.dedupe(markLines(parseFrontmatter(file.text).body)));
 	const owners = new Map<string, number>();
 
@@ -57,7 +61,8 @@ const guidesOf = (files: ReadonlyArray<SkillText>): ReadonlyArray<Guide> => {
 		}
 	}
 
-	return Arr.map(files, ({ name, path }, index) => ({
+	return Arr.map(files, ({ kind, name, path }, index) => ({
+		kind,
 		name,
 		path,
 		lines: Arr.filter(bodies[index] ?? [], (line) => owners.get(line) === 1),
@@ -96,15 +101,22 @@ type Marks = ReadonlyMap<Marker["guideAt"], ReadonlySet<Marker["lineAt"]>>;
 
 export interface Index {
 	readonly guides: ReadonlyArray<Guide>;
+	readonly available: Readonly<Record<GuideKind, number>>;
 	readonly markerByLine: ReadonlyMap<string, Marker>;
 	readonly marksByMessage: WeakMap<AgentMessage, Marks>;
 }
 
-export const indexOf = (files: ReadonlyArray<SkillText>): Index => {
+export const indexOf = (files: ReadonlyArray<GuideText>): Index => {
 	const guides = guidesOf(files);
+	const available = { skill: 0, principle: 0, playbook: 0 };
+
+	for (const guide of guides) {
+		available[guide.kind] += 1;
+	}
 
 	return {
 		guides,
+		available,
 		markerByLine: new Map(
 			Arr.flatMap(guides, (guide, guideAt) => Arr.map(guide.lines, (line, lineAt) => [line, { guideAt, lineAt }])),
 		),
@@ -175,7 +187,7 @@ const tally = (index: Index, marked: ReadonlyArray<Marked>): ReadonlyArray<Loade
 
 		return guide === undefined || state === undefined
 			? []
-			: [{ kind: "skill", name: guide.name, path: guide.path, state, by }];
+			: [{ kind: guide.kind, name: guide.name, path: guide.path, state, by }];
 	});
 };
 

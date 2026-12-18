@@ -28,7 +28,7 @@ export const contextLabelOf = ({
 	readonly loaded: ReadonlyArray<Loaded>;
 }): ContextLabel => ({
 	loaded,
-	available: { skill: index.guides.length, principle: 0, playbook: 0 },
+	available: index.available,
 });
 
 export const publishContext = Effect.fn("publishContext")(function* (label: ContextLabel) {

@@ -88,18 +88,21 @@ const agentDir = `${scratch}/agent`;
 
 const skillPath = `${agentDir}/skills/tdd/SKILL.md`;
 
+const principlePath = `${agentDir}/pstack/principles/build-the-lever.md`;
+const playbookPath = `${agentDir}/pstack/playbooks/bug-fix.md`;
+
 const extensionPath = `${agentDir}/extensions/model.ts`;
 
 const agentFolder = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
 
 	yield* fs.makeDirectory(`${agentDir}/skills/tdd`, { recursive: true });
-	yield* fs.makeDirectory(`${agentDir}/principles`, { recursive: true });
-	yield* fs.makeDirectory(`${agentDir}/playbooks`, { recursive: true });
+	yield* fs.makeDirectory(`${agentDir}/pstack/principles`, { recursive: true });
+	yield* fs.makeDirectory(`${agentDir}/pstack/playbooks`, { recursive: true });
 	yield* fs.makeDirectory(`${agentDir}/extensions`, { recursive: true });
 	yield* fs.writeFileString(skillPath, `---\nname: tdd\n---\n\n# TDD\n\n${lines("tdd")}\n`);
-	yield* fs.writeFileString(`${agentDir}/principles/build-the-lever.md`, `# Lever\n\n${lines("lever")}\n`);
-	yield* fs.writeFileString(`${agentDir}/playbooks/bug-fix.md`, lines("tdd"));
+	yield* fs.writeFileString(principlePath, `# Lever\n\n${lines("lever")}\n`);
+	yield* fs.writeFileString(playbookPath, lines("bug-fix"));
 	yield* fs.writeFileString(extensionPath, lines("model"));
 });
 
@@ -111,14 +114,14 @@ const commands = [
 
 const steps: ReadonlyArray<Step> = [
 	{ event: "session_start" },
-	{ read: `${agentDir}/principles/build-the-lever.md` },
+	{ read: principlePath },
 	{ event: "turn_end" },
 	{ read: skillPath },
 	{ event: "turn_end" },
 	{ event: "agent_end" },
 	{ backTo: "the question" },
 	{ event: "session_tree" },
-	{ read: skillPath },
+	{ read: playbookPath },
 	{ event: "session_compact" },
 	{ event: "session_shutdown" },
 ];
@@ -141,11 +144,21 @@ const runLoaded = (env: Readonly<Record<string, string>>, model?: Model) =>
 		return code === 0 ? yield* decodeLabelled(stdout) : yield* Effect.die(stderr);
 	});
 
-const available = { skill: 1, principle: 0, playbook: 0 };
+const available = { skill: 1, principle: 1, playbook: 1 };
 
 const tddRead: Loaded = { kind: "skill", name: "tdd", path: skillPath, state: "full", by: "agent" };
 
-test("the label tracks only skills across turns, /tree and compaction, even with old guides installed", () =>
+const principle: Loaded = {
+	kind: "principle",
+	name: "build-the-lever",
+	path: principlePath,
+	state: "full",
+	by: "agent",
+};
+
+const playbook: Loaded = { kind: "playbook", name: "bug-fix", path: playbookPath, state: "full", by: "agent" };
+
+test("the label tracks all three guide kinds across turns, /tree and compaction", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const { labels, discoveries } = yield* runLoaded({
@@ -156,9 +169,10 @@ test("the label tracks only skills across turns, /tree and compaction, even with
 			expect(discoveries).toBe(2);
 			expect(labels).toEqual([
 				{ terminal: "t9", label: { loaded: [], available } },
-				{ terminal: "t9", label: { loaded: [tddRead], available } },
+				{ terminal: "t9", label: { loaded: [principle], available } },
+				{ terminal: "t9", label: { loaded: [principle, tddRead], available } },
 				{ terminal: "t9", label: { loaded: [], available } },
-				{ terminal: "t9", label: { loaded: [tddRead], available } },
+				{ terminal: "t9", label: { loaded: [playbook], available } },
 				{ terminal: "t9", label: "" },
 			]);
 		}).pipe(Effect.provide(NodeServices.layer)),

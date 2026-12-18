@@ -357,7 +357,7 @@ test("SessionStart injects nothing when the brief file is missing", () =>
 
 const decodeContext = Schema.decodeEffect(Schema.fromJsonString(ContextLabel));
 
-test("PostToolUse labels user, project and web skills from the transcript and successful tool results, ignoring old guides", () =>
+test("PostToolUse labels user, project and web skills and pstack guides, ignoring retired folders", () =>
 	runTest(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -367,10 +367,17 @@ test("PostToolUse labels user, project and web skills from the transcript and su
 			const session = workerOf(world, { HC_TERMINAL_ID: "t1", HC_TERMINAL_SOCKET: socket });
 			const project = `${world.root}/work/.pi/skills/verify/SKILL.md`;
 			const prior = bodyOf("verify");
-			const transcript = yield* encode({ type: "USER_INPUT", content: prior });
+			const principle = `${world.agentDir}/pstack/principles/prove-it-works.md`;
+			const playbook = `${world.agentDir}/pstack/playbooks/verify.md`;
+			const userInput = yield* encode({ type: "USER_INPUT", content: prior });
+			const proofBody = bodyOf("prove-it-works");
+			const playbookBody = bodyOf("verify playbook");
+			const readPrinciple = yield* encode({ type: "GENERIC", content: numbered(proofBody) });
 
 			yield* writeFile(project, prior);
-			yield* writeFile(world.transcript, transcript);
+			yield* writeFile(principle, proofBody);
+			yield* writeFile(playbook, playbookBody);
+			yield* writeFile(world.transcript, `${userInput}\n${readPrinciple}`);
 			yield* writeFile(`${world.agentDir}/principles/retired.md`, bodyOf("retired"));
 			yield* writeFile(`${world.agentDir}/playbooks/verify.md`, prior);
 
@@ -384,6 +391,7 @@ test("PostToolUse labels user, project and web skills from the transcript and su
 
 			const answers = yield* Effect.all([
 				session.post(commandOf("echo hello"), bodyOf("retired")),
+				session.post({ name: "read_file", args: { Path: playbook } }, numbered(playbookBody)),
 				session.post(read, skillRead),
 				session.failed(read, "no such file"),
 				session.post({ name: "read_file", args: { Path: webSkill } }, webSkillRead),
@@ -397,17 +405,31 @@ test("PostToolUse labels user, project and web skills from the transcript and su
 				(text) => decodeContext(text),
 			);
 
-			const available = { skill: 3, principle: 0, playbook: 0 };
+			const available = { skill: 3, principle: 1, playbook: 1 };
 			const user: Loaded = { kind: "skill", name: "verify", path: project, state: "full", by: "person" };
+
+			const proof: Loaded = {
+				kind: "principle",
+				name: "prove-it-works",
+				path: principle,
+				state: "full",
+				by: "agent",
+			};
+
+			const verify: Loaded = { kind: "playbook", name: "verify", path: playbook, state: "full", by: "agent" };
 			const loaded: Loaded = { kind: "skill", name: "tdd", path: skill, state: "full", by: "agent" };
 
 			const webLoaded: Loaded = { kind: "skill", name: "agent-browser", path: webSkill, state: "full", by: "agent" };
 
-			expect({ answers, targets }).toEqual({ answers: ["{}", "{}", "{}", "{}"], targets: ["terminal.label t1"] });
+			expect({ answers, targets }).toEqual({
+				answers: ["{}", "{}", "{}", "{}", "{}"],
+				targets: ["terminal.label t1"],
+			});
 			expect(contexts).toEqual([
-				{ loaded: [user], available },
-				{ loaded: [user, loaded], available },
-				{ loaded: [user, webLoaded], available },
+				{ loaded: [user, proof], available },
+				{ loaded: [user, proof, verify], available },
+				{ loaded: [user, proof, loaded], available },
+				{ loaded: [user, proof, webLoaded], available },
 			]);
 		}).pipe(Effect.scoped),
 	));
