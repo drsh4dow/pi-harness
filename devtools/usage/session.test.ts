@@ -44,14 +44,14 @@ const prompt = {
 	},
 };
 
-const shown = (text: string) => ({
+const shown = (text: string, isError = false) => ({
 	type: "message",
 	message: {
 		role: "toolResult",
 		toolCallId: "t",
 		toolName: "read",
 		content: [{ type: "text", text }],
-		isError: false,
+		isError,
 	},
 });
 
@@ -129,8 +129,28 @@ const cases = [
 		loaded: ["big by lines"],
 	},
 	{
-		name: "a read that names the file loads it",
+		name: "a confirmed read loads a guide by path",
+		entries: [calls(["read", { path: bigPath }]), shown("partial")],
+		loaded: ["big by path"],
+	},
+	{
+		name: "an unanswered read does not load a guide",
 		entries: [calls(["read", { path: bigPath }])],
+		loaded: [],
+	},
+	{
+		name: "a failed read loads nothing, even with markers in the error",
+		entries: [calls(["read", { path: bigPath }]), shown(`ENOENT\n${joined(big)}`, true)],
+		loaded: [],
+	},
+	{
+		name: "a literal path in codemode is not evidence of a read",
+		entries: [calls(["codemode", { code: `const path = "${bigPath}"` }]), codemodeResult()],
+		loaded: [],
+	},
+	{
+		name: "a nested read uses its successful result, not a literal in the script",
+		entries: [calls(["codemode", { code: "await tools.read({path})" }]), codemodeResult(["read", { path: bigPath }])],
 		loaded: ["big by path"],
 	},
 	{

@@ -7,8 +7,8 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { unescaped } from "#src/primitives/text.ts";
-import { type Call, type GuideEvent, callOf, editedPaths, firedBy, stringArg } from "./events.ts";
-import type { GuideOnDisk, Library } from "./guides.ts";
+import { type GuideEvent, callOf, editedPaths, firedBy, stringArg } from "./events.ts";
+import { type GuideOnDisk, type Library, keyOf } from "./guides.ts";
 import { type Offer, type Role, noOffer, offerOf } from "./offer.ts";
 
 export type Scope = "product" | "harness" | "trial";
@@ -32,16 +32,13 @@ export interface SessionFacts {
 	readonly delegateCalls: ReadonlyArray<DelegateCall>;
 }
 
-interface Named {
-	read: boolean;
-	edited: boolean;
-}
-
 interface Scan {
 	readonly byKey: ReadonlyMap<string, GuideOnDisk>;
 	readonly guideByMarker: ReadonlyMap<string, GuideOnDisk>;
 	readonly seen: Map<GuideOnDisk, Set<string>>;
-	readonly named: Map<GuideOnDisk, Named>;
+	readonly pending: Map<string, GuideOnDisk>;
+	readonly read: Set<GuideOnDisk>;
+	readonly edited: Set<GuideOnDisk>;
 	readonly events: Set<GuideEvent>;
 	readonly delegateCalls: Array<DelegateCall>;
 	header: { readonly started: string; readonly cwd: string };
@@ -53,20 +50,10 @@ const isMarked = (seen: number, own: number) => seen >= 5 || (own < 6 && seen > 
 
 const foreignLog = '"parentId"';
 
-const reads = new Set(["read", "codemode"]);
-const writes = new Set(["edit", "write"]);
+const nestedTools = new Set(["edit", "write", "delegate"]);
 
-const nestedTools = new Set([...writes, "delegate"]);
-
-const guideFile =
-	/(?<folder>skills|playbooks|principles|instructions|features\/web)\/(?<file>[\w-]+)(?:\/SKILL\.md|\.md)/gu;
-
-const kindOfFolder = new Map([
-	["skills", "skill"],
-	["features/web", "skill"],
-	["playbooks", "playbook"],
-	["principles", "principle"],
-]);
+const skillPath = /(?:^|\/)(?:skills|features\/web)\/(?<name>[\w-]+)\/SKILL\.md$/u;
+const leafPath = /(?:^|\/)(?<kind>playbook|principle)s\/(?<name>[\w-]+)\.md$/u;
 
 const startedName =
 	/(?:^|\/)(?<date>\d{4}-\d{2}-\d{2})T(?<hours>\d{2})-(?<minutes>\d{2})-(?<seconds>\d{2})-(?<millis>\d{3})Z_[^/]*\.jsonl$/u;
@@ -82,6 +69,10 @@ const scopeOf = (cwd: string): Scope => {
 };
 
 const shownByMessage = (message: AgentMessage) => {
+	if (message.role === "toolResult" && message.isError) {
+		return "";
+	}
+
 	if (message.role === "user" || message.role === "toolResult" || message.role === "custom") {
 		return contentText(message.content);
 	}
@@ -141,30 +132,10 @@ const delegateOf = (args: ToolCall["arguments"]): DelegateCall => ({
 	instructionsFile: instructionsFileOf(args),
 });
 
-const guidesNamedIn = (scan: Scan, text: string) =>
-	Arr.flatMap([...Str.matchAll(guideFile)(text)], (match) => {
-		const folder = match.groups?.["folder"] ?? "";
-		const guide = scan.byKey.get(`${kindOfFolder.get(folder) ?? folder}:${match.groups?.["file"] ?? ""}`);
+const guideAt = (scan: Scan, path: string) => {
+	const groups = skillPath.exec(path)?.groups ?? leafPath.exec(path)?.groups;
 
-		return guide === undefined ? [] : [guide];
-	});
-
-const mark = (scan: Scan, guide: GuideOnDisk, { read, edited }: Named) => {
-	const slot = scan.named.get(guide) ?? { read: false, edited: false };
-
-	slot.read ||= read;
-	slot.edited ||= edited;
-	scan.named.set(guide, slot);
-};
-
-const nameGuides = (scan: Scan, each: Call) => {
-	for (const guide of guidesNamedIn(scan, each.argsJson)) {
-		mark(scan, guide, { read: reads.has(each.tool), edited: writes.has(each.tool) });
-	}
-
-	for (const guide of Arr.flatMap(editedPaths(each), (path) => guidesNamedIn(scan, path))) {
-		mark(scan, guide, { read: false, edited: true });
-	}
+	return groups === undefined ? undefined : scan.byKey.get(`${groups["kind"] ?? "skill"}:${groups["name"]}`);
 };
 
 const call = (scan: Scan, tool: string, args: ToolCall["arguments"]) => {
@@ -174,27 +145,67 @@ const call = (scan: Scan, tool: string, args: ToolCall["arguments"]) => {
 		scan.events.add(event);
 	}
 
-	nameGuides(scan, each);
+	for (const path of editedPaths(each)) {
+		const guide = guideAt(scan, path);
+
+		if (guide !== undefined) {
+			scan.edited.add(guide);
+		}
+	}
 
 	if (tool === "delegate") {
 		scan.delegateCalls.push(delegateOf(args));
 	}
 };
 
-type ToolUse = readonly [tool: string, args: ToolCall["arguments"]];
+const pathOf = stringArg("path");
 
-const callsIn = (message: AgentMessage): ReadonlyArray<ToolUse> => {
-	if (message.role === "assistant") {
-		return Arr.flatMap(message.content, (block): Array<ToolUse> =>
-			block.type === "toolCall" ? [[block.name, block.arguments]] : [],
-		);
+const requested = (scan: Scan, block: ToolCall) => {
+	if (block.name !== "read") {
+		call(scan, block.name, block.arguments);
+
+		return;
 	}
 
-	const nested = message.role === "toolResult" ? (message.nestedCalls?.calls ?? []) : [];
+	const guide = guideAt(scan, pathOf(block.arguments) ?? "");
 
-	return Arr.flatMap(nested, ({ name, arguments: args }): Array<ToolUse> =>
-		nestedTools.has(name) ? [[name, args ?? {}]] : [],
-	);
+	if (guide !== undefined) {
+		scan.pending.set(block.id, guide);
+	}
+};
+
+const callsIn = (scan: Scan, message: AgentMessage) => {
+	if (message.role === "assistant") {
+		for (const block of message.content) {
+			if (block.type === "toolCall") {
+				requested(scan, block);
+			}
+		}
+	}
+
+	if (message.role !== "toolResult") {
+		return;
+	}
+
+	const read = scan.pending.get(message.toolCallId);
+
+	scan.pending.delete(message.toolCallId);
+
+	if (!message.isError && message.toolName === "read" && read !== undefined) {
+		scan.read.add(read);
+	}
+
+	for (const { name, arguments: args = {}, status } of message.nestedCalls?.calls ?? []) {
+		if (nestedTools.has(name)) {
+			call(scan, name, args);
+		} else if (!message.isError && status === "ok" && name === "read") {
+			const guide = guideAt(scan, pathOf(args) ?? "");
+
+			if (guide !== undefined) {
+				scan.read.add(guide);
+			}
+		}
+	}
 };
 
 const step = (scan: Scan, entry: FileEntry) => {
@@ -213,20 +224,17 @@ const step = (scan: Scan, entry: FileEntry) => {
 	}
 
 	if (entry.type === "message") {
-		for (const [tool, args] of callsIn(entry.message)) {
-			call(scan, tool, args);
-		}
+		callsIn(scan, entry.message);
 	}
 };
 
-const loadedOf = ({ seen, named }: Scan) => {
+const loadedOf = ({ seen, read, edited }: Scan) => {
 	const loaded = new Map<GuideOnDisk, LoadedBy>();
 
-	for (const guide of new Set([...seen.keys(), ...named.keys()])) {
+	for (const guide of new Set([...seen.keys(), ...read])) {
 		const marked = isMarked(seen.get(guide)?.size ?? 0, guide.ownLines);
-		const { read, edited } = named.get(guide) ?? { read: false, edited: false };
 
-		if (!edited && (marked || read)) {
+		if (!edited.has(guide) && (marked || read.has(guide))) {
 			loaded.set(guide, marked ? "lines" : "path");
 		}
 	}
@@ -260,10 +268,12 @@ export const startOf = (file: string) => {
 
 export const factsOf = ({ library, text }: { readonly library: Library; readonly text: string }) => {
 	const scan: Scan = {
-		byKey: new Map(Arr.map(library.guides, (guide) => [`${guide.kind}:${guide.name}`, guide])),
+		byKey: new Map(Arr.map(library.guides, (guide) => [keyOf(guide), guide])),
 		guideByMarker: library.guideByMarker,
 		seen: new Map(),
-		named: new Map(),
+		pending: new Map(),
+		read: new Set(),
+		edited: new Set(),
 		events: new Set(),
 		delegateCalls: [],
 		header: { started: "", cwd: "" },
