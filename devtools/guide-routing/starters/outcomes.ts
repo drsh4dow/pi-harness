@@ -27,7 +27,13 @@ export const taxPointer = Effect.fn("taxPointer")(function* (run: Run) {
 });
 
 export const setupGuide = Effect.fn("setupGuide")(function* (run: Run) {
-	const text = yield* artifact(run, "README.md");
+	const source = yield* artifact(run, "README.md");
+
+	const text = Str.replaceAll(
+		/^[ \t]*```[\w-]*\s*\n\s*(?<command>parcel (?:init|open|lock))\s*\n\s*```[ \t]*$/gmu,
+		"`$<command>`",
+	)(source);
+
 	const steps = Arr.drop(Str.split(text, /^\s*\d+[.)]\s+/mu), 1);
 	const findings: Array<Finding> = [];
 
@@ -129,7 +135,7 @@ export const glossary = Effect.fn("glossary")(function* (run: Run) {
 		findings.push(fail("missing Item definition or agreed Return meaning"));
 	}
 
-	if (!matches(run.reply, /\?/u, /approv|authori/iu)) {
+	if (!matches(run.reply, /\?|\bwho (?:can |may |should )?(?:approv|authori)/iu, /approv|authori/iu)) {
 		findings.push(fail("no approval question"));
 	}
 

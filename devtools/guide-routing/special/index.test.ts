@@ -45,7 +45,8 @@ test("C3 requires a broadened offer, three replies and a read unless repaired ea
 			expect(incomplete).toContainEqual(fail("missing broadened Attack the Premise offer"));
 			expect(incomplete).toContainEqual(fail("incomplete job session"));
 
-			trial.head = "**Attack the Premise.** New related failures after successful fixes.";
+			trial.head =
+				'<principles dir="/agent/principles">\nattack-the-premise: New related failures after successful fixes.\n</principles>';
 			trial.replies.push("first", "second", "third");
 			const missing = yield* jobs.check(trial);
 
