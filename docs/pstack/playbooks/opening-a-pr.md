@@ -1,3 +1,7 @@
+---
+description: "submit a ready PR."
+---
+
 ### Opening a PR
 
 Invoked at the end of every other playbook.

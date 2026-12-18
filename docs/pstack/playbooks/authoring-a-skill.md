@@ -1,3 +1,7 @@
+---
+description: "create or revise a skill."
+---
+
 ### Authoring or modifying a skill
 
 **You own the skill's voice.**

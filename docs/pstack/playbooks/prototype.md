@@ -1,3 +1,7 @@
+---
+description: "settle a design choice with a throwaway run instead of asking. Use /skill:prototype for logic or UI branch rules."
+---
+
 ### Prototype
 
 **You own the design decision, not the code. The prototype is a throwaway instrument. The real build follows Feature.**

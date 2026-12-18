@@ -1,3 +1,7 @@
+---
+description: "match a visual baseline pixel for pixel."
+---
+
 ### Visual parity
 
 **You own pixel-exact equivalence. The baseline is the spec. You do not touch it.** Equivalence is verified by image diff, not by eye.

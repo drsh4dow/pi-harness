@@ -1,3 +1,7 @@
+---
+description: "keep working until a stated exit condition holds."
+---
+
 ### Autonomous run
 
 **You own the exit condition. Define done, then drive to it without stopping.**
