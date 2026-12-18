@@ -33,14 +33,24 @@ const merge = (repo: Json | undefined, kit: Json): Json | undefined => {
 	return merged;
 };
 
-const mergeConfig = (source: string, target: string, relative: string): string | undefined => {
-	let current: Json;
+const readConfig = (target: string): Json | undefined => {
 	try {
-		current = JSON.parse(readFileSync(target, "utf8"));
+		return JSON.parse(readFileSync(target, "utf8"));
 	} catch (error) {
 		if (error instanceof SyntaxError) return undefined;
 		throw error;
 	}
+};
+
+const declaresEffect = (manifest: Json | undefined) =>
+	isObject(manifest) && ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"].some((field) => {
+		const deps = manifest[field];
+		return isObject(deps) && typeof deps.effect === "string";
+	});
+
+const mergeConfig = (source: string, target: string, relative: string): string | undefined => {
+	const current = readConfig(target);
+	if (current === undefined) return undefined;
 	const merged = merge(current, JSON.parse(readFileSync(source, "utf8")));
 	if (merged === undefined) return undefined;
 	if (JSON.stringify(merged) === JSON.stringify(current)) return `same ${relative}`;
@@ -56,9 +66,11 @@ const mergeConfig = (source: string, target: string, relative: string): string |
 };
 
 const place = (source: string, target: string, relative: string): string => {
+	const extra = relative === "AGENTS.md" && usesEffect ? join(root, "templates/effect-agents.md") : undefined;
+	const content = extra ? Buffer.concat([readFileSync(source), Buffer.from("\n"), readFileSync(extra)]) : readFileSync(source);
 	if (!existsSync(target)) {
 		mkdirSync(dirname(target), { recursive: true });
-		writeFileSync(target, readFileSync(source), { flag: "wx" });
+		writeFileSync(target, content, { flag: "wx" });
 		return `copied ${relative}`;
 	}
 	const writer = generatedFiles.get(relative);
@@ -67,8 +79,9 @@ const place = (source: string, target: string, relative: string): string => {
 		const result = mergeConfig(source, target, relative);
 		if (result !== undefined) return result;
 	}
-	if (readFileSync(target).equals(readFileSync(source))) return `same ${relative}`;
-	return `kept ${relative}: the repo has its own, so fold in ${source} by hand`;
+	if (readFileSync(target).equals(content)) return `same ${relative}`;
+	const guidance = extra ? `${source} and ${extra} (merge the Effect section once)` : source;
+	return `kept ${relative}: the repo has its own, so fold in ${guidance} by hand`;
 };
 
 const [language, repo] = process.argv.slice(2);
@@ -95,6 +108,8 @@ for (const { file } of entries) {
 		if (target === destination ? !entry.isFile() : !entry.isDirectory()) fail(`unsafe kit target: ${target}`);
 	}
 }
+const manifest = join(repo, "package.json");
+const usesEffect = language === "typescript" && existsSync(manifest) && declaresEffect(readConfig(manifest));
 const hasKitFiles = entries.some(({ file }) => file !== ".gitignore" && !mergedFiles.has(file) && !generatedFiles.has(file) && existsSync(join(repo, file)));
 const report = entries.map(({ source, file }) => place(source, join(repo, file), file));
 process.stdout.write(`${report.join("\n")}\n`);

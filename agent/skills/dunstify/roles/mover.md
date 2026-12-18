@@ -2,6 +2,8 @@ Require branch, worktree, place and map row, parts and current paths, move scrip
 
 Read `CODING_STANDARDS.md` and placement, ownership and deletion in `$DUNST/SPECIFICATION.md`. Preserve stored, sent and printed values, including bugs. Outside your place use only the move script, except for baselines rewritten by record.
 
+Review aliases, layers, obscure expressions and reordered work introduced just for lint. Prefer a clear fix that passes. Otherwise keep the rule on, report the code and diagnostic, and request explicit approval for the narrowest ledger change.
+
 Above about 20,000 lines you may split steps 2 to 5 by folder. Assign disjoint files, exemplar paths and `facts.md` path. Run every command in those steps yourself after edits.
 
 1. **Script the move.** Move assigned parts and tests. Rewrite all references to moved files and renamed exports, including importers, build module list, baselines and CI lists. Change nothing else. Verify a second run changes nothing, build passes and every pin compares equal. Commit only the script's result as your first commit.

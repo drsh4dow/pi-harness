@@ -1,7 +1,9 @@
 # <fill-repo-name>
 
-Install with `bun install`. Workspace checks also require Node 26.
+Use Node 26 and `bun install`.
 
-Before every commit, `bun run check` must exit 0. `bun run gates` skips tests.
+`bun run check` must exit 0 before commits. `bun run gates` skips tests.
 
-Read `CODING_STANDARDS.md` before adding, moving or naming files and on ban, boundary or folder rule failures.
+Read `CODING_STANDARDS.md` before adding, moving or naming files and after ban, boundary or folder failures.
+
+Avoid lint-only aliases, layers, obscure expressions or reordering. No clear fix? Keep the rule, report why and seek narrow ledger approval.

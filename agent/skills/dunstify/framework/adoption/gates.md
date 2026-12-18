@@ -14,11 +14,11 @@ Choose [TypeScript](typescript.md), [Python](python.md) or [Rust](rust.md). The 
 
 Compare installed rules with **resolved** source and test settings. Presets can skip extensions, override tests or omit plugin rules. Review old exclusions against the [ledger](../SPECIFICATION.md#lint-ceiling-and-ledger). Enable each candidate rule and count findings.
 
-- **Collision:** minimize the case. Test every valid spelling, including formatter output, with both rules on. Narrow one option if sufficient. Commit the proof with the ledger change; rerun on upgrades. See [TypeScript collision tests](../templates/collisions.test.ts).
+- **Collision:** minimize the case. Test every valid spelling, including formatter output, with both rules on. Even an awkward spelling that passes disproves a collision. It needn't become the recommended fix. If no spelling passes, narrow one option if sufficient. Commit the proof with the ledger change and rerun on upgrades. See [TypeScript collision tests](../templates/collisions.test.ts).
 - **Ban:** two rules forbidding a construct don't justify disabling either.
 - **Redundancy:** even if a type, tool or `LICENSE` duplicates a rule, get explicit approval to disable it.
 
-Review narrowings and path overrides like disabled rules. Kit approvals don't transfer.
+Prefer a clear fix that passes. If the only fix obscures intent, show the code and diagnostic. Keep the rule enabled and seek explicit approval for the narrowest ledger change. Review narrowings and path overrides like disabled rules. Kit approvals don't transfer.
 
 ## Portable scripts
 

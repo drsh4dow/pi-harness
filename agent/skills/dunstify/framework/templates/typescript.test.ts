@@ -70,6 +70,49 @@ test(
 );
 
 test(
+	"only an approved Effect project can call Schema.Struct without new",
+	async () => {
+		expect(run(["bun", "add", "--exact", "effect@4.2.1"], repo).code).toBe(0);
+		const shipped = readFileSync(join(repo, "oxlint.config.ts"), "utf8");
+		const effect = shipped.replace("usesEffect = false", "usesEffect = true");
+		const approve = (text: string) => text.replace("approveSchemaStruct = false", "approveSchemaStruct = true");
+		const point = `import { Schema } from "effect";
+
+const Point = Schema.Struct({ column: Schema.Number, row: Schema.Number });
+const Path = Schema.Array(Point);
+
+export { Path, Point };
+`;
+		const calls = ["S.Struct({})", "Schema.Widget()", "Make(1)", "Factory.Create(2)"];
+		const points = ["src/point.ts", "src/point.test.ts"];
+		const unrelated = ["src/calls.ts", "src/calls.test.ts"];
+		for (const file of points) writeFileSync(join(repo, file), point);
+		for (const file of unrelated) writeFileSync(join(repo, file), calls.join(";\n"));
+
+		type Diagnostic = { code: string; filename: string; severity: string; labels: [{ span: { line: number } }] };
+		const check = async (name: string, ledger: string, files: string[], lines: number[]) => {
+			const config = `${name}.config.ts`;
+			writeFileSync(join(repo, config), ledger);
+			const result = await Bun.$`node_modules/.bin/oxlint -c ${config} --format=json ${files}`.cwd(repo).quiet().nothrow();
+			const report: { diagnostics: Diagnostic[]; number_of_files: number } = result.json();
+			expect(report.number_of_files).toBe(files.length);
+			expect(result.exitCode).toBe(lines.length === 0 ? 0 : 1);
+			const sites = report.diagnostics
+				.filter((d) => d.code === "eslint(new-cap)" && d.severity === "error")
+				.map((d) => `${d.filename}:${d.labels[0].span.line}`);
+			expect(sites.toSorted()).toEqual(files.flatMap((file) => lines.map((line) => `${file}:${line}`)).toSorted());
+		};
+		await Promise.all([
+			check("off", approve(shipped), points, [3]),
+			check("unapproved", effect, points, [3]),
+			check("approved", approve(effect), points, []),
+			check("other", approve(effect), unrelated, [1, 2, 3, 4]),
+		]);
+	},
+	{ timeout: 240_000 },
+);
+
+test(
 	"an exemption on an owner's file keeps that owner's API allowed there and still bans the other owners' APIs",
 	() => {
 		const store = "src/client/links-store/index.ts";

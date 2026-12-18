@@ -28,6 +28,7 @@ const sourceFiles = ["src/**"];
 const ignorePaths = ["tools/fixtures/**"];
 
 const usesEffect = false;
+const approveSchemaStruct = false;
 
 const approvedOffs: Reasons = {
 	"import/no-nodejs-modules":
@@ -35,6 +36,14 @@ const approvedOffs: Reasons = {
 };
 
 const approvedNarrowings: Readonly<Record<string, Narrowing>> = {
+	...(usesEffect && approveSchemaStruct
+		? {
+				"eslint/new-cap": {
+					reason: "Effect's Schema.Struct builds a schema without new",
+					setting: ["error", { capIsNewExceptions: ["Schema.Struct"] }],
+				},
+			}
+		: {}),
 	"eslint/one-var": {
 		reason:
 			'"never", since "always" merges every const of a scope into one statement, so a guard between two values reorders work',
