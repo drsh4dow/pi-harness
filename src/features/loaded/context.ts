@@ -65,7 +65,11 @@ const guidesOf = (files: ReadonlyArray<SkillText>): ReadonlyArray<Guide> => {
 };
 
 const visibleText = (message: AgentMessage) => {
-	if (message.role === "assistant" || message.role === "system") {
+	if (
+		message.role === "assistant" ||
+		message.role === "system" ||
+		(message.role === "toolResult" && message.isError)
+	) {
 		return "";
 	}
 
