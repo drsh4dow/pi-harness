@@ -1,8 +1,12 @@
 import type { SystemMessage, Usage } from "@earendil-works/pi-ai";
 import type { FileEntry } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
+import * as Order from "effect/Order";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { agyProvider } from "#src/client/agy/index.ts";
 import { listedIn } from "./listed.ts";
 
 export type Role = "root" | "worker" | "owner" | "leaf" | "delegate" | "none";
@@ -83,11 +87,59 @@ const project = (prior: Projection | undefined, entry: FileEntry): Projection | 
 	return { sections, offer: offerOf({ ...entry.message, sections }) };
 };
 
-export const offersIn = (entries: ReadonlyArray<FileEntry>): Offer => {
+const Key = Schema.String.check(Schema.isPattern(/^(?:skill|playbook|principle):[^:\s/]+$/u));
+
+export const Receipt = Schema.Struct({
+	version: Schema.Literal(1),
+	launchId: Schema.NonEmptyString,
+	piSessionId: Schema.NonEmptyString,
+	startedAt: Schema.String,
+	role: Schema.Literals(["root", "worker"]),
+	keys: Schema.Array(Key),
+});
+
+export type Receipt = typeof Receipt.Type;
+
+interface Launch extends Offer {
+	readonly started: number;
+}
+
+const launchesFor = (header: FileEntry | undefined, receipts: ReadonlyArray<Receipt>): ReadonlyArray<Launch> => {
+	if (header?.type !== "session") {
+		return [];
+	}
+
+	const matches = Arr.flatMap(receipts, ({ piSessionId, startedAt, keys, role }) => {
+		const started = Date.parse(startedAt);
+
+		return piSessionId === header.id && started >= Date.parse(header.timestamp)
+			? [{ started, role, listed: new Set(keys) }]
+			: [];
+	});
+
+	return Arr.sort(
+		matches,
+		Order.mapInput(Order.Number, (launch: Launch) => launch.started),
+	);
+};
+
+const acpAt = (launches: ReadonlyArray<Launch>, timestamp: string) => {
+	const at = Date.parse(timestamp);
+
+	return Option.getOrUndefined(Arr.findLast(launches, (launch) => launch.started <= at));
+};
+
+export const offersIn = ({
+	entries,
+	receipts,
+}: {
+	readonly entries: ReadonlyArray<FileEntry>;
+	readonly receipts: ReadonlyArray<Receipt>;
+}): Offer => {
+	const launches = launchesFor(entries[0], receipts);
 	const branches = new Map<string, Projection>();
-	const listed = new Set<string>();
+	const verified = new Set<ReadonlySet<string>>();
 	let role: Role = "none";
-	let verified = false;
 
 	for (const entry of Arr.filter(entries, (value) => value.type !== "session")) {
 		const parent = entry.parentId === null ? undefined : branches.get(entry.parentId);
@@ -95,21 +147,19 @@ export const offersIn = (entries: ReadonlyArray<FileEntry>): Offer => {
 
 		if (current !== undefined) {
 			branches.set(entry.id, current);
-			({ role } = current.offer);
 		}
 
-		if (entry.type === "message" && entry.message.role === "assistant" && reachedModel(entry.message.usage)) {
-			const keys = current?.offer.listed ?? "unknown";
+		if (entry.type === "message" && entry.message.role === "assistant") {
+			const acp = entry.message.provider === agyProvider;
+			const offer = acp ? acpAt(launches, entry.timestamp) : current?.offer;
 
-			if (keys !== "unknown") {
-				verified = true;
+			role = offer?.role ?? role;
 
-				for (const key of keys) {
-					listed.add(key);
-				}
+			if (offer !== undefined && offer.listed !== "unknown" && (acp || reachedModel(entry.message.usage))) {
+				verified.add(offer.listed);
 			}
 		}
 	}
 
-	return { listed: verified ? listed : "unknown", role };
+	return { listed: verified.size === 0 ? "unknown" : new Set(Arr.flatMap([...verified], (keys) => [...keys])), role };
 };

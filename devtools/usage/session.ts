@@ -9,7 +9,7 @@ import * as Str from "effect/String";
 import { unescaped } from "#src/primitives/text.ts";
 import { type GuideEvent, callOf, editedPaths, firedBy, stringArg } from "./events.ts";
 import { type GuideOnDisk, type Library, keyOf } from "./guides.ts";
-import { type Offer, offersIn } from "./offer.ts";
+import { type Offer, type Receipt, offersIn } from "./offer.ts";
 
 export type Scope = "product" | "harness" | "trial";
 
@@ -53,7 +53,7 @@ const skillPath = /(?:^|\/)(?:skills|features\/web)\/(?<name>[\w-]+)\/SKILL\.md$
 const leafPath = /(?:^|\/)(?<kind>playbook|principle)s\/(?<name>[\w-]+)\.md$/u;
 
 const startedName =
-	/(?:^|\/)(?<date>\d{4}-\d{2}-\d{2})T(?<hours>\d{2})-(?<minutes>\d{2})-(?<seconds>\d{2})-(?<millis>\d{3})Z_[^/]*\.jsonl$/u;
+	/(?:^|\/)(?<date>\d{4}-\d{2}-\d{2})T(?<hours>\d{2})-(?<minutes>\d{2})-(?<seconds>\d{2})-(?<millis>\d{3})Z_(?<id>[^/]+)\.jsonl$/u;
 
 const harnessFolders = ["/.pi", "pi-agent/pi"];
 
@@ -244,6 +244,8 @@ const factsFrom = (scan: Scan, offer: Offer): SessionFacts => ({
 	delegateCalls: scan.delegateCalls,
 });
 
+export const sessionIdOf = (file: string) => startedName.exec(file)?.groups?.["id"] ?? "";
+
 export const startOf = (file: string) => {
 	const groups = startedName.exec(file)?.groups;
 
@@ -254,7 +256,15 @@ export const startOf = (file: string) => {
 			);
 };
 
-export const factsOf = ({ library, text }: { readonly library: Library; readonly text: string }) => {
+export const factsOf = ({
+	library,
+	text,
+	receipts = [],
+}: {
+	readonly library: Library;
+	readonly text: string;
+	readonly receipts?: ReadonlyArray<Receipt>;
+}) => {
 	const scan: Scan = {
 		byKey: new Map(Arr.map(library.guides, (guide) => [keyOf(guide), guide])),
 		guideByMarker: library.guideByMarker,
@@ -274,5 +284,7 @@ export const factsOf = ({ library, text }: { readonly library: Library; readonly
 		step(scan, entry);
 	}
 
-	return scan.turns === 0 ? Option.none<SessionFacts>() : Option.some(factsFrom(scan, offersIn(entries)));
+	return scan.turns === 0
+		? Option.none<SessionFacts>()
+		: Option.some(factsFrom(scan, offersIn({ entries, receipts })));
 };
