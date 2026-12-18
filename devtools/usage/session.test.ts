@@ -25,8 +25,8 @@ const library = libraryOf({
 		{ kind: "playbook", name: "shared", text: file("shared", shared) },
 	],
 	past: [
-		{ name: "small", text: file("small", Arr.take(shared, 5)) },
-		{ name: "retired", text: file("retired", retired) },
+		{ kind: "principle", name: "small", text: file("small", Arr.take(shared, 5)) },
+		{ kind: "skill", name: "retired", text: file("retired", retired) },
 	],
 });
 

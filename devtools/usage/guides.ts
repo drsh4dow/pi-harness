@@ -1,3 +1,4 @@
+import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
@@ -24,8 +25,8 @@ export interface Library {
 
 const minMarkerLength = 20;
 const fence = "---";
-const hiddenFlag = "disable-model-invocation: true";
-const frontmatterSpan = 600;
+
+export const keyOf = ({ kind, name }: Pick<GuideText, "kind" | "name">) => `${kind}:${name}`;
 
 const bodyOf = (text: string) => {
 	const close = Str.indexOf(fence)(Str.slice(fence.length)(text));
@@ -39,12 +40,14 @@ const markLines = (text: string) => {
 	return Arr.filter(lines, (line) => line.length >= minMarkerLength);
 };
 
-const holdersOf = (texts: ReadonlyArray<Pick<GuideText, "name" | "text">>) => {
+const holdersOf = (texts: ReadonlyArray<GuideText>) => {
 	const holders = new Map<string, Set<string>>();
 
-	for (const { name, text } of texts) {
-		for (const line of markLines(text)) {
-			holders.set(line, (holders.get(line) ?? new Set()).add(name));
+	for (const guide of texts) {
+		const key = keyOf(guide);
+
+		for (const line of markLines(guide.text)) {
+			holders.set(line, (holders.get(line) ?? new Set()).add(key));
 		}
 	}
 
@@ -52,12 +55,12 @@ const holdersOf = (texts: ReadonlyArray<Pick<GuideText, "name" | "text">>) => {
 };
 
 const ownerOf = (holders: ReadonlyMap<string, ReadonlySet<string>>, guides: ReadonlyArray<GuideOnDisk>) => {
-	const byName = new Map(Arr.map(guides, (guide) => [guide.name, guide]));
+	const byKey = new Map(Arr.map(guides, (guide) => [keyOf(guide), guide]));
 	const owner = new Map<string, GuideOnDisk>();
 
 	for (const [line, names] of holders) {
 		const [name = ""] = names;
-		const guide = byName.get(name);
+		const guide = byKey.get(name);
 
 		if (names.size === 1 && guide !== undefined) {
 			owner.set(line, guide);
@@ -72,18 +75,15 @@ export const libraryOf = ({
 	past,
 }: {
 	readonly today: ReadonlyArray<GuideText>;
-	readonly past: ReadonlyArray<Pick<GuideText, "name" | "text">>;
+	readonly past: ReadonlyArray<GuideText>;
 }): Library => {
 	const holders = holdersOf([...past, ...today]);
 
-	const onlyBy = (name: string) => (line: string) =>
-		holders.get(line)?.size === 1 && holders.get(line)?.has(name) === true;
-
 	const guides = Arr.map(today, ({ kind, name, text }): GuideOnDisk => {
-		const own = Arr.filter(markLines(text), onlyBy(name));
-		const frontmatter = Str.slice(0, frontmatterSpan)(text);
+		const own = Arr.filter(markLines(text), (line) => holders.get(line)?.size === 1);
+		const hidden = kind === "skill" && parseFrontmatter(text).frontmatter["disable-model-invocation"] === true;
 
-		return { kind, name, ownLines: new Set(own).size, hidden: Str.includes(hiddenFlag)(frontmatter) };
+		return { kind, name, ownLines: new Set(own).size, hidden };
 	});
 
 	return { guides, guideByMarker: ownerOf(holders, guides) };
