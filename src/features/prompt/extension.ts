@@ -1,5 +1,10 @@
-import { getCurrentSystemMessage, getInitialSystemMessage } from "@earendil-works/pi-ai";
-import type { BeforeAgentStartEvent, ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { getCurrentSystemMessage } from "@earendil-works/pi-ai";
+import type {
+	BeforeAgentStartEvent,
+	ContextWithSystemEvent,
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -28,12 +33,13 @@ const loadout = (options: Options, ctx: ExtensionContext, env: Env) => ({
 	id: ctx.sessionManager.getSessionId(),
 	dir: ctx.sessionManager.getSessionDir(),
 	briefPath: env[PI_OWNED_WORK_BRIEF],
+	agyAgent: env[PI_OWNED_WORK_AGY_AGENT],
 	role: env["PI_OWNED_WORK_ROLE"],
 	level: env["PI_OWNED_WORK_LEVEL"],
 	cwd: options.cwd,
-	model: options.model,
-	selected: options.selectedTools,
-	hidden: options.hiddenTools,
+	model: { ...options.model },
+	selected: [...options.selectedTools],
+	hidden: [...options.hiddenTools],
 });
 
 type Loadout = ReturnType<typeof loadout>;
@@ -63,7 +69,7 @@ const resolve = Effect.fn("prompt")(function* (env: Env, input: Loadout, options
 		options,
 	});
 
-	if (input.briefPath !== undefined && env[PI_OWNED_WORK_AGY_AGENT] !== undefined) {
+	if (input.briefPath !== undefined && input.agyAgent !== undefined) {
 		yield* stageAgyContext(input.briefPath, {
 			cwd: snapshot.cwd,
 			role: self.role,
@@ -78,6 +84,23 @@ const resolve = Effect.fn("prompt")(function* (env: Env, input: Loadout, options
 
 	return snapshot;
 });
+
+export const resume = ({ messages }: ContextWithSystemEvent) => {
+	const prompts = Arr.filter(messages, (message) => message.role === "system");
+
+	const legacy = Arr.some(prompts, ({ content, sections }, index) => {
+		const preamble = sections?.["preamble"];
+		const declaresPrompt = index === 0 || preamble !== undefined;
+
+		return content.length > 0 || (declaresPrompt && !Str.endsWith(version)(preamble ?? ""));
+	});
+
+	const head = legacy ? getCurrentSystemMessage(prompts) : undefined;
+
+	return head === undefined
+		? undefined
+		: { messages: [{ ...head, content: "" }, ...Arr.filter(messages, (message) => message.role !== "system")] };
+};
 
 export const prompt = (env: Env) => (pi: Pick<ExtensionAPI, "on">) => {
 	const host = piHost(briefSourcesLayer.pipe(Layer.provideMerge(NodeServices.layer)));
@@ -104,18 +127,5 @@ export const prompt = (env: Env) => (pi: Pick<ExtensionAPI, "on">) => {
 		),
 	);
 
-	pi.on("context_with_system", ({ messages }) => {
-		const first = getInitialSystemMessage(messages);
-
-		const head =
-			first !== undefined && !Str.endsWith(version)(first.sections?.["preamble"] ?? "")
-				? getCurrentSystemMessage(messages)
-				: undefined;
-
-		return head === undefined
-			? undefined
-			: {
-					messages: [{ ...head, content: "" }, ...Arr.filter(messages, (message) => message.role !== "system")],
-				};
-	});
+	pi.on("context_with_system", resume);
 };

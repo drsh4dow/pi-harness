@@ -70,7 +70,7 @@ class BriefUnreadable extends Schema.TaggedError<BriefUnreadable, { readonly bra
 	{ file: Schema.String, why: Schema.String },
 ) {}
 
-const SkillRef = Schema.Struct({
+export const SkillRef = Schema.Struct({
 	kind: Schema.Literal("skill"),
 	name: Schema.NonEmptyString,
 	path: Schema.NonEmptyString,

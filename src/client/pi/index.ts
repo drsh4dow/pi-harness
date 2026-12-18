@@ -10,6 +10,7 @@ export {
 	readAgyContext,
 	readBriefFile,
 	readStagedBrief,
+	SkillRef,
 	stageAgyContext,
 	stagedBriefPath,
 	type StagedTarget,

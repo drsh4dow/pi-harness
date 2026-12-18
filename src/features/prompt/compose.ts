@@ -3,6 +3,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
+import type { SkillRef } from "#src/client/pi/index.ts";
 import { skillsSection } from "./skills.ts";
 
 export const bullets = (lines: ReadonlyArray<string>) =>
@@ -28,10 +29,11 @@ const rulesSection = (options: NormalizedBuildSystemPromptOptions) => {
 
 export const version = "<!-- pi-routing:v1 -->";
 
-const workerIdentity = "You are a worker. Your final reply goes to your parent.";
+export const rootIdentity = "You are a coding agent operating inside a custom harness.";
 
-export const primaryPreamble = (system: string) =>
-	`${Str.trim(system) || "You are a coding agent operating inside a custom harness."}\n\n${version}`;
+export const workerIdentity = "You are a worker. Your final reply goes to your parent.";
+
+export const primaryPreamble = (system: string) => `${Str.trim(system) || rootIdentity}\n\n${version}`;
 
 const headings = ["### Shared triggers", "## Principles", "## Playbooks"];
 
@@ -58,18 +60,19 @@ export type RoutingSnapshot = Identity & {
 	readonly cwd: string;
 	readonly preamble: string;
 	readonly skillsSection: Option.Option<string>;
-	readonly skillRefs: ReadonlyArray<{ readonly kind: "skill"; readonly name: string; readonly path: string }>;
+	readonly skillRefs: ReadonlyArray<typeof SkillRef.Type>;
 };
 
 const capture = Symbol.for("pi.routing.skills");
 
 type Options = NormalizedBuildSystemPromptOptions & { [capture]?: ReadonlyArray<Skill> };
 
-export const capturedSkills = (options: Options): ReadonlyArray<Skill> => {
-	const readable = Arr.some(options.selectedTools, (name) => name === "read" || name === "bash");
+export const capturedSkills = (options: Options): ReadonlyArray<Skill> => options[capture] ?? options.skills;
 
-	return readable ? (options[capture] ?? options.skills) : [];
-};
+export const visibleSkillRefs = (skills: ReadonlyArray<Skill>): ReadonlyArray<typeof SkillRef.Type> =>
+	Arr.flatMap(skills, ({ name, filePath, disableModelInvocation }) =>
+		disableModelInvocation ? [] : [{ kind: "skill", name, path: filePath }],
+	);
 
 export const prepare = (options: Options) => {
 	options.customPrompt = workerIdentity;
@@ -90,21 +93,23 @@ export const compose = ({
 	readonly system: string;
 	readonly options: Options;
 }): RoutingSnapshot => {
-	const listed = Arr.filter(capturedSkills(options), (skill) => !skill.disableModelInvocation);
+	const skills = capturedSkills(options);
 
 	return {
 		...identity,
 		cwd: options.cwd,
 		preamble: identity.role === "root" ? primaryPreamble(system) : workerPrompt(system, identity.readOnly),
-		skillsSection: skillsSection(listed),
-		skillRefs: Arr.map(listed, ({ name, filePath }) => ({ kind: "skill" as const, name, path: filePath })),
+		skillsSection: skillsSection(skills),
+		skillRefs: visibleSkillRefs(skills),
 	};
 };
 
 export const project = (snapshot: RoutingSnapshot) => (options: Options) => {
 	options.customPrompt = snapshot.preamble;
 
-	if (Option.isSome(snapshot.skillsSection)) {
+	const readable = Arr.some(options.selectedTools, (name) => name === "read" || name === "bash");
+
+	if (readable && Option.isSome(snapshot.skillsSection)) {
 		options.sections["skills"] = snapshot.skillsSection.value;
 	}
 };

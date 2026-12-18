@@ -122,7 +122,8 @@ test.each([
 	const before = capturedSkills(given);
 	const after = composed(given);
 
-	expect(capturedSkills(after)).toEqual(before);
+	expect(before).toEqual(skills);
+	expect(capturedSkills(after)).toEqual(skills);
 	expect(Str.includes("grilling")(after.sections["skills"] ?? "")).toBe(offered);
 });
 
