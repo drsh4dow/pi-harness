@@ -11,7 +11,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { agySkillEnv, capturedSkills } from "#src/features/prompt/index.ts";
+import { agentDir } from "#src/client/pi/index.ts";
+import { agySkillEnv } from "#src/features/prompt/index.ts";
 
 const target = Config.option(Config.String("PI_PROMPTS_CAPTURE"));
 const skillsTarget = Config.option(Config.String("PI_PROMPTS_SKILLS"));
@@ -27,9 +28,7 @@ const saveSkills = (event: BeforeAgentStartEvent) =>
 		}
 
 		const fs = yield* FileSystem.FileSystem;
-		const { cwd } = event.systemPromptOptions;
-		const skills = capturedSkills(event.systemPromptOptions);
-		const { PI_AGY_PRIMARY_SKILLS } = yield* agySkillEnv(cwd, skills);
+		const { PI_AGY_PRIMARY_SKILLS } = yield* agySkillEnv(agentDir(), event.systemPromptOptions);
 
 		yield* fs.writeFileString(file.value, PI_AGY_PRIMARY_SKILLS);
 	});

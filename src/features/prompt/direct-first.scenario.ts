@@ -243,7 +243,7 @@ const explicitSkills = Effect.fn("explicitSkills")(function* (run: Run) {
 	yield* run.check(
 		Option.exists(
 			hidden,
-			({ last, system }) => Str.includes(body)(last) && !Str.includes("- writing-good-commits:")(system),
+			({ last, system }) => Str.includes(body)(last) && !Str.includes("\nwriting-good-commits:")(system),
 		),
 		"/skill:writing-good-commits sends the hidden skill's whole body to the model",
 	);
@@ -257,7 +257,7 @@ const explicitSkills = Effect.fn("explicitSkills")(function* (run: Run) {
 			local,
 			({ last, system }) =>
 				Str.includes(localMarker)(last) &&
-				Str.includes("- local-check:")(system) &&
+				Str.includes("\nlocal-check:")(system) &&
 				!Str.includes(localMarker)(system),
 		),
 		"/skill:local-check sends the project skill's body to the model",

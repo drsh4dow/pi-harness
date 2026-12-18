@@ -13,16 +13,20 @@ const agentDir = scratchFolder("prompt-test");
 const sessions = `${agentDir}/sessions`;
 const brief = `${sessions}/self.delegate-1.brief.json`;
 const readOnly = `${sessions}/self.delegate-2.brief.json`;
-const shared = "### Shared triggers\nCode.\n\n## Principles\nTruth.\n\n## Playbooks\n- investigation: Find out.";
-const personal = `### Primary framing\nFirst message.\n\n${shared}\n\n## Autonomy\nPrimary only.`;
+const opening = "You are a coding agent operating inside a custom harness.";
+const shared = "<non_negotiables>\nCode.\n</non_negotiables>";
+const personal = `${opening}\n\n${shared}\n\n<primary>\nPrimary only.\n</primary>`;
 const identity = "You are a worker. Your final reply goes to your parent.";
-const version = "<!-- pi-routing:v1 -->";
+const version = "<!-- pi-routing:v2 -->";
 
 const staged =
 	'{"model":{"provider":"antigravity","id":"gemini-4-neon"},"thinking":null,"readOnly":false,"instructions":"Review one diff."}';
 
 const files = {
 	"SYSTEM.md": personal,
+	"pstack/principles/odd-name.md":
+		"---\ndescription: 'Allow <tag> & \"quotes\".'\n---\n# Another title\nPrivate body.",
+	"pstack/playbooks/new-book.md": "---\ndescription: Try the new book.\n---\nPrivate steps.",
 	"incomplete/SYSTEM.md": "### Shared triggers\nCode.\n\n## Playbooks\nFeature.",
 	"unreadable/SYSTEM.md/file": "",
 	"sessions/self.delegate-1.brief.json": staged,
@@ -68,10 +72,10 @@ const turns = [];
 options.model = { provider: "fake", id: "first", name: "First" };
 
 const turn = async (label, input = options) => {
-	await Bun.write(process.env.PI_CODING_AGENT_DIR + "/SYSTEM.md", label);
+	await Bun.write(process.env.PI_CODING_AGENT_DIR + "/pstack/principles/when.md", "---\\ndescription: " + label + "\\n---\\n");
 	const next = { ...input, sections: {} };
 	await handlers.before_agent_start({ systemPromptOptions: next }, ctx);
-	turns.push(next.customPrompt.split("\\n")[0]);
+	turns.push(next.customPrompt.match(/when: (\\w+)/)?.[1]);
 };
 
 await turn("initial");
@@ -120,7 +124,7 @@ test("routing reuses one snapshot until model, tools, cwd, session, extension or
 				"cwd",
 				"session",
 				"reload",
-				identity,
+				"worker",
 			]);
 		}),
 	));
@@ -179,7 +183,10 @@ test("the personal system prompt replaces the project override", () =>
 		Effect.gen(function* () {
 			const result = yield* nativePrompt({ level: "1" });
 
-			expect(result.prompt).toBe(`${personal}\n\n${version}`);
+			expect(result.prompt).toStartWith(personal);
+			expect(result.prompt).toContain('odd-name: Allow &lt;tag&gt; &amp; "quotes".');
+			expect(result.prompt).toContain("new-book: Try the new book.");
+			expect(result.prompt).not.toContain("Private");
 			expect(result.skills).toContain("receiving-slip");
 		}),
 	));
@@ -191,9 +198,13 @@ test.each(["2", "3"] as const)(
 			Effect.gen(function* () {
 				for (const briefPath of [brief, readOnly]) {
 					const result = yield* nativePrompt({ level, briefPath });
-					const notice = briefPath === readOnly ? "\n\nThis assignment is read-only." : "";
 
-					expect(result.prompt).toBe(`${identity}${notice}\n\n${shared}\n\n${version}`);
+					expect(result.prompt).toStartWith(`${opening}\n\n<role>\n${identity}`);
+					expect(result.prompt).toContain(shared);
+					expect(result.prompt).toContain("odd-name:");
+					expect(result.prompt).toContain("new-book:");
+					expect(result.prompt).not.toMatch(/Private|Primary only|Review one diff/u);
+					expect(Str.includes("read-only")(result.prompt)).toBe(briefPath === readOnly);
 					expect(result.skills).toContain("receiving-slip");
 				}
 			}),
@@ -215,13 +226,13 @@ test("an ACP worker stages visible skills even when native Pi cannot read them",
 		}),
 	));
 
-test("a missing heading warns and omits the whole slice", () =>
+test("a missing shared block warns and omits the whole slice", () =>
 	run(
 		Effect.gen(function* () {
 			const result = yield* nativePrompt({ level: "2", briefPath: brief, dir: `${agentDir}/incomplete` });
 
 			expect(result.log).toContain("Omitting worker routing instructions");
-			expect(result.prompt).toBe(`${identity}\n\n${version}`);
+			expect(result.prompt).toBe(`${opening}\n\n<role>\n${identity}\n</role>\n\n${version}`);
 		}),
 	));
 
@@ -241,7 +252,7 @@ test.each([
 			const result = yield* nativePrompt({ level: "2", briefPath, dir });
 
 			expect(result.failure).toBe(failure);
-			expect(result.prompt).toBe(identity);
+			expect(result.prompt).toStartWith(`${opening}\n\n<role>\n${identity}`);
 			expect(result.skills).toBeUndefined();
 		}),
 	),

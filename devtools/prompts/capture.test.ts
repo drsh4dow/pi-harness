@@ -101,8 +101,8 @@ test.each([
 			const { saved, received, agy } = yield* piRun("set", policy, first);
 
 			expect([Str.includes(prompt)(saved), received]).toEqual([true, []]);
-			expect(agy).toContain(`- alpha: ${expected}`);
-			expect(agy).not.toContain(`- alpha: ${missing}`);
+			expect(agy).toContain(`alpha: ${expected}`);
+			expect(agy).not.toContain(`alpha: ${missing}`);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	),
 );

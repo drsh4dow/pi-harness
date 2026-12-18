@@ -39,7 +39,7 @@ test("Pi discovers all 53 skills and lists exactly the skills with trigger cases
 			const listed = Arr.sort(Record.keys(triggers), Str.Order);
 			const names = Arr.map(skills, ({ name }) => name);
 			const section = Option.getOrElse(skillsSection(skills), () => "");
-			const rows = Str.matchAll(/^- (?<name>[a-z0-9-]+):/gmu)(section);
+			const rows = Str.matchAll(/^(?<name>[a-z0-9-]+):/gmu)(section);
 			const shown = Arr.map([...rows], (row) => row.groups?.["name"] ?? "");
 
 			expect(diagnostics).toEqual([]);
@@ -56,7 +56,7 @@ test("all 14 skills named in SYSTEM.md are listed", () =>
 			const fs = yield* FileSystem.FileSystem;
 			const system = yield* fs.readFileString(`${import.meta.dirname}/../../../agent/SYSTEM.md`);
 			const { skills } = shippedSkills();
-			const named = Arr.filter(skills, ({ name }) => Str.includes(`**${name}**`)(system));
+			const named = Arr.filter(skills, ({ name }) => Str.includes(`<skill>${name}</skill>`)(system));
 			const hidden = Arr.filter(named, (skill) => skill.disableModelInvocation);
 
 			expect(named).toHaveLength(14);

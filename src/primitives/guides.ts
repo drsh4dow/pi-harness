@@ -1,7 +1,7 @@
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 
-const entryName = /^- (?<name>[a-z0-9-]+)(?: \([^\n]*\))?:/gmu;
+const entryName = /^(?:- )?(?<name>[a-z0-9-]+)(?: \([^\n]*\))?:/gmu;
 const xmlName = /<name>(?<name>[a-z0-9-]+)<\/name>/gu;
 const principle = /^(?:- )?\*\*(?<title>[^*\n]+\.|Sequence Work into Verifiable Units)\*\*/gimu;
 

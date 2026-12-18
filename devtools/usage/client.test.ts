@@ -10,7 +10,7 @@ import * as Str from "effect/String";
 
 import { assistantReply, run, scratchFolder } from "#devtools/testing/index.ts";
 import { Receipt, agyLogOf, agyProvider, offerReceiptPath } from "#src/client/agy/index.ts";
-import { agentFileText } from "#src/client/pi/index.ts";
+import { indexes } from "#src/features/prompt/index.ts";
 import { listedIn } from "#src/primitives/guides.ts";
 import { sessionFacts, todayGuides } from "./client.ts";
 import { keyOf, libraryOf } from "./guides.ts";
@@ -20,7 +20,7 @@ test("the usage inventory includes the canonical guides and both prototypes", ()
 		Effect.gen(function* () {
 			const files = yield* todayGuides;
 			const keys = Arr.map(files, keyOf);
-			const system = yield* agentFileText(`${import.meta.dirname}/../../agent/SYSTEM.md`);
+			const system = yield* indexes(`${import.meta.dirname}/../../agent`);
 			const listed = listedIn(system);
 
 			expect(Arr.filter(files, ({ kind }) => kind === "skill")).toHaveLength(53);

@@ -9,7 +9,7 @@ When the task matches no playbook, design one. The deliverable before any code i
 
 ## Start
 
-Open a checklist whose first item is to read the Principles section of `~/.pi/agent/SYSTEM.md`. Then add the phases below as todos.
+Open a checklist whose first item is to read the injected principles index and open each matching file. Then add the phases below as todos.
 
 ## Phase A: Frame
 

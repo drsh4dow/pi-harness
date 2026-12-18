@@ -6,14 +6,13 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Match from "effect/Match";
-import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { listedIn } from "#src/primitives/guides.ts";
 import { linesOf } from "#src/primitives/text.ts";
-import { sharedSlice } from "./index.ts";
+import { indexes } from "./indexes.ts";
 
 const harness = Bun.fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -71,6 +70,8 @@ const skillMention = new RegExp(
 	"gu",
 );
 
+const trigger = new RegExp(`<skill>(?<name>${word})</skill>`, "gu");
+
 const command = new RegExp(`/skill:(?<name>${word})(?![a-z0-9-])`, "gu");
 
 const principle = new RegExp(`\\bprinciple-(?<name>${word})`, "gu");
@@ -81,7 +82,7 @@ const section = /\*\*(?<title>[^*]+)\*\* (?:in|of) `(?<path>[^`]+\.md)`/gu;
 
 const adr = /\bADRs? (?<numbers>\d{4}(?:(?:,? (?:and|or) |, )\d{4})*)/gu;
 
-const cited = /`(?<quoted>[^`\s]+)`|~\/\.pi\/[^\s`)"']+/gu;
+const cited = /`(?<quoted>[^`\s]+)`|~\/\.pi\/[^\s`)"'<>]+/gu;
 
 const link = /\]\((?<target>[^)\s]+)\)/gu;
 
@@ -127,6 +128,7 @@ const skillsOnLine = (line: string, at: string): ReadonlyArray<Reference> => {
 		...Arr.flatMap(mentions, (mention) => Arr.map(groups(token, mention), cite("mention"))),
 		...Arr.map(groups(token, rest), cite("bareName")),
 		...Arr.map(groups(command, line), cite("command")),
+		...Arr.map(groups(trigger, line), cite("mention")),
 	];
 };
 
@@ -239,6 +241,7 @@ const pathProblems = Effect.fn("pathProblems")(function* (root: string, { at, pa
 });
 
 const hasSection = (text: string, title: string) =>
+	Str.includes(`<${Str.toLowerCase(title)}>`)(text) ||
 	Arr.some(["**", ".**", ":**"], (end) => Str.includes(`**${title}${end}`)(text)) ||
 	Arr.some(Str.split("\n")(text), (line) => /^#+ /u.test(line) && Str.replace(/^#+ /u, "")(line) === title);
 
@@ -288,7 +291,7 @@ const brokenReferences = Effect.fn("brokenReferences")(function* (root: string) 
 
 const guideKey = (kind: string) => (file: string) => `${kind}:${Str.replace(/\.md$/u, "")(file)}`;
 
-test("SYSTEM.md gives every principle and playbook one trigger under its shared heading", () =>
+test("the guide indexes list each principle and playbook once by filename with its own cue", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -296,40 +299,26 @@ test("SYSTEM.md gives every principle and playbook one trigger under its shared 
 			const principles = yield* fs.readDirectory(`${harness}docs/pstack/principles`);
 			const playbooks = yield* fs.readDirectory(`${harness}docs/pstack/playbooks`);
 
-			const slice = Option.getOrThrow(sharedSlice(system));
-			const lists = Arr.dropWhile(linesOf(slice), (line) => line !== "## Principles");
-			const entries = Arr.filter(lists, Str.startsWith("- "));
+			const slice = yield* indexes(`${harness}agent`);
+			const entries = Arr.filter(linesOf(slice), (line) => /^[a-z0-9-]+: \S/u.test(line));
 
 			const expected = new Set([
 				...Arr.map(principles, guideKey("principle")),
 				...Arr.map(playbooks, guideKey("playbook")),
 			]);
 
-			const headings = Arr.filter(linesOf(system), (line) => /^###? /u.test(line));
-			const shared = Arr.dropWhile(headings, (line) => line !== "### Shared triggers");
-
-			expect(Arr.take(shared, 3)).toEqual(["### Shared triggers", "## Principles", "## Playbooks"]);
+			expect(system).not.toMatch(/<principles |<playbooks |\*\*|^#|`/mu);
+			expect(system).toContain(
+				"Code → Name the data shape before writing code. Across a function boundary → <skill>architect</skill>",
+			);
 			expect(principles).toHaveLength(24);
 			expect(playbooks).toHaveLength(22);
 			expect(listedIn(slice)).toEqual(expected);
 			expect(entries).toHaveLength(expected.size);
-			expect(slice).toContain(
-				"- **Sequence Work into Verifiable Units** (`~/.pi/agent/pstack/principles/sequence-verifiable-units.md`)",
-			);
-
-			for (const entry of Arr.take(entries, principles.length)) {
-				expect(entry).toMatch(/^- \*\*[^*]+\*\* \S/u);
-			}
-
-			for (const entry of Arr.drop(entries, principles.length)) {
-				expect(entry).toMatch(/^- [^:]+: \S/u);
-			}
-
-			for (const file of playbooks) {
-				const text = yield* fs.readFileString(`${harness}docs/pstack/playbooks/${file}`);
-
-				expect(text).not.toStartWith("---");
-			}
+			expect(slice).toContain("sequence-verifiable-units: Apply to multi-step work");
+			expect(slice).toContain("attack-the-premise: Apply when two or more fixes");
+			expect(slice).toContain("a different, related failure surfaces");
+			expect(slice).toContain("pause-safely: leave a cold-start checkpoint only when explicitly asked");
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 

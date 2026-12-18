@@ -9,7 +9,7 @@ import * as Str from "effect/String";
 import { save } from "#devtools/guide-routing/commands.ts";
 import { type Execute, type Finding, type Run, fail } from "#devtools/guide-routing/contract.ts";
 import { agentFileText, markdownFilesIn } from "#src/client/pi/index.ts";
-import { primaryPreamble, sharedSlice, version, workerIdentity } from "#src/features/prompt/index.ts";
+import { indexes, preambleOf, sharedSlice } from "#src/features/prompt/index.ts";
 import { listedIn } from "#src/primitives/guides.ts";
 import { sha256Hex } from "#src/primitives/hash.ts";
 import { stability, transcript, wireText } from "./heads.ts";
@@ -47,13 +47,14 @@ const roster = Effect.fn("roster")(
 	}),
 );
 
-const preambleOf = Effect.fn("preambleOf")(function* (home: string, worker: boolean) {
+const expectedPreamble = Effect.fn("expectedPreamble")(function* (home: string, worker: boolean) {
 	const system = yield* agentFileText(`${home}/.pi/agent/SYSTEM.md`).pipe(
 		Effect.mapError(() => fail("missing SYSTEM.md")),
 	);
 
-	const shared = yield* Effect.fromOption(sharedSlice(system), () => fail("missing shared headings"));
-	const expected = worker ? Arr.join([workerIdentity, shared, version], "\n\n") : primaryPreamble(system);
+	yield* Effect.fromOption(sharedSlice(system), () => fail("missing non-negotiables"));
+	const guides = yield* indexes(`${home}/.pi/agent`).pipe(Effect.mapError(() => fail("missing guide index")));
+	const expected = preambleOf({ system, guides, worker });
 
 	return { system, expected };
 });
@@ -112,7 +113,7 @@ const projection = Effect.fn("projection")(function* (run: Run, slot: string, wo
 	}
 
 	const { preamble, skills } = sections;
-	const { system, expected } = yield* preambleOf(home, worker);
+	const { system, expected } = yield* expectedPreamble(home, worker);
 
 	if (preamble !== expected || skills === undefined) {
 		return yield* Effect.fail(fail("wrong role preamble or missing skills"));
@@ -122,7 +123,7 @@ const projection = Effect.fn("projection")(function* (run: Run, slot: string, wo
 
 	if (
 		!Equal.equals(Arr.sort([...listedIn(text)], Order.String), keys) ||
-		[...Str.matchAll(/^- /gmu)(skills)].length !== count
+		[...Str.matchAll(/^[a-z0-9-]+(?: \([^\n]*\))?: /gmu)(skills)].length !== count
 	) {
 		return yield* Effect.fail(fail("unexpected guide roster"));
 	}

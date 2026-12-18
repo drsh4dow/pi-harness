@@ -242,11 +242,11 @@ scenario({
 						Arr.every(
 							hook.injectSteps,
 							({ systemMessage: { systemMessage: text } }) =>
-								Str.startsWith("You are a worker.")(text) &&
-								Str.includes("### Shared triggers")(text) &&
+								Str.includes("<role>\nYou are a worker.")(text) &&
+								Str.includes("<non_negotiables>")(text) &&
 								Str.includes("<tools>")(text) &&
 								Str.includes("<skills>")(text) &&
-								!Str.includes("## Subagents")(text) &&
+								!Str.includes("<subagents>")(text) &&
 								scoped(text, cwd),
 						),
 					`ACP workers see the same scoped routing in ${cwd}`,

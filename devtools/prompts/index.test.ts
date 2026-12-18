@@ -19,7 +19,7 @@ if (process.argv[2] === "--version") {
 	const seen = [process.argv.slice(2).join(" "), process.env.PATH, fs.readdirSync(process.env.PI_CODING_AGENT_DIR).join(" ")];
 	fs.writeFileSync(process.env.PI_PROMPTS_CAPTURE, JSON.stringify({ system: seen.map((text) => ({ text })) }));
 	if (process.env.PI_PROMPTS_SKILLS) {
-		fs.writeFileSync(process.env.PI_PROMPTS_SKILLS, JSON.stringify({ cwd: process.cwd(), section: "Captured skills from root.", skillRefs: [] }));
+		fs.writeFileSync(process.env.PI_PROMPTS_SKILLS, JSON.stringify({ cwd: process.cwd(), preamble: "Captured preamble.", section: "Captured skills from root.", skillRefs: [] }));
 	}
 }
 `;
@@ -94,7 +94,7 @@ test("prompts captures each kind of pi through this checkout's capture extension
 				missingKinds: Arr.filter(kinds, (kind) => !Str.includes(kind)(report)),
 				piSections: piSections.length >= 4,
 				withoutCapture: Arr.filter(piSections, (section) => !Str.includes(captureOptions)(section)),
-				agyRootTeachesOw: Str.includes("`ow ls`")(agyRootSection),
+				agyRootTeachesOw: Str.includes("ow ls")(agyRootSection),
 				agyRootUsesRootSkills: Str.includes("<skills>\nCaptured skills from root.\n</skills>")(agyRootSection),
 				unpinned: Arr.filter(
 					["Stock pi", "Root agent"],

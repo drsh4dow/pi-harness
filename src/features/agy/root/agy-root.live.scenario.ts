@@ -91,7 +91,7 @@ const hookClaims = Effect.fn("hookClaims")(function* (
 	const conversation = Option.getOrElse(Arr.head(conversationOf(spawn).opened), () => "none");
 	const { toolCalls, system } = yield* transcriptOf(run, conversation);
 
-	const injected = Arr.filter(system, Str.includes("## Non-negotiables"));
+	const injected = Arr.filter(system, Str.includes("<non_negotiables>"));
 
 	const writes = Arr.filter(toolCalls, ({ name, args }) => name === "write_file" && isReadme(decodePath(args)));
 
