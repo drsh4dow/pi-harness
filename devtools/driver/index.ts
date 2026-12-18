@@ -34,7 +34,15 @@ export { delegatesStarted, jobsSettled, TextPart, wakesWith } from "./sessions/i
 
 export type { Loaded, Session, Sessions } from "./sessions/index.ts";
 
-export { claudeWorkerPrompt, nativeRules, claudePrimaryPrompt, fakeServer, scripted, Turn } from "./scripted/index.ts";
+export {
+	claudeWorkerPrompt,
+	workerPrompt,
+	nativeRules,
+	claudePrimaryPrompt,
+	fakeServer,
+	scripted,
+	Turn,
+} from "./scripted/index.ts";
 
 export type { Asked, Call } from "./scripted/index.ts";
 

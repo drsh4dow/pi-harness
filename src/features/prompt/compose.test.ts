@@ -7,7 +7,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import * as Str from "effect/String";
 
-import { compose } from "./compose.ts";
+import { capturedSkills, compose, prepare, project } from "./compose.ts";
 
 const options = (overrides: Partial<NormalizedBuildSystemPromptOptions>): NormalizedBuildSystemPromptOptions => ({
 	customPrompt: "you are a coding agent.\n",
@@ -27,19 +27,22 @@ const options = (overrides: Partial<NormalizedBuildSystemPromptOptions>): Normal
 const composed = (overrides: Partial<NormalizedBuildSystemPromptOptions>) => {
 	const given = options(overrides);
 
-	compose(given);
+	prepare(given);
+	project(compose({ identity: { role: "root", level: 1, readOnly: false }, system: "Personal.", options: given }))(
+		given,
+	);
 
 	return given;
 };
 
-test("Pi keeps the resolved system, project context and addendum", () => {
+test("project text cannot replace the personal system prompt or enter the context", () => {
 	const context = {
 		customPrompt: "Personal preferences.",
 		contextFiles: [{ path: "/project/AGENTS.md", content: "Project instructions." }],
 		appendSystemPrompt: "More instructions.",
 	};
 
-	expect(composed(context)).toMatchObject(context);
+	expect(composed(context)).toMatchObject({ contextFiles: [], appendSystemPrompt: "" });
 });
 
 test("stock Pi rules use the declared core tools and prefer codemode without harness guidelines", () => {
@@ -100,12 +103,27 @@ test("the skills section lists each skill the model may invoke as one line under
 
 	const section = composed({ skills }).sections["skills"];
 
-	expect(section).toContain("Skills are optional unless requested.");
+	expect(section).toContain("Follow applicable Non-negotiables and requested skills");
+	expect(section).toContain("A skill body already expanded in full needs no second read.");
 	expect(section).toContain("`/skill:<name>` or `/skills:<name>`");
 
 	expect(section).toEndWith(
 		'\n\n<available_skills dir="/skills">\n- grilling: Grill the user\'s plan.\n- tdd: Red, then green.\n</available_skills>\n<available_skills dir="/web">\n- agent-browser: Drive a real browser.\n</available_skills>',
 	);
+});
+
+test.each([
+	{ selectedTools: ["codemode"], offered: false },
+	{ selectedTools: ["read"], offered: true },
+	{ selectedTools: ["bash"], offered: true },
+])("hidden readers still count in $selectedTools", ({ selectedTools, offered }) => {
+	const skills = [skill("grilling", "Ask.")];
+	const given = options({ selectedTools: [...selectedTools], hiddenTools: [...selectedTools], skills });
+	const before = capturedSkills(given);
+	const after = composed(given);
+
+	expect(capturedSkills(after)).toEqual(before);
+	expect(Str.includes("grilling")(after.sections["skills"] ?? "")).toBe(offered);
 });
 
 test("a skill whose file is not <dir>/<name>/SKILL.md is listed with its path", () => {
@@ -125,7 +143,7 @@ test("with no skill the model may invoke, the prompt gets no skills section", ()
 	expect(composed({ skills }).sections).not.toHaveProperty("skills");
 });
 
-test("Pi keeps hidden skills available for explicit invocation", () => {
+test("the custom section replaces the automatic list, without the explicit-only skill", () => {
 	const skills = [
 		skill("grilling", "Grill the user's plan."),
 		skill("handoff", "Hand off.", { disableModelInvocation: true }),
@@ -133,7 +151,8 @@ test("Pi keeps hidden skills available for explicit invocation", () => {
 
 	const prompt = composed({ skills });
 
-	expect(prompt.skills).toEqual(skills);
+	expect(prompt.skills).toEqual([]);
+	expect(capturedSkills(prompt)).toEqual(skills);
 	expect(prompt.sections["skills"]).toContain("`/skill:<name>` or `/skills:<name>`");
 	expect(prompt.sections["skills"]).not.toContain("handoff");
 });

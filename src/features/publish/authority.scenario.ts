@@ -432,10 +432,10 @@ const continued = Effect.fn("continued")(function* (run: Run, staged: Staged) {
 
 	yield* run.check(
 		Arr.some(direct, ({ last }) => Str.includes(continuedTask)(last)) &&
-			Arr.every(direct, ({ system }) => system === claudeWorkerPrompt) &&
+			Arr.every(direct, ({ system }) => claudeWorkerPrompt(system)) &&
 			Arr.isReadonlyArrayNonEmpty(nested) &&
-			Arr.every(nested, ({ system }) => system === claudeWorkerPrompt),
-		"workers and continuations get only the Claude OAuth identity and Pi rules",
+			Arr.every(nested, ({ system }) => claudeWorkerPrompt(system)),
+		"workers and continuations get the Claude OAuth identity, shared guides and Pi rules",
 	);
 });
 

@@ -241,7 +241,10 @@ const explicitSkills = Effect.fn("explicitSkills")(function* (run: Run) {
 	const hidden = lastWith('<skill name="writing-good-commits"');
 
 	yield* run.check(
-		Option.exists(hidden, ({ last }) => Str.includes(body)(last)),
+		Option.exists(
+			hidden,
+			({ last, system }) => Str.includes(body)(last) && !Str.includes("- writing-good-commits:")(system),
+		),
 		"/skill:writing-good-commits sends the hidden skill's whole body to the model",
 	);
 
@@ -250,7 +253,13 @@ const explicitSkills = Effect.fn("explicitSkills")(function* (run: Run) {
 	const local = lastWith('<skill name="local-check"');
 
 	yield* run.check(
-		Option.exists(local, ({ last }) => Str.includes(localMarker)(last)),
+		Option.exists(
+			local,
+			({ last, system }) =>
+				Str.includes(localMarker)(last) &&
+				Str.includes("- local-check:")(system) &&
+				!Str.includes(localMarker)(system),
+		),
 		"/skill:local-check sends the project skill's body to the model",
 	);
 });

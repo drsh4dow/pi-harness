@@ -22,13 +22,30 @@ export const nativeRules = `<rules>
 - Prefer codemode over multiple tool calls
 </rules>`;
 
-export const claudeWorkerPrompt = `${claudeCodeIdentity}\n${nativeRules}`;
+const routed = (system: string) =>
+	Str.split(system, "<skills>").length === 2 &&
+	Str.split(system, "<rules>").length === 2 &&
+	Str.includes(nativeRules)(system) &&
+	Str.includes("- writing-for-agents:")(system) &&
+	!Str.includes("- writing-good-commits:")(system);
+
+export const workerPrompt = (system: string) =>
+	routed(system) &&
+	Str.includes("You are a worker. Your final reply goes to your parent.")(system) &&
+	Str.includes("### Shared triggers")(system) &&
+	Str.includes("## Principles")(system) &&
+	Str.includes("## Playbooks")(system) &&
+	!Str.includes("### Primary framing")(system) &&
+	!Str.includes("## Subagents")(system);
+
+export const claudeWorkerPrompt = (system: string) =>
+	Str.startsWith(`${claudeCodeIdentity}\nYou are a worker.`)(system) && workerPrompt(system);
 
 export const claudePrimaryPrompt = Effect.fn("claudePrimaryPrompt")(function* (agentDir: string) {
 	const fs = yield* FileSystem.FileSystem;
 	const prompt = yield* fs.readFileString(`${agentDir}/SYSTEM.md`);
 
-	return `${claudeCodeIdentity}\n${Str.trim(prompt)}\n\n${nativeRules}`;
+	return (system: string) => Str.startsWith(`${claudeCodeIdentity}\n${Str.trim(prompt)}\n`)(system) && routed(system);
 });
 
 export type { Asked } from "./asked.ts";
