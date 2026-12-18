@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Run, Turn, scenario, scripted, wakesWith, workerPrompt } from "#devtools/driver/index.ts";
+import { type Run, Turn, isWorkerPrompt, scenario, scripted, wakesWith } from "#devtools/driver/index.ts";
 import { compactionsIn } from "./session.fixture.ts";
 
 const assignment = "Set the alert colour. Ask which one first.";
@@ -95,7 +95,7 @@ scenario({
 			yield* run.check(summaries.length >= 2, "Pi compacted the worker twice");
 			yield* run.check(
 				Arr.every(worker.asked(), ({ system, tools }) =>
-					tools.length === 0 ? system === "" : workerPrompt(system),
+					tools.length === 0 ? system === "" : isWorkerPrompt(system),
 				),
 				"worker routing on ordinary requests and no compaction system prompt",
 			);

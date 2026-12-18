@@ -7,8 +7,8 @@ import * as Str from "effect/String";
 import {
 	type Run,
 	Turn,
-	claudePrimaryPrompt,
-	claudeWorkerPrompt,
+	matchesClaudePrimaryPrompt,
+	matchesClaudeWorkerPrompt,
 	scenario,
 	scripted,
 	wakesWith,
@@ -209,7 +209,7 @@ scenario({
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 			const project = yield* setup(run);
-			const expected = yield* claudePrimaryPrompt(run.agentDir);
+			const isPrimary = yield* matchesClaudePrimaryPrompt(run.agentDir);
 
 			yield* run.root.prompt(parent);
 			yield* settled(run, "sibling");
@@ -233,7 +233,7 @@ scenario({
 				yield* run.check(workers.length === 1, `one direct worker got just the assignment in ${cwd}`);
 				yield* run.check(
 					Arr.every(requests, ({ system: text, task: sent }) =>
-						sent === task ? claudeWorkerPrompt(text) && scoped(text, cwd) : expected(text),
+						sent === task ? matchesClaudeWorkerPrompt(text) && scoped(text, cwd) : isPrimary(text),
 					),
 					`the native worker sees only shared routing and trusted skills in ${cwd}`,
 				);

@@ -9,7 +9,7 @@ import {
 	type Run,
 	type TuiRoot,
 	Turn,
-	claudePrimaryPrompt,
+	matchesClaudePrimaryPrompt,
 	scenario,
 	scripted,
 } from "#devtools/driver/index.ts";
@@ -70,10 +70,9 @@ const reloaded = Effect.fn("reloaded")(function* (run: Run, tui: TuiRoot) {
 });
 
 const promptChecked = Effect.fn("promptChecked")(function* (run: Run, { system }: Asked) {
-	yield* run.check(
-		(yield* claudePrimaryPrompt(run.agentDir))(system),
-		"reloading preserves SYSTEM.md and one set of Pi rules",
-	);
+	const isPrimary = yield* matchesClaudePrimaryPrompt(run.agentDir);
+
+	yield* run.check(isPrimary(system), "reloading preserves SYSTEM.md and one set of Pi rules");
 });
 
 const rootSliceOf = (last: string) =>

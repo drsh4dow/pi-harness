@@ -8,7 +8,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { type Call, type Run, Turn, claudePrimaryPrompt, scenario, scripted } from "#devtools/driver/index.ts";
+import { type Call, type Run, Turn, matchesClaudePrimaryPrompt, scenario, scripted } from "#devtools/driver/index.ts";
 import { entryKind } from "./index.ts";
 
 const terminal = "pickup-root";
@@ -157,10 +157,10 @@ const resume = Effect.fn("resume")(function* (run: Run, work: typeof folder | ty
 	const { entries, id } = yield* session(run);
 	const last = Arr.last(results(entries));
 	const request = Arr.last(model.asked());
-	const expectedPrompt = yield* claudePrimaryPrompt(run.agentDir);
+	const isPrimary = yield* matchesClaudePrimaryPrompt(run.agentDir);
 
 	yield* run.check(
-		Option.exists(request, ({ system }) => expectedPrompt(system)),
+		Option.exists(request, ({ system }) => isPrimary(system)),
 		`resuming ${id} keeps the primary prompt`,
 	);
 
@@ -178,7 +178,7 @@ const resume = Effect.fn("resume")(function* (run: Run, work: typeof folder | ty
 });
 
 const compact = Effect.fn("compact")(function* (run: Run, record: string) {
-	const expectedPrompt = yield* claudePrimaryPrompt(run.agentDir);
+	const isPrimary = yield* matchesClaudePrimaryPrompt(run.agentDir);
 
 	for (const prompt of ["What changed?", "What is still open?"]) {
 		yield* run.root.compact;
@@ -195,7 +195,7 @@ const compact = Effect.fn("compact")(function* (run: Run, record: string) {
 		const { id } = yield* session(run);
 
 		yield* run.check(
-			Option.exists(next, ({ system }) => expectedPrompt(system)),
+			Option.exists(next, ({ system }) => isPrimary(system)),
 			`compacting ${id} keeps the primary prompt`,
 		);
 
