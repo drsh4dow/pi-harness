@@ -126,7 +126,7 @@ const linkAgent = Effect.fn("linkAgent")(function* (layout: Layout, humanAgent: 
 	const gitignore = yield* fs.readFileString(`${worktree}/.gitignore`);
 
 	const shipped = yield* Effect.filter(
-		Arr.filter(harnessEntries(gitignore), (entry) => entry !== "settings.json"),
+		Arr.filter(harnessEntries(gitignore), (entry) => entry !== "settings.json" && entry !== "models.json"),
 		(entry) => fs.exists(`${worktree}/agent/${entry}`),
 	);
 
@@ -166,7 +166,7 @@ const writeConfig = Effect.fn("writeConfig")(function* (layout: Layout, setup: R
 		modelsOf({ human: humanModels, providers: setup.models ?? {}, windowed: setup.windowed }),
 	);
 
-	yield* fs.writeFileString(`${layout.agent}/models.json`, models);
+	yield* fs.writeFileString(`${layout.agent}/models.json`, models, { flag: "wx" });
 });
 
 const writeFiles = Effect.fn("writeFiles")(function* (layout: Layout, setup: RunSetup) {
