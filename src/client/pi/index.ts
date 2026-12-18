@@ -11,7 +11,6 @@ export {
 	readBriefFile,
 	readStagedBrief,
 	stageAgyContext,
-	type StagedBrief,
 	stagedBriefPath,
 	type StagedTarget,
 	unwrapMessage,
