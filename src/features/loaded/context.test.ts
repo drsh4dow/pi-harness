@@ -41,14 +41,18 @@ test("a guide read whole is in context, loaded by the agent", () => {
 	expect(loaded(session)).toEqual([{ name: "tdd", state: "full", by: "agent" }]);
 });
 
-test("a ranged read is partial until the rest arrives", () => {
+test("three distinct markers count as partial and nine out of ten as full", () => {
 	const session = SessionManager.inMemory();
 	const lines = body(lever.name);
-	toolResult(session, Arr.join(Arr.take(lines, 4), "\n"));
+	toolResult(session, Arr.join(Arr.take(lines, 3), "\n"));
 
 	expect(loaded(session)).toEqual([{ name: "build-the-lever", state: "partial", by: "agent" }]);
 
-	toolResult(session, Arr.join(Arr.drop(lines, 4), "\n"));
+	toolResult(session, Arr.join(Arr.take(lines, 8), "\n"));
+
+	expect(loaded(session)).toEqual([{ name: "build-the-lever", state: "partial", by: "agent" }]);
+
+	toolResult(session, lines[8] ?? "");
 
 	expect(loaded(session)).toEqual([{ name: "build-the-lever", state: "full", by: "agent" }]);
 });
@@ -122,14 +126,22 @@ test("a guide in a ! command's output is loaded by the person", () => {
 	expect(loaded(session)).toEqual([{ name: "tdd", state: "full", by: "person" }]);
 });
 
-test("a guide the model quotes whole in its own reply is not in context", () => {
+test("a failed tool does not load a guide even if the error includes its body", () => {
 	const session = SessionManager.inMemory();
+	session.appendMessage({ ...readResult(tdd.text), isError: true });
+
+	expect(loaded(session)).toEqual([]);
+});
+
+test("system and assistant echoes do not load guides", () => {
+	const session = SessionManager.inMemory();
+	session.appendMessage({ role: "system", content: lever.text, timestamp: 0 });
 	session.appendMessage(assistantReply({ text: tdd.text }));
 
 	expect(loaded(session)).toEqual([]);
 });
 
-test("a guide with quotes and tabs, returned inside a script's JSON, still loads", () => {
+test("a nested codemode read with quotes and tabs in its JSON still loads", () => {
 	const lines = Arr.makeBy(10, (line) => `Line ${String(line)} says "run it"\tand is long enough to mark it.`);
 
 	const quoted = {
@@ -146,7 +158,7 @@ test("a guide with quotes and tabs, returned inside a script's JSON, still loads
 	);
 
 	const session = SessionManager.inMemory();
-	toolResult(session, `{"path":"${quoted.path}","content":"${escaped}"}`);
+	session.appendMessage({ ...readResult(`{"path":"${quoted.path}","content":"${escaped}"}`), toolName: "codemode" });
 	const alone = indexOf([quoted]);
 
 	expect(inContext({ index: alone, entries: session.buildSessionProjection().entries })).toEqual([
