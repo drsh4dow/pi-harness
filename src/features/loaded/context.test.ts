@@ -14,7 +14,12 @@ const body = (name: string) =>
 const file = (name: string, lines: ReadonlyArray<string>) =>
 	`---\nname: ${name}\n---\n\n# ${name}\n\n${Arr.join(lines, "\n")}\n`;
 
-const skill = (name: string) => ({ name, path: `/skills/${name}/SKILL.md`, text: file(name, body(name)) });
+const skill = (name: string) => ({
+	kind: "skill" as const,
+	name,
+	path: `/skills/${name}/SKILL.md`,
+	text: file(name, body(name)),
+});
 
 const tdd = skill("tdd");
 const lever = skill("build-the-lever");
@@ -145,6 +150,7 @@ test("a nested codemode read with quotes and tabs in its JSON still loads", () =
 	const lines = Arr.makeBy(10, (line) => `Line ${String(line)} says "run it"\tand is long enough to mark it.`);
 
 	const quoted = {
+		kind: "skill" as const,
 		name: "quoted",
 		path: "/skills/quoted/SKILL.md",
 		text: file("quoted", lines),

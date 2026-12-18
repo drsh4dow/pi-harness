@@ -6,10 +6,10 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { agyProvider } from "#src/client/agy/index.ts";
-import { piHost } from "#src/client/pi/index.ts";
+import { agentDir, piHost } from "#src/client/pi/index.ts";
 import { labelTerminal, ownTerminal } from "#src/client/terminals/index.ts";
 import { type Index, inContext } from "./context.ts";
-import { skillIndex } from "./guides.ts";
+import { loadGuideIndex } from "./guides.ts";
 import { type ContextLabel, contextLabelOf, labelKey, labelText, publishContext } from "./label.ts";
 
 const skillPrefix = "skill:";
@@ -48,7 +48,7 @@ const refresh = Effect.fn("refresh")(function* (publisher: Publisher, ctx: Exten
 		return;
 	}
 
-	publisher.index ??= yield* skillIndex(skillFiles(publisher.pi.getCommands()));
+	publisher.index ??= yield* loadGuideIndex({ agentDir: agentDir(), skills: skillFiles(publisher.pi.getCommands()) });
 
 	const label = labelOf(publisher.index, ctx);
 	const text = yield* labelText(label);
