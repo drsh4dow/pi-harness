@@ -17,7 +17,7 @@ export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } fr
 
 export { type WorkerAgent, pluginFiles, syncPlugin } from "./plugin.ts";
 
-export { writeAgyOffers } from "./offers.ts";
+export { Receipt, offerReceiptPath, offerReceiptsByLog, writeAgyOffers } from "./offers.ts";
 
 export { syncSkillMask } from "./skill-mask.ts";
 

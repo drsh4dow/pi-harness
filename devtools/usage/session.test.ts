@@ -4,6 +4,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import type { Receipt } from "#src/client/agy/index.ts";
 import { type GuideOnDisk, libraryOf } from "./guides.ts";
 import { factsOf, startOf } from "./session.ts";
 
@@ -230,7 +231,7 @@ test("a session file's name, as pi writes it, gives the time the session started
 	expect(startOf("--home-u-app--/2026-11-08T13-53-21-192Z_0f3c9a.jsonl")).toBe(Date.parse("2026-11-08T13:53:21.192Z"));
 });
 
-const patch = (sections: Readonly<Record<string, string | null>>) => ({
+const patch = (sections: Readonly<Record<string, string>>) => ({
 	type: "message",
 	message: { role: "system", sections },
 });
@@ -250,10 +251,16 @@ test("prepared projections, unversioned sessions and output-only usage are unkno
 	).toBe("unknown");
 });
 
-test("only delivered projection updates contribute to the union", () => {
-	const removed = Option.getOrNull(Option.none<string>());
-	const withoutSkills = patch({ skills: removed });
+test("null and empty sections in Pi's transcript clear previous offers", () => {
+	const removeSkills = '{"type":"message","message":{"role":"system","sections":{"skills":null}}}';
+	const text = Arr.join([jsonLine(header), jsonLine(prompt), removeSkills, jsonLine(reply)], "\n");
+	const facts = Option.getOrThrow(factsOf({ library, text }));
 
+	expect(facts.listed).toEqual(new Set(["playbook:shared", "principle:small"]));
+	expect(offered([patch({ preamble: marker, skills: "" }), reply])).toEqual(new Set());
+});
+
+test("only delivered projection updates contribute to the union", () => {
 	const second = patch({
 		preamble: `## Playbooks\n- prototype: explore\n${marker}`,
 		skills: "<available_skills>\n- extra: guide\n</available_skills>",
@@ -261,17 +268,17 @@ test("only delivered projection updates contribute to the union", () => {
 
 	const third = patch({ skills: "<available_skills>\n- stale: nope\n</available_skills>" });
 
-	expect(offered([withoutSkills, reply, second, reply, third, aborted])).toEqual(
-		new Set(["playbook:shared", "principle:small", "playbook:prototype", "skill:extra"]),
+	expect(offered([reply, second, reply, third, aborted])).toEqual(
+		new Set(["skill:big", "playbook:shared", "principle:small", "playbook:prototype", "skill:extra"]),
 	);
 	expect(offered([second, reply])).toEqual(new Set(["playbook:prototype", "skill:extra"]));
-	expect(offered([patch({ preamble: marker, skills: removed }), reply])).toEqual(new Set());
 });
 
-test("an ACP turn never verifies the Pi wrapper without a receipt", () => {
+test("an ACP turn without a receipt keeps the Pi role but not the wrapper offer", () => {
 	const acp = { ...reply, message: { ...reply.message, provider: "antigravity" } };
+	const worker = patch({ preamble: `You are a worker. Your final reply goes to your parent.\n${marker}` });
 
-	expect(offered([acp])).toBe("unknown");
+	expect(Option.getOrThrow(factsFor([worker, acp]))).toMatchObject({ role: "worker", listed: "unknown" });
 });
 
 test("an ACP restart contributes only the launches with subsequent turns, alongside native deliveries", () => {
@@ -281,12 +288,12 @@ test("an ACP restart contributes only the launches with subsequent turns, alongs
 		message: { ...reply.message, provider: "antigravity" },
 	});
 
-	const launch = (launchId: string, startedAt: string) => ({
+	const launch = (launchId: string, startedAt: string): Receipt => ({
 		launchId,
 		startedAt,
 		piSessionId: header.id,
-		version: 1 as const,
-		role: "root" as const,
+		version: 1,
+		role: "root",
 		keys: [`skill:${launchId}`],
 	});
 
