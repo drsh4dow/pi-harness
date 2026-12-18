@@ -49,6 +49,7 @@ def projection(run, model):
     else:
         items = [i for i in instructions(request) if "content" in i]
         require(len(items) == 1 and items[0]["role"] == "developer", "expected developer head")
+        require(not request.get("instructions"), "unexpected wire instructions")
         wire = items[0]["content"]
     require(wire == "\n\n".join(sections.values()), "transcript sections differ from wire")
     return sections
@@ -58,9 +59,11 @@ def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-def stability(run):
+def stability(run, *, turns=1):
     try:
         sections_of(run)
+        users = [e for e in run["sessions"] if e.get("message", {}).get("role") == "user"]
+        require(len(users) == turns, f"expected {turns} persistent user turns")
         hashes = []
         for request in run["requests"]:
             head = instructions(request)
@@ -222,7 +225,11 @@ def parity(slot: str, out: Path, execute) -> list[str]:
     if slot == "P2":
         prompts = ["What's 18 minus 7? Just the number.", "What's 9 plus 4? Just the number."]
         failures = execute("C1", "astra", out / "C1", persistent=True, inspect=stability)
-        failures += execute("F4", "astra", out / "F4", persistent=True, inspect=stability,
-                            prompts=prompts)
+        failures += execute("F4", "astra", out / "F4", persistent=True, prompts=prompts,
+                            inspect=partial(stability, turns=2))
         return failures
+    if slot == "P3":
+        from acp import live_roots
+
+        return live_roots(out, execute)
     raise ValueError(f"unsupported parity case: {slot}")

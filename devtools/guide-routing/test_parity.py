@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from acp import calls_from, check_labels, configure, conversation
 from parity import parity, projection, verify_receipt
 
 
@@ -30,7 +31,8 @@ class Parity(unittest.TestCase):
         def execute(slot, model, out, **options):
             self.assertEqual(model, "astra")
             self.assertTrue(options["persistent"])
-            return options["inspect"](self.run_data)
+            users = [{"type": "message", "message": {"role": "user"}}] * (2 if slot == "F4" else 1)
+            return options["inspect"](dict(self.run_data, sessions=self.run_data["sessions"] + users))
 
         return parity("P2", self.out, execute)
 
@@ -80,3 +82,45 @@ class Parity(unittest.TestCase):
         self.assertTrue(self.p2())
         self.run_data["requests"] = [{}, {}]
         self.assertTrue(self.p2())
+
+    def test_scratch_acp(self):
+        home = self.out
+        env = {"XDG_CACHE_HOME": str(home / "cache")}
+        hook = home / ".pi/agent/bin/agy-hook"
+        hook.parent.mkdir(parents=True)
+        hook.write_text("original")
+        configure({"home": home, "env": env})
+        self.assertEqual(hook.with_name("original-hook").read_text(), "original")
+        config = home / "cache/pi-agent/agy/gemini/config/config.json"
+        self.assertEqual(json.loads(config.read_bytes()), {"plugins": {"pi-harness": {"enabled": True}}})
+        path = home / "frames/call.start"
+        start = dict(conversationId="one", hookEventName="SessionStart",
+                     transcriptPath=str(home / "../transcript_full.jsonl"))
+        path.write_text(json.dumps(start))
+        with self.assertRaisesRegex(ValueError, "outside"):
+            conversation(home)
+
+    def test_pair_only_completed_reads(self):
+        read = {"name": "read_file", "args": {"Path": "/x/SKILL.md"}}
+        shell = {"name": "run_command", "args": {"CommandLine": "cat /x/SKILL.md"}}
+        rows = [
+            {"type": "USER_INPUT"},
+            {"type": "PLANNER_RESPONSE", "step_index": 2, "tool_calls": [read, shell]},
+            {"type": "PLANNER_RESPONSE", "step_index": 5, "tool_calls": [read]},
+        ]
+        posts = [
+            dict(stepIdx=3, toolCall=dict(read, id="a"), result="1: Marker", error=""),
+            dict(stepIdx=4, toolCall=dict(shell, id="b"), result="Command exited with code 1."),
+            dict(stepIdx=6, toolCall=dict(read, id="c"), error="ENOENT"),
+        ]
+        calls = list(calls_from(rows, posts.copy()))
+        self.assertEqual([c["error"] for c in calls], [False, True, True])
+        self.assertEqual(calls[0]["result"], "Marker")
+        self.assertFalse(list(calls_from(rows, posts[:2]))[2]["paired"])
+
+    def test_context_label_is_not_inferred_from_read(self):
+        label = {"loaded": [{"kind": "skill", "name": "writing-for-agents"}]}
+        self.assertEqual(check_labels("A1", [label]), [])
+        self.assertTrue(check_labels("F2", [label]))
+        self.assertTrue(check_labels("A1", []))
+        self.assertEqual(check_labels("F2", []), [])
