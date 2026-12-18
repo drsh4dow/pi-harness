@@ -1,6 +1,6 @@
 ---
 name: unslop
-description: Cut AI tells from any writing.
+description: Cut AI tells from prose you write, not fixed values or verbatim output.
 ---
 
 # Unslop
