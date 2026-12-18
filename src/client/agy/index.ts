@@ -8,6 +8,7 @@ import * as Str from "effect/String";
 import { PI_OWNED_WORK_SOCK } from "#src/client/control-socket/index.ts";
 import { PI_OWNED_WORK_BRIEF } from "#src/client/pi/index.ts";
 import { pathWithFirst } from "#src/primitives/env.ts";
+import { offerEnv } from "./offers.ts";
 import { WorkerAgent } from "./plugin.ts";
 
 export { agyBaseModel, agyProvider, registerAcp } from "./acp.ts";
@@ -15,6 +16,8 @@ export { agyBaseModel, agyProvider, registerAcp } from "./acp.ts";
 export { HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "./hook.ts";
 
 export { type WorkerAgent, pluginFiles, syncPlugin } from "./plugin.ts";
+
+export { writeAgyOffers } from "./offers.ts";
 
 export { syncSkillMask } from "./skill-mask.ts";
 
@@ -113,9 +116,11 @@ interface AcpLaunch {
 interface Launched {
 	readonly agent: "pi-root" | WorkerAgent;
 	readonly controlSocket: string;
+	readonly piSessionId: string;
 }
 
-const notPassedOn = (key: string) => Str.startsWith("ANTIGRAVITY_")(key) || key === PI_OWNED_WORK_SOCK;
+const notPassedOn = (key: string) =>
+	Str.startsWith("ANTIGRAVITY_")(key) || Str.startsWith("PI_AGY_")(key) || key === PI_OWNED_WORK_SOCK;
 
 export const acpLaunch = ({
 	launched,
@@ -148,6 +153,7 @@ export const acpLaunch = ({
 		...Rec.filterMap(env, (value, key) =>
 			value === undefined || notPassedOn(key) ? Result.failVoid : Result.succeed(value),
 		),
+		...offerEnv({ logFile, piSessionId: launched.piSessionId }),
 		PI_OWNED_WORK_ROLE: launched.agent === "pi-root" ? "root" : "worker",
 		[PI_OWNED_WORK_SOCK]: launched.controlSocket,
 		PATH: pathWithFirst(binDir)(env["PATH"]),

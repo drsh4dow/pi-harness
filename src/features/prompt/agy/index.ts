@@ -7,13 +7,14 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import type { TObject } from "typebox";
 
-import { PI_OWNED_WORK_AGY_AGENT } from "#src/client/agy/index.ts";
+import { PI_OWNED_WORK_AGY_AGENT, writeAgyOffers } from "#src/client/agy/index.ts";
 import { owFlagOf } from "#src/client/control-socket/index.ts";
 import { PI_OWNED_WORK_BRIEF, agentFileText, readAgyContext, readBriefFile } from "#src/client/pi/index.ts";
 import { type Role, canDelegate, delegateGuidelines, selfFromEnv, toolParams } from "#src/features/owned-work/index.ts";
 import { bullets, primaryPreamble } from "#src/features/prompt/compose.ts";
 import { skillsSection } from "#src/features/prompt/skills.ts";
 import { workGuidelines } from "#src/features/state-folder/index.ts";
+import { guideKeys } from "./offers.ts";
 
 const flagIn = (key: string) => (key === "command" ? "-- <cmd...>" : owFlagOf(key));
 
@@ -140,8 +141,11 @@ const routing = Effect.fn("routing")(function* ({
 });
 
 export const agyPromptOf = Effect.fn("agyPromptOf")(function* (input: Parameters<typeof routing>[0]) {
-	const { preamble, section, level, readOnly } = yield* routing(input);
+	const snapshot = yield* routing(input);
+	const { preamble, section, level, readOnly } = snapshot;
 	const tools = yield* toolsBlock(level, readOnly);
+
+	yield* writeAgyOffers(input.env, input.role, guideKeys(snapshot));
 
 	return Arr.join([preamble, tools, ...(section === undefined ? [] : [`<skills>\n${section}\n</skills>`])], "\n\n");
 });
