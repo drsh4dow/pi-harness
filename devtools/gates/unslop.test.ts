@@ -56,7 +56,7 @@ const step = (fence: Option.Option<string>, line: string, index: number) => {
 const proseLines = (text: string): ReadonlyArray<Line> =>
 	Arr.flatten(Arr.mapAccum(Str.split(text, "\n"), Option.none<string>(), step)[1]);
 
-const unslop = "docs/pstack/skills/unslop/SKILL.md";
+const unslop = "agent/skills/unslop/SKILL.md";
 
 const violationsIn = (file: string, text: string): ReadonlyArray<string> =>
 	Arr.flatMap(proseLines(text), ({ number, prose }) => {
@@ -69,10 +69,10 @@ const violationsIn = (file: string, text: string): ReadonlyArray<string> =>
 		);
 	});
 
-const corpus = "docs/pstack/skills/statechart/scripts/test/lean-corpus";
+const corpus = "agent/skills/statechart/scripts/test/lean-corpus";
 
 const verbatim = new Set([
-	"docs/pstack/references/bugbot-triage.md",
+	"agent/references/bugbot-triage.md",
 	`${corpus}/Clean/report.md`,
 	`${corpus}/ErrorTactic/report.md`,
 	`${corpus}/Mutual/report.md`,
@@ -80,18 +80,18 @@ const verbatim = new Set([
 ]);
 
 const ignoredPaths = Effect.promise(() =>
-	Bun.$`git -C ${repo} ls-files --others --ignored --exclude-standard --directory agent docs/pstack`.text(),
+	Bun.$`git -C ${repo} ls-files --others --ignored --exclude-standard --directory agent`.text(),
 ).pipe(Effect.map(linesOf));
 
 const linted = Effect.gen(function* () {
 	const ignored = yield* ignoredPaths;
 
-	const files = yield* Effect.forEach(["agent", "docs/pstack"], (folder) =>
-		Effect.promise(() => Array.fromAsync(new Bun.Glob(`${folder}/**/*.md`).scan({ cwd: repo, onlyFiles: true }))),
+	const files = yield* Effect.promise(() =>
+		Array.fromAsync(new Bun.Glob("agent/**/*.md").scan({ cwd: repo, onlyFiles: true })),
 	);
 
 	const kept = Arr.filter(
-		Arr.flatten(files),
+		files,
 		(file) =>
 			!verbatim.has(file) &&
 			!/^agent\/.*\/UPSTREAM\.md$/u.test(file) &&
@@ -137,7 +137,7 @@ test("only unslop's vocabulary list can name the banned words", () => {
 	expect(violationsIn("other.md", list)).toEqual(["other.md:1: AI word: enhance"]);
 });
 
-test("agent and pstack markdown have no unslop tells outside code", () =>
+test("agent markdown has no unslop tells outside code", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const files = yield* linted;

@@ -381,7 +381,7 @@ test("SessionStart injects nothing when the brief file is missing", () =>
 
 const decodeContext = Schema.decodeEffect(Schema.fromJsonString(ContextLabel));
 
-test("PostToolUse labels user, project and web skills and pstack guides, ignoring retired folders", () =>
+test("PostToolUse labels user, project and web skills and agent guides, ignoring retired folders", () =>
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("post");
@@ -390,8 +390,8 @@ test("PostToolUse labels user, project and web skills and pstack guides, ignorin
 			const session = workerOf(world, { HC_TERMINAL_ID: "t1", HC_TERMINAL_SOCKET: socket });
 			const project = `${world.root}/work/.pi/skills/verify/SKILL.md`;
 			const prior = bodyOf("verify");
-			const principle = `${world.agentDir}/pstack/principles/prove-it-works.md`;
-			const playbook = `${world.agentDir}/pstack/playbooks/verify.md`;
+			const principle = `${world.agentDir}/principles/prove-it-works.md`;
+			const playbook = `${world.agentDir}/playbooks/verify.md`;
 			const userInput = yield* encode({ type: "USER_INPUT", content: prior });
 			const proofBody = bodyOf("prove-it-works");
 			const playbookBody = bodyOf("verify playbook");
@@ -401,8 +401,8 @@ test("PostToolUse labels user, project and web skills and pstack guides, ignorin
 			yield* writeFile(principle, proofBody);
 			yield* writeFile(playbook, playbookBody);
 			yield* writeFile(world.transcript, `${userInput}\n${readPrinciple}`);
-			yield* writeFile(`${world.agentDir}/principles/retired.md`, bodyOf("retired"));
-			yield* writeFile(`${world.agentDir}/playbooks/verify.md`, prior);
+			yield* writeFile(`${world.agentDir}/pstack/principles/retired.md`, bodyOf("retired"));
+			yield* writeFile(`${world.agentDir}/pstack/playbooks/verify.md`, prior);
 
 			const skill = `${world.agentDir}/skills/tdd/SKILL.md`;
 			const read = { name: "read_file", args: { Path: skill } };

@@ -24,9 +24,8 @@ const staged =
 
 const files = {
 	"SYSTEM.md": personal,
-	"pstack/principles/odd-name.md":
-		"---\ndescription: 'Allow <tag> & \"quotes\".'\n---\n# Another title\nPrivate body.",
-	"pstack/playbooks/new-book.md": "---\ndescription: Try the new book.\n---\nPrivate steps.",
+	"principles/odd-name.md": "---\ndescription: 'Allow <tag> & \"quotes\".'\n---\n# Another title\nPrivate body.",
+	"playbooks/new-book.md": "---\ndescription: Try the new book.\n---\nPrivate steps.",
 	"incomplete/SYSTEM.md": "### Shared triggers\nCode.\n\n## Playbooks\nFeature.",
 	"unreadable/SYSTEM.md/file": "",
 	"sessions/self.delegate-1.brief.json": staged,
@@ -72,7 +71,7 @@ const turns = [];
 options.model = { provider: "fake", id: "first", name: "First" };
 
 const turn = async (label, input = options) => {
-	await Bun.write(process.env.PI_CODING_AGENT_DIR + "/pstack/principles/when.md", "---\\ndescription: " + label + "\\n---\\n");
+	await Bun.write(process.env.PI_CODING_AGENT_DIR + "/principles/when.md", "---\\ndescription: " + label + "\\n---\\n");
 	const next = { ...input, sections: {} };
 	await handlers.before_agent_start({ systemPromptOptions: next }, ctx);
 	turns.push(next.customPrompt.match(/when: (\\w+)/)?.[1]);

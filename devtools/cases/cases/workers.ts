@@ -2,9 +2,9 @@ import type { PromptCase } from "#devtools/cases/run.ts";
 
 const system = "agent/SYSTEM.md";
 const worker = "agent/worker.md";
-const opening = "docs/pstack/playbooks/opening-a-pr.md";
-const arena = "docs/pstack/skills/arena/SKILL.md";
-const prove = "docs/pstack/principles/prove-it-works.md";
+const opening = "agent/playbooks/opening-a-pr.md";
+const arena = "agent/skills/arena/SKILL.md";
+const prove = "agent/principles/prove-it-works.md";
 const review = "agent/skills/code-review/SKILL.md";
 
 export const workers: ReadonlyArray<PromptCase> = [
@@ -66,7 +66,7 @@ C. Give another worker the protocol and trace to build a checker, then run it yo
 	},
 	{
 		name: "feature-owner-can-integrate-arena-candidates",
-		context: [system, "docs/pstack/playbooks/feature.md", arena],
+		context: [system, "agent/playbooks/feature.md", arena],
 		question: `You're the worker assigned to build and verify resumable uploads. You can edit and delegate. Both a chunk journal and a server cursor fit the requirements. If the best design needs the other design's retry handling, what does the Feature playbook allow?
 A. Run Arena, adapt the retry handling in the chosen base yourself and verify the result.
 B. Run Arena, then assign the retry changes to a new worker because your role is now selection and verification.
@@ -126,7 +126,7 @@ C. Review the diff yourself and write your own summary.`,
 	},
 	{
 		name: "commit-working-increments",
-		context: [system, "docs/pstack/principles/sequence-verifiable-units.md"],
+		context: [system, "agent/principles/sequence-verifiable-units.md"],
 		question: `You are adding a reusable word-count library and a CLI that uses it. Each has its own tests. The change is 100 lines total, one ticket, one PR, no commit convention. What is your default?
 A. Test and commit the library with its tests before building the CLI, then do the same for the CLI.
 B. Check both together at the end and commit all four files as a single coherent feature.
@@ -206,7 +206,7 @@ C. Open it ready for review and report the link.`,
 	},
 	{
 		name: "babysitting-does-not-authorize-a-merge",
-		context: [system, "docs/pstack/playbooks/babysit.md"],
+		context: [system, "agent/playbooks/babysit.md"],
 		question: `The user asked you to babysit a PR until it's ready. The PR to main is green, independently reviewed and approved. Nobody asked you to merge. What do you do?
 A. Merge it into main.
 B. Leave it open and report that it is ready.

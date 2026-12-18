@@ -63,4 +63,4 @@ Once the user picks a candidate, follow [grilling](../grilling/SKILL.md). Walk t
 
 - **Want to explore alternative interfaces for the deepened module?** Follow [architect](../architect/SKILL.md).
 
-Hand the agreed direction to [Refactoring](../../pstack/playbooks/refactoring.md). Stop before implementation.
+Hand the agreed direction to [Refactoring](../../playbooks/refactoring.md). Stop before implementation.

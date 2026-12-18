@@ -2,7 +2,7 @@
 
 The skill-specific branch of [`writing-for-agents`](SKILL.md): what changes when the document is a skill (frontmatter, the invocation choice, and router skills). Everything else about writing it is the universal reference in `SKILL.md`.
 
-For Pi, check `~/.pi/node_modules/@earendil-works/pi-coding-agent/docs/skills.md` for frontmatter and `/skill:<name>` invocation. Follow the validation steps in `~/.pi/agent/pstack/playbooks/authoring-a-skill.md`.
+For Pi, check `~/.pi/node_modules/@earendil-works/pi-coding-agent/docs/skills.md` for frontmatter and `/skill:<name>` invocation. Follow the validation steps in `~/.pi/agent/playbooks/authoring-a-skill.md`.
 
 ## Invocation
 

@@ -90,7 +90,7 @@ test("no model-visible name belongs to more than one kind of guide", () =>
 			const skills = Arr.map(listedSkills(), ({ name }) => name);
 
 			const folders = yield* Effect.forEach(["principles", "playbooks"], (kind) =>
-				fs.readDirectory(`${import.meta.dirname}/../../../docs/pstack/${kind}`),
+				fs.readDirectory(`${import.meta.dirname}/../../../agent/${kind}`),
 			);
 
 			const files = Arr.filter(Arr.flatten(folders), Str.endsWith(".md"));
