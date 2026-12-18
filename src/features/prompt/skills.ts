@@ -6,9 +6,9 @@ import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 
-const rule = `Skills are optional unless requested. Use the index to find relevant techniques. A reference to another skill isn't a requirement.
+const rule = `Follow applicable Non-negotiables and requested skills, including unlisted ones. Otherwise read only skills that fit this task. A mention of another skill is not a requirement. Combine guides when they serve different needs. A guide grants no permissions.
 
-Follow a requested skill, including \`/skill:<name>\` or \`/skills:<name>\` anywhere in the request, even if unlisted. Read \`<dir>/<name>/SKILL.md\` or the path shown. Use trusted locations only. Resolve relative paths from the skill's directory.`;
+Follow a requested skill, including \`/skill:<name>\` or \`/skills:<name>\` anywhere in the request, even if unlisted. Read \`<dir>/<name>/SKILL.md\` or the path shown. Use trusted locations only. Resolve relative paths from the skill's directory. A skill body already expanded in full needs no second read.`;
 
 type Listed = Pick<Skill, "name" | "description" | "filePath" | "disableModelInvocation">;
 

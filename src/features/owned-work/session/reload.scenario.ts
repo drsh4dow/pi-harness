@@ -71,7 +71,7 @@ const reloaded = Effect.fn("reloaded")(function* (run: Run, tui: TuiRoot) {
 
 const promptChecked = Effect.fn("promptChecked")(function* (run: Run, { system }: Asked) {
 	yield* run.check(
-		system === (yield* claudePrimaryPrompt(run.agentDir)),
+		(yield* claudePrimaryPrompt(run.agentDir))(system),
 		"reloading preserves SYSTEM.md and one set of Pi rules",
 	);
 });

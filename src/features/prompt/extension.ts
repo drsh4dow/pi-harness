@@ -1,7 +1,9 @@
+import { getCurrentSystemMessage, getInitialSystemMessage } from "@earendil-works/pi-ai";
 import type { BeforeAgentStartEvent, ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
@@ -16,72 +18,102 @@ import {
 	agentDir as userAgentDir,
 } from "#src/client/pi/index.ts";
 import { selfFromEnv } from "#src/features/owned-work/index.ts";
-import { compose, workerPrompt } from "./compose.ts";
-import { projectFiles } from "./context.ts";
+import { type RoutingSnapshot, compose, prepare, project, sharedSlice, version } from "./compose.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-const targetContext = Effect.fn("targetContext")(function* (
-	options: BeforeAgentStartEvent["systemPromptOptions"],
-	agentDir: string,
-	system: string,
-) {
-	const shared = [system, Str.trim(options.customPrompt ?? "")];
+type Options = BeforeAgentStartEvent["systemPromptOptions"];
 
-	options.customPrompt = Arr.join(Arr.dedupe(Arr.filter(shared, Str.isNonEmpty)), "\n\n");
-	options.contextFiles = yield* projectFiles(options.cwd, agentDir);
+const loadout = (options: Options, ctx: ExtensionContext, env: Env) => ({
+	id: ctx.sessionManager.getSessionId(),
+	dir: ctx.sessionManager.getSessionDir(),
+	briefPath: env[PI_OWNED_WORK_BRIEF],
+	role: env["PI_OWNED_WORK_ROLE"],
+	level: env["PI_OWNED_WORK_LEVEL"],
+	cwd: options.cwd,
+	model: options.model,
+	selected: options.selectedTools,
+	hidden: options.hiddenTools,
 });
 
-const run = Effect.fn("prompt")(function* (env: Env, event: BeforeAgentStartEvent, ctx: ExtensionContext) {
-	const options = event.systemPromptOptions;
+type Loadout = ReturnType<typeof loadout>;
 
-	options.forceSystemPrompt = "";
-
+const resolve = Effect.fn("prompt")(function* (env: Env, input: Loadout, options: Options) {
 	const self = yield* selfFromEnv(env);
-	const rules = compose(options);
-	const agentDir = userAgentDir();
 	const sources = yield* BriefSources;
-	const personal = yield* sources.readIfPresent(`${agentDir}/SYSTEM.md`);
-
-	const system = personal.pipe(
-		Option.getOrElse(() => ""),
-		Str.trim,
-	);
+	const personal = yield* sources.readIfPresent(`${userAgentDir()}/SYSTEM.md`);
+	const system = Option.getOrElse(personal, () => "");
 
 	if (self.role === "root") {
-		options.forceSystemPrompt = Str.isNonEmpty(system) ? `${system}\n\n${rules}` : rules;
-
-		return;
+		return compose({ identity: { role: self.role, level: self.level, readOnly: false }, system, options });
 	}
 
-	const briefPath = env[PI_OWNED_WORK_BRIEF];
+	const brief = yield* readStagedBrief(input);
+	const shared = sharedSlice(system);
 
-	const brief = yield* readStagedBrief({
-		dir: ctx.sessionManager.getSessionDir(),
-		id: ctx.sessionManager.getSessionId(),
-		briefPath,
+	if (Option.isNone(shared)) {
+		yield* Effect.logWarning(
+			"SYSTEM.md lacks Shared triggers, Principles or Playbooks. Omitting worker routing instructions.",
+		);
+	}
+
+	const snapshot = compose({
+		identity: { role: self.role, level: self.level, readOnly: brief.readOnly },
+		system: Option.getOrElse(shared, () => ""),
+		options,
 	});
 
-	yield* targetContext(options, agentDir, system);
-
-	const shared = options.customPrompt ?? "";
-
-	options.customPrompt = workerPrompt({ shared, brief });
-	options.forceSystemPrompt = rules;
-
-	if (briefPath !== undefined && env[PI_OWNED_WORK_AGY_AGENT] !== undefined) {
-		yield* stageAgyContext(briefPath, {
-			cwd: options.cwd,
-			shared,
-			appendSystemPrompt: options.appendSystemPrompt,
-			contextFiles: options.contextFiles,
-			skills: options.sections["skills"],
+	if (input.briefPath !== undefined && env[PI_OWNED_WORK_AGY_AGENT] !== undefined) {
+		yield* stageAgyContext(input.briefPath, {
+			cwd: snapshot.cwd,
+			shared: Option.getOrElse(shared, () => ""),
+			appendSystemPrompt: "",
+			contextFiles: [],
+			skills: Option.getOrUndefined(snapshot.skillsSection),
 		});
 	}
+
+	return snapshot;
 });
 
 export const prompt = (env: Env) => (pi: Pick<ExtensionAPI, "on">) => {
 	const host = piHost(briefSourcesLayer.pipe(Layer.provideMerge(NodeServices.layer)));
+	let active = Option.none<{ readonly input: Loadout; readonly snapshot: RoutingSnapshot }>();
 
-	pi.on("before_agent_start", (event, ctx) => host.run(run(env, event, ctx)));
+	pi.on("before_agent_start", ({ systemPromptOptions: options }, ctx) =>
+		host.run(
+			Effect.gen(function* () {
+				prepare(options);
+
+				const input = loadout(options, ctx, env);
+
+				if (Option.isSome(active) && Equal.equals(active.value.input, input)) {
+					project(active.value.snapshot)(options);
+
+					return;
+				}
+
+				const snapshot = yield* resolve(env, input, options);
+
+				active = Option.some({ input, snapshot });
+				project(snapshot)(options);
+			}),
+		),
+	);
+
+	pi.on("context_with_system", ({ messages }) => {
+		const first = getInitialSystemMessage(messages);
+
+		// Older forced prompts left suppressed text in the history. Replay only the current sections and tools.
+		const head =
+			first !== undefined && !Str.endsWith(version)(first.sections?.["preamble"] ?? "")
+				? getCurrentSystemMessage(messages)
+				: undefined;
+
+		return head === undefined
+			? undefined
+			: {
+					messages: [{ ...head, content: "" }, ...Arr.filter(messages, (message) => message.role !== "system")],
+				};
+	});
 };

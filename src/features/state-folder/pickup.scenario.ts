@@ -160,7 +160,7 @@ const resume = Effect.fn("resume")(function* (run: Run, work: typeof folder | ty
 	const expectedPrompt = yield* claudePrimaryPrompt(run.agentDir);
 
 	yield* run.check(
-		Option.exists(request, ({ system }) => system === expectedPrompt),
+		Option.exists(request, ({ system }) => expectedPrompt(system)),
 		`resuming ${id} keeps the primary prompt`,
 	);
 
@@ -195,7 +195,7 @@ const compact = Effect.fn("compact")(function* (run: Run, record: string) {
 		const { id } = yield* session(run);
 
 		yield* run.check(
-			Option.exists(next, ({ system }) => system === expectedPrompt),
+			Option.exists(next, ({ system }) => expectedPrompt(system)),
 			`compacting ${id} keeps the primary prompt`,
 		);
 

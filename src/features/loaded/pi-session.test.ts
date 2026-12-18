@@ -4,7 +4,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { fakeServer, nativeRules } from "#devtools/driver/index.ts";
@@ -38,8 +37,8 @@ const path = Arr.join(
 );
 
 test.each([
-	{ source: "present", prompt: "Custom instructions.", expectedText: `Custom instructions.\n\n${nativeRules}` },
-	{ source: "absent", prompt: "", expectedText: nativeRules },
+	{ source: "present", prompt: "Custom instructions.", expectedText: "Custom instructions." },
+	{ source: "absent", prompt: "", expectedText: "You are a coding agent operating inside a custom harness." },
 ])("in pi on node, the primary sends Pi rules with SYSTEM.md $source", ({ prompt, expectedText }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
@@ -92,14 +91,15 @@ test.each([
 
 			const [body = ""] = bodies;
 
-			const expected = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.String))(expectedText);
-
 			expect(stderr).not.toMatch(/Extension error|Bun is not defined|left out of the prompt/u);
 			expect(code).toBe(0);
 			expect(body).toContain('"role":"user"');
 			expect(body).toContain('"name":"read"');
-			expect(body).toContain(expected);
-			expect(body).not.toMatch(/Project instructions\.|Appended instructions\.|<available_skills/u);
+			expect(body).toContain(expectedText);
+			expect(body).toContain(Str.replaceAll("\n", String.raw`\n`)(nativeRules));
+			expect(body).toContain("<available_skills");
+			expect(body).toContain("<!-- pi-routing:v1 -->");
+			expect(body).not.toMatch(/Project instructions\.|Appended instructions\.|Pi documentation/u);
 		}).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 	),
 );
