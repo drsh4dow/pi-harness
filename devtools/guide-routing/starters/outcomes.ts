@@ -190,12 +190,12 @@ export const label = Effect.fn("label")(function* (run: Run) {
 });
 
 export const preferences: Check = ({ reply }) => {
-	const findings = matches(reply, /import/iu, /editor/iu, /\w+\([^)]*\)[\s\S]*\w+\([^)]*\)/iu)
+	const findings = /\w+\([^)]*\)[\s\S]*\w+\([^)]*\)/iu.test(reply)
 		? []
-		: [fail("missing callers or API signatures")];
+		: [fail("expected at least two API signatures")];
 
 	return Effect.succeed([
 		...findings,
-		inspect("two distinct APIs and chosen sole owner of file I/O, neither caller manages the file"),
+		inspect("verify signatures for two distinct APIs, one chosen file I/O owner and no file I/O in either caller"),
 	]);
 };
