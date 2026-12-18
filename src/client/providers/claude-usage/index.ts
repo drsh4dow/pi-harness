@@ -208,10 +208,13 @@ const probeWindows = (response: HttpClientResponse.HttpClientResponse) =>
 		}),
 	);
 
-const probeBody = (model: string) => ({
+const probeBody = ({ model, token }: ProbeRequest) => ({
 	model,
 	max_tokens: 1,
-	system: claudeCodeSystem,
+	system:
+		token.pipe(Redacted.value, Str.startsWith("sk-ant-oat")) && Str.startsWith("claude-")(model)
+			? claudeCodeSystem
+			: undefined,
 	messages: [{ role: "user", content: "hi" }],
 });
 
@@ -227,11 +230,11 @@ const make = Effect.map(HttpClient.HttpClient, (http) =>
 				Effect.flatMap((body) => Effect.mapError(decodePlan(body), failure(usagePage))),
 				Effect.map(planOf),
 			),
-		probe: ({ token, model }) =>
+		probe: (request) =>
 			HttpClientRequest.post("https://api.anthropic.com/v1/messages").pipe(
-				HttpClientRequest.bearerToken(Redacted.value(token)),
+				HttpClientRequest.bearerToken(Redacted.value(request.token)),
 				HttpClientRequest.setHeaders({ "anthropic-beta": oauthBeta, "anthropic-version": "2023-06-01" }),
-				HttpClientRequest.bodyJsonUnsafe(probeBody(model)),
+				HttpClientRequest.bodyJsonUnsafe(probeBody(request)),
 				http.execute,
 				Effect.mapError(failure("Claude probe")),
 				Effect.flatMap(probeWindows),

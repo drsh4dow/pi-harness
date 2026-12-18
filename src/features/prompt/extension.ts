@@ -1,4 +1,4 @@
-import { getCurrentSystemMessage } from "@earendil-works/pi-ai";
+import { type Api, type Model, getCurrentSystemMessage } from "@earendil-works/pi-ai";
 import type {
 	BeforeAgentStartEvent,
 	ContextWithSystemEvent,
@@ -22,6 +22,8 @@ import {
 	stageAgyContext,
 	agentDir as userAgentDir,
 } from "#src/client/pi/index.ts";
+import { subscriptionPrompt } from "#src/client/providers/index.ts";
+import { accountOf } from "#src/features/claude-accounts/index.ts";
 import { selfFromEnv } from "#src/features/owned-work/index.ts";
 import { type RoutingSnapshot, compose, prepare, project, sharedSlice, version } from "./compose.ts";
 import { indexes } from "./indexes.ts";
@@ -129,4 +131,21 @@ export const prompt = (env: Env) => (pi: Pick<ExtensionAPI, "on">) => {
 	);
 
 	pi.on("context_with_system", resume);
+	pi.on(
+		"before_provider_request",
+		(
+			{ payload },
+			{ model, modelRegistry }: { model: Model<Api> | undefined; modelRegistry: ExtensionContext["modelRegistry"] },
+		) => {
+			if (model?.api !== "anthropic-messages") {
+				return payload;
+			}
+
+			const subscription =
+				modelRegistry.isUsingOAuth(model) ||
+				Option.exists(accountOf(model.provider), ({ login }) => login === "setup-token");
+
+			return subscriptionPrompt({ payload, model, subscription });
+		},
+	);
 };

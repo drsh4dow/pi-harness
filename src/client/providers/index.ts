@@ -1,4 +1,4 @@
-export { anthropicLimitWatchedApi } from "./anthropic/index.ts";
+export { anthropicLimitWatchedApi, subscriptionPrompt } from "./anthropic/index.ts";
 
 export { antigravityUsage } from "./antigravity/index.ts";
 
