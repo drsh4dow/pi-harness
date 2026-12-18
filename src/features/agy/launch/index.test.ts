@@ -74,7 +74,7 @@ test.each([
 	{ name: "before any turn", input: "/agy mode", extensions: [entry] },
 	{ name: "before prompt", input: "hello", extensions: [entry, prompt] },
 	{ name: "after prompt", input: "hello", extensions: [prompt, entry] },
-])("agy receives only Pi's selected skills when loaded $name", ({ name, input, extensions }) =>
+])("agy receives only Pi's selected skills without native readers when loaded $name", ({ name, input, extensions }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -98,6 +98,8 @@ test.each([
 					"--no-session",
 					"--no-extensions",
 					...options,
+					"--tools",
+					"edit",
 					"--no-skills",
 					"--skill",
 					skill,

@@ -9,9 +9,9 @@ import type { TObject } from "typebox";
 
 import { PI_OWNED_WORK_AGY_AGENT, writeAgyOffers } from "#src/client/agy/index.ts";
 import { owFlagOf } from "#src/client/control-socket/index.ts";
-import { PI_OWNED_WORK_BRIEF, agentFileText, readAgyContext, readBriefFile } from "#src/client/pi/index.ts";
+import { PI_OWNED_WORK_BRIEF, SkillRef, agentFileText, readAgyContext, readBriefFile } from "#src/client/pi/index.ts";
 import { type Role, canDelegate, delegateGuidelines, selfFromEnv, toolParams } from "#src/features/owned-work/index.ts";
-import { bullets, primaryPreamble } from "#src/features/prompt/compose.ts";
+import { bullets, primaryPreamble, visibleSkillRefs } from "#src/features/prompt/compose.ts";
 import { skillsSection } from "#src/features/prompt/skills.ts";
 import { workGuidelines } from "#src/features/state-folder/index.ts";
 import { guideKeys } from "./offers.ts";
@@ -63,12 +63,6 @@ class PromptMismatch extends Schema.TaggedError<PromptMismatch, { readonly brand
 	message: Schema.String,
 }) {}
 
-const SkillRef = Schema.Struct({
-	kind: Schema.Literal("skill"),
-	name: Schema.NonEmptyString,
-	path: Schema.NonEmptyString,
-});
-
 const primarySkills = Schema.fromJsonString(
 	Schema.Struct({
 		cwd: Schema.String,
@@ -79,8 +73,7 @@ const primarySkills = Schema.fromJsonString(
 
 export const agySkillEnv = Effect.fn("agySkillEnv")(function* (cwd: string, skills: ReadonlyArray<Skill>) {
 	const section = Option.getOrUndefined(skillsSection(skills));
-	const shown = Arr.filter(skills, (skill) => !skill.disableModelInvocation);
-	const skillRefs = Arr.map(shown, ({ name, filePath }) => ({ kind: "skill" as const, name, path: filePath }));
+	const skillRefs = visibleSkillRefs(skills);
 
 	return {
 		PI_AGY_PRIMARY_SKILLS: yield* Schema.encodeEffect(primarySkills)({ cwd, section, skillRefs }),
