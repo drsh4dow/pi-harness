@@ -30,7 +30,7 @@ const fired = (ref: string) => `${ref} fired 0 (log watch.log): tail`;
 const stillRun = (refs: string) => `${refs} still run. End your turn and each result wakes you.`;
 
 const repeatRefused = (refs: string) =>
-	`refused: nothing changed since your last wait timed out, with ${refs} still running. End your turn, and each result wakes you.`;
+	`refused: Your last wait timed out. Still running: ${refs}. End your turn and each result wakes you.`;
 
 const short = 0.05;
 
@@ -42,6 +42,38 @@ const messageQueued =
 	"A message from the human is queued. If it does not follow this reply, end your turn to receive it.";
 
 const repeatRows: ReadonlyArray<Row> = [
+	{
+		name: "a slow Neon runner finishes an hour after a group wait times out and wakes its parent with both answers",
+		role: "worker",
+		acts: [
+			runs,
+			Start({ kind: "delegate", group: "candidates" }),
+			Start({ kind: "delegate", group: "candidates", onAntigravity: true }),
+			timesOut("group-2"),
+			Answer({ terminal: "t1", text: "first", end: exit(0) }),
+			waitToolReturns({ timeout: wouldHang, expect: repeatRefused("group-2") }),
+			TurnEnds({ expect: "idle: group-2, delegate-3" }),
+			Hook({ event: "goes idle" }),
+			Act.Pause({ ms: 3_600_000 }),
+			Act.Killed({ expect: [] }),
+			Wakes({ expect: [] }),
+			Answer({ terminal: "t2", text: "last", end: exit(0) }),
+			Wakes({ expect: ["group-2 [delegate-1 done: first, delegate-3 done: last]"] }),
+			TurnEnds({ expect: "finish: " }),
+		],
+	},
+	{
+		name: "after a wait times out, explicit cancellation still stops the Neon worker",
+		role: "root",
+		acts: [
+			runs,
+			Start({ kind: "delegate", onAntigravity: true }),
+			timesOut("delegate-1"),
+			Act.Cancel({ refs: ["delegate-1"], expect: "delegate-1 failed: cancelled by your cancel call" }),
+			Act.Killed({ expect: ["t1"] }),
+			TurnEnds({ expect: "idle: " }),
+		],
+	},
 	{
 		name: "a wait that timed out tells the agent to end its turn, and a wait right after it, for every job or for named ones, is refused at once",
 		role: "worker",

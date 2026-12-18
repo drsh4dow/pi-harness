@@ -18,8 +18,6 @@ import {
 	Outcome,
 	type Settled,
 	type WorkEntry,
-	type WorkKind,
-	type WorkRef,
 } from "#src/features/owned-work/work.ts";
 
 export const HandleOut = Type.Object({
@@ -141,8 +139,16 @@ const resultOut = (settled: Settled): ResultJson => {
 	return { ...result, next: `call delegate with continues "${settled.ref}" to run it again in its own session` };
 };
 
-const nextOf = (kind: WorkKind, waker: WorkRef) =>
-	kind === "serve" ? {} : { next: `call wait, or end your turn and ${waker} wakes you` };
+const nextOf = ({ kind, ref, group }: Handle) => {
+	if (kind === "serve") {
+		return {};
+	}
+
+	const waker = Option.getOrElse(group, () => ref);
+	const grouped = kind === "group" || Option.isSome(group);
+
+	return { next: `End your turn and ${waker} wakes you${grouped ? " when all jobs finish" : ""}.` };
+};
 
 const placeOut = ({ terminal, group }: Pick<Handle, "terminal" | "group">) => ({
 	...Option.match(terminal, { onNone: () => ({}), onSome: (address) => ({ terminal: address }) }),
@@ -151,15 +157,12 @@ const placeOut = ({ terminal, group }: Pick<Handle, "terminal" | "group">) => ({
 
 const liveOut = ({ ref, kind, name, ...place }: LiveWork) => ({ ref, kind, name, ...placeOut(place) });
 
-const handleOut = ({ ref, kind, ready, ...place }: Handle) => ({
-	ref,
-	kind,
-	...placeOut(place),
-	...Option.match(ready, { onNone: () => ({}), onSome: (matched) => ({ ready: matched }) }),
-	...nextOf(
-		kind,
-		Option.getOrElse(place.group, () => ref),
-	),
+const handleOut = (handle: Handle) => ({
+	ref: handle.ref,
+	kind: handle.kind,
+	...placeOut(handle),
+	...Option.match(handle.ready, { onNone: () => ({}), onSome: (matched) => ({ ready: matched }) }),
+	...nextOf(handle),
 });
 
 const warningOf = (redirect: string) =>
@@ -211,7 +214,7 @@ const errorText = (error: LedgerFailure | BadDelegate): string =>
 		NotYours: ({ ref, why }) => `${ref}: ${why}`,
 		NoJobs: ({ refs }) => `a group needs a delegate or a watch, and ${Arr.join(refs, ", ")} are only serves`,
 		RepeatWait: ({ running }) =>
-			`nothing changed since your last wait timed out, with ${Arr.join(running, ", ")} still running. End your turn, and each result wakes you.`,
+			`Your last wait timed out. Still running: ${Arr.join(running, ", ")}. End your turn and each result wakes you.`,
 		HcError: ({ method, kind, message }) => `hc ${method} failed (${kind}): ${message}`,
 		PlatformError: ({ message }) => message,
 	});

@@ -9,6 +9,24 @@ const review = "agent/skills/code-review/SKILL.md";
 
 export const workers: ReadonlyArray<PromptCase> = [
 	{
+		name: "feature-owner-waits-for-the-last-arena-runner",
+		context: [worker, "docs/pstack/playbooks/feature.md", arena],
+		question: `You own a feature and started four Arena runners. Three candidates are ready. The Neon runner is still working, the group wait timed out, and there is no deadline. Nothing else needs doing before the comparison. What next?
+A. Cancel the remaining runner and send the three candidates to the judge.
+B. End your turn and start judging once the group wakes you with all four results.
+C. Keep calling wait until the group finishes.`,
+		right: "B",
+	},
+	{
+		name: "autopilot-distinguishes-a-quiet-owner-from-a-failed-one",
+		context: [system, "docs/pstack/playbooks/autopilot-full.md", "docs/pstack/skills/swarm/SKILL.md"],
+		question: `At the first hourly audit, one Neon owner is still running with no commit or trail row yet. Another worker exited with an error before delivering its required slice. Neither has a deadline. Which work do you reassign?
+A. Both. The first tick is the cutoff for owners with no visible output.
+B. Neither. Wait for the whole queue to finish.
+C. Only the failed worker's slice. Leave the running owner in place.`,
+		right: "C",
+	},
+	{
 		name: "review-keeps-cleanup-out-of-both-axes",
 		context: [review],
 		question: `The user requests /skill:code-review main with a spec. The same file has staged and unstaged changes and there's a new untracked helper. Which workers see which version?

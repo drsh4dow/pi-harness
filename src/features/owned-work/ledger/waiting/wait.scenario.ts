@@ -248,9 +248,7 @@ const repeatedWait = (run: Run) =>
 
 			yield* run.say({ repeatReplyMsAfterCall: lag, repeatReply: text });
 			yield* run.check(
-				repeat.message.isError &&
-					Str.includes("nothing changed since your last wait timed out")(text) &&
-					lag <= 1000,
+				repeat.message.isError && Str.includes("Your last wait timed out.")(text) && lag <= 1000,
 				`a wait after the timed-out one is refused within 1 s (${String(lag)} ms, error ${String(repeat.message.isError)}, it reads ${text})`,
 			);
 		}

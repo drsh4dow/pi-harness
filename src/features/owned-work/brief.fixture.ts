@@ -212,7 +212,7 @@ const plainStart: Shown = {
 
 export const handed = (start: Partial<Shown> = {}) => ({
 	isError: false,
-	details: { ref: "delegate-1", kind: "delegate", next: "call wait, or end your turn and delegate-1 wakes you" },
+	details: { ref: "delegate-1", kind: "delegate", next: "End your turn and delegate-1 wakes you." },
 	started: [{ ...plainStart, ...start }],
 });
 

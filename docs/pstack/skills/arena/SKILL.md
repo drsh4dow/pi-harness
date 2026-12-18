@@ -20,11 +20,11 @@ Every candidate gets the same prompt, so the prompt is the contract.
 
 Start all N calls to `delegate` in one turn with a shared `group` and separate working directories (`cwd`), each with its `model` and `thinking`, the task, the path to the shared grounding, its own output path, and instructions to produce the artifact and a short rationale naming the alternatives it considered and what it rejected.
 
-Report dropouts. If fewer than two candidates remain, report the comparison blocked.
+Count candidates only after the group returns every result. Report runners that failed to deliver. If fewer than two produced candidates, report the comparison blocked.
 
 ## Phase C: Cross-judge
 
-After all Phase B candidates complete, start one read-only judge. Take the first available pair in the **Arena cross-judge pool** row of Subagents in `~/.pi/agent/SYSTEM.md` outside the vendor of the agent running Arena. Pass both fields and a read-only profile (`instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"`). Tell the judge to edit nothing. If you cannot verify independence or no eligible pair is available, skip the judge and report why. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base.
+Start one read-only judge. Take the first available pair in the **Arena cross-judge pool** row of Subagents in `~/.pi/agent/SYSTEM.md` outside the vendor of the agent running Arena. Pass both fields and a read-only profile (`instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"`). Tell the judge to edit nothing. If you cannot verify independence or no eligible pair is available, skip the judge and report why. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base.
 
 ## Phase D: Pick a base
 

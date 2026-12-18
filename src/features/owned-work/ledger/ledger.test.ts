@@ -26,7 +26,7 @@ const rows: ReadonlyArray<Row> = [
 					ref: "watch-1",
 					kind: "watch",
 					terminal: "t1",
-					next: "call wait, or end your turn and watch-1 wakes you",
+					next: "End your turn and watch-1 wakes you.",
 				},
 			}),
 			Start({
@@ -35,7 +35,7 @@ const rows: ReadonlyArray<Row> = [
 					ref: "delegate-2",
 					kind: "delegate",
 					terminal: "t2",
-					next: "call wait, or end your turn and delegate-2 wakes you",
+					next: "End your turn and delegate-2 wakes you.",
 				},
 			}),
 			Start({ kind: "serve", handle: { ref: "serve-3", kind: "serve", terminal: "t3", ready: true } }),
