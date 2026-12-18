@@ -95,7 +95,9 @@ const promptFor = (env: Env, folder = cwd) =>
 		const isRoot = env["PI_OWNED_WORK_ROLE"] === "root";
 		const resolved = isRoot && !("PI_AGY_PRIMARY_SKILLS" in env) ? yield* rootEnv(folder) : env;
 
-		return yield* agyPromptOf({ agentDir, cwd: folder, env: resolved, role: isRoot ? "root" : "worker" });
+		const { prompt } = yield* agyPromptOf({ agentDir, cwd: folder, env: resolved, role: isRoot ? "root" : "worker" });
+
+		return prompt;
 	});
 
 test("an ACP primary sees neither the target worktree's instructions nor the enclosing project's", () =>
@@ -267,7 +269,7 @@ test("a missing personal SYSTEM.md still supplies the native fallback", () =>
 	run(
 		Effect.gen(function* () {
 			const empty = yield* agySkillEnv(cwd, []);
-			const prompt = yield* agyPromptOf({ agentDir: dir, cwd, env: { ...root, ...empty }, role: "root" });
+			const { prompt } = yield* agyPromptOf({ agentDir: dir, cwd, env: { ...root, ...empty }, role: "root" });
 
 			expect(prompt).toContain("You are a coding agent operating inside a custom harness.");
 		}),
@@ -277,7 +279,7 @@ test("the primary prompt omits the skills block when Pi selected no visible skil
 	run(
 		Effect.gen(function* () {
 			const empty = yield* agySkillEnv(cwd, []);
-			const prompt = yield* agyPromptOf({ agentDir, cwd, env: { ...root, ...empty }, role: "root" });
+			const { prompt } = yield* agyPromptOf({ agentDir, cwd, env: { ...root, ...empty }, role: "root" });
 
 			expect(prompt).not.toContain("<skills>");
 		}),

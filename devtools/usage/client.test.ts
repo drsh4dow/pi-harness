@@ -11,9 +11,9 @@ import * as Str from "effect/String";
 import { assistantReply, run, scratchFolder } from "#devtools/testing/index.ts";
 import { Receipt, agyLogOf, agyProvider, offerReceiptPath } from "#src/client/agy/index.ts";
 import { agentFileText } from "#src/client/pi/index.ts";
+import { listedIn } from "#src/primitives/guides.ts";
 import { sessionFacts, todayGuides } from "./client.ts";
 import { keyOf, libraryOf } from "./guides.ts";
-import { listedIn } from "./listed.ts";
 
 test("the usage inventory includes the canonical guides and both prototypes", () =>
 	run(

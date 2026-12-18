@@ -468,7 +468,7 @@ test("each launch of one ACP worker session hands agy-hook its own brief, and un
 			yield* pi.unstage({ dir: childSession.dir, id: childSession.id, ref: "delegate-1" });
 
 			const firstPrompt = yield* Effect.flip(agyWorkerPrompt(firstSpec.env));
-			const secondPrompt = yield* agyWorkerPrompt(secondSpec.env);
+			const { prompt: secondPrompt } = yield* agyWorkerPrompt(secondSpec.env);
 
 			expect({
 				briefs: [firstSpec.env["PI_OWNED_WORK_BRIEF"], secondSpec.env["PI_OWNED_WORK_BRIEF"]],
