@@ -26,6 +26,8 @@ import { type Layout, type Setup, layoutOf, openWorld, setupOf } from "./world/i
 
 export type { ScenarioFailed } from "./failed.ts";
 
+export { startCore } from "./world/index.ts";
+
 export type { Run } from "./run/index.ts";
 
 export type { TuiKey, TuiRequest, TuiRoot } from "./tty/index.ts";
