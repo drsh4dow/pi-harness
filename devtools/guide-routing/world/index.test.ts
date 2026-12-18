@@ -234,7 +234,14 @@ test(
 							: Turn.Text({ text: token }),
 				});
 
-				yield* save(`${world.home}/.pi/agent/models.json`, {
+				const fs = yield* FileSystem.FileSystem;
+				const modelsFile = `${world.home}/.pi/agent/models.json`;
+				const resolved = yield* fs.realPath(modelsFile);
+
+				expect(resolved).toBe(modelsFile);
+
+				yield* fs.remove(modelsFile);
+				yield* save(modelsFile, {
 					providers: { [provider]: script.provider(provider) },
 				});
 				const first = yield* launch(world, { ...turn, abort: false });
