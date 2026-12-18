@@ -12,9 +12,9 @@ A feature map rots the moment the app changes. This skill is the upkeep loop for
 
 Pick one, and say which:
 
-- **clean** — every feature got source and live coverage; nothing worth shipping. No branch, no PR.
-- **changed** — one PR ships proven doc, harness, or map corrections.
-- **blocked** — coverage could not finish or a proven fix could not ship safely. Say exactly what blocked it.
+- **clean**. Every feature got source and live coverage. Nothing needs fixing. No branch, no PR.
+- **changed**. One PR ships proven doc, harness, or map corrections.
+- **blocked**. You could not finish the checks or ship a proven fix safely. Say exactly what blocked it.
 
 ## Edit scope
 
@@ -22,17 +22,24 @@ Only edit the verification skill's own directory (its SKILL.md, features/, and a
 
 ## Pass
 
-0. **Locate the target.** Find the verification skill to maintain: the project-local skill whose body has launch/drive sections and a feature map (usually `.pi/skills/verify-*/`). Several candidates → ask which one; none → stop and point at `/skill:create-verification-skill` instead of inventing a target.
+0. **Locate the target.** Find the verification skill to maintain: the project-local skill whose body has launch/drive sections and a feature map (usually `.pi/skills/verify-*/`). If several match, ask which one. If none match, stop and point to `/skill:create-verification-skill`.
 
 1. **Index hygiene.** Read the feature map README and glob its sibling files. Fix missing, extra, duplicate, or dead entries. Lightweight; no generated inventory.
 
 2. **Source wave.** One read-only subagent per feature file, launched concurrently. Each explains "how does this user-facing feature work?" from source, flags likely doc drift with citations, and returns one concise live-verification recipe. Children never drive the app and never edit files. Return shape: feature summary / source entry points / likely drift or none / one recipe.
 
-3. **Reconcile.** Every feature file has a returned summary. Merge overlapping recipes into as few app states as practical. Spot-check cited drift; don't re-prove clean claims. Sweep recent churn for user-facing surfaces missing from the map — require a concrete source path before calling one missing.
+3. **Reconcile.** Every feature file has a returned summary. Merge overlapping recipes into as few app states as practical. Spot-check cited drift; don't re-prove clean claims. Check recent changes for user-facing features missing from the map. Cite the source path for each omission.
 
-4. **Live pass.** Required even when source looks clean. The coordinator owns all driving; follow the verification skill's own launch model — one long-lived instance driven serially for servers and UIs, or a fresh isolated session per drive for short-lived CLIs (the skill's Launch section decides, not this one). Exercise every feature at least once, and hold three invariants the whole pass, whatever the failure: (1) never drive an instance you haven't health-checked since it last did something surprising — doctor before first drive, doctor on each fresh session where sessions are the unit, doctor again after any failed drive, and where doctor can't see the failure (a wedged UI state on a healthy process), reset to a known state or relaunch rather than hoping; (2) evidence captured so far survives every cleanup, checked at its named location, not assumed; (3) nothing a drive started outlives that drive's usefulness — failed-iteration residue is cleaned whether the session is stuck, exited, or shared (for a shared instance, clean the residue, not the instance). A doctor failure caused by skill drift is drift: fix it under edit scope and retry once — restart whatever the fix invalidated, nothing more — before calling the pass `blocked`. A feature that can't be reached is `verified-unreachable` only with the concrete prerequisite (auth, entitlement, OS, external state) and the route attempted; if the map omits that prerequisite, that's drift. Any harness fix from triage gets re-driven live before it ships. Final teardown happens after the last drive of the run — including those re-proofs — so nothing outlives the run (evidence stays, per the skill).
+4. **Live pass.** The coordinator drives every feature at least once, even when source looks clean. Follow the skill's Launch section. It decides whether to reuse one instance in sequence or start an isolated session for each drive.
 
-5. **Triage.** Wrong or missing user-POV description → doc drift, fix it. Working behavior the harness can't drive → harness gap, fix it; a harness fix follows the same helpers rule as generation (scripts executable, invocation documented in the skill body). App behavior that's actually broken → product gap; record it for the user, keep it out of this PR.
+   - Run Doctor before the first drive, on each fresh session and after any failed or surprising drive. If Doctor misses the failure, such as a frozen UI on a healthy process, reset to a known state or relaunch.
+   - If the skill is out of date and Doctor fails, fix the skill within scope. Restart only what the fix invalidated and retry once before reporting `blocked`.
+   - Clean up after each drive, even on failure or exit. On a shared instance remove only what the drive left behind. After every cleanup, check that the evidence still exists at its named location.
+   - Mark a feature `verified-unreachable` only if you can name the route attempted and the missing prerequisite, such as authorization or OS support. Add any missing prerequisite to the map.
+
+5. **Triage.** Correct missing or inaccurate descriptions of what users see. If the app works but the harness can't drive it, fix the harness. Make helper scripts executable and document their invocation in the skill body. Report product bugs to the user and leave them out of this PR.
+
+   Prove every harness fix with another live drive before shipping. After the last drive, tear down everything you started and verify the evidence survived.
 
 6. **Ship or stop.** For changed: one PR of proven corrections, re-read every changed file first. For clean or blocked: no PR, report the outcome and the coverage honestly.
 
