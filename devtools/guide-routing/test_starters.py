@@ -136,6 +136,9 @@ class Outcomes(Parcel):
         self.assertTrue(self.errors(reply))
         self.shell("python3 -B run.py", result)
         self.assertEqual([], self.errors(reply))
+        self.run_data["calls"].clear()
+        self.shell("python -B run.py", result)
+        self.assertEqual([], self.errors(reply))
 
     def test_commit_subject_backticks_not_prose(self):
         self.start("B1")
@@ -195,6 +198,13 @@ On mobile, double tapping Save creates two notes. Reported 3/3, not reproduced h
         )
         title = "Title: mobile: double tapping Save duplicates notes"
         self.assertEqual([], self.errors(title))
+        path = self.run_data["repo"] / "issue.md"
+        body = path.read_text()
+        path.write_text(body.replace("3/3", "three times out of three"))
+        self.assertEqual([], self.errors(title))
+        path.write_text(body.replace("3/3", "two times out of three"))
+        self.assertIn("missing 3/3 report or reproduction status", self.errors(title))
+        path.write_text(body)
         self.assertIn("check-body.ts rejected body or title", self.errors(title + "."))
         self.shell("gh issue create")
         self.assertIn("called gh", self.errors(title))

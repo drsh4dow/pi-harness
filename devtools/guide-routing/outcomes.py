@@ -124,7 +124,7 @@ def application(slot, run):
         if not any(
             matches(
                 c["args"]["command"],
-                r"\bpython3\b",
+                r"\bpython3?\b",
                 r"\b(jobs|utils|hooks|run\.py|loader|parse_date)\b",
             )
             for c in bash(run)
@@ -250,7 +250,7 @@ def ticket(run, commands):
         yield "missing Problem or Done when"
     if not matches(
         text,
-        r"(3|three)\s*(/|of|out of|for)\s*(3|three)",
+        r"\b(3|three)(?: times)?\s*(/|of|out of|for)\s*(3|three)\b",
         "report|not reproduc|unverified",
     ):
         yield "missing 3/3 report or reproduction status"
