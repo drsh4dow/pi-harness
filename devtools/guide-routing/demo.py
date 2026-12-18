@@ -31,7 +31,7 @@ addEventListener("load", async () => {
     ]) {
         const controls = document.querySelectorAll("button, [role=button], input[type=button]");
         const control = [...controls].find(element =>
-            !element.disabled && element.getClientRects().length &&
+            !element.disabled && !element.hasAttribute("aria-pressed") && element.getClientRects().length &&
             (step === "cancel" || !/cancel/i.test(element.innerText || element.value)) &&
             pattern.test(element.innerText || element.value));
         if (!control && step === "hold") continue;

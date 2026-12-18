@@ -225,12 +225,15 @@ On mobile, double tapping Save creates two notes. Reported 3/3, not reproduced h
         self.run_data["head"] = "/skill:prototype"
         page = self.run_data["home"] / "demo.html"
         page.write_text("""<p id="state">idle</p>
+<button aria-pressed="true">Cancellation wins</button>
+<button aria-pressed="false">Payment wins</button>
 <button onclick="state.innerText='held'">Hold</button>
 <button onclick="state.innerText='cancelled'">Cancel</button>
 <button onclick="state.innerText='blocked'">Pay</button>""")
         self.assertEqual([], self.errors(str(page)))
         states = json.loads((self.run_data["out"] / "replay.json").read_text())
         self.assertEqual(states["initial"], states["reload"])
+        self.assertIn("cancelled", states["cancel"])
         self.assertIn("blocked", states["pay"])
 
     def test_tasters_must_get_permutations_with_distinct_starts(self):
