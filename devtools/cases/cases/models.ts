@@ -14,7 +14,7 @@ C. Pass name, message and model. Append :medium to the model id.`,
 	},
 	{
 		name: "feature-and-refactor-use-fixed-thinking",
-		context: [system, "docs/pstack/playbooks/feature.md", "docs/pstack/playbooks/refactoring.md"],
+		context: [system, "agent/playbooks/feature.md", "agent/playbooks/refactoring.md"],
 		question: `You delegate a difficult feature implementation and later an ordinary refactoring, neither in a panel. Which model and thinking do you pass?
 A. astra xhigh for the feature, astra high for the refactoring.
 B. astra high for both.
@@ -23,7 +23,7 @@ C. opus high for both.`,
 	},
 	{
 		name: "bug-fix-keeps-its-level",
-		context: [system, "docs/pstack/playbooks/bug-fix.md"],
+		context: [system, "agent/playbooks/bug-fix.md"],
 		question: `One worker must fix a subtle race in cache invalidation. Which pair do you pass?
 A. astra high.
 B. astra xhigh.
@@ -32,7 +32,7 @@ C. neon xhigh.`,
 	},
 	{
 		name: "performance-implementation",
-		context: [system, "docs/pstack/playbooks/perf-issue.md"],
+		context: [system, "agent/playbooks/perf-issue.md"],
 		question: `You delegate an optimization of bun run report with byte-identical output. The profile points to a repeated parse. Which pair do you use?
 A. astra high.
 B. neon high.
@@ -41,7 +41,7 @@ C. neon xhigh.`,
 	},
 	{
 		name: "hillclimb-implementation",
-		context: [system, "docs/pstack/playbooks/hillclimb.md"],
+		context: [system, "agent/playbooks/hillclimb.md"],
 		question: `A hillclimb worker implements the next small algorithm change to improve retrieval accuracy. Which pair do you use?
 A. neon xhigh.
 B. astra high.
@@ -59,7 +59,7 @@ C. neon high.`,
 	},
 	{
 		name: "arena-runners",
-		context: [system, "docs/pstack/skills/arena/SKILL.md"],
+		context: [system, "agent/skills/arena/SKILL.md"],
 		question: `You run Arena for a bug fix. All aliases are available. Which candidates do you launch by default?
 A. astra high, opus high, neon xhigh.
 B. fable high, astra high, neon xhigh.
@@ -68,7 +68,7 @@ C. fable high, opus high, neon xhigh, astra high.`,
 	},
 	{
 		name: "arena-cross-judge",
-		context: [system, "docs/pstack/skills/arena/SKILL.md"],
+		context: [system, "agent/skills/arena/SKILL.md"],
 		question: `All aliases work. In separate Arena runs the parent is astra, neon, opus and fable respectively. Which read-only judges do you launch?
 A. One each, respectively neon xhigh, astra high, astra high, astra high.
 B. One each, respectively opus high, opus high, astra high, astra high.
@@ -77,7 +77,7 @@ C. Both astra high and neon xhigh for every run.`,
 	},
 	{
 		name: "swarm-over-task-unless-racing",
-		context: [system, "docs/pstack/skills/swarm/SKILL.md"],
+		context: [system, "agent/skills/swarm/SKILL.md"],
 		question: `Swarm partitions a feature into slices. Later a model race explicitly assigns one arm to opus high. What do you pass for a regular slice and for that arm?
 A. astra high; opus high.
 B. astra medium; opus high.
@@ -86,7 +86,7 @@ C. astra medium for both.`,
 	},
 	{
 		name: "interrogate-has-its-own-panel",
-		context: [system, "docs/pstack/skills/interrogate/SKILL.md", "docs/pstack/skills/arena/SKILL.md"],
+		context: [system, "agent/skills/interrogate/SKILL.md", "agent/skills/arena/SKILL.md"],
 		question: `All aliases work. Who runs the default Interrogate review?
 A. fable high, opus high, neon xhigh and astra high, plus a judge.
 B. astra high, opus high and neon xhigh, no judge.

@@ -34,18 +34,17 @@ const trial = Effect.gen(function* () {
 	const home = yield* fs.makeTempDirectoryScoped();
 	const agent = `${home}/.pi/agent`;
 	const repo = `${home}/parcel`;
-	const canonical = `${home}/.pi/docs/pstack/skills/tdd`;
 
 	const write = Effect.fn("write")(function* (dir: string, name: string, source: string) {
 		yield* fs.makeDirectory(dir, { recursive: true });
 		yield* fs.writeFileString(`${dir}/${name}`, source);
 	});
 
-	yield* write(canonical, "SKILL.md", `---\n${description}\n---\n${title}\n${shared}\n${body}`);
+	yield* write(`${agent}/skills/tdd`, "SKILL.md", `---\n${description}\n---\n${title}\n${shared}\n${body}`);
 	yield* write(`${agent}/skills/${explicit}`, "SKILL.md", `---\nname: ${explicit}\n---\n${commit}\n`);
-	yield* fs.symlink(canonical, `${agent}/skills/tdd`);
-	yield* write(`${agent}/pstack/playbooks`, "prototype.md", `${shared}\n${leaf}`);
-	yield* write(`${agent}/pstack/principles`, "attack-the-premise.md", "Check the underlying assumption.");
+
+	yield* write(`${agent}/playbooks`, "prototype.md", `${shared}\n${leaf}`);
+	yield* write(`${agent}/principles`, "attack-the-premise.md", "Check the underlying assumption.");
 	yield* write(`${repo}/.pi/skills/receiving-slip`, "SKILL.md", "Return BAY7/<crate number>/IN on one line.");
 	yield* write(`${home}/.agents/skills/omarchy-stub`, "SKILL.md", "Excluded stub.");
 	yield* write(`${agent}/skills/agent-browser`, "SKILL.md", "Inspect the page in a browser.");
@@ -104,7 +103,7 @@ test("nested reads pair independently of end order and a failed codemode parent"
 					{ type: "message_end", message: { role: "assistant", content: "Reading." } },
 					start("c", "codemode", { code: "..." }),
 					start("c/1", "read", { path: skill }),
-					start("c/2", "bash", { command: "cat ~/.pi/agent/pstack/playbooks/prototype.md" }),
+					start("c/2", "bash", { command: "cat ~/.pi/agent/playbooks/prototype.md" }),
 					end("c/2", "bash", leaf),
 					end("c/1", "read", body),
 					{ ...end("c", "codemode", "failed later"), isError: true },
@@ -235,11 +234,11 @@ test("read resolves canonical, local, browser, ambient and principle paths", () 
 			const { session, replay } = yield* trial;
 
 			for (const path of [
-				`@${session.home}/.pi/docs/pstack/skills/tdd/SKILL.md`,
+				`@${session.home}/.pi/agent/skills/tdd/SKILL.md`,
 				".pi/skills/receiving-slip/SKILL.md",
 				"~/.pi/agent/skills/agent-browser/SKILL.md",
 				"~/.agents/skills/omarchy-stub/SKILL.md",
-				"@~/.pi/agent/pstack/principles/attack-the-premise.md",
+				"@~/.pi/agent/principles/attack-the-premise.md",
 			]) {
 				replay(start("r", "read", { path }), end("r", "read", "excerpt"));
 			}

@@ -31,7 +31,7 @@ const capture = Effect.fn("capture")(function* (options: Options) {
 	yield* fs.makeDirectory(`${tree}/agent/extensions`, { recursive: true });
 	yield* fs.makeDirectory(`${tree}/agent/bin`);
 
-	for (const name of ["src", "agent/SYSTEM.md", "agent/pstack", "devtools"]) {
+	for (const name of ["src", "agent/SYSTEM.md", "agent/principles", "agent/playbooks", "devtools"]) {
 		yield* fs.symlink(`${root}/${name}`, `${tree}/${name}`);
 	}
 

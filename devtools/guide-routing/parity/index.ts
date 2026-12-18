@@ -34,7 +34,7 @@ const roster = Effect.fn("roster")(
 		const keys = Arr.map(skills, (name) => `skill:${name}`);
 
 		for (const kind of ["playbook", "principle"]) {
-			const files = yield* markdownFilesIn(`${home}/.pi/agent/pstack/${kind}s`);
+			const files = yield* markdownFilesIn(`${home}/.pi/agent/${kind}s`);
 
 			keys.push(...Arr.map(files, ({ name }) => `${kind}:${name}`));
 		}

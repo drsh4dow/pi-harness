@@ -5,8 +5,8 @@ const rust = `${templates}/rust`;
 export const manifests = [
 	"nx.json",
 	"package.json",
-	"docs/pstack/scripts/package.json",
-	"docs/pstack/skills/statechart/scripts/package.json",
+	"agent/scripts/package.json",
+	"agent/skills/statechart/scripts/package.json",
 	`${framework}/nx.json`,
 	`${framework}/examples/alchemy/nx.json`,
 	`${framework}/examples/alchemy/package.json`,

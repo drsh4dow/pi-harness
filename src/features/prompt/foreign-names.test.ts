@@ -33,7 +33,14 @@ test("Cursor tools and paths are foreign, but installed pstack workflows are not
 	expect(Arr.map(hitsIn("f.md", text), Str.slice(0, 7))).toEqual(["f.md:1:", "f.md:4:", "f.md:5:"]);
 });
 
-const promptFolders = ["docs/pstack", "agent/skills", "agent/instructions", "agent/references", "src/features"];
+const promptFolders = [
+	"agent/principles",
+	"agent/playbooks",
+	"agent/skills",
+	"agent/instructions",
+	"agent/references",
+	"src/features",
+];
 
 const isPromptFile = (file: string) => Str.endsWith(".md")(file) && !Str.includes("node_modules")(file);
 
@@ -59,7 +66,7 @@ const hitsUnder = Effect.fn("hitsUnder")(function* (root: string) {
 
 const scratch = scratchFolder("foreign-names-test");
 
-test("scan reference trees and canonical pstack sources", () =>
+test("scan reference trees and playbooks", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -68,15 +75,15 @@ test("scan reference trees and canonical pstack sources", () =>
 			yield* fs.writeFileString(`${scratch}/agent/references/example.md`, "Spawn a `Task` per angle.");
 			yield* fs.writeFileString(`${scratch}/agent/references/example/notes.md`, "Ask with AskQuestion.");
 
-			yield* fs.makeDirectory(`${scratch}/docs/pstack/playbooks`, { recursive: true });
-			yield* fs.writeFileString(`${scratch}/docs/pstack/playbooks/work.md`, "Use `watch`.\nStart `/loop 1h`.");
+			yield* fs.makeDirectory(`${scratch}/agent/playbooks`, { recursive: true });
+			yield* fs.writeFileString(`${scratch}/agent/playbooks/work.md`, "Use `watch`.\nStart `/loop 1h`.");
 
 			const hits = yield* hitsUnder(`${scratch}/`);
 
 			expect(Arr.map(hits, Str.replace(/: .*$/u, ""))).toEqual([
+				"agent/playbooks/work.md:2",
 				"agent/references/example.md:1",
 				"agent/references/example/notes.md:1",
-				"docs/pstack/playbooks/work.md:2",
 			]);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));

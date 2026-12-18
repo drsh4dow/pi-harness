@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Prototype
 
-A prototype is **throwaway code that answers a question**. The question decides the shape. Follow the [Prototype playbook](../../pstack/playbooks/prototype.md). No decision means no prototype. Route to [Feature](../../pstack/playbooks/feature.md).
+A prototype is **throwaway code that answers a question**. The question decides the shape. Follow the [Prototype playbook](../../playbooks/prototype.md). No decision means no prototype. Route to [Feature](../../playbooks/feature.md).
 
 ## Pick a branch
 

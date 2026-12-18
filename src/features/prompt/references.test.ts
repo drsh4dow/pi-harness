@@ -17,9 +17,8 @@ import { indexes } from "./indexes.ts";
 const harness = Bun.fileURLToPath(new URL("../../..", import.meta.url));
 
 const promptFolders = [
-	"docs/pstack/principles",
-	"docs/pstack/playbooks",
-	"docs/pstack/references",
+	"agent/principles",
+	"agent/playbooks",
 	"agent/skills",
 	"agent/instructions",
 	"agent/references",
@@ -103,7 +102,7 @@ const harnessPathOf = (path: string): ReadonlyArray<string> => {
 		return [resolveRepoPath(Str.slice(6)(bare))];
 	}
 
-	return /^(?:playbooks|principles)\/[a-z0-9-]+\.md$/u.test(bare) ? [`docs/pstack/${bare}`] : [];
+	return /^(?:playbooks|principles)\/[a-z0-9-]+\.md$/u.test(bare) ? [`agent/${bare}`] : [];
 };
 
 const isPathLike = (target: string) => !/^(?:[a-z]+:|#|~)|[<[]/u.test(target) && /[./]/u.test(target);
@@ -137,7 +136,7 @@ const referencesOnLine = (file: string, line: string, at: string): ReadonlyArray
 	return [
 		...skillsOnLine(line, at),
 		...Arr.map([...groups(principle, line), ...groups(namedPrinciple, line)], ({ name = "" }) =>
-			path(`docs/pstack/principles/${name}.md`),
+			path(`agent/principles/${name}.md`),
 		),
 		...Arr.flatMap(groups(section, line), ({ title = "", path: target = "" }) =>
 			Arr.map(harnessPathOf(target), (resolved): Reference => ({ at, kind: "section", title, path: resolved })),
@@ -295,8 +294,8 @@ test("the guide indexes list each principle and playbook once by filename with i
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 			const system = yield* fs.readFileString(`${harness}agent/SYSTEM.md`);
-			const principles = yield* fs.readDirectory(`${harness}docs/pstack/principles`);
-			const playbooks = yield* fs.readDirectory(`${harness}docs/pstack/playbooks`);
+			const principles = yield* fs.readDirectory(`${harness}agent/principles`);
+			const playbooks = yield* fs.readDirectory(`${harness}agent/playbooks`);
 
 			const slice = yield* indexes(`${harness}agent`);
 			const entries = Arr.filter(linesOf(slice), (line) => /^[a-z0-9-]+: \S/u.test(line));
@@ -312,6 +311,8 @@ test("the guide indexes list each principle and playbook once by filename with i
 			);
 			expect(principles).toHaveLength(24);
 			expect(playbooks).toHaveLength(22);
+			expect(slice).toContain('/agent/principles">');
+			expect(slice).toContain('/agent/playbooks">');
 			expect(listedIn(slice)).toEqual(expected);
 			expect(entries).toHaveLength(expected.size);
 			expect(slice).toContain("sequence-verifiable-units: Apply to multi-step work");
@@ -330,14 +331,14 @@ test("a missing skill, principle, path, section or ADR is a hit, and so is a vis
 
 			expect(found).toEqual([
 				"agent/instructions/plan.md:1: routes to hidden, which the model never sees",
-				"agent/instructions/plan.md:1: no file docs/pstack/principles/gone.md",
+				"agent/instructions/plan.md:1: no file agent/principles/gone.md",
 				"agent/instructions/plan.md:2: no file features/x.md",
-				"agent/instructions/plan.md:3: docs/pstack/playbooks/kept.md has no section Stacks",
-				"agent/instructions/plan.md:3: docs/pstack/playbooks/kept.md has no section Siz",
+				"agent/instructions/plan.md:3: agent/playbooks/kept.md has no section Stacks",
+				"agent/instructions/plan.md:3: agent/playbooks/kept.md has no section Siz",
 				"agent/instructions/plan.md:4: no skill install-thing",
 				"agent/instructions/plan.md:5: no ADR 9999",
 				"agent/instructions/plan.md:5: no ADR 9998",
-				"agent/instructions/plan.md:7: no file docs/pstack/principles/missing.md",
+				"agent/instructions/plan.md:7: no file agent/principles/missing.md",
 				"agent/skills/hidden/SKILL.md:6: no skill gone",
 			]);
 		}).pipe(Effect.provide(NodeServices.layer)),

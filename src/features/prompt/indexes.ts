@@ -11,7 +11,7 @@ import { attribute, cue } from "./xml.ts";
 const describe = Schema.decodeUnknownEffect(Schema.Struct({ description: Schema.NonEmptyString }));
 
 const index = Effect.fn("index")(function* (agentDir: string, kind: "principles" | "playbooks") {
-	const dir = `${agentDir}/pstack/${kind}`;
+	const dir = `${agentDir}/${kind}`;
 	const files = yield* markdownFilesIn(dir);
 
 	const rows = yield* Effect.forEach(

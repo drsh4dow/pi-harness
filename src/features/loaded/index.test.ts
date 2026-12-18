@@ -88,8 +88,8 @@ const agentDir = `${scratch}/agent`;
 
 const skillPath = `${agentDir}/skills/tdd/SKILL.md`;
 
-const principlePath = `${agentDir}/pstack/principles/build-the-lever.md`;
-const playbookPath = `${agentDir}/pstack/playbooks/bug-fix.md`;
+const principlePath = `${agentDir}/principles/build-the-lever.md`;
+const playbookPath = `${agentDir}/playbooks/bug-fix.md`;
 
 const extensionPath = `${agentDir}/extensions/model.ts`;
 
@@ -97,8 +97,8 @@ const agentFolder = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
 
 	yield* fs.makeDirectory(`${agentDir}/skills/tdd`, { recursive: true });
-	yield* fs.makeDirectory(`${agentDir}/pstack/principles`, { recursive: true });
-	yield* fs.makeDirectory(`${agentDir}/pstack/playbooks`, { recursive: true });
+	yield* fs.makeDirectory(`${agentDir}/principles`, { recursive: true });
+	yield* fs.makeDirectory(`${agentDir}/playbooks`, { recursive: true });
 	yield* fs.makeDirectory(`${agentDir}/extensions`, { recursive: true });
 	yield* fs.writeFileString(skillPath, `---\nname: tdd\n---\n\n# TDD\n\n${lines("tdd")}\n`);
 	yield* fs.writeFileString(principlePath, `# Lever\n\n${lines("lever")}\n`);

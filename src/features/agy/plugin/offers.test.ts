@@ -36,15 +36,15 @@ test("each root SessionStart replaces the owner-only receipt with just the injec
 			const stdin = yield* encode({ ...recordedPayloads.SessionStart, cwd });
 
 			yield* fs.writeFileString(system, preamble);
-			yield* fs.makeDirectory(`${cwd}/pstack/principles`, { recursive: true });
-			yield* fs.makeDirectory(`${cwd}/pstack/playbooks`, { recursive: true });
+			yield* fs.makeDirectory(`${cwd}/principles`, { recursive: true });
+			yield* fs.makeDirectory(`${cwd}/playbooks`, { recursive: true });
 
 			for (const guide of [
 				"principles/test-behavior-not-implementation",
 				"principles/sequence-verifiable-units",
 				"playbooks/prototype",
 			]) {
-				const file = `${cwd}/pstack/${guide}.md`;
+				const file = `${cwd}/${guide}.md`;
 
 				yield* fs.writeFileString(file, "---\ndescription: A real cue.\n---\nPrivate body.");
 			}
@@ -74,7 +74,7 @@ test("each root SessionStart replaces the owner-only receipt with just the injec
 			});
 
 			yield* fs.writeFileString(system, "Changed.");
-			yield* fs.writeFileString(`${cwd}/pstack/playbooks/prototype.md`, "---\ndescription: New cue.\n---\n");
+			yield* fs.writeFileString(`${cwd}/playbooks/prototype.md`, "---\ndescription: New cue.\n---\n");
 
 			const next = yield* start;
 			const second = yield* Effect.flatMap(fs.readFileString(path), decode);

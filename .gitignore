@@ -4,7 +4,9 @@
 !/agent/instructions/
 !/agent/skills/
 !/agent/worker.md
-!/agent/pstack
+!/agent/principles/
+!/agent/playbooks/
+!/agent/scripts/
 !/agent/themes/
 !/agent/references/
 !/agent/prompts/

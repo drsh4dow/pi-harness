@@ -25,8 +25,8 @@ export const loadGuideIndex = Effect.fn("loadGuideIndex")(function* ({
 	readonly skills: ReadonlyArray<MarkdownFile>;
 }) {
 	const [principles, playbooks] = yield* Effect.all([
-		markdownFilesIn(`${agentDir}/pstack/principles`),
-		markdownFilesIn(`${agentDir}/pstack/playbooks`),
+		markdownFilesIn(`${agentDir}/principles`),
+		markdownFilesIn(`${agentDir}/playbooks`),
 	]);
 
 	const guides = yield* readGuides([

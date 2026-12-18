@@ -1,8 +1,8 @@
 devtools/oxlint/anti-slop/vendor/eslint-stylistic/padding-line-between-statements.ts 6647 vendored anti-slop copy that changes only through its upstream install script, until 2027-03-08
-docs/pstack/scripts/watch-pr/github.ts 6411 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
-docs/pstack/scripts/watch-pr/policy.ts 6352 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
-docs/pstack/skills/statechart/scripts/lean/Extract.lean 14598 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
-docs/pstack/skills/statechart/scripts/test/chart.test.ts 10259 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
-docs/pstack/skills/statechart/scripts/test/cli.test.ts 12853 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
-docs/pstack/skills/statechart/scripts/test/lean-live.test.ts 9250 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
-docs/pstack/skills/statechart/scripts/test/lean-steps.test.ts 5364 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
+agent/scripts/watch-pr/github.ts 6411 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
+agent/scripts/watch-pr/policy.ts 6352 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
+agent/skills/statechart/scripts/lean/Extract.lean 14598 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
+agent/skills/statechart/scripts/test/chart.test.ts 10259 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
+agent/skills/statechart/scripts/test/cli.test.ts 12853 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
+agent/skills/statechart/scripts/test/lean-live.test.ts 9250 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
+agent/skills/statechart/scripts/test/lean-steps.test.ts 5364 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
