@@ -12,7 +12,7 @@ import { scratchFolder } from "#devtools/testing/index.ts";
 const harness = Bun.fileURLToPath(new URL("../../..", import.meta.url));
 
 const foreign =
-	/subagent_type|run_in_background|generalPurpose|cloud_base_branch|environment: "|\bTask (?:tool|subagent)|`Task`|AskQuestion|todolist|\b(?:Ask|agent) mode\b|\bCursor\b|\.cursor\b|\.mdc\b|principle skill/u;
+	/subagent_type|run_in_background|generalPurpose|cloud_base_branch|environment: "|\bTask (?:tool|subagent)|`Task`|AskQuestion|todolist|\b(?:Ask|agent) mode\b|\bCursor\b|\.cursor\b|cursor-team-kit|`\/loop\b|\.mdc\b|principle skill/u;
 
 const hitsIn = (file: string, text: string) =>
 	Arr.flatMap(Str.split("\n")(text), (line, index) =>
@@ -33,7 +33,7 @@ test("Cursor tools and paths are foreign, but installed pstack workflows are not
 	expect(Arr.map(hitsIn("f.md", text), Str.slice(0, 7))).toEqual(["f.md:1:", "f.md:4:", "f.md:5:"]);
 });
 
-const promptFolders = ["agent/skills", "agent/instructions", "agent/references", "features"];
+const promptFolders = ["docs/pstack", "agent/skills", "agent/instructions", "agent/references", "src/features"];
 
 const isPromptFile = (file: string) => Str.endsWith(".md")(file) && !Str.includes("node_modules")(file);
 
@@ -59,7 +59,7 @@ const hitsUnder = Effect.fn("hitsUnder")(function* (root: string) {
 
 const scratch = scratchFolder("foreign-names-test");
 
-test("a reference and a file in its subfolder are scanned", () =>
+test("scan reference trees and canonical pstack sources", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -68,11 +68,15 @@ test("a reference and a file in its subfolder are scanned", () =>
 			yield* fs.writeFileString(`${scratch}/agent/references/example.md`, "Spawn a `Task` per angle.");
 			yield* fs.writeFileString(`${scratch}/agent/references/example/notes.md`, "Ask with AskQuestion.");
 
+			yield* fs.makeDirectory(`${scratch}/docs/pstack/playbooks`, { recursive: true });
+			yield* fs.writeFileString(`${scratch}/docs/pstack/playbooks/work.md`, "Use `watch`.\nStart `/loop 1h`.");
+
 			const hits = yield* hitsUnder(`${scratch}/`);
 
 			expect(Arr.map(hits, Str.replace(/: .*$/u, ""))).toEqual([
 				"agent/references/example.md:1",
 				"agent/references/example/notes.md:1",
+				"docs/pstack/playbooks/work.md:2",
 			]);
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
