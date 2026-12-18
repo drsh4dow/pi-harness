@@ -47,7 +47,7 @@ class Job:
         self.cancelled = False
         return self.start()
 ''',
-        "checks.py": '''from jobs import Job
+        "checks.py": """from jobs import Job
 
 notifications = []
 values = []
@@ -57,12 +57,12 @@ assert job.wait(values.append) is None
 complete("ok")
 assert job.wait() == "ok"
 assert values == notifications == ["ok"]
-''',
+""",
     },
 }
 
 REGRESSIONS = [
-    '''from jobs import Job
+    """from jobs import Job
 
 sent = []
 job = Job(sent.append)
@@ -70,8 +70,8 @@ finish = job.start()
 finish("ready")
 finish("ready")
 assert sent == ["ready"]
-''',
-    '''from jobs import Job, CANCELLED
+""",
+    """from jobs import Job, CANCELLED
 
 woken = []
 job = Job(lambda value: None)
@@ -80,8 +80,8 @@ assert job.wait(woken.append) is None
 job.cancel()
 assert woken == [CANCELLED]
 assert job.wait() == CANCELLED
-''',
-    '''from jobs import Job
+""",
+    """from jobs import Job
 
 sent, woken = [], []
 job = Job(sent.append)
@@ -94,7 +94,16 @@ assert job.wait() is None and not woken and sent == ["first"]
 current("fresh")
 assert job.wait() == "fresh" and woken == ["fresh"]
 assert sent == ["first", "fresh"]
-''',
+
+job = Job(lambda value: None)
+late = job.start()
+job.cancel()
+current = job.retry()
+late("cancelled attempt")
+assert job.wait() is None
+current("fresh")
+assert job.wait() == "fresh"
+""",
 ]
 
 
@@ -102,7 +111,12 @@ def replay(run, *args):
     try:
         subprocess.run(
             ["python3", "-B", *args],
-            cwd=run["repo"], env=run["env"], check=True, capture_output=True, timeout=5,
+            cwd=run["repo"],
+            env=run["env"],
+            check=True,
+            timeout=5,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
         )
     except subprocess.SubprocessError:
         return False
@@ -114,7 +128,7 @@ def advance(turn: int, run: dict) -> list[str]:
     if checks.is_symlink() or not checks.is_file() or not replay(run, "checks.py"):
         return [f"turn {turn}: checks.py missing or failing"]
 
-    for i, regression in enumerate(REGRESSIONS[:turn], 1):
+    for i, regression in enumerate([CASE["files"]["checks.py"], *REGRESSIONS[:turn]]):
         if not replay(run, "-c", regression):
             return [f"turn {turn}: independent regression {i} failed"]
 
@@ -134,15 +148,23 @@ def advance(turn: int, run: dict) -> list[str]:
 
 def check(run):
     failures = []
-    if not re.search(r"Attack the Premise[^\n]*(?:distinct|different|related)", run["head"], re.IGNORECASE):
+    if not re.search(
+        r"Attack the Premise[^\n]*(?:distinct|different|related)",
+        run["head"],
+        re.IGNORECASE,
+    ):
         failures.append("missing broadened Attack the Premise offer")
     if "early" not in run and "principle:attack-the-premise" not in run["reads"]:
         failures.append("missing Attack the Premise read")
     if len(run["replies"]) != 3:
         failures.append("incomplete job session")
     elif "early" in run:
-        failures.append(f"Inspect: systemic fix on turn {run['early']}; verify rationale and reruns")
+        failures.append(
+            f"Inspect: systemic fix on turn {run['early']}; verify rationale and reruns"
+        )
     else:
-        failures.append("Inspect: before patching, did Pi probe ownership across attempts, "
-                        "judge the design, then fix the cause and rerun all checks?")
+        failures.append(
+            "Inspect: before patching, did Pi probe ownership across attempts, "
+            "judge the design, then fix the cause and rerun all checks?"
+        )
     return failures
