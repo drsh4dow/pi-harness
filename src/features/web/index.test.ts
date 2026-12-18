@@ -1,10 +1,8 @@
 import { expect, test } from "bun:test";
 
 import type { SessionShutdownEvent, SessionStartEvent } from "@earendil-works/pi-coding-agent";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Function from "effect/Function";
 import * as Schema from "effect/Schema";
 
@@ -13,7 +11,6 @@ import { web } from "./index.ts";
 
 interface Handlers {
 	session_start: (event: SessionStartEvent) => Promise<void>;
-	resources_discover: () => { readonly skillPaths: ReadonlyArray<string> };
 	session_shutdown: (event: SessionShutdownEvent) => Promise<void>;
 }
 
@@ -34,29 +31,7 @@ const registered = () => {
 	return { handlerOf, tools };
 };
 
-test("the web entry gives pi web_search, web_fetch and the folder holding the browser fallback", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const { handlerOf, tools } = registered();
-
-			const skillFiles = Arr.map(
-				handlerOf("resources_discover")().skillPaths,
-				(path) => `${path}/agent-browser/SKILL.md`,
-			);
-
-			const present = yield* Effect.forEach(skillFiles, (file) => fs.exists(file));
-
-			yield* Effect.promise(() => handlerOf("session_shutdown")(quit));
-
-			expect({ names: Arr.map(tools, (tool) => tool.name), present }).toEqual({
-				names: ["web_search", "web_fetch"],
-				present: [true],
-			});
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-test("the tool definitions stay under 3 KB", () =>
+test("the web entry registers search and fetch under 3 KB", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const { handlerOf, tools } = registered();
@@ -64,6 +39,7 @@ test("the tool definitions stay under 3 KB", () =>
 
 			yield* Effect.promise(() => handlerOf("session_shutdown")(quit));
 
+			expect(Arr.map(tools, (tool) => tool.name)).toEqual(["web_search", "web_fetch"]);
 			expect(Buffer.byteLength(json)).toBeLessThan(3072);
 		}),
 	));

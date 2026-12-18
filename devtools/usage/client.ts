@@ -17,14 +17,13 @@ const root = Str.replace(/\/devtools\/usage$/u, "")(import.meta.dirname);
 
 const guideFolders = [
 	["agent/skills", "skill"],
-	["src/features/web", "skill"],
 	["docs/pstack/playbooks", "playbook"],
 	["docs/pstack/principles", "principle"],
 	["agent/playbooks", "playbook"],
 	["agent/principles", "principle"],
 ] as const;
 
-const history = [...guideFolders, ["docs/pstack/skills", "skill"]] as const;
+const history = [...guideFolders, ["src/features/web", "skill"], ["docs/pstack/skills", "skill"]] as const;
 
 const gitInRoot = (args: ReadonlyArray<string>) => Effect.option(git({ args: ["-C", root, ...args] }));
 

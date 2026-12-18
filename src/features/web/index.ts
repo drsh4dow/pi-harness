@@ -10,15 +10,12 @@ import { webLayer } from "#src/client/web/index.ts";
 import { chargesInSession } from "./charges.ts";
 import { webTools } from "./tools.ts";
 
-export const skillPaths = [import.meta.dirname];
-
 export const web =
 	(env: Readonly<Record<string, string | undefined>>) =>
 	(
 		pi: Pick<ExtensionAPI, "registerTool" | "appendUsage"> & {
 			readonly on: {
 				(event: "session_start", handler: (event: SessionStartEvent) => Promise<void>): void;
-				(event: "resources_discover", handler: () => { readonly skillPaths: Array<string> }): void;
 				(event: "session_shutdown", handler: (event: SessionShutdownEvent) => Promise<void>): void;
 			};
 		},
@@ -35,6 +32,5 @@ export const web =
 		}
 
 		pi.on("session_start", () => runtime.run(Effect.flatMap(Store, ({ prune }) => prune)));
-		pi.on("resources_discover", () => ({ skillPaths }));
 		pi.on("session_shutdown", () => runtime.dispose());
 	};

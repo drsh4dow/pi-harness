@@ -11,8 +11,8 @@ test("event hit rates cover only skills the usage report can detect", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const root = `${import.meta.dirname}/../..`;
-			const files = yield* Effect.forEach([`${root}/agent/skills`, `${root}/src/features/web`], skillFilesIn);
-			const names = new Set(Arr.map(Arr.flatten(files), ({ name }) => name));
+			const files = yield* skillFilesIn(`${root}/agent/skills`);
+			const names = new Set(Arr.map(files, ({ name }) => name));
 
 			expect(Arr.filter(guideEvents, ({ guide }) => !names.has(guide))).toEqual([]);
 		}).pipe(Effect.provide(NodeServices.layer)),

@@ -15,7 +15,7 @@ const shipped = Effect.gen(function* () {
 		cwd,
 		agentDir,
 		includeDefaults: true,
-		skillPaths: [`${cwd}/src/features/web`],
+		skillPaths: [],
 	});
 
 	return yield* loadGuideIndex({

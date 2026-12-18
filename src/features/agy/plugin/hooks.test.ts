@@ -16,7 +16,6 @@ import { type HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput
 import { stageAgyContext } from "#src/client/pi/index.ts";
 import { ContextLabel, type Loaded } from "#src/features/loaded/index.ts";
 import { agySkillEnv } from "#src/features/prompt/index.ts";
-import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 import { agyHook } from "./index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
@@ -385,7 +384,6 @@ const decodeContext = Schema.decodeEffect(Schema.fromJsonString(ContextLabel));
 test("PostToolUse labels user, project and web skills and pstack guides, ignoring retired folders", () =>
 	runTest(
 		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
 			const world = yield* worldOf("post");
 			const socket = `${scratch}/post.sock`;
 			const lines = yield* fakeHc({ socket, reply: '{"result":{"address":"t1"}}' });
@@ -409,10 +407,11 @@ test("PostToolUse labels user, project and web skills and pstack guides, ignorin
 			const skill = `${world.agentDir}/skills/tdd/SKILL.md`;
 			const read = { name: "read_file", args: { Path: skill } };
 			const skillRead = numbered(agentFiles["skills/tdd/SKILL.md"]);
-			const webFolder = yield* Effect.fromOption(Arr.head(webSkillPaths));
-			const webSkill = `${webFolder}/agent-browser/SKILL.md`;
-			const webSkillText = yield* fs.readFileString(webSkill);
+			const webSkill = `${world.agentDir}/skills/agent-browser/SKILL.md`;
+			const webSkillText = bodyOf("agent-browser");
 			const webSkillRead = numbered(webSkillText);
+
+			yield* writeFile(webSkill, webSkillText);
 
 			const answers = yield* Effect.all([
 				session.post(commandOf("echo hello"), bodyOf("retired")),
