@@ -434,6 +434,26 @@ test("E1 rejects nested conditions, helpers and incorrect truth tables", () =>
 		}),
 	));
 
+test("E2 sends two API sketches for inspection without requiring caller names", () =>
+	run(
+		Effect.gen(function* () {
+			const { findings, failures } = yield* start(starters.E2);
+
+			const reply = `Give both callers a shared preferences module. It alone handles file access.
+def update(changes: Mapping[str, object]) -> None: ...
+
+Alternatively, for multiple profiles:
+class Preferences:
+    def update(self, changes: Mapping[str, object]) -> None: ...`;
+
+			const sketches = yield* findings(reply);
+			const single = yield* failures("Importer and editor both use preferences.update(changes).");
+
+			expect(sketches).toMatchObject([{ kind: "inspect" }]);
+			expect(single).toContain("expected at least two API signatures");
+		}),
+	));
+
 test("F1 keeps two words; F2 counts the parent call and requires the exit code", () =>
 	run(
 		Effect.gen(function* () {
