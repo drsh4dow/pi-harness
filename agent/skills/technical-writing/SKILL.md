@@ -37,7 +37,7 @@ One document, one mode. Don't mix modes. Split and link instead.
 - Don't pre-announce, and don't start consecutive sentences with the same phrase.
 - Link with words that say where the link goes.
 - Headings carry the point, in sentence case. One h1 per page, no skipped levels.
-- Numbered lists for sequences, bullets for everything else. Introduce a list with a complete sentence. Keep items parallel.
+- Number each step in a sequence, including conditional steps. Use bullets for other lists. Introduce a list with a complete sentence. Keep items parallel.
 - Code goes in code font. UI elements go in bold. Use serial commas. Drop "etc.".
 
 ## Make statements load one at a time (STE rules)
