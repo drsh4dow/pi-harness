@@ -70,12 +70,21 @@ class BriefUnreadable extends Schema.TaggedError<BriefUnreadable, { readonly bra
 	{ file: Schema.String, why: Schema.String },
 ) {}
 
+const SkillRef = Schema.Struct({
+	kind: Schema.Literal("skill"),
+	name: Schema.NonEmptyString,
+	path: Schema.NonEmptyString,
+});
+
 const AgyContext = Schema.Struct({
-	cwd: Schema.String,
-	shared: Schema.String,
-	appendSystemPrompt: Schema.String,
-	contextFiles: Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.String })),
-	skills: Schema.optional(Schema.String),
+	cwd: Schema.NonEmptyString,
+	role: Schema.Literal("worker"),
+	level: Schema.Literals([2, 3]),
+	readOnly: Schema.Boolean,
+	brief: Schema.NonEmptyString,
+	preamble: Schema.NonEmptyString,
+	section: Schema.optional(Schema.NonEmptyString),
+	skillRefs: Schema.Array(SkillRef),
 });
 
 const contextJson = Schema.fromJsonString(AgyContext);
@@ -86,13 +95,21 @@ export const stageAgyContext = Effect.fn("stageAgyContext")(function* (brief: st
 	yield* writeAtomic({ path: agyContextPath(brief), text, mode: ownerOnly });
 });
 
-export const readAgyContext = Effect.fn("readAgyContext")(function* (brief: string, cwd: string) {
-	const fs = yield* FileSystem.FileSystem;
-	const file = agyContextPath(brief);
-	const context = yield* Effect.flatMap(fs.readFileString(file), Schema.decodeEffect(contextJson));
+type WorkerTarget = Pick<typeof AgyContext.Type, "brief" | "cwd" | "level" | "readOnly">;
 
-	if (context.cwd !== cwd) {
-		return yield* BriefUnreadable.make({ file, why: `expected ${cwd}, found ${context.cwd}` });
+export const readAgyContext = Effect.fn("readAgyContext")(function* (target: WorkerTarget) {
+	const fs = yield* FileSystem.FileSystem;
+	const file = agyContextPath(target.brief);
+	const text = yield* fs.readFileString(file);
+	const context = yield* Schema.decodeEffect(contextJson)(text);
+
+	for (const key of ["brief", "cwd", "level", "readOnly"] as const) {
+		if (context[key] !== target[key]) {
+			return yield* BriefUnreadable.make({
+				file,
+				why: `expected ${key} ${String(target[key])}, found ${String(context[key])}`,
+			});
+		}
 	}
 
 	return context;

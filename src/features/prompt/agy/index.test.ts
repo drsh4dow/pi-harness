@@ -1,9 +1,9 @@
 import { beforeAll, expect, test } from "bun:test";
 
-import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { run, scratchFolder } from "#devtools/testing/index.ts";
@@ -17,6 +17,8 @@ const agentDir = `${dir}/agent`;
 const cwd = `${dir}/project`;
 const brief = `${dir}/sessions/self.delegate-1.brief.json`;
 const readOnlyBrief = `${dir}/sessions/self.delegate-2.brief.json`;
+const lastBrief = `${dir}/sessions/self.delegate-3.brief.json`;
+const identity = "You are a worker. Your final reply goes to your parent.";
 const personal = "Personal preferences.";
 const profile = "Review one diff.";
 
@@ -34,6 +36,7 @@ const files = {
 		"---\nname: hidden\ndescription: Hidden skill.\ndisable-model-invocation: true\n---\nBody.",
 	[brief]: staged(false),
 	[readOnlyBrief]: staged(true),
+	[lastBrief]: staged(false),
 };
 
 beforeAll(() =>
@@ -43,13 +46,18 @@ beforeAll(() =>
 
 			const { skills } = loadSkills({ cwd, agentDir, includeDefaults: true, skillPaths: [] });
 
-			yield* Effect.forEach([brief, readOnlyBrief], (file) =>
+			yield* Effect.forEach([brief, readOnlyBrief, lastBrief], (file) =>
 				stageAgyContext(file, {
 					cwd,
-					shared: `${personal}\n\nProject system.`,
-					appendSystemPrompt: "Pi addendum.",
-					contextFiles: [{ path: `${cwd}/AGENTS.md`, content: "Local constraints." }],
-					skills: Option.getOrUndefined(skillsSection(skills)),
+					brief: file,
+					level: file === lastBrief ? 3 : 2,
+					role: "worker",
+					readOnly: file === readOnlyBrief,
+					preamble: file === readOnlyBrief ? `${identity}\n\nThis assignment is read-only.` : identity,
+					section: Option.getOrUndefined(skillsSection(skills)),
+					skillRefs: [
+						{ kind: "skill", name: "domain-modeling", path: `${agentDir}/skills/domain-modeling/SKILL.md` },
+					],
 				}),
 			);
 			yield* Effect.promise(() =>
@@ -70,7 +78,7 @@ const worker = {
 };
 
 const root = { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: `${dir}/root.sock` };
-const last = { ...worker, PI_OWNED_WORK_LEVEL: "3" };
+const last = { ...worker, PI_OWNED_WORK_LEVEL: "3", PI_OWNED_WORK_BRIEF: lastBrief };
 const readOnly = { ...worker, PI_OWNED_WORK_BRIEF: readOnlyBrief, PI_OWNED_WORK_AGY_AGENT: "pi-read-only" };
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -90,12 +98,12 @@ const promptFor = (env: Env, folder = cwd) =>
 		return yield* agyPromptOf({ agentDir, cwd: folder, env: resolved, role: isRoot ? "root" : "worker" });
 	});
 
-test("an ACP primary sees the target worktree's instructions once, not the enclosing project's", () =>
+test("an ACP primary sees neither the target worktree's instructions nor the enclosing project's", () =>
 	run(
 		Effect.gen(function* () {
 			const prompt = yield* promptFor(root);
 
-			expect(Str.split(prompt, "Target instructions.")).toHaveLength(2);
+			expect(prompt).not.toContain("Target instructions.");
 			expect(prompt).not.toContain("Unrelated enclosing project.");
 		}),
 	));
@@ -114,7 +122,7 @@ test.each(cases)(
 			Effect.gen(function* () {
 				const prompt = yield* promptFor(env);
 
-				expect(prompt).toStartWith(personal);
+				expect(prompt).toStartWith(env === root ? personal : identity);
 				expect(prompt).toContain("- domain-modeling: Domain modeling.");
 				expect(prompt).not.toContain("- hidden:");
 				expect(prompt).toContain("`/skill:<name>` or `/skills:<name>`");
@@ -177,35 +185,23 @@ test.each([root, worker])("the $PI_OWNED_WORK_ROLE gets the native delegate guid
 );
 
 test.each([worker, last, readOnly])(
-	"$PI_OWNED_WORK_AGY_AGENT level $PI_OWNED_WORK_LEVEL uses only Pi's staged context and profile",
+	"$PI_OWNED_WORK_AGY_AGENT level $PI_OWNED_WORK_LEVEL uses only Pi's staged routing without the profile",
 	(env) =>
 		run(
 			Effect.gen(function* () {
 				const prompt = yield* promptFor(env);
 
-				const marks = [
-					personal,
-					"Project system.",
-					`<instructions>\n${profile}\n</instructions>`,
-					"<tools>",
-					"Pi addendum.",
-					`<project_instructions path="${cwd}/AGENTS.md">\nLocal constraints.`,
-					"<skills>",
-				];
-
-				for (const mark of marks) {
-					expect(Str.split(prompt, mark)).toHaveLength(2);
-				}
-
-				const positions = Arr.getSomes(Arr.map(marks, (mark) => Str.indexOf(mark)(prompt)));
-
-				expect(Arr.every(positions, (index, at) => index > (positions[at - 1] ?? -1))).toBe(true);
+				expect(prompt).not.toContain(personal);
+				expect(prompt).not.toContain(profile);
+				expect(prompt).not.toContain("Target instructions.");
+				expect(prompt).toContain("</tools>\n\n<skills>\n");
 				expect(prompt).not.toContain("Not staged.");
 			}),
 		),
 );
 
 test.each([
+	{ name: "a stale level", env: { ...worker, PI_OWNED_WORK_LEVEL: "3" }, failure: "BriefUnreadable" },
 	{ name: "another cwd", env: worker, folder: dir, failure: "BriefUnreadable" },
 	{ name: "a missing brief", env: { ...worker, PI_OWNED_WORK_BRIEF: `${dir}/absent` }, failure: "BriefUnreadable" },
 	{ name: "a missing brief marker", env: { ...worker, PI_OWNED_WORK_BRIEF: undefined }, failure: "SchemaError" },
@@ -234,6 +230,49 @@ test.each([
 	),
 );
 
+test.each([
+	{ name: "brief", fields: { brief }, failure: "BriefUnreadable" },
+	{ name: "authority", fields: { readOnly: true }, failure: "BriefUnreadable" },
+	{ name: "role", fields: { role: "root" }, failure: "SchemaError" },
+	{ name: "legacy", fields: { preamble: "", shared: personal }, failure: "SchemaError" },
+])("worker staging rejects stale $name data without a root fallback", ({ name, fields, failure }) =>
+	run(
+		Effect.gen(function* () {
+			const file = `${dir}/sessions/self.${name}.brief.json`;
+
+			const stored = {
+				cwd,
+				brief: file,
+				role: "worker",
+				level: 2,
+				readOnly: false,
+				preamble: identity,
+				skillRefs: [],
+				...fields,
+			};
+
+			const json = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(stored);
+
+			yield* Effect.promise(() => Bun.write(file, staged(false)));
+			yield* Effect.promise(() => Bun.write(`${file}.context`, json));
+
+			const error = yield* Effect.flip(promptFor({ ...worker, PI_OWNED_WORK_BRIEF: file }));
+
+			expect(error._tag).toBe(failure);
+		}),
+	),
+);
+
+test("a missing personal SYSTEM.md still supplies the native fallback", () =>
+	run(
+		Effect.gen(function* () {
+			const empty = yield* agySkillEnv(cwd, []);
+			const prompt = yield* agyPromptOf({ agentDir: dir, cwd, env: { ...root, ...empty }, role: "root" });
+
+			expect(prompt).toContain("You are a coding agent operating inside a custom harness.");
+		}),
+	));
+
 test("the primary prompt omits the skills block when Pi selected no visible skills", () =>
 	run(
 		Effect.gen(function* () {
@@ -247,7 +286,7 @@ test("the primary prompt omits the skills block when Pi selected no visible skil
 test.each([
 	{ name: "missing primary skills", skills: undefined, failure: "PromptMismatch" },
 	{ name: "malformed primary skills", skills: "not-json", failure: "SchemaError" },
-	{ name: "primary skills for another cwd", skills: `{"cwd":"${dir}"}`, failure: "PromptMismatch" },
+	{ name: "primary skills for another cwd", skills: `{"cwd":"${dir}","skillRefs":[]}`, failure: "PromptMismatch" },
 ])("the primary prompt refuses $name", ({ skills, failure }) =>
 	run(
 		Effect.gen(function* () {

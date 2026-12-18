@@ -62,7 +62,7 @@ const writeFile = Effect.fn("writeFile")(function* (path: string, text: string) 
 	yield* fs.writeFileString(path, text);
 });
 
-const worldOf = Effect.fn("worldOf")(function* (name: string, readOnly = false) {
+const worldOf = Effect.fn("worldOf")(function* (name: string, readOnly = false, level: 2 | 3 = 2) {
 	const root = `${scratch}/${name}`;
 	const agentDir = `${root}/agent`;
 	const brief = `${root}/sessions/w1.delegate-1.brief.json`;
@@ -74,9 +74,13 @@ const worldOf = Effect.fn("worldOf")(function* (name: string, readOnly = false) 
 	);
 	yield* stageAgyContext(brief, {
 		cwd: `${root}/work`,
-		shared: agentFiles["SYSTEM.md"],
-		contextFiles: [{ path: `${root}/work/AGENTS.md`, content: "Build with make." }],
-		appendSystemPrompt: "",
+		brief,
+		role: "worker",
+		level,
+		readOnly: Boolean(readOnly),
+		preamble: "You are a worker.",
+		section: "Worker skills.",
+		skillRefs: [],
 	});
 
 	const world: World = {
@@ -295,22 +299,33 @@ const decodeStart = Schema.decodeEffect(Schema.fromJsonString(HookOutput.Session
 test.each([
 	{ level: "2", readOnly: false },
 	{ level: "3", readOnly: false },
+	{ level: "3", readOnly: true },
 	{ level: "2", readOnly: true },
-])("SessionStart injects nothing for level $level, read-only $readOnly", ({ level, readOnly }) =>
-	runTest(
-		Effect.gen(function* () {
-			const world = yield* worldOf(`start-${level}-${String(readOnly)}`, readOnly);
+])(
+	"SessionStart injects the staged worker prompt and tools for level $level, read-only $readOnly",
+	({ level, readOnly }) =>
+		runTest(
+			Effect.gen(function* () {
+				const world = yield* worldOf(`start-${level}-${String(readOnly)}`, readOnly, level === "2" ? 2 : 3);
 
-			const answer = yield* workerOf(world, {
-				PI_OWNED_WORK_LEVEL: level,
-				PI_OWNED_WORK_AGY_AGENT: readOnly ? "pi-read-only" : "pi-worker",
-			}).start;
+				const answer = yield* workerOf(world, {
+					PI_OWNED_WORK_LEVEL: level,
+					PI_OWNED_WORK_AGY_AGENT: readOnly ? "pi-read-only" : "pi-worker",
+				}).start;
 
-			const { injectSteps = [] } = yield* decodeStart(answer);
+				const { injectSteps = [] } = yield* decodeStart(answer);
 
-			expect(injectSteps).toEqual([]);
-		}),
-	),
+				expect(injectSteps).toHaveLength(1);
+
+				const prompt = injectSteps[0]?.systemMessage.systemMessage;
+
+				expect(prompt).toStartWith("You are a worker.");
+				expect(prompt).toContain("ow watch");
+				expect(prompt).toEndWith("<skills>\nWorker skills.\n</skills>");
+				expect(prompt).not.toContain("Use the retry profile.");
+				expect(prompt).not.toContain("ow select_work");
+			}),
+		),
 );
 
 test("SessionStart refuses a writable worker agent for a read-only brief", () =>
@@ -324,7 +339,7 @@ test("SessionStart refuses a writable worker agent for a read-only brief", () =>
 		}),
 	));
 
-test("SessionStart injects only SYSTEM.md for an agy root", () =>
+test("SessionStart injects personal instructions and ow tools once for an agy root", () =>
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("start-root");
@@ -332,7 +347,13 @@ test("SessionStart injects only SYSTEM.md for an agy root", () =>
 			const answer = yield* rootOf(world, skills).start;
 			const { injectSteps = [] } = yield* decodeStart(answer);
 
-			expect(injectSteps).toEqual([{ systemMessage: { systemMessage: "You operate inside the harness." } }]);
+			expect(injectSteps).toHaveLength(1);
+
+			const prompt = injectSteps[0]?.systemMessage.systemMessage;
+
+			expect(prompt).toStartWith("You operate inside the harness.");
+			expect(prompt).toContain("ow watch");
+			expect(prompt).toContain("ow select_work");
 		}),
 	));
 

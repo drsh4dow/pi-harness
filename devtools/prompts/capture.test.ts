@@ -25,11 +25,11 @@ const providerRequests = Effect.suspend(() => {
 	return Effect.map(fakeServer(refuse), (server) => ({ received, server }));
 });
 
-const piRun = (capture: "set" | "unset", policy = "never") =>
+const piRun = (capture: "set" | "unset", policy = "never", first = false) =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const { received, server } = yield* providerRequests;
-		const folder = yield* fs.makeTempDirectoryScoped({ directory: "/tmp" });
+		const folder = yield* fs.makeTempDirectoryScoped();
 		const target = `${folder}/payload.json`;
 		const skillsFile = `${folder}/skills.json`;
 		const project = `${folder}/project`;
@@ -56,13 +56,18 @@ const piRun = (capture: "set" | "unset", policy = "never") =>
 		const unset = { ...Bun.env, PI_CODING_AGENT_DIR: folder };
 		const env = capture === "set" ? { ...unset, PI_PROMPTS_CAPTURE: target, PI_PROMPTS_SKILLS: skillsFile } : unset;
 
+		const native = `${import.meta.dirname}/../../agent/extensions/prompt/index.ts`;
+		const recorder = `${import.meta.dirname}/capture.ts`;
+
 		const argv = [
 			pi,
 			"--no-session",
 			"--model",
 			"fake/m",
 			"-e",
-			`${import.meta.dirname}/capture.ts`,
+			first ? recorder : native,
+			"-e",
+			first ? native : recorder,
 			"-p",
 			"--",
 			prompt,
@@ -88,12 +93,12 @@ const piRun = (capture: "set" | "unset", policy = "never") =>
 	}).pipe(Effect.scoped);
 
 test.each([
-	{ policy: "always", expected: "Project override.", missing: "Personal." },
-	{ policy: "never", expected: "Personal.", missing: "Project override." },
-])("capture keeps Pi's $policy skill selection for agy and sends nothing", ({ policy, expected, missing }) =>
+	{ policy: "always", first: true, expected: "Project override.", missing: "Personal." },
+	{ policy: "never", first: false, expected: "Personal.", missing: "Project override." },
+])("capture keeps Pi's $policy skill selection for agy and sends nothing", ({ policy, expected, missing, first }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const { saved, received, agy } = yield* piRun("set", policy);
+			const { saved, received, agy } = yield* piRun("set", policy, first);
 
 			expect([Str.includes(prompt)(saved), received]).toEqual([true, []]);
 			expect(agy).toContain(`- alpha: ${expected}`);

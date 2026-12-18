@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -59,6 +60,63 @@ const loadedUnder = (name: string, env: Readonly<Record<string, string>>) =>
 
 		return { ...loaded, cacheWritten };
 	});
+
+const pi = `${import.meta.dirname}/../../../../node_modules/.bin/pi`;
+const prompt = `${import.meta.dirname}/../../../../agent/extensions/prompt/index.ts`;
+
+test.each([
+	{ name: "before any turn", input: "/agy mode", extensions: [entry] },
+	{ name: "before prompt", input: "hello", extensions: [entry, prompt] },
+	{ name: "after prompt", input: "hello", extensions: [prompt, entry] },
+])("agy receives only Pi's selected skills when loaded $name", ({ name, input, extensions }) =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const home = `${scratch}/${name}`;
+			const skill = `${home}/local.md`;
+
+			yield* fs.makeDirectory(`${home}/agent`, { recursive: true });
+			yield* fs.writeFileString(`${home}/agent/settings.json`, '{"retry":{"enabled":false}}');
+			yield* fs.writeFileString(skill, "---\nname: local\ndescription: Trusted.\n---\nBody.");
+			yield* fs.writeFileString(
+				`${home}/agy`,
+				'#!/bin/sh\nprintf "%s" "$PI_AGY_PRIMARY_SKILLS" > "$HOME/seen"\nexit 1\n',
+				{ mode: 0o755 },
+			);
+
+			const options = Arr.flatMap(extensions, (file) => ["-e", file]);
+
+			yield* spawned({
+				command: [
+					pi,
+					"--no-session",
+					"--no-extensions",
+					...options,
+					"--no-skills",
+					"--skill",
+					skill,
+					"--model",
+					"antigravity/gemini-4-neon",
+					"-p",
+					input,
+				],
+				cwd: home,
+				env: {
+					HOME: home,
+					PATH: `${home}:${Bun.env["PATH"] ?? ""}`,
+					PI_OFFLINE: "1",
+					PI_CODING_AGENT_DIR: `${home}/agent`,
+				},
+			});
+
+			const selected = yield* fs.readFileString(`${home}/seen`);
+			const decoded = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(selected);
+
+			expect(decoded).toMatchObject({ cwd: home, skillRefs: [{ kind: "skill", name: "local", path: skill }] });
+			expect(selected).toContain("Trusted.");
+		}).pipe(Effect.provide(NodeServices.layer)),
+	),
+);
 
 const workerEnv = {
 	PI_OWNED_WORK_LEVEL: "2",

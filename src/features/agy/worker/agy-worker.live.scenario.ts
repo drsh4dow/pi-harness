@@ -193,7 +193,7 @@ const sessionStartClaim = Effect.fn("sessionStartClaim")(function* (
 	const writable = name === writer;
 	const assignment = writable ? writerTask : readerTask;
 
-	const unwanted = Arr.filter([projectRule, readerRule, "ow wait", "ow watch", "ow delegate", assignment], (line) =>
+	const unwanted = Arr.filter([projectRule, readerRule, "ow select_work", assignment], (line) =>
 		Str.includes(line)(prompt),
 	);
 
@@ -201,9 +201,13 @@ const sessionStartClaim = Effect.fn("sessionStartClaim")(function* (
 
 	return claim(
 		Arr.isReadonlyArrayEmpty(unwanted) &&
+			Str.includes("You are a worker.")(prompt) &&
+			Str.includes("ow watch")(prompt) &&
+			Str.includes("<skills>")(prompt) &&
+			Str.includes("ow delegate")(prompt) === writable &&
 			Str.includes(assignment)(input) &&
 			!Str.includes(privateNote)(prompt + input),
-		`${file} has the ${name}'s assignment as user input, no injected instructions and no private notes`,
+		`${file} has the ${name}'s assignment as user input, worker routing and no private notes`,
 	);
 });
 

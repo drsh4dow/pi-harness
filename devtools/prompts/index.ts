@@ -13,7 +13,7 @@ import * as Str from "effect/String";
 import { harnessEntries, withoutPackageBins } from "#devtools/harness/index.ts";
 import { exitAndOutputOf } from "#src/client/child-process/index.ts";
 import { type StagedLaunch, aliases, inheritedEnv, stagedLaunches } from "#src/features/owned-work/index.ts";
-import { agySystemPrompt } from "#src/features/prompt/index.ts";
+import { agyPromptOf } from "#src/features/prompt/index.ts";
 import { type Capture, SystemPromptPayload, render, systemBlocks } from "./render.ts";
 
 const captureExtension = `${import.meta.dirname}/capture.ts`;
@@ -84,7 +84,7 @@ const agyRootCapture = Effect.fn("agyRootCapture")(function* (agentDir: string, 
 
 	const skills = yield* fs.readFileString(skillsFile);
 
-	const prompt = yield* agySystemPrompt({
+	const prompt = yield* agyPromptOf({
 		agentDir,
 		cwd: project,
 		env: { PI_AGY_PRIMARY_SKILLS: skills },

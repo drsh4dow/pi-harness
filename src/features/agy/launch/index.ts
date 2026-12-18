@@ -17,7 +17,7 @@ import {
 } from "#src/client/agy/index.ts";
 import { controlSocketOf, ownProcess } from "#src/client/control-socket/index.ts";
 import { PI_OWNED_WORK_BRIEF, loadSkills, piHost, readBriefFile } from "#src/client/pi/index.ts";
-import { agySkillEnv } from "#src/features/prompt/index.ts";
+import { agySkillEnv, capturedSkills } from "#src/features/prompt/index.ts";
 import { cacheHomeOf, variable } from "#src/primitives/env.ts";
 
 interface Launcher {
@@ -100,6 +100,7 @@ export const agy = (launcher: Launcher) => (pi: ExtensionAPI) => {
 	};
 
 	pi.on("session_start", (_event, { sessionManager }) => {
+		current.skills = Option.none();
 		current.piSession = Option.some({
 			file: Option.fromUndefinedOr(sessionManager.getSessionFile()),
 			id: sessionManager.getSessionId(),
@@ -112,7 +113,7 @@ export const agy = (launcher: Launcher) => (pi: ExtensionAPI) => {
 		pi.on("before_agent_start", ({ systemPromptOptions }) => {
 			current.skills = Option.some({
 				cwd: systemPromptOptions.cwd,
-				skills: systemPromptOptions.skills,
+				skills: capturedSkills(systemPromptOptions),
 			});
 		});
 	}

@@ -120,6 +120,13 @@ const setup = Effect.fn("setup")(function* (run: Run) {
 	]);
 
 	yield* run.check(worktree.code === 0, `the target is a nested linked worktree (${worktree.output})`);
+
+	const trust = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Boolean)))({
+		[`${project}/linked/trusted`]: true,
+		[`${project}/linked/declined`]: false,
+	});
+
+	yield* fs.writeFileString(`${run.home}/.pi/agent/trust.json`, trust);
 	yield* fs.writeFileString(`${run.home}/.pi/agent/AGENTS.md`, user);
 	yield* fs.writeFileString(`${project}/profile.md`, profile);
 	yield* fs.writeFileString(`${project}/AGENTS.override.md`, outside);
@@ -144,6 +151,12 @@ const setup = Effect.fn("setup")(function* (run: Run) {
 
 const decodeStart = Schema.decodeEffect(Schema.fromJsonString(HookOutput.SessionStart));
 
+const scoped = (text: string, cwd: string) =>
+	Str.includes(skill)(text) === Str.endsWith("/trusted")(cwd) &&
+	!Arr.some([system, addendum, profile, user, repo, local, outside, shadowed, parent, sibling], (marker) =>
+		Str.includes(marker)(text),
+	);
+
 const primary = Effect.fn("primary")(function* (run: Run, cwd: string) {
 	const fs = yield* FileSystem.FileSystem;
 
@@ -164,8 +177,16 @@ const primary = Effect.fn("primary")(function* (run: Run, cwd: string) {
 	const expected = yield* Effect.map(fs.readFileString(`${run.agentDir}/SYSTEM.md`), Str.trim);
 
 	yield* run.check(
-		hook.injectSteps?.length === 1 && hook.injectSteps[0]?.systemMessage.systemMessage === expected,
-		`the agy primary receives only SYSTEM.md in ${cwd}`,
+		hook.injectSteps?.length === 1 &&
+			Arr.every(
+				hook.injectSteps,
+				({ systemMessage: { systemMessage: text } }) =>
+					Str.startsWith(expected)(text) &&
+					scoped(text, cwd) &&
+					Str.includes("CLI skill.")(text) &&
+					Str.includes("<tools>")(text),
+			),
+		`the agy primary receives personal instructions, tools and trusted skills in ${cwd}`,
 	);
 });
 
@@ -184,9 +205,6 @@ scenario({
 	model: direct,
 	models: { "ultra-a": script.provider("ultra-a"), "ultra-b": script.provider("ultra-b") },
 	rootEnv: ({ folder, env }) => ({ PATH: `${folder}/home/bin:${env["PATH"] ?? ""}` }),
-	files: ({ project }) => ({
-		".pi/agent/trust.json": { [`${project}/linked/trusted`]: true, [`${project}/linked/declined`]: false },
-	}),
 	play: (run) =>
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -214,13 +232,25 @@ scenario({
 
 				yield* run.check(workers.length === 1, `one direct worker got just the assignment in ${cwd}`);
 				yield* run.check(
-					Arr.every(
-						requests,
-						({ system: text, task: sent }) => text === (sent === task ? claudeWorkerPrompt : expected),
+					Arr.every(requests, ({ system: text, task: sent }) =>
+						sent === task ? claudeWorkerPrompt(text) && scoped(text, cwd) : expected(text),
 					),
-					`only the primary sends SYSTEM.md in ${cwd}`,
+					`the native worker sees only shared routing and trusted skills in ${cwd}`,
 				);
-				yield* run.check(hook.injectSteps === undefined, `no ACP worker injection in ${cwd}`);
+				yield* run.check(
+					hook.injectSteps?.length === 1 &&
+						Arr.every(
+							hook.injectSteps,
+							({ systemMessage: { systemMessage: text } }) =>
+								Str.startsWith("You are a worker.")(text) &&
+								Str.includes("### Shared triggers")(text) &&
+								Str.includes("<tools>")(text) &&
+								Str.includes("<skills>")(text) &&
+								!Str.includes("## Subagents")(text) &&
+								scoped(text, cwd),
+						),
+					`ACP workers see the same scoped routing in ${cwd}`,
+				);
 				yield* run.check(
 					Str.split(input, task).length === 2 &&
 						!Arr.some(

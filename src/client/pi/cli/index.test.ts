@@ -8,6 +8,7 @@ import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Str from "effect/String";
 
@@ -102,12 +103,23 @@ test("the ACP context is private and leaves with its launch's staged files", () 
 			const file = `${brief}.context`;
 
 			yield* pi.launch(childOf(session));
-			yield* stageAgyContext(brief, {
+
+			const context = {
 				cwd: session.cwd,
-				shared: "personal",
-				appendSystemPrompt: "",
-				contextFiles: [],
-			});
+				role: "worker",
+				level: 2,
+				readOnly: false,
+				brief,
+				preamble: "Worker.",
+				skillRefs: [],
+			} as const;
+
+			yield* stageAgyContext(brief, { ...context, section: undefined });
+
+			const text = yield* fs.readFileString(file);
+			const stored = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(text);
+
+			expect(stored).toEqual(context);
 
 			const mode = yield* modeOf(file);
 
