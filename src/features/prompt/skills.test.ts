@@ -4,99 +4,90 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Record from "effect/Record";
 import * as Str from "effect/String";
 
 import { run } from "#devtools/testing/index.ts";
-import { loadSkills } from "#src/client/pi/index.ts";
+import { shippedSkills, triggerCases } from "./routing.fixture.ts";
 import { skillsSection } from "./skills.ts";
 
-const harness = `${import.meta.dirname}/../../..`;
+const explicit = [
+	"automate-me",
+	"blast-radius",
+	"bro",
+	"code-review",
+	"correct",
+	"create-formal-verification-skill",
+	"create-verification-skill",
+	"domain-modeling",
+	"dunstify",
+	"grill-with-docs",
+	"how",
+	"improve-codebase-architecture",
+	"in-your-own-words",
+	"ketchup",
+	"ketchup-video",
+	"maintain-formal-verification-skill",
+	"maintain-verification-skill",
+	"make-bot-ui",
+	"no-prose",
+	"prototype",
+	"recall",
+	"reflect",
+	"reframe",
+	"retro",
+	"sharpen",
+	"statechart",
+	"tdd",
+	"teach",
+	"to-spec",
+	"to-tickets",
+	"typescript-best-practices",
+	"wait-what",
+	"why",
+	"wizard",
+	"writing-good-commits",
+];
 
-const shippedSkills = () =>
-	loadSkills({
-		cwd: harness,
-		agentDir: `${harness}/agent`,
-		skillPaths: [`${harness}/src/features/web`],
-		includeDefaults: true,
-	}).skills;
+test("Pi discovers all 53 skills and lists exactly the skills with trigger cases", () =>
+	run(
+		Effect.gen(function* () {
+			const { skills, diagnostics } = shippedSkills();
+			const triggers = yield* triggerCases;
+			const listed = Arr.sort(Record.keys(triggers), Str.Order);
+			const names = Arr.map(skills, ({ name }) => name);
+			const section = Option.getOrElse(skillsSection(skills), () => "");
+			const rows = Str.matchAll(/^- (?<name>[a-z0-9-]+):/gmu)(section);
+			const shown = Arr.map([...rows], (row) => row.groups?.["name"] ?? "");
 
-test("Pi loads pstack workflows by command, lists none and leaves the principles file-only", () => {
-	const skills = shippedSkills();
-	const shown = Option.getOrElse(skillsSection(skills), () => "");
-	const names = Arr.map(skills, ({ name }) => name);
+			expect(diagnostics).toEqual([]);
+			expect(skills).toHaveLength(53);
+			expect(listed).toHaveLength(18);
+			expect(Arr.sort(names, Str.Order)).toEqual(Arr.sort([...listed, ...explicit], Str.Order));
+			expect(Arr.sort(shown, Str.Order)).toEqual(listed);
+		}),
+	));
 
-	const listed = ["agent-browser", "control-cli", "control-ui", "deslop", "dunst", "grilling", "writing-good-tickets"];
+test("all 14 skills named in SYSTEM.md are listed", () =>
+	run(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const system = yield* fs.readFileString(`${import.meta.dirname}/../../../agent/SYSTEM.md`);
+			const { skills } = shippedSkills();
+			const named = Arr.filter(skills, ({ name }) => Str.includes(`**${name}**`)(system));
+			const hidden = Arr.filter(named, (skill) => skill.disableModelInvocation);
 
-	const workflows = [
-		"architect",
-		"arena",
-		"automate-me",
-		"benchmark-checklist",
-		"blast-radius",
-		"bro",
-		"correct",
-		"create-formal-verification-skill",
-		"create-verification-skill",
-		"figure-it-out",
-		"how",
-		"interrogate",
-		"in-your-own-words",
-		"ketchup",
-		"ketchup-video",
-		"maintain-formal-verification-skill",
-		"maintain-verification-skill",
-		"make-bot-ui",
-		"no-comments",
-		"no-prose",
-		"recall",
-		"reflect",
-		"reframe",
-		"sharpen",
-		"show-me-your-work",
-		"statechart",
-		"swarm",
-		"tdd",
-		"teach",
-		"technical-writing",
-		"typescript-best-practices",
-		"unslop",
-		"why",
-	];
-
-	const explicit = [
-		...workflows,
-		"code-review",
-		"domain-modeling",
-		"dunstify",
-		"grill-with-docs",
-		"improve-codebase-architecture",
-		"prototype",
-		"retro",
-		"to-spec",
-		"to-tickets",
-		"wait-what",
-		"wizard",
-		"writing-for-agents",
-		"writing-good-commits",
-	];
-
-	expect(Arr.sort(names, Str.Order)).toEqual(Arr.sort([...listed, ...explicit], Str.Order));
-
-	for (const name of listed) {
-		expect(shown).toContain(`- ${name}:`);
-	}
-
-	for (const name of explicit) {
-		expect(shown).not.toContain(`- ${name}:`);
-	}
-});
+			expect(named).toHaveLength(14);
+			expect(Arr.map(hidden, ({ name }) => name)).toEqual([]);
+		}),
+	));
 
 test("skills and their references protect unrelated changes", () =>
 	run(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 
-			const found = yield* Effect.forEach(shippedSkills(), ({ baseDir }) =>
+			const found = yield* Effect.forEach(shippedSkills().skills, ({ baseDir }) =>
 				Effect.gen(function* () {
 					const entries = yield* fs.readDirectory(baseDir, { recursive: true });
 					const files = Arr.map(Arr.filter(entries, Str.endsWith(".md")), (doc) => `${baseDir}/${doc}`);

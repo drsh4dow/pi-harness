@@ -1,9 +1,39 @@
 import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Record from "effect/Record";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
+
+import { loadSkills } from "#src/client/pi/index.ts";
+
+const harness = `${import.meta.dirname}/../../..`;
+
+export const shippedSkills = () =>
+	loadSkills({
+		cwd: harness,
+		agentDir: `${harness}/agent`,
+		skillPaths: [`${harness}/src/features/web`],
+		includeDefaults: true,
+	});
+
+const Positive = Schema.Struct({ prompt: Schema.String, topK: Schema.optionalKey(Schema.Int) });
+
+const Negative = Schema.Struct({ prompt: Schema.String, owner: Schema.optionalKey(Schema.String) });
+
+const Cases = Schema.Struct({ positive: Schema.NonEmptyArray(Positive), negative: Schema.Array(Negative) });
+
+const TriggerFile = Schema.fromJsonString(Schema.Record(Schema.String, Cases));
+
+export const triggerCases = Effect.gen(function* () {
+	const fs = yield* FileSystem.FileSystem;
+	const json = yield* fs.readFileString(`${import.meta.dirname}/triggers.json`);
+
+	return yield* Schema.decodeEffect(TriggerFile)(json);
+});
 
 interface Skill {
 	readonly name: string;
@@ -11,8 +41,8 @@ interface Skill {
 }
 
 interface Triggers {
-	readonly positive: ReadonlyArray<{ readonly prompt: string; readonly topK?: number }>;
-	readonly negative: ReadonlyArray<{ readonly prompt: string; readonly owner?: string }>;
+	readonly positive: ReadonlyArray<typeof Positive.Type>;
+	readonly negative: ReadonlyArray<typeof Negative.Type>;
 }
 
 type Vector = ReadonlyMap<string, number>;

@@ -1,63 +1,15 @@
 import { expect, test } from "bun:test";
 
-import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Record from "effect/Record";
-import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { scratchFolder } from "#devtools/testing/index.ts";
-import { collisions, corpusOf, rank, routingFailures } from "./routing.fixture.ts";
+import { run } from "#devtools/testing/index.ts";
+import { collisions, corpusOf, rank, routingFailures, shippedSkills, triggerCases } from "./routing.fixture.ts";
 
-const SkillFrontmatter = Schema.Struct({
-	name: Schema.String,
-	description: Schema.String,
-	"disable-model-invocation": Schema.optionalKey(Schema.Boolean),
-});
-
-const Positive = Schema.Struct({ prompt: Schema.String, topK: Schema.optionalKey(Schema.Int) });
-
-const Negative = Schema.Struct({ prompt: Schema.String, owner: Schema.optionalKey(Schema.String) });
-
-const Cases = Schema.Struct({ positive: Schema.Array(Positive), negative: Schema.Array(Negative) });
-
-const Triggers = Schema.fromJsonString(Schema.Record(Schema.String, Cases));
-
-const ownerOf = ({ owner }: typeof Negative.Type): ReadonlyArray<string> => (owner === undefined ? [] : [owner]);
-
-const triggerFile = `${import.meta.dirname}/triggers.json`;
-
-const agentSkillsDir = `${import.meta.dirname}/../../../agent/skills`;
-
-const webSkillsDir = `${import.meta.dirname}/../web`;
-
-const modelSkills = Effect.fn("modelSkills")(function* (skillsDir: string) {
-	const fs = yield* FileSystem.FileSystem;
-	const dirs = yield* fs.readDirectory(skillsDir);
-
-	const found = yield* Effect.forEach(dirs, (dir) =>
-		fs.readFileString(`${skillsDir}/${dir}/SKILL.md`).pipe(
-			Effect.flatMap((text) => Schema.decodeUnknownEffect(SkillFrontmatter)(parseFrontmatter(text).frontmatter)),
-			Effect.map((fields) =>
-				fields["disable-model-invocation"] === true
-					? []
-					: [{ name: fields.name, description: Str.trim(fields.description) }],
-			),
-			Effect.catchTag("PlatformError", () => Effect.succeed([])),
-		),
-	);
-
-	return Arr.flatten(found);
-});
-
-const modelTriggers = Effect.fn("modelTriggers")(function* (...skillDirs: ReadonlyArray<string>) {
-	const skills = yield* Effect.forEach(skillDirs, modelSkills);
-
-	return Arr.flatten(skills);
-});
+const listedSkills = () => Arr.filter(shippedSkills().skills, (skill) => !skill.disableModelInvocation);
 
 test("a prompt ranks the skill whose name and description share its words first", () => {
 	const corpus = corpusOf([
@@ -98,63 +50,66 @@ test("a trigger fails when its skill falls outside its top K, 3 unless set, or s
 	]);
 });
 
-test("every trigger prompt routes to its own skill over every other one the model sees", () =>
-	Effect.runPromise(
+const closePairs = [
+	["writing-for-agents", "agent-browser"],
+	["control-cli", "control-ui"],
+	["technical-writing", "writing-for-agents"],
+] as const;
+
+test("every listed skill has a positive trigger and each close pair has negatives in both directions", () =>
+	run(
 		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const skills = yield* modelTriggers(agentSkillsDir, webSkillsDir);
-			const triggers = yield* Effect.flatMap(fs.readFileString(triggerFile), Schema.decodeEffect(Triggers));
+			const skills = listedSkills();
+			const triggers = yield* triggerCases;
 			const names = Arr.map(skills, ({ name }) => name);
 
-			const owners = Arr.flatMap(Record.values(triggers), ({ negative }) => Arr.flatMap(negative, ownerOf));
-
-			const named = Arr.dedupe([...Record.keys(triggers), ...owners]);
-
-			expect(Arr.difference(named, names)).toEqual([]);
-			expect(routingFailures({ corpus: corpusOf(skills), triggers })).toEqual([]);
-		}).pipe(Effect.provide(NodeServices.layer)),
-	));
-
-const scratch = scratchFolder("routing-test");
-
-test("a skill whose description reads like another's, or that shares another's name, collides with it", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const flaky = "Find flaky tests. Use when a test fails only sometimes.";
-
-			const files = [
-				["skills/flaky-tests/SKILL.md", `---\nname: flaky-tests\ndescription: ${flaky}\n---\nBody.`],
-				["web/flaky-hunt/SKILL.md", `---\nname: flaky-hunt\ndescription: ${flaky}\n---\nBody.`],
-				[
-					"skills/release-notes/SKILL.md",
-					"---\nname: release-notes\ndescription: Write release notes.\n---\nBody.",
-				],
-				[
-					"web/release-notes/SKILL.md",
-					"---\nname: release-notes\ndescription: Cut a version and tag it.\n---\nBody.",
-				],
-			] as const;
-
-			yield* Effect.forEach(files, ([file, text]) =>
-				Effect.andThen(
-					fs.makeDirectory(Str.replace(/\/[^/]*$/u, "")(`${scratch}/${file}`), { recursive: true }),
-					fs.writeFileString(`${scratch}/${file}`, text),
-				),
+			const pairs = Arr.flatMap(Record.toEntries(triggers), ([name, { negative }]) =>
+				Arr.map(negative, ({ owner }) => [name, owner]),
 			);
 
-			const triggers = yield* modelTriggers(`${scratch}/skills`, `${scratch}/web`);
-			const found = Arr.map(collisions(triggers), Str.replace(/ are \S+ alike$/u, " are alike"));
+			expect(Arr.sort(Record.keys(triggers), Str.Order)).toEqual(Arr.sort(names, Str.Order));
 
-			expect(found).toEqual(["two entries are named release-notes", "flaky-tests and flaky-hunt are alike"]);
-		}).pipe(Effect.provide(NodeServices.layer)),
+			for (const [left, right] of closePairs) {
+				expect(pairs).toContainEqual([left, right]);
+				expect(pairs).toContainEqual([right, left]);
+			}
+
+			expect(routingFailures({ corpus: corpusOf(skills), triggers })).toEqual([]);
+		}),
 	));
 
-test("no two skill descriptions the model sees read alike", () =>
-	Effect.runPromise(
+test("no model-visible name belongs to more than one kind of guide", () =>
+	run(
 		Effect.gen(function* () {
-			const triggers = yield* modelTriggers(agentSkillsDir, webSkillsDir);
+			const fs = yield* FileSystem.FileSystem;
+			const skills = Arr.map(listedSkills(), ({ name }) => name);
 
-			expect(collisions(triggers)).toEqual([]);
-		}).pipe(Effect.provide(NodeServices.layer)),
+			const folders = yield* Effect.forEach(["principles", "playbooks"], (kind) =>
+				fs.readDirectory(`${import.meta.dirname}/../../../docs/pstack/${kind}`),
+			);
+
+			const files = Arr.filter(Arr.flatten(folders), Str.endsWith(".md"));
+			const names = [...skills, ...Arr.map(files, Str.replace(/\.md$/u, ""))];
+
+			expect(Arr.dedupe(names)).toEqual(names);
+		}),
 	));
+
+test("a skill whose description reads like another's, or that shares another's name, collides with it", () => {
+	const flaky = "Find flaky tests. Use when a test fails only sometimes.";
+
+	const skills = [
+		{ name: "flaky-tests", description: flaky },
+		{ name: "flaky-hunt", description: flaky },
+		{ name: "release-notes", description: "Write release notes." },
+		{ name: "release-notes", description: "Cut a version and tag it." },
+	];
+
+	const found = Arr.map(collisions(skills), Str.replace(/ are \S+ alike$/u, " are alike"));
+
+	expect(found).toEqual(["two entries are named release-notes", "flaky-tests and flaky-hunt are alike"]);
+});
+
+test("no two skill descriptions the model sees read alike", () => {
+	expect(collisions(listedSkills())).toEqual([]);
+});
