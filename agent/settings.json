@@ -33,6 +33,12 @@
   ],
   "compaction": {
     "modelOverrides": {
+      "openai/gpt-6.3-astra": {
+        "reserveTokens": 472000
+      },
+      "openai-codex/gpt-6.3-astra": {
+        "reserveTokens": 472000
+      },
       "ultra-a/claude-opus-5-5": {
         "reserveTokens": 600000
       },
