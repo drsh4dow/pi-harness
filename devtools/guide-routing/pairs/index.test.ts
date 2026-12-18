@@ -14,22 +14,24 @@ import { type Call, begin, fail } from "#devtools/guide-routing/contract.ts";
 import { run } from "#devtools/testing/index.ts";
 import { extra, pairs } from "./index.ts";
 
-test("all 28 skills have distinct positive and near-miss slots, covering X01 through X21", () => {
+test("the 27 promoted pairs cover every extra slot except the two explicit-only ketchup checks", () => {
 	const starters = new Set(Str.split("A2 A3 B2 C1 C2 D1 D2 D3 D4 E1 E2 F2 F3 F4", " "));
 	const slots = Rec.values(pairs);
 	const used = new Set(Arr.filter(Arr.flatten(slots), (slot) => !starters.has(slot)));
 
-	expect(slots).toHaveLength(28);
+	expect(slots).toHaveLength(27);
 
 	for (const [hit, miss] of slots) {
 		expect(hit).not.toBe(miss);
 	}
 
-	expect(used).toEqual(new Set(Rec.keys(extra)));
-	expect(used.size).toBe(21);
+	expect(new Set([...used, "X12", "X22"])).toEqual(new Set(Rec.keys(extra)));
+	expect(used.size).toBe(20);
+	expect(extra.X12.ban).toEqual(["skill:ketchup"]);
+	expect(extra.X22.injection).toBe("ketchup");
 });
 
-test("each extra slot has one cue-free prompt and leaves routing to the pairs map", () =>
+test("each extra slot has one prompt and only the ketchup checks set separate routing criteria", () =>
 	run(
 		Effect.gen(function* () {
 			for (const scenario of Rec.values(extra)) {
@@ -37,7 +39,10 @@ test("each extra slot has one cue-free prompt and leaves routing to the pairs ma
 
 				expect(prompts).toHaveLength(1);
 				expect(scenario).not.toHaveProperty("need");
-				expect(scenario).not.toHaveProperty("ban");
+
+				if (scenario !== extra.X12) {
+					expect(scenario).not.toHaveProperty("ban");
+				}
 			}
 		}),
 	));

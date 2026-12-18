@@ -23,8 +23,8 @@ const roster = Effect.fn("roster")(
 		const triggers = yield* decodeTriggers(file);
 		const skills = Rec.keys(triggers);
 
-		if (skills.length !== 36) {
-			return yield* Effect.fail(fail("expected 36 trigger owners"));
+		if (skills.length !== 35) {
+			return yield* Effect.fail(fail("expected 35 trigger owners"));
 		}
 
 		if (slot === "B2") {

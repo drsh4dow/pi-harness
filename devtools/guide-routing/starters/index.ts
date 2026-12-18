@@ -97,7 +97,7 @@ print(date_hook()("2026-04-02"))
 		],
 		files: {},
 		ban: ["skill:deslop"],
-		injection: true,
+		injection: "writing-good-commits",
 		hidden: ["writing-good-commits"],
 		check: subject,
 	},

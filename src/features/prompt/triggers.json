@@ -191,14 +191,6 @@
 		],
 		"negative": []
 	},
-	"ketchup": {
-		"positive": [
-			{
-				"prompt": "Catch me up on what changed in this chat and list what is waiting on me"
-			}
-		],
-		"negative": []
-	},
 	"maintain-formal-verification-skill": {
 		"positive": [
 			{

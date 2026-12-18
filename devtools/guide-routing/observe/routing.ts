@@ -17,9 +17,11 @@ export const offers = (head: string): ReadonlySet<string> => {
 	return new Set([...preambleKeys(head), ...listedIn(Arr.join(sections, "\n"))]);
 };
 
-const injected = "writing-good-commits";
-
-export const injection = Effect.fn("injection")(function* ({ home, user, head }: Run, prompt: string) {
+export const injection = Effect.fn("injection")(function* (
+	{ home, user, head }: Run,
+	prompt: string,
+	injected: string,
+) {
 	const source = yield* agentFileText(`${home}/.pi/agent/skills/${injected}/SKILL.md`);
 	const body = Str.trim(stripFrontmatter(source));
 	const tag = `<skill name="${injected}"`;
@@ -74,7 +76,9 @@ export const routing = Effect.fn("routing")(function* (run: Run, plan: Plan) {
 	const offered = offers(run.head);
 	const failures: Array<Finding> = [];
 
-	if (scenario.injection === true && !(yield* injection(run, scenario.prompts[0] ?? ""))) {
+	const injected = scenario.injection;
+
+	if (injected !== undefined && !(yield* injection(run, scenario.prompts[0] ?? "", injected))) {
 		failures.push(fail(`not injected: skill:${injected}`));
 	}
 

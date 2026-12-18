@@ -95,7 +95,7 @@ export interface Case {
 	readonly exclude?: ReadonlyArray<string>;
 	readonly offered?: ReadonlyArray<string>;
 	readonly allVisible?: boolean;
-	readonly injection?: boolean;
+	readonly injection?: string;
 	readonly writes?: ReadonlyArray<string>;
 	readonly commits?: boolean;
 	readonly check?: Check;

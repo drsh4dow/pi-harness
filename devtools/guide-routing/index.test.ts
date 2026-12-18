@@ -22,11 +22,11 @@ test("the CLI lists the direct matrix and all reused positive and near-miss slot
 			const [astra, opus, neon, ...pairs] = Str.split(Str.trim(stdout), "\n");
 
 			expect(code).toBe(0);
-			expect(cases.size).toBe(41);
-			expect(astra).toEndWith("X21 P2");
+			expect(cases.size).toBe(42);
+			expect(astra).toEndWith("X22 P2");
 			expect(opus).toBe("opus A1 A2 A3 D1 D2 D3 D4 F1 F2 F3 F4 P1");
 			expect(neon).toBe("neon P3");
-			expect(pairs).toHaveLength(28);
+			expect(pairs).toHaveLength(27);
 		}),
 	));
 

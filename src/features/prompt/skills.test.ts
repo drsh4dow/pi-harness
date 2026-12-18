@@ -19,6 +19,7 @@ const explicit = [
 	"grill-with-docs",
 	"improve-codebase-architecture",
 	"in-your-own-words",
+	"ketchup",
 	"ketchup-video",
 	"maintain-verification-skill",
 	"make-bot-ui",
@@ -44,7 +45,7 @@ test("Pi discovers all 53 skills and lists exactly the skills with trigger cases
 
 			expect(diagnostics).toEqual([]);
 			expect(skills).toHaveLength(53);
-			expect(listed).toHaveLength(36);
+			expect(listed).toHaveLength(35);
 			expect(Arr.sort(names, Str.Order)).toEqual(Arr.sort([...listed, ...explicit], Str.Order));
 			expect(Arr.sort(shown, Str.Order)).toEqual(listed);
 		}),
