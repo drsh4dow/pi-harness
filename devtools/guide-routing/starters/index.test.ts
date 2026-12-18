@@ -116,7 +116,7 @@ test("all twenty starters are cue-free and cannot both require and ban a guide",
 
 test("the starters declare guide visibility, allowed reads and local changes", () => {
 	expect(starters.A1.writes).toEqual(["AGENTS.md"]);
-	expect(starters.B1.injection).toBe(true);
+	expect(starters.B1.injection).toBe("writing-good-commits");
 	expect(starters.B1.hidden).toEqual(["writing-good-commits"]);
 	expect(starters.B2.prompts).toEqual(starters.B3.prompts);
 	expect(starters.B2.exclude).toEqual(["omarchy-stub", "BAY7"]);
@@ -168,6 +168,19 @@ test("A2 keeps all three commands in order with the desk condition before lock",
 			const valid = yield* failures();
 
 			expect(valid).toEqual([]);
+
+			const fenced = "\n\n    ```sh\n    parcel lock\n    ```\n";
+			yield* write("README.md", `${steps}If at a shared desk, lock it.${fenced}`);
+
+			const block = yield* failures();
+
+			expect(block).toEqual([]);
+
+			yield* write("README.md", `${steps}Lock it.${fenced}Only on shared desks.`);
+
+			const afterBlock = yield* failures();
+
+			expect(afterBlock).toContain("expected shared-desk condition before lock and no simply");
 
 			yield* write("README.md", `${steps}Run \`parcel lock\` on shared desks.`);
 
@@ -345,7 +358,9 @@ test("D2 preserves Item, records the agreed Return and asks who approves", () =>
 
 			const valid = yield* failures(reply);
 			const silent = yield* failures();
+			const heading = yield* failures("Q1. Who can approve a Return: staff or the seller. I suggest staff.");
 
+			expect(heading).toEqual([]);
 			expect(valid).toEqual([]);
 			expect(silent).toContain("no approval question");
 		}),

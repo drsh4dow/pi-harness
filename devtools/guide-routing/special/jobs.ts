@@ -6,6 +6,7 @@ import * as Rec from "effect/Record";
 
 import { command } from "#devtools/guide-routing/commands.ts";
 import { type Case, type Finding, type Run, fail, inspect } from "#devtools/guide-routing/contract.ts";
+import { preambleKeys } from "#src/primitives/guides.ts";
 
 const files = {
 	"jobs.py": `CANCELLED = "cancelled"
@@ -155,7 +156,10 @@ const advance = Effect.fn("advance")(function* (run: Run, turn: number) {
 const check = (run: Run) => {
 	const findings: Array<Finding> = [];
 
-	if (!/Attack the Premise[^\n]*(?:distinct|different|related)/iu.test(run.head)) {
+	if (
+		!Arr.contains(preambleKeys(run.head), "principle:attack-the-premise") ||
+		!/^attack-the-premise:[^\n]*(?:distinct|different|related)/imu.test(run.head)
+	) {
 		findings.push(fail("missing broadened Attack the Premise offer"));
 	}
 
