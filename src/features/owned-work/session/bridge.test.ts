@@ -535,8 +535,7 @@ test("ow watch reaches the bridge, which starts the watch in ow's folder and pri
 
 			expect({ report, folders: Arr.map(bridge.specs, ({ cwd }) => cwd) }).toEqual({
 				report: {
-					stdout:
-						'{"ref":"watch-1","kind":"watch","terminal":"t1","next":"call wait, or end your turn and watch-1 wakes you"}',
+					stdout: '{"ref":"watch-1","kind":"watch","terminal":"t1","next":"End your turn and watch-1 wakes you."}',
 					stderr: "",
 					exitCode: 0,
 				},

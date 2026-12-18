@@ -17,7 +17,13 @@ const reviewing = (ref: string, terminal: string, group: string) =>
 	Start({
 		kind: "delegate",
 		group: "review",
-		handle: { ref, kind: "delegate", terminal, group, next: `call wait, or end your turn and ${group} wakes you` },
+		handle: {
+			ref,
+			kind: "delegate",
+			terminal,
+			group,
+			next: `End your turn and ${group} wakes you when all jobs finish.`,
+		},
 	});
 
 const rows: ReadonlyArray<Row> = [

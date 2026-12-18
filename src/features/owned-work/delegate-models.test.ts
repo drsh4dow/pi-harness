@@ -47,7 +47,7 @@ const calledFrom = (caller: Caller, call: DelegateCall) =>
 		},
 	);
 
-const handle = { ref: "delegate-1", kind: "delegate", next: "call wait, or end your turn and delegate-1 wakes you" };
+const handle = { ref: "delegate-1", kind: "delegate", next: "End your turn and delegate-1 wakes you." };
 
 const refusal = (message: string) => ({ isError: true, details: { error: "BadDelegate", message }, started: [] });
 
