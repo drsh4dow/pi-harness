@@ -30,22 +30,27 @@ const labelOf = (index: Index, ctx: ExtensionContext): ContextLabel =>
 	});
 
 interface Publisher {
-	index: Option.Option<Index>;
+	readonly pi: Pick<ExtensionAPI, "getCommands">;
+	index: Index | undefined;
 	published: string;
 }
 
 const refresh = Effect.fn("refresh")(function* (publisher: Publisher, ctx: ExtensionContext) {
 	if (ctx.model?.provider === agyProvider) {
+		publisher.published = "";
+
 		return;
 	}
 
 	const terminal = yield* ownTerminal;
 
-	if (Option.isNone(terminal) || Option.isNone(publisher.index)) {
+	if (Option.isNone(terminal)) {
 		return;
 	}
 
-	const label = labelOf(publisher.index.value, ctx);
+	publisher.index ??= yield* skillIndex(skillFiles(publisher.pi.getCommands()));
+
+	const label = labelOf(publisher.index, ctx);
 	const text = yield* labelText(label);
 
 	if (text !== publisher.published) {
@@ -64,21 +69,17 @@ const clear = Effect.fn("clear")(function* (publisher: Publisher, ctx: Extension
 });
 
 export const loaded = (pi: Pick<ExtensionAPI, "on" | "getCommands">) => {
-	const publisher: Publisher = { index: Option.none(), published: "" };
+	const publisher: Publisher = { pi, index: undefined, published: "" };
 	const host = piHost(NodeServices.layer);
 
 	const run = <Failure>(effect: Effect.Effect<void, Failure, NodeServices.NodeServices>) =>
 		host.run(Effect.ignore(effect, { log: "Warn" }));
 
-	const reload = (ctx: ExtensionContext) =>
-		run(
-			Effect.gen(function* () {
-				const index = yield* skillIndex(skillFiles(pi.getCommands()));
-				publisher.index = Option.some(index);
+	const reload = (ctx: ExtensionContext) => {
+		publisher.index = undefined;
 
-				yield* refresh(publisher, ctx);
-			}),
-		);
+		return run(refresh(publisher, ctx));
+	};
 
 	pi.on("session_start", (_event, ctx) => reload(ctx));
 	pi.on("turn_end", (_event, ctx) => run(refresh(publisher, ctx)));

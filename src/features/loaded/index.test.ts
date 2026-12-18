@@ -38,7 +38,14 @@ const hc = Bun.listen({
 });
 
 const handlers = new Map();
-loaded({ on: (event, handler) => handlers.set(event, handler), getCommands: () => commands });
+let discoveries = 0;
+loaded({
+	on: (event, handler) => handlers.set(event, handler),
+	getCommands: () => {
+		discoveries++;
+		return commands;
+	},
+});
 
 const session = SessionManager.inMemory();
 const asked = session.appendMessage({ role: "user", content: "fix the bug", timestamp: 0 });
@@ -56,7 +63,7 @@ for (const step of steps) {
 }
 
 hc.stop(true);
-console.log(JSON.stringify(labels));
+console.log(JSON.stringify({ labels, discoveries }));
 process.exit(0);
 `;
 
@@ -71,7 +78,9 @@ const Cleared = Schema.Literal("");
 
 const Labelled = Schema.Array(Schema.Struct({ terminal: Schema.String, label: Schema.Union([Cleared, ContextLabel]) }));
 
-const decodeLabelled = Schema.decodeUnknownEffect(Schema.fromJsonString(Labelled));
+const decodeLabelled = Schema.decodeUnknownEffect(
+	Schema.fromJsonString(Schema.Struct({ labels: Labelled, discoveries: Schema.Int })),
+);
 
 const encodeArgs = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
@@ -139,9 +148,13 @@ const tddRead: Loaded = { kind: "skill", name: "tdd", path: skillPath, state: "f
 test("the label tracks only skills across turns, /tree and compaction, even with old guides installed", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const sent = yield* runLoaded({ HC_TERMINAL_SOCKET: `${scratch}/in-core.sock`, HC_TERMINAL_ID: "t9" });
+			const { labels, discoveries } = yield* runLoaded({
+				HC_TERMINAL_SOCKET: `${scratch}/in-core.sock`,
+				HC_TERMINAL_ID: "t9",
+			});
 
-			expect(sent).toEqual([
+			expect(discoveries).toBe(2);
+			expect(labels).toEqual([
 				{ terminal: "t9", label: { loaded: [], available } },
 				{ terminal: "t9", label: { loaded: [tddRead], available } },
 				{ terminal: "t9", label: { loaded: [], available } },
@@ -151,12 +164,12 @@ test("the label tracks only skills across turns, /tree and compaction, even with
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
-test("outside herdr-core the context label is never sent", () =>
+test("outside herdr-core the extension skips discovery and publication", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const sent = yield* runLoaded({ HC_TERMINAL_SOCKET: `${scratch}/outside.sock` });
 
-			expect(sent).toEqual([]);
+			expect(sent).toEqual({ labels: [], discoveries: 0 });
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 
@@ -181,7 +194,7 @@ test.each(agySessions)(
 					onAgy,
 				);
 
-				expect(sent).toEqual([{ terminal: "t9", label: "" }]);
+				expect(sent).toEqual({ labels: [{ terminal: "t9", label: "" }], discoveries: 0 });
 			}).pipe(Effect.provide(NodeServices.layer)),
 		),
 );
