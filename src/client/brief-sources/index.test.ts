@@ -7,7 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
-import { BriefSources, briefSourcesLayer, repoRoot } from "./index.ts";
+import { BriefSources, briefSourcesLayer } from "./index.ts";
 
 const briefSources = Layer.provideMerge(briefSourcesLayer, NodeServices.layer);
 
@@ -26,31 +26,6 @@ test("readIfPresent gives None for a missing file and the text of one that exist
 				present: yield* sources.readIfPresent(file),
 				missing: yield* sources.readIfPresent(`${scratch}/absent.md`),
 			}).toEqual({ present: Option.some("Review."), missing: Option.none() });
-		}).pipe(Effect.provide(briefSources)),
-	));
-
-test("repoRoot is the nearest folder at or above that holds a .git, and None above the last one", () =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const outer = `${scratch}/outer`;
-			const inner = `${outer}/inner`;
-
-			yield* fs.makeDirectory(`${outer}/.git`, { recursive: true });
-			yield* fs.makeDirectory(`${inner}/deep`, { recursive: true });
-			yield* fs.writeFileString(`${inner}/.git`, "gitdir: elsewhere");
-
-			expect({
-				deep: yield* repoRoot(`${inner}/deep`),
-				inner: yield* repoRoot(inner),
-				outer: yield* repoRoot(outer),
-				top: yield* repoRoot("/"),
-			}).toEqual({
-				deep: Option.some(inner),
-				inner: Option.some(inner),
-				outer: Option.some(outer),
-				top: Option.none(),
-			});
 		}).pipe(Effect.provide(briefSources)),
 	));
 

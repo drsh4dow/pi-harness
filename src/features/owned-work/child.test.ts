@@ -446,13 +446,25 @@ test("each launch of one ACP worker session hands agy-hook its own brief, and un
 			const first = workerOn("antigravity", { name: "relaunched" });
 			const second = { ...first, instructions: Option.some({ file: "/p", text: "Cap the retries at three." }) };
 
-			const context = { cwd: "/", shared: "Shared.", contextFiles: [], appendSystemPrompt: "" };
+			const stage = (ref: string) => {
+				const brief = briefOf("relaunched", ref);
+
+				return stageAgyContext(brief, {
+					cwd: "/",
+					role: "worker",
+					level: 2,
+					readOnly: false,
+					brief,
+					preamble: `Worker ${ref}.`,
+					skillRefs: [],
+				});
+			};
 
 			const firstSpec = yield* launchChild({ brief: first, ref: "delegate-1" });
 			const secondSpec = yield* launchChild({ brief: second, ref: "delegate-2" });
 
-			yield* stageAgyContext(briefOf("relaunched", "delegate-1"), context);
-			yield* stageAgyContext(briefOf("relaunched", "delegate-2"), context);
+			yield* stage("delegate-1");
+			yield* stage("delegate-2");
 			yield* pi.unstage({ dir: childSession.dir, id: childSession.id, ref: "delegate-1" });
 
 			const firstPrompt = yield* Effect.flip(agyWorkerPrompt(firstSpec.env));
@@ -461,11 +473,13 @@ test("each launch of one ACP worker session hands agy-hook its own brief, and un
 			expect({
 				briefs: [firstSpec.env["PI_OWNED_WORK_BRIEF"], secondSpec.env["PI_OWNED_WORK_BRIEF"]],
 				first: firstPrompt._tag,
-				second: Str.includes("Cap the retries at three.")(secondPrompt),
+				second: Str.startsWith("Worker delegate-2.")(secondPrompt),
+				profile: Str.includes("Cap the retries at three.")(secondPrompt),
 			}).toEqual({
 				briefs: [briefOf("relaunched", "delegate-1"), briefOf("relaunched", "delegate-2")],
 				first: "BriefUnreadable",
 				second: true,
+				profile: false,
 			});
 		}),
 	));

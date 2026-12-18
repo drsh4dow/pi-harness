@@ -19,7 +19,7 @@ if (process.argv[2] === "--version") {
 	const seen = [process.argv.slice(2).join(" "), process.env.PATH, fs.readdirSync(process.env.PI_CODING_AGENT_DIR).join(" ")];
 	fs.writeFileSync(process.env.PI_PROMPTS_CAPTURE, JSON.stringify({ system: seen.map((text) => ({ text })) }));
 	if (process.env.PI_PROMPTS_SKILLS) {
-		fs.writeFileSync(process.env.PI_PROMPTS_SKILLS, JSON.stringify({ cwd: process.cwd(), section: "Captured skills from root." }));
+		fs.writeFileSync(process.env.PI_PROMPTS_SKILLS, JSON.stringify({ cwd: process.cwd(), section: "Captured skills from root.", skillRefs: [] }));
 	}
 }
 `;
@@ -47,7 +47,7 @@ const scratchHarness = (tmp: string) =>
 
 const captured = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
-	const tmp = yield* fs.makeTempDirectoryScoped({ directory: "/tmp" });
+	const tmp = yield* fs.makeTempDirectoryScoped();
 	const root = yield* scratchHarness(tmp);
 	const userAgent = `${tmp}/user-agent`;
 
@@ -86,7 +86,7 @@ test("prompts captures each kind of pi through this checkout's capture extension
 
 			const captureOptions = ` -e ${root}/devtools/prompts/capture.ts -p -- `;
 			const rootSection = Arr.findFirst(sections, Str.startsWith("Root agent"));
-			const agyRootSection = Arr.findFirst(sections, Str.startsWith("Agy root"));
+			const agyRootSection = Str.split(report, "## Agy root")[1] ?? "";
 			const pinned = `--model ${aliases.opus.provider}/${aliases.opus.id} `;
 
 			expect({
@@ -94,11 +94,8 @@ test("prompts captures each kind of pi through this checkout's capture extension
 				missingKinds: Arr.filter(kinds, (kind) => !Str.includes(kind)(report)),
 				piSections: piSections.length >= 4,
 				withoutCapture: Arr.filter(piSections, (section) => !Str.includes(captureOptions)(section)),
-				agyRootTeachesOw: Str.includes("`ow ls`")(report),
-				agyRootUsesRootSkills: Option.exists(
-					agyRootSection,
-					Str.includes("<skills>\nCaptured skills from root.\n</skills>"),
-				),
+				agyRootTeachesOw: Str.includes("`ow ls`")(agyRootSection),
+				agyRootUsesRootSkills: Str.includes("<skills>\nCaptured skills from root.\n</skills>")(agyRootSection),
 				unpinned: Arr.filter(
 					["Stock pi", "Root agent"],
 					(kind) => !Option.exists(Arr.findFirst(sections, Str.startsWith(kind)), Str.includes(pinned)),
@@ -111,8 +108,8 @@ test("prompts captures each kind of pi through this checkout's capture extension
 				missingKinds: [],
 				piSections: true,
 				withoutCapture: [],
-				agyRootTeachesOw: false,
-				agyRootUsesRootSkills: false,
+				agyRootTeachesOw: true,
+				agyRootUsesRootSkills: true,
 				unpinned: [],
 				packageBins: false,
 				borrowedDuringRun: true,

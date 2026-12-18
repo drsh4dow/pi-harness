@@ -44,13 +44,7 @@ const section = (system: string, heading: string) => {
 export const sharedSlice = (system: string) =>
 	Option.map(Option.all(Arr.map(headings, (heading) => section(system, heading))), Arr.join("\n\n"));
 
-export const workerPrompt = ({
-	shared,
-	brief: { readOnly },
-}: {
-	readonly shared: string;
-	readonly brief: { readonly readOnly: boolean };
-}) =>
+const workerPrompt = (shared: string, readOnly: boolean) =>
 	Arr.join(
 		Arr.filter([workerIdentity, readOnly ? "This assignment is read-only." : "", shared, version], Str.isNonEmpty),
 		"\n\n",
@@ -101,7 +95,7 @@ export const compose = ({
 	return {
 		...identity,
 		cwd: options.cwd,
-		preamble: identity.role === "root" ? primaryPreamble(system) : workerPrompt({ shared: system, brief: identity }),
+		preamble: identity.role === "root" ? primaryPreamble(system) : workerPrompt(system, identity.readOnly),
 		skillsSection: skillsSection(listed),
 		skillRefs: Arr.map(listed, ({ name, filePath }) => ({ kind: "skill" as const, name, path: filePath })),
 	};

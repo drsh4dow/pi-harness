@@ -66,10 +66,13 @@ const resolve = Effect.fn("prompt")(function* (env: Env, input: Loadout, options
 	if (input.briefPath !== undefined && env[PI_OWNED_WORK_AGY_AGENT] !== undefined) {
 		yield* stageAgyContext(input.briefPath, {
 			cwd: snapshot.cwd,
-			shared: Option.getOrElse(shared, () => ""),
-			appendSystemPrompt: "",
-			contextFiles: [],
-			skills: Option.getOrUndefined(snapshot.skillsSection),
+			role: self.role,
+			level: self.level,
+			readOnly: brief.readOnly,
+			brief: input.briefPath,
+			preamble: snapshot.preamble,
+			section: Option.getOrUndefined(snapshot.skillsSection),
+			skillRefs: snapshot.skillRefs,
 		});
 	}
 
@@ -104,7 +107,6 @@ export const prompt = (env: Env) => (pi: Pick<ExtensionAPI, "on">) => {
 	pi.on("context_with_system", ({ messages }) => {
 		const first = getInitialSystemMessage(messages);
 
-		// Older forced prompts left suppressed text in the history. Replay only the current sections and tools.
 		const head =
 			first !== undefined && !Str.endsWith(version)(first.sections?.["preamble"] ?? "")
 				? getCurrentSystemMessage(messages)

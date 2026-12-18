@@ -11,8 +11,7 @@ import { PI_OWNED_WORK_AGY_AGENT } from "#src/client/agy/index.ts";
 import { owFlagOf } from "#src/client/control-socket/index.ts";
 import { PI_OWNED_WORK_BRIEF, agentFileText, readAgyContext, readBriefFile } from "#src/client/pi/index.ts";
 import { type Role, canDelegate, delegateGuidelines, selfFromEnv, toolParams } from "#src/features/owned-work/index.ts";
-import { bullets, workerPrompt } from "#src/features/prompt/compose.ts";
-import { projectFiles } from "#src/features/prompt/context.ts";
+import { bullets, primaryPreamble } from "#src/features/prompt/compose.ts";
 import { skillsSection } from "#src/features/prompt/skills.ts";
 import { workGuidelines } from "#src/features/state-folder/index.ts";
 
@@ -63,18 +62,27 @@ class PromptMismatch extends Schema.TaggedError<PromptMismatch, { readonly brand
 	message: Schema.String,
 }) {}
 
-const instructions = ({ path, content }: { readonly path: string; readonly content: string }) =>
-	`<project_instructions path="${path}">\n${content}\n</project_instructions>`;
-
-const skillsBlock = (section: string) => `<skills>\n${section}\n</skills>`;
+const SkillRef = Schema.Struct({
+	kind: Schema.Literal("skill"),
+	name: Schema.NonEmptyString,
+	path: Schema.NonEmptyString,
+});
 
 const primarySkills = Schema.fromJsonString(
-	Schema.Struct({ cwd: Schema.String, section: Schema.OptionFromOptionalKey(Schema.String) }),
+	Schema.Struct({
+		cwd: Schema.String,
+		section: Schema.optional(Schema.NonEmptyString),
+		skillRefs: Schema.Array(SkillRef),
+	}),
 );
 
 export const agySkillEnv = Effect.fn("agySkillEnv")(function* (cwd: string, skills: ReadonlyArray<Skill>) {
+	const section = Option.getOrUndefined(skillsSection(skills));
+	const shown = Arr.filter(skills, (skill) => !skill.disableModelInvocation);
+	const skillRefs = Arr.map(shown, ({ name, filePath }) => ({ kind: "skill" as const, name, path: filePath }));
+
 	return {
-		PI_AGY_PRIMARY_SKILLS: yield* Schema.encodeEffect(primarySkills)({ cwd, section: skillsSection(skills) }),
+		PI_AGY_PRIMARY_SKILLS: yield* Schema.encodeEffect(primarySkills)({ cwd, section, skillRefs }),
 	};
 });
 
@@ -89,10 +97,10 @@ const skillsOf = Effect.fn("skillsOf")(function* (cwd: string, resolved: string 
 		return yield* PromptMismatch.make({ message: `Expected agy skills for ${cwd}, found ${selected.cwd}.` });
 	}
 
-	return selected.section;
+	return selected;
 });
 
-const prompts = Effect.fn("agyPromptOf")(function* ({
+const routing = Effect.fn("routing")(function* ({
 	agentDir,
 	cwd,
 	env,
@@ -110,15 +118,13 @@ const prompts = Effect.fn("agyPromptOf")(function* ({
 	}
 
 	if (self.role === "root") {
-		const shared = yield* Effect.map(agentFileText(`${agentDir}/SYSTEM.md`), Str.trim);
-		const tools = yield* toolsBlock(self.level, false);
-		const files = yield* projectFiles(cwd, agentDir);
-		const resolved = yield* skillsOf(cwd, env["PI_AGY_PRIMARY_SKILLS"]);
-		const section = resolved.pipe(Option.map(skillsBlock), Option.toArray);
+		const selected = yield* skillsOf(cwd, env["PI_AGY_PRIMARY_SKILLS"]);
 
-		const parts = [shared, tools, ...Arr.map(files, instructions), ...section];
+		const system = yield* agentFileText(`${agentDir}/SYSTEM.md`).pipe(
+			Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("")),
+		);
 
-		return { system: shared, composed: Arr.join(parts, "\n\n") };
+		return { ...selected, level: self.level, readOnly: false, preamble: primaryPreamble(system) };
 	}
 
 	const file = yield* Schema.decodeUnknownEffect(Schema.NonEmptyString)(env[PI_OWNED_WORK_BRIEF]);
@@ -130,22 +136,12 @@ const prompts = Effect.fn("agyPromptOf")(function* ({
 		return yield* PromptMismatch.make({ message: `${file} requires ${expected}, found ${agent ?? "no agy agent"}.` });
 	}
 
-	const { shared, appendSystemPrompt, contextFiles, skills } = yield* readAgyContext(file, cwd);
-	const tools = yield* toolsBlock(self.level, brief.readOnly);
-
-	const parts = [
-		workerPrompt({ shared, brief }),
-		tools,
-		...(Str.isNonEmpty(appendSystemPrompt) ? [`<addendum>\n${appendSystemPrompt}\n</addendum>`] : []),
-		...Arr.map(contextFiles, instructions),
-		...(skills === undefined ? [] : [skillsBlock(skills)]),
-	];
-
-	return { system: "", composed: Arr.join(parts, "\n\n") };
+	return yield* readAgyContext({ brief: file, cwd, level: self.level, readOnly: brief.readOnly });
 });
 
-type Input = Parameters<typeof prompts>[0];
+export const agyPromptOf = Effect.fn("agyPromptOf")(function* (input: Parameters<typeof routing>[0]) {
+	const { preamble, section, level, readOnly } = yield* routing(input);
+	const tools = yield* toolsBlock(level, readOnly);
 
-export const agyPromptOf = (input: Input) => Effect.map(prompts(input), ({ composed }) => composed);
-
-export const agySystemPrompt = (input: Input) => Effect.map(prompts(input), ({ system }) => system);
+	return Arr.join([preamble, tools, ...(section === undefined ? [] : [`<skills>\n${section}\n</skills>`])], "\n\n");
+});

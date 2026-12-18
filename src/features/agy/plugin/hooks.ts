@@ -16,7 +16,7 @@ import {
 import { skillFilesIn } from "#src/client/pi/index.ts";
 import { wrapChecks } from "#src/features/checks/index.ts";
 import { contextLabelOf, loadGuideIndex, loadedFrom, publishContext } from "#src/features/loaded/index.ts";
-import { agySystemPrompt } from "#src/features/prompt/index.ts";
+import { agyPromptOf } from "#src/features/prompt/index.ts";
 import { skillPaths as webSkillPaths } from "#src/features/web/index.ts";
 import { variable } from "#src/primitives/env.ts";
 import type { Call, Handlers } from "./dispatch.ts";
@@ -34,14 +34,14 @@ export const sessionStart: Handlers<HookServices>["SessionStart"] = ({ input, en
 	Effect.gen(function* () {
 		const session = yield* Effect.fromOption(agySessionInAgy(env), () => notASession);
 
-		const prompt = yield* agySystemPrompt({
+		const prompt = yield* agyPromptOf({
 			agentDir,
 			cwd: input.cwd,
 			env,
 			role: AgySession.guards.Root(session) ? "root" : "worker",
 		});
 
-		return Str.isEmpty(prompt) ? {} : { injectSteps: [{ systemMessage: { systemMessage: prompt } }] };
+		return { injectSteps: [{ systemMessage: { systemMessage: prompt } }] };
 	}).pipe(Effect.orDie);
 
 const checked = ({ agentDir, env }: Call<"PreToolUse">, call: PiCall): HookOutput["PreToolUse"] => {

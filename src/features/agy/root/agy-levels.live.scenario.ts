@@ -176,12 +176,14 @@ const atLevel = Effect.fn("atLevel")(function* (
 	const { file, system, toolCalls } = yield* transcriptOf(run, conversation);
 	const prompt = Arr.join(system, "\n");
 
-	const leaked = Arr.filter([projectRule, profile, "ow wait", "ow watch", "<tools>"], (part) =>
-		Str.includes(part)(prompt),
-	);
+	const leaked = Arr.filter([projectRule, profile], (part) => Str.includes(part)(prompt));
+	const shared = ["ow watch", "<tools>", "<skills>", "## Principles", "## Playbooks"];
 
 	yield* run.check(
-		Arr.isReadonlyArrayEmpty(leaked) && Str.includes("## Non-negotiables")(prompt) === (level === "1"),
+		Arr.isReadonlyArrayEmpty(leaked) &&
+			Arr.every(shared, (part) => Str.includes(part)(prompt)) &&
+			Str.includes("ow select_work")(prompt) === (level === "1") &&
+			Str.includes("ow delegate")(prompt) === (level !== "3"),
 		`${file} has the expected prompt at level ${level}, leaked: ${Arr.join(leaked, ", ")}`,
 	);
 
