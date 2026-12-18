@@ -92,17 +92,24 @@ test.each([
 });
 
 const launchOf = (
-	launched: Parameters<typeof acpLaunch>[0]["launched"],
+	launched: Omit<Parameters<typeof acpLaunch>[0]["launched"], "piSessionId">,
 	env: Readonly<Record<string, string | undefined>>,
 ) =>
 	acpLaunch({
-		launched,
+		launched: { ...launched, piSessionId: "d1" },
 		logFile: log,
 		geminiDir: geminiDirOf("/cache"),
 		skillMask: "/cache/pi-agent/agy/skill-mask",
 		binDir: "/pi/agent/bin",
 		env,
 	});
+
+const correlation = (env: Readonly<Record<string, string>>) => ({
+	PI_AGY_LAUNCH_ID: env["PI_AGY_LAUNCH_ID"] ?? "",
+	PI_AGY_PI_SESSION_ID: "d1",
+	PI_AGY_STARTED_AT: env["PI_AGY_STARTED_AT"] ?? "",
+	PI_AGY_RECEIPT_PATH: `${log}.${env["PI_AGY_LAUNCH_ID"] ?? ""}.offers.json`,
+});
 
 const inherited = {
 	HOME: "/home/u",
@@ -111,6 +118,8 @@ const inherited = {
 	HC_TERMINAL_ID: "t5",
 	ANTIGRAVITY_AGENT: "1",
 	ANTIGRAVITY_CONVERSATION_ID: "c1",
+	PI_AGY_PRIMARY_SKILLS: "parent",
+	PI_AGY_RECEIPT_PATH: "/stale",
 	[PI_OWNED_WORK_SOCK]: rootSocket,
 };
 
@@ -130,6 +139,7 @@ test.each(["pi-worker", "pi-read-only"] as const)(
 
 			expect(env).toEqual({
 				...pi,
+				...correlation(env),
 				HOME: "/home/u",
 				HC_TERMINAL_ID: "t5",
 				[PI_OWNED_WORK_SOCK]: workerSocket,
@@ -179,6 +189,7 @@ test("a root's agy gets the root role and its own Pi's socket and keeps no ANTIG
 			HOME: "/home/u",
 			HC_TERMINAL_ID: "t5",
 			...agyRoot,
+			...correlation(env),
 			PATH: "/pi/agent/bin:/usr/bin:/bin",
 		},
 		inAgy: root,

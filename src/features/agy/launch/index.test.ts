@@ -8,7 +8,13 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { scratchFolder, spawned } from "#devtools/testing/index.ts";
-import { AgySession, PI_OWNED_WORK_AGY_AGENT, PI_OWNED_WORK_AGY_LOG, pluginFiles } from "#src/client/agy/index.ts";
+import {
+	AgySession,
+	PI_OWNED_WORK_AGY_AGENT,
+	PI_OWNED_WORK_AGY_LOG,
+	agySessionInAgy,
+	pluginFiles,
+} from "#src/client/agy/index.ts";
 import { PI_OWNED_WORK_SOCK } from "#src/client/control-socket/index.ts";
 import { agyLaunch } from "./index.ts";
 
@@ -237,6 +243,14 @@ test.each([
 					piSession: rootSession,
 				});
 
+				const launchId = env["PI_AGY_LAUNCH_ID"];
+
+				expect(launchId).toBeTruthy();
+				expect(env["PI_AGY_PI_SESSION_ID"]).toBe("r1");
+				expect(env["PI_AGY_STARTED_AT"]).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/u);
+				expect(env["PI_AGY_RECEIPT_PATH"]).toBe(`${log}.${launchId ?? ""}.offers.json`);
+				expect(agySessionInAgy(env)).toEqual(Option.some(session));
+
 				const written = yield* Effect.forEach(pluginFiles, ({ path }) =>
 					Effect.map(fs.readFileString(`${plugin}/${path}`), (content) => ({ path, content })),
 				);
@@ -285,7 +299,7 @@ test.each([
 		name: "a root before its session starts",
 		env: { HOME: `${scratch}/home`, XDG_CACHE_HOME: `${scratch}/cache` },
 		session: root,
-		failure: "pi cannot start agy for a root before its session starts",
+		failure: "pi cannot start agy before its session starts",
 	},
 ])("$name fails its launch with the cause, so pi shows it instead of starting agy", ({ env, session, failure }) =>
 	Effect.runPromise(

@@ -47,17 +47,13 @@ const selectedSkills = (pi: ExtensionAPI, cwd: string, agentDir: string): Primar
 	}).skills,
 });
 
-const agentAndLog = (session: AgySession, piSession: Option.Option<PiSession>, cacheHome: string) =>
+const agentAndLog = (session: AgySession, { file, id }: PiSession, cacheHome: string) =>
 	AgySession.match(session, {
-		Root: () =>
-			Effect.map(
-				Effect.fromOption(piSession, () => "pi cannot start agy for a root before its session starts"),
-				({ file, id }) => ({
-					agent: "pi-root" as const,
-					logFile: rootLogOf({ sessionFile: file, sessionId: id, cacheHome }),
-				}),
-			),
-		Worker: ({ agent, logFile }) => Effect.succeed({ agent, logFile }),
+		Root: () => ({
+			agent: "pi-root" as const,
+			logFile: rootLogOf({ sessionFile: file, sessionId: id, cacheHome }),
+		}),
+		Worker: ({ agent, logFile }) => ({ agent, logFile }),
 	});
 
 export const agyLaunch = Effect.fn("agyLaunch")(
@@ -70,8 +66,9 @@ export const agyLaunch = Effect.fn("agyLaunch")(
 		const path = yield* Path.Path;
 		const folders = Option.all({ home: variable(env)("HOME"), cacheHome: cacheHomeOf(env) });
 		const { home, cacheHome } = yield* Effect.fromOption(folders, () => "pi cannot start agy: HOME is not set");
-		const { agent, logFile } = yield* agentAndLog(session, piSession, cacheHome);
-		const launched = { agent, controlSocket: controlSocketOf({ env, owner: ownProcess() }) };
+		const started = yield* Effect.fromOption(piSession, () => "pi cannot start agy before its session starts");
+		const { agent, logFile } = agentAndLog(session, started, cacheHome);
+		const launched = { agent, piSessionId: started.id, controlSocket: controlSocketOf({ env, owner: ownProcess() }) };
 		const geminiDir = geminiDirOf(cacheHome);
 
 		yield* syncPlugin({ geminiDir });
