@@ -1,3 +1,7 @@
+---
+description: "resume work from a prior session or decision trail."
+---
+
 ### Session pickup
 
 **You own the resume point. Read the prior trail, don't redo it.**

@@ -1,3 +1,7 @@
+---
+description: "diagnose a problem from an existing capture."
+---
+
 ### Trace forensics
 
 **You own the diagnosis from the artifact.**

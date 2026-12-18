@@ -1,3 +1,7 @@
+---
+description: "supervise PRs through verification without merging."
+---
+
 ### Autopilot-stack
 
 Run the Autopilot-full playbook, but do not merge.

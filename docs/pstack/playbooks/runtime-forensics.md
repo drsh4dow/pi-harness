@@ -1,3 +1,7 @@
+---
+description: "instrument a live process or diagnose a hang."
+---
+
 ### Runtime forensics
 
 **You own the diagnosis. Instrument the live process, don't theorize from source.** The deliverable is a cited diagnosis, not a fix.

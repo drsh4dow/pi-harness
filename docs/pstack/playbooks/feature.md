@@ -1,3 +1,7 @@
+---
+description: "add behavior or change what a product does."
+---
+
 ### Feature
 
 **You own the design. Plan, review, verify.** Delegate implementation. Stay in the lead.

@@ -1,3 +1,7 @@
+---
+description: "supervise PRs through merge."
+---
+
 ### Autopilot-full
 
 **One worker owns each change through verification. Only the primary publishes and merges, after independent verification of the code that lands.**

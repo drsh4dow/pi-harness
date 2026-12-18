@@ -1,3 +1,7 @@
+---
+description: "explain a cause or trace behavior without edits."
+---
+
 ### Investigation
 
 **You own the answer. Plan, route, write.**

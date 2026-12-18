@@ -1,3 +1,7 @@
+---
+description: "audit and retire stale worktrees."
+---
+
 ### Worktree and simulator cleanup
 
 1. Snapshot and audit. Record `df -h /`, then run `~/.pi/agent/pstack/scripts/worktree-audit.sh [-b <pr-base-ref>] [repo-path]` (principle-build-the-lever). Without `-b` it checks `MERGED` against `origin/HEAD`, so pass `-b origin/<branch>` when PRs target another branch. Use the paths from `git worktree list` so you catch worktrees outside the project directory (principle-encode-lessons-in-structure). It classifies each worktree by size, age, merge state, uncommitted work, PR state, and the newest chat that touched it, then suggests a bucket. The transcript scan is slow, so background it.
