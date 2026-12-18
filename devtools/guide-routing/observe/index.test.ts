@@ -385,7 +385,7 @@ test("B1 requires the named body and trailing task in user text alone, not a rea
 
 			const plan = {
 				slot: "B1",
-				scenario: { ...scenario, prompts: [prompt], injection: true, hidden: [explicit] },
+				scenario: { ...scenario, prompts: [prompt], injection: explicit, hidden: [explicit] },
 				pairs: {},
 			};
 
@@ -400,7 +400,7 @@ test("B1 requires the named body and trailing task in user text alone, not a rea
 			for (const user of [prompt, `${tag}\n${question}`, `${commit}\n${question}`, `${content} extra`]) {
 				session.user = user;
 
-				const injected = yield* injection(session, prompt);
+				const injected = yield* injection(session, prompt, explicit);
 
 				expect(injected).toBe(false);
 			}

@@ -148,7 +148,7 @@ test(
 						expect(hashes["wire"]).toBe(hashes["transcript"]);
 						expect(hashes["skills"]).toBe(hashes["acpSkills"]);
 						expect(hashes["preamble"]).toBe(hashes["acpPreamble"]);
-						expect(receipt.keys).toHaveLength(options.slot === "F4" ? 82 : 83);
+						expect(receipt.keys).toHaveLength(options.slot === "F4" ? 81 : 82);
 						expect(receipt.role).toBe(options.worker === true ? "worker" : "root");
 						expect(receipt.piSessionId).toBe("parcel");
 						expect(receiptMode).toBe("600");

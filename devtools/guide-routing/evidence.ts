@@ -104,8 +104,8 @@ export const evidence = Effect.fn("evidence")(function* (run: Run, record: Recor
 
 	const extra: Record<string, Schema.Json> = {};
 
-	if (scenario.injection === true) {
-		extra["injected"] = yield* injection(run, prompts[0] ?? "");
+	if (scenario.injection !== undefined) {
+		extra["injected"] = yield* injection(run, prompts[0] ?? "", scenario.injection);
 		extra["user"] = run.user;
 	}
 
