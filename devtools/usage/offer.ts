@@ -3,10 +3,10 @@ import type { FileEntry } from "@earendil-works/pi-coding-agent";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { agyProvider } from "#src/client/agy/index.ts";
+import { type Receipt, agyProvider } from "#src/client/agy/index.ts";
+import { rootIdentity, version, workerIdentity } from "#src/features/prompt/index.ts";
 import { listedIn } from "./listed.ts";
 
 export type Role = "root" | "worker" | "owner" | "leaf" | "delegate" | "none";
@@ -37,7 +37,7 @@ const roleOf = (block: string): Role => {
 };
 
 const roleIn = (preamble: string): Role => {
-	if (Str.includes("You are a worker. Your final reply goes to your parent.")(preamble)) {
+	if (Str.includes(workerIdentity)(preamble)) {
 		return "worker";
 	}
 
@@ -49,15 +49,14 @@ const roleIn = (preamble: string): Role => {
 
 	const opening = Str.trimStart(preamble);
 
-	return Str.startsWith("You're my engineering partner.")(opening) ||
-		Str.startsWith("You are a coding agent operating inside a custom harness.")(opening)
+	return Str.startsWith("You're my engineering partner.")(opening) || Str.startsWith(rootIdentity)(opening)
 		? "root"
 		: "none";
 };
 
 export const offerOf = ({ sections }: SystemMessage): Offer => {
 	const preamble = sections?.["preamble"] ?? "";
-	const tagged = Str.endsWith("<!-- pi-routing:v1 -->")(Str.trimEnd(preamble));
+	const tagged = Str.endsWith(version)(Str.trimEnd(preamble));
 
 	return {
 		listed: tagged ? listedIn(`${preamble}\n${sections?.["skills"] ?? ""}`) : "unknown",
@@ -86,19 +85,6 @@ const project = (prior: Projection | undefined, entry: FileEntry): Projection | 
 
 	return { sections, offer: offerOf({ ...entry.message, sections }) };
 };
-
-const Key = Schema.String.check(Schema.isPattern(/^(?:skill|playbook|principle):[^:\s/]+$/u));
-
-export const Receipt = Schema.Struct({
-	version: Schema.Literal(1),
-	launchId: Schema.NonEmptyString,
-	piSessionId: Schema.NonEmptyString,
-	startedAt: Schema.String,
-	role: Schema.Literals(["root", "worker"]),
-	keys: Schema.Array(Key),
-});
-
-export type Receipt = typeof Receipt.Type;
 
 interface Launch extends Offer {
 	readonly started: number;
@@ -153,7 +139,7 @@ export const offersIn = ({
 			const acp = entry.message.provider === agyProvider;
 			const offer = acp ? acpAt(launches, entry.timestamp) : current?.offer;
 
-			role = offer?.role ?? role;
+			role = offer?.role ?? current?.offer.role ?? role;
 
 			if (offer !== undefined && offer.listed !== "unknown" && (acp || reachedModel(entry.message.usage))) {
 				verified.add(offer.listed);

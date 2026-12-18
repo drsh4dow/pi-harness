@@ -1,7 +1,10 @@
 import { expect, test } from "bun:test";
 
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 
+import { run } from "#devtools/testing/index.ts";
 import { PI_OWNED_WORK_SOCK } from "#src/client/control-socket/index.ts";
 import { PI_OWNED_WORK_BRIEF } from "#src/client/pi/index.ts";
 import {
@@ -14,6 +17,7 @@ import {
 	agySessionInPi,
 	geminiDirOf,
 	rootLogOf,
+	writeAgyOffers,
 } from "./index.ts";
 
 const log = agyLogOf({ dir: "/state/delegates", id: "d1" });
@@ -151,6 +155,22 @@ test.each(["pi-worker", "pi-read-only"] as const)(
 );
 
 const rootLaunched = { agent: "pi-root", controlSocket: rootSocket } as const;
+
+test("a malformed guide key leaves no offer receipt", () =>
+	run(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const folder = yield* fs.makeTempDirectoryScoped();
+			const { env } = launchOf(rootLaunched, {});
+			const path = `${folder}/offers.json`;
+
+			yield* writeAgyOffers({ ...env, PI_AGY_RECEIPT_PATH: path }, "root", ["skill:a/b"]);
+
+			const written = yield* fs.exists(path);
+
+			expect(written).toBe(false);
+		}),
+	));
 
 test.each(["pi-root", "pi-worker", "pi-read-only"] as const)(
 	"agy acp starts as %s on the isolated gemini dir without permission prompts, with the skill mask and its log file",

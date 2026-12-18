@@ -65,7 +65,7 @@ These clients hold one outside system each:
 - **Files.** `src/client/files/` writes a file whole through a temp file and a rename, for every client that stores files.
 - **Line socket.** `src/client/line-socket/` sends one line to a Unix socket and streams back the lines of its reply, for hc and the control socket.
 - **Control socket.** `src/client/control-socket/` binds a root's or an ACP worker's control socket, holds its wire format, and sends `ow` requests over it. It imports no pi package, so `agent/bin/ow` starts without loading `pi-coding-agent`.
-- **Agy.** `src/client/agy/` is the adapter to `agy` and the `pi-antigravity-acp` package, which the `agy` ban in `devtools/gates/bans.ts` keeps out of the rest of `src/` and `agent/`. It reads the agy session from the environment, builds an ACP root's or worker's launch flags and environment, decodes the hook wire types, and writes the harness agy plugin and the skill mask.
+- **Agy.** `src/client/agy/` adapts `agy` and `pi-antigravity-acp`. It reads the session from the environment, builds ACP launches, decodes hooks and writes the plugin, skill mask and offer receipts. The `agy` ban in `devtools/gates/bans.ts` keeps the package out of other runtime code.
 
 ## Durable values
 
@@ -75,9 +75,10 @@ Each durable value has one writer. A dedicated file or store lives in its own `s
 - **hc terminal labels.** `src/client/terminals/hc/`, with one feature per key (`pi.context` loaded, `pi.cost` cost, `pi.state` state-folder, `ow.group` owned-work, `herdr.space` owned-work).
 - **The default model in `agent/settings.json`.** pi, through `setModel`, called only from claude-accounts.
 - **The gemini dir, `<cacheHome>/pi-agent/agy/gemini`.** agy, except `config/plugins/pi-harness/`, which `src/client/agy/` writes.
-- **An ACP worker's log, `<id>.agy.log` beside its child session.** agy, through the `--log-file` flag that `src/client/agy/` builds.
-- **An ACP root's log, `<session id>.agy.log` beside its pi session file.** agy, through the same flag. For a session that pi does not save, the log is `<cacheHome>/pi-agent/agy/root/<session id>.agy.log`.
-- **`PI_OWNED_WORK_ROLE` and `PI_OWNED_WORK_SOCK`.** `agentFolderEnv` in `src/features/owned-work/` sets `PI_OWNED_WORK_ROLE=root` and `PI_OWNED_WORK_SOCK` for the current process owner on every valid root. `src/client/agy/` sets `PI_OWNED_WORK_ROLE` to `root` or `worker`, and sets `PI_OWNED_WORK_SOCK` on ACP roots and ACP workers. `agy-hook` and the publish gate read both, and `ow` reads `PI_OWNED_WORK_SOCK`.
+- **ACP logs.** agy writes `<session id>.agy.log` beside the root or worker session via `--log-file` from `src/client/agy/`. Unsaved roots use `<cacheHome>/pi-agent/agy/root/`.
+- **ACP offer receipts, `<logFile>.<launchId>.offers.json`.** `src/client/agy/` atomically replaces the launch receipt on each `SessionStart` (0600, version, launch and pi session IDs, start time, role and guide keys). `devtools/usage/` reads them.
+- **ACP environment.** `src/client/agy/` drops inherited `PI_AGY_*` and sets `PI_AGY_LAUNCH_ID`, `PI_AGY_PI_SESSION_ID`, `PI_AGY_STARTED_AT` and `PI_AGY_RECEIPT_PATH` for `agy-hook`. `src/features/agy/launch/` adds `PI_AGY_PRIMARY_SKILLS` for roots.
+- **`PI_OWNED_WORK_ROLE` and `PI_OWNED_WORK_SOCK`.** `agentFolderEnv` in `src/features/owned-work/` sets `root` and the process owner's socket on valid roots. `src/client/agy/` sets `root` or `worker` and the socket for each ACP launch. `agy-hook` and the publish gate read both, and `ow` reads the socket.
 - **The control socket, `${XDG_RUNTIME_DIR:-/tmp/pi-ow-<uid>}/pi-ow-<pid>.sock`.** `src/client/control-socket/`, which makes its folder 0700, refuses a folder that another user owns or can reach, and makes the socket 0600. Its wire format in `src/client/control-socket/wire.ts` is one JSON line each way per connection. `ow` sends `{ tool, params, cwd }` and receives `{ isError, details }`.
 - **The model list of agy sessions, `<agent folder>/antigravity/catalog.json`.** The `pi-antigravity-acp` package.
 - **Driver run folders, the prompt capture `<repo>/system-prompts.md`.** `devtools/driver/`, `devtools/prompts/`.

@@ -58,11 +58,11 @@ const ownerOf = (holders: ReadonlyMap<string, ReadonlySet<string>>, guides: Read
 	const byKey = new Map(Arr.map(guides, (guide) => [keyOf(guide), guide]));
 	const owner = new Map<string, GuideOnDisk>();
 
-	for (const [line, names] of holders) {
-		const [name = ""] = names;
-		const guide = byKey.get(name);
+	for (const [line, keys] of holders) {
+		const [key = ""] = keys;
+		const guide = byKey.get(key);
 
-		if (names.size === 1 && guide !== undefined) {
+		if (keys.size === 1 && guide !== undefined) {
 			owner.set(line, guide);
 		}
 	}

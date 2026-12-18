@@ -6,10 +6,11 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import type { Receipt } from "#src/client/agy/index.ts";
 import { unescaped } from "#src/primitives/text.ts";
 import { type GuideEvent, callOf, editedPaths, firedBy, stringArg } from "./events.ts";
 import { type GuideOnDisk, type Library, keyOf } from "./guides.ts";
-import { type Offer, type Receipt, offersIn } from "./offer.ts";
+import { type Offer, offersIn } from "./offer.ts";
 
 export type Scope = "product" | "harness" | "trial";
 

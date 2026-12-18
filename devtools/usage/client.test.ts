@@ -9,7 +9,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { assistantReply, run, scratchFolder } from "#devtools/testing/index.ts";
-import { agyLogOf, agyProvider } from "#src/client/agy/index.ts";
+import { Receipt, agyLogOf, agyProvider, offerReceiptPath } from "#src/client/agy/index.ts";
 import { agentFileText } from "#src/client/pi/index.ts";
 import { sessionFacts, todayGuides } from "./client.ts";
 import { keyOf, libraryOf } from "./guides.ts";
@@ -34,9 +34,9 @@ test("the usage inventory includes the canonical guides and both prototypes", ()
 
 const scratch = scratchFolder("usage");
 const library = libraryOf({ today: [], past: [] });
-const encode = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
+const encode = Schema.encodeEffect(Schema.fromJsonString(Receipt));
 
-const receiptOf = (session: SessionManager, role: "root" | "worker") => ({
+const receiptOf = (session: SessionManager, role: Receipt["role"]): Receipt => ({
 	version: 1,
 	launchId: "a8b67e82-51a1-4fdc-ab74-73f7b5de8ad2",
 	piSessionId: session.getSessionId(),
@@ -45,14 +45,14 @@ const receiptOf = (session: SessionManager, role: "root" | "worker") => ({
 	keys: [`skill:${role}`, "principle:prove-it-works", "playbook:prototype"],
 });
 
-const writeReceipt = Effect.fn("writeReceipt")(function* (session: SessionManager, role: "root" | "worker") {
+const writeReceipt = Effect.fn("writeReceipt")(function* (session: SessionManager, role: Receipt["role"]) {
 	const fs = yield* FileSystem.FileSystem;
 	const receipt = receiptOf(session, role);
 	const log = agyLogOf({ dir: session.getSessionDir(), id: session.getSessionId() });
 
 	const text = yield* encode(receipt);
 
-	yield* fs.writeFileString(`${log}.${receipt.launchId}.offers.json`, text, { mode: 0o600 });
+	yield* fs.writeFileString(offerReceiptPath(log, receipt.launchId), text, { mode: 0o600 });
 });
 
 const turn = (session: SessionManager) => {
@@ -108,13 +108,13 @@ test("mismatched launch IDs, foreign sessions, future receipts and corrupt files
 			const foreign = yield* encode({ ...receipt, launchId: "foreign", piSessionId: "other" });
 			const future = yield* encode({ ...receipt, launchId: "future", startedAt: "2100-01-01T00:00:00.000Z" });
 
-			yield* fs.writeFileString(`${log}.wrong.offers.json`, wrong);
-			yield* fs.writeFileString(`${log}.foreign.offers.json`, foreign);
-			yield* fs.writeFileString(`${log}.future.offers.json`, future);
-			yield* fs.writeFileString(`${log}.bad.offers.json`, "{");
+			yield* fs.writeFileString(offerReceiptPath(log, "wrong"), wrong);
+			yield* fs.writeFileString(offerReceiptPath(log, "foreign"), foreign);
+			yield* fs.writeFileString(offerReceiptPath(log, "future"), future);
+			yield* fs.writeFileString(offerReceiptPath(log, "bad"), "{");
 
 			const facts = yield* sessionFacts({ sessions, since: 0, until: Infinity }, library);
 
-			expect(facts[0]?.listed).toBe("unknown");
+			expect(facts[0]).toMatchObject({ role: "root", listed: "unknown" });
 		}),
 	));

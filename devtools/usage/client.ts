@@ -6,12 +6,11 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { agyLogOf } from "#src/client/agy/index.ts";
+import { Receipt, agyLogOf, offerReceiptPath, offerReceiptsByLog } from "#src/client/agy/index.ts";
 import { git } from "#src/client/git/index.ts";
-import { skillFilesIn } from "#src/client/pi/index.ts";
+import { markdownFilesIn, skillFilesIn } from "#src/client/pi/index.ts";
 import { readGuides } from "#src/features/loaded/index.ts";
 import { type Library, keyOf, libraryOf } from "./guides.ts";
-import { Receipt } from "./offer.ts";
 import { factsOf, sessionIdOf, startOf } from "./session.ts";
 
 const root = Str.replace(/\/devtools\/usage$/u, "")(import.meta.dirname);
@@ -72,20 +71,10 @@ const pastGuides = Effect.gen(function* () {
 	return Arr.getSomes(versions);
 });
 
-const markdownFiles = Effect.fn("markdownFiles")(function* (dir: string) {
-	const fs = yield* FileSystem.FileSystem;
-	const names = (yield* fs.exists(dir)) ? yield* fs.readDirectory(dir) : [];
-
-	return Arr.map(Arr.filter(names, Str.endsWith(".md")), (name) => ({
-		name: Str.slice(0, -3)(name),
-		path: `${dir}/${name}`,
-	}));
-});
-
 export const todayGuides = Effect.gen(function* () {
 	const groups = yield* Effect.forEach(guideFolders, ([folder, kind]) =>
 		Effect.gen(function* () {
-			const files = yield* (kind === "skill" ? skillFilesIn : markdownFiles)(`${root}/${folder}`);
+			const files = yield* (kind === "skill" ? skillFilesIn : markdownFilesIn)(`${root}/${folder}`);
 			const texts = yield* readGuides(files);
 
 			return Arr.map(texts, (file) => ({ ...file, kind }));
@@ -118,7 +107,7 @@ const receiptsFor = Effect.fn("receiptsFor")(function* (log: string, files: Read
 			.pipe(
 				Effect.option,
 				Effect.map(Option.flatMap(decodeReceipt)),
-				Effect.map(Option.filter(({ launchId }) => file === `${log}.${launchId}.offers.json`)),
+				Effect.map(Option.filter(({ launchId }) => file === offerReceiptPath(log, launchId))),
 			),
 	);
 
@@ -131,10 +120,7 @@ export const sessionFacts = Effect.fn("sessionFacts")(function* ({ since, until,
 	const listed = yield* fs.readDirectory(sessions, { recursive: true });
 	const files = Arr.map(listed, (name) => path.join(sessions, name));
 
-	const receipts = Arr.groupBy(
-		Arr.filter(files, Str.endsWith(".offers.json")),
-		Str.replace(/\.[^./]+\.offers\.json$/u, ""),
-	);
+	const receipts = offerReceiptsByLog(files);
 
 	const inWindow = Arr.filter(files, (file) => {
 		const started = startOf(file);
