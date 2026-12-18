@@ -90,7 +90,8 @@ const ProbeSent = Schema.Struct({ model: Schema.String, max_tokens: Schema.Finit
 
 const decodeSent = Schema.decodeEffect(Schema.fromJsonString(ProbeSent));
 
-const decodeSystem = Schema.decodeEffect(Schema.fromJsonString(Schema.Struct({ system: Schema.String })));
+const ProbeSystem = Schema.Struct({ system: Schema.optionalKey(Schema.String) });
+const decodeSystem = Schema.decodeEffect(Schema.fromJsonString(ProbeSystem));
 
 const usd = (minor: number) => ({ minor, exponent: 2, currency: "USD" });
 
@@ -107,8 +108,6 @@ const scopeless = answering(() => new Response(scopeRefusal, { status: 403 })).l
 const rejected = answering(badKey).layer;
 
 const limited = answering(weeklyLimitHit);
-
-const probed = answering(weeklyLimitHit);
 
 const everyClaim = answering(
 	() =>
@@ -184,18 +183,27 @@ test("a probe the weekly limit rejects still reads the limit from the headers, a
 		}).pipe(Effect.provide(limited.layer)),
 	));
 
-test("a probe calls itself Claude Code, the only caller Anthropic serves a subscription token", () =>
-	Effect.runPromise(
+test.each([
+	{ name: "a Claude subscription", key: token, model: "claude-opus-5-5", claudeCode: true },
+	{ name: "an API key", key: Redacted.make("sk-ant-api03-test"), model: "claude-opus-5-5", claudeCode: false },
+	{ name: "another model", key: token, model: "gemini-4-neon", claudeCode: false },
+])("Claude Code identity for a probe with $name is $claudeCode", ({ key, model, claudeCode }) => {
+	const probed = answering(weeklyLimitHit);
+
+	return Effect.runPromise(
 		Effect.gen(function* () {
 			const claude = yield* ClaudeUsage;
 
-			yield* claude.probe({ token, model: "claude-opus-5-5" });
+			yield* claude.probe({ token: key, model });
 
 			const bodies = yield* Effect.forEach(probed.sent, ({ body }) => decodeSystem(body));
 
-			expect(bodies).toEqual([{ system: "You are Claude Code, Anthropic's official CLI for Claude." }]);
+			expect(bodies).toEqual([
+				claudeCode ? { system: "You are Claude Code, Anthropic's official CLI for Claude." } : {},
+			]);
 		}).pipe(Effect.provide(probed.layer)),
-	));
+	);
+});
 
 test("a probe reply gives one window per rate-limit claim in its headers, in the usage page's words", () =>
 	Effect.runPromise(
