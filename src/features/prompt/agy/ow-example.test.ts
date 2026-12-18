@@ -2,29 +2,37 @@ import { expect, test } from "bun:test";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stdio from "effect/Stdio";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
+import { DOMParser } from "linkedom";
 
 import { scratchFolder } from "#devtools/testing/index.ts";
 import { briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import { ControlRequest, listen, ow } from "#src/client/control-socket/index.ts";
+import { agyPromptOf, agySkillEnv } from "./index.ts";
 
 const scratch = scratchFolder("agy-ow-example");
 const services = Layer.provideMerge(briefSourcesLayer, NodeServices.layer);
 
+interface PromptXml {
+	readonly querySelector: (selector: string) => { readonly textContent: string | null } | null;
+}
+
 test("the shared ow example sends the assignment on stdin with a separate model and thinking level", () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const text = yield* fs.readFileString(`${import.meta.dirname}/root.md`);
+			const path = `${scratch}/private/pi.sock`;
+			const env = { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: path, ...(yield* agySkillEnv(scratch, [])) };
+			const { prompt } = yield* agyPromptOf({ agentDir: scratch, cwd: scratch, role: "root", env });
+			const xml: PromptXml = new DOMParser().parseFromString(`<prompt>${prompt}</prompt>`, "text/xml");
+			const text = xml.querySelector("tools example")?.textContent ?? "";
 
 			const example = yield* Effect.fromOption(
-				Str.match(/```sh\now (?<line>delegate [^\n]+) <<'EOF'\n(?<message>[^`]+)EOF\n/u)(text),
-				() => "Missing ow delegate example in root.md",
+				Str.match(/^ow (?<line>delegate [^\n]+) <<'EOF'\n(?<message>.+\n)EOF$/su)(Str.trim(text)),
+				() => "Missing ow delegate example in the ACP prompt",
 			);
 
 			const message = example.groups?.["message"] ?? "";
@@ -34,7 +42,6 @@ test("the shared ow example sends the assignment on stdin with a separate model 
 			expect(message).toStartWith("Read ~/.pi/agent/worker.md before anything else.\n");
 
 			const line = example.groups?.["line"] ?? "";
-			const path = `${scratch}/private/pi.sock`;
 			const sent: Array<typeof ControlRequest.Type> = [];
 
 			yield* listen({
@@ -50,11 +57,7 @@ test("the shared ow example sends the assignment on stdin with a separate model 
 					),
 			});
 
-			const result = yield* ow({
-				argv: Str.split(line, " "),
-				env: { PI_OWNED_WORK_SOCK: path },
-				cwd: scratch,
-			}).pipe(Effect.provideContext(stdin));
+			const result = yield* ow({ argv: Str.split(line, " "), env, cwd: scratch }).pipe(Effect.provideContext(stdin));
 
 			expect(result.exitCode).toBe(0);
 			expect(sent).toEqual([
