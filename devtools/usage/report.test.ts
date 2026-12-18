@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 
+import { guideEvents } from "./events.ts";
 import { libraryOf } from "./guides.ts";
 import { reportOf } from "./report.ts";
 import type { SessionFacts } from "./session.ts";
@@ -22,7 +23,7 @@ test("only verified offers count and names shared across kinds stay distinct", (
 		started: "2026-10-01",
 		listed: "unknown",
 		loaded: new Map(),
-		events: new Set(),
+		events: new Set(guideEvents),
 		delegateCalls: [],
 	};
 
@@ -30,6 +31,7 @@ test("only verified offers count and names shared across kinds stay distinct", (
 	const mixed = reportOf({ library, sessions: [session, { ...session, listed: new Set(["playbook:prototype"]) }] });
 
 	expect(legacy).toContain("| skill:prototype | unknown |");
+	expect(legacy).toContain("| git commit | 1 | skill:writing-good-commits | unknown |");
 	expect(mixed).toContain("1 verified, 1 unknown");
 	expect(mixed).toContain("| skill:prototype | 0 |");
 	expect(mixed).toContain("| playbook:prototype | 1 |");
