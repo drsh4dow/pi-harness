@@ -51,6 +51,17 @@ The Skills panel tracks guide text in context, not compliance. `bun run usage` c
 
 Read [AGENTS.md](AGENTS.md), [coding standards](CODING_STANDARDS.md) and the [glossary](GLOSSARY.md). Run `bun run check` before every push.
 
+### Run guide routing scenarios
+
+From the checkout root, list the slots and run a subset with the managed `pi`:
+
+```sh
+python3 -B devtools/guide-routing/run.py --list
+python3 -B devtools/guide-routing/run.py --model astra --out "$(mktemp -d)/results" A1 B2
+```
+
+The runner uses `git archive HEAD`, not uncommitted changes. Live calls spend provider quota. Each slot gets a disposable home and project, not an OS sandbox. Keep the results private and use a fresh output path for each batch. A nonzero exit can mean a failed check, an interrupted session or an `inspect` verdict. For `inspect`, check the calls, reply and file changes in `evidence.json` against the matrix. P3 needs an `agy` sign-in available in isolation. Never point a trial at your live runtime directory.
+
 ### Refresh the installed Dunst skills
 
 Change the skills upstream in Dunst, never in `agent/skills/`. `skills-lock.json` records the Git commit and the [skills.sh](https://skills.sh/) content hashes. To update both from a reviewed 40-character commit, run from a clean Pi checkout with `sha` set to that commit:
