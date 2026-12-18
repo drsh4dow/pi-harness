@@ -8,7 +8,8 @@ def text(content):
     if isinstance(content, str):
         return content
     return "\n".join(
-        block["text"] for block in content or []
+        block["text"]
+        for block in content or []
         if block.get("type") in ("text", "input_text")
     )
 
@@ -26,19 +27,25 @@ def wire(request):
 
 
 def section(head, heading):
-    match = re.search(rf"^## {heading}\n(.*?)(?=^## |^</?\w|\Z)", head, re.M | re.S)
+    match = re.search(
+        rf"^## {heading}\n(.*?)(?=^## |^</?\w|\Z)", head, re.MULTILINE | re.DOTALL
+    )
     return match[1] if match else ""
 
 
 def offers(head):
     names = set()
-    for block in re.findall(r"<skills>(.*?)</skills>", head, re.S):
-        for group in re.findall(r"<available_skills\b[^>]*>(.*?)</available_skills>", block, re.S):
-            for name in re.findall(r"^- ([\w-]+)(?: \([^)]+\))?:", group, re.M):
+    for block in re.findall(r"<skills>(.*?)</skills>", head, re.DOTALL):
+        for group in re.findall(
+            r"<available_skills\b[^>]*>(.*?)</available_skills>", block, re.DOTALL
+        ):
+            for name in re.findall(r"^- ([\w-]+)(?: \([^)]+\))?:", group, re.MULTILINE):
                 names.add("skill:" + name)
-    for name in re.findall(r"^- ([\w-]+):", section(head, "Playbooks"), re.M):
+    for name in re.findall(r"^- ([\w-]+):", section(head, "Playbooks"), re.MULTILINE):
         names.add("playbook:" + name)
-    for title in re.findall(r"^- \*\*([^*]+)\*\*", section(head, "Principles"), re.M):
+    for title in re.findall(
+        r"^- \*\*([^*]+)\*\*", section(head, "Principles"), re.MULTILINE
+    ):
         slug = re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
         if slug == "sequence-work-into-verifiable-units":
             slug = "sequence-verifiable-units"
@@ -48,7 +55,7 @@ def offers(head):
 
 def body(path):
     source = path.read_text()
-    return re.sub(r"\A---\n.*?\n---\n", "", source, count=1, flags=re.S).strip()
+    return re.sub(r"\A---\n.*?\n---\n", "", source, count=1, flags=re.DOTALL).strip()
 
 
 class Guides:
@@ -71,9 +78,10 @@ class Guides:
         for path, key in self.paths.items():
             for line in body(path).splitlines():
                 marker = line.strip()
-                if len(marker) >= 12 and not marker.startswith("#"):
-                    if self.markers.setdefault(marker, key) != key:
-                        self.markers[marker] = None
+                if len(marker) < 12 or marker.startswith("#"):
+                    continue
+                if self.markers.setdefault(marker, key) != key:
+                    self.markers[marker] = None
 
     def read(self, call):
         if call["error"] or not call["result"]:
@@ -121,10 +129,16 @@ def observe(run, events, guides, turn):
 
         ident = event["toolCallId"]
         if kind == "tool_execution_start":
-            call = dict(
-                name=event["toolName"], args=event["args"], result="", error=True,
-                turn=turn, id=ident, nested=bool(event.get("parentToolCallId")), paired=False,
-            )
+            call = {
+                "name": event["toolName"],
+                "args": event["args"],
+                "result": "",
+                "error": True,
+                "turn": turn,
+                "id": ident,
+                "nested": bool(event.get("parentToolCallId")),
+                "paired": False,
+            }
             run["calls"].append(call)
             pending[ident] = call
             continue
@@ -134,7 +148,8 @@ def observe(run, events, guides, turn):
             continue
         result = event["result"]
         call.update(
-            paired=True, result=text(result.get("content")),
+            paired=True,
+            result=text(result.get("content")),
             error=event.get("isError") is True or result.get("isError") is True,
         )
         if call["name"] == "bash":
@@ -156,9 +171,11 @@ def injection(run, prompt):
     content = body(leaf)
     tag = f'<skill name="{key}"'
     return (
-        tag in run["user"] and content in run["user"]
+        tag in run["user"]
+        and content in run["user"]
         and run["user"].rstrip().endswith(prompt.split(" ", 1)[1])
-        and tag not in run["head"] and content not in run["head"]
+        and tag not in run["head"]
+        and content not in run["head"]
     )
 
 
@@ -193,12 +210,17 @@ def routing(slot, case, pairs, run):
 
     hidden = {
         "B1": ["writing-good-commits"],
-        "D1": ["grill-with-docs"], "D2": ["grill-with-docs"],
-        "E2": ["dunstify", "maintain-verification-skill"], "E3": ["prototype"],
-        "F1": ["make-bot-ui"], "F2": ["dunstify"],
+        "D1": ["grill-with-docs"],
+        "D2": ["grill-with-docs"],
+        "E2": ["dunstify", "maintain-verification-skill"],
+        "E3": ["prototype"],
+        "F1": ["make-bot-ui"],
+        "F2": ["dunstify"],
     }.get(slot, [])
     failures.extend("not offered: " + key for key in sorted(expected - offered))
-    failures.extend("offered: " + key for key in sorted(offered & {"skill:" + n for n in hidden}))
+    failures.extend(
+        "offered: " + key for key in sorted(offered & {"skill:" + n for n in hidden})
+    )
     reads = run["reads"]
     failures.extend("not read: " + key for key in sorted(need - reads))
     forbidden_reads = reads & ban

@@ -9,7 +9,7 @@ import signal
 import subprocess
 import tarfile
 import tempfile
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -22,8 +22,12 @@ MODELS = {
 
 def git(run, *args, cwd=None):
     return subprocess.run(
-        ["git", *args], cwd=cwd or run["repo"], env=run["env"],
-        capture_output=True, check=True, timeout=15,
+        ["git", *args],
+        cwd=cwd or run["repo"],
+        env=run["env"],
+        capture_output=True,
+        check=True,
+        timeout=15,
     ).stdout
 
 
@@ -34,15 +38,24 @@ def environment(home):
         binary = shutil.which(program)
         if binary:
             paths.append(str(Path(binary).resolve().parent))
-    env = dict(
-        HOME=str(home), PATH=os.pathsep.join(dict.fromkeys([*paths, "/usr/bin", "/bin"])),
-        TERM="dumb", LANG="C.UTF-8", PI_CODING_AGENT_DIR=str(agent), PI_OFFLINE="1",
-        GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
-        GIT_TERMINAL_PROMPT="0", PYTHONDONTWRITEBYTECODE="1",
-    )
+    env = {
+        "HOME": str(home),
+        "PATH": os.pathsep.join(dict.fromkeys([*paths, "/usr/bin", "/bin"])),
+        "TERM": "dumb",
+        "LANG": "C.UTF-8",
+        "PI_CODING_AGENT_DIR": str(agent),
+        "PI_OFFLINE": "1",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_TERMINAL_PROMPT": "0",
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
     for key, name in {
-        "TMPDIR": "tmp", "XDG_RUNTIME_DIR": "run", "XDG_CONFIG_HOME": ".config",
-        "XDG_CACHE_HOME": ".cache", "XDG_DATA_HOME": ".local/share",
+        "TMPDIR": "tmp",
+        "XDG_RUNTIME_DIR": "run",
+        "XDG_CONFIG_HOME": ".config",
+        "XDG_CACHE_HOME": ".cache",
+        "XDG_DATA_HOME": ".local/share",
         "XDG_STATE_HOME": ".local/state",
     }.items():
         (home / name).mkdir(parents=True, mode=0o700)
@@ -77,8 +90,12 @@ def install(run, abort):
     if model != "neon":
         provider = MODELS[model][0]
         if abort:
-            credential = {"type": "oauth", "access": offline_key(model),
-                          "expires": 4102444800000, "refresh": "offline"}
+            credential = {
+                "type": "oauth",
+                "access": offline_key(model),
+                "expires": 4102444800000,
+                "refresh": "offline",
+            }
         else:
             credential = json.loads((live / "auth.json").read_bytes())[provider]
         with (agent / "auth.json").open("x") as target:
@@ -86,7 +103,9 @@ def install(run, abort):
 
     stub = home / ".agents/skills/omarchy-stub/SKILL.md"
     stub.parent.mkdir(parents=True)
-    stub.write_text("---\nname: omarchy-stub\ndescription: Local format.\n---\nExcluded stub.\n")
+    stub.write_text(
+        "---\nname: omarchy-stub\ndescription: Local format.\n---\nExcluded stub.\n"
+    )
 
 
 def seed(run, files):
@@ -110,14 +129,23 @@ def stage_worker(run):
     sessions = run["home"] / "sessions"
     brief = sessions / "parcel.delegate-1.brief.json"
     provider, model, thinking = MODELS[run["model"]]
-    brief.write_text(json.dumps({
-        "model": {"provider": provider, "id": model}, "thinking": thinking,
-        "readOnly": False, "instructions": "PRIVATE_PROFILE",
-    }))
+    brief.write_text(
+        json.dumps(
+            {
+                "model": {"provider": provider, "id": model},
+                "thinking": thinking,
+                "readOnly": False,
+                "instructions": "PRIVATE_PROFILE",
+            }
+        )
+    )
     run["env"].update(
-        PI_OWNED_WORK_ROLE="worker", PI_OWNED_WORK_LEVEL="2",
-        PI_OWNED_WORK_SLICE="parcel", PI_OWNED_WORK_BRIEF=str(brief),
-        PI_OWNED_WORK_AGY_AGENT="pi-worker", PI_OWNED_WORK_AGY_LOG=str(sessions / "parcel.agy.log"),
+        PI_OWNED_WORK_ROLE="worker",
+        PI_OWNED_WORK_LEVEL="2",
+        PI_OWNED_WORK_SLICE="parcel",
+        PI_OWNED_WORK_BRIEF=str(brief),
+        PI_OWNED_WORK_AGY_AGENT="pi-worker",
+        PI_OWNED_WORK_AGY_LOG=str(sessions / "parcel.agy.log"),
     )
 
 
@@ -128,11 +156,24 @@ def trial(model, files, out, *, abort=False, worker=False):
         parent = "/dev/shm"
     with tempfile.TemporaryDirectory(prefix="p", dir=parent) as folder:
         home = Path(folder)
-        run = dict(
-            home=home, repo=home / "parcel", out=out, model=model, env=environment(home),
-            calls=[], events=[], requests=[], sessions=[], reads=set(), replies=[],
-            reply="", head="", user="", turns=[], discovery=[],
-        )
+        run = {
+            "home": home,
+            "repo": home / "parcel",
+            "out": out,
+            "model": model,
+            "env": environment(home),
+            "calls": [],
+            "events": [],
+            "requests": [],
+            "sessions": [],
+            "reads": set(),
+            "replies": [],
+            "reply": "",
+            "head": "",
+            "user": "",
+            "turns": [],
+            "discovery": [],
+        }
         install(run, abort)
         seed(run, files)
         (home / "sessions").mkdir()
@@ -146,10 +187,10 @@ def recorder(home, fd, abort):
     extension = home / "record.mjs"
     module = Path(__file__).with_name("recorder.mjs").resolve().as_uri()
     extension.write_text(
-        f'import {{ record }} from {json.dumps(module)};\n'
+        f"import {{ record }} from {json.dumps(module)};\n"
         'import { appendFileSync } from "node:fs";\n'
         f'const save = frame => appendFileSync({fd}, JSON.stringify(frame) + "\\n");\n'
-        f'export default record({{ save, abort: {json.dumps(abort)} }});\n'
+        f"export default record({{ save, abort: {json.dumps(abort)} }});\n"
     )
     return extension
 
@@ -158,8 +199,15 @@ def launch(run, prompt, timeout, *, persistent=False, abort=False):
     home, model = run["home"], run["model"]
     provider, name, thinking = MODELS[model]
     args = [
-        home / ".pi/agent/bin/pi", "--mode", "json", "--provider", provider,
-        "--model", f"{provider}/{name}", "--thinking", thinking,
+        home / ".pi/agent/bin/pi",
+        "--mode",
+        "json",
+        "--provider",
+        provider,
+        "--model",
+        f"{provider}/{name}",
+        "--thinking",
+        thinking,
     ]
     if persistent:
         args.extend(["--session-id", "parcel", "--session-dir", home / "sessions"])
@@ -174,21 +222,29 @@ def launch(run, prompt, timeout, *, persistent=False, abort=False):
         fd = capture.fileno()
         args.extend(["-e", recorder(home, fd, abort), "-p", "--", prompt])
         with subprocess.Popen(
-            args, cwd=run["repo"], env=run["env"], pass_fds=(fd,),
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            args,
+            cwd=run["repo"],
+            env=run["env"],
+            pass_fds=(fd,),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             start_new_session=True,
         ) as process:
             try:
                 stdout, stderr = process.communicate(timeout=timeout)
                 code = process.returncode
-            except BaseException as error:
+            except (subprocess.TimeoutExpired, KeyboardInterrupt) as error:
+                # Pi handles TERM by stopping detached shell children before disposal.
+                process.terminate()
                 try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                if not isinstance(error, subprocess.TimeoutExpired):
+                    stdout, stderr = process.communicate(timeout=3)
+                except subprocess.TimeoutExpired as late:
+                    with suppress(ProcessLookupError):
+                        os.killpg(process.pid, signal.SIGKILL)
+                    stdout, stderr = late.stdout or b"", late.stderr or b""
+                if isinstance(error, KeyboardInterrupt):
                     raise
-                stdout, stderr = error.stdout or b"", error.stderr or b""
                 code = 124
         capture.seek(0)
         for line in capture:
