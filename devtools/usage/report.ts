@@ -23,6 +23,11 @@ const section = (parts: ReadonlyArray<string>) => Arr.join(parts, "\n\n");
 
 const count = <Item>(items: ReadonlyArray<Item>, keep: (item: Item) => boolean) => Arr.length(Arr.filter(items, keep));
 
+const hasEvidence = (sessions: ReadonlyArray<SessionFacts>) =>
+	sessions.length === 0 || Arr.some(sessions, ({ listed }) => listed !== "unknown");
+
+const offered = (key: string) => (session: SessionFacts) => session.listed !== "unknown" && session.listed.has(key);
+
 interface Usage {
 	readonly listed: number | "unknown";
 	readonly loaded: number;
@@ -33,13 +38,12 @@ interface Usage {
 
 const usageOf = (guide: GuideOnDisk, real: ReadonlyArray<SessionFacts>, trials: ReadonlyArray<SessionFacts>): Usage => {
 	const loading = Arr.filter(real, (session) => session.loaded.has(guide));
-	const key = keyOf(guide);
-	const offered = (session: SessionFacts) => session.listed !== "unknown" && session.listed.has(key);
+	const listed = offered(keyOf(guide));
 
 	return {
-		listed: Arr.some(real, ({ listed }) => listed !== "unknown") ? count(real, offered) : "unknown",
+		listed: hasEvidence(real) ? count(real, listed) : "unknown",
 		loaded: loading.length,
-		loadedWhereListed: count(loading, offered),
+		loadedWhereListed: count(loading, listed),
 		byScope: {
 			product: count(loading, (session) => session.scope === "product"),
 			harness: count(loading, (session) => session.scope === "harness"),
@@ -55,7 +59,7 @@ const guideRow = (guide: GuideOnDisk, usage: Usage, total: number) =>
 		usage.listed,
 		usage.loaded,
 		total === 0 ? "0.0%" : `${((100 * usage.loaded) / total).toFixed(1)}%`,
-		usage.loadedWhereListed,
+		usage.listed === "unknown" ? "unknown" : usage.loadedWhereListed,
 		usage.listed === "unknown" ? "n/a" : percent(usage.loadedWhereListed, usage.listed),
 		`${usage.byScope.product} / ${usage.byScope.harness}`,
 		usage.byScope.trial,
@@ -107,7 +111,12 @@ const eventSection = (real: ReadonlyArray<SessionFacts>) => {
 	const rows = Arr.map(guideEvents, (event) => {
 		const fired = Arr.filter(real, (session) => session.events.has(event));
 		const key = `skill:${event.guide}`;
-		const there = Arr.filter(fired, (session) => session.listed !== "unknown" && session.listed.has(key));
+
+		if (!hasEvidence(fired)) {
+			return row([event.name, fired.length, key, "unknown", "unknown", "n/a", "unknown"]);
+		}
+
+		const there = Arr.filter(fired, offered(key));
 		const loaded = count(there, (session) => loadedByKey(session, key));
 
 		return row([
