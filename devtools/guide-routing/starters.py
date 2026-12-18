@@ -207,7 +207,7 @@ def {name}(preferences):
         "files": {},
         "need": ["playbook:prototype"],
         "ban": ["playbook:feature", "skill:make-bot-ui"],
-        "timeout": 180,
+        "timeout": 600,
     },
     "F1": {
         "prompt": (

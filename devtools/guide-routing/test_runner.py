@@ -148,6 +148,13 @@ class Runner(unittest.TestCase):
             self.assertFalse(self.out.exists())
         self.launch.assert_not_called()
 
+    def test_interrupted_turn_takes_priority_over_missing_outcomes(self):
+        self.assertEqual(
+            self.runner.verdict(["A1: interrupted turn 1: exit 0, stop error", "A1: missing ACP"]),
+            "interrupted",
+        )
+        self.assertEqual(self.runner.verdict(["not read: skill:dunst"]), "failed")
+
     def test_cli_reports_open_judgment_instead_of_passing(self):
         self.parity.parity = lambda slot, out, execute: ["Inspect: verify answer"]
         with patch.object(

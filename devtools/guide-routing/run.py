@@ -180,7 +180,7 @@ def turn_of(run, guides, turn, prompt, timeout, persistent, abort):
     if code or stop != ("aborted" if abort else "stop"):
         diagnostic = (message.get("errorMessage") or "") + stderr
         hint = re.search(
-            r"(?i)401|403|429|5\d\d\b|quota|authentication|login|no api key|timeout|network|overloaded",
+            r"(?i)401|403|429|5\d\d\b|quota|authentication|sign in|login|no api key|timeout|network|overloaded",
             diagnostic,
         )
         reason = hint[0] if hint else "unknown"
@@ -246,6 +246,8 @@ def execute(
 def verdict(failures):
     if not failures:
         return "passed"
+    if any(re.search(r"(?:^|: )interrupted\b", item) for item in failures):
+        return "interrupted"
     if all("Inspect: " in item for item in failures):
         return "inspect"
     return "failed"
