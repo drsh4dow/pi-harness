@@ -5,6 +5,69 @@
 				"prompt": "Interact with a browser and fill out the form"
 			}
 		],
+		"negative": [
+			{
+				"prompt": "Edit AGENTS.md to tell agents when to open the tax rules",
+				"owner": "writing-for-agents"
+			}
+		]
+	},
+	"architect": {
+		"positive": [
+			{
+				"prompt": "Sketch the module boundaries and signatures for shared preferences before we implement them"
+			}
+		],
+		"negative": []
+	},
+	"arena": {
+		"positive": [
+			{
+				"prompt": "Run parallel attempts at the same parser and combine the strongest parts"
+			}
+		],
+		"negative": []
+	},
+	"benchmark-checklist": {
+		"positive": [
+			{
+				"prompt": "Check the repeatability of the speedup we measured before we report it"
+			}
+		],
+		"negative": []
+	},
+	"control-cli": {
+		"positive": [
+			{
+				"prompt": "Drive the interactive CLI in a terminal and inspect the prompts"
+			}
+		],
+		"negative": [
+			{
+				"prompt": "Take screenshots of the local Electron UI and check for visual diffs",
+				"owner": "control-ui"
+			}
+		]
+	},
+	"control-ui": {
+		"positive": [
+			{
+				"prompt": "Take screenshots of the local Electron UI and check for visual diffs"
+			}
+		],
+		"negative": [
+			{
+				"prompt": "Drive the interactive CLI in a terminal and inspect the prompts",
+				"owner": "control-cli"
+			}
+		]
+	},
+	"deslop": {
+		"positive": [
+			{
+				"prompt": "Remove AI-generated slop from the code in this diff"
+			}
+		],
 		"negative": []
 	},
 	"dunst": {
@@ -24,6 +87,14 @@
 			}
 		]
 	},
+	"figure-it-out": {
+		"positive": [
+			{
+				"prompt": "Devise a playbook for this multi-part migration that no existing workflow covers"
+			}
+		],
+		"negative": []
+	},
 	"grilling": {
 		"positive": [
 			{
@@ -37,6 +108,76 @@
 			}
 		],
 		"negative": []
+	},
+	"interrogate": {
+		"positive": [
+			{
+				"prompt": "Find blind spots in this design through adversarial review"
+			}
+		],
+		"negative": []
+	},
+	"no-comments": {
+		"positive": [
+			{
+				"prompt": "Check these comments and replace their claims with enforceable constraints"
+			}
+		],
+		"negative": []
+	},
+	"show-me-your-work": {
+		"positive": [
+			{
+				"prompt": "Keep a decision trail with evidence for this unattended run"
+			}
+		],
+		"negative": []
+	},
+	"swarm": {
+		"positive": [
+			{
+				"prompt": "Fan out workers across separate packages and return one report"
+			}
+		],
+		"negative": []
+	},
+	"technical-writing": {
+		"positive": [
+			{
+				"prompt": "Rewrite the README setup docs as a how-to for developers"
+			}
+		],
+		"negative": [
+			{
+				"prompt": "Edit AGENTS.md to tell agents when to open the tax rules",
+				"owner": "writing-for-agents"
+			}
+		]
+	},
+	"unslop": {
+		"positive": [
+			{
+				"prompt": "Cut the AI tells from this paragraph"
+			}
+		],
+		"negative": []
+	},
+	"writing-for-agents": {
+		"positive": [
+			{
+				"prompt": "Edit AGENTS.md to tell agents when to open the tax rules"
+			}
+		],
+		"negative": [
+			{
+				"prompt": "Interact with a browser and fill out the form",
+				"owner": "agent-browser"
+			},
+			{
+				"prompt": "Rewrite the README setup docs as a how-to for developers",
+				"owner": "technical-writing"
+			}
+		]
 	},
 	"writing-good-tickets": {
 		"positive": [
