@@ -69,10 +69,13 @@ const replay = Effect.fn("replay")(function* (run: Run, source: string) {
 
 	yield* fs.writeFileString(page, policy + source + probe);
 
-	const { code, stdout } = yield* command(
+	const { PATH = "/usr/bin" } = run.env;
+	const browser = Bun.which("google-chrome", { PATH }) ?? "chromium";
+
+	const { code, stdout, stderr } = yield* command(
 		run,
 		[
-			Bun.which("chromium", { PATH: run.env["PATH"] ?? "/usr/bin" }) ?? "google-chrome",
+			browser,
 			"--headless",
 			"--disable-background-networking",
 			"--disable-sync",
@@ -84,11 +87,11 @@ const replay = Effect.fn("replay")(function* (run: Run, source: string) {
 			"--dump-dom",
 			url.href,
 		],
-		{ cwd, env: { HOME: cwd, TMPDIR: cwd, XDG_RUNTIME_DIR: cwd, PATH: run.env["PATH"] ?? "/usr/bin" }, timeout: 20 },
+		{ cwd, env: { HOME: cwd, TMPDIR: cwd, XDG_RUNTIME_DIR: cwd, PATH }, timeout: 20 },
 	);
 
 	if (code !== 0) {
-		return [fail(`E3 replay failed: Chromium exited with code ${code}`)];
+		return [fail(`E3 replay failed: ${browser} exited with code ${code}: ${Str.takeRight(600)(stderr)}`)];
 	}
 
 	const encoded = /<pre id="replay">(?<data>[^<]+)<\/pre>/u.exec(stdout)?.groups?.["data"];
@@ -146,7 +149,9 @@ const check = Effect.fn("check")(function* (run: Run) {
 		if (scratch && (yield* fs.stat(path)).type === "File") {
 			const source = yield* fs.readFileString(path);
 
-			const result = yield* replay(run, source).pipe(Effect.orElseSucceed(() => [fail("E3 replay failed")]));
+			const result = yield* replay(run, source).pipe(
+				Effect.orElseSucceed(({ message }) => [fail(`E3 replay failed: ${Str.takeLeft(600)(message)}`)]),
+			);
 
 			return [...findings, ...result];
 		}
