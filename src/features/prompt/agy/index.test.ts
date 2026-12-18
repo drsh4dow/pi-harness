@@ -85,7 +85,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 const rootEnv = Effect.fn("rootEnv")(function* (folder: string) {
 	const { skills } = loadSkills({ cwd: folder, agentDir, includeDefaults: true, skillPaths: [] });
-	const resolved = yield* agySkillEnv(folder, skills);
+	const resolved = yield* agySkillEnv(agentDir, { cwd: folder, skills });
 
 	return { ...root, ...resolved };
 });
@@ -124,10 +124,10 @@ test.each(cases)(
 			Effect.gen(function* () {
 				const prompt = yield* promptFor(env);
 
-				expect(prompt).toStartWith(env === root ? personal : identity);
-				expect(prompt).toContain("- domain-modeling: Domain modeling.");
-				expect(prompt).not.toContain("- hidden:");
-				expect(prompt).toContain("`/skill:<name>` or `/skills:<name>`");
+				expect(prompt).toContain(env === root ? personal : identity);
+				expect(prompt).toContain("domain-modeling: Domain modeling.");
+				expect(prompt).not.toContain("\nhidden:");
+				expect(prompt).toContain("/skill:name or /skills:name");
 
 				const [tools] = yield* Effect.fromOption(
 					Str.match(/(?:<rules>.*<\/rules>\s*)?<tools>.*<\/tools>/su)(prompt),
@@ -279,7 +279,7 @@ test.each([
 test("a missing personal SYSTEM.md still supplies the native fallback", () =>
 	run(
 		Effect.gen(function* () {
-			const empty = yield* agySkillEnv(cwd, []);
+			const empty = yield* agySkillEnv(dir, { cwd, skills: [] });
 			const { prompt } = yield* agyPromptOf({ agentDir: dir, cwd, env: { ...root, ...empty }, role: "root" });
 
 			expect(prompt).toContain("You are a coding agent operating inside a custom harness.");
@@ -289,7 +289,7 @@ test("a missing personal SYSTEM.md still supplies the native fallback", () =>
 test("the primary prompt omits the skills block when Pi selected no visible skills", () =>
 	run(
 		Effect.gen(function* () {
-			const empty = yield* agySkillEnv(cwd, []);
+			const empty = yield* agySkillEnv(agentDir, { cwd, skills: [] });
 			const { prompt } = yield* agyPromptOf({ agentDir, cwd, env: { ...root, ...empty }, role: "root" });
 
 			expect(prompt).not.toContain("<skills>");
@@ -299,7 +299,11 @@ test("the primary prompt omits the skills block when Pi selected no visible skil
 test.each([
 	{ name: "missing primary skills", skills: undefined, failure: "PromptMismatch" },
 	{ name: "malformed primary skills", skills: "not-json", failure: "SchemaError" },
-	{ name: "primary skills for another cwd", skills: `{"cwd":"${dir}","skillRefs":[]}`, failure: "PromptMismatch" },
+	{
+		name: "primary skills for another cwd",
+		skills: `{"cwd":"${dir}","preamble":"Other.","skillRefs":[]}`,
+		failure: "PromptMismatch",
+	},
 ])("the primary prompt refuses $name", ({ skills, failure }) =>
 	run(
 		Effect.gen(function* () {

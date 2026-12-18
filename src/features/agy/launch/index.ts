@@ -17,7 +17,7 @@ import {
 } from "#src/client/agy/index.ts";
 import { controlSocketOf, ownProcess } from "#src/client/control-socket/index.ts";
 import { PI_OWNED_WORK_BRIEF, loadSkills, piHost, readBriefFile } from "#src/client/pi/index.ts";
-import { agySkillEnv, capturedSkills } from "#src/features/prompt/index.ts";
+import { agySkillEnv } from "#src/features/prompt/index.ts";
 import { cacheHomeOf, variable } from "#src/primitives/env.ts";
 
 interface Launcher {
@@ -108,10 +108,7 @@ export const agy = (launcher: Launcher) => (pi: ExtensionAPI) => {
 
 	if (!worker) {
 		pi.on("before_agent_start", ({ systemPromptOptions }) => {
-			current.skills = Option.some({
-				cwd: systemPromptOptions.cwd,
-				skills: capturedSkills(systemPromptOptions),
-			});
+			current.skills = Option.some(systemPromptOptions);
 		});
 	}
 
@@ -131,7 +128,7 @@ export const agy = (launcher: Launcher) => (pi: ExtensionAPI) => {
 
 					if (!worker) {
 						const resolved = Option.getOrElse(current.skills, () => selectedSkills(pi, cwd, launcher.agentDir));
-						const skills = yield* agySkillEnv(resolved.cwd, resolved.skills);
+						const skills = yield* agySkillEnv(launcher.agentDir, resolved);
 
 						return { ...launch, env: { ...launch.env, ...skills } };
 					}

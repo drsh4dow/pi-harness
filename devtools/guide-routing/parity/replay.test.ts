@@ -3,7 +3,6 @@ import { expect, test } from "bun:test";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
@@ -13,7 +12,7 @@ import { type Execute, type Options, fail } from "#devtools/guide-routing/contra
 import { run } from "#devtools/testing/index.ts";
 import { Receipt } from "#src/client/agy/index.ts";
 import { stageAgyContext } from "#src/client/pi/index.ts";
-import { primaryPreamble, sharedSlice, version, workerIdentity } from "#src/features/prompt/index.ts";
+import { indexes, preambleOf } from "#src/features/prompt/index.ts";
 import { listedIn } from "#src/primitives/guides.ts";
 import { parity } from "./index.ts";
 import { fixture } from "./parity.fixture.ts";
@@ -54,14 +53,12 @@ const capture = Effect.fn("capture")(function* (options: Options) {
 		names.push("receiving-slip");
 	}
 
-	const lines = Arr.map(names, (name) => `- ${name}: private description`);
+	const lines = Arr.map(names, (name) => `${name}: private description`);
 	const section = `<available_skills dir="${home}">\n${Arr.join(lines, "\n")}\n</available_skills>`;
 	const skillRefs = Arr.map(names, (name) => ({ kind: "skill" as const, name, path: `${home}/${name}/SKILL.md` }));
-	const selected = { cwd: repo, section, skillRefs };
-	const shared = Option.getOrThrow(sharedSlice(system));
-
-	const preamble =
-		options.worker === true ? Arr.join([workerIdentity, shared, version], "\n\n") : primaryPreamble(system);
+	const guides = yield* indexes(`${tree}/agent`);
+	const preamble = preambleOf({ system, guides, worker: options.worker === true });
+	const selected = { cwd: repo, section, skillRefs, preamble };
 
 	if (options.worker === true) {
 		const brief = `${home}/brief.json`;
@@ -77,7 +74,7 @@ const capture = Effect.fn("capture")(function* (options: Options) {
 			readOnly: false,
 			instructions: "PRIVATE_PROFILE",
 		});
-		yield* stageAgyContext(brief, { ...selected, role: "worker", level: 2, readOnly: false, brief, preamble });
+		yield* stageAgyContext(brief, { ...selected, role: "worker", level: 2, readOnly: false, brief });
 	} else {
 		expect(env["PI_PROMPTS_SKILLS"]).toBe(`${home}/primary.json`);
 

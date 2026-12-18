@@ -29,6 +29,7 @@ test("fresh prompts and section-only patches keep their positions", () => {
 
 test.each([
 	{ field: "preamble", content: "", preamble: "PRIVATE_SYSTEM" },
+	{ field: "v1", content: "", preamble: "## Principles\nPRIVATE_SYSTEM\n<!-- pi-routing:v1 -->" },
 	{ field: "content", content: "PRIVATE_CONTENT", preamble: current.sections.preamble },
 ])("a legacy $field is removed anywhere in the system history", ({ content, preamble }) => {
 	const previous = { ...current, content, sections: { preamble } };
@@ -112,7 +113,7 @@ test.each([
 				expect(stdout).toContain("Personal system.");
 				expect(stdout).toContain("/prior/project");
 				expect(stdout).toContain("Keep my task.");
-				expect(stdout).toContain("<!-- pi-routing:v1 -->");
+				expect(stdout).toContain("<!-- pi-routing:v2 -->");
 				expect(stdout).not.toContain("PRIVATE_");
 			}).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 		),

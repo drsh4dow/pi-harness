@@ -25,7 +25,13 @@ test("the shared ow example sends the assignment on stdin with a separate model 
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const path = `${scratch}/private/pi.sock`;
-			const env = { PI_OWNED_WORK_ROLE: "root", PI_OWNED_WORK_SOCK: path, ...(yield* agySkillEnv(scratch, [])) };
+
+			const env = {
+				PI_OWNED_WORK_ROLE: "root",
+				PI_OWNED_WORK_SOCK: path,
+				...(yield* agySkillEnv(scratch, { cwd: scratch, skills: [] })),
+			};
+
 			const { prompt } = yield* agyPromptOf({ agentDir: scratch, cwd: scratch, role: "root", env });
 			const xml: PromptXml = new DOMParser().parseFromString(`<prompt>${prompt}</prompt>`, "text/xml");
 			const text = xml.querySelector("tools example")?.textContent ?? "";

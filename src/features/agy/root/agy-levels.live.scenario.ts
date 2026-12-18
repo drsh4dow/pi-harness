@@ -177,7 +177,7 @@ const atLevel = Effect.fn("atLevel")(function* (
 	const prompt = Arr.join(system, "\n");
 
 	const leaked = Arr.filter([projectRule, profile], (part) => Str.includes(part)(prompt));
-	const shared = ["ow watch", "<tools>", "<skills>", "## Principles", "## Playbooks"];
+	const shared = ["ow watch", "<tools>", "<skills>", "<principles dir=", "<playbooks dir="];
 
 	yield* run.check(
 		Arr.isReadonlyArrayEmpty(leaked) &&

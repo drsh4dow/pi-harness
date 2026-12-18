@@ -98,7 +98,7 @@ test.each([
 			expect(body).toContain(expectedText);
 			expect(body).toContain(Str.replaceAll("\n", String.raw`\n`)(nativeRules));
 			expect(body).toContain("<available_skills");
-			expect(body).toContain("<!-- pi-routing:v1 -->");
+			expect(body).toContain("<!-- pi-routing:v2 -->");
 			expect(body).not.toMatch(/Project instructions\.|Appended instructions\.|Pi documentation/u);
 		}).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 	),

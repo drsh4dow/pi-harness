@@ -24,6 +24,7 @@ import {
 } from "#src/client/pi/index.ts";
 import { selfFromEnv } from "#src/features/owned-work/index.ts";
 import { type RoutingSnapshot, compose, prepare, project, sharedSlice, version } from "./compose.ts";
+import { indexes } from "./indexes.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -49,23 +50,23 @@ const resolve = Effect.fn("prompt")(function* (env: Env, input: Loadout, options
 	const sources = yield* BriefSources;
 	const personal = yield* sources.readIfPresent(`${userAgentDir()}/SYSTEM.md`);
 	const system = Option.getOrElse(personal, () => "");
+	const guides = yield* indexes(userAgentDir());
 
 	if (self.role === "root") {
-		return compose({ identity: { role: self.role, level: self.level, readOnly: false }, system, options });
+		return compose({ identity: { role: self.role, level: self.level, readOnly: false }, system, guides, options });
 	}
 
 	const brief = yield* readStagedBrief(input);
 	const shared = sharedSlice(system);
 
 	if (Option.isNone(shared)) {
-		yield* Effect.logWarning(
-			"SYSTEM.md lacks Shared triggers, Principles or Playbooks. Omitting worker routing instructions.",
-		);
+		yield* Effect.logWarning("SYSTEM.md lacks non_negotiables. Omitting worker routing instructions.");
 	}
 
 	const snapshot = compose({
 		identity: { role: self.role, level: self.level, readOnly: brief.readOnly },
-		system: Option.getOrElse(shared, () => ""),
+		system,
+		guides,
 		options,
 	});
 

@@ -5,12 +5,7 @@ import * as Str from "effect/String";
 
 import type { SkillRef } from "#src/client/pi/index.ts";
 import { skillsSection } from "./skills.ts";
-
-export const bullets = (lines: ReadonlyArray<string>) =>
-	Arr.join(
-		Arr.map(lines, (line) => `- ${line}`),
-		"\n",
-	);
+import { xmlText } from "./xml.ts";
 
 const rulesSection = (options: NormalizedBuildSystemPromptOptions) => {
 	const declared = Arr.difference(options.selectedTools, options.hiddenTools);
@@ -18,39 +13,60 @@ const rulesSection = (options: NormalizedBuildSystemPromptOptions) => {
 	const shell = has("bash") && !Arr.some(["grep", "find", "ls"], has);
 	const core = Arr.filter(["read", "bash", "edit", "write"], has);
 
-	return bullets([
-		...(shell ? ["Use bash for file operations like ls, rg, find"] : []),
-		...Arr.flatMap(core, (name) => options.toolGuidelines[name] ?? []),
-		"Be concise in your responses",
-		"Show file paths clearly when working with files",
-		...(has("codemode") ? ["Prefer codemode over multiple tool calls"] : []),
-	]);
+	return Arr.join(
+		Arr.map(
+			[
+				...(shell ? ["Use bash for file operations like ls, rg, find"] : []),
+				...Arr.flatMap(core, (name) => options.toolGuidelines[name] ?? []),
+				"Be concise in your responses",
+				"Show file paths clearly when working with files",
+				...(has("codemode") ? ["Prefer codemode over multiple tool calls"] : []),
+			],
+			xmlText,
+		),
+		"\n",
+	);
 };
 
-export const version = "<!-- pi-routing:v1 -->";
+export const version = "<!-- pi-routing:v2 -->";
 
 export const rootIdentity = "You are a coding agent operating inside a custom harness.";
 
 export const workerIdentity = "You are a worker. Your final reply goes to your parent.";
 
-export const primaryPreamble = (system: string) => `${Str.trim(system) || rootIdentity}\n\n${version}`;
+const primaryText = (system: string) => {
+	const text = Str.trim(system);
 
-const headings = ["### Shared triggers", "## Principles", "## Playbooks"];
+	if (Str.startsWith(rootIdentity)(text)) {
+		return text;
+	}
 
-const section = (system: string, heading: string) => {
-	const blocks = Str.split(system, /^(?=#{1,3} )/mu);
-
-	return Arr.findFirst(blocks, (block) => Str.startsWith(`${heading}\n`)(block)).pipe(Option.map(Str.trim));
+	return text === "" ? rootIdentity : `${rootIdentity}\n\n<instructions>\n${xmlText(text)}\n</instructions>`;
 };
 
 export const sharedSlice = (system: string) =>
-	Option.map(Option.all(Arr.map(headings, (heading) => section(system, heading))), Arr.join("\n\n"));
+	Option.fromUndefinedOr(/^<non_negotiables>\n[\s\S]*?^<\/non_negotiables>$/mu.exec(system)?.[0]);
 
-const workerPrompt = (shared: string, readOnly: boolean) =>
-	Arr.join(
-		Arr.filter([workerIdentity, readOnly ? "This assignment is read-only." : "", shared, version], Str.isNonEmpty),
-		"\n\n",
-	);
+const workerRole = (readOnly: boolean) =>
+	`${rootIdentity}\n\n<role>\n${workerIdentity}${readOnly ? "\nThis assignment is read-only. Edit nothing." : ""}\n</role>`;
+
+export const preambleOf = ({
+	system,
+	guides,
+	worker,
+	readOnly = false,
+}: {
+	readonly system: string;
+	readonly guides: string;
+	readonly worker: boolean;
+	readonly readOnly?: boolean;
+}) => {
+	const role = worker
+		? [workerRole(readOnly), Option.getOrElse(sharedSlice(system), () => "")]
+		: [primaryText(system)];
+
+	return Arr.join(Arr.filter([...role, guides, version], Str.isNonEmpty), "\n\n");
+};
 
 type Identity =
 	| { readonly role: "root"; readonly level: 1; readonly readOnly: false }
@@ -64,10 +80,20 @@ export type RoutingSnapshot = Identity & {
 };
 
 const capture = Symbol.for("pi.routing.skills");
+const snapshotKey = Symbol.for("pi.routing.snapshot");
 
-type Options = NormalizedBuildSystemPromptOptions & { [capture]?: ReadonlyArray<Skill> };
+interface Selection {
+	readonly skills: ReadonlyArray<Skill>;
+	readonly cwd: string;
+	[capture]?: ReadonlyArray<Skill>;
+	[snapshotKey]?: RoutingSnapshot;
+}
 
-export const capturedSkills = (options: Options): ReadonlyArray<Skill> => options[capture] ?? options.skills;
+type Options = NormalizedBuildSystemPromptOptions & Selection;
+
+export const snapshotOf = (options: Selection) => options[snapshotKey];
+
+export const capturedSkills = (options: Selection): ReadonlyArray<Skill> => options[capture] ?? options.skills;
 
 export const visibleSkillRefs = (skills: ReadonlyArray<Skill>): ReadonlyArray<typeof SkillRef.Type> =>
 	Arr.flatMap(skills, ({ name, filePath, disableModelInvocation }) =>
@@ -75,7 +101,14 @@ export const visibleSkillRefs = (skills: ReadonlyArray<Skill>): ReadonlyArray<ty
 	);
 
 export const prepare = (options: Options) => {
-	options.customPrompt = workerIdentity;
+	options.customPrompt = workerRole(true);
+	options.sections["cwd"] = xmlText(options.cwd);
+
+	if (options.model !== undefined) {
+		const { name, id, provider } = options.model;
+		options.sections["model"] = xmlText(`${name} (id: ${id}, provider: ${provider})`);
+	}
+
 	options.contextFiles = [];
 	options.appendSystemPrompt = "";
 	options[capture] = capturedSkills(options);
@@ -87,10 +120,12 @@ export const prepare = (options: Options) => {
 export const compose = ({
 	identity,
 	system,
+	guides,
 	options,
 }: {
 	readonly identity: Identity;
 	readonly system: string;
+	readonly guides: string;
 	readonly options: Options;
 }): RoutingSnapshot => {
 	const skills = capturedSkills(options);
@@ -98,13 +133,14 @@ export const compose = ({
 	return {
 		...identity,
 		cwd: options.cwd,
-		preamble: identity.role === "root" ? primaryPreamble(system) : workerPrompt(system, identity.readOnly),
+		preamble: preambleOf({ system, guides, worker: identity.role === "worker", readOnly: identity.readOnly }),
 		skillsSection: skillsSection(skills),
 		skillRefs: visibleSkillRefs(skills),
 	};
 };
 
 export const project = (snapshot: RoutingSnapshot) => (options: Options) => {
+	options[snapshotKey] = snapshot;
 	options.customPrompt = snapshot.preamble;
 
 	const readable = Arr.some(options.selectedTools, (name) => name === "read" || name === "bash");

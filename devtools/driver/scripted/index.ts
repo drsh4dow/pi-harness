@@ -5,48 +5,45 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import { workerIdentity } from "#src/features/prompt/index.ts";
+import { rootIdentity, workerIdentity } from "#src/features/prompt/index.ts";
 import { type Asked, askedOf } from "./asked.ts";
 import { type Turn, type Usage, responseOf } from "./turn.ts";
 
-const claudeCodeIdentity = "You are Claude Code, Anthropic's official CLI for Claude.";
-
 export const nativeRules = `<rules>
-- Use bash for file operations like ls, rg, find
-- Use read to examine files instead of cat or sed.
-- You can inspect PI_* environment variables for current model and session details.
-- Use edit for targeted changes. Batch changes to one file in a single call.
-- Each edits[].oldText must exactly and uniquely match the original file. Keep matches short and non-overlapping; merge nearby changes without including large unchanged regions.
-- Use write only for new files or complete rewrites.
-- Be concise in your responses
-- Show file paths clearly when working with files
-- Prefer codemode over multiple tool calls
+Use bash for file operations like ls, rg, find
+Use read to examine files instead of cat or sed.
+You can inspect PI_* environment variables for current model and session details.
+Use edit for targeted changes. Batch changes to one file in a single call.
+Each edits[].oldText must exactly and uniquely match the original file. Keep matches short and non-overlapping; merge nearby changes without including large unchanged regions.
+Use write only for new files or complete rewrites.
+Be concise in your responses
+Show file paths clearly when working with files
+Prefer codemode over multiple tool calls
 </rules>`;
 
 const routed = (system: string) =>
 	Str.split(system, "<skills>").length === 2 &&
 	Str.split(system, "<rules>").length === 2 &&
 	Str.includes(nativeRules)(system) &&
-	Str.includes("- writing-for-agents:")(system) &&
-	!Str.includes("- writing-good-commits:")(system);
+	Str.includes("\nwriting-for-agents:")(system) &&
+	!Str.includes("\nwriting-good-commits:")(system);
 
 export const isWorkerPrompt = (system: string) =>
 	routed(system) &&
-	Str.includes(workerIdentity)(system) &&
-	Str.includes("### Shared triggers")(system) &&
-	Str.includes("## Principles")(system) &&
-	Str.includes("## Playbooks")(system) &&
-	!Str.includes("### Primary framing")(system) &&
-	!Str.includes("## Subagents")(system);
+	Str.startsWith(`${rootIdentity}\n\n<role>\n${workerIdentity}`)(system) &&
+	Str.includes("<non_negotiables>")(system) &&
+	Str.includes("<principles dir=")(system) &&
+	Str.includes("<playbooks dir=")(system) &&
+	!Str.includes("<primary>")(system) &&
+	!Str.includes("<subagents>")(system);
 
-export const matchesClaudeWorkerPrompt = (system: string) =>
-	Str.startsWith(`${claudeCodeIdentity}\n${workerIdentity}`)(system) && isWorkerPrompt(system);
+export const matchesClaudeWorkerPrompt = isWorkerPrompt;
 
 export const matchesClaudePrimaryPrompt = Effect.fn("matchesClaudePrimaryPrompt")(function* (agentDir: string) {
 	const fs = yield* FileSystem.FileSystem;
 	const prompt = yield* fs.readFileString(`${agentDir}/SYSTEM.md`);
 
-	return (system: string) => Str.startsWith(`${claudeCodeIdentity}\n${Str.trim(prompt)}\n`)(system) && routed(system);
+	return (system: string) => Str.startsWith(`${Str.trim(prompt)}\n`)(system) && routed(system);
 });
 
 export type { Asked } from "./asked.ts";

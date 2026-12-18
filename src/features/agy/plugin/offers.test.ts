@@ -10,18 +10,7 @@ import { agySkillEnv } from "#src/features/prompt/index.ts";
 import { agyHook } from "./index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
 
-const preamble = `## Principles
-
-- **Test Behavior, Not Implementation.** Check the public operation.
-- **Sequence Work into Verifiable Units** (\`~/.pi/agent/pstack/principles/sequence-verifiable-units.md\`).
-
-## Playbooks
-
-- prototype: Try a design.
-
-## Other
-
-- ignored: Not a guide.`;
+const preamble = "Personal instructions.";
 
 const encode = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const decode = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown));
@@ -47,10 +36,23 @@ test("each root SessionStart replaces the owner-only receipt with just the injec
 			const stdin = yield* encode({ ...recordedPayloads.SessionStart, cwd });
 
 			yield* fs.writeFileString(system, preamble);
+			yield* fs.makeDirectory(`${cwd}/pstack/principles`, { recursive: true });
+			yield* fs.makeDirectory(`${cwd}/pstack/playbooks`, { recursive: true });
+
+			for (const guide of [
+				"principles/test-behavior-not-implementation",
+				"principles/sequence-verifiable-units",
+				"playbooks/prototype",
+			]) {
+				const file = `${cwd}/pstack/${guide}.md`;
+
+				yield* fs.writeFileString(file, "---\ndescription: A real cue.\n---\nPrivate body.");
+			}
+
 			yield* fs.writeFileString(skill, "---\nname: prototype\ndescription: Private.\n---\nBody.");
 
 			const { skills } = loadSkills({ cwd, agentDir: cwd, includeDefaults: false, skillPaths: [skill] });
-			const selected = yield* agySkillEnv(cwd, skills);
+			const selected = yield* agySkillEnv(cwd, { cwd, skills });
 			const env = { ...receiptEnv(path), ...selected, PI_OWNED_WORK_ROLE: "root" };
 			const start = agyHook({ stdin, env, agentDir: cwd });
 			const answer = yield* start;
@@ -65,20 +67,28 @@ test("each root SessionStart replaces the owner-only receipt with just the injec
 				role: "root",
 				keys: [
 					"skill:prototype",
-					"principle:test-behavior-not-implementation",
 					"principle:sequence-verifiable-units",
+					"principle:test-behavior-not-implementation",
 					"playbook:prototype",
 				],
 			});
 
 			yield* fs.writeFileString(system, "Changed.");
+			yield* fs.writeFileString(`${cwd}/pstack/playbooks/prototype.md`, "---\ndescription: New cue.\n---\n");
 
 			const next = yield* start;
 			const second = yield* Effect.flatMap(fs.readFileString(path), decode);
 
-			expect(next).toContain("Changed.");
-			expect(next).not.toContain("## Principles");
-			expect(second).toEqual({ ...launch, version: 1, role: "root", keys: ["skill:prototype"] });
+			expect(next).toEqual(answer);
+			expect(second).toEqual(first);
+			expect(next).toContain("prototype: A real cue.");
+			expect(next).not.toContain("Private body.");
+
+			const updated = yield* agySkillEnv(cwd, { cwd, skills });
+			const reloaded = yield* agyHook({ stdin, env: { ...env, ...updated }, agentDir: cwd });
+
+			expect(reloaded).toContain("Changed.");
+			expect(reloaded).toContain("prototype: New cue.");
 		}),
 	));
 

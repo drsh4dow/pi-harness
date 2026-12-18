@@ -343,7 +343,7 @@ test("SessionStart injects personal instructions and ow tools once for an agy ro
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("start-root");
-			const skills = yield* agySkillEnv(`${world.root}/work`, []);
+			const skills = yield* agySkillEnv(world.agentDir, { cwd: `${world.root}/work`, skills: [] });
 			const answer = yield* rootOf(world, skills).start;
 			const { injectSteps = [] } = yield* decodeStart(answer);
 
@@ -351,7 +351,7 @@ test("SessionStart injects personal instructions and ow tools once for an agy ro
 
 			const prompt = injectSteps[0]?.systemMessage.systemMessage;
 
-			expect(prompt).toStartWith("You operate inside the harness.");
+			expect(prompt).toContain("You operate inside the harness.");
 			expect(prompt).toContain("ow watch");
 			expect(prompt).toContain("ow select_work");
 		}),
@@ -361,7 +361,7 @@ test("SessionStart injects nothing for an agy root when resolved skills are miss
 	runTest(
 		Effect.gen(function* () {
 			const world = yield* worldOf("start-root-mismatch");
-			const wrongCwd = yield* agySkillEnv(`${world.root}/other`, []);
+			const wrongCwd = yield* agySkillEnv(world.agentDir, { cwd: `${world.root}/other`, skills: [] });
 
 			const missing = yield* rootOf(world).start;
 			const mismatched = yield* rootOf(world, wrongCwd).start;
