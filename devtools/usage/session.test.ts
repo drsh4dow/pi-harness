@@ -268,6 +268,50 @@ test("only delivered projection updates contribute to the union", () => {
 	expect(offered([patch({ preamble: marker, skills: removed }), reply])).toEqual(new Set());
 });
 
+test("an ACP turn never verifies the Pi wrapper without a receipt", () => {
+	const acp = { ...reply, message: { ...reply.message, provider: "antigravity" } };
+
+	expect(offered([acp])).toBe("unknown");
+});
+
+test("an ACP restart contributes only the launches with subsequent turns, alongside native deliveries", () => {
+	const turn = (timestamp: string) => ({
+		timestamp,
+		...reply,
+		message: { ...reply.message, provider: "antigravity" },
+	});
+
+	const launch = (launchId: string, startedAt: string) => ({
+		launchId,
+		startedAt,
+		piSessionId: header.id,
+		version: 1 as const,
+		role: "root" as const,
+		keys: [`skill:${launchId}`],
+	});
+
+	const entries = [
+		header,
+		prompt,
+		turn("2026-11-10T09:01:00Z"),
+		turn("2026-11-10T09:03:00Z"),
+		patch({ preamble: marker }),
+		reply,
+	];
+
+	const text = Arr.join(Arr.map(entries, jsonLine), "\n");
+
+	const receipts = [
+		launch("restart", "2026-11-10T09:02:00Z"),
+		launch("unused", "2026-11-10T09:00:01Z"),
+		launch("initial", "2026-11-10T09:00:02Z"),
+	];
+
+	const facts = Option.getOrThrow(factsOf({ library, text, receipts }));
+
+	expect(facts.listed).toEqual(new Set(["skill:big", "skill:initial", "skill:restart"]));
+});
+
 test("a sibling branch cannot verify an abandoned projection", () => {
 	const fork = { ...prompt, id: "fork", parentId: "root" };
 
