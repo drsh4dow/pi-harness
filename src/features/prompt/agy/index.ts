@@ -11,23 +11,28 @@ import { PI_OWNED_WORK_AGY_AGENT } from "#src/client/agy/index.ts";
 import { owFlagOf } from "#src/client/control-socket/index.ts";
 import { PI_OWNED_WORK_BRIEF, SkillRef, agentFileText, readAgyContext, readBriefFile } from "#src/client/pi/index.ts";
 import { type Role, canDelegate, delegateGuidelines, selfFromEnv, toolParams } from "#src/features/owned-work/index.ts";
-import { bullets, primaryPreamble, visibleSkillRefs } from "#src/features/prompt/compose.ts";
+import { primaryPreamble, visibleSkillRefs } from "#src/features/prompt/compose.ts";
 import { skillsSection } from "#src/features/prompt/skills.ts";
+import { xmlText } from "#src/features/prompt/xml.ts";
 import { workGuidelines } from "#src/features/state-folder/index.ts";
 import { guideKeys } from "./offers.ts";
+
+const toolText = (text: string) => xmlText(Str.replaceAll(/`|#{2,3} /gu, "")(text));
+
+const guidelines = (lines: ReadonlyArray<string>) => Arr.join(Arr.map(lines, toolText), "\n");
 
 const flagIn = (key: string) => (key === "command" ? "-- <cmd...>" : owFlagOf(key));
 
 const describedBy = Schema.decodeUnknownOption(Schema.Struct({ description: Schema.String }));
 
 const flagLine = ([key, param]: readonly [string, unknown]) =>
-	Option.map(describedBy(param), ({ description }) => `- \`${flagIn(key)}\`: ${description}`);
+	Option.map(describedBy(param), ({ description }) => toolText(`${flagIn(key)}: ${description}`));
 
 const flags = (tool: keyof typeof toolParams) => {
 	const params: TObject = toolParams[tool];
 	const lines = Arr.map(Rec.toEntries(params.properties), flagLine);
 
-	return Arr.join([`The flags of \`ow ${tool}\`:`, ...Arr.getSomes(lines)], "\n");
+	return `<flags command="ow ${tool}">\n${Arr.join(Arr.getSomes(lines), "\n")}\n</flags>`;
 };
 
 const toolsBlock = Effect.fn("toolsBlock")(function* (level: 1 | 2 | 3, readOnly: boolean) {
@@ -36,15 +41,19 @@ const toolsBlock = Effect.fn("toolsBlock")(function* (level: 1 | 2 | 3, readOnly
 
 	const parts = [
 		Str.trim(common),
-		...(readOnly ? [] : ["`write` is `write_file` and `edit` is `edit_file`."]),
+		...(readOnly ? [] : ["<editing>Use write_file for write and edit_file for edit.</editing>"]),
 		flags("watch"),
 		flags("serve"),
 	];
 
 	if (level === 1) {
 		parts.push(
-			"`ow select_work --folder <project/work> --mode <start|resume>` reads ~/.local/state/pi-agent/<project/work>/STATE.md. Only start allows a missing record.",
-			bullets(workGuidelines),
+			"<select_work>",
+			xmlText(
+				"Run ow select_work --folder <project/work> --mode <start|resume> to read ~/.local/state/pi-agent/<project/work>/STATE.md. Only start allows a missing file.",
+			),
+			guidelines(workGuidelines),
+			"</select_work>",
 		);
 	}
 
@@ -54,9 +63,9 @@ const toolsBlock = Effect.fn("toolsBlock")(function* (level: 1 | 2 | 3, readOnly
 		parts.push(Str.trim(example), flags("delegate"));
 	}
 
-	const tools = `<tools>\n${Arr.join(parts, "\n\n")}\n</tools>`;
+	const tools = `<tools>\n${Arr.join(parts, "\n")}\n</tools>`;
 
-	return delegate ? `<rules>\n${bullets(delegateGuidelines)}\n</rules>\n\n${tools}` : tools;
+	return delegate ? `<rules>\n${guidelines(delegateGuidelines)}\n</rules>\n\n${tools}` : tools;
 });
 
 class PromptMismatch extends Schema.TaggedError<PromptMismatch, { readonly brand: unique symbol }>()("PromptMismatch", {

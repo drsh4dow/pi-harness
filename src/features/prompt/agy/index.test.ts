@@ -128,18 +128,29 @@ test.each(cases)(
 				expect(prompt).toContain("- domain-modeling: Domain modeling.");
 				expect(prompt).not.toContain("- hidden:");
 				expect(prompt).toContain("`/skill:<name>` or `/skills:<name>`");
-				expect(prompt).toContain("- `bash` is `run_command`");
-				expect(prompt).toContain("- `read` is `read_file`");
-				expect(prompt).toContain("- `web_search` is `search_web`");
+
+				const [tools] = yield* Effect.fromOption(
+					Str.match(/(?:<rules>.*<\/rules>\s*)?<tools>.*<\/tools>/su)(prompt),
+				);
+
+				expect(tools).not.toMatch(/`|##|^- |&(?:quot|apos);/mu);
+				expect(tools).toContain("run_command for bash");
+				expect(tools).toContain("read_file for read");
+				expect(tools).toContain("search_web for web_search");
+				expect(tools).toContain("curl -sL");
+				expect(tools).toContain("&amp;&amp; ow watch --name tests -- bun test");
 
 				for (const command of ["watch", "serve", "group", "cancel", "ls"]) {
-					expect(prompt).toContain(`\`ow ${command}`);
+					expect(tools).toContain(`ow ${command}`);
 				}
 
-				expect(prompt).toContain("`ow wait [--timeout <s>] [<ref>...]` hands you no result.");
-				expect(prompt).toContain("end your turn. pi wakes you with each result");
-				expect(prompt).toContain("- `--deadline`:");
-				expect(prompt).toContain("- `--ready`:");
+				expect(tools).toContain("ow wait [--timeout &lt;s&gt;] [&lt;ref&gt;...]");
+				expect(tools).toContain("readiness, not results");
+				expect(tools).toContain("end your turn");
+				expect(tools).toContain("Never cancel work for slow progress alone.");
+				expect(tools).toContain("--deadline: Time limit in seconds");
+				expect(tools).toContain("--ready: Output text to wait for");
+				expect(tools).toContain("-- &lt;cmd...&gt;: Shell command");
 				expect(Str.includes("This assignment is read-only.")(prompt)).toBe(!editable);
 				expect(Str.includes("write_file")(prompt)).toBe(editable);
 				expect(Str.includes("edit_file")(prompt)).toBe(editable);
@@ -160,7 +171,7 @@ test.each([root, worker])("the $PI_OWNED_WORK_ROLE gets the native delegate guid
 			const prompt = yield* promptFor(env);
 
 			for (const line of delegateGuidelines) {
-				expect(prompt).toContain(line);
+				expect(prompt).toContain(Str.replaceAll("`", "")(line));
 			}
 
 			for (const name of [
@@ -173,15 +184,15 @@ test.each([root, worker])("the $PI_OWNED_WORK_ROLE gets the native delegate guid
 				"group",
 				"cwd",
 			]) {
-				expect(prompt).toContain(`- \`--${name}\`:`);
+				expect(prompt).toContain(`--${name}:`);
 			}
 
 			for (const alias of ["astra", "neon", "opus", "fable"]) {
-				expect(prompt).toContain(`\`${alias}\``);
+				expect(prompt).toContain(`${alias} (`);
 			}
 
-			expect(prompt).toContain("ow delegate --continues <ref>");
-			expect(prompt).toContain("--message-file - <<'EOF'");
+			expect(prompt).toContain("ow delegate --continues &lt;ref&gt;");
+			expect(prompt).toContain("--message-file - &lt;&lt;'EOF'");
 		}),
 	),
 );
