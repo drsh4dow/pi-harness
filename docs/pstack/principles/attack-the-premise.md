@@ -1,15 +1,13 @@
 ---
 name: principle-attack-the-premise
-description: "Apply when two or more fixes that share one premise have failed the same gate. Write the premise down and test it directly before you write another fix that assumes it."
+description: "Apply when two or more fixes based on one premise fail the same gate, or each local fix passes but a different, related failure surfaces in the same subsystem. Write down and test the premise before another fix."
 disable-model-invocation: true
 ---
 
 # Attack the Premise
 
-When two or more fixes that share one premise have failed the same gate, suspect the premise, not the fixes.
+Question the design when two or more fixes that share one premise fail the same gate. Do the same when each fix passes its checks but a different, related failure surfaces in the same subsystem.
 
-- Write the premise down: the one sentence every failed fix assumed.
+- Write down the assumption about the system that the fixes share.
 - Test it before the next fix. Find an observation that would come out differently if the premise were false, and make it. Look at how the failures are distributed, not only at how large they are.
-- If the evidence contradicts the premise, look for what the failures share that it did not predict. If one part always lands on the losing side, change what puts it there instead of adding a mechanism that cleans up after it.
-
-Do not start the next fix before the premise is written down and tested.
+- If the evidence contradicts the premise, find the decision that produces the failures and fix it there. If the premise holds, follow the evidence rather than forcing a redesign. Rerun the earlier checks along with the new one.

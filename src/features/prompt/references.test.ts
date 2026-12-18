@@ -13,7 +13,9 @@ import * as Str from "effect/String";
 const harness = Bun.fileURLToPath(new URL("../../..", import.meta.url));
 
 const promptFolders = [
-	"agent/principles",
+	"docs/pstack/principles",
+	"docs/pstack/playbooks",
+	"docs/pstack/references",
 	"agent/skills",
 	"agent/instructions",
 	"agent/references",
@@ -68,6 +70,8 @@ const command = new RegExp(`/skill:(?<name>${word})(?![a-z0-9-])`, "gu");
 
 const principle = new RegExp(`\\bprinciple-(?<name>${word})`, "gu");
 
+const namedPrinciple = new RegExp(`\\*\\*(?<name>${word})\\*\\* principles?\\b`, "gu");
+
 const section = /\*\*(?<title>[^*]+)\*\* (?:in|of) `(?<path>[^`]+\.md)`/gu;
 
 const adr = /\bADRs? (?<numbers>\d{4}(?:(?:,? (?:and|or) |, )\d{4})*)/gu;
@@ -94,7 +98,7 @@ const harnessPathOf = (path: string): ReadonlyArray<string> => {
 		return [resolveRepoPath(Str.slice(6)(bare))];
 	}
 
-	return /^(?:playbooks|principles)\/[a-z0-9-]+\.md$/u.test(bare) ? [`agent/${bare}`] : [];
+	return /^(?:playbooks|principles)\/[a-z0-9-]+\.md$/u.test(bare) ? [`docs/pstack/${bare}`] : [];
 };
 
 const isPathLike = (target: string) => !/^(?:[a-z]+:|#|~)|[<[]/u.test(target) && /[./]/u.test(target);
@@ -126,7 +130,9 @@ const referencesOnLine = (file: string, line: string, at: string): ReadonlyArray
 
 	return [
 		...skillsOnLine(line, at),
-		...Arr.map(groups(principle, line), ({ name = "" }) => path(`agent/principles/${name}.md`)),
+		...Arr.map([...groups(principle, line), ...groups(namedPrinciple, line)], ({ name = "" }) =>
+			path(`docs/pstack/principles/${name}.md`),
+		),
 		...Arr.flatMap(groups(section, line), ({ title = "", path: target = "" }) =>
 			Arr.map(harnessPathOf(target), (resolved): Reference => ({ at, kind: "section", title, path: resolved })),
 		),
@@ -263,9 +269,7 @@ const brokenReferences = Effect.fn("brokenReferences")(function* (root: string) 
 		Effect.gen(function* () {
 			const text = yield* fs.readFileString(`${root}${file}`);
 
-			const byPath =
-				Str.includes("~/.pi/agent/skills/<name>/SKILL.md")(text) ||
-				Arr.some(hiddenDirs, (dir) => Str.startsWith(dir)(file));
+			const byPath = Arr.some(hiddenDirs, (dir) => Str.startsWith(dir)(file));
 
 			return yield* Effect.forEach(
 				referencesIn(file, text),
@@ -277,6 +281,56 @@ const brokenReferences = Effect.fn("brokenReferences")(function* (root: string) 
 	return Arr.flatten(Arr.flatten(broken));
 });
 
+const principleFile = (entry: string) => {
+	if (Str.startsWith("- **Sequence Work into Verifiable Units**")(entry)) {
+		expect(entry).toContain("~/.pi/agent/pstack/principles/sequence-verifiable-units.md");
+
+		return "sequence-verifiable-units.md";
+	}
+
+	const title = /^- \*\*(?<title>[^*]+)\.\*\* \S/u.exec(entry)?.groups?.["title"] ?? "";
+	const words = Str.replaceAll(/[^a-z -]/gu, "")(Str.toLowerCase(title));
+
+	return `${Str.replaceAll(" ", "-")(words)}.md`;
+};
+
+const playbookFile = (entry: string) => `${/^- (?<slug>[a-z-]+): \S/u.exec(entry)?.groups?.["slug"] ?? ""}.md`;
+
+const entriesIn = (text: string, heading: string) => {
+	const lines = Str.split("\n")(text);
+	const sectionLines = Arr.dropWhile(lines, (line) => line !== heading);
+	const body = Arr.takeWhile(Arr.drop(sectionLines, 1), (line) => !/^###? /u.test(line));
+
+	return Arr.filter(body, Str.startsWith("- "));
+};
+
+test("SYSTEM.md gives every principle and playbook one trigger under its shared heading", () =>
+	Effect.runPromise(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const system = yield* fs.readFileString(`${harness}agent/SYSTEM.md`);
+			const principles = yield* fs.readDirectory(`${harness}docs/pstack/principles`);
+			const playbooks = yield* fs.readDirectory(`${harness}docs/pstack/playbooks`);
+
+			const listedPrinciples = Arr.map(entriesIn(system, "## Principles"), principleFile);
+			const listedPlaybooks = Arr.map(entriesIn(system, "## Playbooks"), playbookFile);
+			const headings = Arr.filter(Str.split("\n")(system), (line) => /^###? /u.test(line));
+			const shared = Arr.dropWhile(headings, (line) => line !== "### Shared triggers");
+
+			expect(Arr.take(shared, 3)).toEqual(["### Shared triggers", "## Principles", "## Playbooks"]);
+			expect(principles).toHaveLength(24);
+			expect(playbooks).toHaveLength(22);
+			expect(Arr.sort(listedPrinciples, Order.String)).toEqual(Arr.sort(principles, Order.String));
+			expect(Arr.sort(listedPlaybooks, Order.String)).toEqual(Arr.sort(playbooks, Order.String));
+
+			for (const file of playbooks) {
+				const text = yield* fs.readFileString(`${harness}docs/pstack/playbooks/${file}`);
+
+				expect(text).not.toStartWith("---");
+			}
+		}).pipe(Effect.provide(NodeServices.layer)),
+	));
+
 const fixture = `${import.meta.dirname}/references-fixture/`;
 
 test("a missing skill, principle, path, section or ADR is a hit, and so is a visible route to a hidden skill", () =>
@@ -286,13 +340,14 @@ test("a missing skill, principle, path, section or ADR is a hit, and so is a vis
 
 			expect(found).toEqual([
 				"agent/instructions/plan.md:1: routes to hidden, which the model never sees",
-				"agent/instructions/plan.md:1: no file agent/principles/gone.md",
+				"agent/instructions/plan.md:1: no file docs/pstack/principles/gone.md",
 				"agent/instructions/plan.md:2: no file features/x.md",
-				"agent/instructions/plan.md:3: agent/playbooks/kept.md has no section Stacks",
-				"agent/instructions/plan.md:3: agent/playbooks/kept.md has no section Siz",
+				"agent/instructions/plan.md:3: docs/pstack/playbooks/kept.md has no section Stacks",
+				"agent/instructions/plan.md:3: docs/pstack/playbooks/kept.md has no section Siz",
 				"agent/instructions/plan.md:4: no skill install-thing",
 				"agent/instructions/plan.md:5: no ADR 9999",
 				"agent/instructions/plan.md:5: no ADR 9998",
+				"agent/instructions/plan.md:7: no file docs/pstack/principles/missing.md",
 				"agent/skills/hidden/SKILL.md:6: no skill gone",
 			]);
 		}).pipe(Effect.provide(NodeServices.layer)),
