@@ -40,7 +40,7 @@ For entrypoints, features, clients and primitives, see the [layout map](CODING_S
 - **Prompt case.** A question with a known answer, repeated under a prompt to measure how the text steers a model. Not a Claude usage **probe**.
 - **Self-contained skill.** A skill published on skills.sh that runs from its own folder in any agent without reaching into this harness.
 - **User-invocable.** Whether a skill appears in the `/` menu. Separate from `disable-model-invocation`.
-- **Routing snapshot.** The preamble, visible skill references and skills section for a role, level, read-only status and working directory. Pi reuses it until the session, role, model, tools or directory changes, or extensions reload.
+- **Routing snapshot.** The XML preamble (including principle and playbook indexes), visible skill references and skills section for a role, level, read-only status and working directory. Pi reuses it until the session, role, model, tools or directory changes, or extensions reload.
 - **Guide.** A skill, principle or playbook identified by kind and name. The Skills panel reports context, not workflow execution. A **marker** is a body line unique to a guide. The **context label** reports full or partial matches based on markers in model-visible text.
 - **Compaction summary.** Replaces dropped turns. The **anchor** carries the primary's state file when present, or a worker's task and follow-ups, whole. The **narrative** summarizes the goal, constraints, open work and next steps.
 - **Request head.** System text and tool declarations ahead of the conversation. The cache feature compares the heads that actually reached the model, including request-time hook changes.
