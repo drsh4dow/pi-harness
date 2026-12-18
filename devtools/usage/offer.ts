@@ -7,7 +7,7 @@ import * as Str from "effect/String";
 
 import { type Receipt, agyProvider } from "#src/client/agy/index.ts";
 import { rootIdentity, version, workerIdentity } from "#src/features/prompt/index.ts";
-import { listedIn } from "./listed.ts";
+import { listedIn } from "#src/primitives/guides.ts";
 
 export type Role = "root" | "worker" | "owner" | "leaf" | "delegate" | "none";
 

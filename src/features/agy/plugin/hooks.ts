@@ -12,6 +12,7 @@ import {
 	piCallOf,
 	transcriptTexts,
 	withoutLineNumbers,
+	writeAgyOffers,
 } from "#src/client/agy/index.ts";
 import { skillFilesIn } from "#src/client/pi/index.ts";
 import { wrapChecks } from "#src/features/checks/index.ts";
@@ -34,12 +35,10 @@ export const sessionStart: Handlers<HookServices>["SessionStart"] = ({ input, en
 	Effect.gen(function* () {
 		const session = yield* Effect.fromOption(agySessionInAgy(env), () => notASession);
 
-		const prompt = yield* agyPromptOf({
-			agentDir,
-			cwd: input.cwd,
-			env,
-			role: AgySession.guards.Root(session) ? "root" : "worker",
-		});
+		const role = AgySession.guards.Root(session) ? "root" : "worker";
+		const { prompt, keys } = yield* agyPromptOf({ agentDir, cwd: input.cwd, env, role });
+
+		yield* writeAgyOffers(env, role, keys);
 
 		return { injectSteps: [{ systemMessage: { systemMessage: prompt } }] };
 	}).pipe(Effect.orDie);

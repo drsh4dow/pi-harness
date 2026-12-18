@@ -79,9 +79,9 @@ const piRun = (capture: "set" | "unset", policy = "never", first = false) =>
 
 		const skills = (yield* fs.exists(skillsFile)) ? yield* fs.readFileString(skillsFile) : undefined;
 
-		const agy =
+		const { prompt: agy } =
 			skills === undefined
-				? ""
+				? { prompt: "" }
 				: yield* agyPromptOf({
 						agentDir: folder,
 						cwd: project,

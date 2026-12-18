@@ -84,7 +84,7 @@ const agyRootCapture = Effect.fn("agyRootCapture")(function* (agentDir: string, 
 
 	const skills = yield* fs.readFileString(skillsFile);
 
-	const prompt = yield* agyPromptOf({
+	const { prompt } = yield* agyPromptOf({
 		agentDir,
 		cwd: project,
 		env: { PI_AGY_PRIMARY_SKILLS: skills },
