@@ -1,4 +1,4 @@
-export { execIn, type Exited, ran } from "./core.ts";
+export { execIn, type Exited, ran, startCore } from "./core.ts";
 
 export { modelsOf, type Setup, setupOf } from "./setup.ts";
 
