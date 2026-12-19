@@ -64,7 +64,7 @@ These clients hold one outside system each:
 - **Child process.** `src/client/child-process/` runs a command for its stdout, for the git and gh clients and `antigravityUsage`, or hands it the caller's terminal, for the `git` and `gh` wrappers in `agent/bin/`.
 - **Files.** `src/client/files/` writes a file whole through a temp file and a rename, for every client that stores files.
 - **Line socket.** `src/client/line-socket/` sends one line to a Unix socket and streams back the lines of its reply, for hc and the control socket.
-- **Control socket.** `src/client/control-socket/` binds a root's or an ACP worker's control socket, holds its wire format, and sends `ow` requests over it. It imports no pi package, so `agent/bin/ow` starts without loading `pi-coding-agent`.
+- **Control socket.** `src/client/control-socket/` binds root and ACP worker sockets and sends `ow` requests and workers' internal `check_fast` requests. It imports no pi package, so `agent/bin/ow` starts without loading `pi-coding-agent`.
 - **Agy.** `src/client/agy/` adapts `agy` and `pi-antigravity-acp`. It reads the session from the environment, builds ACP launches, decodes hooks and writes the plugin, skill mask and offer receipts. The `agy` ban in `devtools/gates/bans.ts` keeps the package out of other runtime code.
 
 ## Durable values
@@ -79,7 +79,7 @@ Each durable value has one writer. A dedicated file or store lives in its own `s
 - **ACP offer receipts, `<logFile>.<launchId>.offers.json`.** `src/client/agy/` atomically replaces the launch receipt on each `SessionStart` (0600, version, launch and pi session IDs, start time, role and guide keys). `devtools/usage/` reads them.
 - **ACP environment.** `src/client/agy/` drops inherited `PI_AGY_*` and sets `PI_AGY_LAUNCH_ID`, `PI_AGY_PI_SESSION_ID`, `PI_AGY_STARTED_AT` and `PI_AGY_RECEIPT_PATH` for `agy-hook`. `src/features/agy/launch/` adds `PI_AGY_PRIMARY_SKILLS` for roots.
 - **`PI_OWNED_WORK_ROLE` and `PI_OWNED_WORK_SOCK`.** `agentFolderEnv` in `src/features/owned-work/` sets `root` and the process owner's socket on valid roots. `src/client/agy/` sets `root` or `worker` and the socket for each ACP launch. `agy-hook` and the publish gate read both, and `ow` reads the socket.
-- **The control socket, `${XDG_RUNTIME_DIR:-/tmp/pi-ow-<uid>}/pi-ow-<pid>.sock`.** `src/client/control-socket/`, which makes its folder 0700, refuses a folder that another user owns or can reach, and makes the socket 0600. Its wire format in `src/client/control-socket/wire.ts` is one JSON line each way per connection. `ow` sends `{ tool, params, cwd }` and receives `{ isError, details }`.
+- **The control socket, `${XDG_RUNTIME_DIR:-/tmp/pi-ow-<uid>}/pi-ow-<pid>.sock`.** `src/client/control-socket/` creates a 0700 folder, rejects folders another user owns or can reach, and sets the socket to 0600. `src/client/control-socket/wire.ts` defines one JSON line each way per connection: `{ tool, params, cwd }` then `{ isError, details }`. Workers use `check_fast` with the root reference ID as `params` and an empty `cwd`.
 - **The model list of agy sessions, `<agent folder>/antigravity/catalog.json`.** The `pi-antigravity-acp` package.
 - **Driver run folders, the prompt capture `<repo>/system-prompts.md`.** `devtools/driver/`, `devtools/prompts/`.
 
