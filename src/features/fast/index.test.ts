@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
 
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Function from "effect/Function";
+import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -15,7 +17,16 @@ const astra = { provider: "openai-codex", api: "openai-codex-responses", id: "gp
 const direct = { provider: "openai", api: "openai-responses", id: "gpt-5.4" };
 
 const setup = (role: "root" | "worker" = "root", path = "/test") => {
-	const host = piHost(TestClock.layer());
+	const wall = { offset: 0 };
+
+	const clock = TestClock.testClockWith((base) =>
+		Effect.succeed({
+			...base,
+			currentTimeMillis: Effect.map(base.currentTimeMillis, (now) => now + wall.offset),
+		}),
+	).pipe(Layer.effect(Clock.Clock), Layer.provideMerge(TestClock.layer()));
+
+	const host = piHost(clock);
 	const fast = fastSession({ host, rootSocket: role === "root" ? path : undefined });
 	const statuses: Array<string | undefined> = [];
 
@@ -35,7 +46,7 @@ const setup = (role: "root" | "worker" = "root", path = "/test") => {
 			),
 		);
 
-	return { host, fast, statuses, command, request };
+	return { host, fast, statuses, command, request, wall };
 };
 
 test("priority is opt-in and confined to matching OpenAI GPT payloads", () => {
@@ -107,6 +118,56 @@ test("status and bad input preserve authorization, and the footer and requests e
 			expect(after).toEqual({ model: astra.id, store: false });
 			expect(statuses).toHaveLength(2);
 			expect(statuses[1]).toBeUndefined();
+		}),
+	);
+});
+
+test("the first request after suspend clears expired priority and the footer even if the clock moves back", () => {
+	const { host, command, request, statuses, wall } = setup();
+
+	return host.run(
+		Effect.gen(function* () {
+			yield* command("2h");
+
+			expect(statuses.at(-1)).toContain("GPT fast until");
+
+			wall.offset = 3 * 60 * 60_000;
+			const after = yield* request();
+
+			expect(after).toEqual({ model: astra.id, store: false });
+			expect(statuses.at(-1)).toBeUndefined();
+
+			wall.offset = 0;
+			const earlier = yield* request();
+
+			expect(earlier).toEqual(after);
+		}),
+	);
+});
+
+test("the idle footer follows the wall clock across backward and forward jumps", () => {
+	const { host, command, statuses, wall } = setup();
+
+	return host.run(
+		Effect.gen(function* () {
+			yield* command("1m");
+			wall.offset = -30_000;
+			yield* TestClock.adjust("1 minute");
+
+			expect(statuses.at(-1)).toContain("GPT fast until");
+
+			yield* TestClock.adjust("30 seconds");
+
+			expect(statuses.at(-1)).toBeUndefined();
+
+			yield* command("2h");
+
+			expect(statuses.at(-1)).toContain("GPT fast until");
+
+			wall.offset = 3 * 60 * 60_000;
+			yield* TestClock.adjust("1 minute");
+
+			expect(statuses.at(-1)).toBeUndefined();
 		}),
 	);
 });
