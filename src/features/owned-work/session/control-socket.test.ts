@@ -46,6 +46,7 @@ const startedIn = (dir: string, notify: Notify = Function.constVoid) => ({
 type Unused = (event: never, ctx: never) => void;
 
 interface Hooks {
+	before_provider_request: Unused;
 	session_start: (event: SessionStartEvent, ctx: ReturnType<typeof startedIn>) => Promise<void>;
 	input: (
 		event: InputEvent,
@@ -61,7 +62,12 @@ interface Hooks {
 
 type Owned = Pick<Hooks, "session_start" | "input" | "session_shutdown">;
 
-const pi = { registerTool: Function.constVoid, sendMessage: Function.constVoid, appendEntry: Function.constVoid };
+const pi = {
+	registerCommand: Function.constVoid,
+	registerTool: Function.constVoid,
+	sendMessage: Function.constVoid,
+	appendEntry: Function.constVoid,
+};
 
 const ownedWorkIn = (dir: string, env: Readonly<Record<string, string>>): Owned => {
 	const hooks: Partial<Hooks> = {};

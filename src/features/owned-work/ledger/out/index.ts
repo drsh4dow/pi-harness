@@ -26,6 +26,7 @@ export const HandleOut = Type.Object({
 	terminal: Type.Optional(Type.String()),
 	group: Type.Optional(Type.String()),
 	ready: Type.Optional(Type.Boolean()),
+	fast: Type.Optional(Type.String()),
 	next: Type.Optional(Type.String()),
 	warning: Type.Optional(Type.String()),
 });

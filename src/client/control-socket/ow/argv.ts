@@ -23,7 +23,7 @@ export type Call = Data.TaggedEnum.Value<Asked, "Call">;
 export const owUsage = `usage: ow <command> [flags]
   ow watch --name <n> [--deadline <s>] -- <cmd...>
   ow serve --name <n> [--ready <text>] -- <cmd...>
-  ow delegate --name <n> [--model <alias|provider/id>] [--thinking <level>] (--message <text> | --message-file <path|->) [--cwd <dir>] [--instructions-file <path>] [--group <name>]
+  ow delegate --name <n> [--model <alias|provider/id>] [--thinking <level>] [--fast true|false] (--message <text> | --message-file <path|->) [--cwd <dir>] [--instructions-file <path>] [--group <name>]
   ow delegate --continues <ref> [--message <text> | --message-file <path|->] [--group <name>]
   ow select_work --folder <project/work> --mode <start|resume>
   ow group --name <n> <ref>...
@@ -36,7 +36,17 @@ Exit 1 when pi answers with an error or cannot be reached, 2 on a usage error.`;
 
 const waitSeconds = 5;
 
-const delegateValued = ["name", "continues", "model", "thinking", "message", "cwd", "instructionsFile", "group"];
+const delegateValued = [
+	"name",
+	"continues",
+	"model",
+	"thinking",
+	"fast",
+	"message",
+	"cwd",
+	"instructionsFile",
+	"group",
+];
 
 export const owFlagOf = (key: string) => `--${Str.kebabCase(key)}`;
 
@@ -179,7 +189,18 @@ const parsers: Record<ControlTool, (argv: ReadonlyArray<string>) => Result.Resul
 				return yield* Result.fail("give the message with --message or --message-file, not both");
 			}
 
-			return call("delegate", Rec.remove(values, "messageFile"), messageFile);
+			const params = Rec.remove(values, "messageFile");
+			const { fast } = values;
+
+			if (fast === undefined) {
+				return call("delegate", params, messageFile);
+			}
+
+			if (fast !== "true" && fast !== "false") {
+				return yield* Result.fail("--fast takes true or false");
+			}
+
+			return call("delegate", { ...params, fast: fast === "true" }, messageFile);
 		}),
 	group: (argv) =>
 		Result.gen(function* () {

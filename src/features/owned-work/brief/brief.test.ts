@@ -41,6 +41,11 @@ const plain = { name: "m", message: "m", model: "openai/gpt-6-luna" };
 
 const briefRows: ReadonlyArray<BriefRow> = [
 	{
+		name: "a delegate cannot authorize fast mode when the user has not enabled it",
+		call: { ...plain, fast: true },
+		expect: refused("Fast mode requires the user's active /fast authorization."),
+	},
+	{
 		name: "a worker starts under the name the caller gives, on the model it names, at Pi's default thinking",
 		call: { ...plain, name: "retry cap" },
 		expect: handed({ name: "retry cap" }),

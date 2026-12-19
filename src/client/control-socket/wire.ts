@@ -15,8 +15,14 @@ export const ControlTool = Schema.Literals([
 
 export type ControlTool = typeof ControlTool.Type;
 
+const operation = Schema.Union([ControlTool, Schema.Literal("check_fast")]);
+
 export const ControlRequest = Schema.fromJsonString(
-	Schema.Struct({ tool: ControlTool, params: Schema.Unknown, cwd: Schema.String }),
+	Schema.Struct({
+		tool: operation,
+		params: Schema.Unknown,
+		cwd: Schema.String,
+	}),
 );
 
 export const ControlReply = Schema.fromJsonString(Schema.Struct({ isError: Schema.Boolean, details: Schema.Json }));

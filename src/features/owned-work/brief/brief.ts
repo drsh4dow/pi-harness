@@ -30,6 +30,12 @@ export const delegateParams = Type.Object(
 		),
 		model: words(`Use ${modelChoices}. Required unless set in the profile.`),
 		thinking: Type.Optional(thinking),
+		fast: Type.Optional(
+			Type.Boolean({
+				description:
+					"Inherit /fast by default. Set false to opt out or true to require an active user authorization.",
+			}),
+		),
 		cwd: words("Worker directory (defaults to the current directory)"),
 		group: words("Group name for workers whose results should arrive together"),
 	},

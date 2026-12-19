@@ -473,12 +473,13 @@ test("a continuation that names a field of the brief it keeps is a tool error th
 				instructionsFile: "~/other.md",
 				model: "astra",
 				thinking: "high",
+				fast: false,
 				cwd: "/elsewhere",
 			}),
 			(outcome) => {
 				expect(outcome).toEqual(
 					refusedWith(
-						"a continuation keeps the brief it started with: leave out `name`, `instructionsFile`, `model`, `thinking`, `cwd`",
+						"a continuation keeps the brief it started with: leave out `name`, `instructionsFile`, `model`, `thinking`, `fast`, `cwd`",
 					),
 				);
 			},
