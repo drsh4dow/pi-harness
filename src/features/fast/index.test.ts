@@ -1,18 +1,21 @@
 import { expect, test } from "bun:test";
 
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Function from "effect/Function";
 import * as TestClock from "effect/testing/TestClock";
 
+import { run } from "#devtools/testing/index.ts";
+import { listen } from "#src/client/control-socket/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
 import { fastSession } from "./index.ts";
 
 const astra = { provider: "openai-codex", api: "openai-codex-responses", id: "gpt-6.3-astra" };
 const direct = { provider: "openai", api: "openai-responses", id: "gpt-5.4" };
 
-const setup = () => {
+const setup = (role: "root" | "worker" = "root") => {
 	const host = piHost(TestClock.layer());
-	const fast = fastSession({ host, rootSocket: "/test" });
+	const fast = fastSession({ host, rootSocket: role === "root" ? "/test" : undefined });
 	const statuses: Array<string | undefined> = [];
 
 	const ui = {
@@ -105,6 +108,36 @@ test("status and bad input preserve authorization, and the footer and requests e
 		}),
 	);
 });
+
+test("a worker needs both a live primary and an unexpired grant on each request", () =>
+	run(
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const folder = yield* fs.makeTempDirectoryScoped();
+			const path = `${folder}/primary.sock`;
+			const { host, fast, command, request } = setup("worker");
+
+			yield* command("");
+			const before = yield* request();
+
+			fast.inherit({ id: "grant", path, mode: { kind: "until", deadline: 60_000 } });
+			const disconnected = yield* request();
+
+			yield* listen({ path, handle: () => Effect.succeed('{"isError":false,"details":true}') });
+			const authorized = yield* request();
+
+			yield* Effect.promise(() => host.run(TestClock.adjust("1 minute")));
+			const expired = yield* request();
+			const normal = { model: astra.id, store: false };
+
+			expect([before, disconnected, authorized, expired]).toEqual([
+				normal,
+				normal,
+				{ ...normal, service_tier: "priority" },
+				normal,
+			]);
+		}),
+	));
 
 test("replacing a timer cancels its expiry, and off revokes the replacement", () => {
 	const { host, command, request } = setup();
