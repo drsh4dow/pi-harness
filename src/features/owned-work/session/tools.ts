@@ -10,9 +10,10 @@ import * as Option from "effect/Option";
 import type { Static } from "typebox";
 
 import { type BriefSources, briefSourcesLayer } from "#src/client/brief-sources/index.ts";
-import { type FastGrant, type PiHost, makeSessionFolder, toolResult } from "#src/client/pi/index.ts";
+import { type PiHost, makeSessionFolder, toolResult } from "#src/client/pi/index.ts";
 import { type ClaudeUsage, claudeUsageFetchLayer } from "#src/client/providers/index.ts";
 import { type SourceStamp, sourceStampLayer } from "#src/client/source-stamp/index.ts";
+import type { FastAccess } from "#src/features/fast/index.ts";
 import { type DelegateParams, delegateParams, parseCall } from "#src/features/owned-work/brief/index.ts";
 import { type Self, canDelegate } from "#src/features/owned-work/child.ts";
 import {
@@ -75,19 +76,17 @@ const refsOf = (of: ReadonlyArray<Static<typeof HandleRef>>) => Arr.map(of, ({ r
 
 type Place = Pick<ChildSession, "dir">;
 
-type FastAccess = Effect.Effect<FastGrant | undefined>;
-
-const fastInfo = (grant: FastGrant | undefined, choice: boolean | undefined) => {
-	if (grant === undefined) {
+const fastInfo = (access: Effect.Success<FastAccess>, choice: boolean | undefined) => {
+	if (access === undefined || access.mode.kind === "off") {
 		return choice === false ? { fast: "off" } : {};
 	}
 
-	return {
-		fast: grant.mode.kind === "session" ? "session" : DateTime.formatIso(DateTime.makeUnsafe(grant.mode.deadline)),
-	};
+	const { mode } = access;
+
+	return { fast: mode.kind === "session" ? "session" : DateTime.formatIso(DateTime.makeUnsafe(mode.deadline)) };
 };
 
-const delegateTool = (runtime: Runtime, place: Place, authorized: FastAccess = Effect.undefined) =>
+const delegateTool = (runtime: Runtime, place: Place, access: FastAccess = Effect.undefined) =>
 	({
 		name: "delegate",
 		label: "delegate",
@@ -107,13 +106,16 @@ const delegateTool = (runtime: Runtime, place: Place, authorized: FastAccess = E
 
 							yield* modelOf(ctx, modelKeyOf(brief.model));
 
-							const keep = fast !== undefined && (yield* authorized)?.id === fast.id;
+							const current = fast === undefined ? undefined : yield* access;
+
+							const keep =
+								current !== undefined && current.root.id === fast?.id && current.root.path === fast.path;
 
 							const handle = yield* ledger.start(
 								keep ? continuation : StartRequest.Delegate({ ...continuation, brief }),
 							);
 
-							return { handle, fast: keep ? fast : undefined };
+							return { handle, fast: keep ? current : undefined };
 						}
 
 						const fresh = yield* freshCall(call);
@@ -121,9 +123,9 @@ const delegateTool = (runtime: Runtime, place: Place, authorized: FastAccess = E
 						const childSession = { ...place, cwd, id: uuidv7() };
 						const group = Option.fromUndefinedOr(call.group);
 
-						const fast = call.fast === false ? undefined : yield* authorized;
+						const fast = call.fast === false ? undefined : yield* access;
 
-						if (call.fast === true && fast === undefined) {
+						if (call.fast === true && (fast === undefined || fast.mode.kind === "off")) {
 							return yield* BadDelegate.make({
 								why: "Fast mode requires the user's active /fast authorization.",
 							});
@@ -131,7 +133,7 @@ const delegateTool = (runtime: Runtime, place: Place, authorized: FastAccess = E
 
 						const handle = yield* ledger.start(
 							StartRequest.Delegate({
-								brief: fast === undefined ? brief : { ...brief, fast },
+								brief: fast === undefined ? brief : { ...brief, fast: fast.root },
 								childSession,
 								group,
 							}),

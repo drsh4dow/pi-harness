@@ -7,12 +7,14 @@ import * as Scope from "effect/Scope";
 import * as Str from "effect/String";
 
 import { type Run, Turn, fakeServer, scenario, scripted, wakesWith } from "#devtools/driver/index.ts";
+import { eventually } from "#src/primitives/eventually.ts";
 
 const root = "gpt-5.4-primary";
 const worker = "gpt-5.4-worker";
 const nested = "gpt-5.4-nested";
 const paused = "gpt-5.4-paused";
 const standard = "gpt-5.4-standard";
+const optedOut = "gpt-5.4-opted-out";
 
 const tiers: Array<{ readonly model: string; readonly tier: string }> = [];
 
@@ -39,9 +41,23 @@ const delegate = (name: string, model: string, args: { readonly fast?: boolean }
 
 const done = { type: "message", role: "assistant", id: "msg_ok", content: [{ type: "output_text", text: "done" }] };
 
+const block = (step: string) =>
+	call("bash", {
+		command: `touch "$HOME/${step}-ready"; until test -f "$HOME/${step}"; do sleep 0.1; done; echo ${step}-released`,
+		timeout: 30,
+	});
+
 const reply = (model: string, last: string): Schema.JsonObject => {
 	if (model === paused && Str.includes("Answer paused.")(last)) {
-		return call("bash", { command: 'until test -f "$HOME/release"; do sleep 0.1; done', timeout: 30 });
+		return block("enable");
+	}
+
+	if (model === paused && Str.includes("enable-released")(last)) {
+		return block("disable");
+	}
+
+	if (model === standard && Str.includes("Answer standard.")(last)) {
+		return delegate("opted-out", `openai/${optedOut}`);
 	}
 
 	if (model !== root) {
@@ -54,12 +70,16 @@ const reply = (model: string, last: string): Schema.JsonObject => {
 
 	if (Str.includes("start standard")(last)) {
 		return call("bash", {
-			command: `ow delegate --name standard --model openai/${standard} --fast false --message standard`,
+			command: `ow delegate --name standard --model openai/${standard} --fast false --message "Answer standard."`,
 		});
 	}
 
 	if (Str.includes("start paused")(last)) {
-		return delegate("paused", `openai/${paused}`);
+		return delegate("paused-relay", "local/relay");
+	}
+
+	if (Str.includes("require fast")(last)) {
+		return delegate("unauthorized", `openai/${worker}`, { fast: true });
 	}
 
 	if (Str.includes("start worker")(last)) {
@@ -101,14 +121,15 @@ server.unref();
 const other: Array<boolean> = [];
 
 const relay = scripted({
-	reply: ({ turn }, body) => {
+	reply: ({ turn, task }, body) => {
 		other.push(Str.includes('"service_tier"')(body));
+		const waiting = task === "Answer paused-relay.";
+		const name = waiting ? "paused" : "nested";
+		const model = waiting ? paused : nested;
 
 		return turn === 0
 			? Turn.Tools({
-					calls: [
-						{ name: "delegate", input: { name: "nested", model: `openai/${nested}`, message: "Answer nested." } },
-					],
+					calls: [{ name: "delegate", input: { name, model: `openai/${model}`, message: `Answer ${name}.` } }],
 				})
 			: Turn.Text({ text: "done" });
 	},
@@ -118,11 +139,11 @@ const wakes = wakesWith(
 	Schema.Struct({ name: Schema.String, ref: Schema.String, outcome: Schema.Struct({ status: Schema.String }) }),
 );
 
-const completed = (run: Run, name: string, previous = "") =>
+const completed = (run: Run, name: string, ...previous: Array<string>) =>
 	run.waitFor(`completion of ${name}`, "40 seconds", ({ root: primary }) =>
 		Arr.findFirst(
 			wakes(primary.entries),
-			({ details }) => details.name === name && details.ref !== previous && details.outcome.status === "done",
+			({ details }) => details.name === name && !previous.includes(details.ref) && details.outcome.status === "done",
 		),
 	);
 
@@ -168,7 +189,7 @@ scenario({
 			baseUrl: `http://127.0.0.1:${String(server.port)}/v1`,
 			api: "openai-responses",
 			apiKey: "scripted",
-			models: Arr.map([root, worker, nested, paused, standard], (id) => ({ id })),
+			models: Arr.map([root, worker, nested, paused, standard, optedOut], (id) => ({ id })),
 		},
 		local: { ...relay.provider("local"), api: "anthropic-messages", apiKey: "scripted", models: [{ id: "relay" }] },
 	},
@@ -183,33 +204,54 @@ scenario({
 			yield* run.root.prompt("start worker");
 			const first = yield* completed(run, "worker");
 			yield* run.root.prompt("start standard");
-			yield* completed(run, "standard");
+			const slow = yield* completed(run, "standard");
+			yield* run.root.prompt(`resume ${slow.details.ref}`);
+			yield* completed(run, "standard", slow.details.ref);
 			yield* run.root.prompt("start relay");
 			yield* completed(run, "relay");
 			yield* run.check(
 				seen(nested) === "priority" && other.length > 0 && !Arr.some(other, Boolean),
 				"the non-GPT relay passes authorization without sending a tier",
 			);
-			yield* run.check(
-				seen(standard) === "absent" && seen(worker) === "priority",
-				"ow opts out and the explicit worker uses priority",
-			);
-			yield* run.root.prompt("start paused");
-			yield* run.waitFor("the running worker's first request", "30 seconds", () =>
-				seen(paused) === "priority" ? Option.some(true) : Option.none(),
-			);
-			yield* run.root.prompt("/fast off");
-			yield* fs.writeFileString(`${run.home}/release`, "");
-			yield* completed(run, "paused");
-			yield* run.root.prompt(`resume ${first.details.ref}`);
-			yield* completed(run, "worker", first.details.ref);
 			yield* run.say(tiers);
 			yield* run.check(
-				seen(paused) === "priority,absent" && seen(worker) === "priority,absent",
-				"off takes effect on the running worker's next request and a continuation",
+				seen(standard) === "absent,absent,absent,absent" &&
+					seen(optedOut) === "absent" &&
+					seen(worker) === "priority",
+				"ow opts out for the subtree and continuation while the explicit worker uses priority",
+			);
+			yield* run.root.prompt("/fast off");
+			yield* run.root.prompt("require fast");
+			yield* run.waitFor("refusal of fast: true while off", "10 seconds", ({ root: primary }) =>
+				Arr.findFirst(
+					primary.entries,
+					(entry) =>
+						entry.type === "message" &&
+						entry.message.role === "toolResult" &&
+						entry.message.toolName === "delegate" &&
+						entry.message.isError,
+				),
+			);
+			yield* run.root.prompt("start paused");
+			yield* eventually(fs.exists(`${run.home}/enable-ready`), "30 seconds");
+			yield* run.root.prompt("/fast 30m");
+			yield* fs.writeFileString(`${run.home}/enable`, "");
+			yield* eventually(fs.exists(`${run.home}/disable-ready`), "30 seconds");
+			yield* run.root.prompt("/fast off");
+			yield* fs.writeFileString(`${run.home}/disable`, "");
+			yield* completed(run, "paused-relay");
+			yield* run.root.prompt(`resume ${first.details.ref}`);
+			const resumed = yield* completed(run, "worker", first.details.ref);
+			yield* run.say(tiers);
+			yield* run.check(
+				seen(paused) === "absent,priority,absent" && seen(worker) === "priority,absent",
+				"a nested worker follows /fast after each tool and a continuation sees off",
 			);
 
 			yield* run.root.prompt("/fast");
+			yield* run.root.prompt(`resume ${resumed.details.ref}`);
+			yield* completed(run, "worker", first.details.ref, resumed.details.ref);
+			yield* run.check(seen(worker) === "priority,absent,priority", "the continuation follows re-enablement");
 			yield* run.root.prompt("session speed");
 			yield* run.root.newSession;
 			yield* run.root.prompt("another session");

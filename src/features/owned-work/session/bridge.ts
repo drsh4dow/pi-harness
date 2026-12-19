@@ -20,7 +20,7 @@ import {
 	type ControlTool,
 	listen,
 } from "#src/client/control-socket/index.ts";
-import type { FastGrant, PiHost } from "#src/client/pi/index.ts";
+import type { PiHost } from "#src/client/pi/index.ts";
 import { wrapChecks } from "#src/features/checks/index.ts";
 import { Ledger, Out, Waiting } from "#src/features/owned-work/ledger/index.ts";
 import type { ModelCaller } from "#src/features/owned-work/models.ts";
@@ -142,7 +142,7 @@ const routesTo = (
 };
 
 interface Bridged {
-	readonly fast?: Effect.Effect<FastGrant | undefined>;
+	readonly checkFast?: (id: string) => Effect.Effect<JsonValue>;
 	readonly ctx: BridgeContext;
 	readonly tools: Registered;
 	readonly selection: Option.Option<ReturnType<typeof selectWork>>;
@@ -151,20 +151,22 @@ interface Bridged {
 
 const isDefect = <Failure>(cause: Cause.Cause<Failure>) => !Cause.hasInterruptsOnly(cause);
 
-const answer = ({ ctx, tools, env, selection, fast = Effect.undefined }: Bridged) => {
+const answer = ({ ctx, tools, env, selection, checkFast }: Bridged) => {
 	const routes = routesTo(tools, env, selection);
 
 	return (line: string, signal: AbortSignal) =>
 		Schema.decodeEffect(ControlRequest)(line).pipe(
 			Effect.matchEffect({
 				onFailure: ({ message }) => Effect.succeed(refused("BadRequest", message)),
-				onSuccess: ({ tool, params, cwd }) =>
-					tool === "check_fast"
-						? Effect.map(fast, (grant) => ({
-								isError: false,
-								details: grant !== undefined && grant.id === params,
-							}))
-						: routes[tool]({ params, signal, ctx: callerIn(ctx, cwd) }),
+				onSuccess: ({ tool, params, cwd }) => {
+					if (tool !== "check_fast") {
+						return routes[tool]({ params, signal, ctx: callerIn(ctx, cwd) });
+					}
+
+					return checkFast === undefined
+						? Effect.succeed(refused("NotPrimary", "Only the primary can confirm fast mode."))
+						: Effect.map(checkFast(params), (details) => ({ isError: false, details }));
+				},
 			}),
 			Effect.catchCauseIf(isDefect, (cause) => Effect.succeed(refused("Defect", Cause.pretty(cause)))),
 			Effect.flatMap((reply) => Effect.orDie(Schema.encodeEffect(ControlReply)(reply))),

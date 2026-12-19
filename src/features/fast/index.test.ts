@@ -3,19 +3,20 @@ import { expect, test } from "bun:test";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Function from "effect/Function";
+import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
 import { run } from "#devtools/testing/index.ts";
-import { listen } from "#src/client/control-socket/index.ts";
+import { ControlReply, ControlRequest, listen } from "#src/client/control-socket/index.ts";
 import { piHost } from "#src/client/pi/index.ts";
 import { fastSession } from "./index.ts";
 
 const astra = { provider: "openai-codex", api: "openai-codex-responses", id: "gpt-6.3-astra" };
 const direct = { provider: "openai", api: "openai-responses", id: "gpt-5.4" };
 
-const setup = (role: "root" | "worker" = "root") => {
+const setup = (role: "root" | "worker" = "root", path = "/test") => {
 	const host = piHost(TestClock.layer());
-	const fast = fastSession({ host, rootSocket: role === "root" ? "/test" : undefined });
+	const fast = fastSession({ host, rootSocket: role === "root" ? path : undefined });
 	const statuses: Array<string | undefined> = [];
 
 	const ui = {
@@ -82,14 +83,15 @@ test("status and bad input preserve authorization, and the footer and requests e
 
 	return host.run(
 		Effect.gen(function* () {
+			fast.start("primary");
 			yield* command("1m");
-			const original = yield* fast.active;
+			const original = yield* fast.check("primary");
 
 			yield* TestClock.adjust("59 seconds");
 			yield* command("status");
 			yield* command("until 25:00 PST");
 
-			const stillActive = yield* fast.active;
+			const stillActive = yield* fast.check("primary");
 
 			expect(stillActive).toEqual(original);
 
@@ -109,33 +111,69 @@ test("status and bad input preserve authorization, and the footer and requests e
 	);
 });
 
-test("a worker needs both a live primary and an unexpired grant on each request", () =>
+test("a worker follows only its live primary across mode changes, expiry and socket reuse", () =>
 	run(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
 			const folder = yield* fs.makeTempDirectoryScoped();
 			const path = `${folder}/primary.sock`;
-			const { host, fast, command, request } = setup("worker");
-
-			yield* command("");
-			const before = yield* request();
-
-			fast.inherit({ id: "grant", path, mode: { kind: "until", deadline: 60_000 } });
-			const disconnected = yield* request();
-
-			yield* listen({ path, handle: () => Effect.succeed('{"isError":false,"details":true}') });
-			const authorized = yield* request();
-
-			yield* Effect.promise(() => host.run(TestClock.adjust("1 minute")));
-			const expired = yield* request();
+			const primary = setup("root", path);
+			const worker = setup("worker");
 			const normal = { model: astra.id, store: false };
+			const priority = { ...normal, service_tier: "priority" };
 
-			expect([before, disconnected, authorized, expired]).toEqual([
+			primary.fast.start("first");
+			worker.fast.start("worker", { id: "first", path });
+			yield* worker.command("");
+			const disconnected = yield* worker.request();
+
+			expect(disconnected).toEqual(normal);
+
+			yield* listen({
+				path,
+				handle: (line) =>
+					Effect.gen(function* () {
+						const { tool, params } = yield* Schema.decodeEffect(ControlRequest)(line);
+
+						if (tool !== "check_fast") {
+							return yield* Effect.die("Expected a fast mode check");
+						}
+
+						const details = yield* Effect.promise(() => primary.host.run(primary.fast.check(params)));
+
+						return yield* Schema.encodeEffect(ControlReply)({ isError: false, details });
+					}).pipe(Effect.orDie),
+			});
+
+			const before = yield* worker.request();
+			yield* primary.command("1m");
+			const enabled = yield* worker.request();
+			yield* primary.command("2m");
+			yield* Effect.promise(() => primary.host.run(TestClock.adjust("1 minute")));
+			const extended = yield* worker.request();
+			yield* Effect.promise(() => primary.host.run(TestClock.adjust("1 minute")));
+			const expired = yield* worker.request();
+			yield* primary.command("");
+			const again = yield* worker.request();
+			yield* primary.command("off");
+			const disabled = yield* worker.request();
+
+			expect([before, enabled, extended, expired, again, disabled]).toEqual([
 				normal,
+				priority,
+				priority,
 				normal,
-				{ ...normal, service_tier: "priority" },
+				priority,
 				normal,
 			]);
+
+			yield* primary.fast.reset;
+			primary.fast.start("second");
+			yield* primary.command("");
+			const stale = yield* worker.request();
+			const current = yield* primary.request();
+
+			expect([stale, current]).toEqual([normal, priority]);
 		}),
 	));
 

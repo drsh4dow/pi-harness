@@ -40,7 +40,9 @@ Priority requests can cost more. Fast mode starts off. Use `/fast` to toggle it 
 
 `/fast until 17:00` means today in your system time zone. Add a fixed zone such as `UTC`, `PST` (UTC-08:00), or `PDT` (UTC-07:00). Use `/fast until 17:00 America/Los_Angeles` for daylight saving rules. Pi shows the resolved deadline and rejects past, skipped, or repeated times.
 
-New workers inherit the current authorization, even through a non-GPT worker. Set `fast: false` or `ow delegate --fast false` to opt out for a worker and its descendants. Use `true` to require an active authorization. The worker handle shows the authorization at launch. Turning fast mode off or replacing its deadline revokes the old authorization for running workers and continuations. Requests already sent are unaffected.
+Running workers and continuations follow the primary session's current mode, even through a non-GPT worker. Changes apply to the next eligible request, including the request after a tool returns. They do not interrupt requests already sent. If a worker cannot reach its primary session, it uses standard speed.
+
+Set `fast: false` or `ow delegate --fast false` to opt out for a worker, its descendants, and its continuations. Use `true` to require active authorization at launch. The worker handle shows the mode at launch.
 
 ## What reaches the model
 

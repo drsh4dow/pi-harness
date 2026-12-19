@@ -14,21 +14,12 @@ import { writeAtomic } from "#src/client/files/index.ts";
 import { agentDir } from "#src/client/pi/runtime/index.ts";
 import { ChildReply, type SessionAddress } from "#src/client/pi/sessions/index.ts";
 
-const AuthorizedMode = Schema.Union([
-	Schema.Struct({ kind: Schema.Literal("session") }),
-	Schema.Struct({ kind: Schema.Literal("until"), deadline: Schema.Finite }),
-]);
+const FastRoot = Schema.Struct({ path: Schema.NonEmptyString, id: Schema.NonEmptyString });
 
-const FastGrant = Schema.Struct({
-	path: Schema.NonEmptyString,
-	id: Schema.NonEmptyString,
-	mode: AuthorizedMode,
-});
-
-export type FastGrant = typeof FastGrant.Type;
+export type FastRoot = typeof FastRoot.Type;
 
 export const StagedBrief = Schema.Struct({
-	fast: Schema.optionalKey(FastGrant),
+	fast: Schema.optionalKey(FastRoot),
 	model: Schema.Struct({ provider: Schema.NonEmptyString, id: Schema.NonEmptyString }),
 	thinking: Schema.OptionFromNullOr(Schema.NonEmptyString),
 	readOnly: Schema.Boolean,

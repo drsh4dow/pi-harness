@@ -1,11 +1,15 @@
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-export type FastMode =
-	| { readonly kind: "off" }
-	| { readonly kind: "session" }
-	| { readonly kind: "until"; readonly deadline: number };
+export const FastMode = Schema.Union([
+	Schema.Struct({ kind: Schema.Literal("off") }),
+	Schema.Struct({ kind: Schema.Literal("session") }),
+	Schema.Struct({ kind: Schema.Literal("until"), deadline: Schema.Finite }),
+]);
+
+export type FastMode = typeof FastMode.Type;
 
 interface FastCommand {
 	readonly mode: FastMode;

@@ -3,7 +3,7 @@ export { agentFileText, type MarkdownFile, markdownFilesIn, skillFilesIn } from 
 export {
 	checkSelection,
 	type ChildPi,
-	type FastGrant,
+	type FastRoot,
 	makeSessionFolder,
 	PiCli,
 	PI_OWNED_WORK_BRIEF,

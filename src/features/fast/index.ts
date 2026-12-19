@@ -1,4 +1,3 @@
-import { uuidv7 } from "@earendil-works/pi-ai";
 import type { BeforeProviderRequestEvent, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -10,22 +9,24 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 import { ControlReply, ControlRequest, request } from "#src/client/control-socket/index.ts";
-import type { FastGrant, PiHost } from "#src/client/pi/index.ts";
-import { type FastMode, applyFast, currentFastMode } from "./policy/index.ts";
+import type { FastRoot, PiHost } from "#src/client/pi/index.ts";
+import { FastMode, applyFast, currentFastMode } from "./policy/index.ts";
 
-const confirmed = ({ path, id }: FastGrant) =>
+const off: FastMode = { kind: "off" };
+
+export type FastAccess = Effect.Effect<{ readonly root: FastRoot; readonly mode: FastMode } | undefined>;
+
+const lookup = ({ path, id }: FastRoot) =>
 	Effect.gen(function* () {
 		const line = yield* Schema.encodeEffect(ControlRequest)({ tool: "check_fast", params: id, cwd: "" });
 		const answer = yield* request({ path, line });
 		const { isError, details } = yield* Schema.decodeEffect(ControlReply)(answer);
 
-		return !isError && details === true;
+		return isError ? off : yield* Schema.decodeUnknownEffect(FastMode)(details);
 	}).pipe(
 		Effect.timeout("1 second"),
-		Effect.orElseSucceed(() => false),
+		Effect.orElseSucceed(() => off),
 	);
-
-const off: FastMode = { kind: "off" };
 
 type Model = Pick<NonNullable<ExtensionContext["model"]>, "provider" | "id" | "api">;
 
@@ -42,24 +43,39 @@ interface Setup {
 }
 
 export const fastSession = ({ host, rootSocket }: Setup) => {
-	let grant = Option.none<FastGrant>();
+	let root = Option.none<FastRoot>();
+	let mode: FastMode = off;
 	let cancelTimer: Effect.Effect<void> = Effect.void;
 
 	const active = Effect.gen(function* () {
-		const candidate = Option.getOrUndefined(grant);
-		const authorized = candidate !== undefined && (rootSocket !== undefined || (yield* confirmed(candidate)));
+		const source = root;
+		const current = rootSocket === undefined && Option.isSome(source) ? yield* lookup(source.value) : mode;
 		const now = yield* Clock.currentTimeMillis;
-		const mode = currentFastMode({ mode: candidate?.mode ?? off, now });
 
-		return authorized && candidate === Option.getOrUndefined(grant) && mode.kind !== "off" ? candidate : undefined;
+		return source === root ? currentFastMode({ mode: current, now }) : off;
 	});
 
-	const reset = Effect.suspend(() => {
-		grant = Option.none();
+	const access: FastAccess = Effect.map(active, (current) =>
+		Option.isSome(root) ? { root: root.value, mode: current } : undefined,
+	);
+
+	const check = (id: string) =>
+		Effect.suspend(() =>
+			rootSocket !== undefined && Option.exists(root, (source) => source.id === id) ? active : Effect.succeed(off),
+		);
+
+	const stopTimer = Effect.suspend(() => {
 		const cancel = cancelTimer;
 		cancelTimer = Effect.void;
 
 		return cancel;
+	});
+
+	const reset = Effect.suspend(() => {
+		root = Option.none();
+		mode = off;
+
+		return stopTimer;
 	});
 
 	const command = (args: string, { ui }: { readonly ui: Ui }) =>
@@ -70,7 +86,6 @@ export const fastSession = ({ host, rootSocket }: Setup) => {
 				}
 
 				const now = yield* Clock.currentTimeMillis;
-				const mode = Option.getOrUndefined(grant)?.mode ?? off;
 				const reply = applyFast({ mode, args, now });
 
 				ui.notify(reply.message, reply.kind === "error" ? "error" : "info");
@@ -79,24 +94,23 @@ export const fastSession = ({ host, rootSocket }: Setup) => {
 					return;
 				}
 
-				yield* reset;
+				const next = reply.mode;
+				mode = next;
+				yield* stopTimer;
 
-				if (reply.mode.kind === "off") {
+				if (next.kind === "off") {
 					ui.setStatus("fast", undefined);
 
 					return;
 				}
 
-				const next = { path: rootSocket, id: uuidv7(), mode: reply.mode };
-				grant = Option.some(next);
-
-				if (reply.mode.kind === "session") {
+				if (next.kind === "session") {
 					ui.setStatus("fast", "GPT fast · session");
 
 					return;
 				}
 
-				const { deadline } = reply.mode;
+				const { deadline } = next;
 
 				const end = DateTime.makeUnsafe(deadline).pipe(
 					DateTime.setZone(DateTime.zoneMakeLocal()),
@@ -109,8 +123,8 @@ export const fastSession = ({ host, rootSocket }: Setup) => {
 					Effect.gen(function* () {
 						yield* Effect.sleep(deadline - now);
 
-						if (Option.getOrUndefined(grant) === next) {
-							grant = Option.none();
+						if (mode === next) {
+							mode = off;
 							ui.setStatus("fast", undefined);
 						}
 					}),
@@ -129,17 +143,18 @@ export const fastSession = ({ host, rootSocket }: Setup) => {
 		}
 
 		return host.run(
-			Effect.map(active, (allowed) => (allowed === undefined ? payload : { ...payload, service_tier: "priority" })),
+			Effect.map(active, (current) => (current.kind === "off" ? payload : { ...payload, service_tier: "priority" })),
 		);
 	};
 
 	return {
-		active,
+		access,
+		check,
 		reset,
 		command,
 		beforeRequest,
-		inherit: (inherited: FastGrant | undefined) => {
-			grant = Option.fromUndefinedOr(inherited);
+		start: (id: string, inherited?: FastRoot) => {
+			root = rootSocket === undefined ? Option.fromUndefinedOr(inherited) : Option.some({ path: rootSocket, id });
 		},
 	};
 };
