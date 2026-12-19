@@ -1,4 +1,5 @@
 import * as Arr from "effect/Array";
+import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -157,7 +158,15 @@ const seen = (target: string) =>
 	);
 
 const footer = Effect.fn("footer")(function* (run: Run) {
-	const tui = yield* run.spawnTui({ name: "fast-footer" });
+	const fs = yield* FileSystem.FileSystem;
+	const runtime = `${run.home}/open`;
+	const systemRuntime = yield* Config.String("XDG_RUNTIME_DIR");
+
+	yield* fs.makeDirectory(runtime);
+	yield* fs.chmod(runtime, 0o755);
+	yield* fs.symlink(`${systemRuntime}/systemd`, `${runtime}/systemd`);
+
+	const tui = yield* run.spawnTui({ name: "fast-footer", env: { XDG_RUNTIME_DIR: runtime } });
 
 	yield* tui.waitFor("the extensions to load", "1 minute", Str.includes("[Extensions]"));
 
@@ -171,6 +180,11 @@ const footer = Effect.fn("footer")(function* (run: Run) {
 		});
 
 	yield* enter("/fast", "GPT fast · session");
+	yield* enter("require fast", "BadDelegate");
+	yield* run.check(
+		Str.endsWith(",priority")(seen(root)),
+		"an unbridged primary keeps priority but refuses fast: true",
+	);
 	yield* enter("/fast 2h", "GPT fast until");
 	yield* enter("/fast until 25:00 UTC", "Use /fast");
 	yield* enter("/fast status", "Fast mode is on until");
