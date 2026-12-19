@@ -13,6 +13,7 @@ import type { FastRoot, PiHost } from "#src/client/pi/index.ts";
 import { FastMode, applyFast, currentFastMode } from "./policy/index.ts";
 
 const off: FastMode = { kind: "off" };
+const maxSleepMs = 30_000;
 
 export type FastAccess = Effect.Effect<{ readonly root: FastRoot; readonly mode: FastMode } | undefined>;
 
@@ -45,11 +46,28 @@ interface Setup {
 export const fastSession = ({ host, rootSocket }: Setup) => {
 	let root = Option.none<FastRoot>();
 	let mode: FastMode = off;
-	let cancelTimer: Effect.Effect<void> = Effect.void;
+	let timer = Option.none<{ readonly cancel: Effect.Effect<void>; readonly ui: Ui }>();
+
+	const localMode = (now: number) => {
+		const current = currentFastMode({ mode, now });
+
+		if (current !== mode && Option.isSome(timer)) {
+			timer.value.ui.setStatus("fast", undefined);
+		}
+
+		mode = current;
+
+		return mode;
+	};
 
 	const active = Effect.gen(function* () {
 		const source = root;
-		const current = rootSocket === undefined && Option.isSome(source) ? yield* lookup(source.value) : mode;
+
+		if (rootSocket !== undefined || Option.isNone(source)) {
+			return yield* Effect.map(Clock.currentTimeMillis, localMode);
+		}
+
+		const current = yield* lookup(source.value);
 		const now = yield* Clock.currentTimeMillis;
 
 		return source === root ? currentFastMode({ mode: current, now }) : off;
@@ -65,10 +83,10 @@ export const fastSession = ({ host, rootSocket }: Setup) => {
 		);
 
 	const stopTimer = Effect.suspend(() => {
-		const cancel = cancelTimer;
-		cancelTimer = Effect.void;
+		const previous = timer;
+		timer = Option.none();
 
-		return cancel;
+		return Option.isSome(previous) ? previous.value.cancel : Effect.void;
 	});
 
 	const reset = Effect.suspend(() => {
@@ -119,18 +137,18 @@ export const fastSession = ({ host, rootSocket }: Setup) => {
 
 				ui.setStatus("fast", `GPT fast until ${Str.slice(11, 19)(end)}`);
 
-				const timer = host.fork(
+				const fiber = host.fork(
 					Effect.gen(function* () {
-						yield* Effect.sleep(deadline - now);
+						let time = now;
 
-						if (mode === next) {
-							mode = off;
-							ui.setStatus("fast", undefined);
+						while (localMode(time) === next) {
+							yield* Effect.sleep(Math.min(deadline - time, maxSleepMs));
+							time = yield* Clock.currentTimeMillis;
 						}
 					}),
 				);
 
-				cancelTimer = Fiber.interrupt(timer);
+				timer = Option.some({ cancel: Fiber.interrupt(fiber), ui });
 			}),
 		);
 
