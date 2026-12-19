@@ -165,10 +165,10 @@ const sessionOf = (pi: SessionPi, start: Start) =>
 		const brief = Self.$is("Delegate")(self) ? yield* readStagedBrief(ownSession) : undefined;
 		const { fast } = start;
 
-		fast.inherit(brief?.fast);
+		fast.start(`${ownSession.id}:${start.inheritance.agentKey}`, brief?.fast);
 		const session: Session = runtimeOf(pi, start, self);
 		const dir = yield* directoryOf(self, ctx, env);
-		const tools = Tools.register(pi, session.host, self, { dir, fast: fast.active }, brief?.readOnly ?? false);
+		const tools = Tools.register(pi, session.host, self, { dir, fast: fast.access }, brief?.readOnly ?? false);
 
 		const selection = Self.$is("Root")(self)
 			? Option.some(selectWork({ env, pi, session: ctx.sessionManager, host: session.host }))
@@ -200,7 +200,7 @@ const sessionOf = (pi: SessionPi, start: Start) =>
 			tools,
 			env,
 			selection,
-			fast: Self.$is("Root")(self) ? fast.active : Effect.undefined,
+			checkFast: fast.check,
 		}).pipe(
 			Effect.map(({ close }): Session => ({ ...session, closeBridge: close })),
 			Effect.catchTag("ControlSocketError", unbridged),
