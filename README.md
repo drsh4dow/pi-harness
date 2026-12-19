@@ -34,6 +34,14 @@ After pulling panel changes, relink each changed mod to reload it. From `~/.conf
 - **Long tasks.** Ask the primary to select `<project>/<work>` with `select_work` (`ow select_work` on agy). To pick up in another session, resume the same folder. `~/.local/state/pi-agent/<project>/<work>/STATE.md` separates `## Agreement` from `## Progress`. Trace shows progress and any `decisions.tsv` entries. Actions shows one card per bullet under `### Waiting on you` in Progress.
 - **Skills.** Request a skill with `/skill:<name>`. Use `/skill:dunst` for design, implementation or review, `/skill:dunstify` to adopt [Dunst](https://github.com/drsh4dow/dunst), or `/skill:dunstify maintain` to check for drift. Both ship locally. Of the 53 shipped [skills](agent/skills), 35 appear in the index. The other 18, including `/skill:ketchup`, set `disable-model-invocation: true` in `SKILL.md`. You can still request them.
 
+### GPT fast mode
+
+Priority requests can cost more. Fast mode starts off. Use `/fast` to toggle it for the current session, `/fast 2h` or `/fast 30m` for up to 24 hours, and `/fast status` or `/fast off` to check or stop it. Only OpenAI and OpenAI Codex GPT requests get priority. The footer shows the active mode.
+
+`/fast until 17:00` means today in your system time zone. Add a fixed zone such as `UTC`, `PST` (UTC-08:00), or `PDT` (UTC-07:00). Use `/fast until 17:00 America/Los_Angeles` for daylight saving rules. Pi shows the resolved deadline and rejects past, skipped, or repeated times.
+
+New workers inherit the current authorization, even through a non-GPT worker. Set `fast: false` or `ow delegate --fast false` to opt out for a worker and its descendants. Use `true` to require an active authorization. The worker handle shows the authorization at launch. Turning fast mode off or replacing its deadline revokes the old authorization for running workers and continuations. Requests already sent are unaffected.
+
 ## What reaches the model
 
 Each managed prompt starts with “You are a coding agent operating inside a custom harness.” XML sections follow. The primary gets [SYSTEM.md](agent/SYSTEM.md). Workers get their role, any read-only restriction and the shared non-negotiables. They receive the assignment, not the parent's chat. The harness omits ambient project instructions and worker profile prose. Profile frontmatter sets read-only status and model defaults.

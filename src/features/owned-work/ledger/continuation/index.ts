@@ -32,7 +32,7 @@ export const freshCall = (call: Static<DelegateParams>) =>
 		message,
 	}));
 
-const keptByContinuation = ["name", "instructionsFile", "model", "thinking", "cwd"] as const;
+const keptByContinuation = ["name", "instructionsFile", "model", "thinking", "fast", "cwd"] as const;
 
 export const parseContinuation = Effect.fn("parseContinuation")(function* (ref: string, call: Static<DelegateParams>) {
 	const named = Arr.filter(keptByContinuation, (field) => call[field] !== undefined);

@@ -46,6 +46,7 @@ import {
 	herdrAppLayer,
 	slicesLayer,
 } from "#src/client/terminals/index.ts";
+import { fastSession } from "#src/features/fast/index.ts";
 import { Self, inheritedEnv, selfFromEnv, withAgentBin } from "#src/features/owned-work/child.ts";
 import { Ledger, ledgerLayer } from "#src/features/owned-work/ledger/index.ts";
 import { firstRefAfter } from "#src/features/owned-work/recorded.ts";
@@ -141,6 +142,7 @@ const directoryOf = (self: Self, ctx: StartContext, env: Env) => {
 };
 
 interface Start {
+	readonly fast: ReturnType<typeof fastSession>;
 	readonly ctx: StartContext;
 	readonly env: Env;
 	readonly childExtensions: ReadonlyArray<string>;
@@ -160,10 +162,13 @@ const sessionOf = (pi: SessionPi, start: Start) =>
 			briefPath: env[PI_OWNED_WORK_BRIEF],
 		};
 
-		const readOnly = Self.$is("Delegate")(self) && (yield* readStagedBrief(ownSession)).readOnly;
+		const brief = Self.$is("Delegate")(self) ? yield* readStagedBrief(ownSession) : undefined;
+		const { fast } = start;
+
+		fast.inherit(brief?.fast);
 		const session: Session = runtimeOf(pi, start, self);
 		const dir = yield* directoryOf(self, ctx, env);
-		const tools = Tools.register(pi, session.host, self, { dir }, readOnly);
+		const tools = Tools.register(pi, session.host, self, { dir, fast: fast.active }, brief?.readOnly ?? false);
 
 		const selection = Self.$is("Root")(self)
 			? Option.some(selectWork({ env, pi, session: ctx.sessionManager, host: session.host }))
@@ -188,7 +193,15 @@ const sessionOf = (pi: SessionPi, start: Start) =>
 
 		const path = controlSocketOf({ env, owner: ownProcess() });
 
-		return yield* Bridge.opened({ host: session.host, path, ctx, tools, env, selection }).pipe(
+		return yield* Bridge.opened({
+			host: session.host,
+			path,
+			ctx,
+			tools,
+			env,
+			selection,
+			fast: Self.$is("Root")(self) ? fast.active : Effect.undefined,
+		}).pipe(
 			Effect.map(({ close }): Session => ({ ...session, closeBridge: close })),
 			Effect.catchTag("ControlSocketError", unbridged),
 		);
@@ -268,6 +281,7 @@ export interface Current {
 }
 
 interface Load {
+	readonly fast: Start["fast"];
 	readonly pi: SessionPi;
 	readonly env: Env;
 	readonly childExtensions: ReadonlyArray<string>;
@@ -275,14 +289,14 @@ interface Load {
 }
 
 const begin =
-	({ pi, env, childExtensions, current }: Load) =>
+	({ pi, env, childExtensions, current, fast }: Load) =>
 	(event: SessionStartEvent, ctx: StartContext) =>
 		Effect.gen(function* () {
 			const stamp = yield* Handover.ledgerStamp;
 			const sliceOf = yield* Handover.rootSlices;
 			const lineage = { stamp, agentKey: Handover.newAgentKey() };
 			const inheritance = Handover.inheritanceOf(lineage)(event.reason, Handover.take());
-			const session = yield* sessionOf(pi, { ctx, env, childExtensions, inheritance, stamp, sliceOf });
+			const session = yield* sessionOf(pi, { ctx, env, childExtensions, inheritance, stamp, sliceOf, fast });
 
 			current.session = Option.some(session);
 			restoreDraft({ event, ctx, env });
@@ -329,7 +343,9 @@ const hooksOf = (childExtensions: ReadonlyArray<string>) => (agentDir: string, p
 	const env: Env = withAgentBin(agentDir)(processEnv);
 	const host = sourceStampLayer.pipe(Layer.provideMerge(NodeServices.layer), piHost);
 	const current: Current = { session: Option.none() };
-	const load: Load = { pi, env, childExtensions, current };
+	const rootSocket = publishAllowed(env) ? controlSocketOf({ env, owner: ownProcess() }) : undefined;
+	const fast = fastSession({ host, rootSocket });
+	const load: Load = { pi, env, childExtensions, current, fast };
 
 	const withLedger = <Reply>(
 		handle: (
@@ -346,6 +362,7 @@ const hooksOf = (childExtensions: ReadonlyArray<string>) => (agentDir: string, p
 		});
 
 	return {
+		fast,
 		sessionStart: (event: SessionStartEvent, ctx: StartContext): Promise<void> => host.run(begin(load)(event, ctx)),
 		input: ({ text }: InputEvent, ctx: InputContext) => {
 			if (publishAllowed(env)) {
@@ -389,14 +406,16 @@ const hooksOf = (childExtensions: ReadonlyArray<string>) => (agentDir: string, p
 		beforeSwitch: (_event: SessionBeforeSwitchEvent, ctx: ExtensionContext) => withLedger(() => cancelUnless(ctx)),
 		beforeFork: (event: SessionBeforeForkEvent, ctx: ExtensionContext) =>
 			withLedger((session) => forkOrAsk(session, event, ctx)),
-		shutdown: (event: SessionShutdownEvent): Promise<void> => host.run(end(current)(event)),
+		shutdown: (event: SessionShutdownEvent): Promise<void> =>
+			host.run(Effect.andThen(fast.reset, end(current)(event))),
 	};
 };
 
 type Hooks = ReturnType<ReturnType<ReturnType<typeof hooksOf>>>;
 
-interface OwnedWorkPi extends SessionPi {
+interface OwnedWorkPi extends SessionPi, Pick<ExtensionAPI, "registerCommand"> {
 	readonly on: {
+		(event: "before_provider_request", handler: Hooks["fast"]["beforeRequest"]): void;
 		(event: "session_start", handler: Hooks["sessionStart"]): void;
 		(event: "input", handler: Hooks["input"]): void;
 		(event: "agent_start", handler: Hooks["agentStart"]): void;
@@ -412,6 +431,15 @@ export const ownedWorkWith =
 	(childExtensions: ReadonlyArray<string>) => (agentDir: string, processEnv: Env) => (pi: OwnedWorkPi) => {
 		const work = hooksOf(childExtensions)(agentDir, processEnv)(pi);
 
+		if (publishAllowed(processEnv)) {
+			pi.registerCommand("fast", {
+				description:
+					"Toggle priority for OpenAI GPT requests. May cost more. Use 2h, until 17:00 [zone], status or off.",
+				handler: work.fast.command,
+			});
+		}
+
+		pi.on("before_provider_request", work.fast.beforeRequest);
 		pi.on("session_start", work.sessionStart);
 		pi.on("input", work.input);
 		pi.on("agent_start", work.agentStart);

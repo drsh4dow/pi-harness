@@ -39,6 +39,7 @@ const startedIn = (dir: string) => ({
 type Unused = (event: never, ctx: never) => void;
 
 interface Handlers {
+	before_provider_request: Unused;
 	session_start: (event: SessionStartEvent, ctx: ReturnType<typeof startedIn>) => Promise<void>;
 	input: Unused;
 	agent_start: Unused;
@@ -53,6 +54,7 @@ const piIn = (dir: string, env: Readonly<Record<string, string>>) => {
 	const { on, handlerOf } = fakePiEvents<Handlers>();
 
 	ownedWork({ env, agentDir })({
+		registerCommand: Function.constVoid,
 		registerTool: Function.constVoid,
 		sendMessage: Function.constVoid,
 		appendEntry: Function.constVoid,

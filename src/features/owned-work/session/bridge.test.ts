@@ -554,7 +554,17 @@ test("the delegate tool takes exactly the parameters ow delegate sends", () =>
 			);
 
 			expect(names).toEqual(
-				Option.some(["continues", "cwd", "group", "instructionsFile", "message", "model", "name", "thinking"]),
+				Option.some([
+					"continues",
+					"cwd",
+					"fast",
+					"group",
+					"instructionsFile",
+					"message",
+					"model",
+					"name",
+					"thinking",
+				]),
 			);
 		}),
 	));

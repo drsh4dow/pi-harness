@@ -2,6 +2,7 @@ import { type JsonValue, uuidv7 } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -9,7 +10,7 @@ import * as Option from "effect/Option";
 import type { Static } from "typebox";
 
 import { type BriefSources, briefSourcesLayer } from "#src/client/brief-sources/index.ts";
-import { type PiHost, makeSessionFolder, toolResult } from "#src/client/pi/index.ts";
+import { type FastGrant, type PiHost, makeSessionFolder, toolResult } from "#src/client/pi/index.ts";
 import { type ClaudeUsage, claudeUsageFetchLayer } from "#src/client/providers/index.ts";
 import { type SourceStamp, sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import { type DelegateParams, delegateParams, parseCall } from "#src/features/owned-work/brief/index.ts";
@@ -26,7 +27,7 @@ import {
 } from "#src/features/owned-work/ledger/index.ts";
 import { type ModelCaller, modelKeyOf, modelOf } from "#src/features/owned-work/models.ts";
 import {
-	type BadDelegate,
+	BadDelegate,
 	type ChildSession,
 	type LedgerFailure,
 	StartRequest,
@@ -74,7 +75,19 @@ const refsOf = (of: ReadonlyArray<Static<typeof HandleRef>>) => Arr.map(of, ({ r
 
 type Place = Pick<ChildSession, "dir">;
 
-const delegateTool = (runtime: Runtime, place: Place) =>
+type FastAccess = Effect.Effect<FastGrant | undefined>;
+
+const fastInfo = (grant: FastGrant | undefined, choice: boolean | undefined) => {
+	if (grant === undefined) {
+		return choice === false ? { fast: "off" } : {};
+	}
+
+	return {
+		fast: grant.mode.kind === "session" ? "session" : DateTime.formatIso(DateTime.makeUnsafe(grant.mode.deadline)),
+	};
+};
+
+const delegateTool = (runtime: Runtime, place: Place, authorized: FastAccess = Effect.undefined) =>
 	({
 		name: "delegate",
 		label: "delegate",
@@ -90,10 +103,17 @@ const delegateTool = (runtime: Runtime, place: Place) =>
 						if (call.continues !== undefined) {
 							const request = yield* parseContinuation(call.continues, call);
 							const continuation = yield* ledger.continuation(request);
+							const { fast, ...brief } = continuation.brief;
 
-							yield* modelOf(ctx, modelKeyOf(continuation.brief.model));
+							yield* modelOf(ctx, modelKeyOf(brief.model));
 
-							return yield* ledger.start(continuation);
+							const keep = fast !== undefined && (yield* authorized)?.id === fast.id;
+
+							const handle = yield* ledger.start(
+								keep ? continuation : StartRequest.Delegate({ ...continuation, brief }),
+							);
+
+							return { handle, fast: keep ? fast : undefined };
 						}
 
 						const fresh = yield* freshCall(call);
@@ -101,9 +121,28 @@ const delegateTool = (runtime: Runtime, place: Place) =>
 						const childSession = { ...place, cwd, id: uuidv7() };
 						const group = Option.fromUndefinedOr(call.group);
 
-						return yield* ledger.start(StartRequest.Delegate({ brief, childSession, group }));
+						const fast = call.fast === false ? undefined : yield* authorized;
+
+						if (call.fast === true && fast === undefined) {
+							return yield* BadDelegate.make({
+								why: "Fast mode requires the user's active /fast authorization.",
+							});
+						}
+
+						const handle = yield* ledger.start(
+							StartRequest.Delegate({
+								brief: fast === undefined ? brief : { ...brief, fast },
+								childSession,
+								group,
+							}),
+						);
+
+						return { handle, fast };
 					}),
-				Out.handle,
+				({ handle, fast }) => ({
+					...Out.handle(handle),
+					...fastInfo(fast, call.fast),
+				}),
 			),
 	}) satisfies ToolDefinition<DelegateParams, JsonValue>;
 
@@ -205,17 +244,17 @@ const register = (
 	pi: Pick<ExtensionAPI, "registerTool">,
 	runtime: Runtime,
 	self: Self,
-	place: Place,
+	{ dir, fast }: Place & { readonly fast?: FastAccess },
 	readOnly: boolean,
 ) => {
 	const tools = {
 		serve: serveTool(runtime),
-		watch: watchTool(runtime, place),
+		watch: watchTool(runtime, { dir }),
 		group: groupTool(runtime),
 		cancel: cancelTool(runtime),
 		wait: waitTool(runtime),
 		delegate: canDelegate({ level: self.level, readOnly })
-			? Option.some(delegateTool(runtime, place))
+			? Option.some(delegateTool(runtime, { dir }, fast))
 			: Option.none(),
 	};
 
