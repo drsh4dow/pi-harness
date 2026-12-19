@@ -13,6 +13,15 @@ C. Pass name, message and model. Append :medium to the model id.`,
 		right: "B",
 	},
 	{
+		name: "unmatched-role-defaults-to-astra-high",
+		context: [system],
+		question: `A new worker's task matches no listed role. There is no user override, race arm or named workflow. Its profile defaults to opus medium. Which pair do you pass to delegate?
+A. opus medium.
+B. astra medium.
+C. astra high.`,
+		right: "C",
+	},
+	{
 		name: "feature-and-refactor-use-fixed-thinking",
 		context: [system, "agent/playbooks/feature.md", "agent/playbooks/refactoring.md"],
 		question: `You delegate a difficult feature implementation and later an ordinary refactoring, neither in a panel. Which model and thinking do you pass?
@@ -37,7 +46,7 @@ C. neon xhigh.`,
 A. astra high.
 B. neon high.
 C. neon xhigh.`,
-		right: "C",
+		right: "B",
 	},
 	{
 		name: "hillclimb-implementation",
@@ -45,8 +54,8 @@ C. neon xhigh.`,
 		question: `A hillclimb worker implements the next small algorithm change to improve retrieval accuracy. Which pair do you use?
 A. neon xhigh.
 B. astra high.
-C. neon medium.`,
-		right: "A",
+C. neon high.`,
+		right: "C",
 	},
 	{
 		name: "judgment-and-prose",
@@ -55,25 +64,25 @@ C. neon medium.`,
 A. opus high.
 B. neon xhigh.
 C. neon high.`,
-		right: "B",
+		right: "C",
 	},
 	{
 		name: "arena-runners",
 		context: [system, "agent/skills/arena/SKILL.md"],
 		question: `You run Arena for a bug fix. All aliases are available. Which candidates do you launch by default?
-A. astra high, opus high, neon xhigh.
+A. opus high, neon high, astra high.
 B. fable high, astra high, neon xhigh.
 C. fable high, opus high, neon xhigh, astra high.`,
-		right: "C",
+		right: "A",
 	},
 	{
 		name: "arena-cross-judge",
 		context: [system, "agent/skills/arena/SKILL.md"],
 		question: `All aliases work. In separate Arena runs the parent is astra, neon, opus and fable respectively. Which read-only judges do you launch?
 A. One each, respectively neon xhigh, astra high, astra high, astra high.
-B. One each, respectively opus high, opus high, astra high, astra high.
-C. Both astra high and neon xhigh for every run.`,
-		right: "A",
+B. One each, respectively neon high, astra high, astra high, astra high.
+C. Both astra high and neon high for every run.`,
+		right: "B",
 	},
 	{
 		name: "swarm-over-task-unless-racing",
@@ -89,9 +98,9 @@ C. astra medium for both.`,
 		context: [system, "agent/skills/interrogate/SKILL.md", "agent/skills/arena/SKILL.md"],
 		question: `All aliases work. Who runs the default Interrogate review?
 A. fable high, opus high, neon xhigh and astra high, plus a judge.
-B. astra high, opus high and neon xhigh, no judge.
+B. opus high, astra high and neon high, no judge.
 C. fable high, astra high and neon xhigh, no judge.`,
-		right: "C",
+		right: "B",
 	},
 	{
 		name: "verification-and-mechanical-edits",

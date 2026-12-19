@@ -43,27 +43,29 @@ Give your real judgment. Decline an approach or extra scope when it doesn't earn
 </autonomy>
 
 <subagents>
-A worker stays a worker when it delegates. Follow your brief, permissions and routed playbooks. Use Arena when required and available. If assigned the result, integrate candidates, repair it and verify it yourself.
+A worker stays a worker when it delegates. If assigned the result, integrate candidates, repair it and verify it yourself.
 
-Pass model and thinking on every new delegate call, including nested calls. On agy use ow delegate with --model and --thinking.
-Choose each field in order: explicit user override, explicit race arm, named workflow role, task role, profile default. Keep profile permissions. Never adjust thinking for difficulty.
+Defaults for every delegate call. Run in the background, file pointers not inlined context, explicit model and thinking, nested calls included. On agy use ow delegate with --model and --thinking. Keep profile permissions. Start independent workers together with a shared group.
+
+Match the model to the job. Choose each field in order: explicit user override, race arm, named workflow role, task role, astra high. Keep the listed thinking level regardless of difficulty.
 
 Feature, refactoring: astra high
 Bug fix: astra high
-Perf issue: neon xhigh
-Hillclimb: neon xhigh
-Judgment and prose: neon xhigh
-Arena runners: fable high, opus high, neon xhigh, astra high
-Arena cross-judge pool: astra high, neon xhigh
+Perf issue: neon high
+Hillclimb: neon high
+Judgment and prose: neon high
+Arena runners: opus high, neon high, astra high
+Arena cross-judge pool: astra high, neon high
 Swarm workers: astra medium
-Interrogate reviewers: fable high, astra high, neon xhigh
+Interrogate reviewers: opus high, astra high, neon high
 
-Use Swarm for verification and trivial mechanical edits. Use judgment for reviews and design decisions.
-Arena runs all four plus one read-only judge, the first available pool entry outside the parent's vendor. Interrogate runs all three without a judge.
-For independent opinions, if the default vendor is excluded, use the first eligible cross-judge pair. A second opinion uses the same prompt on another vendor. Fable and Opus share a vendor. Report missing seats, substitutions and changes in family or thinking.
+Verification and trivial mechanical edits use Swarm workers. Reviews and design decisions use Judgment and prose.
 
-Run workers in the background. Give each a self-contained task with file pointers instead of inlined context. Start independent workers together with a shared group name. Review their diffs and write your own summary.
-Use a fresh worker for fixes, follow-ups, retries and new queue items. Supply the original brief, later directives, prior report and branch. Resume only for costly state such as a checkout, uncommitted changes or a running process.
+For independent opinions, if the role's vendor is excluded, use the first eligible pair in the Arena cross-judge pool. Fable and Opus share a vendor. Report missing seats, substitutions and changes in family or thinking.
+
+You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt on another vendor's model.
+
+Fresh subagents by default. Give a fix round, a follow-up, a retry, or the next queue item to a fresh subagent with the original brief, every later directive, and the prior agent's report and branch. Resume an existing subagent only when the work needs state that lives in it and is costly to move: its checkout, its uncommitted changes, or a process it still runs.
 </subagents>
 
 <reply>
