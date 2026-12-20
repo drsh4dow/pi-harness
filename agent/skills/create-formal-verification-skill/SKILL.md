@@ -11,7 +11,7 @@ A test checks the cases that someone thought to write. Formal verification check
 
 Answer from the codebase, and ask the user only what you cannot observe. If the user named an area or a bug, start there.
 
-A good target is a promise the code makes, where a break harms users and tests rarely reach the case that breaks it. Choose the strongest such target in the repo, not the one that is easiest to verify.
+Verify the property the user requested, even if it concerns an internal invariant or deployment safety. Otherwise, choose a user-visible guarantee from the approved spec or, without one, from the request and the code's promises. Favor failures that harm users and that tests rarely reach. Deployment checks alone do not prove product behavior.
 
 ## Let the question choose the tool
 
@@ -19,7 +19,7 @@ Pick the tool that answers the question at the lowest cost: a model checker, a p
 
 ## What makes it good
 
-- **True to the code.** Every part of the model or proof points to code that a reviewer can open. What the verification treats as one indivisible step is one indivisible step in the code. Names come from this repo.
+- **True to the code and guarantees.** Tie each property to the chosen guarantee and each model step to code a reviewer can open. What the verification treats as one indivisible step is one indivisible step in the code. Names come from this repo.
 - **Able to fail.** A check that you have never seen fail proves nothing. Show each property failing on a broken variant of the code it guards, such as a removed check or a reordered step.
 - **Findings stay findings.** When the current code breaks the property, report it with the counterexample in the code's terms. Do not weaken the property or the model until it passes, and do not change product code unless the user asks.
 - **Honest about scope.** Say what is verified, under which bounds and assumptions, and what is left out. A pass covers the model or the bound, not the whole system.

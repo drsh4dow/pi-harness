@@ -1,15 +1,12 @@
 ---
 name: principle-never-block-on-the-human
-description: "Apply when tempted to ask 'should I do X?' on reversible work."
+description: "Apply when tempted to ask on reversible work, add a gate or wait, or work around a disproven assumption."
 disable-model-invocation: true
 ---
 
-# Never Block on the Human
+# Never block on the human
 
-The human supervises asynchronously. Agents must stay unblocked. Make reasonable decisions, proceed, and let the human course-correct after the fact. Since code changes are reversible and reviewable, a wrong decision usually costs less than blocking.
-
-- Proceed, then present. Do the work, show the result. Don't ask "should I do X?" Do X, explain why.
-- Make the system self-healing. When you notice a problem, log it and fix it in the next round.
-- Irreversible actions (force-push, delete production data, send external messages) still require confirmation.
-- Reversible actions (write code, edit notes, split tasks) should proceed without blocking.
-- Product direction comes from the human. Execution should not block.
+- Make reversible choices and take routine steps within your permissions without asking. Report what you chose and why.
+- Correct disproven assumptions in your plan, tools or code instead of working around them.
+- Add a gate only to address a concrete failure or a binding requirement. Wait only for a real condition or a window the user specified.
+- If a user constraint, missing permission or external limit blocks a step, explain how to unblock it and continue the rest.

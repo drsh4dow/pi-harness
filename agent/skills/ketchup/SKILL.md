@@ -32,6 +32,8 @@ Fit the shape to the call. A call about one item is one bullet: the call, your p
 
 For a call between options, give every option the work weighed, each with what it gets the user and what it costs, and the current state when there is one. Those costs are the call's risk, so add no separate risk line. When the screenshots above show the options, write each option's gain and cost under its screenshot.
 
+For a blocker such as missing access, input, or approval, make the item actionable on the first read. Name the missing item, why it blocks progress, who owns or can grant it, and the minimum steps to unblock, with only the commands, links, or resource names needed to act.
+
 ## Visuals
 
 A visual is a picture: a screenshot, a video, a Mermaid diagram, a chart or diagram, or a generated image. A Markdown table is not a visual, even with before and after columns.
