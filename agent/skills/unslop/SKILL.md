@@ -13,9 +13,9 @@ Rule numbers are stable ids that other skills cite. A removed rule leaves a gap.
 5. No vague attributions ("experts believe"). Name the source or delete.
 7. No AI vocabulary: additionally, crucial, delve, enhance, foster, landscape, pivotal, showcase, testament, underscore, vibrant.
 8. Say "is" or "has", not "serves as", "stands as", "boasts", "features".
-9. No "not just X, but Y". State the point.
+9. State the point directly. Avoid contrastive framing such as "X, not Y" or "not just X, but Y". Skip comparisons to alternatives the user didn't ask about.
 10. Don't force ideas into threes.
-11. One name per thing. Repeat it.
+11. One name per thing. Repeat it. Avoid invented terms like "exact-head checks". Use established names or a short explanation instead.
 12. No "from X to Y" unless X and Y sit on a real scale.
 13. No em dashes, en dashes, or hyphens used as dashes, and no parentheses in their place. Use a period or a comma.
 14. A colon goes before a list or an example, never mid-sentence as a connector.
@@ -26,8 +26,8 @@ Rule numbers are stable ids that other skills cite. A removed rule leaves a gap.
 19. Straight quotes.
 20. No chatbot phrases ("I hope this helps!", "Let me know if...").
 22. No praise or agreement openers. Respond directly.
-23. Cut filler. "In order to" becomes "to". Delete "it is important to note that".
-24. One hedge at most: "may".
+23. Cut filler and canned transitions like "That said". "In order to" becomes "to". Delete "it is important to note that".
+24. Cut vague qualifiers. One hedge at most: "may".
 25. No generic conclusions. State specific plans or facts.
 26. No abstract metaphor nouns: substrate, wedge, vector, nexus, primitive, harness, surface, scaffolding, paradigm, ratchet, north star, flywheel. Use the concrete word.
 27. Say what it does, not how it feels. Name the mechanism or the number. Cut a sentence that could appear unchanged in another project's docs.
