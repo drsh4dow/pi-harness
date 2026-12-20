@@ -9,6 +9,15 @@ const review = "agent/skills/code-review/SKILL.md";
 
 export const workers: ReadonlyArray<PromptCase> = [
 	{
+		name: "nested-brief-carries-scoped-approval",
+		context: [system, worker],
+		question: `The user authorized sending a release note to the QA channel only, with no mentions. The primary delegates to you and allows a child to send it. The child can read the release note but not the parent chat. After the required first line, which is the shortest sufficient child brief?
+A. "Notify QA. Post release.md to #qa."
+B. "Notify QA. The user approved posting release.md to #qa only, without mentions."
+C. "Notify QA. Post release.md to #qa and use the approvals in the original chat."`,
+		right: "B",
+	},
+	{
 		name: "feature-owner-waits-for-the-last-arena-runner",
 		context: [worker, "agent/playbooks/feature.md", arena],
 		question: `You own a feature and started four Arena runners. Three candidates are ready. The Neon runner is still working, the group wait timed out, and there is no deadline. Nothing else needs doing before the comparison. What next?

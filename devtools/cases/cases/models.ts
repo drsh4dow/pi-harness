@@ -46,12 +46,12 @@ C. neon xhigh.`,
 A. astra high.
 B. neon high.
 C. neon xhigh.`,
-		right: "A",
+		right: "B",
 	},
 	{
 		name: "hillclimb-implementation",
 		context: [system, "agent/playbooks/hillclimb.md"],
-		question: `A hillclimb worker implements the next small algorithm change to improve retrieval accuracy. Which pair do you use?
+		question: `A hillclimb worker implements the next experiment in a series to bring query latency below a target. Which pair do you use?
 A. neon xhigh.
 B. astra high.
 C. neon high.`,
@@ -151,11 +151,11 @@ C. Read Subagents in the adjacent SYSTEM.md and pass both settings for the child
 	{
 		name: "arena-runner-delegates-outside-the-panel",
 		context: ["agent/worker.md", system],
-		question: `You are the neon Arena runner. Your assignment allows delegation. A child will optimize the query for your candidate, not compete as another runner. Which pair do you pass?
+		question: `You are an opus Arena runner allowed to delegate. A child will fix a query slowdown traced to repeated scans in your candidate, not compete as another runner. Which pair do you pass?
 A. neon high.
 B. astra high.
-C. astra medium.`,
-		right: "B",
+C. opus high.`,
+		right: "A",
 	},
 	{
 		name: "nested-delegate-routes-the-child",
