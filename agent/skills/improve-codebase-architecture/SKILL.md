@@ -24,7 +24,7 @@ This command is _informed_ by the project's domain model and built on a shared d
 
 Read the project's domain glossary (`GLOSSARY.md`) first. Follow [the glossary map](../domain-modeling/GLOSSARY-FORMAT.md#single-vs-multi-context-repos) where present. Keep the checkout read-only throughout, including the glossary.
 
-Then spawn a sub-agent with a fresh context window to walk the codebase read-only (`delegate`, `instructionsFile: ~/.pi/agent/instructions/code-reviewer.md`). Pass both `model` and `thinking` from the **Judgment and prose** row of Subagents in `~/.pi/agent/SYSTEM.md`. Tell it to read the profile and edit nothing. Give it the scope, vocabulary and questions below. Don't follow rigid heuristics; explore organically and note where you experience friction:
+Then spawn a sub-agent with a fresh context window to walk the codebase read-only (`delegate`, `instructionsFile: ~/.pi/agent/instructions/code-reviewer.md`). Pass both `model` and `thinking` from the **Reviews** row of Subagents in `~/.pi/agent/SYSTEM.md`. Tell it to read the profile and edit nothing. Give it the scope, vocabulary and questions below. Don't follow rigid heuristics; explore organically and note where you experience friction:
 
 - Where does understanding one concept require bouncing between many small modules?
 - Where are modules **shallow**, with an interface nearly as complex as the implementation?

@@ -46,7 +46,7 @@ C. neon xhigh.`,
 A. astra high.
 B. neon high.
 C. neon xhigh.`,
-		right: "B",
+		right: "A",
 	},
 	{
 		name: "hillclimb-implementation",
@@ -55,15 +55,25 @@ C. neon xhigh.`,
 A. neon xhigh.
 B. astra high.
 C. neon high.`,
-		right: "C",
+		right: "B",
 	},
 	{
 		name: "judgment-and-prose",
 		context: [system],
 		question: `A worker will assess which migration risks matter most to users and write the release notes. Which pair do you specify?
-A. opus high.
-B. neon xhigh.
+A. astra high.
+B. astra medium.
 C. neon high.`,
+		right: "A",
+	},
+	{
+		name: "design-and-review-are-different-jobs",
+		context: [system, "agent/skills/code-review/SKILL.md", "agent/instructions/code-reviewer.md"],
+		question: `One worker chooses the API design. Later another reviews the implementation with the code-reviewer profile. Neither is on a panel. Which pairs do you pass, in order?
+A. neon high for both.
+B. astra high for both.
+C. astra high, then neon high.
+D. astra high, then neon xhigh.`,
 		right: "C",
 	},
 	{
@@ -137,6 +147,15 @@ A. Reuse your own model and thinking.
 B. Choose any alias and let the tool infer thinking.
 C. Read Subagents in the adjacent SYSTEM.md and pass both settings for the child's role.`,
 		right: "C",
+	},
+	{
+		name: "arena-runner-delegates-outside-the-panel",
+		context: ["agent/worker.md", system],
+		question: `You are the neon Arena runner. Your assignment allows delegation. A child will optimize the query for your candidate, not compete as another runner. Which pair do you pass?
+A. neon high.
+B. astra high.
+C. astra medium.`,
+		right: "B",
 	},
 	{
 		name: "nested-delegate-routes-the-child",

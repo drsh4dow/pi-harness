@@ -75,7 +75,7 @@ Each smell reads _what it is_ `→` _how to fix_; match it against the diff:
 
 ### 4. Spawn both sub-agents in parallel
 
-Issue both sub-agent calls together with `delegate`, one shared group and `instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"`, and aggregate the reports they return. Pass both `model` and `thinking` from the **Judgment and prose** row of Subagents in `~/.pi/agent/SYSTEM.md`. Set `cwd` to the original checkout.
+Issue both sub-agent calls together with `delegate`, one shared group and `instructionsFile: "~/.pi/agent/instructions/code-reviewer.md"`, and aggregate the reports they return. Pass both `model` and `thinking` from the **Reviews** row of Subagents in `~/.pi/agent/SYSTEM.md`. Set `cwd` to the original checkout.
 
 Start each brief with `Read ~/.pi/agent/worker.md before anything else.` Tell each to read `~/.pi/agent/instructions/code-reviewer.md` and `~/.pi/agent/skills/dunst/SKILL.md`, edit nothing and review only its axis. Pass `GIT_OPTIONAL_LOCKS=0`, the pinned scope and untracked paths. Require each reviewer to read the original diff and files, cite `file:line` and show the failing case for each finding.
 
