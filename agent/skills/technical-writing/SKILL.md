@@ -1,17 +1,19 @@
 ---
 name: technical-writing
-description: "Layered technical-writing standard: Diátaxis structure, Google developer style sentences, STE instruction rules, Global English syntax. Use for /skill:technical-writing or when writing or reviewing docs, RFCs, readmes, PR descriptions, or commit messages."
+description: Use when writing or reviewing docs, RFCs, readmes, PR descriptions, or commit messages, or when drafting messages or presentations for others.
 ---
 
 # Technical writing
 
-Write so a tired engineer understands on the first read.
+## Writing for others
 
-- Cut every word that does no work.
-- Use the short, everyday word: "use", not "utilize".
+When writing for an audience other than the user (e.g. an email, Slack message, document, presentation, or PR description), tailor the content to the intended recipients. This applies when drafting in chat and when writing directly through tools.
+
+Distinguish between context that helps you write and information that belongs in the communication. Leave out irrelevant background, internal deliberations, and information the user would not reasonably intend to share with this audience.
+
 - When a rule makes a sentence worse, fix the sentence another way or leave it alone.
 - Write the real symbol, file, flag, or command name, not a synonym or a description of it.
-- Don't invent jargon. Use the words a developer would say out loud. Say what a named pattern means the first time.
+- Explain a named pattern the first time you use it.
 
 ## Vary the rhythm
 
@@ -58,7 +60,6 @@ One document, one mode. Don't mix modes. Split and link instead.
 - Don't drop verbs, or the small words that show structure, such as "that".
 - Repeat the article in a series when it prevents a misread. Say which parts "and" or "or" joins.
 - Use periods, not semicolons or em dashes. No slashes, and no "(s)". Make text in parentheses a full grammatical unit.
-- Call each thing by one name, everywhere.
 - Skip idioms, colloquialisms, Latin abbreviations, and metaphors.
 
 ## Voice and repo specifics
