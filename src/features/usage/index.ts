@@ -14,10 +14,12 @@ import * as Schema from "effect/Schema";
 import { piHost, sessionsFolder } from "#src/client/pi/index.ts";
 import {
 	type ClaudeUsage,
+	CodexUsage,
 	OpencodeGo,
 	type Window,
 	antigravityUsage,
 	claudeUsageFetchLayer,
+	codexUsageFetchLayer,
 	opencodeGoFetchLayer,
 } from "#src/client/providers/index.ts";
 import { estimateSince, usageLedgerFolder } from "#src/client/usage-ledger/index.ts";
@@ -25,7 +27,7 @@ import { type Account, type Login, accounts, keyOf, planOf } from "#src/features
 import { type Block, Card, type Meter, type Outcome, blockOf, readAtOf } from "./card.ts";
 import { cardComponent, liveCard } from "./view.ts";
 
-type Services = ClaudeUsage | OpencodeGo | Effect.Services<typeof antigravityUsage>;
+type Services = ClaudeUsage | CodexUsage | OpencodeGo | Effect.Services<typeof antigravityUsage>;
 
 type Unreadable = Extract<Outcome, { readonly kind: "unreadable" }>;
 
@@ -80,6 +82,20 @@ const antigravity: Source = {
 	show: Function.constTrue,
 };
 
+const codex: Source = {
+	account: "openai-codex",
+	via: "Codex usage API",
+	read: (ctx) =>
+		Effect.gen(function* () {
+			const token = yield* keyOf({ registry: ctx.modelRegistry, provider: "openai-codex" });
+			const client = yield* CodexUsage;
+			const windows = yield* Effect.mapError(client.usage(token), ({ message }) => message);
+
+			return windowMeters(windows);
+		}),
+	show: Function.constTrue,
+};
+
 const estimated = ["google", "google-ai-ultra", "openai"] as const;
 
 const estimatedSpends = Effect.gen(function* () {
@@ -126,6 +142,7 @@ const sourcesOf = (spends: Spends): ReadonlyArray<Source> => [
 	...Arr.map(accounts, claudeSource),
 	opencodeGo,
 	antigravity,
+	codex,
 	...Arr.map(estimated, (provider) => estimateSource(provider, spends)),
 ];
 
@@ -211,7 +228,7 @@ const showUsage = (pi: Host, ctx: ExtensionCommandContext, sharedRead: Spends) =
 export const usage = (
 	pi: Host & { readonly on: (event: "session_shutdown", handler: () => Promise<void>) => void },
 ) => {
-	const clients = Layer.mergeAll(claudeUsageFetchLayer, opencodeGoFetchLayer);
+	const clients = Layer.mergeAll(claudeUsageFetchLayer, opencodeGoFetchLayer, codexUsageFetchLayer);
 	const host = clients.pipe(Layer.merge(NodeServices.layer), piHost);
 	const sharedRead = sharedSpends(host.fork);
 
@@ -224,7 +241,7 @@ export const usage = (
 
 	pi.registerCommand("usage", {
 		description:
-			"Show what every account has used: Claude plans, extra usage, OpenCode Go, Antigravity, Google, Google AI Ultra and OpenAI spend",
+			"Show what every account has used: Claude plans, extra usage, OpenCode Go, Antigravity, Codex limits, Google, Google AI Ultra and OpenAI spend",
 		handler: (_args, ctx) => host.run(showUsage(pi, ctx, sharedRead)),
 	});
 

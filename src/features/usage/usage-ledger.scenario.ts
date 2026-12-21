@@ -23,11 +23,11 @@ const providerKeys = ["OPENCODE_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY",
 
 const scenarioEnv = Rec.filter(process.env, (_value, name) => !Arr.contains(providerKeys, name));
 
-const noOpencodeLogin = "opencode-go has no login. Run /login opencode-go.";
+const offlineAccounts = ["opencode-go", "openai-codex"];
 
 const whyOf = (block: Option.Option<Block>) =>
 	Option.match(block, {
-		onNone: () => "no opencode-go block",
+		onNone: () => "no block",
 		onSome: ({ body }) => (body.kind === "unreadable" ? body.why : `a ${body.kind} block`),
 	});
 
@@ -153,8 +153,6 @@ const usageShown = (run: Run, nth: number) =>
 			",",
 		);
 
-		const opencode = Arr.findFirst(data.blocks, ({ account }) => account === "opencode-go");
-
 		yield* run.say(data);
 		yield* run.check(
 			accounts === `${provider},openai`,
@@ -164,10 +162,16 @@ const usageShown = (run: Run, nth: number) =>
 			!Arr.some(data.blocks, ({ account }) => account === "google"),
 			`usage card ${String(nth)} leaves out google, which has no reply`,
 		);
-		yield* run.check(
-			Option.exists(opencode, ({ body }) => body.kind === "unreadable" && body.why === noOpencodeLogin),
-			`usage card ${String(nth)} found no opencode-go login, so it asked opencode.ai for nothing (it shows ${whyOf(opencode)})`,
-		);
+
+		for (const name of offlineAccounts) {
+			const block = Arr.findFirst(data.blocks, ({ account }) => account === name);
+			const noLogin = `${name} has no login. Run /login ${name}.`;
+
+			yield* run.check(
+				Option.exists(block, ({ body }) => body.kind === "unreadable" && body.why === noLogin),
+				`usage card ${String(nth)} found no ${name} login (it shows ${whyOf(block)})`,
+			);
+		}
 
 		const rows = Arr.flatMap(read, ({ account, body }) =>
 			body.kind === "read"
