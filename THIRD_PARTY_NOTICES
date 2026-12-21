@@ -12,7 +12,7 @@ Skills under agent/skills:
   blast-radius, bro, correct, create-formal-verification-skill, create-verification-skill,
   figure-it-out, how, in-your-own-words, interrogate, ketchup, ketchup-video,
   maintain-formal-verification-skill, maintain-verification-skill, make-bot-ui,
-  no-comments, no-prose, recall, reflect, reframe, sharpen, show-me-your-work,
+  no-comments, no-prose, recall, reframe, retro (adapted from reflect), sharpen, show-me-your-work,
   statechart, swarm, tdd, teach, technical-writing, typescript-best-practices,
   unslop, why.
 - Cursor, cursor-team-kit/skills: control-cli, control-ui, deslop.
