@@ -15,19 +15,30 @@ const brief = `${sessions}/self.delegate-1.brief.json`;
 const readOnly = `${sessions}/self.delegate-2.brief.json`;
 const opening = "You are a coding agent operating inside a custom harness.";
 const shared = "<non_negotiables>\nCode.\n</non_negotiables>";
-const personal = `${opening}\n\n${shared}\n\n<primary>\nPrimary only.\n</primary>`;
+const personal = `${opening}\n\n${shared}\n\nShared beyond the triggers.`;
+const primary = "<primary>\nPrimary only.\n</primary>";
+const workerRules = "Worker only.";
 const identity = "You are a worker. Your final reply goes to your parent.";
-const version = "<!-- pi-routing:v2 -->";
 
 const staged =
 	'{"model":{"provider":"antigravity","id":"gemini-4-neon"},"thinking":null,"readOnly":false,"instructions":"Review one diff."}';
 
 const files = {
 	"SYSTEM.md": personal,
+	"primary.md": primary,
+	"worker.md": workerRules,
+	"lifecycle/SYSTEM.md": personal,
+	"lifecycle/primary.md": primary,
+	"lifecycle/worker.md": workerRules,
 	"principles/odd-name.md": "---\ndescription: 'Allow <tag> & \"quotes\".'\n---\n# Another title\nPrivate body.",
 	"playbooks/new-book.md": "---\ndescription: Try the new book.\n---\nPrivate steps.",
-	"incomplete/SYSTEM.md": "### Shared triggers\nCode.\n\n## Playbooks\nFeature.",
-	"unreadable/SYSTEM.md/file": "",
+	"incomplete/SYSTEM.md": personal,
+	"blank/SYSTEM.md": personal,
+	"blank/primary.md": " \n",
+	"blank/worker.md": " \n",
+	"unreadable/SYSTEM.md": personal,
+	"unreadable/primary.md/file": "",
+	"unreadable/worker.md/file": "",
 	"sessions/self.delegate-1.brief.json": staged,
 	"sessions/self.delegate-2.brief.json": Str.replace("false", "true")(staged),
 	"sessions/other.delegate-1.brief.json": staged,
@@ -53,7 +64,8 @@ const options = {
 		{name:"hidden",description:"Explicit only.",filePath:"/project/hidden.md",disableModelInvocation:true},
 	],
 };
-const ctx = { sessionManager: { getSessionDir: () => "${sessions}", getSessionId: () => "self" } };
+let aborted = false;
+const ctx = { abort: () => { aborted = true; }, sessionManager: { getSessionDir: () => "${sessions}", getSessionId: () => "self" } };
 `;
 
 const nativePi = `${setup}
@@ -62,8 +74,9 @@ try {
 	await handlers.before_agent_start({systemPromptOptions:options}, ctx);
 } catch (error) {
 	failure=error._tag;
+	console.error(error.message);
 }
-console.log(JSON.stringify({ prompt: options.customPrompt, files: options.contextFiles, append:options.appendSystemPrompt, forced:options.forceSystemPrompt, skills:options.sections.skills, failure }));
+console.log(JSON.stringify({ prompt: options.customPrompt, files: options.contextFiles, append:options.appendSystemPrompt, forced:options.forceSystemPrompt, skills:options.sections.skills, aborted, failure }));
 `;
 
 const lifecycle = `${setup}
@@ -131,6 +144,7 @@ test("routing reuses one snapshot until model, tools, cwd, session, extension or
 const Reply = Schema.fromJsonString(
 	Schema.Struct({
 		prompt: Schema.String,
+		aborted: Schema.Boolean,
 		files: Schema.Array(Schema.Unknown),
 		append: Schema.String,
 		forced: Schema.optionalKey(Schema.String),
@@ -182,7 +196,8 @@ test("the personal system prompt replaces the project override", () =>
 		Effect.gen(function* () {
 			const result = yield* nativePrompt({ level: "1" });
 
-			expect(result.prompt).toStartWith(personal);
+			expect(result.prompt).toStartWith(`${personal}\n\n${primary}`);
+			expect(result.prompt).not.toContain(workerRules);
 			expect(result.prompt).toContain('odd-name: Allow &lt;tag&gt; &amp; "quotes".');
 			expect(result.prompt).toContain("new-book: Try the new book.");
 			expect(result.prompt).not.toContain("Private");
@@ -198,8 +213,8 @@ test.each(["2", "3"] as const)(
 				for (const briefPath of [brief, readOnly]) {
 					const result = yield* nativePrompt({ level, briefPath });
 
-					expect(result.prompt).toStartWith(`${opening}\n\n<role>\n${identity}`);
-					expect(result.prompt).toContain(shared);
+					expect(result.prompt).toStartWith(`${personal}\n\n<role>\n${identity}`);
+					expect(result.prompt).toContain(workerRules);
 					expect(result.prompt).toContain("odd-name:");
 					expect(result.prompt).toContain("new-book:");
 					expect(result.prompt).not.toMatch(/Private|Primary only|Review one diff/u);
@@ -217,6 +232,9 @@ test("an ACP worker stages visible skills even when native Pi cannot read them",
 			const context = yield* readAgyContext({ cwd: "/project", brief, level: 2, readOnly: false });
 
 			expect(result.skills).toBeUndefined();
+			expect(context.preamble).toBe(result.prompt);
+			expect(context.preamble).toContain(workerRules);
+			expect(context.preamble).not.toContain(primary);
 			expect(context.section).toContain("receiving-slip");
 			expect(context.section).not.toContain("Explicit only.");
 			expect(context.skillRefs).toEqual([
@@ -225,15 +243,26 @@ test("an ACP worker stages visible skills even when native Pi cannot read them",
 		}),
 	));
 
-test("a missing shared block warns and omits the whole slice", () =>
+test.each(["1", "2", "3"] as const)("level %s aborts when required instructions are unavailable", (level) =>
 	run(
 		Effect.gen(function* () {
-			const result = yield* nativePrompt({ level: "2", briefPath: brief, dir: `${agentDir}/incomplete` });
+			for (const folder of ["missing", "incomplete", "blank", "unreadable"]) {
+				const result = yield* nativePrompt({
+					level,
+					briefPath: level === "1" ? undefined : brief,
+					dir: `${agentDir}/${folder}`,
+				});
 
-			expect(result.log).toContain("Omitting worker routing instructions");
-			expect(result.prompt).toBe(`${opening}\n\n<role>\n${identity}\n</role>\n\n${version}`);
+				const roleFile = level === "1" ? "primary.md" : "worker.md";
+
+				expect(result.aborted).toBeTrue();
+				expect(result.failure).toBe("InstructionsUnavailable");
+				expect(result.log).toContain(folder === "missing" ? "SYSTEM.md" : roleFile);
+				expect(result.prompt).not.toMatch(/Private|Primary only|Worker only/u);
+			}
 		}),
-	));
+	),
+);
 
 test.each([
 	{ name: "a missing brief marker", briefPath: undefined, failure: "SchemaError" },
@@ -243,12 +272,10 @@ test.each([
 		failure: "BriefUnreadable",
 	},
 	{ name: "a legacy brief", briefPath: `${sessions}/self.legacy.brief.json`, failure: "BriefUnreadable" },
-	{ name: "an unreadable SYSTEM.md", briefPath: brief, failure: "SourceRefused" },
 ])("a worker keeps safe defaults on $name", ({ briefPath, failure }) =>
 	run(
 		Effect.gen(function* () {
-			const dir = failure === "SourceRefused" ? `${agentDir}/unreadable` : agentDir;
-			const result = yield* nativePrompt({ level: "2", briefPath, dir });
+			const result = yield* nativePrompt({ level: "2", briefPath });
 
 			expect(result.failure).toBe(failure);
 			expect(result.prompt).toStartWith(`${opening}\n\n<role>\n${identity}`);

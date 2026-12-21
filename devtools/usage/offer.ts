@@ -56,7 +56,10 @@ const roleIn = (preamble: string): Role => {
 
 export const offerOf = ({ sections }: SystemMessage): Offer => {
 	const preamble = sections?.["preamble"] ?? "";
-	const tagged = Arr.some([version, "<!-- pi-routing:v1 -->"], (tag) => Str.endsWith(tag)(Str.trimEnd(preamble)));
+
+	const tagged = Arr.some([version, "<!-- pi-routing:v2 -->", "<!-- pi-routing:v1 -->"], (tag) =>
+		Str.endsWith(tag)(Str.trimEnd(preamble)),
+	);
 
 	return {
 		listed: tagged ? listedIn(`${preamble}\n${sections?.["skills"] ?? ""}`) : "unknown",

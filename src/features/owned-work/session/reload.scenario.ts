@@ -72,7 +72,7 @@ const reloaded = Effect.fn("reloaded")(function* (run: Run, tui: TuiRoot) {
 const promptChecked = Effect.fn("promptChecked")(function* (run: Run, { system }: Asked) {
 	const isPrimary = yield* matchesClaudePrimaryPrompt(run.agentDir);
 
-	yield* run.check(isPrimary(system), "reloading preserves SYSTEM.md and one set of Pi rules");
+	yield* run.check(isPrimary(system), "reloading preserves SYSTEM.md, primary.md and one set of Pi rules");
 });
 
 const rootSliceOf = (last: string) =>

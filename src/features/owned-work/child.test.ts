@@ -13,7 +13,7 @@ import * as Str from "effect/String";
 import { scratchFolder, spawned } from "#devtools/testing/index.ts";
 import { AgySession, agySessionInPi } from "#src/client/agy/index.ts";
 import { PiCli, piCliLayer, readBriefFile, stageAgyContext } from "#src/client/pi/index.ts";
-import { agyPromptOf } from "#src/features/prompt/index.ts";
+import { agyPromptOf, version } from "#src/features/prompt/index.ts";
 import { atLevel, childExtensions, inheritedEnv, launch, selfFromEnv, withAgentBin } from "./child.ts";
 import { agentFolderEnv } from "./index.ts";
 import type { Brief } from "./work.ts";
@@ -455,7 +455,7 @@ test("each launch of one ACP worker session hands agy-hook its own brief, and un
 					level: 2,
 					readOnly: false,
 					brief,
-					preamble: `Worker ${ref}.`,
+					preamble: `Worker ${ref}.\n\n${version}`,
 					skillRefs: [],
 				});
 			};

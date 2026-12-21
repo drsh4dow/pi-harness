@@ -3,6 +3,7 @@ AGENTS.md
 CODING_STANDARDS.md
 GLOSSARY.md
 agent/SYSTEM.md
+agent/primary.md
 agent/worker.md
 docs/guide-routing.md
 agent/principles/*.md

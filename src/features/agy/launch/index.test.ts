@@ -82,6 +82,8 @@ test.each([
 			const skill = `${home}/local.md`;
 
 			yield* fs.makeDirectory(`${home}/agent`, { recursive: true });
+			yield* fs.writeFileString(`${home}/agent/SYSTEM.md`, "Shared instructions.");
+			yield* fs.writeFileString(`${home}/agent/primary.md`, "Primary only.");
 			yield* fs.writeFileString(`${home}/agent/settings.json`, '{"retry":{"enabled":false}}');
 			yield* fs.writeFileString(skill, "---\nname: local\ndescription: Trusted.\n---\nBody.");
 			yield* fs.writeFileString(
@@ -122,6 +124,8 @@ test.each([
 
 			expect(decoded).toMatchObject({ cwd: home, skillRefs: [{ kind: "skill", name: "local", path: skill }] });
 			expect(selected).toContain("Trusted.");
+			expect(selected).toContain("Shared instructions.");
+			expect(selected).toContain("Primary only.");
 		}).pipe(Effect.provide(NodeServices.layer)),
 	),
 );

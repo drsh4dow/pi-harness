@@ -37,9 +37,10 @@ const path = Arr.join(
 );
 
 test.each([
-	{ source: "present", prompt: "Custom instructions.", expectedText: "Custom instructions." },
-	{ source: "absent", prompt: "", expectedText: "You are a coding agent operating inside a custom harness." },
-])("in pi on node, the primary sends Pi rules with SYSTEM.md $source", ({ prompt, expectedText }) =>
+	{ source: "present", prompt: "Custom instructions." },
+	{ source: "absent", prompt: "" },
+	{ source: "blank", prompt: " \n " },
+])("in pi on node, the primary requires SYSTEM.md: $source", ({ prompt, source }) =>
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -60,6 +61,7 @@ test.each([
 				yield* fs.writeFileString(`${folder}/SYSTEM.md`, prompt);
 			}
 
+			yield* fs.writeFileString(`${folder}/primary.md`, "Primary only.");
 			yield* fs.writeFileString(`${folder}/AGENTS.md`, "Project instructions.");
 			yield* Effect.forEach(linked, (name) => fs.symlink(`${repo}/agent/${name}`, `${folder}/${name}`));
 			yield* Effect.forEach(extensions, (name) =>
@@ -89,16 +91,24 @@ test.each([
 				env: { PATH: path, HOME: folder, PI_CODING_AGENT_DIR: folder },
 			});
 
+			if (source !== "present") {
+				expect(bodies).toEqual([]);
+				expect(stderr).toContain("SYSTEM.md");
+
+				return;
+			}
+
 			const [body = ""] = bodies;
 
 			expect(stderr).not.toMatch(/Extension error|Bun is not defined|left out of the prompt/u);
 			expect(code).toBe(0);
 			expect(body).toContain('"role":"user"');
 			expect(body).toContain('"name":"read"');
-			expect(body).toContain(expectedText);
+			expect(body).toContain(prompt);
+			expect(body).toContain("Primary only.");
 			expect(body).toContain(Str.replaceAll("\n", String.raw`\n`)(nativeRules));
 			expect(body).toContain("<available_skills");
-			expect(body).toContain("<!-- pi-routing:v2 -->");
+			expect(body).toContain("<!-- pi-routing:v3 -->");
 			expect(body).not.toMatch(/Project instructions\.|Appended instructions\.|Pi documentation/u);
 		}).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 	),

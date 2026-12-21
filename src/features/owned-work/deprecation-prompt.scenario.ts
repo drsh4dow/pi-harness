@@ -17,7 +17,7 @@ const delegate = Turn.Tools({
 				name: workerName,
 				model: "fable",
 				thinking: "high",
-				message: "Read ~/.pi/agent/worker.md before anything else.\nReply with the single word done.",
+				message: "Reply with the single word done.",
 			},
 		},
 	],

@@ -12,7 +12,7 @@ import { type Execute, type Options, fail } from "#devtools/guide-routing/contra
 import { run } from "#devtools/testing/index.ts";
 import { Receipt } from "#src/client/agy/index.ts";
 import { stageAgyContext } from "#src/client/pi/index.ts";
-import { indexes, preambleOf } from "#src/features/prompt/index.ts";
+import { preambleOf } from "#src/features/prompt/index.ts";
 import { listedIn } from "#src/primitives/guides.ts";
 import { parity } from "./index.ts";
 import { fixture } from "./parity.fixture.ts";
@@ -31,7 +31,15 @@ const capture = Effect.fn("capture")(function* (options: Options) {
 	yield* fs.makeDirectory(`${tree}/agent/extensions`, { recursive: true });
 	yield* fs.makeDirectory(`${tree}/agent/bin`);
 
-	for (const name of ["src", "agent/SYSTEM.md", "agent/principles", "agent/playbooks", "devtools"]) {
+	for (const name of [
+		"src",
+		"agent/SYSTEM.md",
+		"agent/primary.md",
+		"agent/worker.md",
+		"agent/principles",
+		"agent/playbooks",
+		"devtools",
+	]) {
 		yield* fs.symlink(`${root}/${name}`, `${tree}/${name}`);
 	}
 
@@ -45,7 +53,6 @@ const capture = Effect.fn("capture")(function* (options: Options) {
 
 	expect(agents).toBe("PrivateProjectInstruction");
 
-	const system = yield* fs.readFileString(`${tree}/agent/SYSTEM.md`);
 	const triggers = yield* Effect.flatMap(fs.readFileString(`${tree}/src/features/prompt/triggers.json`), decode);
 	const names = Rec.keys(triggers);
 
@@ -56,8 +63,14 @@ const capture = Effect.fn("capture")(function* (options: Options) {
 	const lines = Arr.map(names, (name) => `${name}: private description`);
 	const section = `<available_skills dir="${home}">\n${Arr.join(lines, "\n")}\n</available_skills>`;
 	const skillRefs = Arr.map(names, (name) => ({ kind: "skill" as const, name, path: `${home}/${name}/SKILL.md` }));
-	const guides = yield* indexes(`${tree}/agent`);
-	const preamble = preambleOf({ system, guides, worker: options.worker === true });
+
+	const preamble = yield* preambleOf(
+		`${tree}/agent`,
+		options.worker === true
+			? { role: "worker", level: 2, readOnly: false }
+			: { role: "root", level: 1, readOnly: false },
+	);
+
 	const selected = { cwd: repo, section, skillRefs, preamble };
 
 	if (options.worker === true) {

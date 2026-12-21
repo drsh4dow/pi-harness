@@ -9,12 +9,10 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { PI_OWNED_WORK_AGY_AGENT } from "#src/client/agy/index.ts";
-import { BriefSources, briefSourcesLayer } from "#src/client/brief-sources/index.ts";
 import {
 	PI_OWNED_WORK_BRIEF,
 	piHost,
@@ -25,8 +23,7 @@ import {
 import { subscriptionPrompt } from "#src/client/providers/index.ts";
 import { accountOf } from "#src/features/claude-accounts/index.ts";
 import { selfFromEnv } from "#src/features/owned-work/index.ts";
-import { type RoutingSnapshot, compose, prepare, project, sharedSlice, version } from "./compose.ts";
-import { indexes } from "./indexes.ts";
+import { type RoutingSnapshot, prepare, primary, project, routingSnapshot, version } from "./compose.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -49,35 +46,20 @@ type Loadout = ReturnType<typeof loadout>;
 
 const resolve = Effect.fn("prompt")(function* (env: Env, input: Loadout, options: Options) {
 	const self = yield* selfFromEnv(env);
-	const sources = yield* BriefSources;
-	const personal = yield* sources.readIfPresent(`${userAgentDir()}/SYSTEM.md`);
-	const system = Option.getOrElse(personal, () => "");
-	const guides = yield* indexes(userAgentDir());
 
-	if (self.role === "root") {
-		return compose({ identity: { role: self.role, level: self.level, readOnly: false }, system, guides, options });
-	}
+	const identity =
+		self.role === "root"
+			? primary
+			: { role: self.role, level: self.level, readOnly: (yield* readStagedBrief(input)).readOnly };
 
-	const brief = yield* readStagedBrief(input);
-	const shared = sharedSlice(system);
+	const snapshot = yield* routingSnapshot(userAgentDir(), identity, options);
 
-	if (Option.isNone(shared)) {
-		yield* Effect.logWarning("SYSTEM.md lacks non_negotiables. Omitting worker routing instructions.");
-	}
-
-	const snapshot = compose({
-		identity: { role: self.role, level: self.level, readOnly: brief.readOnly },
-		system,
-		guides,
-		options,
-	});
-
-	if (input.briefPath !== undefined && input.agyAgent !== undefined) {
+	if (snapshot.role === "worker" && input.briefPath !== undefined && input.agyAgent !== undefined) {
 		yield* stageAgyContext(input.briefPath, {
 			cwd: snapshot.cwd,
-			role: self.role,
-			level: self.level,
-			readOnly: brief.readOnly,
+			role: snapshot.role,
+			level: snapshot.level,
+			readOnly: snapshot.readOnly,
 			brief: input.briefPath,
 			preamble: snapshot.preamble,
 			section: Option.getOrUndefined(snapshot.skillsSection),
@@ -106,7 +88,7 @@ export const resume = ({ messages }: ContextWithSystemEvent) => {
 };
 
 export const prompt = (env: Env) => (pi: Pick<ExtensionAPI, "on">) => {
-	const host = piHost(briefSourcesLayer.pipe(Layer.provideMerge(NodeServices.layer)));
+	const host = piHost(NodeServices.layer);
 	let active = Option.none<{ readonly input: Loadout; readonly snapshot: RoutingSnapshot }>();
 
 	pi.on("before_agent_start", ({ systemPromptOptions: options }, ctx) =>
@@ -122,7 +104,13 @@ export const prompt = (env: Env) => (pi: Pick<ExtensionAPI, "on">) => {
 					return;
 				}
 
-				const snapshot = yield* resolve(env, input, options);
+				const snapshot = yield* resolve(env, input, options).pipe(
+					Effect.tapError(() =>
+						Effect.sync(() => {
+							ctx.abort();
+						}),
+					),
+				);
 
 				active = Option.some({ input, snapshot });
 				project(snapshot)(options);

@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema";
 
 import { run } from "#devtools/testing/index.ts";
 import { loadSkills, stageAgyContext } from "#src/client/pi/index.ts";
-import { agySkillEnv } from "#src/features/prompt/index.ts";
+import { agySkillEnv, version } from "#src/features/prompt/index.ts";
 import { agyHook } from "./index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
 
@@ -36,6 +36,7 @@ test("each root SessionStart replaces the owner-only receipt with just the injec
 			const stdin = yield* encode({ ...recordedPayloads.SessionStart, cwd });
 
 			yield* fs.writeFileString(system, preamble);
+			yield* fs.writeFileString(`${cwd}/primary.md`, "Primary only.");
 			yield* fs.makeDirectory(`${cwd}/principles`, { recursive: true });
 			yield* fs.makeDirectory(`${cwd}/playbooks`, { recursive: true });
 
@@ -112,7 +113,7 @@ test("a worker reports the staged set, and an unwritable receipt never blocks in
 				role: "worker",
 				level: 3,
 				readOnly: true,
-				preamble: "Worker.\n\n## Playbooks\n\n- investigation: Read only.",
+				preamble: `Worker.\n\n## Playbooks\n\n- investigation: Read only.\n\n${version}`,
 				section: '<available_skills dir="/skills">\n- why: Explain.\n</available_skills>',
 				skillRefs: [{ kind: "skill", name: "why", path: "/skills/why/SKILL.md" }],
 			});

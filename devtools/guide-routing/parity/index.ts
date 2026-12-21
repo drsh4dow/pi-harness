@@ -9,7 +9,7 @@ import * as Str from "effect/String";
 import { save } from "#devtools/guide-routing/commands.ts";
 import { type Execute, type Finding, type Run, fail } from "#devtools/guide-routing/contract.ts";
 import { agentFileText, markdownFilesIn } from "#src/client/pi/index.ts";
-import { indexes, preambleOf, sharedSlice } from "#src/features/prompt/index.ts";
+import { preambleOf } from "#src/features/prompt/index.ts";
 import { listedIn } from "#src/primitives/guides.ts";
 import { sha256Hex } from "#src/primitives/hash.ts";
 import { stability, transcript, wireText } from "./heads.ts";
@@ -52,9 +52,10 @@ const expectedPreamble = Effect.fn("expectedPreamble")(function* (home: string, 
 		Effect.mapError(() => fail("missing SYSTEM.md")),
 	);
 
-	yield* Effect.fromOption(sharedSlice(system), () => fail("missing non-negotiables"));
-	const guides = yield* indexes(`${home}/.pi/agent`).pipe(Effect.mapError(() => fail("missing guide index")));
-	const expected = preambleOf({ system, guides, worker });
+	const expected = yield* preambleOf(
+		`${home}/.pi/agent`,
+		worker ? { role: "worker", level: 2, readOnly: false } : { role: "root", level: 1, readOnly: false },
+	).pipe(Effect.mapError(({ message }) => fail(message)));
 
 	return { system, expected };
 });
@@ -177,7 +178,7 @@ const projection = Effect.fn("projection")(function* (run: Run, slot: string, wo
 			return yield* Effect.fail(fail("HOME, SYSTEM.md or skills exceeds cap"));
 		}
 
-		if (sizes.native > (worker ? 19_500 : 24_500) || sizes.acp > (worker ? 24_500 : 28_500)) {
+		if (sizes.native > 24_500 || sizes.acp > 28_500) {
 			return yield* Effect.fail(fail("native head or ACP injection exceeds cap"));
 		}
 	}

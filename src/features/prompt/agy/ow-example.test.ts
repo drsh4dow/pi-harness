@@ -29,7 +29,7 @@ test("the shared ow example sends the assignment on stdin with a separate model 
 			const env = {
 				PI_OWNED_WORK_ROLE: "root",
 				PI_OWNED_WORK_SOCK: path,
-				...(yield* agySkillEnv(scratch, { cwd: scratch, skills: [] })),
+				...(yield* agySkillEnv(`${import.meta.dirname}/../../../../agent`, { cwd: scratch, skills: [] })),
 			};
 
 			const { prompt } = yield* agyPromptOf({ agentDir: scratch, cwd: scratch, role: "root", env });
@@ -45,7 +45,7 @@ test("the shared ow example sends the assignment on stdin with a separate model 
 			const input = Stream.make(new TextEncoder().encode(message));
 			const stdin = yield* Layer.build(Stdio.layerTest({ stdin: input }));
 
-			expect(message).toStartWith("Read ~/.pi/agent/worker.md before anything else.\n");
+			expect(message).toBe("Verify the retry limit of three attempts. Read only. No external changes.\n");
 
 			const line = example.groups?.["line"] ?? "";
 			const sent: Array<typeof ControlRequest.Type> = [];

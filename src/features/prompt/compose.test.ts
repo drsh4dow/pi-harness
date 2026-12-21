@@ -31,8 +31,7 @@ const composed = (overrides: Partial<NormalizedBuildSystemPromptOptions>) => {
 	project(
 		compose({
 			identity: { role: "root", level: 1, readOnly: false },
-			system: "Personal.",
-			guides: "",
+			preamble: "Personal.",
 			options: given,
 		}),
 	)(given);

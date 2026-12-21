@@ -7,6 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Str from "effect/String";
 
 import { fakeServer } from "#devtools/driver/index.ts";
+import { inheritedEnv } from "#src/features/owned-work/index.ts";
 import { agyPromptOf } from "#src/features/prompt/index.ts";
 
 const pi = `${import.meta.dirname}/../../node_modules/.bin/pi`;
@@ -38,6 +39,7 @@ const piRun = (capture: "set" | "unset", policy = "never", first = false) =>
 		yield* fs.makeDirectory(`${folder}/skills/alpha`, { recursive: true });
 		yield* fs.writeFileString(`${folder}/settings.json`, `{"defaultProjectTrust":"${policy}"}`);
 		yield* fs.writeFileString(`${folder}/SYSTEM.md`, "Personal preferences.");
+		yield* fs.writeFileString(`${folder}/primary.md`, "Primary only.");
 		yield* fs.writeFileString(
 			`${folder}/skills/alpha/SKILL.md`,
 			"---\nname: alpha\ndescription: Personal.\n---\nBody.",
@@ -53,7 +55,7 @@ const piRun = (capture: "set" | "unset", policy = "never", first = false) =>
 			`{"providers":{"fake":{"baseUrl":"${baseUrl}","api":"openai-completions","apiKey":"none","models":[{"id":"m"}]}}}`,
 		);
 
-		const unset = { ...Bun.env, PI_CODING_AGENT_DIR: folder };
+		const unset = { ...inheritedEnv(Bun.env), PI_CODING_AGENT_DIR: folder };
 		const env = capture === "set" ? { ...unset, PI_PROMPTS_CAPTURE: target, PI_PROMPTS_SKILLS: skillsFile } : unset;
 
 		const native = `${import.meta.dirname}/../../agent/extensions/prompt/index.ts`;
@@ -101,6 +103,7 @@ test.each([
 			const { saved, received, agy } = yield* piRun("set", policy, first);
 
 			expect([Str.includes(prompt)(saved), received]).toEqual([true, []]);
+			expect(agy).toContain("Primary only.");
 			expect(agy).toContain(`alpha: ${expected}`);
 			expect(agy).not.toContain(`alpha: ${missing}`);
 		}).pipe(Effect.provide(NodeServices.layer)),
