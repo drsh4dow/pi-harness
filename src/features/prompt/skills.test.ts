@@ -26,13 +26,12 @@ const explicit = [
 	"no-prose",
 	"prototype",
 	"recall",
-	"reflect",
 	"retro",
 	"wait-what",
 	"writing-good-commits",
 ];
 
-test("Pi discovers all 53 skills and lists exactly the skills with trigger cases", () =>
+test("Pi discovers every shipped skill and lists exactly the skills with trigger cases", () =>
 	run(
 		Effect.gen(function* () {
 			const { skills, diagnostics } = shippedSkills();
@@ -44,7 +43,6 @@ test("Pi discovers all 53 skills and lists exactly the skills with trigger cases
 			const shown = Arr.map([...rows], (row) => row.groups?.["name"] ?? "");
 
 			expect(diagnostics).toEqual([]);
-			expect(skills).toHaveLength(53);
 			expect(listed).toHaveLength(35);
 			expect(Arr.sort(names, Str.Order)).toEqual(Arr.sort([...listed, ...explicit], Str.Order));
 			expect(Arr.sort(shown, Str.Order)).toEqual(listed);
