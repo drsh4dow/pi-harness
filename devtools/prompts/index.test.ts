@@ -8,6 +8,7 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { aliases } from "#src/features/owned-work/index.ts";
+import { version } from "#src/features/prompt/index.ts";
 
 const repo = Str.replace(/\/devtools\/prompts$/u, "")(import.meta.dirname);
 
@@ -19,7 +20,7 @@ if (process.argv[2] === "--version") {
 	const seen = [process.argv.slice(2).join(" "), process.env.PATH, fs.readdirSync(process.env.PI_CODING_AGENT_DIR).join(" ")];
 	fs.writeFileSync(process.env.PI_PROMPTS_CAPTURE, JSON.stringify({ system: seen.map((text) => ({ text })) }));
 	if (process.env.PI_PROMPTS_SKILLS) {
-		fs.writeFileSync(process.env.PI_PROMPTS_SKILLS, JSON.stringify({ cwd: process.cwd(), preamble: "Captured preamble.", section: "Captured skills from root.", skillRefs: [] }));
+		fs.writeFileSync(process.env.PI_PROMPTS_SKILLS, JSON.stringify({ cwd: process.cwd(), preamble: "Captured preamble. ${version}", section: "Captured skills from root.", skillRefs: [] }));
 	}
 }
 `;
@@ -53,7 +54,9 @@ const captured = Effect.gen(function* () {
 
 	yield* Effect.forEach([`${tmp}/bin`, `${tmp}/project`, userAgent], (folder) => fs.makeDirectory(folder));
 	yield* fs.writeFileString(`${tmp}/bin/pi`, fakePi, { mode: 0o755 });
-	yield* Effect.forEach(["borrowed.json", "SYSTEM.md"], (entry) => fs.writeFileString(`${userAgent}/${entry}`, "x"));
+	yield* Effect.forEach(["borrowed.json", "SYSTEM.md", "primary.md", "worker.md"], (entry) =>
+		fs.writeFileString(`${userAgent}/${entry}`, "x"),
+	);
 
 	const path = Arr.join([`${repo}/node_modules/.bin`, `${tmp}/bin`, Bun.env["PATH"] ?? ""], ":");
 

@@ -175,13 +175,15 @@ const primary = Effect.fn("primary")(function* (run: Run, cwd: string) {
 
 	const hook = yield* Effect.flatMap(fs.readFileString(`${cwd}/primary-hook.json`), decodeStart);
 	const expected = yield* Effect.map(fs.readFileString(`${run.agentDir}/SYSTEM.md`), Str.trim);
+	const root = yield* Effect.map(fs.readFileString(`${run.agentDir}/primary.md`), Str.trim);
 
 	yield* run.check(
 		hook.injectSteps?.length === 1 &&
 			Arr.every(
 				hook.injectSteps,
 				({ systemMessage: { systemMessage: text } }) =>
-					Str.startsWith(expected)(text) &&
+					Str.startsWith(`${expected}\n\n${root}`)(text) &&
+					!Str.includes("<role>\nYou are a worker.")(text) &&
 					scoped(text, cwd) &&
 					Str.includes("CLI skill.")(text) &&
 					Str.includes("<tools>")(text),
@@ -210,6 +212,11 @@ scenario({
 			const fs = yield* FileSystem.FileSystem;
 			const project = yield* setup(run);
 			const isPrimary = yield* matchesClaudePrimaryPrompt(run.agentDir);
+			const shared = yield* Effect.map(fs.readFileString(`${run.agentDir}/SYSTEM.md`), Str.trim);
+			const worker = yield* Effect.map(fs.readFileString(`${run.agentDir}/worker.md`), Str.trim);
+
+			const isWorker = (text: string) =>
+				Str.startsWith(shared)(text) && Str.includes(worker)(text) && !Str.includes("<primary>")(text);
 
 			yield* run.root.prompt(parent);
 			yield* settled(run, "sibling");
@@ -233,9 +240,9 @@ scenario({
 				yield* run.check(workers.length === 1, `one direct worker got just the assignment in ${cwd}`);
 				yield* run.check(
 					Arr.every(requests, ({ system: text, task: sent }) =>
-						sent === task ? isWorkerPrompt(text) && scoped(text, cwd) : isPrimary(text),
+						sent === task ? isWorkerPrompt(text) && isWorker(text) && scoped(text, cwd) : isPrimary(text),
 					),
-					`the native worker sees only shared routing and trusted skills in ${cwd}`,
+					`the native worker sees shared and worker instructions and trusted skills in ${cwd}`,
 				);
 				yield* run.check(
 					hook.injectSteps?.length === 1 &&
@@ -246,7 +253,7 @@ scenario({
 								Str.includes("<non_negotiables>")(text) &&
 								Str.includes("<tools>")(text) &&
 								Str.includes("<skills>")(text) &&
-								!Str.includes("<subagents>")(text) &&
+								isWorker(text) &&
 								scoped(text, cwd),
 						),
 					`ACP workers see the same scoped routing in ${cwd}`,

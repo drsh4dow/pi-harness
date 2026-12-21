@@ -108,8 +108,9 @@ const hookClaims = Effect.fn("hookClaims")(function* (
 
 	return [
 		claim(
-			injected.length === 1 && Arr.every(["ow watch", "<skills>"], (part) => Arr.some(injected, Str.includes(part))),
-			"SessionStart sends SYSTEM.md once with ow instructions and the skill index",
+			injected.length === 1 &&
+				Arr.every(["<primary>", "ow watch", "<skills>"], (part) => Arr.some(injected, Str.includes(part))),
+			"SessionStart sends SYSTEM.md and primary.md once with ow instructions and the skill index",
 		),
 		claim(
 			Arr.isReadonlyArrayEmpty(blocked),

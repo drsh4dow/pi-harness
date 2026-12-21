@@ -3,7 +3,7 @@
 A personal [Pi](https://github.com/earendil-works/pi) configuration with worker sessions and [Herdr](https://herdr.dev/) panels. Tested only on Linux. Changes may break existing setups.
 
 > [!WARNING]
-> [Settings](agent/settings.json) trust projects by default. [SYSTEM.md](agent/SYSTEM.md) lets the primary take reversible external actions without asking. Review both before connecting tools or credentials. Read-only workers lose edit, write and delegation tools, but their shell can still write.
+> [Settings](agent/settings.json) trust projects by default. [SYSTEM.md](agent/SYSTEM.md) allows reversible local work and read-only lookups without asking. Review both before connecting tools or credentials. Read-only workers lose edit, write and delegation tools, but their shell can still write.
 
 **Before pulling the Astra 400k update**, quit Pi. If you have a local `~/.pi/agent/models.json` that Git ignores, move it outside the checkout first. Use `mv -T ~/.pi/agent/models.json ~/.pi-models.bak` with an unused backup name. Git now tracks this file and can overwrite an ignored copy without warning. After pulling, merge your custom providers into the new file. Keep credentials in `agent/auth.json` or environment variables, not in Git.
 
@@ -46,11 +46,11 @@ Set `fast: false` or `ow delegate --fast false` to opt out for a worker, its des
 
 ## What reaches the model
 
-Each managed prompt starts with “You are a coding agent operating inside a custom harness.” XML sections follow. The primary gets [SYSTEM.md](agent/SYSTEM.md). Workers get their role, any read-only restriction and the shared non-negotiables. They receive the assignment, not the parent's chat. The harness omits ambient project instructions and worker profile prose. Profile frontmatter sets read-only status and model defaults.
+Each managed prompt starts with “You are a coding agent operating inside a custom harness.” XML sections follow. Pi and agy load all of [SYSTEM.md](agent/SYSTEM.md) and exactly one role file: [primary.md](agent/primary.md) for the root or [worker.md](agent/worker.md) for levels 2 and 3. Missing, unreadable or blank instructions stop prompt assembly. Workers receive any read-only restriction and the assignment, not the parent's chat. The harness omits ambient project instructions and worker profile prose. Profile frontmatter sets read-only status and model defaults.
 
 Native Pi and agy share three indexes. The harness takes names and descriptions from [principles](agent/principles), [playbooks](agent/playbooks) and [skills](agent/skills) under `~/.pi/agent/`. Trusted project skills stay in the project. Reload after changing a guide. The indexes don't include guide bodies. Native Pi omits the skills index without `read` or `bash`. The agy hook uses its own readers.
 
-Workers start with [worker.md](agent/worker.md). Before delegating, they read the subagents section of [SYSTEM.md](agent/SYSTEM.md). A wait timeout leaves workers running. End the turn to receive their results. A group wakes its parent after all members finish.
+Start the brief with the goal and task. The shared prompt already includes subagent routing. A wait timeout leaves workers running. End the turn to receive their results. A group wakes its parent after all members finish.
 
 Native Pi records the managed sections it sends. Only a direct Anthropic subscription request retains the provider's Claude Code prefix. API-key calls, proxies and other models don't get it. Pi sends tool definitions separately. Run `bun run prompts` to inspect `system-prompts.md` without calling a model. The agy capture shows the harness hook, not agy's internal prompt.
 

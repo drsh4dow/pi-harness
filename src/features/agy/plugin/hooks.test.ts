@@ -15,7 +15,7 @@ import { fakeHc, labelRequests, scratchFolder } from "#devtools/testing/index.ts
 import { type HookInput, HookOutput, type PostToolUseInput, type PreToolUseInput } from "#src/client/agy/index.ts";
 import { stageAgyContext } from "#src/client/pi/index.ts";
 import { ContextLabel, type Loaded } from "#src/features/loaded/index.ts";
-import { agySkillEnv } from "#src/features/prompt/index.ts";
+import { agySkillEnv, preambleOf } from "#src/features/prompt/index.ts";
 import { eventually } from "#src/primitives/eventually.ts";
 import { agyHook } from "./index.ts";
 import { recordedPayloads } from "./payloads.fixture.ts";
@@ -42,6 +42,8 @@ const bodyOf = (name: string) =>
 const agentFiles = {
 	"skills/tdd/SKILL.md": `---\nname: tdd\ndescription: Fixing a bug.\n---\n\n${bodyOf("tdd")}\n`,
 	"SYSTEM.md": "You operate inside the harness.\n",
+	"primary.md": "Primary only.",
+	"worker.md": "Worker only.",
 };
 
 interface World {
@@ -61,8 +63,9 @@ const writeFile = Effect.fn("writeFile")(function* (path: string, text: string) 
 	yield* fs.writeFileString(path, text);
 });
 
-const worldOf = Effect.fn("worldOf")(function* (name: string, readOnly = false, level: 2 | 3 = 2) {
+const worldOf = Effect.fn("worldOf")(function* (name: string, restricted = false, level: 2 | 3 = 2) {
 	const root = `${scratch}/${name}`;
+	const readOnly = Boolean(restricted);
 	const agentDir = `${root}/agent`;
 	const brief = `${root}/sessions/w1.delegate-1.brief.json`;
 
@@ -76,8 +79,8 @@ const worldOf = Effect.fn("worldOf")(function* (name: string, readOnly = false, 
 		brief,
 		role: "worker",
 		level,
-		readOnly: Boolean(readOnly),
-		preamble: "You are a worker.",
+		readOnly,
+		preamble: yield* preambleOf(agentDir, { role: "worker", level, readOnly }),
 		section: "Worker skills.",
 		skillRefs: [],
 	});
@@ -318,7 +321,13 @@ test.each([
 
 				const prompt = injectSteps[0]?.systemMessage.systemMessage;
 
-				expect(prompt).toStartWith("You are a worker.");
+				expect(prompt).toContain("You operate inside the harness.");
+				expect(prompt).toContain("You are a worker.");
+				expect(prompt).toContain("Worker only.");
+				expect(prompt).not.toContain("Primary only.");
+				expect(Str.includes("This assignment is read-only. Edit nothing.")(prompt ?? "")).toBe(readOnly);
+				expect(Str.includes("<delegate>")(prompt ?? "")).toBe(level === "2" && !readOnly);
+				expect(Str.includes("<editing>")(prompt ?? "")).toBe(!readOnly);
 				expect(prompt).toContain("ow watch");
 				expect(prompt).toEndWith("<skills>\nWorker skills.\n</skills>");
 				expect(prompt).not.toContain("Use the retry profile.");
@@ -353,6 +362,8 @@ test("SessionStart injects personal instructions and ow tools once for an agy ro
 			expect(prompt).toContain("You operate inside the harness.");
 			expect(prompt).toContain("ow watch");
 			expect(prompt).toContain("ow select_work");
+			expect(prompt).toContain("Primary only.");
+			expect(prompt).not.toContain("Worker only.");
 		}),
 	));
 

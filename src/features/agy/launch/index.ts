@@ -16,7 +16,13 @@ import {
 	syncSkillMask,
 } from "#src/client/agy/index.ts";
 import { controlSocketOf, ownProcess } from "#src/client/control-socket/index.ts";
-import { PI_OWNED_WORK_BRIEF, loadSkills, piHost, readBriefFile } from "#src/client/pi/index.ts";
+import {
+	PI_OWNED_WORK_BRIEF,
+	loadSkills,
+	piHost,
+	readBriefFile,
+	agentDir as userAgentDir,
+} from "#src/client/pi/index.ts";
 import { agySkillEnv } from "#src/features/prompt/index.ts";
 import { cacheHomeOf, variable } from "#src/primitives/env.ts";
 
@@ -127,8 +133,9 @@ export const agy = (launcher: Launcher) => (pi: ExtensionAPI) => {
 					const launch = { command, ...spec };
 
 					if (!worker) {
-						const resolved = Option.getOrElse(current.skills, () => selectedSkills(pi, cwd, launcher.agentDir));
-						const skills = yield* agySkillEnv(launcher.agentDir, resolved);
+						const dir = userAgentDir();
+						const resolved = Option.getOrElse(current.skills, () => selectedSkills(pi, cwd, dir));
+						const skills = yield* agySkillEnv(dir, resolved);
 
 						return { ...launch, env: { ...launch.env, ...skills } };
 					}

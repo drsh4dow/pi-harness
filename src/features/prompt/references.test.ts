@@ -25,7 +25,14 @@ const promptFolders = [
 	"agent/prompts",
 ];
 
-const looseFiles = ["agent/SYSTEM.md", "AGENTS.md", "CODING_STANDARDS.md", "GLOSSARY.md"];
+const looseFiles = [
+	"agent/SYSTEM.md",
+	"agent/primary.md",
+	"agent/worker.md",
+	"AGENTS.md",
+	"CODING_STANDARDS.md",
+	"GLOSSARY.md",
+];
 
 const skillFolders = ["agent/skills"];
 

@@ -2,6 +2,7 @@ import type { PromptCase } from "#devtools/cases/run.ts";
 
 const agyRoot: PromptCase["context"] = [
 	"agent/SYSTEM.md",
+	"agent/primary.md",
 	"src/features/prompt/agy/tools.md",
 	"src/features/prompt/agy/root.md",
 ];

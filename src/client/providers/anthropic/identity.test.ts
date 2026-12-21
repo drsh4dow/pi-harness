@@ -74,6 +74,8 @@ test("the installed pi CLI sends no Claude Code identity to a proxy with a subsc
 				return stop();
 			});
 
+			yield* fs.writeFileString(`${folder}/SYSTEM.md`, "Shared instructions.");
+			yield* fs.writeFileString(`${folder}/primary.md`, "Primary only.");
 			yield* fs.writeFileString(
 				`${folder}/models.json`,
 				`{"providers":{"proxy":{"baseUrl":"http://127.0.0.1:${String(server.port)}","api":"anthropic-messages","apiKey":"${subscription}","models":[{"id":"${opus.id}"}]}}}`,
@@ -101,6 +103,7 @@ test("the installed pi CLI sends no Claude Code identity to a proxy with a subsc
 			});
 
 			expect(bodies[0]).toContain("You are a coding agent operating inside a custom harness.");
+			expect(bodies[0]).toContain("Primary only.");
 			expect(bodies[0]).not.toContain(identity);
 		}).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 	));

@@ -8,8 +8,7 @@ ow delegate --continues &lt;ref&gt; [--message &lt;text&gt; | --message-file &lt
 To send the brief on stdin:
 <example>
 ow delegate --name verify --model astra --thinking medium --message-file - &lt;&lt;'EOF'
-Read ~/.pi/agent/worker.md before anything else.
-Verify the retry limit of three attempts.
+Verify the retry limit of three attempts. Read only. No external changes.
 EOF
 </example>
 </delegate>

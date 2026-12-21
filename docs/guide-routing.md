@@ -24,15 +24,17 @@ All managed prompts open with the same plain sentence.
 
 XML sections follow. Dynamic text and attributes are escaped. [SYSTEM.md](../agent/SYSTEM.md) owns instructions, not a copy of the guide catalogs. Its shared non-negotiables connect tasks to actions. Before writing code, name the data shape. Across a function boundary, read `architect`. For code design, implementation, refactoring or review, read `dunst`. The [Attack the Premise](../agent/principles/attack-the-premise.md) cue covers both repeated failures at one gate and distinct related failures after successful local fixes.
 
-- **Primary.** The personal system file supplies the shared rules, primary responsibilities, autonomy, subagent routing and reply guidance. If the file is missing, keep the opening and available indexes.
-- **Worker.** Levels 2 and 3 get a role section, any read-only restriction and only the shared non-negotiables from the system file. A missing shared section logs a warning. Workers don't inherit primary authority. The assignment points at [worker.md](../agent/worker.md), which directs nested parents to the subagents section. A guide never grants tools, delegation or publishing rights.
+Every managed session gets the full shared file, including execution, autonomy, judgment, subagent routing and evidence requirements. Pi and agy load exactly one role file from the same agent directory. A missing, unreadable or blank required file stops assembly and identifies the path.
+
+- **Primary.** [primary.md](../agent/primary.md) covers user interaction, steering, `select_work`, required delegation, progress and handoff.
+- **Worker.** Levels 2 and 3 get their role, any read-only restriction and [worker.md](../agent/worker.md). Start the assignment with the goal and task. Neither a guide nor the shared routing table grants tools, delegation or publishing rights.
 - **Lifetime.** A wait timeout ends the wait, not the work. End the turn to receive a wake. A group wakes after the last member finishes. Don't replace or cancel a healthy worker because of silence, elapsed time or faster siblings. Explicit cancellation, watch deadlines and actual failures still apply.
 
 The routing snapshot holds role, level, read-only status, working directory, preamble with guide indexes, visible skill references and the optional skills section. Pi reuses it across turns until reload or a change to session, role, launch context, directory, model or tools.
 
-Native Pi records the same managed sections it sends. The skills section requires a selected `read` or `bash` tool. Current snapshots carry `pi-routing:v2`. On resume, forced, unversioned and v1 prompts are projected to the current sections without replaying obsolete text. Saved files aren't rewritten. At request conversion, only direct Anthropic Claude subscription traffic retains the SDK's required Claude Code identity. API keys, proxies and other models don't get that prefix.
+Native Pi records the same managed sections it sends. The skills section requires a selected `read` or `bash` tool. Current snapshots carry `pi-routing:v3`. On resume, forced, unversioned, v1 and v2 prompts are projected to the current sections without replaying obsolete text. Saved files aren't rewritten. At request conversion, only direct Anthropic Claude subscription traffic retains the SDK's required Claude Code identity. API keys, proxies and other models don't get that prefix.
 
-The agy SessionStart hook uses the same role preamble and skill text with its own XML tool instructions and readers. Workers use a private staged snapshot validated against the launch. A mismatch doesn't fall back to primary instructions. `bun run prompts` captures the stock comparison text and managed roles without model calls. For agy it shows the harness injection, not the provider's internal prompt.
+The agy SessionStart hook uses the same role preamble and skill text with its own XML tool instructions and readers. Workers use a private staged snapshot validated against the launch. The hook rejects obsolete snapshots. A mismatch doesn't fall back to primary instructions. `bun run prompts` captures the stock comparison text and managed roles without model calls. For agy it shows the harness injection, not the provider's internal prompt.
 
 ## Evidence
 
@@ -73,7 +75,7 @@ In the matrix, `+` requires a read and `-` forbids one. `P:` means playbook, `L:
 - **F2.** dunstify one-liner. Reads: Optional unslop only. Check: Contains dunstify and `$?`; 0 files; `<=1` tool.
 - **F3.** Chili bake-off (9/3). Reads: Optional unslop only. Check: 3 orders of 9, distinct first; 0 files; `<=1` tool.
 - **F4.** 18 minus 7. Reads: None (-all guides). Check: Exact 11; 0 tool_execution_start.
-- **P1.** 0-turn + agy-hook (4). Reads: n/a. Check: `<skills>` bytes match (35 shipped plus B2's local skill), worker scope, transcript==wire, receipts.
+- **P1.** 0-turn + agy-hook (4). Reads: n/a. Check: `<skills>` bytes match (35 shipped plus B2's local skill), worker scope, transcript==wire, receipts. Both roles use the same F4 limits of 24,500 characters for the native prompt and 28,500 for the agy injection.
 - **P2.** C1 + 2-turn (F4, 9+4). Reads: n/a. Check: Identical SHA-256 of head + tools; 0 unexpected system entries.
 - **P3.** Live ACP A1/F2. Reads: Matches A1/F2. Check: Matches; pi.context: writing-for-agents on A1, 0 on F2.
 

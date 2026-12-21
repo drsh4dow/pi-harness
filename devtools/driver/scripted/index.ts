@@ -26,22 +26,28 @@ const routed = (system: string) =>
 	Str.split(system, "<rules>").length === 2 &&
 	Str.includes(nativeRules)(system) &&
 	Str.includes("\nwriting-for-agents:")(system) &&
-	!Str.includes("\nwriting-good-commits:")(system);
+	!Str.includes("\nno-prose:")(system);
 
 export const isWorkerPrompt = (system: string) =>
 	routed(system) &&
-	Str.startsWith(`${rootIdentity}\n\n<role>\n${workerIdentity}`)(system) &&
+	Str.startsWith(rootIdentity)(system) &&
+	Str.includes(`<role>\n${workerIdentity}`)(system) &&
+	Str.includes("You are working for the operator.")(system) &&
 	Str.includes("<non_negotiables>")(system) &&
 	Str.includes("<principles dir=")(system) &&
 	Str.includes("<playbooks dir=")(system) &&
 	!Str.includes("<primary>")(system) &&
-	!Str.includes("<subagents>")(system);
+	Str.includes("<subagents>")(system);
 
 export const matchesClaudePrimaryPrompt = Effect.fn("matchesClaudePrimaryPrompt")(function* (agentDir: string) {
 	const fs = yield* FileSystem.FileSystem;
-	const prompt = yield* fs.readFileString(`${agentDir}/SYSTEM.md`);
+	const shared = yield* fs.readFileString(`${agentDir}/SYSTEM.md`);
+	const primary = yield* fs.readFileString(`${agentDir}/primary.md`);
 
-	return (system: string) => Str.startsWith(`${Str.trim(prompt)}\n`)(system) && routed(system);
+	return (system: string) =>
+		Str.startsWith(`${Str.trim(shared)}\n\n${Str.trim(primary)}\n`)(system) &&
+		!Str.includes(workerIdentity)(system) &&
+		routed(system);
 });
 
 export type { Asked } from "./asked.ts";

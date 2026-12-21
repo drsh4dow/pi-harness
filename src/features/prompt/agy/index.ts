@@ -10,9 +10,7 @@ import { PI_OWNED_WORK_AGY_AGENT } from "#src/client/agy/index.ts";
 import { owFlagOf } from "#src/client/control-socket/index.ts";
 import { PI_OWNED_WORK_BRIEF, SkillRef, agentFileText, readAgyContext, readBriefFile } from "#src/client/pi/index.ts";
 import { type Role, canDelegate, delegateGuidelines, selfFromEnv, toolParams } from "#src/features/owned-work/index.ts";
-import { capturedSkills, preambleOf, snapshotOf, visibleSkillRefs } from "#src/features/prompt/compose.ts";
-import { indexes } from "#src/features/prompt/indexes.ts";
-import { skillsSection } from "#src/features/prompt/skills.ts";
+import { primary, routingSnapshot, snapshotOf, version } from "#src/features/prompt/compose.ts";
 import { xmlText } from "#src/features/prompt/xml.ts";
 import { workGuidelines } from "#src/features/state-folder/index.ts";
 import { guideKeys } from "./offers.ts";
@@ -81,28 +79,21 @@ const primarySkills = Schema.fromJsonString(
 	}),
 );
 
-const primaryPreamble = Effect.fn("primaryPreamble")(function* (agentDir: string) {
-	const system = yield* agentFileText(`${agentDir}/SYSTEM.md`).pipe(
-		Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("")),
-	);
-
-	const guides = yield* indexes(agentDir);
-
-	return preambleOf({ system, guides, worker: false });
-});
-
 export const agySkillEnv = Effect.fn("agySkillEnv")(function* (
 	agentDir: string,
-	options: Parameters<typeof capturedSkills>[0],
+	options: Parameters<typeof snapshotOf>[0],
 ) {
-	const snapshot = snapshotOf(options);
-	const skills = capturedSkills(options);
+	const snapshot = snapshotOf(options) ?? (yield* routingSnapshot(agentDir, primary, options));
+
+	if (snapshot.role === "worker") {
+		return yield* PromptMismatch.make({ message: "Cannot use a worker prompt for an agy primary." });
+	}
 
 	const selected = {
-		cwd: options.cwd,
-		preamble: snapshot?.preamble ?? (yield* primaryPreamble(agentDir)),
-		section: Option.getOrUndefined(snapshot?.skillsSection ?? skillsSection(skills)),
-		skillRefs: snapshot?.skillRefs ?? visibleSkillRefs(skills),
+		cwd: snapshot.cwd,
+		preamble: snapshot.preamble,
+		section: Option.getOrUndefined(snapshot.skillsSection),
+		skillRefs: snapshot.skillRefs,
 	};
 
 	return { PI_AGY_PRIMARY_SKILLS: yield* Schema.encodeEffect(primarySkills)(selected) };
@@ -159,6 +150,13 @@ const routing = Effect.fn("routing")(function* ({
 export const agyPromptOf = Effect.fn("agyPromptOf")(function* (input: Parameters<typeof routing>[0]) {
 	const snapshot = yield* routing(input);
 	const { preamble, section, level, readOnly } = snapshot;
+
+	if (!Str.endsWith(version)(preamble)) {
+		return yield* PromptMismatch.make({
+			message: "Stale agy prompt. Restart the session with current instructions.",
+		});
+	}
+
 	const tools = yield* toolsBlock(level, readOnly);
 
 	const prompt = Arr.join(

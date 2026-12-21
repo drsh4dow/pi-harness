@@ -2,7 +2,7 @@ Cursor plugin skills
 
 Adapted from https://github.com/cursor/plugins/tree/ddb8f8d2a0ba1b73f23431b5f03c80a3dfc6a108 for Pi's skill discovery, worker tools, model aliases and work records.
 
-The prompts in agent/SYSTEM.md and agent/worker.md, agent/playbooks,
+The prompts in agent/SYSTEM.md, agent/primary.md and agent/worker.md, agent/playbooks,
 agent/principles, agent/scripts and agent/references/bugbot-triage.md
 are adapted from Lauren Tan's pstack/skills.
 
@@ -72,7 +72,7 @@ SOFTWARE.
 OpenCode Astra system prompt
 
 Adapted from https://github.com/anomalyco/opencode/blob/9b1e3876ef7aba315d991f0df1d9017c995a3c91/packages/core/src/plugin/system-prompt/gpt-astra-6.3.txt
-in agent/SYSTEM.md, agent/skills/unslop/SKILL.md and agent/skills/technical-writing/SKILL.md.
+in agent/SYSTEM.md, agent/primary.md, agent/skills/unslop/SKILL.md and agent/skills/technical-writing/SKILL.md.
 
 MIT License
 
