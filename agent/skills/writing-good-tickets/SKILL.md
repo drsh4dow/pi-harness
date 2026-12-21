@@ -1,7 +1,6 @@
 ---
 name: writing-good-tickets
 description: "File or update a bug ticket or issue."
-disable-model-invocation: false
 ---
 
 # Writing good tickets
