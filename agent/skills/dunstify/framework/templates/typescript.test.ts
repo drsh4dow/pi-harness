@@ -19,6 +19,16 @@ const run = (command: string[], cwd: string) => {
 	return { code: done.exitCode, output: Bun.stripANSI(`${done.stdout.toString()}${done.stderr.toString()}`) };
 };
 
+type Diagnostic = { code: string; filename: string; severity: string; labels: [{ span: { line: number } }] };
+type LintReport = { diagnostics: Diagnostic[]; number_of_files: number };
+
+const lint = async (expected: 0 | 1, ...args: string[]): Promise<LintReport> => {
+	const result = await Bun.$`bun run --silent lint --format=json ${args}`.cwd(repo).quiet().nothrow();
+	expect(result.stderr.toString()).toBe("");
+	expect(result.exitCode, result.text()).toBe(expected);
+	return result.json();
+};
+
 const keptLines = (output: string) => output.split("\n").filter((line) => line.startsWith("kept "));
 
 const kitOnSample = () => {
@@ -85,14 +95,11 @@ test(
 		for (const file of points) writeFileSync(join(repo, file), point);
 		for (const file of unrelated) writeFileSync(join(repo, file), calls.join(";\n"));
 
-		type Diagnostic = { code: string; filename: string; severity: string; labels: [{ span: { line: number } }] };
 		const check = async (name: string, ledger: string, files: string[], lines: number[]) => {
 			const config = `${name}.config.ts`;
 			writeFileSync(join(repo, config), ledger);
-			const result = await Bun.$`node_modules/.bin/oxlint -c ${config} --format=json ${files}`.cwd(repo).quiet().nothrow();
-			const report: { diagnostics: Diagnostic[]; number_of_files: number } = result.json();
+			const report = await lint(lines.length === 0 ? 0 : 1, "-c", config, ...files);
 			expect(report.number_of_files).toBe(files.length);
-			expect(result.exitCode).toBe(lines.length === 0 ? 0 : 1);
 			const sites = report.diagnostics
 				.filter((d) => d.code === "eslint(new-cap)" && d.severity === "error")
 				.map((d) => `${d.filename}:${d.labels[0].span.line}`);
@@ -110,7 +117,7 @@ test(
 
 test(
 	"Effect services, layers and tagged errors compose under the resolved project rules",
-	() => {
+	async () => {
 		expect(run(["bun", "add", "--exact", "effect@4.2.1"], repo).code).toBe(0);
 		const grid = "src/features/grid";
 		cpSync(join(fixtures, "effect"), join(repo, grid), { recursive: true });
@@ -118,10 +125,8 @@ test(
 			.replace("usesEffect = false", "usesEffect = true")
 			.replace("approveSchemaStruct = false", "approveSchemaStruct = true");
 		writeFileSync(join(repo, "oxlint.config.ts"), ledger);
-		const lint = (...args: string[]) => run(["node_modules/.bin/oxlint", "--format=json", ...args], repo);
-		const unapproved = lint(grid);
-		expect(unapproved.code).toBe(1);
-		const sites = JSON.parse(unapproved.output).diagnostics.map(({ code, filename }: { code: string; filename: string }) => `${filename}: ${code}`);
+		const unapproved = await lint(1, grid);
+		const sites = unapproved.diagnostics.map(({ code, filename }) => `${filename}: ${code}`);
 		expect(sites.toSorted()).toEqual([
 			`${grid}/grid.ts: eslint(new-cap)`,
 			`${grid}/missing-point.ts: eslint(new-cap)`,
@@ -130,9 +135,8 @@ test(
 
 		const approved = "effect.config.ts";
 		cpSync(join(fixtures, approved), join(repo, approved));
-		const clean = lint("-c", approved, grid);
-		expect(clean.code, clean.output).toBe(0);
-		expect(JSON.parse(clean.output)).toMatchObject({ diagnostics: [], number_of_files: 3 });
+		const clean = await lint(0, "-c", approved, grid);
+		expect(clean).toMatchObject({ diagnostics: [], number_of_files: 3 });
 
 		const result = run(["bun", "-e", `
 			import { Effect } from "effect";
@@ -149,9 +153,8 @@ test(
 
 		const manual = `${grid}/manual.ts`;
 		writeFileSync(join(repo, manual), 'export const failure = { _tag: "MissingPoint", row: 0 };\n');
-		const rejected = lint("-c", approved, manual);
-		expect(rejected.code).toBe(1);
-		expect(rejected.output).toContain("anti-slop-effect(no-manual-tagged-construction)");
+		const rejected = await lint(1, "-c", approved, manual);
+		expect(rejected.diagnostics).toContainEqual(expect.objectContaining({ code: "anti-slop-effect(no-manual-tagged-construction)" }));
 	},
 	{ timeout: 240_000 },
 );
