@@ -1,8 +1,8 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdtemp, rm, symlink } from "node:fs/promises";
+import { bans, store, storeEdge } from "./bans.ts";
+import { mkdtemp, rm } from "node:fs/promises";
 import { $ } from "bun";
 import type { Ban } from "./bans.ts";
-import { bans } from "./bans.ts";
 import os from "node:os";
 import path from "node:path";
 
@@ -110,6 +110,63 @@ const boundaryGate = (rule: string, files: Readonly<Record<string, string>>): Ga
 	name: `boundaries reject ${rule}`,
 });
 
+const detail = path.join(path.dirname(storeEdge), "gate-database.ts");
+
+const database = `import { Database } from "bun:sqlite";
+
+const database = new Database(":memory:");
+
+const display = (name: string): string => name.trim();
+
+const readName = (): string => display(database.filename);
+
+export { database, readName };
+`;
+
+const encapsulated = `import { Database } from "bun:sqlite";
+
+class Store {
+	private readonly connection = new Database(":memory:");
+
+	public name(): string {
+		return this.connection.filename;
+	}
+}
+
+const store = new Store();
+
+export { store };
+`;
+
+const storeGate = (
+	name: string,
+	[implementation, edge]: readonly [string, string],
+	messages: Gate["messages"],
+): Gate => ({
+	command: [bin("oxlint"), "--format=agent", storeEdge, detail],
+	files: { [detail]: implementation, [storeEdge]: edge },
+	messages,
+	name,
+});
+
+const operation = 'export { readName } from "./gate-database.ts";\n';
+const handleMessage = [`${storeEdge}:1:1: error ownership(no-store-handle)`, `Call ${store.use}.`];
+
+const feature = "src/features/gate-reader/index.ts";
+
+const featureFiles = (source: string): Gate["files"] => ({
+	[feature]: source,
+	"src/features/gate-directory/index.ts": 'export { title } from "./title.ts";\n',
+	"src/features/gate-directory/title.ts": 'export const title = "Directory";\n',
+	"src/primitives/gate-label/index.ts":
+		"export const label = (value: string): string => value.trim();\n",
+});
+
+const imports: ReadonlyArray<string> = [
+	'import { title } from "#src/features/gate-directory/index.ts";',
+	'import { label } from "#src/primitives/gate-label/index.ts";',
+];
+
 const wideFolder = Object.fromEntries(
 	Array.from({ length: entriesOverFolderCap }, (_entry, index) => [
 		`src/gate-fixture-wide/entry-${String(index)}.ts`,
@@ -160,6 +217,83 @@ const gates: ReadonlyArray<Gate> = [
 		name: "source and tests reject joined declarations and a missing new",
 	},
 	...bans.map((ban) => banGate(ban)),
+	storeGate("a private SQLite driver may back an operation", [database, operation], "pass"),
+	storeGate(
+		"renaming a private helper preserves the operation",
+		[database.replaceAll("display", "normalize"), operation],
+		"pass",
+	),
+	storeGate(
+		"replacing SQLite behind the same public operation and extracting a pure function",
+		[
+			'const normalize = (name: string): string => name.trim();\n\nconst readName = (): string => normalize(":memory:");\n\nexport { readName };\n',
+			operation,
+		],
+		"pass",
+	),
+	storeGate(
+		"a class keeps its private database",
+		[encapsulated, 'export { store } from "./gate-database.ts";\n'],
+		"pass",
+	),
+	storeGate(
+		"a public field exposes the database",
+		[
+			encapsulated.replace("private readonly", "public readonly"),
+			'export { store } from "./gate-database.ts";\n',
+		],
+		handleMessage,
+	),
+	{
+		command: [bin("oxlint"), "--format=agent", storeEdge, detail, feature],
+		files: {
+			[detail]: database,
+			[feature]: `import { handle } from "#${storeEdge}";\n\nhandle.exec("DELETE FROM links");\n`,
+			[storeEdge]: 'export { database as handle } from "./gate-database.ts";\n',
+		},
+		messages: handleMessage,
+		name: "a feature cannot write through an aliased database re-export",
+	},
+	storeGate(
+		"the owner rejects a wildcard database re-export",
+		[database, 'export * from "./gate-database.ts";\n'],
+		handleMessage,
+	),
+	storeGate(
+		"the owner rejects a returned driver",
+		[
+			'import { Database } from "bun:sqlite";\n\nconst readName = (): Database => new Database(":memory:");\n\nexport { readName };\n',
+			operation,
+		],
+		handleMessage,
+	),
+	storeGate(
+		"the owner rejects an unrestricted file handle",
+		[
+			'const readName = (): Bun.BunFile => Bun.file("links.json");\n\nexport { readName };\n',
+			operation,
+		],
+		handleMessage,
+	),
+	{
+		command: [bin("oxlint"), "--format=agent", feature],
+		files: {
+			[feature]:
+				'import { Database } from "bun:sqlite";\n\nnew Database("links.db").exec("DELETE FROM links");\n',
+		},
+		messages: [`Call ${store.use}.`],
+		name: "a feature cannot open a second durable writer",
+	},
+	...[imports, imports.toReversed()].map((order: ReadonlyArray<string>): Gate => ({
+		command: [bin("depcruise"), feature, "--output-type", "err-long"],
+		files: featureFiles(`${order.join("\n")}\n\nexport const name = label(title);\n`),
+		messages: "pass",
+		name: `features can import public edges in either order: ${order.join(" ")}`,
+	})),
+	boundaryGate(
+		"edge-file",
+		featureFiles('export { title } from "#src/features/gate-directory/title.ts";\n'),
+	),
 	{
 		command: importMetaEnv,
 		files: { [singleFile]: envReads.map((read) => `{\n\t${read}\n}\n`).join("") },
@@ -252,9 +386,9 @@ const gates: ReadonlyArray<Gate> = [
 
 const scratch = await mkdtemp(path.join(os.tmpdir(), "gates-"));
 
-const copyOfRepo = async (): Promise<string> => {
-	const copy = await mkdtemp(path.join(scratch, "gate-"));
+await $`cp -a ${path.join(repo, "node_modules")} ${scratch}`;
 
+const copyOfRepo = async (copy: string): Promise<void> => {
 	await Promise.all(
 		repoFiles.map(async (file) => {
 			const source = Bun.file(path.join(repo, file));
@@ -264,17 +398,20 @@ const copyOfRepo = async (): Promise<string> => {
 			}
 		}),
 	);
-	await symlink(path.join(repo, "node_modules"), path.join(copy, "node_modules"));
 	await $`git init -q`.cwd(copy);
-
-	return copy;
 };
 
 const runInCopy = async (
 	files: Readonly<Record<string, string>>,
 	command: ReadonlyArray<string>,
 ): Promise<{ code: number; output: string }> => {
-	const copy = await copyOfRepo();
+	let copy = scratch;
+
+	if (!command.includes("tools/registry.ts")) {
+		copy = await mkdtemp(path.join(scratch, "gate-"));
+	}
+
+	await copyOfRepo(copy);
 
 	await Promise.all(
 		Object.entries(files).map(async ([file, text]: readonly [string, string]) => {
@@ -302,7 +439,13 @@ test.concurrent.each(gates)(
 		const { code, output } = await runInCopy(gate.files, gate.command);
 
 		if (gate.messages === "pass") {
-			expect({ code, output }).toEqual({ code: exitSuccess, output: "" });
+			expect(code, output).toBe(exitSuccess);
+
+			if (gate.command.includes(bin("depcruise"))) {
+				expect(output).toContain("no dependency violations found");
+			} else {
+				expect(output).toBe("");
+			}
 
 			return;
 		}
@@ -310,7 +453,7 @@ test.concurrent.each(gates)(
 		expect(code).not.toBe(exitSuccess);
 
 		for (const message of new Set(gate.messages)) {
-			expect(linesWith(output, message)).toHaveLength(
+			expect(linesWith(output, message), output).toHaveLength(
 				gate.messages.filter((expected) => expected === message).length,
 			);
 		}

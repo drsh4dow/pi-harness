@@ -21,7 +21,7 @@ Draft `design.md` in the state folder from the purpose, scout reports, language 
 4. **Bans:** each nuanced API it calls, owner and function named in the diagnostic.
 5. **Rules off:** what each scout or kit proposal flags and whether fixing it adds lines. Mark proven collisions settled.
 6. **Gaps:** script or rule to build for each gate lacking a tool.
-7. **[Workspace](framework/adoption/nx.md):** Nx as a dev dependency even for one app. Name each independently checkable project, dependencies, native gates and tests. Require explicit approval and equivalent coverage for native-only.
+7. **[Workspace](framework/adoption/turbo.md):** Turbo as a dev dependency even for one app. Name each independently checkable project, dependencies, native gates and tests. Require explicit approval and equivalent coverage for native-only.
 
 For Alchemy, map [runtime roles](framework/adoption/alchemy.md#map-the-application), API exposure and provider choice. Include any preview or patch approvals. For web apps, include the matching lint setup and optional UI properties from `$DUNST/adoption/ui.md`. Map the five rules in `$DUNST/SPECIFICATION.md` to rows or gates; list misses as gaps.
 
@@ -33,11 +33,11 @@ Initialize the default branch with one empty commit. Cut the run branch there. S
 
 Run one [`base-builder`](roles/base-builder.md) alone. Send repo path, run branch and each gate scout's tool, version, config path and command.
 
-Clone the base commit into a fresh folder, install and require the returned check to exit 0. From builder timings, divide machine core count by `ceil(CPU time / wall time)` for **builder slots**. Record slots, base commit, `CODING_STANDARDS.md` path and check command in `facts.md`. Use that command as the builder check.
+Prepare the primary, then prepare a linked worktree offline. Require the returned check to exit 0 there. Before choosing builder slots, read [Survey and progress](survey.md#set-capacity-before-dispatch). Record slots, the base commit, `CODING_STANDARDS.md` path and check command in `facts.md`. Use that command as the builder check.
 
 ## 4. Gates and exemplars
 
-Start gates and independent parts together:
+Queue gates and independent parts within the heavy-job limit:
 
 - Without a kit, one [`gate-builder`](roles/gate-builder.md) per stack-dependent config file. Send the file and all its gates. Even with a kit, add a builder for approved UI properties; send the gate name and specification file from `$DUNST/adoption/ui.md` as config.
 - One [`exemplar-builder`](roles/exemplar-builder.md) per feature part. Send its name and paths of parts it calls. Dependent parts wait for callees and all gates to fold.
@@ -45,7 +45,7 @@ Start gates and independent parts together:
 
 Fold passing branches as they return. Require the check to exit 0 on each tip. Read every exemplar in full. For poor examples, failures or changes needed outside assigned files, send findings and output to a fresh builder of the same role.
 
-Verify both docs are complete, every part has an interface test and each gate rejects its fixture in the check's test run (optional gates where they run). [Prove workspace coverage](framework/adoption/nx.md#prove-coverage) on the integrated tip.
+Verify both docs are complete, every part has an interface test and each gate rejects its fixture in the check's test run (optional gates where they run). [Prove workspace coverage](framework/adoption/turbo.md#prove-coverage) on the integrated tip.
 
 ## 5. Probe and hand back
 

@@ -2,12 +2,12 @@
 
 ## Kit
 
-[Python template](../templates/python/) and [tallies CLI](../templates/fixtures/python/sample/): [single runtime](../SPECIFICATION.md#shipped-kit-mapping), Python 3.14, uv 0.13.9, [pinned dev group](../templates/python/pyproject.toml).
+[Python template](../templates/python/) and [tallies CLI](../templates/fixtures/python/sample/): [single runtime](../SPECIFICATION.md#shipped-kit-mapping), Python 3.14, uv 0.13.12, [pinned dev group](../templates/python/pyproject.toml).
 
 1. [Apply the `python` kit](gates.md#the-gates). For migrations, format separately first: `uvx ruff@0.17.6 format .`. Merge existing `pyproject.toml` and `Makefile` by hand.
 2. [Fill](../templates/fixtures/python/sample-fills.json) distribution name, minimum Python version, owner paths and callables. The import package stays `app` regardless of distribution. To rename, update `src/app/`, `module-name`, `.importlinter`, `tools/registry.py`, `tests/test_gates.py`, `gate_fixtures/` and the layout map together.
 3. Keep empty `__init__.py` files in the package, layers, `tests/` and `tools/` to avoid Ruff `INP001` (implicit namespaces).
-4. Run `uv sync` and, with Node 26, `npm install --ignore-scripts` for [workspace checks](nx.md). For migrations, apply safe fixes with `uv run ruff check --fix <path>` and review remaining findings. For new projects without baselines, omit `tools/budget.py`.
+4. Run `sh tools/prepare.sh` for [workspace checks](turbo.md). For migrations, apply safe fixes with `uv run ruff check --fix <path>` and review remaining findings. For new projects without baselines, omit `tools/budget.py`.
 
 ## Source root and edge file
 

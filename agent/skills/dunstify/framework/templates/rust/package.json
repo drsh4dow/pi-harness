@@ -2,21 +2,37 @@
 	"private": true,
 	"type": "module",
 	"devDependencies": {
-		"nx": "24.1.1"
+		"turbo": "2.11.14",
+		"zod": "4.6.7",
+		"@ast-grep/cli": "0.51.3"
 	},
-	"nx": {
-		"name": "app",
-		"includedScripts": [],
-		"targets": {
-			"gates": {
-				"command": "just native-gates"
-			},
-			"check": {
-				"command": "cargo test --workspace",
-				"dependsOn": [
-					"gates"
-				]
-			}
-		}
+	"trustedDependencies": [
+		"@ast-grep/cli"
+	],
+	"packageManager": "bun@1.5.0",
+	"engines": {
+		"node": "26.15.1"
+	},
+	"scripts": {
+		"verify-workspace": "node tools/workspace.ts",
+		"dev": "node tools/workspace.ts dev",
+		"gates": "node tools/workspace.ts gates",
+		"check": "node tools/workspace.ts check",
+		"check:cold": "node tools/workspace.ts check:cold",
+		"env:prepare": "sh tools/prepare.sh",
+		"width": "sh tools/width.sh size-limits.txt src xtask/src",
+		"file-size": "sh tools/file-size.sh size-limits.txt",
+		"expiry": "sh tools/expiry.sh size-limits.txt boundaries.yml",
+		"markdown": "sh tools/markdown.sh markdown-paths.txt",
+		"format": "sh tools/discovery.sh rust-format",
+		"machete": "cargo machete",
+		"advisories": "cargo deny --offline check",
+		"registry": "cargo run --quiet --package xtask --bin registry -- --check",
+		"analysis": "just native-analysis",
+		"native-test": "cargo test --workspace",
+		"native-edit": "cargo test --workspace --exclude xtask",
+		"boundaries": "ast-grep scan --rule boundaries.yml src xtask",
+		"comments": "ast-grep scan --rule no-comments.yml src xtask",
+		"clippy": "cargo clippy --workspace --all-targets -- -D warnings"
 	}
 }

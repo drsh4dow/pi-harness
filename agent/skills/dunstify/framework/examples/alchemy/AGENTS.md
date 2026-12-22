@@ -1,6 +1,6 @@
 # Alchemy reference
 
-Use Node 26 and `bun install --frozen-lockfile --ignore-scripts`. Run `bun run check` before committing. `bun run gates` skips tests.
+Run `sh tools/prepare.sh` once, then `bun run dev` while editing. Run `bun run check` before committing. `bun run gates` skips tests.
 
 ## Learning more about Effect
 

@@ -1,3 +1,6 @@
+import type { Context, Visitor } from "@oxlint/plugins";
+import { definePlugin, defineRule } from "@oxlint/plugins";
+
 interface Ban {
 	readonly owner: string;
 	readonly use: string;
@@ -7,7 +10,28 @@ interface Ban {
 	readonly offs?: ReadonlyArray<string>;
 }
 
+const store = {
+	imports: [
+		["bun:sqlite"],
+		["node:sqlite"],
+		["node:fs"],
+		["node:fs/promises"],
+		["fs"],
+		["fs/promises"],
+		["bun", ["file", "write", "SQL", "sql"]],
+	],
+	owner: "src/client/<fill-store-owner>/**",
+	properties: [
+		["Bun", "file"],
+		["Bun", "write"],
+		["Bun", "SQL"],
+		["Bun", "sql"],
+	],
+	use: "<fill-store-functions> from src/client/<fill-store-owner>/index.ts",
+} satisfies Ban;
+
 const bans: ReadonlyArray<Ban> = [
+	store,
 	{
 		globals: ["fetch"],
 		owner: "src/client/<fill-fetch-owner>/**",
@@ -28,21 +52,6 @@ const bans: ReadonlyArray<Ban> = [
 		use: "<fill-config-function> from src/client/<fill-config-owner>/index.ts",
 	},
 	{
-		imports: [
-			["node:fs"],
-			["node:fs/promises"],
-			["fs"],
-			["fs/promises"],
-			["bun", ["file", "write"]],
-		],
-		owner: "src/client/<fill-store-owner>/**",
-		properties: [
-			["Bun", "file"],
-			["Bun", "write"],
-		],
-		use: "<fill-store-functions> from src/client/<fill-store-owner>/index.ts",
-	},
-	{
 		imports: [["bun", ["serve"]]],
 		owner: "src/client/<fill-server-owner>/**",
 		properties: [["Bun", "serve"]],
@@ -50,6 +59,33 @@ const bans: ReadonlyArray<Ban> = [
 	},
 ];
 
-export { bans };
+const storeEdge = store.owner.replace("**", "index.ts");
+
+const ownership = definePlugin({
+	meta: { name: "ownership" },
+	rules: {
+		"no-store-handle": defineRule({
+			create({
+				options: [exports],
+				report,
+			}: {
+				readonly options: ReadonlyArray<unknown>;
+				readonly report: Context["report"];
+			}): Visitor {
+				return {
+					Program(): void {
+						report({
+							loc: { column: 0, line: 1 },
+							message: `Storage handle exposed by ${JSON.stringify(exports)}. Call ${store.use}.`,
+						});
+					},
+				};
+			},
+			meta: { schema: [{ type: "string" }] },
+		}),
+	},
+});
+
+export { bans, ownership as default, store, storeEdge };
 
 export type { Ban };

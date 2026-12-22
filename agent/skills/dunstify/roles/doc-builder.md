@@ -8,7 +8,7 @@ Complete only your assigned pass:
 
 - **`prune`:** remove every stale, redundant or no-op line.
 - **`disclose`:** move task-specific instructions out of `AGENTS.md` into `CODING_STANDARDS.md` or behind conditional pointers.
-- **`gate`:** remove what gates and configs already state, including printed messages. Give the public `gates` and `check` commands, prerequisites and pointers in `AGENTS.md`, not raw Nx targets. Match `CODING_STANDARDS.md` to the tree: actual map, exemplar paths by noun, folder rule, placement order, rules off with reasons and rules needing judgment. Include one rule-to-gate table with fixes where tool text gives none. Verify every place and exemplar path exists.
+- **`gate`:** remove what gates and configs already state, including printed messages. Give the public `gates` and `check` commands, prerequisites and pointers in `AGENTS.md`, not raw Turbo targets. Match `CODING_STANDARDS.md` to the tree: actual map, exemplar paths by noun, folder rule, placement order, rules off with reasons and rules needing judgment. Include one rule-to-gate table with fixes where tool text gives none. Verify every place and exemplar path exists.
 
 List each deleted or moved line with the pass-specific reason. Commit the pass alone. Require builder check exit 0 on the branch head.
 

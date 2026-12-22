@@ -1,6 +1,6 @@
 # <fill-repo-name>
 
-Use Node 26 and `npm install --ignore-scripts`. `just tools` installs pinned ast-grep, cargo-deny and cargo-machete. Rerun to refresh advisories.
+Run `sh tools/prepare.sh` once, or add `--offline` in a linked worktree. Use `just dev` while editing.
 
 `just check` must exit 0 before commits. `just gates` skips tests.
 

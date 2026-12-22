@@ -45,4 +45,4 @@ Link to the tool's precise guarantee, as for [Vulture](python.md#dead-code). Con
 
 ## Check command
 
-Adapt the [Nx setup and coverage tests](nx.md) to the language's manifests and native commands. Run [portable scripts](gates.md#portable-scripts) at the repository root. Verify intermediate failures propagate and gate self-tests run.
+Adapt the [Turbo setup and coverage tests](turbo.md) to the language's manifests and native commands. Run [portable scripts](gates.md#portable-scripts) at the repository root. Verify intermediate failures propagate and gate self-tests run.

@@ -28,6 +28,7 @@ const kitOnSample = () => {
 	const install = run(["bun", kit, "typescript", repo], repo);
 	expect(install.code).toBe(0);
 	expect(install.output).toContain("merged package.json");
+	expect(JSON.parse(readFileSync(join(repo,"package.json"),"utf8")).devDependencies.zod).toBeUndefined();
 	expect(keptLines(install.output)).toEqual(["kept src/registry.ts: bun tools/registry.ts writes it"]);
 	const again = run(["bun", kit, "typescript", repo], repo).output;
 	expect(again).not.toMatch(/^(copied|merged) /mu);
@@ -40,7 +41,8 @@ const kitOnSample = () => {
 	const exemptions = readFileSync(sampleExemptions, "utf8").replaceAll("UNTIL", inThirtyDays);
 	writeFileSync(ledger, shipped.replace(noExemptions, exemptions));
 
-	expect(run(["bun", "install"], repo).code).toBe(0);
+	const prepared = run(["sh", "tools/prepare.sh"], repo);
+	expect(prepared.code, prepared.output).toBe(0);
 	expect(run(["bun", join(fixtures, "fill.ts"), repo, join(fixtures, "sample-fills.json")], repo).code).toBe(0);
 	expect(run(["node_modules/.bin/oxfmt", "package.json", "tsconfig.json", "oxlint.config.ts"], repo).code).toBe(0);
 	run(["git", "add", "-A"], repo);
@@ -64,7 +66,7 @@ test(
 	"the kit's check passes raw on the sample, and its gates test fails each gate on a fixture",
 	() => {
 		const check = run(["bun", "run", "check"], repo);
-		expect(check).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
+		expect(check, check.output).toMatchObject({ code: 0, output: expect.stringContaining(" 0 fail") });
 	},
 	{ timeout: 240_000 },
 );
@@ -76,13 +78,7 @@ test(
 		const shipped = readFileSync(join(repo, "oxlint.config.ts"), "utf8");
 		const effect = shipped.replace("usesEffect = false", "usesEffect = true");
 		const approve = (text: string) => text.replace("approveSchemaStruct = false", "approveSchemaStruct = true");
-		const point = `import { Schema } from "effect";
-
-const Point = Schema.Struct({ column: Schema.Number, row: Schema.Number });
-const Path = Schema.Array(Point);
-
-export { Path, Point };
-`;
+		const point = readFileSync(join(fixtures, "effect", "point.ts"), "utf8");
 		const calls = ["S.Struct({})", "Schema.Widget()", "Make(1)", "Factory.Create(2)"];
 		const points = ["src/point.ts", "src/point.test.ts"];
 		const unrelated = ["src/calls.ts", "src/calls.test.ts"];
@@ -108,6 +104,54 @@ export { Path, Point };
 			check("approved", approve(effect), points, []),
 			check("other", approve(effect), unrelated, [1, 2, 3, 4]),
 		]);
+	},
+	{ timeout: 240_000 },
+);
+
+test(
+	"Effect services, layers and tagged errors compose under the resolved project rules",
+	() => {
+		expect(run(["bun", "add", "--exact", "effect@4.2.1"], repo).code).toBe(0);
+		const grid = "src/features/grid";
+		cpSync(join(fixtures, "effect"), join(repo, grid), { recursive: true });
+		const ledger = readFileSync(join(repo, "oxlint.config.ts"), "utf8")
+			.replace("usesEffect = false", "usesEffect = true")
+			.replace("approveSchemaStruct = false", "approveSchemaStruct = true");
+		writeFileSync(join(repo, "oxlint.config.ts"), ledger);
+		const lint = (...args: string[]) => run(["node_modules/.bin/oxlint", "--format=json", ...args], repo);
+		const unapproved = lint(grid);
+		expect(unapproved.code).toBe(1);
+		const sites = JSON.parse(unapproved.output).diagnostics.map(({ code, filename }: { code: string; filename: string }) => `${filename}: ${code}`);
+		expect(sites.toSorted()).toEqual([
+			`${grid}/grid.ts: eslint(new-cap)`,
+			`${grid}/missing-point.ts: eslint(new-cap)`,
+			`${grid}/missing-point.ts: unicorn(throw-new-error)`,
+		]);
+
+		const approved = "effect.config.ts";
+		cpSync(join(fixtures, approved), join(repo, approved));
+		const clean = lint("-c", approved, grid);
+		expect(clean.code, clean.output).toBe(0);
+		expect(JSON.parse(clean.output)).toMatchObject({ diagnostics: [], number_of_files: 3 });
+
+		const result = run(["bun", "-e", `
+			import { Effect } from "effect";
+			import { Grid, origin } from "./${grid}/grid.ts";
+			import { MissingPoint } from "./${grid}/missing-point.ts";
+			const missing = Effect.gen(function* () {
+				const grid = yield* Grid;
+				return yield* grid.lookup(-1);
+			}).pipe(Effect.provide(Grid.layer), Effect.flip);
+			console.log(JSON.stringify([Effect.runSync(origin), Effect.runSync(missing) instanceof MissingPoint]));
+		`], repo);
+		expect(result.code, result.output).toBe(0);
+		expect(JSON.parse(result.output)).toEqual([{ column: 0, row: 0 }, true]);
+
+		const manual = `${grid}/manual.ts`;
+		writeFileSync(join(repo, manual), 'export const failure = { _tag: "MissingPoint", row: 0 };\n');
+		const rejected = lint("-c", approved, manual);
+		expect(rejected.code).toBe(1);
+		expect(rejected.output).toContain("anti-slop-effect(no-manual-tagged-construction)");
 	},
 	{ timeout: 240_000 },
 );
@@ -150,8 +194,8 @@ test(
 		const { scripts } = JSON.parse(read("package.json"));
 		expect(scripts.check).toBe("node tools/workspace.ts check");
 		expect(scripts.gates).toBe("node tools/workspace.ts gates");
-		expect(scripts["native-gates"]).toEndWith("&& bun tools/registry.ts --check && bun tools/budget.ts");
-		expect(scripts["native-gates"]).not.toContain("depcruise");
+		expect(scripts["native-gates"]).toEndWith("&& bun run native-analysis");
+		expect(scripts["native-analysis"]).toBe("bun tools/registry.ts --check && bun tools/budget.ts");
 		expect(read("size-limits.txt")).toBe(`${rawLimits}data/huge.txt 5001 baseline\n`);
 		expect(read("budget.txt")).toBe("src/planted.ts no-comments 1\n");
 		expect(read("oxlint-suppressions.json")).toContain('"no-debugger"');

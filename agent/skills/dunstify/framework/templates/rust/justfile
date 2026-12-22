@@ -1,8 +1,14 @@
 check:
     node tools/workspace.ts check
 
+dev:
+    node tools/workspace.ts dev
+
 gates:
     node tools/workspace.ts gates
+
+check-cold:
+    node tools/workspace.ts check:cold
 
 native-gates:
     sh tools/width.sh size-limits.txt src xtask/src
@@ -13,6 +19,9 @@ native-gates:
     cargo machete
     cargo deny --offline check
     cargo run --quiet --package xtask --bin registry -- --check
+    just native-analysis
+
+native-analysis:
     ast-grep scan --rule boundaries.yml src xtask
     ast-grep scan --rule no-comments.yml src xtask
     cargo clippy --workspace --all-targets -- -D warnings

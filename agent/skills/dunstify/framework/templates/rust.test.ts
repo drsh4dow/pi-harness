@@ -7,15 +7,13 @@ import { driftFixture } from "./budget-drift.ts";
 const fixtures = join(import.meta.dir, "fixtures", "rust");
 const sample = join(fixtures, "sample");
 const kit = join(import.meta.dir, "..", "scripts", "kit.ts");
-const cache = join(tmpdir(), "dunstify-rust-kit");
-const astGrep = join(cache, "ast-grep");
 const scratch = mkdtempSync(join(tmpdir(), "dunstify-rust-kit-"));
 const repo = join(scratch, "repo");
 const built = join(scratch, "built");
 const env = {
 	...process.env,
-	CARGO_TARGET_DIR: join(cache, "target"),
-	PATH: `${join(astGrep, "node_modules", ".bin")}:${process.env.PATH}`,
+	CARGO_TARGET_DIR: join(repo, "target"),
+	PATH: `${join(repo, "node_modules", ".bin")}:${process.env.PATH}`,
 };
 const rawSteps =
 	"    ast-grep scan --rule boundaries.yml src xtask\n    ast-grep scan --rule no-comments.yml src xtask\n    cargo clippy --workspace --all-targets -- -D warnings\n";
@@ -23,6 +21,9 @@ const budgetStep = "    cargo run --quiet --package xtask --bin budget\n";
 const budgetDependency = 'serde_json = "1.0.154"\n';
 const gateCases = [
 	"format_rejects_unformatted_code",
+	"refactoring_preserves_the_feature_contract",
+	"ownership_rejects_raw_handles_and_aliased_writers",
+	"ownership_keeps_the_client_signature_checked",
 	"the_ceiling_rejects_a_restriction_lint",
 	"types_reject_a_mismatched_type",
 	"visibility_rejects_a_path_past_an_edge_file",
@@ -45,16 +46,6 @@ const run = (command: string[], cwd: string) => {
 };
 
 const keptLines = (output: string) => output.split("\n").filter((line) => line.startsWith("kept "));
-
-beforeAll(() => {
-	if (existsSync(join(astGrep, "node_modules", ".bin", "ast-grep"))) return;
-	mkdirSync(astGrep, { recursive: true });
-	writeFileSync(
-		join(astGrep, "package.json"),
-		JSON.stringify({ dependencies: { "@ast-grep/cli": "0.51.3" }, trustedDependencies: ["@ast-grep/cli"] }),
-	);
-	expect(run(["bun", "install"], astGrep).code).toBe(0);
-});
 
 const kitOnSample = () => {
 	cpSync(sample, repo, { recursive: true });
@@ -81,8 +72,9 @@ const kitOnSample = () => {
 		writeFileSync(join(repo, file), text);
 	}
 	expect(holding()).toEqual([]);
-	expect(run(["bun", "install", "--ignore-scripts"], repo)).toMatchObject({ code: 0 });
-	expect(run(["cargo", "deny", "fetch"], repo)).toMatchObject({ code: 0 });
+	const prepared = run(["sh", "tools/prepare.sh"], repo);
+	expect(prepared.code, prepared.output).toBe(0);
+	expect(run(["ast-grep", "--version"], repo).output).toContain("0.51.3");
 	run(["git", "add", "-A"], repo);
 };
 
@@ -165,6 +157,8 @@ test(
 		expect(["budget.txt", "pins", "xtask/src/bin/budget.rs"].filter((file) => existsSync(join(repo, file)))).toEqual([]);
 		expect(read("justfile")).toBe(rawJustfile);
 		expect(read("xtask/Cargo.toml")).toBe(rawXtask.replace(budgetDependency, ""));
+		expect(run(["cargo", "generate-lockfile", "--offline"], repo).code).toBe(0);
+		expect(run(["sh", "tools/prepare.sh", "--offline"], repo).code).toBe(0);
 		expect(gates()).toMatchObject({ code: 0, output: expect.stringContaining("cargo clippy --workspace --all-targets -- -D warnings") });
 	},
 	{ timeout: 600_000 },

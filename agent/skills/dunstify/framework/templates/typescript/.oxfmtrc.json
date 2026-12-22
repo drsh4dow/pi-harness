@@ -1,5 +1,8 @@
 {
 	"$schema": "./node_modules/oxfmt/configuration_schema.json",
 	"useTabs": true,
+	"overrides": [
+		{ "files": ["tools/verify-workspace.ts"], "options": { "printWidth": 120, "tabWidth": 3 } }
+	],
 	"ignorePatterns": ["tools/oxlint/anti-slop/**", "tools/fixtures/**"]
 }

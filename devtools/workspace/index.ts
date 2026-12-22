@@ -16,7 +16,7 @@ import { git } from "#src/client/git/index.ts";
 import { closedInputs } from "./closure.ts";
 import { manifests, project, scripts, targets } from "./contract.ts";
 
-const manifest = /(?:^|\/)(?:package\.json|Cargo\.toml|pyproject\.toml|project\.json|nx\.json)$/u;
+const manifest = /(?:^|\/)(?:package\.json|Cargo\.toml|pyproject\.toml|project\.json|nx\.json|turbo\.json)$/u;
 const Package = Schema.Struct({ scripts: Schema.Record(Schema.String, Schema.String) });
 const Project = Schema.Struct({ root: Schema.String, targets: Schema.Record(Schema.String, Schema.Json) });
 

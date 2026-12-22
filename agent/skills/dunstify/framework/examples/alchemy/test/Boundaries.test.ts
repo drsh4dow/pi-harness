@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { cpSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -10,7 +10,7 @@ test("reject runtime crossings, session work at init and writes on a read-only c
 	try {
 		for (const path of ["package.json", "packages", "tsconfig.json", ".dependency-cruiser.json", "alchemy.run.ts"])
 			cpSync(join(root, path), join(cwd, path), { recursive: true });
-		symlinkSync(join(root, "node_modules"), join(cwd, "node_modules"), "dir");
+		cpSync(join(root, "node_modules"), join(cwd, "node_modules"), { recursive: true, verbatimSymlinks: true });
 		const run = (command: string, ...args: string[]) => {
 			const result = Bun.spawnSync([join(root, "node_modules/.bin", command), ...args], { cwd });
 			const diagnostics = result.stdout.toString() + result.stderr.toString();

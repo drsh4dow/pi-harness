@@ -14,7 +14,7 @@ Find the last accepted design in project history, `CODING_STANDARDS.md`, gate co
 
 ## 2. Compare and get approval
 
-Trace each in-scope rule from guidance and exemplars to actual paths, owners, imports, discovery and enforcement. Check what gates really scan, their negative fixtures, baseline counts and exception expiries. A green check alone can miss a disconnected gate. For Nx, compare the [workspace coverage](framework/adoption/nx.md#prove-coverage), native commands and CI entrypoints. Treat adopting Nx in a native-only repo as an upstream change, not drift.
+Trace each in-scope rule from guidance and exemplars to actual paths, owners, imports, discovery and enforcement. Check what gates really scan, their negative fixtures, baseline counts and exception expiries. A green check alone can miss a disconnected gate. For Turbo, compare the [workspace coverage](framework/adoption/turbo.md#prove-coverage), native commands and CI entrypoints. Treat adopting Turbo in a native-only repo as an upstream change, not drift.
 
 For known bases, compare the old version with both the target and the project. Include additions and removals. Map kit files to their adapted destinations (e.g. `scripts/markdown.sh` may live at `tools/markdown.sh`). For TypeScript updates involving Effect, compare the [project instructions](framework/adoption/effect.md#project-instructions) with the project's `AGENTS.md`, even if customized. Keep intentional local choices. Propose only applicable upstream changes not already present. Where edits overlap, show the conflict and recommend a resolution.
 

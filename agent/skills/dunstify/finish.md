@@ -16,7 +16,7 @@ Fold branches as they return, using step 5 for movers. Verify one home per real 
 
 Run [cold probes](references/probes.md). Assign exemplar faults to fresh movers and doc faults to fresh doc builders on the `gate` pass. If no builder's fix holds for a gate, record fault and probe diff under `## Waiting on you`.
 
-Only after every latest probe passes all five criteria, compare every pin on the tip again. Run finish and commit. [Verify restored native and project checks](framework/adoption/nx.md#prove-coverage) without baselines. On a fresh clone of that tip, install from lockfiles and repeat step 1's measurement with new roots and the full check as the only run. Require the check to exit 0 and save the after JSON.
+Only after every latest probe passes all five criteria, compare every pin on the tip again. Run finish and commit. [Verify restored native and project checks](framework/adoption/turbo.md#prove-coverage) without baselines. On a fresh clone of that tip, install from lockfiles and repeat step 1's measurement with new roots and the full check as the only run. Require the check to exit 0 and save the after JSON.
 
 Open remaining approved PRs only with user authorization. Report:
 

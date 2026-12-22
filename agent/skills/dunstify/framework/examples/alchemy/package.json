@@ -10,7 +10,14 @@
 	"scripts": {
 		"verify-workspace": "node tools/workspace.ts",
 		"gates": "node tools/workspace.ts gates",
-		"check": "node tools/workspace.ts check"
+		"check": "node tools/workspace.ts check",
+		"dev": "node tools/workspace.ts dev",
+		"check:cold": "node tools/workspace.ts check:cold",
+		"env:prepare": "sh tools/prepare.sh",
+		"typecheck": "tsc",
+		"boundaries": "depcruise packages alchemy.run.ts --output-type err-long",
+		"native-test": "bun test ./packages ./test",
+		"native-edit": "bun test ./packages/web ./test/Browser.test.ts ./test/Reserve.test.ts"
 	},
 	"dependencies": {
 		"@alchemy.run/ai": "2.0.0-beta.88",
@@ -29,24 +36,15 @@
 		"@types/react": "19.3.4",
 		"dependency-cruiser": "18.9.1",
 		"mysql2": "3.27.0",
-		"nx": "24.1.1",
 		"tailwindcss": "4.3.5",
-		"typescript": "7.0.2"
+		"turbo": "2.11.14",
+		"typescript": "7.0.2",
+		"zod": "4.6.7"
 	},
-	"nx": {
-		"includedScripts": [],
-		"targets": {
-			"gates": {
-				"command": "tsc && depcruise packages alchemy.run.ts --output-type err-long"
-			},
-			"check": {
-				"command": "bun test ./packages ./test",
-				"dependsOn": [
-					"gates"
-				]
-			}
-		}
+	"engines": {
+		"node": "26.15.1"
 	},
+	"packageManager": "bun@1.5.0",
 	"patchedDependencies": {
 		"@alchemy.run/domain@2.0.0-beta.88": "patches/@alchemy.run%2Fdomain@2.0.0-beta.88.patch",
 		"@alchemy.run/cloudflare@2.0.0-beta.88": "patches/@alchemy.run%2Fcloudflare@2.0.0-beta.88.patch",

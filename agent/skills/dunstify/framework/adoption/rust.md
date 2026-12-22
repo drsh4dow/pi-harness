@@ -8,7 +8,7 @@
 2. Merge manifests by hand. Add kit members and both lint tables to the [workspace manifest](../templates/rust/Cargo.toml); set `workspace = true` under `[lints]` in each member. Include `xtask` in Dockerfiles and builds listing members.
 3. [Fill](../templates/fixtures/rust/sample-fills.json) crate, features and file owner. Match `boundaries.yml` owner paths to `clippy.toml` functions. Even messages without placeholders (settings, clocks, scheduling, subprocesses) must name real client functions.
 4. Review the ledger with maintainers. `xtask` assumes approval to disable `question_mark_used`, `single_call_fn` and `unused_crate_dependencies`. Adapt code for any retained lints.
-5. At workspace root, run `npm install --ignore-scripts` with Node 26 for [workspace checks](nx.md). `just tools` installs pins via `cargo install --locked` and fetches the advisory database. On clean new projects, [finish](#baseline) removes the migration binary and `serde_json` dependency.
+5. At workspace root, run `sh tools/prepare.sh` for [workspace checks](turbo.md). `just tools` installs pins via `cargo install --locked` and fetches the advisory database. On clean new projects, [finish](#baseline) removes the migration binary and `serde_json` dependency.
 
 ## Source root and edge file
 
@@ -61,7 +61,7 @@ Give each Clippy `disallowed-methods`, `disallowed-types` and `disallowed-macros
 
 Clippy can't scope lists by path. To allow a type in the [notes file owner](../templates/fixtures/rust/sample/src/client/notes_file/store.rs):
 
-1. Isolate access in one file with `#![expect(clippy::disallowed_types, reason = "...")]`. Allow its path under `lint-levels-live-in-cargo-toml` in `boundaries.yml`.
+1. Use `#[expect(clippy::disallowed_types, reason = "...")]` on the statement that opens the resource inside the owner operation. Keep signatures and re-exports checked. Allow its path under `lint-levels-live-in-cargo-toml` in `boundaries.yml`.
 2. Check unrelated APIs: the attribute covers **every** entry of that lint. `unfulfilled_lint_expectations` catches stale expectations.
 3. For temporary [exceptions](../SPECIFICATION.md#exceptions-and-suppressions), use a YAML block list for `ignores`. Put reason, approval and `until YYYY-MM-DD` beside the exact path for `expiry.sh`.
 

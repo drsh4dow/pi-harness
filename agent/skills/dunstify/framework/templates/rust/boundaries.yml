@@ -34,6 +34,18 @@ files: ["**/src/features/**", "**/src/client/**", "**/src/primitives/**"]
 ignores: ["**/src/features/mod.rs", "**/src/client/mod.rs", "**/src/primitives/mod.rs"]
 rule: { kind: mod_item, has: { kind: visibility_modifier } }
 ---
+id: client-exceptions-stay-inside-operations
+language: Rust
+severity: error
+message: "Put #[expect] on the statement that uses the banned API. Keep client signatures and re-exports checked."
+files: ["**/src/client/**"]
+rule:
+  kind: attribute
+  regex: '\b(allow|expect|warn|deny|forbid)\s*\('
+  any:
+    - inside: { kind: inner_attribute_item }
+    - not: { inside: { kind: block, stopBy: end } }
+---
 id: lint-levels-live-in-cargo-toml
 language: Rust
 severity: error

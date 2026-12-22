@@ -4,10 +4,10 @@
 
 Choose [TypeScript](typescript.md), [Python](python.md) or [Rust](rust.md). The [kit mapping](../SPECIFICATION.md#shipped-kit-mapping) lists tools and files per [gate](../SPECIFICATION.md#core-and-optional-gates). For [another language](other.md), start with a small real project.
 
-1. **Before installing**, compare project and kit commands on real source. Map [workspace projects](nx.md#map-the-work) and verify file, plugin and runtime coverage: import checks can pass on zero modules.
+1. **Before installing**, compare project and kit commands on real source. Map [workspace projects](turbo.md#map-the-work) and verify file, plugin and runtime coverage: import checks can pass on zero modules.
 2. **Before migrating**, [pin observable outputs](pins.md). Format separately with the kit's pinned formatter and commit before structural edits.
 3. **Apply a kit in a clean worktree.** Set `$DUNST` to the absolute path of a standalone snapshot or installed Dunstify skill's `framework/`. Run [`kit.ts`](../scripts/kit.ts) with `python`, `rust` or `typescript`, e.g. `bun "$DUNST/scripts/kit.ts" python /path/to/repo`.
-4. **Review every `kept` line.** Regenerate kept registries; merge other kept files by hand, including `node_modules/` and `.nx/` in `.gitignore`. Fill placeholders and run gate tests to catch omissions.
+4. **Review every `kept` line.** Regenerate kept registries; merge other kept files by hand, including `node_modules/` and `.turbo/` and `.dunst/` in `.gitignore`. Fill placeholders and run gate tests to catch omissions.
 5. **Build one working example** per recurring layout noun before moving the rest. Track existing violations in a [baseline](#the-baseline).
 
 ## The ceiling
@@ -62,6 +62,6 @@ Follow the [baseline lifecycle](../SPECIFICATION.md#adoption-mechanisms) for [Ty
 
 ## The check command
 
-Use the [verified workspace commands](nx.md#run-from-the-git-root). Run local gates cheapest first, then project tests including gate fixtures. Separate slow optional CI jobs. For browser apps, see [UI properties](ui.md#ui-properties).
+Use the [verified workspace commands](turbo.md#run-from-the-git-root). Run local gates cheapest first, then project tests including gate fixtures. Separate slow optional CI jobs. For browser apps, see [UI properties](ui.md#ui-properties).
 
 For [Test value](../SPECIFICATION.md#testing), mutate changed source files. Repeat without each new test in turn, using identical mutants. Compare killed IDs, not scores or exit codes. No lost kills means the test caught no otherwise missed mutant. Measure runtime before requiring the job.
