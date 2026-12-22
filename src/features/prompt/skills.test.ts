@@ -43,7 +43,7 @@ test("Pi discovers every shipped skill and lists exactly the skills with trigger
 			const shown = Arr.map([...rows], (row) => row.groups?.["name"] ?? "");
 
 			expect(diagnostics).toEqual([]);
-			expect(listed).toHaveLength(35);
+			expect(listed).toHaveLength(36);
 			expect(Arr.sort(names, Str.Order)).toEqual(Arr.sort([...listed, ...explicit], Str.Order));
 			expect(Arr.sort(shown, Str.Order)).toEqual(listed);
 		}),
