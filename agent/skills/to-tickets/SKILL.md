@@ -1,121 +1,52 @@
 ---
 name: to-tickets
-description: Break a plan, spec, or the current conversation into a set of tracer-bullet tickets, each declaring its blocking edges, published to the configured tracker (edges as text in one file per ticket locally, or native blocking links on a real tracker).
+description: Use when the user asks to turn a plan, spec, or conversation into one or more handoff tickets. Excludes standalone bug reports.
 ---
 
-# To Tickets
+# Hand off agreed outcomes
 
-Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.
+Approval of the breakdown authorizes drafts only. Implementation needs its own request.
 
-Read [writing good tickets](../writing-good-tickets/SKILL.md) before proposing the split. Each ticket needs a standalone outcome and a way to verify it. Follow that guide for tracker conventions, template selection and checks.
+Before proposing tickets, read [writing good tickets](../writing-good-tickets/SKILL.md) for tracker conventions, templates, titles, evidence, body format, checks, and publication. Use the rules below for scope and acceptance.
 
-## Process
+## 1. Recover the agreement
 
-### 1. Gather context
+Start with the conversation. Read any supplied plan, spec, or issue in full, including comments. Check the project for facts the handoff depends on.
 
-Work from whatever is already in the conversation context. If the user passes a reference (a spec path, an issue number or URL) as an argument, fetch it and read its full body and comments.
+Write for someone who missed the discussion. Preserve who needs what, why it matters, the evidence, non-goals, and binding constraints. Give each agreed outcome a **Done when** check with a setup, action, and exact observable result.
 
-### 2. Explore the codebase (optional)
+What explicit requirement or verified contract would a different approach break? Preserve that constraint, even if technical. If none, treat the approach and its rationale as advice. An experiment belongs in acceptance only if the user requested it as a deliverable.
 
-If you have not already explored the codebase, do so to understand the current state of the code. Ticket titles and descriptions should use the project's domain glossary vocabulary.
+Tell the recipient they can revise the design, rationale, tests, sequence, and grouping of work as evidence changes. Ask them to report material changes and why. If a discovery would change the agreement, have them bring the evidence and proposed change back for approval first.
 
-Look for opportunities to prefactor the code to make the implementation easier. "Make the change easy, then make the easy change."
+## 2. Propose the handoff
 
-### 3. Draft vertical slices
+Keep one end-to-end outcome together, however many sessions or PRs it takes. Split when someone can accept or own a distinct result separately.
 
-Break the work into **tracer bullet** tickets.
+If the agreed journey crosses tickets, give the receiving ticket an end-to-end check. For example, save a new address and select that same address at checkout. A preloaded address or separate checks of the two steps cannot prove the handoff.
 
-<vertical-slice-rules>
+A blocks B only if accepting B requires A's result. Name that result. This dependency alone does not restrict when work on B can start. Keep only direct blockers. Shared code and preferred order do not count.
 
-- Each slice cuts a narrow but COMPLETE path through every layer (schema, API, UI, tests): vertical, NOT a horizontal slice of one layer
-- A completed slice is demoable or verifiable on its own
-- Each slice is sized to fit in a single fresh context window
-- Any prefactoring should be done first
+Propose only outcomes you can describe and check without guessing. Keep unresolved work with its goal in the proposal and any related ticket. Name the missing fact or decision, what it affects, and when to revisit it. Resolve product choices that prevent acceptance before filing the affected ticket. Leave technical unknowns with the recipient.
 
-</vertical-slice-rules>
+Show the numbered proposal, blockers first. Give each ticket an ID, a title, an outcome, and acceptance checks. List direct blockers by ID with reasons, or `none`.
 
-Give each ticket its **blocking edges**: the other tickets that must complete before it can start. A ticket with no blockers can start immediately. Set aside work that still needs a product decision. Drop edges based only on shared code, preferred order or a dependency already required through another blocker.
+Workers return proposals to the primary. The primary asks the user to approve the handoff scope, ticket grouping, and any direct dependencies. Spec approval does not count. Wait for explicit approval of the breakdown before writing any files, even for one ticket. If the breakdown changes, get approval again before writing. Replanning implementation within the agreement needs no approval.
 
-**Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand-contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all block a final integrate-and-verify ticket; green is promised only there.
+## 3. Check the approved drafts
 
-### 4. Quiz the user
+Use the state folder the primary selected. If it or a required template is unavailable, report the gap and stop.
 
-Present the proposed breakdown as a numbered list, blockers first, with IDs such as `01-column`. For each ticket, show:
+Keep titles separate. Write one `NN-slug.md` per ticket, starting at `01` in dependency order. Prefix each local body with exactly one line like `Blocked by: none` or `Blocked by: 01-save`.
 
-- **Title**: short descriptive name (`area: symptom`)
-- **Blocked by**: which other tickets (if any) must complete first and why
-- **What it delivers**: the end-to-end behaviour this ticket makes work
-
-Ask the user:
-
-- Does the granularity feel right? (too coarse / too fine)
-- Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it?
-- Should any tickets be merged or split further?
-
-Iterate until the user approves the breakdown. Spec approval does not count. Write no files before approval. A worker returns the proposal to the primary.
-
-### 5. Draft the approved tickets
-
-**Local files** `→` write one file per ticket under the state folder the primary selected (`<NN>-<slug>.md`), numbered from `01` in dependency order (blockers first). If the folder or a required template is unavailable, report the gap and stop. Keep the title outside the body. Use the per-ticket file template below when the project has none: one ticket per file, never a single combined file.
-
-Start each local body with exactly one line like `Blocked by: none` or `Blocked by: 01-column, 02-filter`. Run all three writing good tickets checks per body, including `check-body.ts` with the title and any applicable template.
-
-Run [the blocker check](scripts/check-blockers.ts) from this skill's directory on exactly the approved files in numbered order:
+Run all three body checks on each draft, including `check-body.ts` with the title and any applicable template. Run [the blocker check](scripts/check-blockers.ts) from this skill's directory on exactly the approved files in numbered order:
 
 ```sh
-bun scripts/check-blockers.ts "$folder/01-column.md" "$folder/02-filter.md"
+bun scripts/check-blockers.ts "$folder/01-save.md" "$folder/02-checkout.md"
 ```
 
-Each blocker must be an earlier file. This rules out missing blockers and cycles. Compare each remaining edge with its approved reason. Fix errors and rerun the checks. If the breakdown changes, get approval again before rewriting.
+Compare each dependency with its approved reason. Fix errors and rerun the affected checks. Return titles, paths, blockers, reasons, evidence, and check results. Never create a local tracker or assign labels. Workers stop here.
 
-Return titles, draft paths, blockers, reasons and check results. Workers stop here. Never create a local tracker or assign labels. Approval to draft does not grant publication.
+## 4. Publish only with separate permission
 
-### 6. Publish the tickets to the configured tracker
-
-Only the primary with a publication grant in this session may publish. Follow writing good tickets for duplicates and read-back diffs. Replace local IDs with tracker relationships and check the final bodies before sending.
-
-**A real issue tracker (GitHub, Linear, …)** `→` publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking relationship where it has one; otherwise set each ticket's "Blocked by" to the blocking issues.
-
-Work the **frontier**: any ticket whose blockers are all done. For a purely linear chain that means top to bottom.
-
-Do NOT close or modify any parent issue.
-
-<local-ticket-template>
-
-Blocked by: none
-
-## Problem
-
-The problem, evidence and steps to reproduce.
-
-## Done when
-
-**What to build:** the end-to-end behaviour this ticket makes work, from the user's perspective, not a layer-by-layer implementation list.
-
-- [ ] **Acceptance criterion 1.** Check: setup, action and exact result.
-- [ ] **Acceptance criterion 2.** Check: setup, action and exact result.
-
-</local-ticket-template>
-
-<issue-template>
-
-## Problem
-
-The problem, evidence and steps to reproduce.
-
-## Done when
-
-The end-to-end behaviour this ticket makes work, from the user's perspective, not layer-by-layer implementation.
-
-- [ ] **Criterion 1.** Check: setup, action and exact result.
-- [ ] **Criterion 2.** Check: setup, action and exact result.
-
-## Context
-
-**Parent (optional)**: The parent issue's title followed by its reference on the tracker.
-
-**Blocked by**: A reference to each blocking ticket, or "None (can start immediately)". Omit this line when blockers were set as native edges.
-
-</issue-template>
-
-In either form, avoid specific file paths or code snippets: they go stale fast. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
+Only the primary with a publication grant in this session may publish. Check for duplicates. Publish in dependency order. Replace local IDs with native blocking relationships where available, otherwise use tracker references in the body. Check final bodies before sending. Read back and compare each stored title and body with the checked draft. Leave the parent issue untouched.
