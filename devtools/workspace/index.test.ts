@@ -95,13 +95,13 @@ test.each(["gates", "check"])("%s checks untracked and deleted manifests before 
 			expect(added.stderr).toContain('Unexpected manifest: expected [], got ["other/project.json"]');
 
 			yield* fs.remove(extra);
-			yield* fs.remove(`${cwd}/agent/skills/dunstify/framework/nx.json`);
+			yield* fs.remove(`${cwd}/agent/skills/dunstify/framework/examples/alchemy/turbo.json`);
 
 			const removed = yield* execute(task);
 
 			expect(removed.code).not.toBe(0);
 			expect(removed.stderr).toContain(
-				'Missing manifest: expected [], got ["agent/skills/dunstify/framework/nx.json"]',
+				'Missing manifest: expected [], got ["agent/skills/dunstify/framework/examples/alchemy/turbo.json"]',
 			);
 
 			yield* expectRuns("");

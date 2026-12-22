@@ -1,6 +1,6 @@
 # <fill-repo-name>
 
-Use Node 26 and `bun install`.
+Run `sh tools/prepare.sh` once, or add `--offline` in a linked worktree. Use `bun run dev` while editing.
 
 `bun run check` must exit 0 before commits. `bun run gates` skips tests.
 

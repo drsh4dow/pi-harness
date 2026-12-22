@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,7 +9,7 @@ const sample = join(fixtures, "sample");
 const fills: Record<string, string> = JSON.parse(readFileSync(join(fixtures, "sample-fills.json"), "utf8"));
 const kit = join(import.meta.dir, "..", "scripts", "kit.ts");
 const placeholder = "<fill-[a-z-]+>";
-const passed = expect.stringMatching(/^\d+ passed in /mu);
+const passed = expect.stringMatching(/^native-test: [1-9]\d* passed in /mu);
 const baselineFiles = ["budget.txt", ".basedpyright/baseline.json", ".importlinter", "size-limits.txt"];
 const scratch = mkdtempSync(join(tmpdir(), "dunstify-kit-python-"));
 const repo = join(scratch, "repo");
@@ -46,9 +46,9 @@ const kitOnSample = () => {
 	expect(again).not.toMatch(/^copied /mu);
 	expect(keptLines(again)).toEqual(keptLines(install.output));
 
-	expect(run(["bun", "install", "--ignore-scripts"], repo)).toMatchObject({ code: 0 });
 	fill();
-	expect(run(["uv", "sync", "--quiet"], repo).code).toBe(0);
+	const prepared = run(["sh", "tools/prepare.sh"], repo);
+	expect(prepared.code, prepared.output).toBe(0);
 	run(["git", "add", "-A"], repo);
 };
 
@@ -73,6 +73,60 @@ test(
 	},
 	{ timeout: 240_000 },
 );
+
+describe("the tally client with a SQLite owner", () => {
+	beforeEach(() => {
+		rmSync(join(repo, "src/app/client/tallies"), { recursive: true });
+		cpSync(join(fixtures, "refactored"), repo, { recursive: true });
+		expect(run(["git", "add", "-A"], repo).code).toBe(0);
+	});
+
+	test(
+		"a private rename, pure extraction, import reorder and replacement store preserve the command",
+		() => {
+			expect(run(["make", "check"], repo)).toMatchObject({ code: 0, output: passed });
+		},
+		{ timeout: 240_000 },
+	);
+
+	test("Ruff rejects a second writer even with an aliased constructor", () => {
+		const writer = "src/app/features/tally/_reset.py";
+		writeFileSync(join(repo, writer), 'from sqlite3 import connect as open_db\n\nwith open_db("tallies.db") as db:\n    _ = db.execute("DELETE FROM votes")\n');
+		expect(run(["uv", "run", "ruff", "check", writer, "--output-format", "concise"], repo)).toMatchObject({
+			code: 1,
+			output: expect.stringContaining("TID251 `sqlite3` is banned: Call app.client.db.query."),
+		});
+	});
+
+	test("a peer feature must import tally through its package", () => {
+		const report = join(repo, "src/app/features/report");
+		mkdirSync(report);
+		const edge = join(report, "__init__.py");
+		writeFileSync(edge, 'from app.features.tally import command\n\n__all__ = ["command"]\n');
+		expect(run(["uv", "run", "lint-imports"], repo).code).toBe(0);
+		writeFileSync(edge, 'from app.features.tally._command import command\n\n__all__ = ["command"]\n');
+		expect(run(["uv", "run", "lint-imports"], repo)).toMatchObject({
+			code: 1,
+			output: expect.stringContaining("app.features.report -> app.features.tally._command"),
+		});
+	});
+
+	test("the database edge cannot re-export its owner's driver", () => {
+		writeFileSync(join(repo, "src/app/client/db/__init__.py"), 'from app.client.db._query import query, sqlite3 as driver\n\n__all__ = ["driver", "query"]\n');
+		expect(run(["uv", "run", "pytest", "-q", "tests/test_owner.py"], repo)).toMatchObject({
+			code: 1,
+			output: expect.stringContaining("FAILED tests/test_owner.py::test_public_database_operations"),
+		});
+	});
+
+	test("a returned database connection violates the counter protocol", () => {
+		writeFileSync(join(repo, "src/app/client/db/_query.py"), 'import sqlite3\n\n\ndef query(name: str) -> sqlite3.Connection:\n    return sqlite3.connect(name)\n');
+		expect(run(["uv", "run", "basedpyright", "tests/test_owner.py"], repo)).toMatchObject({
+			code: 1,
+			output: expect.stringMatching(/Connection.*_Counter[\s\S]*reportArgumentType/u),
+		});
+	});
+});
 
 test("a narrowed naming gate fails preflight even if there are no offending imports", () => {
 	const file = join(repo, "Makefile");

@@ -1,6 +1,6 @@
 # <fill-repo-name>
 
-Run `uv sync`. With `nx.json`, use Node 26 and `npm install --ignore-scripts`.
+Run `sh tools/prepare.sh` once, or add `--offline` in a linked worktree. Use `make dev` while editing.
 
 `make check` must exit 0 before commits. `make gates` skips tests.
 

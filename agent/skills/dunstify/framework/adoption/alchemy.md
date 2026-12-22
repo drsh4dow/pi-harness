@@ -4,10 +4,10 @@ For new TypeScript applications using Effect, propose `alchemy`, `@alchemy.run/d
 
 ## Run the reference
 
-Copy [examples/alchemy](../examples/alchemy/) to scratch. From the copy with Bun 1.4.5 and Node 26:
+Copy [examples/alchemy](../examples/alchemy/) to scratch. From the copy with Bun 1.5.0 and Node 26:
 
 ```sh
-bun install --frozen-lockfile --ignore-scripts
+sh tools/prepare.sh
 bun run check
 ```
 

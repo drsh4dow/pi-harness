@@ -115,11 +115,13 @@ For non-atomic writes (e.g. in-place rewrites), the owner routes **all reads and
 
 ### Core and optional gates
 
-**MUST.** Expose `gates` (local checks cheapest first, no tests) and `check` (`gates` then the test suite).
+**MUST.** A linked worktree can start work offline after primary preparation. Share immutable stores and reviewed results. Isolate installations, build output and temporary state. Verify the selected runtime, dependency pins and actual source and test discovery before handoff.
+
+**MUST.** Expose `dev` for edits and affected dependents, `gates` for local checks without tests, `check` for gates then tests, and `check:cold` for the same work without task reuse. Fall back to full checks on uncertain selection.
 
 **MUST.** Cover every independently checkable unit with named gates and tests. Verify coverage independently of the task graph. Reject missing work, changed commands, broken prerequisites and unreviewed caching before dispatch. Keep coverage and aggregates uncached. Cache only tasks proven deterministic across worktrees.
 
-**Default binding:** [Nx](adoption/nx.md) in development dependencies for every size and language. Only explicit user approval permits a native-only runner with equivalent coverage.
+**Default binding:** [Turbo](adoption/turbo.md) in development dependencies for every size and language. Only explicit user approval permits a native-only runner with equivalent coverage.
 
 - **Required locally:** Format (matches formatter), Types (strictest mode), Boundaries (runtime, layer, cycle and edge rules), Bans (all spellings), Reserved files (generated registry current). Tests must pass in `check` only.
 - **SHOULD pass locally:** [Lint ceiling](#lint-ceiling-and-ledger), [Comments and Markdown](#subtraction), [File size and Width](#bounded-context), [Expiry](#exceptions-and-suppressions).
@@ -183,7 +185,7 @@ Keep adoption tools outside runtime code and independent of agent orchestrators.
 
 ## Shipped kit mapping
 
-Each kit defines one `app` project. The public commands verify the workspace before Nx runs native tools, including the four scripts in `tools/`. Conformance tests run against `templates/fixtures/<language>/sample/`.
+Each kit defines one root project, `//`. The public commands verify the workspace before Turbo runs native tools, including the four scripts in `tools/`. Conformance tests run against `templates/fixtures/<language>/sample/`.
 
 ### TypeScript
 
@@ -232,6 +234,6 @@ Each kit defines one `app` project. The public commands verify the workspace bef
 8. Install the [four portable scripts](#core-and-optional-gates) in `tools/`. Add `size-limits.txt` and `markdown-paths.txt`. Run `expiry.sh` on `size-limits.txt` and every exception config; run `markdown.sh` from the root.
 9. Check [dead code](#subtraction) only with a documented zero-false-positive guarantee.
 10.   Verify each gate rejects a negative fixture with the expected message.
-11.   Prove [workspace coverage](adoption/nx.md#prove-coverage) through `gates` and `check`.
+11.   Prove [workspace coverage](adoption/turbo.md#prove-coverage) through `gates` and `check`.
 12.   For legacy repositories, add [monotonic baselines](#adoption-mechanisms).
 13.   Run one cold-agent probe per recurring layout role. Fix gate, message or exemplar faults exposed by the [five criteria](#adoption-mechanisms).

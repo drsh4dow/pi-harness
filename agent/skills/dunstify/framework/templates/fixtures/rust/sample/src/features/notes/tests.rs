@@ -1,6 +1,20 @@
+use std::io::ErrorKind;
 use std::{env, fs, process};
 
 use super::{add, list};
+
+#[test]
+fn a_missing_notebook_is_empty_but_a_missing_parent_prevents_writes() {
+    let path = env::temp_dir()
+        .join(format!("missing-notes-{}", process::id()))
+        .join("notes.txt");
+    assert_eq!(list(&path).ok(), Some(Vec::new()), "no notes yet");
+    assert_eq!(
+        add(&path, "buy milk").err().map(|error| error.kind()),
+        Some(ErrorKind::NotFound),
+        "the caller must see the write failure"
+    );
+}
 
 #[test]
 fn notes_come_back_numbered_on_one_line_each_in_the_order_added() {

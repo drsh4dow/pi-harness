@@ -118,6 +118,12 @@ GATES = (
         files=tree("layers"),
     ),
     Gate(
+        name="features cannot reach back into the registry",
+        command=tool("lint-imports"),
+        messages=("app.features is not allowed to import app.registry",),
+        files=tree("registry"),
+    ),
+    Gate(
         name="the naming gate rejects a plain name inside a feature",
         command=naming_gate(),
         messages=(NAMING,),

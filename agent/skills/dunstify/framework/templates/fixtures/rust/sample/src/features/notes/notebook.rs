@@ -10,8 +10,9 @@ pub(crate) fn add(path: &Path, words: &str) -> io::Result<()> {
 
 pub(crate) fn list(path: &Path) -> io::Result<Vec<String>> {
     let notes = notes_file::read_all(path)?;
-    Ok((1..=usize::MAX)
-        .zip(notes)
-        .map(|(number, note)| format!("{number}. {note}"))
-        .collect())
+    Ok((1..=usize::MAX).zip(notes).map(numbered).collect())
+}
+
+fn numbered((number, note): (usize, String)) -> String {
+    format!("{number}. {note}")
 }

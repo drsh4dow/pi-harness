@@ -2,7 +2,7 @@
 
 `just check` runs gates then tests. `just gates` skips tests. `[workspace.lints]` in `Cargo.toml` lists disabled lints with reasons.
 
-Both commands verify workspace coverage before running Nx. Raw Nx skips this check. For new projects or manifests, review `package.json` and `tools/workspace.ts` together. Run `node tools/workspace.ts` to verify without running tasks.
+The public commands compare the Turbo plan with `tools/workspace.ts` before dispatch. Review it alongside `package.json` and `turbo.json` when projects or checks change. Run `node tools/workspace.ts` to inspect coverage. Use `just check-cold` to bypass task reuse.
 
 ## Layout map
 
@@ -42,7 +42,7 @@ Add `src/features/<name>/mod.rs` with declarations and re-exports. Run `cargo ru
 
 ## Bans
 
-Each `clippy.toml` ban names a replacement function. Give each owner one file: `#![expect(clippy::disallowed_types, reason = "...")]` (or `disallowed_methods` or `disallowed_macros`) exempts the whole file from **every** ban of that lint. Put the attribute first and list the file under `ignores` for `lint-levels-live-in-cargo-toml` in `boundaries.yml`. `xtask/clippy.toml` omits bans because tooling runs commands and writes files.
+Name the replacement in each `clippy.toml` ban. Use `#[expect(clippy::disallowed_types, reason = "...")]` only on the owner statement that needs it. Keep public signatures, re-exports and other methods checked. List the owner file in `boundaries.yml` for the lint-level rule.
 
 ## Rules and their gates
 

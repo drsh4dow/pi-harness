@@ -1,9 +1,13 @@
 import cloudflare from "@cloudflare/oxlint-config";
-import { matchesGlob } from "node:path";
+import { existsSync } from "node:fs";
+import { join, matchesGlob } from "node:path";
+import { isPrivateIdentifier, isPropertyDeclaration } from "typescript/unstable/ast/is";
+import { API, ModifierFlags, SignatureKind } from "typescript/unstable/sync";
+import type { Checker, Type } from "typescript/unstable/sync";
 import { defineConfig } from "oxlint";
 import type { DummyRule, DummyRuleMap, OxlintOverride } from "oxlint";
 
-import { bans } from "./tools/bans.ts";
+import { bans, store, storeEdge } from "./tools/bans.ts";
 import type { Ban } from "./tools/bans.ts";
 
 type Reasons = Readonly<Record<string, string>>;
@@ -180,6 +184,101 @@ const exempt = (exemption: Exemption): OxlintOverride => ({
 	},
 });
 
+const isHandle = (type: Type): boolean => {
+	const symbol = type.getSymbol();
+	const origin = symbol?.getParent()?.name ?? symbol?.name;
+
+	if (origin === '"bun"') {
+		return ["BunFile", "FileSink", "SQL", "file", "sql", "write"].includes(symbol?.name ?? "");
+	}
+
+	return store.imports.some(([source]) => source !== "bun" && origin === JSON.stringify(source));
+};
+
+const exposesHandle = (checker: Checker, root: Type): boolean => {
+	const seen = new Set<number>();
+
+	const visit = (type: Type | undefined): boolean => {
+		if (!type || seen.has(type.id)) {
+			return false;
+		}
+
+		seen.add(type.id);
+
+		if (isHandle(type)) {
+			return true;
+		}
+
+		if (type.isUnionType() || type.isIntersectionType()) {
+			return type.getTypes().some(visit);
+		}
+
+		if (type.isTypeReference() && checker.getTypeArguments(type).some(visit)) {
+			return true;
+		}
+
+		if (
+			checker
+				.getSignaturesOfType(type, SignatureKind.Call)
+				.some((signature) => visit(checker.getReturnTypeOfSignature(signature)))
+		) {
+			return true;
+		}
+
+		const local = type
+			.getSymbol()
+			?.declarations.some(({ path }) => path.startsWith(join(import.meta.dirname, "src") + "/"));
+
+		if (!local) return false;
+
+		return checker.getPropertiesOfType(type).some((field) => {
+			const declaration = field.valueDeclaration?.resolve();
+			if (declaration && isPropertyDeclaration(declaration)) {
+				if (
+					isPrivateIdentifier(declaration.name) ||
+					declaration.modifierFlags & (ModifierFlags.Private | ModifierFlags.Protected)
+				)
+					return false;
+			}
+
+			return visit(checker.getTypeOfSymbol(field));
+		});
+	};
+
+	return visit(root);
+};
+
+const escapedExports = (cwd: string, filename: string): Array<string> => {
+	const api = new API({ cwd });
+
+	try {
+		const config = join(cwd, "tsconfig.json");
+		const project = api.updateSnapshot({ openProjects: [config] }).getProject(config);
+		const file = project?.program.getSourceFile(filename);
+		const moduleSymbol = file && project?.checker.getSymbolAtLocation(file);
+
+		if (!project || !moduleSymbol) {
+			throw new Error(`Cannot inspect exports of ${filename} in ${config}`);
+		}
+
+		const { checker } = project;
+
+		return checker
+			.getExportsOfModule(moduleSymbol)
+			.filter((member) => {
+				const type = checker.getTypeOfSymbol(member);
+
+				return type && exposesHandle(checker, type);
+			})
+			.map((member) => member.name);
+	} finally {
+		api.close();
+	}
+};
+
+const edge = join(import.meta.dirname, storeEdge);
+const leaked = existsSync(edge) ? escapedExports(import.meta.dirname, edge) : [];
+
 const banOverrides: readonly OxlintOverride[] = [
 	{ files: sourceFiles, rules: restrictions(bans) },
 	...bans.map((ban) =>
@@ -212,7 +311,10 @@ export default defineConfig({
 		"tools/oxlint/anti-slop/**",
 		...ignorePaths,
 	],
-	jsPlugins: antiSlop.map(({ name, specifier }) => ({ name, specifier })),
+	jsPlugins: [
+		...antiSlop.map(({ name, specifier }) => ({ name, specifier })),
+		{ name: "ownership", specifier: "./tools/bans.ts" },
+	],
 	options: { reportUnusedDisableDirectives: "error", typeAware: true, typeCheck: true },
 	overrides: [
 		{
@@ -221,6 +323,12 @@ export default defineConfig({
 		},
 		{ files: testFiles, plugins: ["jest"] },
 		...banOverrides,
+		{
+			files: [storeEdge],
+			rules: { "ownership/no-store-handle": leaked.length ? ["error", leaked.join(", ")] : "off" },
+		},
+		// Oxlint loads a JS plugin through its default export.
+		{ files: ["tools/bans.ts"], rules: { "import/no-default-export": "off" } },
 	],
 	plugins: [
 		"eslint",

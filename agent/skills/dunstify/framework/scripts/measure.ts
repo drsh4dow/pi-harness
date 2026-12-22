@@ -5,6 +5,8 @@ import { basename, join, posix } from "node:path";
 import { parseArgs } from "node:util";
 
 import type { JavaScriptLoader } from "bun";
+import { env, frameworkVersion, git, revision, visibleFiles } from "./survey/repo.ts";
+import { inventory } from "./survey/inventory.ts";
 
 type Options = { repo: string; roots: string[]; ceiling: Ceiling | undefined; commands: string[] };
 type Ceiling = { dir: string; config: string };
@@ -100,29 +102,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isDirectory = (path: string) => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
 
-const repoEnv = (): NodeJS.ProcessEnv => {
-	const localVars = spawnSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).stdout.split("\n");
-	const env = { ...process.env };
-	for (const name of localVars) {
-		delete env[name];
-	}
-	return env;
-};
-
-const env = repoEnv();
-
-const git = (repo: string, args: string[]) => {
-	const run = spawnSync("git", ["--literal-pathspecs", ...args], {
-		cwd: repo,
-		env,
-		encoding: "utf8",
-		maxBuffer: 1 << 28,
-	});
-	const noMatch = args[0] === "grep" && run.status === 1;
-	if (run.status !== 0 && !noMatch) throw new Error(`git ${args.join(" ")} failed in ${repo}: ${run.stderr}`);
-	return run.stdout;
-};
-
 const parseFlags = (argv: string[]) => {
 	try {
 		return parseArgs({
@@ -165,13 +144,6 @@ const parseCeiling = (dir: string): Ceiling => {
 		throw new UsageError(`${dir} needs a package.json and one of ${ceilingConfigs.join(", ")}.`);
 	}
 	return { dir, config };
-};
-
-const visibleFiles = (repo: string, roots: string[]) => {
-	const listed = git(repo, ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...roots]).split(
-		"\0",
-	);
-	return [...new Set(listed)].filter((path) => path !== "" && existsSync(join(repo, path)));
 };
 
 const rootOf = (roots: string[], path: string) => roots.find((root) => root === "." || path.startsWith(`${root}/`));
@@ -527,7 +499,9 @@ const lintOnce = (options: Options, scratch: string, config: string) => {
 		maxBuffer: 1 << 28,
 	});
 	if (run.status !== 0 && run.status !== 1) throw new Error(`oxlint exited ${String(run.status)}: ${run.stderr}`);
-	return parseRuleCounts(run.stdout);
+	const counts = parseRuleCounts(run.stdout);
+	if (run.status !== 0 && !counts.size) throw new Error(`oxlint failed without diagnostics: ${run.stderr}`);
+	return counts;
 };
 
 const compareRuns = (first: RuleCounts, second: RuleCounts) => {
@@ -569,6 +543,7 @@ const runCommand = (repo: string, command: string): Run => {
 };
 
 const measure = (options: Options) => {
+	const start = hasHead(options.repo) ? revision(options.repo) : null;
 	const files = visibleFiles(options.repo, options.roots);
 	const sources = readSources(options.repo, options.roots, files);
 	const ceiling =
@@ -579,6 +554,9 @@ const measure = (options: Options) => {
 	const importEdges = measureImportEdges(options.repo, sources, python);
 	const sourceLines = sumLines(sources.filter((source) => !source.isTest));
 	return {
+		revision: start,
+		framework: frameworkVersion(),
+		inventory: inventory(options.repo, options.roots, sources),
 		roots: options.roots,
 		sourceLines,
 		modules: measureModules(options.repo, sources),
@@ -606,7 +584,13 @@ const main = () => {
 		process.stderr.write(`${error.message} ${usage}\n`);
 		process.exit(2);
 	}
-	process.stdout.write(`${JSON.stringify(measure(options), null, 2)}\n`);
+	const result = measure(options);
+	if (result.revision?.clean) {
+		const end = revision(options.repo);
+		if (!end.clean || end.commit !== result.revision.commit) throw new Error("Repository changed during measurement");
+	}
+	process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+	if (result.runs.some((run) => run.exitCode !== 0)) process.exitCode = 1;
 };
 
 main();

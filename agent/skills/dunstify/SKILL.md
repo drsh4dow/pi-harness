@@ -27,8 +27,8 @@ Use bundled scripts and templates, `$DUNST/SPECIFICATION.md` for requirements, `
 ## Run the chosen workflow
 
 - Give readers and builders their role file, step inputs and absolute `facts.md` path. Have them read it first and resolve `$DUNST` from it. Send cold probes only their prescribed prompt.
-- Start independent readers together. No project builds, tests or checks by readers. Verify each checklist item's evidence before accepting work.
+- Before the first dispatch and at each new wave, read [Survey and progress](survey.md#set-capacity-before-dispatch). No project builds, tests or checks by readers. Verify each checklist item's evidence before accepting work.
 - Present all design decisions and recommendations together. Wait for approval before starting builders. After approval, leave uncertain rules on and record unresolved choices under `## Waiting on you`. Allow file-specific rule exceptions only to preserve stored, sent or printed values.
-- Fill builder slots. Give each builder its own branch and worktree. Builders commit and run the builder check.
+- Give each builder its own branch, worktree and temporary directory. Prepare the primary first. Use offline preparation in each worker. Builders use `dev` while editing, then commit and run the builder check.
 - Only the primary runs the full check, serially on the integrated tip, except as Create's builder check. Send failures with output to a fresh builder for the responsible module.
 - Only the primary may publish, with user authorization. Otherwise report local branches and drafts.

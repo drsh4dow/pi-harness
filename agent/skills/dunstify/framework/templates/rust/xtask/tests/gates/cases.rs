@@ -181,6 +181,56 @@ fn types_reject_a_mismatched_type() {
     );
 }
 
+fn check_refactor(copy: &Path) -> io::Result<()> {
+    for command in [
+        &[
+            "ast-grep",
+            "scan",
+            "--rule",
+            "boundaries.yml",
+            "gates/fixtures/refactor/src",
+        ][..],
+        &[
+            "cargo", "clippy", "--test", "refactor", "--", "-D", "warnings",
+        ],
+    ] {
+        let gate = run(copy, command);
+        if gate.code != Some(SUCCESS) {
+            return Err(io::Error::other(gate.output));
+        }
+    }
+    let tests = run(copy, &["cargo", "test", "--test", "refactor"]);
+    if tests.code != Some(SUCCESS)
+        || !tests
+            .output
+            .contains("test cases::quantities_preserve_order_and_reject_zero ... ok")
+    {
+        return Err(io::Error::other(tests.output));
+    }
+    Ok(())
+}
+
+#[test]
+fn refactoring_preserves_the_feature_contract() -> io::Result<()> {
+    let copy = copy_of_repo(
+        "refactor",
+        &[file(
+            "Cargo.toml",
+            "\n[[test]]\nname = \"refactor\"\npath = \"gates/fixtures/refactor/src/main.rs\"\n",
+        )],
+    )?;
+    let fixture = copy.join("gates/fixtures/refactor");
+    let result = check_refactor(&copy).and_then(|()| {
+        fs::write(
+            fixture.join("src/features/reports/orders.rs"),
+            fs::read(fixture.join("alternate.rs"))?,
+        )?;
+        check_refactor(&copy)
+    });
+    fs::remove_dir_all(copy)?;
+    result
+}
+
 #[test]
 fn visibility_rejects_a_path_past_an_edge_file() {
     fails_in_repo(
@@ -221,6 +271,8 @@ fn bans_reject_every_spelling_of_each_api() {
             "clippy",
             "--manifest-path",
             "gates/fixtures/bans/Cargo.toml",
+            "--bin",
+            "gate-fixture-bans",
         ],
         &[
             ("Call client::config::get.", 5),
@@ -230,6 +282,38 @@ fn bans_reject_every_spelling_of_each_api() {
             ("Call client::clock::now.", 2),
             ("Keep durable state in client/.", 2),
         ],
+    );
+}
+
+#[test]
+fn ownership_rejects_raw_handles_and_aliased_writers() {
+    fails_in_repo(
+        &[
+            "cargo",
+            "clippy",
+            "--manifest-path",
+            "gates/fixtures/bans/Cargo.toml",
+            "--bin",
+            "ownership",
+        ],
+        &[
+            ("use of a disallowed type `std::fs::File`", 1),
+            ("use of a disallowed type `std::fs::OpenOptions`", 2),
+            ("use of a disallowed method `std::fs::write`", 1),
+        ],
+    );
+}
+
+#[test]
+fn ownership_keeps_the_client_signature_checked() {
+    fails_in_copy(
+        "owner",
+        &[file(
+            "src/client/<fill-store-owner>/<fill-store-module>.rs",
+            "\n#[expect(clippy::disallowed_types)]\npub(crate) fn leak() -> Option<std::fs::File> { None }\n",
+        )],
+        &["ast-grep", "scan", "--rule", "boundaries.yml", "src/client"],
+        &[("Keep client signatures and re-exports checked.", 1)],
     );
 }
 

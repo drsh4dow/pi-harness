@@ -6,7 +6,7 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 const usage = "usage: bun kit.ts <language> <repo>";
 const root = join(import.meta.dir, "..");
 const mergedFiles = new Set(["package.json", "tsconfig.json"]);
-const gateScripts = ["file-size.sh", "width.sh", "expiry.sh", "markdown.sh"];
+const gateScripts = ["file-size.sh", "width.sh", "expiry.sh", "markdown.sh", "prepare.sh", "discovery.sh"];
 const generatedFiles = new Map([
 	["src/registry.ts", "bun tools/registry.ts"],
 	["src/app/registry.py", "uv run python tools/registry.py"],
@@ -51,7 +51,15 @@ const declaresEffect = (manifest: Json | undefined) =>
 const mergeConfig = (source: string, target: string, relative: string): string | undefined => {
 	const current = readConfig(target);
 	if (current === undefined) return undefined;
-	const merged = merge(current, JSON.parse(readFileSync(source, "utf8")));
+	const defaults: Json = JSON.parse(readFileSync(source, "utf8"));
+	if (relative === "package.json" && isObject(current) && isObject(current.dependencies) && isObject(defaults) && isObject(defaults.devDependencies)) {
+		for (const [name, version] of Object.entries(defaults.devDependencies)) {
+			if (!Object.hasOwn(current.dependencies, name)) continue;
+			if (current.dependencies[name] !== version) return undefined;
+			delete defaults.devDependencies[name];
+		}
+	}
+	const merged = merge(current, defaults);
 	if (merged === undefined) return undefined;
 	if (JSON.stringify(merged) === JSON.stringify(current)) return `same ${relative}`;
 	if (hasKitFiles) return undefined;
@@ -95,7 +103,6 @@ const gates = gateScripts.map((script) => ({ source: join(root, "scripts", scrip
 const entries = [
 	...kitFiles.map((file) => ({ source: join(templates, file), file })),
 	...gates,
-	{ source: join(root, "nx.json"), file: "nx.json" },
 	{ source: join(root, "tools/verify-workspace.ts"), file: "tools/verify-workspace.ts" },
 ];
 for (const { file } of entries) {

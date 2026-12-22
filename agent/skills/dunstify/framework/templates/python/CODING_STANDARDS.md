@@ -2,7 +2,7 @@
 
 `make check` runs gates then tests. `make gates` skips tests. `pyproject.toml` lists disabled rules with reasons, ban messages and owners (`per-file-ignores`). `.importlinter` defines import contracts.
 
-With `nx.json`, both commands verify workspace coverage before running Nx. Raw Nx skips this check. For new projects or manifests, review `package.json` and `tools/workspace.ts` together. Run `node tools/workspace.ts` to verify without running tasks.
+The public commands compare the Turbo plan with `tools/workspace.ts` before dispatch. Review it alongside `package.json` and `turbo.json` when projects or checks change. Run `node tools/workspace.ts` to inspect coverage. Use `make check:cold` to bypass task reuse.
 
 ## Layout map
 

@@ -1,0 +1,41 @@
+{
+	"globalPassThroughEnv": [
+		"TMPDIR",
+		"MISE_AUTO_INSTALL",
+		"MISE_OFFLINE",
+		"RUSTUP_AUTO_INSTALL",
+		"RUSTUP_TOOLCHAIN",
+		"CARGO_TARGET_DIR",
+		"CARGO_NET_OFFLINE",
+		"CARGO_BUILD_JOBS",
+		"UV_NO_SYNC",
+		"UV_PYTHON",
+		"UV_OFFLINE",
+		"UV_PYTHON_DOWNLOADS",
+		"UV_PROJECT_ENVIRONMENT",
+		"RAYON_NUM_THREADS",
+		"GOMAXPROCS",
+		"DUNST_ROOT",
+		"RUSTC_WRAPPER",
+		"SCCACHE_DIR"
+	],
+	"tasks": {
+		"typecheck": {
+			"cache": true,
+			"inputs": ["$TURBO_DEFAULT$", "!**/*.txt"],
+			"env": ["DUNST_CACHE_EPOCH", "DUNST_TOOLCHAIN"],
+			"outputs": []
+		},
+		"boundaries": {
+			"cache": false
+		},
+		"native-test": {
+			"cache": false,
+			"dependsOn": ["typecheck", "boundaries"]
+		},
+		"native-edit": {
+			"cache": false,
+			"dependsOn": ["typecheck", "boundaries"]
+		}
+	}
+}
