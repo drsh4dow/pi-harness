@@ -16,15 +16,31 @@ const requireFiles = (expected, found, tool) => {
   deepStrictEqual(missing, [], `${tool} excluded files: ${missing.join(", ")}`);
 };
 if (language === "oxlint") {
-  const lint = spawnSync("oxlint", ["--format=json", ...Bun.argv.slice(3)], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
-  if (lint.error) throw lint.error;
-  if (lint.status !== 0 || lint.stderr.trim()) {
-    process.stderr.write(lint.stderr + lint.stdout);
-    process.exit(1);
+  const args = Bun.argv.slice(3);
+  const json = args[0] === "--format=json";
+  if (!json) args.unshift("--format=json");
+  const cleanCoverage = stdout => {
+    let report;
+    try { report = JSON.parse(stdout); } catch { return; }
+    const { number_of_files: files, number_of_rules: rules, diagnostics } = report ?? {};
+    if (Number.isSafeInteger(files) && files > 0 && Number.isSafeInteger(rules) && rules > 0 &&
+        Array.isArray(diagnostics) && !diagnostics.length) return { files, rules };
+  };
+  const check = () => {
+    const { status, stdout, stderr, error } = spawnSync("oxlint", args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+    if (error) throw error;
+    return { status, stdout, stderr, coverage: status === 0 && cleanCoverage(stdout) };
+  };
+  const first = check();
+  const retry = first.coverage && /^context canceled(?:\r?\n)?$/u.test(first.stderr);
+  const lint = retry ? check() : first;
+  if (!lint.coverage || lint.stderr) {
+    process.stderr.write(lint.stderr || (lint.status === 0 ? "Oxlint did not complete cleanly\n" : ""));
+    process.stdout.write(lint.stdout);
+    process.exit(lint.status || 1);
   }
-  const report = JSON.parse(lint.stdout);
-  ok(report.number_of_files > 0 && Array.isArray(report.diagnostics) && !report.diagnostics.length, "Oxlint did not complete cleanly");
-  process.stdout.write(`Oxlint checked ${report.number_of_files} files\n`);
+  if (retry) deepStrictEqual(lint.coverage, first.coverage, "Oxlint coverage changed on retry");
+  process.stdout.write(json ? lint.stdout : `Oxlint checked ${lint.coverage.files} files\n`);
   process.exit(0);
 }
 const rustSources = () => [...files("src/**/*.rs"), ...files("xtask/{src,tests}/**/*.rs")];
