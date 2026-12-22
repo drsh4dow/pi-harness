@@ -55,11 +55,12 @@ const load = () => prompt(process.env)({ on: (event, handler) => { handlers[even
 load();
 
 const options = {
-	selectedTools: process.env.PI_OWNED_WORK_AGY_AGENT ? ["edit"] : ["read"],
+	selectedTools: process.env.PI_OWNED_WORK_AGY_AGENT ? ["edit", "codemode"] : ["read", "codemode"],
 	hiddenTools: [], toolSnippets: {}, toolGuidelines: {}, promptGuidelines: [],
 	customPrompt: "Private project SYSTEM.md", appendSystemPrompt: "Project addendum", sections: {},
 	cwd: "/project", contextFiles: [{path:"AGENTS.md",content:"Ambient."}],
 	skills: [
+		{name:"classify",description:"Repeated judgments.",filePath:"${agentDir}/skills/classify/SKILL.md"},
 		{name:"receiving-slip",description:"Crate slips.",filePath:"/project/.pi/skills/receiving-slip/SKILL.md"},
 		{name:"hidden",description:"Explicit only.",filePath:"/project/hidden.md",disableModelInvocation:true},
 	],
@@ -202,6 +203,7 @@ test("the personal system prompt replaces the project override", () =>
 			expect(result.prompt).toContain("new-book: Try the new book.");
 			expect(result.prompt).not.toContain("Private");
 			expect(result.skills).toContain("receiving-slip");
+			expect(result.skills).toContain("classify: Repeated judgments.");
 		}),
 	));
 
@@ -220,6 +222,7 @@ test.each(["2", "3"] as const)(
 					expect(result.prompt).not.toMatch(/Private|Primary only|Review one diff/u);
 					expect(Str.includes("read-only")(result.prompt)).toBe(briefPath === readOnly);
 					expect(result.skills).toContain("receiving-slip");
+					expect(result.skills).toContain("classify: Repeated judgments.");
 				}
 			}),
 		),
@@ -228,7 +231,7 @@ test.each(["2", "3"] as const)(
 test("an ACP worker stages visible skills even when native Pi cannot read them", () =>
 	run(
 		Effect.gen(function* () {
-			const result = yield* nativePrompt({ level: "2", briefPath: brief, agy: true });
+			const result = yield* nativePrompt({ level: "2", briefPath: brief, agy: true, dir: `${agentDir}/` });
 			const context = yield* readAgyContext({ cwd: "/project", brief, level: 2, readOnly: false });
 
 			expect(result.skills).toBeUndefined();
@@ -237,6 +240,7 @@ test("an ACP worker stages visible skills even when native Pi cannot read them",
 			expect(context.preamble).not.toContain(primary);
 			expect(context.section).toContain("receiving-slip");
 			expect(context.section).not.toContain("Explicit only.");
+			expect(context.section).not.toContain("classify:");
 			expect(context.skillRefs).toEqual([
 				{ kind: "skill", name: "receiving-slip", path: "/project/.pi/skills/receiving-slip/SKILL.md" },
 			]);

@@ -44,6 +44,30 @@
 		],
 		"negative": []
 	},
+	"classify": {
+		"positive": [
+			{
+				"prompt": "Which of these hundreds of public snippets describe firsthand experience?",
+				"topK": 1
+			},
+			{
+				"prompt": "Label each feedback item by intent using the same rubric across the batch",
+				"topK": 1
+			}
+		],
+		"negative": [
+			{
+				"prompt": "Filter CSV rows where status equals pending"
+			},
+			{
+				"prompt": "Explain why this one review was rejected"
+			},
+			{
+				"prompt": "Review this diff against the coding standards",
+				"owner": "code-review"
+			}
+		]
+	},
 	"code-review": {
 		"positive": [
 			{

@@ -2,6 +2,7 @@ import type { NormalizedBuildSystemPromptOptions, Skill } from "@earendil-works/
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
@@ -10,8 +11,11 @@ import { indexes } from "./indexes.ts";
 import { skillsSection } from "./skills.ts";
 import { xmlText } from "./xml.ts";
 
+const declaredTools = (options: NormalizedBuildSystemPromptOptions) =>
+	Arr.difference(options.selectedTools, options.hiddenTools);
+
 const rulesSection = (options: NormalizedBuildSystemPromptOptions) => {
-	const declared = Arr.difference(options.selectedTools, options.hiddenTools);
+	const declared = declaredTools(options);
 	const has = (name: string) => Arr.contains(declared, name);
 	const shell = has("bash") && !Arr.some(["grep", "find", "ls"], has);
 	const core = Arr.filter(["read", "bash", "edit", "write"], has);
@@ -80,6 +84,7 @@ export type RoutingSnapshot = Identity & {
 	readonly cwd: string;
 	readonly preamble: string;
 	readonly skillsSection: Option.Option<string>;
+	readonly codemodeSkillsSection: Option.Option<string>;
 	readonly skillRefs: ReadonlyArray<typeof SkillRef.Type>;
 };
 
@@ -122,22 +127,26 @@ export const prepare = (options: Options) => {
 };
 
 export const compose = ({
+	agentDir,
 	identity,
 	preamble,
 	options,
 }: {
+	readonly agentDir: string;
 	readonly identity: Identity;
 	readonly preamble: string;
 	readonly options: Selection;
 }): RoutingSnapshot => {
 	const skills = capturedSkills(options);
+	const shared = Arr.filter(skills, ({ filePath }) => filePath !== `${agentDir}/skills/classify/SKILL.md`);
 
 	return {
 		...identity,
 		cwd: options.cwd,
 		preamble,
-		skillsSection: skillsSection(skills),
-		skillRefs: visibleSkillRefs(skills),
+		skillsSection: skillsSection(shared),
+		codemodeSkillsSection: skillsSection(skills),
+		skillRefs: visibleSkillRefs(shared),
 	};
 };
 
@@ -146,9 +155,10 @@ export const routingSnapshot = Effect.fn("routingSnapshot")(function* (
 	identity: Identity,
 	options: Selection,
 ) {
+	const path = yield* Path.Path;
 	const preamble = yield* preambleOf(agentDir, identity);
 
-	return compose({ identity, preamble, options });
+	return compose({ agentDir: path.resolve(agentDir), identity, preamble, options });
 });
 
 export const project = (snapshot: RoutingSnapshot) => (options: Options) => {
@@ -157,7 +167,11 @@ export const project = (snapshot: RoutingSnapshot) => (options: Options) => {
 
 	const readable = Arr.some(options.selectedTools, (name) => name === "read" || name === "bash");
 
-	if (readable && Option.isSome(snapshot.skillsSection)) {
-		options.sections["skills"] = snapshot.skillsSection.value;
+	const section = Arr.contains(declaredTools(options), "codemode")
+		? snapshot.codemodeSkillsSection
+		: snapshot.skillsSection;
+
+	if (readable && Option.isSome(section)) {
+		options.sections["skills"] = section.value;
 	}
 };

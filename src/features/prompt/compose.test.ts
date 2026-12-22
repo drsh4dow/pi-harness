@@ -30,6 +30,7 @@ const composed = (overrides: Partial<NormalizedBuildSystemPromptOptions>) => {
 	prepare(given);
 	project(
 		compose({
+			agentDir: "/agent",
 			identity: { role: "root", level: 1, readOnly: false },
 			preamble: "Personal.",
 			options: given,
@@ -130,6 +131,22 @@ test.each([
 	expect(capturedSkills(after)).toEqual(skills);
 	expect(Str.includes("grilling")(after.sections["skills"] ?? "")).toBe(offered);
 });
+
+test.each([
+	{ selectedTools: ["read", "codemode"], hiddenTools: [], offered: true },
+	{ selectedTools: ["read", "codemode"], hiddenTools: ["codemode"], offered: false },
+	{ selectedTools: ["read"], hiddenTools: [], offered: false },
+])(
+	"offer classify only with declared codemode: $selectedTools, hidden $hiddenTools",
+	({ selectedTools, hiddenTools, offered }) => {
+		const skills = [skill("classify", "Repeated judgments.", { filePath: "/agent/skills/classify/SKILL.md" })];
+		const prompt = composed({ skills, selectedTools: [...selectedTools], hiddenTools: [...hiddenTools] });
+		const entries = Str.matchAll(/^classify:/gmu)(prompt.sections["skills"] ?? "");
+
+		expect(prompt.skills).toEqual([]);
+		expect([...entries]).toHaveLength(offered ? 1 : 0);
+	},
+);
 
 test("a skill whose file is not <dir>/<name>/SKILL.md is listed with its path", () => {
 	const skills = [
