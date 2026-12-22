@@ -149,7 +149,7 @@ test("a cache-warm call counts, since it calls the model", () =>
 			const root = SessionManager.create("/work", dir);
 
 			reply(root, 1);
-			root.appendUsage("cache_warm", "ultra-a", "claude-opus-5-5", usageOf(0.125));
+			root.appendUsage("cache_warm", "ultra-a", "claude-opus-5-6", usageOf(0.125));
 
 			const label = yield* readerOf(root, delegates).read;
 

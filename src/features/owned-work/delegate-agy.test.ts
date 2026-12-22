@@ -17,14 +17,14 @@ import { launch } from "./child.ts";
 import { modelKeyOf } from "./models.ts";
 import { Tools } from "./session/index.ts";
 
-const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
+const opus = getBuiltinModel("anthropic", "claude-opus-5-6");
 
 const on = (provider: string, id: string): Model<Api> => ({ ...opus, provider, id });
 
 const onGoogle = on("google", "gemini-4-neon");
 
 const registry = [
-	on("ultra-a", "claude-opus-5-5"),
+	on("ultra-a", "claude-opus-5-6"),
 	onGoogle,
 	on("google-ai-ultra", "gemini-4-neon"),
 	on("openai-codex", "gpt-6.3-astra"),

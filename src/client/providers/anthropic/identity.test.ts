@@ -12,7 +12,7 @@ import { fakeServer } from "#devtools/driver/index.ts";
 import { fakeFetch, spawned } from "#devtools/testing/index.ts";
 import { subscriptionPrompt } from "./index.ts";
 
-const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
+const opus = getBuiltinModel("anthropic", "claude-opus-5-6");
 const subscription = "sk-ant-oat01-test";
 const identity = "You are Claude Code, Anthropic's official CLI for Claude.";
 const systemPrompt = "Keep this instruction.";

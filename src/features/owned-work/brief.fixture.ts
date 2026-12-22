@@ -24,7 +24,7 @@ import { type Brief, type ContinueRequest, type Handle, StartRequest, UnknownRef
 
 const luna = getBuiltinModel("openai", "gpt-6-luna");
 
-const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
+const opus = getBuiltinModel("anthropic", "claude-opus-5-6");
 
 const on = (provider: string, id: string): Model<Api> => ({ ...opus, provider, id });
 
@@ -105,7 +105,7 @@ const settledOn = new Map<string, Settled>([
 		{
 			brief: {
 				name: "reviewer",
-				model: { provider: "ultra-a", id: "claude-opus-5-5" },
+				model: { provider: "ultra-a", id: "claude-opus-5-6" },
 				thinking: Option.some("low"),
 				readOnly: true,
 				instructions: Option.some({ file: "/profiles/reviewer.md", text: body }),

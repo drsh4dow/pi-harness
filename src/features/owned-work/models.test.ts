@@ -16,7 +16,7 @@ import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import { modelKeyOf, modelOf } from "./models.ts";
 import { BadDelegate } from "./work.ts";
 
-const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
+const opus = getBuiltinModel("anthropic", "claude-opus-5-6");
 
 const onAccount = (provider: string, id = opus.id) => ({ ...opus, provider, id });
 
@@ -48,7 +48,7 @@ const registered = [
 	onAccount("proxy", "openai/x"),
 	onAccount("proxy/openai", "x"),
 	onAccount("google-ai-ultra", "gemini-4-neon"),
-	onAccount("antigravity", "claude-opus-5-5"),
+	onAccount("antigravity", "claude-opus-5-6"),
 	onAccount("antigravity", "gemini-4-neon"),
 ];
 
@@ -84,15 +84,15 @@ const startsUnder =
 	};
 
 test.each([
-	{ parent: "ultra-a", name: "opus", starts: "ultra-b/claude-opus-5-5" },
+	{ parent: "ultra-a", name: "opus", starts: "ultra-b/claude-opus-5-6" },
 	{ parent: "ultra-a", name: "fable", starts: "ultra-b/claude-fable-5-2" },
 	{
 		parent: "ultra-a",
 		name: "ent/claude-fable-5-2",
 		starts: "refused: model ent/claude-fable-5-2 is not in the model registry",
 	},
-	{ parent: "ultra-a", name: "ultra-a/claude-opus-5-5", starts: "ultra-a/claude-opus-5-5" },
-	{ parent: "google-ai-ultra", name: "opus", starts: "ultra-b/claude-opus-5-5" },
+	{ parent: "ultra-a", name: "ultra-a/claude-opus-5-6", starts: "ultra-a/claude-opus-5-6" },
+	{ parent: "google-ai-ultra", name: "opus", starts: "ultra-b/claude-opus-5-6" },
 	{
 		parent: "ultra-a",
 		name: "proxy/openai/x",
@@ -107,7 +107,7 @@ test.each([
 	{ parent: "ultra-a", name: "astra", starts: "openai-codex/gpt-6.3-astra" },
 	{ ...astra, parent: "openai-codex", name: "astra", starts: "openai-codex/gpt-6.3-astra" },
 	{ ...astra, parent: "openai", name: "astra", starts: "openai/gpt-6.3-astra" },
-	{ ...astra, parent: "openai-codex", name: "opus", starts: "ultra-b/claude-opus-5-5" },
+	{ ...astra, parent: "openai-codex", name: "opus", starts: "ultra-b/claude-opus-5-6" },
 	{ ...astra, parent: "openai-codex", name: "neon", starts: "antigravity/gemini-4-neon" },
 ] as const)("$parent can use a compatible local provider for $name: $starts", startsUnder(host));
 
@@ -117,7 +117,7 @@ test.each(["lead", "architect", "code", "mechanical"])(
 		startsUnder(host)({
 			parent: "ultra-a",
 			name,
-			starts: `refused: ${name} is not an alias: name a \`provider/id\` or an alias: \`astra\` (openai-codex/gpt-6.3-astra), \`neon\` (antigravity/gemini-4-neon), \`opus\` (ultra-a/claude-opus-5-5), \`fable\` (ultra-a/claude-fable-5-2)`,
+			starts: `refused: ${name} is not an alias: name a \`provider/id\` or an alias: \`astra\` (openai-codex/gpt-6.3-astra), \`neon\` (antigravity/gemini-4-neon), \`opus\` (ultra-a/claude-opus-5-6), \`fable\` (ultra-a/claude-fable-5-2)`,
 		}),
 );
 
@@ -142,7 +142,7 @@ const agyRoot = { parent: "antigravity", parentId: "gemini-4-neon" };
 
 test.each([
 	{ ...agyRoot, name: "fable", starts: "ultra-b/claude-fable-5-2" },
-	{ ...agyRoot, name: "opus", starts: "ultra-b/claude-opus-5-5" },
+	{ ...agyRoot, name: "opus", starts: "ultra-b/claude-opus-5-6" },
 	{ ...agyRoot, name: "astra", starts: "openai-codex/gpt-6.3-astra" },
 	{ ...agyRoot, name: "neon", starts: "antigravity/gemini-4-neon" },
 	{ ...agyRoot, name: "antigravity/gemini-4-neon", starts: "antigravity/gemini-4-neon" },
@@ -160,7 +160,7 @@ test.each([
 			"refused: a delegate on model antigravity/gemini-4-neon runs on agy, which could not start: agy usage answered ERROR: You are not logged in.: install agy and log in, or name another model",
 	},
 	{ name: "google-ai-ultra/gemini-4-neon", starts: "google-ai-ultra/gemini-4-neon" },
-	{ name: "opus", starts: "ultra-b/claude-opus-5-5" },
+	{ name: "opus", starts: "ultra-b/claude-opus-5-6" },
 	{ name: "astra", starts: "openai-codex/gpt-6.3-astra" },
 	{ name: "google/gemini-4-neon", starts: "google/gemini-4-neon" },
 ] as const)("only agy needs a preflight: $name with agy logged out gives $starts", (row) =>

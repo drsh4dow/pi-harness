@@ -51,7 +51,7 @@ const anthropicEnv = new Map([
 
 const anthropic = anthropicOf();
 
-const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
+const opus = getBuiltinModel("anthropic", "claude-opus-5-6");
 
 const modelsWith = (
 	credentials: Readonly<Record<string, Credential>>,
@@ -210,10 +210,10 @@ const sent = Effect.fn("sent")(function* ({
 	const { fetch, requests } = fakeFetch(reply);
 
 	const models = modelsWith(credentials, limited);
-	const model = models.getModel(provider, "claude-opus-5-5");
+	const model = models.getModel(provider, "claude-opus-5-6");
 
 	if (model === undefined) {
-		return yield* Effect.die(`${provider} has no claude-opus-5-5`);
+		return yield* Effect.die(`${provider} has no claude-opus-5-6`);
 	}
 
 	const context = { messages: [{ role: "user" as const, content: "hi", timestamp: 0 }] };

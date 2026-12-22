@@ -221,7 +221,7 @@ const checkChild = Effect.fn("checkChild")(function* (run: Run, parent: Session,
 
 	const models = modelsOf(launch);
 	const answer = launch.name === control ? "OPUS-DONE" : "NEON-DONE";
-	const expected = launch.name === control ? /^ultra-[ab]\/claude-opus-5-5$/u : /^antigravity\/gemini-4-neon$/u;
+	const expected = launch.name === control ? /^ultra-[ab]\/claude-opus-5-6$/u : /^antigravity\/gemini-4-neon$/u;
 
 	yield* run.check(
 		launch.status === "done" &&

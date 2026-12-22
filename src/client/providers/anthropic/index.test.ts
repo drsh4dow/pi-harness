@@ -21,7 +21,7 @@ const streamed = Effect.fn("streamed")(function* (options: StreamOptions) {
 		backs.push(back);
 	});
 
-	const model = getBuiltinModel("anthropic", "claude-opus-5-5");
+	const model = getBuiltinModel("anthropic", "claude-opus-5-6");
 	const context = normalizeContext({ messages: [{ role: "user", content: "hi", timestamp: 0 }] });
 
 	yield* Effect.promise(() => api.streamSimple(model, context, { apiKey: "sk-ant-api03-test", ...options }).result());

@@ -169,7 +169,7 @@ test("a probe the weekly limit rejects still reads the limit from the headers, a
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const claude = yield* ClaudeUsage;
-			const got = yield* claude.probe({ token, model: "claude-opus-5-5" });
+			const got = yield* claude.probe({ token, model: "claude-opus-5-6" });
 
 			expect(got).toEqual([
 				{ name: "weekly", percent: 100, resetsAt: Option.some(DateTime.makeUnsafe(1_794_438_000_000)) },
@@ -179,13 +179,13 @@ test("a probe the weekly limit rejects still reads the limit from the headers, a
 
 			const bodies = yield* Effect.forEach(limited.sent, ({ body }) => decodeSent(body));
 
-			expect(bodies).toEqual([{ model: "claude-opus-5-5", max_tokens: 1 }]);
+			expect(bodies).toEqual([{ model: "claude-opus-5-6", max_tokens: 1 }]);
 		}).pipe(Effect.provide(limited.layer)),
 	));
 
 test.each([
-	{ name: "a Claude subscription", key: token, model: "claude-opus-5-5", claudeCode: true },
-	{ name: "an API key", key: Redacted.make("sk-ant-api03-test"), model: "claude-opus-5-5", claudeCode: false },
+	{ name: "a Claude subscription", key: token, model: "claude-opus-5-6", claudeCode: true },
+	{ name: "an API key", key: Redacted.make("sk-ant-api03-test"), model: "claude-opus-5-6", claudeCode: false },
 	{ name: "another model", key: token, model: "gemini-4-neon", claudeCode: false },
 ])("Claude Code identity for a probe with $name is $claudeCode", ({ key, model, claudeCode }) => {
 	const probed = answering(weeklyLimitHit);
@@ -209,7 +209,7 @@ test("a probe reply gives one window per rate-limit claim in its headers, in the
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const claude = yield* ClaudeUsage;
-			const got = yield* claude.probe({ token, model: "claude-opus-5-5" });
+			const got = yield* claude.probe({ token, model: "claude-opus-5-6" });
 
 			expect(got).toEqual([
 				{ name: "5-hour", percent: 25, resetsAt: Option.some(DateTime.makeUnsafe(1_794_400_000_000)) },
@@ -223,7 +223,7 @@ test("a probe reply with no rate-limit headers fails with the status and reason"
 	Effect.runPromise(
 		Effect.gen(function* () {
 			const claude = yield* ClaudeUsage;
-			const got = yield* Effect.flip(claude.probe({ token, model: "claude-opus-5-5" }));
+			const got = yield* Effect.flip(claude.probe({ token, model: "claude-opus-5-6" }));
 
 			expect(got.message).toBe("Claude probe answered HTTP 401: invalid x-api-key");
 		}).pipe(Effect.provide(rejected)),

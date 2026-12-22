@@ -16,7 +16,7 @@ import { ClaudeUsage, ClaudeUsageError, type Window, weeklyWindow } from "#src/c
 import { type AccountId, accounts } from "./accounts.ts";
 import { type PlanReader, planOf, roomiestAccount } from "./quota.ts";
 
-const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
+const opus = getBuiltinModel("anthropic", "claude-opus-5-6");
 
 const offered = [
 	{ ...opus, provider: "ultra-a" },

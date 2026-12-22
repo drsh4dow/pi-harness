@@ -143,8 +143,8 @@ test.each([
 			instructionsFile: `${fixtures}/profiled.md`,
 			thinking: "high",
 		},
-		staged: `{"model":{"provider":"ultra-a","id":"claude-opus-5-5"},"thinking":"high","readOnly":true,"instructions":"${body}"}`,
-		flags: { model: "ultra-a/claude-opus-5-5", thinking: "high", excluded: "edit,write" },
+		staged: `{"model":{"provider":"ultra-a","id":"claude-opus-5-6"},"thinking":"high","readOnly":true,"instructions":"${body}"}`,
+		flags: { model: "ultra-a/claude-opus-5-6", thinking: "high", excluded: "edit,write" },
 	},
 ] as const)("$name", ({ call, staged, flags }) =>
 	staging.runPromise(

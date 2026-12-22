@@ -22,7 +22,7 @@ import {
 afterAll(() => Effect.runPromise(Effect.promise(() => Bun.$`rm -rf ${fixtures}`.quiet())));
 
 const choices =
-	"a `provider/id` or an alias: `astra` (openai-codex/gpt-6.3-astra), `neon` (antigravity/gemini-4-neon), `opus` (ultra-a/claude-opus-5-5), `fable` (ultra-a/claude-fable-5-2)";
+	"a `provider/id` or an alias: `astra` (openai-codex/gpt-6.3-astra), `neon` (antigravity/gemini-4-neon), `opus` (ultra-a/claude-opus-5-6), `fable` (ultra-a/claude-fable-5-2)";
 
 const Described = Schema.Struct({ description: Schema.String });
 
@@ -81,9 +81,9 @@ const briefRows: ReadonlyArray<BriefRow> = [
 		}),
 	},
 	{
-		name: "the opus alias runs ultra-a/claude-opus-5-5",
+		name: "the opus alias runs ultra-a/claude-opus-5-6",
 		call: { ...plain, model: "opus" },
-		expect: handed({ model: "ultra-a/claude-opus-5-5" }),
+		expect: handed({ model: "ultra-a/claude-opus-5-6" }),
 	},
 	{
 		name: "the astra alias runs openai-codex/gpt-6.3-astra",
@@ -103,7 +103,7 @@ const briefRows: ReadonlyArray<BriefRow> = [
 		name: "an alias runs on its own provider when the caller's provider lacks the alias's model",
 		call: { ...plain, model: "opus" },
 		caller: { model: proxied },
-		expect: handed({ model: "ultra-a/claude-opus-5-5" }),
+		expect: handed({ model: "ultra-a/claude-opus-5-6" }),
 	},
 	{
 		name: "an instructions file is read at the call, relative to the working directory",
@@ -119,7 +119,7 @@ const briefRows: ReadonlyArray<BriefRow> = [
 		name: "an instructions file's frontmatter picks the model, thinking level and read-only tools, and stays out of the instructions",
 		call: { name: "m", message: "m", instructionsFile: "../profiled.md" },
 		expect: handed({
-			model: "ultra-a/claude-opus-5-5",
+			model: "ultra-a/claude-opus-5-6",
 			thinking: "medium",
 			readOnly: true,
 			instructions: fileOf("profiled"),
@@ -139,7 +139,7 @@ const briefRows: ReadonlyArray<BriefRow> = [
 		name: "the call's thinking level wins over the instructions file's",
 		call: { name: "m", message: "m", instructionsFile: "../profiled.md", thinking: "high" },
 		expect: handed({
-			model: "ultra-a/claude-opus-5-5",
+			model: "ultra-a/claude-opus-5-6",
 			thinking: "high",
 			readOnly: true,
 			instructions: fileOf("profiled"),

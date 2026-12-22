@@ -8,7 +8,7 @@ import * as Str from "effect/String";
 import { assistantReply } from "#devtools/testing/index.ts";
 import { type FooterContext, type FooterInputs, footerView } from "./index.ts";
 
-const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
+const opus = getBuiltinModel("anthropic", "claude-opus-5-6");
 
 const start = Date.parse("2025-01-01T09:00:00Z");
 
@@ -108,7 +108,7 @@ test("the stats line holds the cache hit rate, the cost, and the context use, an
 		context: { tokens: 291_000, contextWindow: 1_000_000, percent: 29.1 },
 	});
 
-	expect(render(80)[1]).toBe(padded("0s CH95.0% $0.750 (sub) 29.1%/1.0M (auto)", "claude-opus-5-5 • high", 80));
+	expect(render(80)[1]).toBe(padded("0s CH95.0% $0.750 (sub) 29.1%/1.0M (auto)", "claude-opus-5-6 • high", 80));
 });
 
 test("usage an extension records, such as a web search, adds its cost to the stats line", () => {
@@ -126,7 +126,7 @@ test("usage an extension records, such as a web search, adds its cost to the sta
 
 	const render = view({ session, subscription: false, context: undefined, autoCompact: () => false });
 
-	expect(render(60)[1]).toBe(padded("0s $0.750 ?/1.0M", "claude-opus-5-5 • high", 60));
+	expect(render(60)[1]).toBe(padded("0s $0.750 ?/1.0M", "claude-opus-5-6 • high", 60));
 });
 
 test("a session without cache use or cost on an API key shows only the context use", () => {
@@ -136,7 +136,7 @@ test("a session without cache use or cost on an API key shows only the context u
 
 	const render = view({ session, subscription: false, context: undefined, autoCompact: () => false });
 
-	expect(render(60)[1]).toBe(padded("0s ?/1.0M", "claude-opus-5-5 • high", 60));
+	expect(render(60)[1]).toBe(padded("0s ?/1.0M", "claude-opus-5-6 • high", 60));
 });
 
 test("the context use turns to a warning above 70% and to an error above 90%", () => {
@@ -151,9 +151,9 @@ test("the context use turns to a warning above 70% and to an error above 90%", (
 		})(60)[1];
 
 	expect([lineAt(70), lineAt(70.5), lineAt(91)]).toEqual([
-		padded("70.0%/1.0M", "claude-opus-5-5 • high", 60),
-		padded(colored("warning", "70.5%/1.0M"), "claude-opus-5-5 • high", 60),
-		padded(colored("error", "91.0%/1.0M"), "claude-opus-5-5 • high", 60),
+		padded("70.0%/1.0M", "claude-opus-5-6 • high", 60),
+		padded(colored("warning", "70.5%/1.0M"), "claude-opus-5-6 • high", 60),
+		padded(colored("error", "91.0%/1.0M"), "claude-opus-5-6 • high", 60),
 	]);
 });
 
@@ -189,8 +189,8 @@ test("turning auto-compaction off shows once the session gains an entry", () => 
 	respond(session, { input: 10, cacheRead: 0, cacheWrite: 0, cost: 0 });
 
 	expect([before, render(60)[1]]).toEqual([
-		padded("0.0%/1.0M (auto)", "claude-opus-5-5 • high", 60),
-		padded("0s 0.0%/1.0M", "claude-opus-5-5 • high", 60),
+		padded("0.0%/1.0M (auto)", "claude-opus-5-6 • high", 60),
+		padded("0s 0.0%/1.0M", "claude-opus-5-6 • high", 60),
 	]);
 });
 
@@ -204,12 +204,12 @@ test("with several providers the model names its provider when the line has room
 	});
 
 	expect([render(60)[1], render(40)[1]]).toEqual([
-		padded("0.0%/1.0M", "(anthropic) claude-opus-5-5 • high", 60),
-		padded("0.0%/1.0M", "claude-opus-5-5 • high", 40),
+		padded("0.0%/1.0M", "(anthropic) claude-opus-5-6 • high", 60),
+		padded("0.0%/1.0M", "claude-opus-5-6 • high", 40),
 	]);
 });
 
-const lineWith = (clock: string) => padded(`${clock}?/1.0M`, "claude-opus-5-5 • high", 60);
+const lineWith = (clock: string) => padded(`${clock}?/1.0M`, "claude-opus-5-6 • high", 60);
 
 test("the stats line opens with the time from the first message to the latest", () => {
 	const session = SessionManager.inMemory("/work");
@@ -242,7 +242,7 @@ test("entries after the latest message leave the clock where it was", () => {
 
 	const render = view({ session, subscription: false, context: undefined, autoCompact: () => false });
 
-	expect(render(60)[1]).toBe(padded("30s ?/1.0M", "claude-opus-5-5 • high", 60));
+	expect(render(60)[1]).toBe(padded("30s ?/1.0M", "claude-opus-5-6 • high", 60));
 });
 
 const pwdIn = (cwd: string) =>
@@ -269,7 +269,7 @@ test("the stats line drops the cache hit rate when the latest response sent no p
 
 	const render = view({ session, subscription: false, context: undefined, autoCompact: () => false });
 
-	expect(render(60)[1]).toBe(padded("0s ?/1.0M", "claude-opus-5-5 • high", 60));
+	expect(render(60)[1]).toBe(padded("0s ?/1.0M", "claude-opus-5-6 • high", 60));
 });
 
 test("extension statuses share one line, sorted by key, each on one line of single spaces", () => {
@@ -296,7 +296,7 @@ test("a Kimi Coding model counts as a subscription though it signs in with an AP
 		model: { ...opus, provider: "kimi-coding" },
 	});
 
-	expect(render(60)[1]).toBe(padded("$0.000 (sub) ?/1.0M", "claude-opus-5-5 • high", 60));
+	expect(render(60)[1]).toBe(padded("$0.000 (sub) ?/1.0M", "claude-opus-5-6 • high", 60));
 });
 
 const marked: FooterInputs["theme"] = {
@@ -314,7 +314,7 @@ test("the model stays dimmed after a colored context percent", () => {
 	});
 
 	const left = colored("error", "91.0%/1.0M");
-	const right = "claude-opus-5-5 • high";
+	const right = "claude-opus-5-6 • high";
 	const gap = Str.repeat(60 - Bun.stringWidth("91.0%/1.0M") - Bun.stringWidth(right))(" ");
 
 	expect(render(60)[1]).toBe(`<${left}><${gap}${right}>`);

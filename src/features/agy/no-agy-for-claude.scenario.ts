@@ -26,7 +26,7 @@ const delegate = Turn.Tools({
 			name: "delegate",
 			input: {
 				name: workerName,
-				model: "ultra-a/claude-opus-5-5",
+				model: "ultra-a/claude-opus-5-6",
 				message: workerTask,
 			},
 		},
@@ -59,7 +59,7 @@ const antigravityModels = (run: Run) =>
 scenario({
 	env: process.env,
 	model: rootModel,
-	settings: { enabledModels: ["ultra-a/claude-opus-5-5", "antigravity/gemini-4-neon"] },
+	settings: { enabledModels: ["ultra-a/claude-opus-5-6", "antigravity/gemini-4-neon"] },
 	models: { "ultra-a": model.provider("ultra-a"), "ultra-b": model.provider("ultra-b") },
 	play: (run) =>
 		Effect.gen(function* () {
