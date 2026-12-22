@@ -17,7 +17,7 @@ import {
 	started,
 } from "./brief.fixture.ts";
 
-const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
+const opus = getBuiltinModel("anthropic", "claude-opus-5-6");
 
 const ultraA: Model<Api> = { ...opus, provider: "ultra-a" };
 
@@ -73,7 +73,7 @@ test("a continued worker keeps its exact model, thinking level, read-only tools,
 				started: [
 					{
 						name: "reviewer",
-						model: "ultra-a/claude-opus-5-5",
+						model: "ultra-a/claude-opus-5-6",
 						thinking: "low",
 						readOnly: true,
 						instructions: { file: "/profiles/reviewer.md", text: body },
@@ -95,7 +95,7 @@ test.each([
 		name: "whose model lost its login",
 		caller: loggedOut,
 		continues: "delegate-2",
-		why: "model ultra-a/claude-opus-5-5 has no login on this machine, so its delegate could not start: log in to ultra-a or name another model",
+		why: "model ultra-a/claude-opus-5-6 has no login on this machine, so its delegate could not start: log in to ultra-a or name another model",
 	},
 ])("a continued worker $name is refused before it starts, not moved to another model", ({ caller, continues, why }) =>
 	runtime.runPromise(
@@ -108,9 +108,9 @@ test.each([
 );
 
 test.each([
-	{ name: "an explicit registry key", model: "ultra-a/claude-opus-5-5", starts: "ultra-a/claude-opus-5-5" },
+	{ name: "an explicit registry key", model: "ultra-a/claude-opus-5-6", starts: "ultra-a/claude-opus-5-6" },
 	{ name: "the fable alias", model: "fable", starts: "ultra-b/claude-fable-5-2" },
-	{ name: "the opus alias", model: "opus", starts: "ultra-b/claude-opus-5-5" },
+	{ name: "the opus alias", model: "opus", starts: "ultra-b/claude-opus-5-6" },
 ])("$name from an ultra-b parent starts on $starts", ({ model, starts }) =>
 	runtime.runPromise(
 		Effect.gen(function* () {

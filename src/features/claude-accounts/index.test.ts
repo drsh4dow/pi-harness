@@ -10,7 +10,7 @@ import { switchAccount, targetOf } from "./index.ts";
 
 const anthropic = anthropicOf();
 
-const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
+const opus = getBuiltinModel("anthropic", "claude-opus-5-6");
 
 const models = createModels();
 
@@ -39,7 +39,7 @@ const switches = [
 		typed: "",
 		picked: "ent",
 		offered: [["ultra-a", "ultra-b", "ent"]],
-		moves: ["ent/claude-opus-5-5"],
+		moves: ["ent/claude-opus-5-6"],
 	},
 	{
 		name: "with nothing typed and nothing picked, stays",
@@ -53,7 +53,7 @@ const switches = [
 		typed: " ent ",
 		picked: undefined,
 		offered: [],
-		moves: ["ent/claude-opus-5-5"],
+		moves: ["ent/claude-opus-5-6"],
 	},
 ];
 

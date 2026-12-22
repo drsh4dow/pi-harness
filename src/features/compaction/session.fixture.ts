@@ -67,7 +67,7 @@ export const modelWith = (answers: ReadonlyArray<() => Promise<AssistantMessage>
 
 	return {
 		prompts,
-		ctx: { model: getBuiltinModel("anthropic", "claude-opus-5-5"), modelRegistry: { streamSimple } },
+		ctx: { model: getBuiltinModel("anthropic", "claude-opus-5-6"), modelRegistry: { streamSimple } },
 	};
 };
 

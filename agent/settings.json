@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.10.0",
+  "lastChangelogVersion": "1.11.0",
   "defaultProvider": "openai-codex",
   "defaultModel": "gpt-6.3-astra",
   "defaultThinkingLevel": "high",
@@ -8,9 +8,9 @@
   ],
   "theme": "catppuccin-mocha",
   "modelThinkingLevels": {
-    "ultra-a/claude-opus-5-5": "high",
-    "ultra-b/claude-opus-5-5": "high",
-    "ent/claude-opus-5-5": "high",
+    "ultra-a/claude-opus-5-6": "high",
+    "ultra-b/claude-opus-5-6": "high",
+    "ent/claude-opus-5-6": "high",
     "ultra-a/claude-haiku-5-5": "medium",
     "ultra-b/claude-haiku-5-5": "medium",
     "ent/claude-haiku-5-5": "medium",
@@ -19,9 +19,9 @@
     "antigravity/gemini-4-neon": "xhigh"
   },
   "enabledModels": [
-    "ultra-a/claude-opus-5-5",
-    "ultra-b/claude-opus-5-5",
-    "ent/claude-opus-5-5",
+    "ultra-a/claude-opus-5-6",
+    "ultra-b/claude-opus-5-6",
+    "ent/claude-opus-5-6",
     "google-ai-ultra/gemini-4-neon",
     "antigravity/gemini-4-neon",
     "openai/gpt-6.3-astra",
@@ -39,13 +39,13 @@
       "openai-codex/gpt-6.3-astra": {
         "reserveTokens": 472000
       },
-      "ultra-a/claude-opus-5-5": {
+      "ultra-a/claude-opus-5-6": {
         "reserveTokens": 600000
       },
-      "ultra-b/claude-opus-5-5": {
+      "ultra-b/claude-opus-5-6": {
         "reserveTokens": 600000
       },
-      "ent/claude-opus-5-5": {
+      "ent/claude-opus-5-6": {
         "reserveTokens": 600000
       },
       "ultra-a/claude-fable-5-2": {

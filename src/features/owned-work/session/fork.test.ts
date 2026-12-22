@@ -15,7 +15,7 @@ import { forkInTab, forkPlanOf, restoreDraft } from "./fork.ts";
 const conversation = () => {
 	const session = SessionManager.inMemory("/p");
 
-	session.appendModelChange("anthropic", "claude-opus-5-5");
+	session.appendModelChange("anthropic", "claude-opus-5-6");
 
 	const first = session.appendMessage({ role: "user", content: "Find the bug.", timestamp: 0 });
 

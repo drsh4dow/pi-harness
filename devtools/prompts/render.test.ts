@@ -17,7 +17,7 @@ const payloadRows = [
 	{
 		name: "an Anthropic request shows its system blocks",
 		payload: {
-			model: "claude-opus-5-5",
+			model: "claude-opus-5-6",
 			system: [
 				{ type: "text", text: "You are pi." },
 				{ type: "text", text: "Follow the rules." },

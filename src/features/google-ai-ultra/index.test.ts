@@ -49,7 +49,7 @@ test("google-ai-ultra's models cost google's list prices and stay pi's own subsc
 				oauth: runtime.isUsingOAuth("google-ai-ultra"),
 				subscription: runtime.isUsingSubscription("google-ai-ultra"),
 				models: runtime.getModels("google-ai-ultra").length,
-			}).toEqual({ api: "google-interactions", oauth: true, subscription: true, models: 4 });
+			}).toEqual({ api: "google-interactions", oauth: true, subscription: true, models: 5 });
 		}).pipe(Effect.provide(NodeServices.layer)),
 	));
 

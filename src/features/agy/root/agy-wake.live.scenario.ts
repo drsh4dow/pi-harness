@@ -236,8 +236,8 @@ const delegated = Effect.fn("delegated")(function* (run: Run, out: string) {
 		),
 		claim(
 			Arr.isReadonlyArrayNonEmpty(models) &&
-				Arr.every(models, (model) => /^ultra-[ab]\/claude-opus-5-5$/u.test(model)),
-			`the agy root requested opus and ran the worker on Claude Opus 5.5 (${Arr.join(models, ", ")})`,
+				Arr.every(models, (model) => /^ultra-[ab]\/claude-opus-5-6$/u.test(model)),
+			`the agy root requested opus and ran the worker on Claude Opus 5.6 (${Arr.join(models, ", ")})`,
 		),
 		claim(
 			wake.details.ref === started.ref && outcome.status === "done" && Str.includes(workerWord)(outcome.text ?? ""),

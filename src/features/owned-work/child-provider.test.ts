@@ -17,7 +17,7 @@ import { ClaudeUsage } from "#src/client/providers/index.ts";
 import { sourceStampLayer } from "#src/client/source-stamp/index.ts";
 import { modelOf } from "./models.ts";
 
-const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
+const opus = getBuiltinModel("anthropic", "claude-opus-5-6");
 
 const on = (provider: string, id: string): Model<Api> => ({ ...opus, provider, id });
 

@@ -14,7 +14,7 @@ import { piHost } from "#src/client/pi/index.ts";
 import { accounts } from "./accounts.ts";
 import { type Limits, endedOnRateLimit, failOver, failoverOf } from "./failover.ts";
 
-const opus = getBuiltinModel("anthropic", "claude-opus-5-5");
+const opus = getBuiltinModel("anthropic", "claude-opus-5-6");
 
 const find = (provider: string, id: string) =>
 	Arr.some(accounts, (account) => account.id === provider) && id === opus.id ? { ...opus, provider } : undefined;

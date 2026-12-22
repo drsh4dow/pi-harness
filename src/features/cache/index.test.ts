@@ -18,7 +18,7 @@ const { cases: cause } = Cause;
 
 const idle = cause.Idle.make({ ms: 6 * minute });
 
-const haiku = cause.ModelChanged.make({ from: "ultra-a/claude-opus-5-5", to: "ultra-a/claude-haiku-5-5" });
+const haiku = cause.ModelChanged.make({ from: "ultra-a/claude-opus-5-6", to: "ultra-a/claude-haiku-5-5" });
 
 interface Call {
 	readonly at: number;
@@ -44,7 +44,7 @@ const replyOf = (call: Call): AssistantMessage =>
 	assistantReply({
 		text: "Done.",
 		provider: "ultra-a",
-		model: call.model ?? "claude-opus-5-5",
+		model: call.model ?? "claude-opus-5-6",
 		usage: usageOf(call),
 		timestamp: call.at,
 	});
@@ -271,7 +271,7 @@ const cases: ReadonlyArray<readonly [string, (world: World) => void, ReadonlyArr
 		({ session, reply }) => {
 			reply({ at: start, ...hit });
 
-			const warm = session.appendUsage("cache_warm", "ultra-a", "claude-opus-5-5", usageOf({ at: 0, ...hit }));
+			const warm = session.appendUsage("cache_warm", "ultra-a", "claude-opus-5-6", usageOf({ at: 0, ...hit }));
 
 			reply({ at: Date.parse(warm.timestamp) + minute, ...full });
 		},
