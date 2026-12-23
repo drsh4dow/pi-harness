@@ -25,7 +25,11 @@ const offered = [
 	{ ...opus, provider: "ultra-a", id: "claude-solo" },
 ];
 
-const registry = (): PlanReader => ({ getAll: () => offered, getApiKeyForProvider: Promise.resolve.bind(Promise) });
+const registry = (loggedOut?: AccountId) => ({
+	getAll: () => offered,
+	getApiKeyForProvider: (provider: string) => Promise.resolve(provider === loggedOut ? undefined : provider),
+	hasConfiguredAuth: ({ provider }: { readonly provider: string }) => provider !== loggedOut,
+});
 
 const meters = (used: Partial<Record<string, number>>, reads: Array<string> = [], hung: ReadonlyArray<string> = []) => {
 	const hangs = Rec.fromEntries(Arr.map(hung, (account) => [account, Effect.never] as const));
@@ -52,7 +56,7 @@ const meters = (used: Partial<Record<string, number>>, reads: Array<string> = []
 const accountNamed = (wanted: AccountId) =>
 	Arr.findFirst(accounts, (account) => account.id === wanted).pipe(Option.getOrThrow);
 
-const roomiest = (from: AccountId, id: string, reader: PlanReader = registry()) =>
+const roomiest = (from: AccountId, id: string, reader = registry()) =>
 	Effect.map(roomiestAccount({ registry: reader, from: accountNamed(from), id }), (account) => account.id);
 
 const picked = <Picked>({
@@ -71,6 +75,7 @@ interface Row {
 	readonly name: string;
 	readonly from: AccountId;
 	readonly id?: string;
+	readonly loggedOut?: AccountId;
 	readonly used: Partial<Record<AccountId, number>>;
 	readonly starts: AccountId;
 }
@@ -95,6 +100,20 @@ const rows: ReadonlyArray<Row> = [
 		starts: "ultra-a",
 	},
 	{ name: "no meter answering keeps the parent's account", from: "ultra-a", used: {}, starts: "ultra-a" },
+	{
+		name: "no meter answering moves a delegate off an account with no login",
+		from: "ultra-a",
+		loggedOut: "ultra-a",
+		used: {},
+		starts: "ultra-b",
+	},
+	{
+		name: "a protected session with no login never leaves ent",
+		from: "ent",
+		loggedOut: "ent",
+		used: {},
+		starts: "ent",
+	},
 	{ name: "a meter that fails rules its account out", from: "ultra-a", used: { "ultra-b": 90 }, starts: "ultra-b" },
 	{
 		name: "a protected session never leaves ent",
@@ -111,10 +130,10 @@ const rows: ReadonlyArray<Row> = [
 	},
 ];
 
-test.each(rows)("$name", ({ from, id = opus.id, used, starts }) =>
+test.each(rows)("$name", ({ from, id = opus.id, loggedOut, used, starts }) =>
 	picked({
 		used,
-		starting: roomiest(from, id),
+		starting: roomiest(from, id, registry(loggedOut)),
 		check: (account) => {
 			expect(account).toBe(starts);
 		},

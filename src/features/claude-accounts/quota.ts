@@ -129,22 +129,26 @@ export const roomiestAccount = Effect.fn("roomiestAccount")(function* ({
 	from,
 	id,
 }: {
-	readonly registry: PlanReader;
+	readonly registry: PlanReader & Pick<ModelRegistry, "hasConfiguredAuth">;
 	readonly from: Account;
 	readonly id: string;
 }) {
-	const carries = (account: Account) =>
-		Arr.some(registry.getAll(), (model) => model.provider === account.id && model.id === id);
+	const canStart = (account: Account) =>
+		Arr.some(
+			registry.getAll(),
+			(model) => model.provider === account.id && model.id === id && registry.hasConfiguredAuth(model),
+		);
 
 	const others = Arr.filter(accounts, (account) => account.id !== from.id && account.baa === from.baa);
-	const kin = [from, ...Arr.filter(others, carries)];
+	const kin = Arr.filter([from, ...others], canStart);
+	const first = Option.getOrElse(Arr.head(kin), () => from);
 
-	if (kin.length === 1) {
-		return from;
+	if (kin.length < 2) {
+		return first;
 	}
 
 	const read = yield* Effect.forEach(kin, (account) => recentUsed(registry, account), { concurrency: "unbounded" });
 	const roomiest = Arr.head(Arr.sort(Arr.getSomes(read), byPercentUsed));
 
-	return Option.match(roomiest, { onNone: () => from, onSome: ({ account }) => account });
+	return Option.match(roomiest, { onNone: () => first, onSome: ({ account }) => account });
 });
