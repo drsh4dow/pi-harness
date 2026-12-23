@@ -12,12 +12,17 @@ import { scratchFolder } from "#devtools/testing/index.ts";
 const harness = Bun.fileURLToPath(new URL("../../..", import.meta.url));
 
 const foreign =
-	/subagent_type|run_in_background|generalPurpose|cloud_base_branch|environment: "|\bTask (?:tool|subagent)|`Task`|AskQuestion|todolist|\b(?:Ask|agent) mode\b|\bCursor\b|\.cursor\b|cursor-team-kit|`\/loop\b|\.mdc\b|principle skill/u;
+	/subagent_type|run_in_background|generalPurpose|cloud_base_branch|environment: "|\bTask (?:tool|subagent)|`Task`|AskQuestion|todolist|\b(?:Ask|agent) mode\b|(?<!`std\.json\.)\bCursor\b|\.cursor\b|cursor-team-kit|`\/loop\b|\.mdc\b|principle skill/u;
 
 const hitsIn = (file: string, text: string) =>
 	Arr.flatMap(Str.split("\n")(text), (line, index) =>
 		foreign.test(line) ? [`${file}:${String(index + 1)}: ${Str.slice(0, 80)(Str.trim(line))}`] : [],
 	);
+
+test("a Blood JSON cursor is a type, but a Cursor instruction on the same line is still foreign", () => {
+	expect(hitsIn("f.md", "Use `std.json.Cursor.new(bytes)` or `std.json.Cursor` here.")).toEqual([]);
+	expect(hitsIn("f.md", "Open `std.json.Cursor` in Cursor.")).toHaveLength(1);
+});
 
 test("Cursor tools and paths are foreign, but installed pstack workflows are not", () => {
 	const lines = [

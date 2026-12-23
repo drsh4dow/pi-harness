@@ -83,7 +83,7 @@ test("every listed skill has a positive trigger and each close pair has negative
 		}),
 	));
 
-test("no model-visible name belongs to more than one kind of guide", () =>
+test("only the prototype skill and playbook share a model-visible name", () =>
 	run(
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -96,7 +96,9 @@ test("no model-visible name belongs to more than one kind of guide", () =>
 			const files = Arr.filter(Arr.flatten(folders), Str.endsWith(".md"));
 			const names = [...skills, ...Arr.map(files, Str.replace(/\.md$/u, ""))];
 
-			expect(Arr.dedupe(names)).toEqual(names);
+			expect(skills).toContain("prototype");
+			expect(folders[1]).toContain("prototype.md");
+			expect(Arr.filter(names, (name, index) => names.indexOf(name) !== index)).toEqual(["prototype"]);
 		}),
 	));
 

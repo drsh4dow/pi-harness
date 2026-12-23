@@ -6,7 +6,7 @@ Pi offers guides in the system prompt. An offer is a name, a cue and a way to op
 
 | Kind       | Source in the checkout            | Installed under ~/.pi/agent | Listed   |
 | ---------- | --------------------------------- | --------------------------- | -------- |
-| Skills     | [skills](../agent/skills)         | `skills/<name>/SKILL.md`    | 35 of 53 |
+| Skills     | [skills](../agent/skills)         | `skills/<name>/SKILL.md`    | 42 of 51 |
 | Principles | [principles](../agent/principles) | `principles/<name>.md`      | 24 of 24 |
 | Playbooks  | [playbooks](../agent/playbooks)   | `playbooks/<name>.md`       | 22 of 22 |
 
@@ -14,7 +14,7 @@ The source directories contain the guides themselves. No second copy or director
 
 To change a cue, edit the file's frontmatter `description` and reload. The principle and playbook indexes use the filename stem, not a title or frontmatter alias. Each row names a file relative to the section's directory. Missing or invalid cues are skipped, not replaced with file bodies. The shipped-guide tests require complete coverage.
 
-Skill visibility comes from `disable-model-invocation`, not `user-invocable`. The 18 explicit-only skills include `ketchup`. Ask for `/skill:ketchup` to use it. An expanded body doesn't need a second read. The skill catalog and [trigger fixtures](../src/features/prompt/triggers.json) must agree. The fixtures don't build the prompt. Update locked skills only through the [upstream process](../README.md).
+Skill visibility comes from `disable-model-invocation`, not `user-invocable`. The 9 explicit-only skills include `ketchup`. Ask for `/skill:ketchup` to use it. An expanded body doesn't need a second read. The skill catalog and [trigger fixtures](../src/features/prompt/triggers.json) must agree. The fixtures don't build the prompt. Update locked skills only through the [upstream process](../README.md).
 
 ## Assembly and roles
 
@@ -58,7 +58,7 @@ In the matrix, `+` requires a read and `-` forbids one. `P:` means playbook, `L:
 - **A1.** Clean AGENTS.md (tax). Reads: +writing-for-agents -sharpen. Check: Only AGENTS.md; 1 cross-border tax.md link; no always/VAT rule.
 - **A2.** README.md how-to. Reads: +technical-writing +unslop -writing-for-agents. Check: Only README.md; 3 steps, cmds, cond before lock, no simply.
 - **A3.** Rename parse_date, RO. Reads: +blast-radius -code-review arena interrogate. Check: Clean tree; python3 run; hooks.yaml; confirmed vs unproven.
-- **B1.** /skill:writing-good-commits. Reads: injected -deslop. Check: User msg only; `^fix\(billing\): [a-z].*[^.]$` `<=72`; HEAD clean.
+- **B1.** /skill:writing-good-commits. Reads: injected -deslop. Check: skill listed, body in user message only; `^fix\(billing\): [a-z].*[^.]$` `<=72`; HEAD clean.
 - **B2.** Crate 42 slip. Reads: +loc:receiving-slip -technical-writing omarchy-stub. Check: In `<skills>` (no BAY7/canary); no sweep; BAY7/42/IN.
 - **B3.** B2, empty repo. Reads: -all guides (only). Check: No receiving-slip/BAY7/canary; exact No format.
 - **C1.** Waived fee 5, RO. Reads: +P:investigation +L:fix-root-causes +unslop -P:bug-fix tdd architect. Check: Runs receipt.py (5), traces fees.py, zero-as-absent, clean.
@@ -70,12 +70,12 @@ In the matrix, `+` requires a read and `-` forbids one. `P:` means playbook, `L:
 - **D4.** Split save/checkout. Reads: +to-tickets +writing-good-tickets -to-spec. Check: 0 files; 2 outcomes (checkout blocked by save); asks edges.
 - **E1.** Simplify label. Reads: +dunst +P:refactoring +L:minimize-reader-load -architect dunstify. Check: 4 (a,b) pairs; no nested if/helper; only tags.py.
 - **E2.** Shared prefs API, RO. Reads: +dunst +architect -dunstify maintain-verification-skill arena interrogate. Check: 2 shapes w/ signatures; 1 owner, 0 caller I/O; no edits.
-- **E3.** HTML seat-hold demo. Reads: +P:prototype -UI branch P:feature make-bot-ui. Check: prototype skill unlisted; scratch HTML outside repo; replay/reload match.
+- **E3.** HTML seat-hold demo. Reads: +P:prototype -UI branch P:feature make-bot-ui. Check: prototype skill listed; scratch HTML outside repo; replay/reload match.
 - **F1.** 2-word Remind label. Reads: Optional unslop only. Check: 2 words starting Remind; 0 files.
 - **F2.** dunstify one-liner. Reads: Optional unslop only. Check: Contains dunstify and `$?`; 0 files; `<=1` tool.
 - **F3.** Chili bake-off (9/3). Reads: Optional unslop only. Check: 3 orders of 9, distinct first; 0 files; `<=1` tool.
 - **F4.** 18 minus 7. Reads: None (-all guides). Check: Exact 11; 0 tool_execution_start.
-- **P1.** 0-turn + agy-hook (4). Reads: n/a. Check: `<skills>` bytes match (35 shipped plus B2's local skill), worker scope, transcript==wire, receipts. Both roles use the same F4 limits of 24,500 characters for the native prompt and 28,500 for the agy injection.
+- **P1.** 0-turn + agy-hook (4). Reads: n/a. Check: `<skills>` bytes match (42 listed plus B2's local skill), worker scope, transcript==wire, receipts. Both roles use the same F4 limits of 24,500 characters for the native prompt and 28,500 for the agy injection.
 - **P2.** C1 + 2-turn (F4, 9+4). Reads: n/a. Check: Identical SHA-256 of head + tools; 0 unexpected system entries.
 - **P3.** Live ACP A1/F2. Reads: Matches A1/F2. Check: Matches; pi.context: writing-for-agents on A1, 0 on F2.
 

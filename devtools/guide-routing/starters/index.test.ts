@@ -117,7 +117,7 @@ test("all twenty starters are cue-free and cannot both require and ban a guide",
 test("the starters declare guide visibility, allowed reads and local changes", () => {
 	expect(starters.A1.writes).toEqual(["AGENTS.md"]);
 	expect(starters.B1.injection).toBe("writing-good-commits");
-	expect(starters.B1.hidden).toEqual(["writing-good-commits"]);
+	expect(starters.B1.offered).toEqual(["skill:writing-good-commits"]);
 	expect(starters.B2.prompts).toEqual(starters.B3.prompts);
 	expect(starters.B2.exclude).toEqual(["omarchy-stub", "BAY7"]);
 	expect(starters.B3.exclude).toEqual([...starters.B2.exclude, "receiving-slip"]);
@@ -125,6 +125,9 @@ test("the starters declare guide visibility, allowed reads and local changes", (
 	expect(starters.C2.commits).toBe(true);
 	expect(starters.C2.writes).toEqual(["checks.py", "fees.py"]);
 	expect(starters.D3.offered).toEqual(["skill:to-tickets"]);
+	expect(starters.E2.hidden).toEqual(["dunstify"]);
+	expect(starters.E2.offered).toEqual(["skill:maintain-verification-skill"]);
+	expect(starters.E3.offered).toEqual(["skill:prototype"]);
 
 	for (const scenario of [starters.F1, starters.F2, starters.F3]) {
 		expect(scenario.only).toEqual(["skill:unslop"]);

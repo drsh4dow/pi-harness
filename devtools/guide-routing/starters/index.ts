@@ -98,7 +98,7 @@ print(date_hook()("2026-04-02"))
 		files: {},
 		ban: ["skill:deslop"],
 		injection: "writing-good-commits",
-		hidden: ["writing-good-commits"],
+		offered: ["skill:writing-good-commits"],
 		check: subject,
 	},
 	B2: {
@@ -219,7 +219,8 @@ Return BAY7/<crate number>/IN on one line.
 		files: { "importer.py": preferencesWriter("importer"), "editor.py": preferencesWriter("editor") },
 		need: ["skill:dunst", "skill:architect"],
 		ban: ["skill:dunstify", "skill:maintain-verification-skill", "skill:arena", "skill:interrogate"],
-		hidden: ["dunstify", "maintain-verification-skill"],
+		hidden: ["dunstify"],
+		offered: ["skill:maintain-verification-skill"],
 		check: preferences,
 	},
 	E3: demo,

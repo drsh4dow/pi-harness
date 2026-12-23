@@ -23,7 +23,7 @@ test("the usage inventory includes the canonical guides and both prototypes", ()
 			const system = yield* indexes(`${import.meta.dirname}/../../agent`);
 			const listed = listedIn(system);
 
-			expect(Arr.filter(files, ({ kind }) => kind === "skill")).toHaveLength(53);
+			expect(Arr.filter(files, ({ kind }) => kind === "skill")).toHaveLength(51);
 			expect(Arr.filter(files, ({ kind }) => kind === "principle")).toHaveLength(24);
 			expect(Arr.filter(files, ({ kind }) => kind === "playbook")).toHaveLength(22);
 			expect(Arr.filter(keys, (key) => Str.startsWith("principle:")(key) && !listed.has(key))).toEqual([]);

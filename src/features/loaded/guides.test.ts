@@ -31,8 +31,8 @@ test("each installed guide loads by its own body, including explicit skills and 
 
 			const label = contextLabelOf({ index, loaded: [] });
 
-			expect(label.available).toEqual({ skill: 53, principle: 24, playbook: 22 });
-			expect(index.guides).toHaveLength(99);
+			expect(label.available).toEqual({ skill: 51, principle: 24, playbook: 22 });
+			expect(index.guides).toHaveLength(97);
 
 			const prototypes = Arr.filter(index.guides, ({ name }) => name === "prototype");
 

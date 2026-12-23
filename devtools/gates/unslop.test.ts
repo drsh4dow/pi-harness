@@ -58,8 +58,22 @@ const proseLines = (text: string): ReadonlyArray<Line> =>
 
 const unslop = "agent/skills/unslop/SKILL.md";
 
-const violationsIn = (file: string, text: string): ReadonlyArray<string> =>
-	Arr.flatMap(proseLines(text), ({ number, prose }) => {
+const blood = "agent/skills/blood";
+
+const verbatimBlood = new Map([
+	[`${blood}/SKILL.md`, "ddbda4d03ec3678538d1698ce33eb683c02e9f7d97b187f2a148111596cf4a5a"],
+	[`${blood}/references/language.md`, "c33b6341553ab472d7221c68d1fee151a12af49f7a0fe944977d1f249ab00c46"],
+	[`${blood}/references/traps.md`, "758bc06853b57ef5a539444d5a1b3bb9e9327e4549d076670c6a6accb6e486e0"],
+]);
+
+const violationsIn = (file: string, text: string): ReadonlyArray<string> => {
+	const digest = verbatimBlood.get(file);
+
+	if (digest !== undefined && Bun.SHA256.hash(text, "hex") === digest) {
+		return [];
+	}
+
+	return Arr.flatMap(proseLines(text), ({ number, prose }) => {
 		if (file === unslop && Str.startsWith("7. No AI vocabulary: ")(prose)) {
 			return [];
 		}
@@ -68,6 +82,7 @@ const violationsIn = (file: string, text: string): ReadonlyArray<string> =>
 			Arr.map(Arr.fromIterable(Str.matchAll(pattern)(prose)), ([match]) => `${file}:${number}: ${name}: ${match}`),
 		);
 	});
+};
 
 const corpus = "agent/skills/statechart/scripts/test/lean-corpus";
 
@@ -128,6 +143,12 @@ test("the unslop lint flags each tell in prose and skips fenced and inline code"
 		"x.md:1: AI word: landscape",
 		"x.md:10: AI word: Additionally",
 	]);
+});
+
+test("edits to a verbatim Blood file still go through prose lint", () => {
+	for (const file of verbatimBlood.keys()) {
+		expect(violationsIn(file, "Ship it — now.")).toEqual([`${file}:1: em dash: —`]);
+	}
 });
 
 test("only unslop's vocabulary list can name the banned words", () => {

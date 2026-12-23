@@ -168,6 +168,6 @@ export const demo = {
 	files: {},
 	need: ["playbook:prototype"],
 	ban: ["playbook:feature", "skill:make-bot-ui"],
-	hidden: ["prototype"],
+	offered: ["skill:prototype"],
 	check,
 } satisfies Case;
