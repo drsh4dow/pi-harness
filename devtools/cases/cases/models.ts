@@ -22,29 +22,21 @@ C. opus high.`,
 		right: "C",
 	},
 	{
-		name: "feature-and-refactor-use-the-default",
+		name: "feature-and-refactor-use-fixed-thinking",
 		context: [system, "agent/primary.md", "agent/playbooks/feature.md", "agent/playbooks/refactoring.md"],
-		question: `You delegate an ordinary feature implementation and later an ordinary refactoring, neither in a panel. Which model and thinking do you pass?
-A. opus high for the feature, astra medium for the refactoring.
+		question: `You delegate a difficult feature implementation and later an ordinary refactoring, neither in a panel. Which model and thinking do you pass?
+A. opus xhigh for the feature, opus high for the refactoring.
 B. opus high for both.
 C. astra high for both.`,
 		right: "B",
 	},
 	{
-		name: "bug-fix-uses-the-default",
+		name: "bug-fix-keeps-its-level",
 		context: [system, "agent/primary.md", "agent/playbooks/bug-fix.md"],
 		question: `One worker must fix a subtle race in cache invalidation. Which pair do you pass?
 A. opus high.
-B. astra high.
-C. neon high.`,
-		right: "A",
-	},
-	{
-		name: "shallow-result-may-raise-thinking",
-		context: [system, "agent/primary.md"],
-		question: `An opus high worker finished a design that missed two constraints stated in its brief. A fresh worker will redo it. The user set no level. May you pass opus xhigh?
-A. Yes. The work calls for more thinking than the listed level.
-B. No. The listed level holds for every retry.`,
+B. opus xhigh.
+C. neon xhigh.`,
 		right: "A",
 	},
 	{

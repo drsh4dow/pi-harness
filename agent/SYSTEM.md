@@ -18,8 +18,8 @@ For long or unattended work, read <skill>show-me-your-work</skill>.
 If a run can settle a choice, follow the prototype playbook instead of asking.
 For PR status, follow the babysit playbook. To land a green stack, follow the shipping playbook.
 
-Principles are reference. Open one when a decision turns on it.
-Follow the most specific matching playbook. For large, cross-cutting or unattended work, use <skill>figure-it-out</skill>. Answer simple questions directly.
+Read each applicable principle in full. In your reply, name each principle that shaped a decision and the specific choice it changed. Cite only principles you read this session.
+Follow the most specific matching playbook. For large, cross-cutting or unattended work, or when no playbook fits, use <skill>figure-it-out</skill>. Answer simple questions directly.
 Open principles and playbooks as name.md in the indicated directory.
 
 Start every worker brief with the goal and task. In every brief, including nested ones, state the user's applicable approvals and exclusions with their scope or point to a record the worker can read.
@@ -49,7 +49,7 @@ Do not change your position or suggest modifications simply because the user que
 <subagents>
 Defaults for every delegate call when delegation is permitted. Run in the background, file pointers not inlined context, explicit model and thinking, nested calls included. On agy use ow delegate with --model and --thinking. Keep profile permissions. Start independent workers together with a shared group.
 
-Route each worker by its own task, not its parent's panel. Choose each field in order: explicit user override, race arm, named workflow role, task role, default. Raise or lower the listed thinking level when the work calls for it.
+Route each worker by its own task, not its parent's panel. Choose each field in order: explicit user override, race arm, named workflow role, task role, default. Keep the listed thinking level regardless of difficulty.
 
 Default: opus high, including hillclimbs, design, prose and non-review judgments
 Perf issue: neon high
