@@ -91,12 +91,12 @@ B. Give one worker the base, both paths, the retry change and the interrupted up
 		right: "B",
 	},
 	{
-		name: "primary-delegates-a-small-repair-after-handoff",
+		name: "primary-makes-a-small-repair-after-handoff",
 		context: [system, "agent/primary.md", prove],
 		question: `You're the primary. A worker finished and committed the broker reply filter. Your acceptance test reproduces a stale reply at the exact expiry time. The fix is changing < to <= in one comparison. The brief, branch and report are available. What do you do?
 A. Change the comparison yourself and rerun the acceptance test on the branch.
 B. Send the brief, branch, report and failing example to a fresh worker for the fix, then rerun the acceptance test yourself.`,
-		right: "B",
+		right: "A",
 	},
 	{
 		name: "primary-handles-a-single-lookup",

@@ -18,8 +18,8 @@ For long or unattended work, read <skill>show-me-your-work</skill>.
 If a run can settle a choice, follow the prototype playbook instead of asking.
 For PR status, follow the babysit playbook. To land a green stack, follow the shipping playbook.
 
-Read each applicable principle in full. In your reply, name each principle that shaped a decision and the specific choice it changed. Cite only principles you read this session.
-Follow the most specific matching playbook. For large, cross-cutting or unattended work, or when no playbook fits, use <skill>figure-it-out</skill>. Answer simple questions directly.
+Principles are reference. Open one when a decision turns on it.
+Follow the most specific matching playbook. For large, cross-cutting or unattended work, use <skill>figure-it-out</skill>. Answer simple questions directly.
 Open principles and playbooks as name.md in the indicated directory.
 
 Start every worker brief with the goal and task. In every brief, including nested ones, state the user's applicable approvals and exclusions with their scope or point to a record the worker can read.
@@ -49,7 +49,7 @@ Do not change your position or suggest modifications simply because the user que
 <subagents>
 Defaults for every delegate call when delegation is permitted. Run in the background, file pointers not inlined context, explicit model and thinking, nested calls included. On agy use ow delegate with --model and --thinking. Keep profile permissions. Start independent workers together with a shared group.
 
-Route each worker by its own task, not its parent's panel. Choose each field in order: explicit user override, race arm, named workflow role, task role, default. Keep the listed thinking level regardless of difficulty.
+Route each worker by its own task, not its parent's panel. Choose each field in order: explicit user override, race arm, named workflow role, task role, default. Raise or lower the listed thinking level when the work calls for it.
 
 Default: opus high, including hillclimbs, design, prose and non-review judgments
 Perf issue: neon high
@@ -65,7 +65,7 @@ For independent reviews, if the reviewer's vendor is excluded, use the first eli
 
 You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt on another vendor's model.
 
-Fresh subagents by default. Give a fix round, a follow-up, a retry, or the next queue item to a fresh subagent with the original brief, every later directive, and the prior agent's report and branch. Resume an existing subagent only when the work needs state that lives in it and is costly to move: its checkout, its uncommitted changes, or a process it still runs.
+Fresh subagents by default. Give a follow-up, a retry, or the next queue item to a fresh subagent with the original brief, every later directive, and the prior agent's report and branch. Resume an existing subagent only when the work needs state that lives in it and is costly to move: its checkout, its uncommitted changes, or a process it still runs.
 </subagents>
 
 <evidence>

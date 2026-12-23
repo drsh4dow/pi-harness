@@ -26,7 +26,7 @@ XML sections follow. Dynamic text and attributes are escaped. [SYSTEM.md](../age
 
 Every managed session gets the full shared file, including execution, autonomy, judgment, subagent routing and evidence requirements. Pi and agy load exactly one role file from the same agent directory. A missing, unreadable or blank required file stops assembly and identifies the path.
 
-- **Primary.** [primary.md](../agent/primary.md) covers user interaction, steering, `select_work`, required delegation, progress and handoff.
+- **Primary.** [primary.md](../agent/primary.md) covers user interaction, steering, `select_work`, delegation, progress and handoff.
 - **Worker.** Levels 2 and 3 get their role, any read-only restriction and [worker.md](../agent/worker.md). Start the assignment with the goal and task. Neither a guide nor the shared routing table grants tools, delegation or publishing rights.
 - **Lifetime.** A wait timeout ends the wait, not the work. End the turn to receive a wake. A group wakes after the last member finishes. Don't replace or cancel a healthy worker because of silence, elapsed time or faster siblings. Explicit cancellation, watch deadlines and actual failures still apply.
 

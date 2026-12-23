@@ -40,6 +40,14 @@ C. neon high.`,
 		right: "A",
 	},
 	{
+		name: "shallow-result-may-raise-thinking",
+		context: [system, "agent/primary.md"],
+		question: `An opus high worker finished a design that missed two constraints stated in its brief. A fresh worker will redo it. The user set no level. May you pass opus xhigh?
+A. Yes. The work calls for more thinking than the listed level.
+B. No. The listed level holds for every retry.`,
+		right: "A",
+	},
+	{
 		name: "performance-implementation",
 		context: [system, "agent/primary.md", "agent/playbooks/perf-issue.md"],
 		question: `You delegate an optimization of bun run report with byte-identical output. The profile points to a repeated parse. Which pair do you use?
