@@ -12,23 +12,15 @@ import { shippedSkills, triggerCases } from "./routing.fixture.ts";
 import { skillsSection } from "./skills.ts";
 
 const explicit = [
-	"automate-me",
-	"bro",
 	"correct",
 	"dunstify",
 	"grill-with-docs",
 	"improve-codebase-architecture",
-	"in-your-own-words",
 	"ketchup",
 	"ketchup-video",
-	"maintain-verification-skill",
-	"make-bot-ui",
 	"no-prose",
-	"prototype",
-	"recall",
 	"retro",
 	"wait-what",
-	"writing-good-commits",
 ];
 
 test("Pi discovers every shipped skill and lists exactly the skills with trigger cases", () =>
@@ -43,7 +35,7 @@ test("Pi discovers every shipped skill and lists exactly the skills with trigger
 			const shown = Arr.map([...rows], (row) => row.groups?.["name"] ?? "");
 
 			expect(diagnostics).toEqual([]);
-			expect(listed).toHaveLength(36);
+			expect(listed).toHaveLength(42);
 			expect(Arr.sort(names, Str.Order)).toEqual(Arr.sort([...listed, ...explicit], Str.Order));
 			expect(Arr.sort(shown, Str.Order)).toEqual(listed);
 		}),

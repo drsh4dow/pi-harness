@@ -29,6 +29,8 @@
 		"agent/settings.json",
 		"agent/skills/writing-good-tickets/scripts/**",
 		"agent/skills/dunst/framework/**",
-		"agent/skills/dunstify/framework/**"
+		"agent/skills/dunstify/framework/**",
+		"agent/skills/blood/SKILL.md",
+		"agent/skills/blood/references/{errors,language,traps}.md"
 	]
 }

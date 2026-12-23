@@ -44,6 +44,24 @@
 		],
 		"negative": []
 	},
+	"blood": {
+		"positive": [
+			{
+				"prompt": "Write a command-line tool in Blood",
+				"topK": 1
+			},
+			{
+				"prompt": "Edit main.blood to read a file instead of stdin",
+				"topK": 1
+			}
+		],
+		"negative": [
+			{
+				"prompt": "Edit a TypeScript function to return a discriminated union",
+				"owner": "typescript-best-practices"
+			}
+		]
+	},
 	"classify": {
 		"positive": [
 			{
@@ -207,6 +225,15 @@
 			}
 		]
 	},
+	"in-your-own-words": {
+		"positive": [
+			{
+				"prompt": "Restate my goals in your own words",
+				"topK": 1
+			}
+		],
+		"negative": []
+	},
 	"interrogate": {
 		"positive": [
 			{
@@ -232,10 +259,37 @@
 			}
 		]
 	},
+	"maintain-verification-skill": {
+		"positive": [
+			{
+				"prompt": "Audit the verification skill and update its feature map",
+				"topK": 1
+			}
+		],
+		"negative": []
+	},
 	"no-comments": {
 		"positive": [
 			{
 				"prompt": "Check these comments and replace their claims with enforceable constraints"
+			}
+		],
+		"negative": []
+	},
+	"prototype": {
+		"positive": [
+			{
+				"prompt": "Build a throwaway prototype to check the state model",
+				"topK": 1
+			}
+		],
+		"negative": []
+	},
+	"recall": {
+		"positive": [
+			{
+				"prompt": "Recall my recent work on billing",
+				"topK": 1
 			}
 		],
 		"negative": []
@@ -383,6 +437,15 @@
 				"owner": "technical-writing"
 			}
 		]
+	},
+	"writing-good-commits": {
+		"positive": [
+			{
+				"prompt": "Reword the last commit during a rebase",
+				"topK": 1
+			}
+		],
+		"negative": []
 	},
 	"writing-good-tickets": {
 		"positive": [

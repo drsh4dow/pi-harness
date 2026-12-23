@@ -6,3 +6,5 @@ agent/skills/statechart/scripts/test/chart.test.ts 10259 baseline verbatim pstac
 agent/skills/statechart/scripts/test/cli.test.ts 12853 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
 agent/skills/statechart/scripts/test/lean-live.test.ts 9250 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
 agent/skills/statechart/scripts/test/lean-steps.test.ts 5364 baseline verbatim pstack script at ddb8f8d2, until 2027-03-08
+agent/skills/blood/references/language.md 10601 baseline verbatim anomalyco/blood reference at e72aaf38, until 2027-03-08
+agent/skills/blood/references/traps.md 6463 baseline verbatim anomalyco/blood reference at e72aaf38, until 2027-03-08
