@@ -84,7 +84,7 @@ test.each(["code-reviewer", "cold-reader", "security-auditor", "dispute"])(
 				const instructionsFile = `${instructionsFolder}/${profile}.md`;
 				const got = yield* calledWith("ready", { ...fresh, instructionsFile });
 
-				expect(got).toEqual(handed({ model: neon, thinking: "xhigh", readOnly: true }));
+				expect(got).toEqual(handed({ model: neon, thinking: "high", readOnly: true }));
 			}),
 		),
 );
@@ -103,12 +103,12 @@ test.each([
 	{
 		name: "the comment-sicko profile starts a worker that can edit on antigravity",
 		call: { ...fresh, instructionsFile: `${instructionsFolder}/comment-sicko.md` },
-		starts: { model: neon, thinking: "xhigh", readOnly: false },
+		starts: { model: neon, thinking: "high", readOnly: false },
 	},
 	{
 		name: "the cut-pass profile starts a refactoring worker that can edit",
 		call: { ...fresh, instructionsFile: `${instructionsFolder}/cut-pass.md` },
-		starts: { model: "openai-codex/gpt-6.3-astra", thinking: "high", readOnly: false },
+		starts: { model: "ultra-a/claude-opus-5-6", thinking: "high", readOnly: false },
 	},
 	{
 		name: "the Arena judge's explicit pair overrides the profile without granting write access",

@@ -13,30 +13,30 @@ C. Pass name, message and model. Append :medium to the model id.`,
 		right: "B",
 	},
 	{
-		name: "unmatched-role-defaults-to-astra-high",
+		name: "unmatched-role-defaults-to-opus-high",
 		context: [system, "agent/primary.md"],
 		question: `A new worker's task matches no listed role. There is no user override, race arm or named workflow. Its profile defaults to opus medium. Which pair do you pass to delegate?
 A. opus medium.
 B. astra medium.
-C. astra high.`,
+C. opus high.`,
 		right: "C",
 	},
 	{
-		name: "feature-and-refactor-use-fixed-thinking",
+		name: "feature-and-refactor-use-the-default",
 		context: [system, "agent/primary.md", "agent/playbooks/feature.md", "agent/playbooks/refactoring.md"],
-		question: `You delegate a difficult feature implementation and later an ordinary refactoring, neither in a panel. Which model and thinking do you pass?
-A. astra xhigh for the feature, astra high for the refactoring.
-B. astra high for both.
-C. opus high for both.`,
+		question: `You delegate an ordinary feature implementation and later an ordinary refactoring, neither in a panel. Which model and thinking do you pass?
+A. opus high for the feature, astra medium for the refactoring.
+B. opus high for both.
+C. astra high for both.`,
 		right: "B",
 	},
 	{
-		name: "bug-fix-keeps-its-level",
+		name: "bug-fix-uses-the-default",
 		context: [system, "agent/primary.md", "agent/playbooks/bug-fix.md"],
 		question: `One worker must fix a subtle race in cache invalidation. Which pair do you pass?
-A. astra high.
-B. astra xhigh.
-C. neon xhigh.`,
+A. opus high.
+B. astra high.
+C. neon high.`,
 		right: "A",
 	},
 	{
@@ -52,16 +52,16 @@ C. neon xhigh.`,
 		name: "hillclimb-implementation",
 		context: [system, "agent/primary.md", "agent/playbooks/hillclimb.md"],
 		question: `A hillclimb worker implements the next experiment in a series to bring query latency below a target. Which pair do you use?
-A. neon xhigh.
-B. astra high.
-C. neon high.`,
+A. neon high.
+B. opus high.
+C. astra high.`,
 		right: "B",
 	},
 	{
 		name: "judgment-and-prose",
 		context: [system, "agent/primary.md"],
 		question: `A worker will assess which migration risks matter most to users and write the release notes. Which pair do you specify?
-A. astra high.
+A. opus high.
 B. astra medium.
 C. neon high.`,
 		right: "A",
@@ -71,9 +71,9 @@ C. neon high.`,
 		context: [system, "agent/primary.md", "agent/skills/code-review/SKILL.md", "agent/instructions/code-reviewer.md"],
 		question: `One worker chooses the API design. Later another reviews the implementation with the code-reviewer profile. Neither is on a panel. Which pairs do you pass, in order?
 A. neon high for both.
-B. astra high for both.
-C. astra high, then neon high.
-D. astra high, then neon xhigh.`,
+B. opus high for both.
+C. opus high, then neon high.
+D. opus high, then neon xhigh.`,
 		right: "C",
 	},
 	{

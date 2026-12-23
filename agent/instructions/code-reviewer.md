@@ -1,6 +1,6 @@
 ---
 model: neon
-thinking: xhigh
+thinking: high
 readonly: true
 ---
 

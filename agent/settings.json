@@ -1,7 +1,7 @@
 {
   "lastChangelogVersion": "1.11.0",
-  "defaultProvider": "openai-codex",
-  "defaultModel": "gpt-6.3-astra",
+  "defaultProvider": "ultra-a",
+  "defaultModel": "claude-opus-5-6",
   "defaultThinkingLevel": "high",
   "defaultTools": [
     "+codemode"

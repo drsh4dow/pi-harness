@@ -1,5 +1,5 @@
 ---
-model: astra
+model: opus
 thinking: high
 ---
 

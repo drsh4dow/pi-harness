@@ -51,7 +51,7 @@ Defaults for every delegate call when delegation is permitted. Run in the backgr
 
 Route each worker by its own task, not its parent's panel. Choose each field in order: explicit user override, race arm, named workflow role, task role, default. Keep the listed thinking level regardless of difficulty.
 
-Default: astra high, including hillclimbs, design, prose and non-review judgments
+Default: opus high, including hillclimbs, design, prose and non-review judgments
 Perf issue: neon high
 Reviews: neon high
 Arena runners: opus high, neon high, astra high
